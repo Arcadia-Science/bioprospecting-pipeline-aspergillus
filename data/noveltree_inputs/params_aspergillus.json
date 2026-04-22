@@ -1,0 +1,7 @@
+{
+  "input": "/home/ubuntu/rishi/noveltree/noveltree_samplesheet_aspergillus_2026_04_20.csv",
+  "outdir": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20",
+  "ref_species": "Aspergillus-nidulans",
+  "ncbi_email": "rishi.dekayne@arcadiascience.com",
+  "mafft_mode": "linsi"
+}
