@@ -88,4 +88,4 @@ UP000184383,1073089,Aspergillus wentii DTO 134E9,FOUND,2
 UP000000560,227321,Emericella nidulans (strain FGSC A4 / ATCC 38163 / CBS 112.46 / NRRL 194 / M139),FOUND,2
 UP000006702,331117,Neosartorya fischeri (strain ATCC 1020 / DSM 3700 / CBS 544.65 / FGSC A1164 / JCM 1740 / NRRL 181 / WB 181),FOUND,2
 UP000541154,209559,Petromyces alliaceus,FOUND,3
-/home/ubuntu/rishi/noveltree/input_proteomes/Aspergillus-spHF37-ASM369811v1.fa,nan,ERROR: 404 Client Error: Not Found for url: https://rest.uniprot.org/proteomes//home/ubuntu/rishi/noveltree/input_proteomes/Aspergillus-spHF37-ASM369811v1.fa.json,MISSING,0
+UP000272442,1960876,Aspergillus sp. HF37,FOUND,1
