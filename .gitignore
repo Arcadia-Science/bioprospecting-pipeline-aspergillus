@@ -84,4 +84,6 @@ venv/
 work/
 data/protein_structures/alphafold/afdb_check_output/gcs_listing.txt
 data/protein_structures/alphafold/test_download/
-data/protein_structures/alphafold/afdb_check_output/
+data/protein_structures/alphafold/afdb_check_output/proteome_tables/*
+data/protein_structures/alphafold/afdb_check_output/accession_ids.csv
+data/protein_structures/alphafold/afdb_check_output/gcs_listing.txt
