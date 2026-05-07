@@ -89,5 +89,5 @@ data/protein_structures/alphafold/afdb_check_output/gcs_listing.txt
 data/protein_structures/alphafold/afdb_check_output/proteome_tables/UP000272442.tsv
 data/pairwise_patristic_distances/patristic_distances/*
 data/pairwise_patristic_distances/patristic_distances_all.csv.gz
-protein_structures/alphafold/ted_214m_per_chain_segmentation.tsv.gz
-protein_structures/alphafold/uniprot_sequences_histograms/
+data/protein_structures/alphafold/ted_214m_per_chain_segmentation.tsv.gz
+data/protein_structures/alphafold/uniprot_sequences_histograms/
