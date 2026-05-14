@@ -1,0 +1,26 @@
+#                                                                            --- full sequence --- -------------- this domain -------------   hmm coord   ali coord   env coord
+# target name        accession   tlen query name           accession   qlen   E-value  score  bias   #  of  c-Evalue  i-Evalue  score  bias  from    to  from    to  from    to  acc description of target
+#------------------- ---------- ----- -------------------- ---------- ----- --------- ------ ----- --- --- --------- --------- ------ ----- ----- ----- ----- ----- ----- ----- ---- ---------------------
+A0A8H6EBX9           -            477 OG0005001_domain1    -            100   1.5e-57  181.8   0.9   1   1     3e-57     3e-57  180.8   0.9     1   100    56   155    56   155 0.99 -
+A0AAN4T7D2           -            483 OG0005001_domain1    -            100   1.9e-56  178.2   0.9   1   1     5e-56     5e-56  176.9   0.9     1   100    62   161    62   161 0.99 -
+A0A8H4MF25           -            488 OG0005001_domain1    -            100   2.1e-56  178.1   0.9   1   1     5e-56     5e-56  176.9   0.9     1   100    62   161    62   161 0.99 -
+A0A8H6QKP4           -            484 OG0005001_domain1    -            100   4.1e-56  177.1   0.7   1   1   9.4e-56   9.4e-56  176.0   0.7     1   100    62   161    62   161 0.99 -
+A0A9P3BLK1           -            484 OG0005001_domain1    -            100   9.1e-56  176.0   0.8   1   1   2.5e-55   2.5e-55  174.7   0.8     1   100    62   161    62   161 0.99 -
+A0A9P3C0C7           -            484 OG0005001_domain1    -            100   1.1e-55  175.8   1.0   1   1   2.7e-55   2.7e-55  174.5   1.0     1   100    62   161    62   161 0.99 -
+A0A8H6P082           -            484 OG0005001_domain1    -            100   3.1e-55  174.4   1.2   1   1   6.8e-55   6.8e-55  173.2   1.2     1   100    62   161    62   161 0.99 -
+A0A8T8WPF3           -            442 OG0005001_domain1    -            100   3.3e-55  174.3   0.4   1   1     1e-54     1e-54  172.7   0.4     1   100    24   123    24   123 0.99 -
+A0A8H3S1W9           -            484 OG0005001_domain1    -            100   4.9e-55  173.7   1.0   1   1   1.1e-54   1.1e-54  172.6   1.0     1   100    62   161    62   161 0.99 -
+A0A8G1REU3           -            497 OG0005001_domain1    -            100   1.3e-53  169.1   0.6   1   1   7.2e-53   7.2e-53  166.8   0.4     1    99    27   126    27   127 0.97 -
+A0AAD4CRN1           -            438 OG0005001_domain1    -            100   7.9e-50  157.0   0.2   1   1   2.1e-49   2.1e-49  155.6   0.2     1   100    23   120    23   120 0.97 -
+A0A8G1RXP4           -            436 OG0005001_domain1    -            100   6.4e-48  150.9   0.9   1   1   2.4e-47   2.4e-47  149.0   0.9     1   100    24   117    24   117 0.98 -
+A0A0F8UPP9           -            449 OG0005001_domain1    -            100   2.4e-39  123.3   0.2   1   1   5.2e-39   5.2e-39  122.3   0.2     1   100    64   165    64   165 0.96 -
+#
+# Program:         hmmsearch
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SEARCH
+# Query file:      /Users/rdk_arcadia/github/2026-aspergillus-bioutility/data/orthogroup_domain_analysis/hmm_projection/OG0005001/domain1.hmm
+# Target file:     /Users/rdk_arcadia/github/2026-aspergillus-bioutility/data/orthogroup_domain_analysis/hmm_projection/OG0005001/domain1_candidates.fa
+# Option settings: hmmsearch -o /dev/null --domtblout /Users/rdk_arcadia/github/2026-aspergillus-bioutility/data/orthogroup_domain_analysis/hmm_projection/OG0005001/domain1_candidates.domtbl -E 0.001 --domE 0.001 /Users/rdk_arcadia/github/2026-aspergillus-bioutility/data/orthogroup_domain_analysis/hmm_projection/OG0005001/domain1.hmm /Users/rdk_arcadia/github/2026-aspergillus-bioutility/data/orthogroup_domain_analysis/hmm_projection/OG0005001/domain1_candidates.fa 
+# Current dir:     /Users/rdk_arcadia/github/2026-aspergillus-bioutility/data/orthogroup_domain_splitting
+# Date:            Thu May 14 10:09:44 2026
+# [ok]

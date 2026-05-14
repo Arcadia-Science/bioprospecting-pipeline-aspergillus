@@ -95,3 +95,4 @@ data/protein_structures/alphafold/afdb_check_output/verification_detail/
 data/pairwise_patristic_distances/pair_discordance.csv.gz
 data/pairwise_patristic_distances/patristic_distances_time_calibrated_all.csv.gz
 data/pairwise_patristic_distances/patristic_distances_time_calibrated/*
+data/orthogroup_domain_analysis/pfam_db/*
