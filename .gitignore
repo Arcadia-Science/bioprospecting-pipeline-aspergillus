@@ -98,4 +98,4 @@ data/pairwise_patristic_distances/patristic_distances_time_calibrated/*
 data/orthogroup_domain_analysis/pfam_db/*
 data/orthogroup_domain_analysis/hmm_projection/*
 data/orthogroup_domain_analysis/*
-data/domain_physicochemical/domainproperties/
+data/domain_physicochemical/domainproperties/*
