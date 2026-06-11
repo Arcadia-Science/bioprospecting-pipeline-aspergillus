@@ -39,12 +39,22 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--config", type=Path, default=None)
     p.add_argument("--parallel", type=int, default=1)
     p.add_argument("--force", action="store_true")
+    p.add_argument("--source", choices=["ted", "pfam"], default="ted",
+                   help="Primary annotation source. Default: ted (with Pfam fallback).")
+    p.add_argument("--no-pfam-fallback", action="store_true",
+                   help="Disable Pfam-A fallback when TED finds no clusters.")
+    p.add_argument("--no-projection", action="store_true",
+                   help="Disable HMM projection (faster, but recall drops).")
     return p
 
 
-def _process_one(og: str, *, cfg, force: bool) -> dict:
+def _process_one(og: str, *, cfg, force: bool, source: str,
+                 pfam_fallback: bool, enable_projection: bool) -> dict:
     try:
-        return lib.process_orthogroup(og, cfg=cfg, force=force)
+        return lib.process_orthogroup(
+            og, cfg=cfg, force=force, source=source,
+            pfam_fallback=pfam_fallback, enable_projection=enable_projection,
+        )
     except Exception as exc:
         logger.exception("%s: failed", og)
         return {"orthogroup": og, "error": repr(exc), "skipped": False, "paths_written": []}
@@ -58,12 +68,17 @@ def main(argv: list[str] | None = None) -> int:
     logger.info("Resolved %d orthogroup(s); mode=%s parallel=%d",
                 len(ogs), cfg.mode, args.parallel)
 
+    fn_args = dict(
+        cfg=cfg, force=args.force, source=args.source,
+        pfam_fallback=not args.no_pfam_fallback,
+        enable_projection=not args.no_projection,
+    )
     if args.parallel > 1:
         results = Parallel(n_jobs=args.parallel, backend="loky")(
-            delayed(_process_one)(og, cfg=cfg, force=args.force) for og in ogs
+            delayed(_process_one)(og, **fn_args) for og in ogs
         )
     else:
-        results = [_process_one(og, cfg=cfg, force=args.force) for og in ogs]
+        results = [_process_one(og, **fn_args) for og in ogs]
 
     summary = pd.DataFrame(results)
     summary_path = paths.domain_index_local(cfg=cfg)

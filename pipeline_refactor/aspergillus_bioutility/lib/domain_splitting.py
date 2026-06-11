@@ -1,20 +1,18 @@
-"""Per-orthogroup domain splitting (TED-only path, no HMM projection, no fold redundancy).
+"""Per-orthogroup domain splitting (TED + Pfam fallback + HMM projection).
 
-Phase-2.3a port of `notebooks/domain/domain_splitting.ipynb`. Faithfully implements:
+Phase-2.3a/b port of `notebooks/domain/domain_splitting.ipynb`:
 
   1. Stream the orthogroup's MSA from NovelTree S3 → degap → `{accession: sequence}`.
   2. Skip OGs with fewer than `MIN_MEMBERS_WITH_STRUCTURE` proteins backed by an
      AlphaFold PDB (we can't slice domains we can't see).
-  3. Pull each member's TED domain calls from the on-disk lookup pickle.
-  4. Resolve nested / contained TED hits per protein (keep larger by default).
-  5. KDE-cluster the surviving (start_frac, end_frac) calls across all members
-     into positional `putdom1`, `putdom2`, ... clusters.
+  3. Annotate per the TED path: TED lookup → overlap resolution → KDE clustering.
+  4. **(2.3b)** If TED found nothing, fall back to Pfam-A via `hmmscan`.
+  5. **(2.3b)** HMM-project members without direct calls: build an HMM from each
+     cluster's reference subsequences, scan the unannotated members.
   6. Write per-cluster FASTA + per-(member, domain) sliced PDBs to S3, and a
-     per-OG `domain_lists/<OG>_domains_first_pass.tsv` manifest.
+     per-OG `domain_manifest.tsv`.
 
-Skipped vs the legacy notebook (will land in 2.3b / 2.3c):
-  - Pfam-A fallback when TED finds nothing.
-  - HMM projection for members without direct TED calls.
+Deferred to 2.3c:
   - TM-align-based fold-redundancy detection and `findom*_copy*` relabeling.
   - The combined per-base-domain FASTA promotion (`putdom*` → `domain*`).
 """
@@ -33,6 +31,7 @@ from pathlib import Path
 import boto3
 import numpy as np
 import pandas as pd
+import subprocess
 from Bio import SeqIO
 from Bio.PDB import PDBIO, PDBParser, Select
 from scipy.ndimage import label as _nd_label
@@ -70,6 +69,36 @@ MIN_DOMAIN_ABSOLUTE_MEMBERS: int = 3
 _TED_CONFIDENCE_RANK = {"TED_high": 0, "TED_med": 1, "TED_low": 2}
 
 _PRESENT_GENES_GLOB = "*_present_genes.txt"
+
+# Pfam fallback knobs
+PFAM_FALLBACK_IF_NO_TED: bool = True
+USE_PFAM_GATHERING: bool = True
+HMMSCAN_EVALUE: float = 1e-3
+HMMSCAN_DOM_EVALUE: float = 1e-3
+HMMSCAN_CPU: int = 4
+OVERLAP_THRESHOLD: float = 0.5
+SAME_FAMILY_OVERLAP_THRESHOLD: float = 0.5
+TANDEM_COPY_FRACTION: float = 0.5
+
+# HMM projection knobs
+HMM_PROJECTION_ENABLED: bool = True
+MIN_REFS_FOR_HMM: int = 3
+HMM_PROJECT_EVALUE: float = 1e-3
+HMM_PROJECT_MIN_COVERAGE: float = 0.5
+HMM_PROJECT_MIN_LENGTH_FRAC: float = 0.5
+HMM_PROJECT_OVERLAP_THRESHOLD: float = 0.5
+
+DOMTBL_COLS = [
+    "target_name", "target_acc", "tlen",
+    "query_name", "query_acc", "qlen",
+    "full_evalue", "full_score", "full_bias",
+    "dom_num", "dom_of",
+    "dom_cevalue", "dom_ievalue", "dom_score", "dom_bias",
+    "hmm_from", "hmm_to",
+    "ali_from", "ali_to",
+    "env_from", "env_to",
+    "posterior_prob", "description",
+]
 
 
 # ---------------------------------------------------------------------------
@@ -573,6 +602,374 @@ def write_domain_manifest(og: str, labelled: pd.DataFrame, *, cfg: Config) -> st
 
 
 # ---------------------------------------------------------------------------
+# Pfam fallback (used when TED returns nothing)
+# ---------------------------------------------------------------------------
+
+def ensure_pfam_hmm(cfg: Config) -> Path:
+    """Return the prepared Pfam-A.hmm path; verify the hmmpress indices exist."""
+    hmm = cfg.afdb_pfam_hmm
+    if not hmm.exists():
+        raise FileNotFoundError(
+            f"Pfam-A HMM not found at {hmm}. Download and `hmmpress` it once "
+            "before running domain_splitting with Pfam fallback enabled."
+        )
+    if not hmm.with_suffix(".hmm.h3i").exists():
+        logger.info("Pfam-A.hmm at %s is not pressed; running hmmpress…", hmm)
+        subprocess.run(["hmmpress", str(hmm)], check=True)
+    return hmm
+
+
+def parse_domtblout(path: Path) -> pd.DataFrame:
+    """Parse a HMMER `--domtblout` file into a DataFrame."""
+    rows = []
+    with open(path) as fh:
+        for line in fh:
+            if line.startswith("#") or not line.strip():
+                continue
+            parts = line.rstrip().split(None, len(DOMTBL_COLS) - 1)
+            if len(parts) < len(DOMTBL_COLS):
+                continue
+            rows.append(parts)
+    if not rows:
+        return pd.DataFrame(columns=DOMTBL_COLS)
+    df = pd.DataFrame(rows, columns=DOMTBL_COLS)
+    for col in (
+        "tlen", "qlen", "full_evalue", "full_score", "full_bias",
+        "dom_num", "dom_of", "dom_cevalue", "dom_ievalue", "dom_score", "dom_bias",
+        "hmm_from", "hmm_to", "ali_from", "ali_to", "env_from", "env_to",
+        "posterior_prob",
+    ):
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+    return df
+
+
+def run_hmmscan(fasta_path: Path, out_dir: Path, *, cfg: Config) -> pd.DataFrame:
+    """Scan a FASTA against Pfam-A. Uses gathering thresholds by default."""
+    hmm = ensure_pfam_hmm(cfg)
+    domtbl = out_dir / (fasta_path.stem + ".domtbl")
+    cmd = [
+        "hmmscan",
+        "--cpu", str(HMMSCAN_CPU),
+        "--domtblout", str(domtbl),
+        "-o", "/dev/null",
+    ]
+    if USE_PFAM_GATHERING:
+        cmd.append("--cut_ga")
+    else:
+        cmd += ["-E", str(HMMSCAN_EVALUE), "--domE", str(HMMSCAN_DOM_EVALUE)]
+    cmd += [str(hmm), str(fasta_path)]
+    subprocess.run(cmd, check=True)
+    return parse_domtblout(domtbl)
+
+
+def resolve_overlaps(
+    df: pd.DataFrame,
+    *,
+    threshold: float = OVERLAP_THRESHOLD,
+    same_family_threshold: float = SAME_FAMILY_OVERLAP_THRESHOLD,
+) -> pd.DataFrame:
+    """Pfam-style overlap resolution. Walks hits per protein by E-value and drops
+    a hit only if it overlaps a kept hit by more than the relevant threshold of
+    its own length. Two thresholds so that same-family and different-family
+    overlaps can be tuned independently."""
+    if df.empty:
+        return df
+    keep_rows = []
+    for _, group in df.sort_values("dom_ievalue").groupby("query_name", sort=False):
+        kept: list[tuple[int, int, str]] = []
+        for _, row in group.iterrows():
+            a, b = int(row["env_from"]), int(row["env_to"])
+            length = b - a + 1
+            target = row["target_name"]
+            too_much = False
+            for ka, kb, kt in kept:
+                ov = max(0, min(b, kb) - max(a, ka) + 1)
+                cutoff = same_family_threshold if kt == target else threshold
+                if ov / length > cutoff:
+                    too_much = True
+                    break
+            if not too_much:
+                kept.append((a, b, target))
+                keep_rows.append(row)
+    if not keep_rows:
+        return df.iloc[0:0]
+    return pd.DataFrame(keep_rows).sort_values(["query_name", "env_from"]).reset_index(drop=True)
+
+
+def assign_domain_labels(df: pd.DataFrame, n_members: int) -> pd.DataFrame:
+    """Order Pfam families by member count (desc, tie-break by mean N-term),
+    drop families with too few members, and label tandem-repeat copies as
+    `_copyN` when copies appear in ≥ TANDEM_COPY_FRACTION of members."""
+    if df.empty:
+        out = df.copy()
+        out["domain_label"] = []
+        return out
+
+    members_with_family = df.groupby("target_name")["query_name"].nunique()
+    mean_start = df.groupby("target_name")["env_from"].mean()
+    fam_order = pd.DataFrame({"n_members": members_with_family, "mean_start": mean_start})
+    fam_order = fam_order.sort_values(["n_members", "mean_start"], ascending=[False, True])
+
+    if n_members > 0:
+        cutoff = max(MIN_MEMBER_FRACTION * n_members, MIN_DOMAIN_ABSOLUTE_MEMBERS)
+        kept_fams = fam_order[fam_order["n_members"] >= cutoff]
+    else:
+        kept_fams = fam_order
+
+    base_label_map = {fam: f"putdom{i+1}" for i, fam in enumerate(kept_fams.index)}
+    df = df[df["target_name"].isin(base_label_map)].copy()
+    if df.empty:
+        df["domain_label"] = []
+        return df
+
+    copies_per_seq = df.groupby(["target_name", "query_name"]).size()
+    is_repeat: dict[str, bool] = {}
+    for fam in base_label_map:
+        seqs_with_repeats = (copies_per_seq.get(fam, pd.Series(dtype=int)) >= 2).sum()
+        is_repeat[fam] = n_members > 0 and seqs_with_repeats / n_members >= TANDEM_COPY_FRACTION
+
+    df = df.sort_values(["query_name", "target_name", "env_from"]).copy()
+    labels: list[str | None] = []
+    for (_acc, fam), group in df.groupby(["query_name", "target_name"], sort=False):
+        base = base_label_map[fam]
+        if is_repeat[fam] and len(group) > 1:
+            labels.extend(f"{base}_copy{i+1}" for i in range(len(group)))
+        elif len(group) > 1:
+            best_idx = group["dom_ievalue"].idxmin()
+            for idx in group.index:
+                labels.append(base if idx == best_idx else None)
+        else:
+            labels.append(base)
+    df["domain_label"] = labels
+    df = df[df["domain_label"].notna()].copy()
+    return df.sort_values(["query_name", "env_from"]).reset_index(drop=True)
+
+
+def _normalise_pfam_to_ted_columns(pfam_df: pd.DataFrame, seqs: dict[str, str]) -> pd.DataFrame:
+    """Map Pfam-path columns onto the TED-path row layout so downstream code
+    (cluster filtering, writers) doesn't care which annotation source we used."""
+    if pfam_df.empty:
+        return pfam_df
+    out = pfam_df.copy()
+    out["fasta_length"] = out["query_name"].map(lambda a: len(seqs.get(a, "")))
+    out["chain_length"] = out["fasta_length"]
+    out["is_multi_segment"] = False
+    out["intersegment_gap"] = 0
+    out["segments"] = out.apply(lambda r: [(int(r["env_from"]), int(r["env_to"]))], axis=1)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# HMM projection
+# ---------------------------------------------------------------------------
+
+def _check_projection_tools() -> bool:
+    return all(shutil.which(t) is not None for t in ("mafft", "hmmbuild", "hmmsearch"))
+
+
+def build_domain_hmm(
+    og: str,
+    label: str,
+    ref_subseqs: dict[str, str],
+    work_dir: Path,
+) -> Path | None:
+    """Align reference subsequences with MAFFT and build an HMM with hmmbuild."""
+    if len(ref_subseqs) < MIN_REFS_FOR_HMM:
+        return None
+    work = work_dir / og
+    work.mkdir(parents=True, exist_ok=True)
+    fa = work / f"{label}_refs.fa"
+    aln = work / f"{label}_refs.aln.fa"
+    hmm = work / f"{label}.hmm"
+    if hmm.exists():
+        return hmm
+    with open(fa, "w") as f:
+        for acc, sub in ref_subseqs.items():
+            f.write(f">{acc}\n{sub}\n")
+    with open(aln, "w") as out:
+        subprocess.run(["mafft", "--auto", "--quiet", str(fa)], check=True, stdout=out)
+    subprocess.run(
+        ["hmmbuild", "-n", f"{og}_{label}", str(hmm), str(aln)],
+        check=True, capture_output=True,
+    )
+    return hmm
+
+
+def search_hmm_against_candidates(
+    hmm_path: Path,
+    candidate_seqs: dict[str, str],
+    work: Path,
+) -> pd.DataFrame:
+    """Run hmmsearch and parse the domtblout. Returns one row per domain hit."""
+    if not candidate_seqs:
+        return pd.DataFrame()
+    cand_fa = work / f"{hmm_path.stem}_candidates.fa"
+    domtbl = work / f"{hmm_path.stem}_candidates.domtbl"
+    with open(cand_fa, "w") as f:
+        for acc, seq in candidate_seqs.items():
+            f.write(f">{acc}\n{seq}\n")
+    subprocess.run([
+        "hmmsearch",
+        "--domtblout", str(domtbl),
+        "-o", "/dev/null",
+        "-E", str(HMM_PROJECT_EVALUE),
+        "--domE", str(HMM_PROJECT_EVALUE),
+        str(hmm_path), str(cand_fa),
+    ], check=True)
+    rows = []
+    with open(domtbl) as fh:
+        for line in fh:
+            if line.startswith("#") or not line.strip():
+                continue
+            parts = line.rstrip().split(None, 22)
+            if len(parts) < 23:
+                continue
+            try:
+                rows.append({
+                    "query_name": parts[0],
+                    "hmm_length": int(parts[5]),
+                    "dom_ievalue": float(parts[12]),
+                    "env_from": int(parts[19]),
+                    "env_to": int(parts[20]),
+                })
+            except (ValueError, IndexError):
+                continue
+    return pd.DataFrame(rows)
+
+
+def filter_projection_hits(
+    hits: pd.DataFrame, ref_lengths: list[int], hmm_length: int,
+) -> pd.DataFrame:
+    """Apply E-value, HMM-coverage, and length-vs-reference filters."""
+    if hits.empty:
+        return hits
+    median_ref_len = float(np.median(ref_lengths)) if ref_lengths else 0.0
+    df = hits.copy()
+    df["hit_length"] = df["env_to"] - df["env_from"] + 1
+    df["hmm_coverage"] = df["hit_length"] / max(hmm_length, 1)
+    df["length_frac_vs_ref"] = (
+        df["hit_length"] / median_ref_len if median_ref_len > 0 else 0.0
+    )
+    keep = (
+        (df["dom_ievalue"] <= HMM_PROJECT_EVALUE)
+        & (df["hmm_coverage"] >= HMM_PROJECT_MIN_COVERAGE)
+        & (df["length_frac_vs_ref"] >= HMM_PROJECT_MIN_LENGTH_FRAC)
+    )
+    return (
+        df[keep]
+        .sort_values("dom_ievalue")
+        .drop_duplicates(subset=["query_name"], keep="first")
+        .reset_index(drop=True)
+    )
+
+
+def project_missing_members(
+    og: str,
+    labelled: pd.DataFrame,
+    seqs: dict[str, str],
+    work_dir: Path,
+    *,
+    cfg: Config,
+) -> pd.DataFrame:
+    """For each cluster, build an HMM from its direct calls and scan members
+    that don't have a direct call yet. Returns rows to append to `labelled`.
+
+    Cross-cluster overlap resolution: a candidate projection is dropped if it
+    overlaps either an existing direct call OR a higher-confidence projection
+    already accepted on the same member by more than `HMM_PROJECT_OVERLAP_THRESHOLD`.
+    """
+    if not HMM_PROJECTION_ENABLED or labelled.empty or not _check_projection_tools():
+        return pd.DataFrame()
+
+    accs_with_pdb = {acc for acc in seqs if pdb_s3_key(acc, cfg=cfg) is not None}
+
+    def _overlap_frac(a_start, a_end, b_start, b_end):
+        a_len = a_end - a_start + 1
+        if a_len <= 0:
+            return 0.0
+        ov = max(0, min(a_end, b_end) - max(a_start, b_start) + 1)
+        return ov / a_len
+
+    # Phase 1: gather candidate projections from every cluster
+    candidates: list[dict] = []
+    for label, dom_df in labelled.groupby("domain_label"):
+        ref_accs = set(dom_df["query_name"])
+        candidate_accs = accs_with_pdb - ref_accs
+        if not candidate_accs:
+            continue
+        ref_subseqs: dict[str, str] = {}
+        ref_lengths: list[int] = []
+        for _, row in dom_df.iterrows():
+            acc = row["query_name"]
+            seq = seqs.get(acc)
+            if seq is None:
+                continue
+            start, end = int(row["env_from"]), int(row["env_to"])
+            sub = seq[start - 1:end]
+            if len(sub) >= 20:
+                ref_subseqs[acc] = sub
+                ref_lengths.append(len(sub))
+        if len(ref_subseqs) < MIN_REFS_FOR_HMM:
+            continue
+        hmm = build_domain_hmm(og, str(label), ref_subseqs, work_dir)
+        if hmm is None:
+            continue
+        hmm_length = 0
+        with open(hmm) as fh:
+            for line in fh:
+                if line.startswith("LENG"):
+                    hmm_length = int(line.split()[1])
+                    break
+        cand_seqs = {acc: seqs[acc] for acc in candidate_accs if acc in seqs}
+        hits = search_hmm_against_candidates(hmm, cand_seqs, work_dir / og)
+        kept = filter_projection_hits(hits, ref_lengths, hmm_length)
+        base_target = dom_df["target_name"].iloc[0]
+        for _, h in kept.iterrows():
+            candidates.append({
+                "query_name": h["query_name"],
+                "target_name": f"{base_target}_hmmproj",
+                "env_from": int(h["env_from"]),
+                "env_to": int(h["env_to"]),
+                "dom_ievalue": float(h["dom_ievalue"]),
+                "domain_label": label,
+            })
+
+    if not candidates:
+        return pd.DataFrame()
+
+    # Phase 2: resolve overlaps across all candidates (per member)
+    occupied: dict[str, list[tuple[int, int]]] = {}
+    for _, ex in labelled.iterrows():
+        occupied.setdefault(ex["query_name"], []).append(
+            (int(ex["env_from"]), int(ex["env_to"]))
+        )
+
+    cand_df = (
+        pd.DataFrame(candidates)
+        .sort_values(["dom_ievalue", "domain_label", "query_name", "env_from"])
+        .reset_index(drop=True)
+    )
+    accepted: list[dict] = []
+    for _, h in cand_df.iterrows():
+        member = h["query_name"]
+        hs, he = int(h["env_from"]), int(h["env_to"])
+        clash = False
+        for es, ee in occupied.get(member, []):
+            if _overlap_frac(hs, he, es, ee) > HMM_PROJECT_OVERLAP_THRESHOLD:
+                clash = True
+                break
+        if clash:
+            continue
+        accepted.append(h.to_dict())
+        occupied.setdefault(member, []).append((hs, he))
+
+    if not accepted:
+        return pd.DataFrame()
+    out = pd.DataFrame(accepted)
+    return out[["query_name", "target_name", "env_from", "env_to", "dom_ievalue", "domain_label"]]
+
+
+# ---------------------------------------------------------------------------
 # Per-OG orchestration
 # ---------------------------------------------------------------------------
 
@@ -581,11 +978,13 @@ def process_orthogroup(
     *,
     cfg: Config | None = None,
     force: bool = False,
+    source: str = "ted",
+    pfam_fallback: bool = PFAM_FALLBACK_IF_NO_TED,
+    enable_projection: bool = HMM_PROJECTION_ENABLED,
 ) -> dict:
-    """TED-only domain split for one OG. Returns a summary dict.
+    """TED + Pfam fallback + HMM projection for one OG.
 
-    Writes per-cluster FASTAs (`paths.domain_fasta`), sliced PDBs
-    (`paths.domain_pdb`), and a manifest (`paths.domain_manifest`).
+    `source`: ``"ted"`` (default) or ``"pfam"`` to start with the Pfam path.
     """
     cfg = cfg if cfg is not None else load_config()
     manifest_uri = paths.domain_manifest(og, cfg=cfg)
@@ -610,18 +1009,59 @@ def process_orthogroup(
                 "paths_written": [],
             }
 
-        # Annotate, resolve overlaps, KDE-cluster
-        raw = get_ted_domains_for_orthogroup(seqs, cfg=cfg)
-        resolved = resolve_ted_overlaps(raw)
-        labelled = cluster_ted_domains(resolved, n_members=len(seqs))
+        used_source = source
+        if source == "pfam":
+            raw_pfam = run_hmmscan(ungapped, td_path, cfg=cfg)
+            resolved = resolve_overlaps(raw_pfam)
+            labelled = assign_domain_labels(resolved, n_members=len(seqs))
+            labelled = _normalise_pfam_to_ted_columns(labelled, seqs)
+        else:
+            raw = get_ted_domains_for_orthogroup(seqs, cfg=cfg)
+            resolved = resolve_ted_overlaps(raw)
+            labelled = cluster_ted_domains(resolved, n_members=len(seqs))
+            if labelled.empty and pfam_fallback:
+                logger.info("%s: TED found no clusters; trying Pfam-A fallback…", og)
+                raw_pfam = run_hmmscan(ungapped, td_path, cfg=cfg)
+                resolved_pfam = resolve_overlaps(raw_pfam)
+                labelled = assign_domain_labels(resolved_pfam, n_members=len(seqs))
+                labelled = _normalise_pfam_to_ted_columns(labelled, seqs)
+                used_source = "pfam_fallback"
+
         if labelled.empty:
-            logger.info("%s: TED produced no surviving clusters", og)
+            logger.info("%s: no clusters from %s%s", og, source,
+                        " (Pfam fallback also empty)" if pfam_fallback and source == "ted" else "")
             return {
                 "orthogroup": og, "n_members": len(seqs),
                 "n_with_structure": n_with_structure,
-                "n_clusters": 0, "skipped": False, "status": "no_ted_clusters",
+                "n_clusters": 0, "skipped": False, "status": "no_clusters",
                 "paths_written": [],
             }
+
+        # HMM projection — recover members without direct calls
+        n_projected = 0
+        if enable_projection:
+            proj_dir = td_path / "hmm_projection"
+            proj_dir.mkdir(parents=True, exist_ok=True)
+            projected = project_missing_members(og, labelled, seqs, proj_dir, cfg=cfg)
+            if not projected.empty:
+                logger.info("%s: HMM projection recovered %d hit(s)", og, len(projected))
+                n_projected = len(projected)
+                # Carry through the QC columns (projection rows don't have them)
+                for col, default in (
+                    ("segments", None), ("is_multi_segment", False),
+                    ("intersegment_gap", 0), ("chain_length", float("nan")),
+                    ("fasta_length", float("nan")),
+                ):
+                    if col not in projected.columns:
+                        projected[col] = default
+                projected["fasta_length"] = projected["query_name"].map(
+                    lambda a: len(seqs.get(a, ""))
+                )
+                labelled = (
+                    pd.concat([labelled, projected], ignore_index=True)
+                    .sort_values(["query_name", "env_from"])
+                    .reset_index(drop=True)
+                )
 
         # Stamp metadata on every row and write outputs
         labelled = labelled.copy()
@@ -639,6 +1079,8 @@ def process_orthogroup(
         "n_with_structure": n_with_structure,
         "n_clusters": int(labelled["domain_label"].nunique()),
         "n_domain_rows": int(len(labelled)),
+        "n_projected": n_projected,
+        "annotation_source": used_source,
         "skipped": False,
         "status": "ok",
         "paths_written": paths_written,

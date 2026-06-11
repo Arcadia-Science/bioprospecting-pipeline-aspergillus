@@ -34,6 +34,7 @@ class Config:
     afdb_structures_prefix: str
     afdb_present_genes_dir: Path
     afdb_ted_lookup_pickle: Path
+    afdb_pfam_hmm: Path
     local_results_dir: Path
     local_cache_dir: Path
 
@@ -92,6 +93,9 @@ def load_config(path: Path | str | None = None) -> Config:
         ).expanduser(),
         afdb_ted_lookup_pickle=Path(
             afdb.get("ted_lookup_pickle", "data/protein_structures/alphafold/ted_lookup.pkl")
+        ).expanduser(),
+        afdb_pfam_hmm=Path(
+            afdb.get("pfam_hmm", "data/domain_splitting/pfam_db/Pfam-A.hmm")
         ).expanduser(),
         local_results_dir=Path(local["results_dir"]).expanduser(),
         local_cache_dir=Path(local["cache_dir"]).expanduser(),

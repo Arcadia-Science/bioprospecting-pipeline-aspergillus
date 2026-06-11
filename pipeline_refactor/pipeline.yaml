@@ -25,6 +25,9 @@ afdb:
   # Cached pickle of `{accession: [domain records...]}` derived from the TED
   # bulk TSV. Built once by domain_splitting on first use.
   ted_lookup_pickle: data/protein_structures/alphafold/ted_lookup.pkl
+  # Pre-pressed Pfam-A HMM database used for the Pfam fallback path and HMM
+  # projection. Built once by `ensure_pfam_hmm()` on first use.
+  pfam_hmm: data/domain_splitting/pfam_db/Pfam-A.hmm
 
 local:
   results_dir: data/
