@@ -221,10 +221,8 @@ The two failure modes that bite when half of the artifacts move to S3:
 
 1. **Phase 1 — Foundations (no functional change).** Detailed checklist in "Phase 1 — implementation checklist" below.
 
-2. **Phase 2 — Refactor the gating step and the domain-only path.**
-   - Convert `domain_splitting.ipynb` to `aspergillus_bioutility.steps.domain_splitting`.
-   - Then `domain_properties` and `domain_rf`. This trio already supports the `domain_only` mode end-to-end, so we can ship and validate `--mode domain_only` before any whole-protein work lands.
-   - Push outputs to S3 under the new path scheme. Update each notebook to be a thin wrapper for single-OG debugging.
+2. **Phase 2 — Convert the domain-only steps to scripts.** Detailed checklist in "Phase 2 — implementation checklist" below.
+   - Note: implementation order is *reversed* from the orchestrator's runtime order. We port the leaf steps (`domain_properties`, `domain_rf`) first because they consume existing legacy `data/domain_splitting/domain_fastas/*.fasta` outputs from the prior notebook runs, so we can develop and validate them today without `domain_splitting` being done. The biggest port (`domain_splitting`, with TED + Pfam + foldseek + ~11 GB of reference data) comes last when the lib/steps/tests patterns are battle-tested.
 
 3. **Phase 3 — Refactor the whole-protein steps (only needed for `full` mode).**
    - `tm_scores`, `patristic_distances`, `properties_outliers`. None of these block each other once the resolver and path layer exist.
@@ -363,6 +361,107 @@ All of these must be true before declaring Phase 1 done:
 - [x] `pytest pipeline_refactor/tests/` is green with AWS credentials configured.
 - [x] `python -m aspergillus_bioutility.orthogroups --out og_list.csv` writes a CSV with ~16,500 OGs (matches NovelTree's count from the existing notebook runs).
 - [x] `python -c "from aspergillus_bioutility.paths import domain_fasta; from aspergillus_bioutility.config import load_config; print(domain_fasta('OG0000001', 1, cfg=load_config()))"` prints `s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/{run_id}/domain_splitting/domain_fastas/OG0000001_domain1.fa` with `{run_id}` substituted.
+
+## Phase 2 — implementation checklist
+
+Four sub-steps. We port the leaf steps first (they consume legacy `data/domain_splitting/domain_fastas/*.fasta` and can be developed today), then the heavy gating step, then an end-to-end smoke test.
+
+Each step ships with the same shape: `lib/<step>.py` exposes a pure `process_orthogroup(og, *, cfg=None) -> dict` function. `steps/<step>.py` is a CLI driver that loops over a resolved OG list, skips OGs whose outputs already exist, parallelises via `joblib`, and writes one aggregated summary row per OG to a local CSV. Each step declares `MODES = {...}` so the orchestrator can prune the DAG by mode.
+
+### 2.1 — `domain_properties` (start here)
+
+The smallest port: pure Python (BioPython + sklearn), no external binaries, no reference-data downloads.
+
+- [x] Create `pipeline_refactor/aspergillus_bioutility/lib/domain_properties.py` with the per-OG processing logic ported from `notebooks/domain/domain_properties.ipynb`:
+  - `clean_sequence(seq) -> str` — normalise (uppercase, strip gaps/stops/non-standard AAs).
+  - `compute_properties(seq_id, clean_seq, *, include_extras=False) -> dict | None` — 12 physchem props via BioPython's `ProteinAnalysis`.
+  - `_mad_z(values) -> ndarray` — Iglewicz-Hoaglin modified z-score.
+  - `run_outlier_analysis(df, *, label, mad_k=3.5, iso_trees=200) -> dict` — PCA + IsolationForest + Mahalanobis + driver analysis.
+  - `compute_physchem_peripherality(outlier_results, parse_parent, og, *, agg="max") -> tuple[DataFrame, DataFrame]` — per-protein z-rollup.
+  - `process_orthogroup(og: str, *, cfg=None, fasta_dir=None) -> dict` — main entry. `fasta_dir` defaults to the legacy `data/domain_splitting/domain_fastas/` for development; production callers leave it `None` and we resolve via `paths.complete_members(og)` + S3.
+- [x] Create `pipeline_refactor/aspergillus_bioutility/steps/domain_properties.py`:
+  - `MODES = {"full", "domain_only"}`.
+  - CLI: `--orthogroups`, `--config`, `--parallel`, `--force` (re-run even if outputs exist), `--fasta-dir` (override for local development).
+  - For each OG: check `paths.domain_property_table(og, 1)` exists; if not, run `process_orthogroup`; write per-domain TSVs and the aggregated peripherality CSV via `io.open_for_write`.
+  - Append one row per OG to a local summary CSV at `paths.domain_consensus_outliers_local()`.
+- [x] Tests (`tests/test_domain_properties.py`):
+  - Unit test `clean_sequence` (drops X, *, gaps; uppercases).
+  - Unit test `_mad_z` (zero variance returns zeros; symmetric input gives symmetric output).
+  - Unit test `compute_properties` against a known short sequence (compare with `ProteinAnalysis` output).
+  - Integration test: a tiny in-memory FASTA fixture for 6 sequences across 2 domains; run `process_orthogroup` and assert per-domain property TSV shape + outlier columns.
+- [x] Validation against legacy data:
+  - Pick OG0001778 (has existing `data/domain_splitting/domain_fastas/` + `data/domain_properties/`).
+  - Run `process_orthogroup("OG0001778", fasta_dir=Path("data/domain_splitting/domain_fastas"))`.
+  - Compare per-property columns against `data/domain_properties/OG0001778_domain*_properties.tsv` for byte-identical match on deterministic fields (mol weight, GRAVY, etc.); allow ε-tolerance for sklearn-randomised outputs (Isolation Forest, PCA via SVD-randomized solver).
+- [x] Acceptance: tests green; legacy comparison shows identical property values for ≥3 OGs.
+
+### 2.2 — `domain_rf` (domain tree analysis)
+
+Medium complexity: subprocess calls to MAFFT + IQ-TREE, ete3 for tree manipulation, fetches the reference OG tree from S3.
+
+- [ ] Confirm `mafft`, `iqtree2` (or `iqtree`), `ete3` available in `aspergillus-bioutility-env`. Install via `mamba install -c bioconda mafft iqtree ete3` if missing.
+- [ ] Create `lib/domain_rf.py`:
+  - `parse_fasta_name(path) -> (og, domain_label)`, `header_to_gene(header) -> str`, `leaf_to_gene(leaf) -> str`, `relabel_fasta(src, dst) -> int`.
+  - `run_mafft(in_fasta, out_aln, threads=4, args=("--auto",))` — subprocess wrapper, raises on non-zero exit.
+  - `run_iqtree(aln, out_tree, model="LG", extra=("-fast",), threads=4)` — same.
+  - `patristic_from_tree(tree, og, domain) -> (long_df, matrix_df)`.
+  - `rf_vs_og(domain_tree, og_tree, *, min_shared=4) -> dict` — Robinson-Foulds on shared leaves with thresholding.
+  - `get_og_tree(og, *, cfg=None) -> ete3.Tree | None` — pulls from `cfg.noveltree_tree_prefix + "original/"` with `_iqt`-preferred lookup, caches the parsed Tree in-process.
+  - `process_one_domain(og, domain, fasta_uri, *, cfg=None) -> dict` — relabel → MAFFT → IQ-TREE → patristic → RF; returns one summary row.
+  - `process_orthogroup(og, *, cfg=None, fasta_dir=None) -> dict` — loops `process_one_domain` over all domains of an OG, writes alignments/trees/matrices/patristic to their respective S3 paths via `paths.domain_alignment`, etc., and one per-OG CSV via `paths.domain_rf_summary`.
+- [ ] Create `steps/domain_rf.py`:
+  - `MODES = {"full", "domain_only"}`.
+  - Same CLI shape as 2.1. Adds `--threads` (passed to MAFFT/IQ-TREE).
+- [ ] Tests:
+  - Unit test `header_to_gene` / `leaf_to_gene` / `relabel_fasta` / `parse_fasta_name`.
+  - Unit test `rf_vs_og` on two manually-constructed `ete3.Tree`s with known overlap and known RF.
+  - Integration test marked `@pytest.mark.slow`: tiny 5-seq FASTA → MAFFT + IQ-TREE → assert output files exist and tree parses.
+- [ ] Validation: cross-check `rf` / `norm_rf` values for 3 OGs against `data/domain_tree_analysis/domain_vs_og_rf/*.csv`.
+
+### 2.3 — `domain_splitting`
+
+The biggest port. Two pipelines (TED + Pfam), HMM projection, fold-redundancy detection, PDB slicing. Heavy reference data needs caching.
+
+- [ ] Reference data plumbing in `lib/domain_splitting_refdata.py`:
+  - `pfam_hmm_path(*, cfg=None) -> Path` — downloads + `hmmpress`es Pfam-A.hmm into `cfg.local_cache_dir / "pfam/"` on first call (~1.5 GB).
+  - `ted_lookup_path(*, cfg=None) -> Path` — downloads TED bulk TSV into `cfg.local_cache_dir / "ted/"` on first call (~9.6 GB), filters to Aspergillus accessions (using the `present_genes` lookups), pickles the result.
+  - Both raise a clear error if the reference data isn't ready and the auto-download is disabled (`download_refdata: false` in `pipeline.yaml`).
+- [ ] Confirm HMMER (`hmmscan`, `hmmpress`, `hmmsearch`, `hmmbuild`) + `tmtools` (for TM-align) are available; document any conda install in `envs/`.
+- [ ] Create `lib/domain_splitting.py` porting from `notebooks/domain/domain_splitting.ipynb`:
+  - Sequence helpers: `degap_msa_to_fasta`, `base_domain`.
+  - TED path: `get_ted_domains_for_orthogroup`, `resolve_ted_overlaps`, `cluster_ted_domains`.
+  - Pfam path: `run_hmmscan`, `resolve_overlaps`, `assign_domain_labels`.
+  - Projection: `project_missing_members`.
+  - Fold redundancy: `compute_cluster_fold_groups`, `apply_fold_relabel`.
+  - Output writers: `write_domain_fastas`, `write_combined_domain_fastas`, `write_orthogroup_domain_list`, `slice_orthogroup_pdbs`.
+  - `process_orthogroup(og, *, cfg=None) -> dict` — pulls MSA + PDBs, runs the chosen pipeline (TED with Pfam fallback by default), writes domain FASTAs / PDBs / manifest / complete-members to S3 via `paths.*`.
+- [ ] Create `steps/domain_splitting.py`:
+  - `MODES = {"full", "domain_only"}`.
+  - CLI flags: `--orthogroups`, `--config`, `--parallel`, `--force`, `--source {ted,pfam,auto}` (override `DOMAIN_SOURCE`), `--no-fold-grouping`.
+- [ ] Tests:
+  - Unit tests for the small helpers (`base_domain`, overlap resolvers, etc.).
+  - Integration test mocked with a tiny TED lookup dict and a tiny Pfam fixture.
+- [ ] Validation: run on OG0001778 + OG0000967 + OG0002186 (all have legacy outputs). Compare:
+  - Domain count per OG (exact match).
+  - Per-domain FASTA membership (set equality).
+  - PDB slice ranges (exact match).
+
+### 2.4 — Integration smoke (domain_only mode end-to-end)
+
+- [ ] `tests/test_integration_domain_only.py`:
+  - Pick 3 small OGs that have legacy outputs.
+  - Run `steps.domain_splitting → steps.domain_properties → steps.domain_rf` in sequence on those 3.
+  - Assert: all expected S3 keys (`paths.domain_fasta`, `paths.domain_property_table`, `paths.domain_rf_summary`, ...) now exist.
+  - Assert: the local summary CSVs each have 3 rows.
+  - Marked `@pytest.mark.slow`; skipped by default.
+- [ ] One-liner driver script (`scripts/run_domain_only.sh` or a Makefile target) that ties the three CLIs together for ad-hoc local runs.
+
+### Phase 2 acceptance
+
+- [ ] `pytest pipeline_refactor/tests/ -m "not s3 and not slow"` is green.
+- [ ] Each of the three step CLIs runs end-to-end on a 3-OG list and produces outputs at the canonical S3 paths.
+- [ ] For ≥3 OGs, the new pipeline's outputs match the legacy notebook's outputs within tolerance (exact match for deterministic fields; ε-tolerance for stochastic ML).
+- [ ] All three legacy notebooks have a "thin wrapper" markdown cell at the top explaining that `aspergillus_bioutility.lib.<step>.process_orthogroup(...)` is the canonical entry point and the notebook is for single-OG interactive debugging.
 
 ## Decisions
 

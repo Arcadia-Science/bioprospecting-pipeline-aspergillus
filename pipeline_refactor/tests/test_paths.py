@@ -63,6 +63,30 @@ def test_domain_outlier_table(cfg):
     assert u.endswith("domain_properties/OG0000001_domain1_outliers.tsv")
 
 
+def test_domain_fasta_dir(cfg):
+    u = paths.domain_fasta_dir(cfg=cfg)
+    assert u.endswith("domain_splitting/domain_fastas")
+    assert u.startswith("s3://")
+
+
+def test_domain_presence(cfg):
+    u = paths.domain_presence("OG0001778", cfg=cfg)
+    assert u.endswith("domain_properties/OG0001778_domain_presence.csv")
+
+
+def test_domain_cross_outliers(cfg):
+    u = paths.domain_cross_outliers("OG0001778", cfg=cfg)
+    assert u.endswith("domain_properties/OG0001778_cross_domain_outliers.tsv")
+
+
+def test_physchem_peripherality(cfg):
+    parent = paths.physchem_peripherality("OG0001778", cfg=cfg)
+    by_domain = paths.physchem_peripherality("OG0001778", by_domain=True, cfg=cfg)
+    assert parent.endswith("domain_properties/OG0001778_physchem_peripherality.csv")
+    assert by_domain.endswith("domain_properties/OG0001778_physchem_peripherality_by_domain.csv")
+    assert parent != by_domain
+
+
 def test_domain_consensus_outliers_local(cfg):
     p = paths.domain_consensus_outliers_local(cfg=cfg)
     assert p == cfg.local_results_dir / "summaries" / "domain_consensus_outliers.csv"

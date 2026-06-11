@@ -69,6 +69,12 @@ def domain_index_local(*, cfg: Config | None = None) -> Path:
 # Domain physicochemical properties
 # ---------------------------------------------------------------------------
 
+def domain_fasta_dir(*, cfg: Config | None = None) -> str:
+    """S3 prefix that holds every OG's domain FASTAs (flat layout)."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_splitting", "domain_fastas")
+
+
 def domain_property_table(og: str, domain: int, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
     return _s3(cfg, "domain_properties", f"{og}_domain{domain}_properties.tsv")
@@ -77,6 +83,29 @@ def domain_property_table(og: str, domain: int, *, cfg: Config | None = None) ->
 def domain_outlier_table(og: str, domain: int, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
     return _s3(cfg, "domain_properties", f"{og}_domain{domain}_outliers.tsv")
+
+
+def domain_presence(og: str, *, cfg: Config | None = None) -> str:
+    """Per-OG table of `parent_protein -> n_domains_present + domain_poor` flag."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_properties", f"{og}_domain_presence.csv")
+
+
+def domain_cross_outliers(og: str, *, cfg: Config | None = None) -> str:
+    """Per-OG cross-domain consensus: one row per (parent, flagging-domain)."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_properties", f"{og}_cross_domain_outliers.tsv")
+
+
+def physchem_peripherality(og: str, *, by_domain: bool = False, cfg: Config | None = None) -> str:
+    """Per-OG physicochemical-peripherality z-score.
+
+    `by_domain=False`: one row per parent protein (rolled up).
+    `by_domain=True`:  one row per (domain, protein) pre-rollup.
+    """
+    cfg = _get_cfg(cfg)
+    suffix = "_by_domain" if by_domain else ""
+    return _s3(cfg, "domain_properties", f"{og}_physchem_peripherality{suffix}.csv")
 
 
 def domain_consensus_outliers_local(*, cfg: Config | None = None) -> Path:

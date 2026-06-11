@@ -1,0 +1,552 @@
+"""Per-orthogroup physicochemical analysis of domain sequences.
+
+Ported from `notebooks/domain/domain_properties.ipynb`. The notebook-level
+`run_orthogroup()` driver becomes `process_orthogroup()` here. Plotting and
+Jupyter `display()` calls are removed; everything else is preserved.
+
+For each OG:
+
+1. Discover its domain FASTAs (one per domain).
+2. Clean sequences, compute per-domain length-filter bounds (mean ± N_SD·SD + PAD).
+3. Compute 12 physicochemical properties per filtered sequence.
+4. Tag parent proteins missing ≥ FEW_DOMAIN_MIN_MISSING domains as "domain-poor".
+5. Run PCA + Isolation-Forest+MAD outlier detection per domain.
+6. Roll up per-domain iForest scores into a per-protein "physchem peripherality" z.
+7. Write per-domain property/outlier TSVs and per-OG consensus + peripherality CSVs.
+"""
+
+from __future__ import annotations
+
+import io as _stdlib_io
+import logging
+import re
+from collections import defaultdict
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Iterable
+
+import numpy as np
+import pandas as pd
+from Bio import SeqIO
+from Bio.SeqUtils.ProtParam import ProteinAnalysis
+from scipy.stats import chi2
+from sklearn.decomposition import PCA
+from sklearn.ensemble import IsolationForest
+from sklearn.preprocessing import StandardScaler
+
+from aspergillus_bioutility import io as bio_io
+from aspergillus_bioutility import paths
+from aspergillus_bioutility.config import Config, load_config
+
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Constants (mirror the notebook defaults)
+# ---------------------------------------------------------------------------
+
+STANDARD_AA = set("ACDEFGHIKLMNPQRSTVWY")
+MIN_LENGTH = 10                          # ProtParam unreliable below this
+LENGTH_FILTER_N_SD = 2.0
+LENGTH_FILTER_PAD_AA = 5
+FEW_DOMAIN_MIN_MISSING = 2
+
+CORE_PROPERTIES = [
+    "molecular_weight", "aromaticity", "instability_index", "flexibility_mean",
+    "gravy_kyte_doolittle", "isoelectric_point", "charge_at_pH_7",
+    "helix_fraction", "sheet_fraction", "molar_ext_coeff_reduced",
+]
+
+MAHA_ALPHA = 0.01                        # Mahalanobis chi^2 quantile (informational)
+MAD_K = 3.5                              # iForest+MAD threshold multiplier
+ISO_TREES = 200
+MIN_N_FOR_OUTLIER = 4
+DRIVER_TOP_N = 3
+DRIVER_Z_THRESHOLD = 2.0
+PERIPHERALITY_AGG = "max"
+
+_DOMAIN_FASTA_RE = re.compile(r"^(OG\d{7})_domain(\d+)\.(fasta|fa|faa)$")
+_UNIPROT_RE = re.compile(
+    r"^[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2}$"
+)
+
+
+# ---------------------------------------------------------------------------
+# Tiny pure helpers (unit-testable in isolation)
+# ---------------------------------------------------------------------------
+
+def clean_sequence(seq: str) -> str:
+    """Uppercase, strip gaps/stops, drop non-standard residues (X, B, Z, U, O, J)."""
+    seq = seq.upper().replace("-", "").replace(".", "").replace("*", "")
+    return "".join(aa for aa in seq if aa in STANDARD_AA)
+
+
+def parse_parent_protein_id(protein_id: str) -> str:
+    """Map a per-domain protein_id back to its parent protein ID.
+
+    Robust to mixed header styles. Strategies tried in order:
+      1. pipe-delimited → first UniProt-like field, else first field
+      2. trailing `_domainN` / `.domainN` / `__d4` suffix → strip
+      3. trailing `_45-180` coordinate range → strip
+    """
+    pid = protein_id.strip()
+    if "|" in pid:
+        parts = [p for p in pid.split("|") if p]
+        for p in parts:
+            if _UNIPROT_RE.match(p):
+                return p
+        return parts[0]
+    pid2 = re.sub(r"(__|_|/|\.)d(omain)?\d+$", "", pid, flags=re.IGNORECASE)
+    if pid2 != pid:
+        return pid2
+    pid3 = re.sub(r"_\d+-\d+$", "", pid)
+    if pid3 != pid:
+        return pid3
+    return pid
+
+
+def _mad_z(values) -> np.ndarray:
+    """Iglewicz-Hoaglin modified z: 0.6745·(x-median)/MAD. Falls back to SD, then zeros."""
+    v = np.asarray(values, dtype=float)
+    med = np.median(v)
+    mad = np.median(np.abs(v - med))
+    if mad > 0:
+        return 0.6745 * (v - med) / mad
+    sd = v.std(ddof=0)
+    if sd > 0:
+        return (v - med) / sd
+    return np.zeros_like(v)
+
+
+def _format_drivers(z_row: pd.Series, top_n: int, z_threshold: float) -> str:
+    """Top-N property names with `↑`/`↓` and z-value, where |z| ≥ threshold."""
+    above = z_row[z_row.abs() >= z_threshold]
+    if above.empty:
+        return ""
+    above_sorted = above.reindex(above.abs().sort_values(ascending=False).index).head(top_n)
+    parts = []
+    for prop, z in above_sorted.items():
+        arrow = "↑" if z > 0 else "↓"
+        parts.append(f"{prop}{arrow}({z:+.1f})")
+    return ", ".join(parts)
+
+
+# ---------------------------------------------------------------------------
+# Physchem property computation
+# ---------------------------------------------------------------------------
+
+def compute_properties(seq_id: str, clean_seq: str, *, include_extras: bool = False) -> dict | None:
+    """Compute physchem properties for ONE already-cleaned sequence.
+
+    Returns None for sequences shorter than `MIN_LENGTH`.
+    """
+    if len(clean_seq) < MIN_LENGTH:
+        return None
+    pa = ProteinAnalysis(clean_seq)
+    helix_frac, turn_frac, sheet_frac = pa.secondary_structure_fraction()
+    eps_reduced, eps_cystines = pa.molar_extinction_coefficient()
+    row = {
+        "protein_id": seq_id,
+        "length": len(clean_seq),
+        "molecular_weight": pa.molecular_weight(),
+        "aromaticity": pa.aromaticity(),
+        "instability_index": pa.instability_index(),
+        "flexibility_mean": sum(pa.flexibility()) / len(pa.flexibility()),
+        "gravy_kyte_doolittle": pa.gravy(),
+        "isoelectric_point": pa.isoelectric_point(),
+        "charge_at_pH_7": pa.charge_at_pH(7.0),
+        "helix_fraction": helix_frac,
+        "sheet_fraction": sheet_frac,
+        "molar_ext_coeff_reduced": eps_reduced,
+    }
+    if include_extras:
+        row["turn_fraction"] = turn_frac
+        row["molar_ext_coeff_cystines"] = eps_cystines
+        for pH in (3.0, 5.0, 9.0, 11.0):
+            row[f"charge_at_pH_{int(pH)}"] = pa.charge_at_pH(pH)
+        aa_pct = pa.amino_acids_percent if hasattr(pa, "amino_acids_percent") else pa.get_amino_acids_percent()
+        for aa, frac in aa_pct.items():
+            row[f"aa_pct_{aa}"] = frac
+    return row
+
+
+def collect_lengths(records: Iterable[SeqIO.SeqRecord]) -> list[tuple[str, str, int]]:
+    """Return [(protein_id, cleaned_sequence, length), ...] for a stream of SeqRecords."""
+    out = []
+    for record in records:
+        clean = clean_sequence(str(record.seq))
+        out.append((record.id, clean, len(clean)))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Outlier detection (PCA + IsolationForest + MAD + Mahalanobis-ref + drivers)
+# ---------------------------------------------------------------------------
+
+def run_outlier_analysis(
+    df: pd.DataFrame,
+    *,
+    label: str = "",
+    feature_cols: list[str] | None = None,
+) -> dict | None:
+    """PCA + iForest+MAD outlier detection on one property table.
+
+    `flagged` is from iForest+MAD (primary). Mahalanobis is computed and
+    reported alongside but is NOT used to flag. Returns None if N < MIN_N_FOR_OUTLIER.
+    """
+    if feature_cols is None:
+        feature_cols = [
+            c for c in df.columns
+            if c not in ("protein_id", "length") and pd.api.types.is_numeric_dtype(df[c])
+        ]
+    N = len(df)
+    P = len(feature_cols)
+    ids = df["protein_id"].tolist()
+    if N < MIN_N_FOR_OUTLIER:
+        logger.info("%s: N=%d < %d, skipping outlier analysis", label, N, MIN_N_FOR_OUTLIER)
+        return None
+
+    X_raw = df[feature_cols].values.astype(float)
+    col_std = X_raw.std(axis=0)
+    keep = col_std > 1e-12
+    if not keep.all():
+        feature_cols = [c for c, k in zip(feature_cols, keep) if k]
+        X_raw = X_raw[:, keep]
+        P = len(feature_cols)
+
+    scaler = StandardScaler()
+    X = scaler.fit_transform(X_raw)  # also the per-property z-matrix
+
+    n_pca = min(10, N - 1, P)
+    pca = PCA(n_components=n_pca)
+    pcs = pca.fit_transform(X)
+    var_ratio = pca.explained_variance_ratio_
+    cum_var = np.cumsum(var_ratio)
+    K_PCS = int(np.searchsorted(cum_var, 0.90) + 1)
+    K_PCS = max(2, min(K_PCS, n_pca))
+
+    pcs_k = pcs[:, :K_PCS]
+    pc_var = pca.explained_variance_[:K_PCS]
+    maha_sq = ((pcs_k ** 2) / pc_var).sum(axis=1)
+    maha = np.sqrt(maha_sq)
+    maha_threshold = chi2.ppf(1 - MAHA_ALPHA, df=K_PCS)
+    maha_flag = maha_sq > maha_threshold
+
+    iso = IsolationForest(contamination="auto", n_estimators=ISO_TREES, random_state=0).fit(X)
+    iso_score = -iso.score_samples(X)
+    med = np.median(iso_score)
+    mad = np.median(np.abs(iso_score - med))
+    iso_threshold = med + MAD_K * 1.4826 * mad
+    iso_flag = iso_score > iso_threshold
+
+    z_df = pd.DataFrame(X, columns=feature_cols).add_suffix("_z")
+    drivers = [_format_drivers(z_df.iloc[i], DRIVER_TOP_N, DRIVER_Z_THRESHOLD) for i in range(N)]
+
+    table = pd.DataFrame({
+        "protein_id": ids,
+        "pc1": pcs[:, 0],
+        "pc2": pcs[:, 1] if pcs.shape[1] >= 2 else 0.0,
+        "iso_score": iso_score,
+        "flagged": iso_flag,
+        "top_drivers": drivers,
+        "mahalanobis": maha,
+        "maha_outlier_ref": maha_flag,
+    })
+    table = pd.concat([table, z_df], axis=1)
+    table = table.sort_values(["flagged", "iso_score"], ascending=False).reset_index(drop=True)
+    return {"label": label, "table": table, "K_PCS": K_PCS, "feature_cols": feature_cols}
+
+
+# ---------------------------------------------------------------------------
+# Per-OG peripherality rollup
+# ---------------------------------------------------------------------------
+
+def compute_physchem_peripherality(
+    outlier_results: dict,
+    og: str,
+    *,
+    agg: str = PERIPHERALITY_AGG,
+    domain_poor: set[str] | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """MAD-z of per-domain iForest scores, rolled up to the parent protein.
+
+    Returns (per_member_df, per_parent_df). The per-parent table is the
+    cross-scale fusion artifact for the structural / phylogenetic layers.
+    """
+    dp = set(domain_poor) if domain_poor else set()
+    rows = []
+    for domain_num, result in sorted(outlier_results.items()):
+        t = result["table"]
+        ids = t["protein_id"].tolist()
+        iso_z = _mad_z(t["iso_score"].values)
+        for pid, pz in zip(ids, iso_z):
+            parent = parse_parent_protein_id(pid)
+            rows.append({
+                "orthogroup": og,
+                "domain": f"domain{domain_num}",
+                "protein_id": pid,
+                "parent_protein": parent,
+                "physchem_peripherality_z": float(pz),
+                "is_domain_poor": parent in dp,
+            })
+    per_member = pd.DataFrame(rows)
+    parent_cols = ["orthogroup", "parent_protein", "physchem_peripherality_z",
+                   "n_domains_scored", "is_domain_poor"]
+    if per_member.empty:
+        return per_member, pd.DataFrame(columns=parent_cols)
+    aggfun = "max" if agg == "max" else "mean"
+    per_parent = (
+        per_member.groupby(["orthogroup", "parent_protein"])
+        .agg(
+            physchem_peripherality_z=("physchem_peripherality_z", aggfun),
+            n_domains_scored=("domain", "nunique"),
+            is_domain_poor=("is_domain_poor", "max"),
+        )
+        .reset_index()
+        .sort_values("physchem_peripherality_z", ascending=False)
+        .reset_index(drop=True)
+    )
+    return per_member, per_parent
+
+
+# ---------------------------------------------------------------------------
+# Domain-FASTA discovery (works for both local dirs and S3 prefixes)
+# ---------------------------------------------------------------------------
+
+def find_domain_fastas(og: str, *, cfg: Config | None = None, fasta_dir: str | Path | None = None) -> list[tuple[int, str]]:
+    """Return [(domain_number, fasta_uri), ...] sorted by domain number.
+
+    `fasta_dir` overrides the default S3 lookup — pass a local Path during
+    development to read legacy `data/domain_splitting/domain_fastas/` directly.
+    """
+    if fasta_dir is None:
+        cfg = cfg if cfg is not None else load_config()
+        prefix = paths.domain_fasta_dir(cfg=cfg)
+    else:
+        prefix = str(fasta_dir)
+
+    matches: list[tuple[int, str]] = []
+    for name in bio_io.listdir(prefix):
+        m = _DOMAIN_FASTA_RE.match(name)
+        if m and m.group(1) == og:
+            uri = prefix.rstrip("/") + "/" + name
+            matches.append((int(m.group(2)), uri))
+    matches.sort(key=lambda t: t[0])
+    return matches
+
+
+def _read_fasta_records(uri: str) -> list[SeqIO.SeqRecord]:
+    with bio_io.open_for_read(uri, mode="r") as fh:
+        text = fh.read()
+        if isinstance(text, bytes):
+            text = text.decode("utf-8")
+    return list(SeqIO.parse(_stdlib_io.StringIO(text), "fasta"))
+
+
+# ---------------------------------------------------------------------------
+# Per-OG orchestration
+# ---------------------------------------------------------------------------
+
+@dataclass
+class _DomainResult:
+    domain: int
+    n_total: int
+    n_kept: int
+    n_dropped: int
+    properties_uri: str | None
+    outliers_uri: str | None
+    outlier_result: dict | None
+
+
+def _write_tsv(df: pd.DataFrame, uri: str) -> None:
+    """Write a TSV (UTF-8) to a local or S3 URI via fsspec."""
+    with bio_io.open_for_write(uri, mode="w") as fh:
+        df.to_csv(fh, sep="\t", index=False)
+
+
+def _write_csv(df: pd.DataFrame, uri: str) -> None:
+    with bio_io.open_for_write(uri, mode="w") as fh:
+        df.to_csv(fh, index=False)
+
+
+def process_orthogroup(
+    og: str,
+    *,
+    cfg: Config | None = None,
+    fasta_dir: str | Path | None = None,
+    force: bool = False,
+    include_extras: bool = False,
+) -> dict:
+    """Run the per-OG physchem analysis end-to-end.
+
+    Inputs are the per-domain FASTAs (either in S3 under the configured pipeline
+    prefix, or in a local directory if `fasta_dir` is supplied). Outputs are
+    written to canonical URIs via `paths.*`. Returns a small summary dict.
+
+    If outputs already exist for every domain and `force` is False, no work is
+    done and the returned dict has `skipped=True`.
+    """
+    cfg = cfg if cfg is not None else load_config()
+    logger.info("Processing %s", og)
+    domain_files = find_domain_fastas(og, cfg=cfg, fasta_dir=fasta_dir)
+    if not domain_files:
+        raise FileNotFoundError(f"No domain FASTAs found for {og}")
+
+    # Skip-if-done: outputs are considered complete when the per-domain
+    # property TSV exists for EVERY domain we discovered.
+    target_uris = [paths.domain_property_table(og, d, cfg=cfg) for d, _ in domain_files]
+    if not force and all(bio_io.exists(u) for u in target_uris):
+        logger.info("%s: outputs already exist for all %d domain(s); skipping", og, len(domain_files))
+        return {
+            "orthogroup": og,
+            "n_domains": len(domain_files),
+            "skipped": True,
+            "paths_written": [],
+        }
+
+    # ---- Phase 1: load + length filter ----
+    domain_records: dict[int, list[tuple[str, str, int]]] = {}
+    length_summary_rows = []
+    for domain_num, fasta_uri in domain_files:
+        records = collect_lengths(_read_fasta_records(fasta_uri))
+        domain_records[domain_num] = records
+        lengths = pd.Series([r[2] for r in records])
+        mean = lengths.mean() if not lengths.empty else 0.0
+        sd = lengths.std(ddof=1) if len(lengths) > 1 else 0.0
+        half_width = LENGTH_FILTER_N_SD * sd + LENGTH_FILTER_PAD_AA
+        lower, upper = mean - half_width, mean + half_width
+        length_summary_rows.append({
+            "domain": f"domain{domain_num}",
+            "n_total": len(lengths),
+            "mean": round(mean, 1),
+            "sd": round(sd, 1),
+            "lower_bound": round(lower, 1),
+            "upper_bound": round(upper, 1),
+        })
+
+    filtered_records: dict[int, list[tuple[str, str, int]]] = {}
+    for row in length_summary_rows:
+        domain_num = int(row["domain"].removeprefix("domain"))
+        lower, upper = row["lower_bound"], row["upper_bound"]
+        kept = [(pid, seq, l) for pid, seq, l in domain_records[domain_num] if lower <= l <= upper]
+        filtered_records[domain_num] = kept
+
+    # ---- Phase 2: compute physchem props per filtered sequence ----
+    domain_tables: dict[int, pd.DataFrame] = {}
+    paths_written: list[str] = []
+    for domain_num, records in sorted(filtered_records.items()):
+        rows = []
+        for pid, clean_seq, _length in records:
+            r = compute_properties(pid, clean_seq, include_extras=include_extras)
+            if r is not None:
+                rows.append(r)
+        if not rows:
+            logger.info("%s domain%d: no usable sequences after length+MIN_LENGTH filter", og, domain_num)
+            continue
+        df = pd.DataFrame(rows)
+        uri = paths.domain_property_table(og, domain_num, cfg=cfg)
+        _write_tsv(df, uri)
+        paths_written.append(uri)
+        domain_tables[domain_num] = df
+
+    # ---- Phase 3: domain presence + domain-poor tagging ----
+    all_domain_nums = sorted(d for d, _ in domain_files)
+    n_domains_total = len(all_domain_nums)
+    parent_domains: dict[str, set[int]] = defaultdict(set)
+    for d, recs in domain_records.items():  # use raw (pre-filter) records
+        for pid, _seq, _length in recs:
+            parent_domains[parse_parent_protein_id(pid)].add(d)
+
+    presence_rows = []
+    for parent, doms in parent_domains.items():
+        n_present = len(doms)
+        n_missing = n_domains_total - n_present
+        presence_rows.append({
+            "parent_protein": parent,
+            "n_domains_present": n_present,
+            "domains_present": ",".join(f"domain{d}" for d in sorted(doms)),
+            "domains_missing": ",".join(f"domain{d}" for d in all_domain_nums if d not in doms),
+            "domain_poor": n_missing >= FEW_DOMAIN_MIN_MISSING,
+        })
+    presence_df = (
+        pd.DataFrame(presence_rows)
+        .sort_values(["n_domains_present", "parent_protein"])
+        .reset_index(drop=True)
+    )
+    domain_poor_proteins = set(presence_df.loc[presence_df["domain_poor"], "parent_protein"])
+    presence_uri = paths.domain_presence(og, cfg=cfg)
+    _write_csv(presence_df, presence_uri)
+    paths_written.append(presence_uri)
+
+    # ---- Phase 4: outlier analysis per domain ----
+    outlier_results: dict[int, dict] = {}
+    for domain_num, df in sorted(domain_tables.items()):
+        result = run_outlier_analysis(df, label=f"{og} domain{domain_num}")
+        if result is None:
+            continue
+        outlier_results[domain_num] = result
+        uri = paths.domain_outlier_table(og, domain_num, cfg=cfg)
+        _write_tsv(result["table"], uri)
+        paths_written.append(uri)
+
+    # ---- Phase 5: cross-domain consensus ----
+    cross_rows = []
+    flagged_per_parent: dict[str, list[dict]] = defaultdict(list)
+    for domain_num, result in outlier_results.items():
+        for _, row in result["table"][result["table"]["flagged"]].iterrows():
+            parent = parse_parent_protein_id(row["protein_id"])
+            flagged_per_parent[parent].append({
+                "domain": f"domain{domain_num}",
+                "iso_score": row["iso_score"],
+                "mahalanobis": row["mahalanobis"],
+                "maha_outlier_ref": bool(row["maha_outlier_ref"]),
+                "top_drivers": row["top_drivers"],
+            })
+    for parent, hits in flagged_per_parent.items():
+        for hit in hits:
+            cross_rows.append({
+                "parent_protein": parent,
+                "n_domains_flagging": len(hits),
+                "domains_flagging": ",".join(sorted(h["domain"] for h in hits)),
+                **hit,
+            })
+    if cross_rows:
+        cross_df = (
+            pd.DataFrame(cross_rows)
+            .sort_values(["n_domains_flagging", "parent_protein", "domain"],
+                         ascending=[False, True, True])
+            .reset_index(drop=True)
+        )
+        cross_uri = paths.domain_cross_outliers(og, cfg=cfg)
+        _write_tsv(cross_df, cross_uri)
+        paths_written.append(cross_uri)
+    else:
+        cross_df = pd.DataFrame()
+
+    # ---- Phase 6: physchem peripherality (parent + per-domain) ----
+    if outlier_results:
+        members_df, parent_df = compute_physchem_peripherality(
+            outlier_results, og, domain_poor=domain_poor_proteins,
+        )
+        if not parent_df.empty:
+            parent_uri = paths.physchem_peripherality(og, cfg=cfg)
+            member_uri = paths.physchem_peripherality(og, by_domain=True, cfg=cfg)
+            _write_csv(parent_df, parent_uri)
+            _write_csv(members_df, member_uri)
+            paths_written.extend([parent_uri, member_uri])
+
+    n_flagged = sum(1 for _ in flagged_per_parent)
+    n_multi = sum(1 for hits in flagged_per_parent.values() if len(hits) > 1)
+    n_proteins_total = sum(len(recs) for recs in domain_records.values())
+
+    return {
+        "orthogroup": og,
+        "n_domains": len(domain_files),
+        "n_domains_with_outliers_run": len(outlier_results),
+        "n_proteins_total": n_proteins_total,
+        "n_parent_proteins": len(parent_domains),
+        "n_parent_proteins_flagged": n_flagged,
+        "n_multi_domain_flagged": n_multi,
+        "n_domain_poor": len(domain_poor_proteins),
+        "skipped": False,
+        "paths_written": paths_written,
+    }
