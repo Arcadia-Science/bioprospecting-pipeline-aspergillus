@@ -455,13 +455,13 @@ The biggest port. Two pipelines (TED + Pfam), HMM projection, fold-redundancy de
 
 ### 2.4 — Integration smoke (domain_only mode end-to-end)
 
-- [ ] `tests/test_integration_domain_only.py`:
+- [x] `tests/test_integration_domain_only.py`:
   - Pick 3 small OGs that have legacy outputs.
   - Run `steps.domain_splitting → steps.domain_properties → steps.domain_rf` in sequence on those 3.
   - Assert: all expected S3 keys (`paths.domain_fasta`, `paths.domain_property_table`, `paths.domain_rf_summary`, ...) now exist.
   - Assert: the local summary CSVs each have 3 rows.
   - Marked `@pytest.mark.slow`; skipped by default.
-- [ ] One-liner driver script (`scripts/run_domain_only.sh` or a Makefile target) that ties the three CLIs together for ad-hoc local runs.
+- [x] One-liner driver script (`scripts/run_domain_only.sh` or a Makefile target) that ties the three CLIs together for ad-hoc local runs.
 
 ### Phase 2 acceptance
 
