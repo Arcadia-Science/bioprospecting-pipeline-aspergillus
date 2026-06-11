@@ -1,0 +1,206 @@
+"""Canonical URIs for every pipeline artifact.
+
+Every step reads and writes via these resolvers. No path string is constructed
+anywhere else in the codebase — change a layout decision here and the whole
+pipeline picks it up.
+
+S3 resolvers return a string `s3://...` URI.
+Local resolvers return a `pathlib.Path` (under `cfg.local_results_dir`).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Literal
+
+from aspergillus_bioutility.config import Config, load_config
+
+_cfg_cache: Config | None = None
+
+
+def _get_cfg(cfg: Config | None) -> Config:
+    """Resolve the active config — explicit arg wins, otherwise lazy singleton."""
+    global _cfg_cache
+    if cfg is not None:
+        return cfg
+    if _cfg_cache is None:
+        _cfg_cache = load_config()
+    return _cfg_cache
+
+
+def _s3(cfg: Config, *parts: str) -> str:
+    return f"s3://{cfg.s3_bucket}/{cfg.s3_prefix}/" + "/".join(parts)
+
+
+def _local(cfg: Config, *parts: str) -> Path:
+    return cfg.local_results_dir.joinpath(*parts)
+
+
+# ---------------------------------------------------------------------------
+# Domain splitting (gating step)
+# ---------------------------------------------------------------------------
+
+def domain_fasta(og: str, domain: int, *, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_splitting", "domain_fastas", f"{og}_domain{domain}.fa")
+
+
+def domain_pdb(og: str, domain: int, *, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_splitting", "domain_pdbs", f"{og}_domain{domain}.pdb")
+
+
+def domain_manifest(og: str, *, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_splitting", "manifests", f"{og}_domains.tsv")
+
+
+def complete_members(og: str, *, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_splitting", "complete_members", f"{og}_complete_members.tsv")
+
+
+def domain_index_local(*, cfg: Config | None = None) -> Path:
+    cfg = _get_cfg(cfg)
+    return _local(cfg, "summaries", "domain_index.csv")
+
+
+# ---------------------------------------------------------------------------
+# Domain physicochemical properties
+# ---------------------------------------------------------------------------
+
+def domain_property_table(og: str, domain: int, *, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_properties", f"{og}_domain{domain}_properties.tsv")
+
+
+def domain_outlier_table(og: str, domain: int, *, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_properties", f"{og}_domain{domain}_outliers.tsv")
+
+
+def domain_consensus_outliers_local(*, cfg: Config | None = None) -> Path:
+    cfg = _get_cfg(cfg)
+    return _local(cfg, "summaries", "domain_consensus_outliers.csv")
+
+
+# ---------------------------------------------------------------------------
+# Domain phylogenetics (MAFFT + IQ-TREE + RF)
+# ---------------------------------------------------------------------------
+
+def domain_alignment(og: str, domain: int, *, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_tree_analysis", "domain_alignments", f"{og}_domain{domain}.aln")
+
+
+def domain_tree(og: str, domain: int, *, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_tree_analysis", "domain_trees", f"{og}_domain{domain}.nwk")
+
+
+def domain_patristic_matrix(og: str, domain: int, *, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(
+        cfg,
+        "domain_tree_analysis",
+        "domain_matrices",
+        f"{og}_domain{domain}_distmat.csv",
+    )
+
+
+def domain_patristic_long(og: str, domain: int, *, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(
+        cfg,
+        "domain_tree_analysis",
+        "domain_patristic",
+        f"{og}_domain{domain}_patristic.csv.gz",
+    )
+
+
+def domain_rf_summary(og: str, *, cfg: Config | None = None) -> str:
+    """Per-OG RF summary (one file per OG; per-OG fan-out)."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_tree_analysis", "domain_vs_og_rf", f"{og}_domain_rf_summary.csv")
+
+
+def domain_rf_combined_local(*, cfg: Config | None = None) -> Path:
+    cfg = _get_cfg(cfg)
+    return _local(cfg, "summaries", "domain_vs_og_rf.csv")
+
+
+# ---------------------------------------------------------------------------
+# TM-score (whole-protein structural similarity vs sequence identity)
+# ---------------------------------------------------------------------------
+
+def tm_pairs(og: str, *, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "tm_scores", "results", f"{og}_pairs.csv")
+
+
+def tm_plot(og: str, *, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "tm_scores", "plots", f"{og}_tm_vs_seqid.png")
+
+
+def tm_run_summary_local(*, cfg: Config | None = None) -> Path:
+    cfg = _get_cfg(cfg)
+    return _local(cfg, "summaries", "tm_run_summary.csv")
+
+
+# ---------------------------------------------------------------------------
+# Full-sequence patristic distances
+# ---------------------------------------------------------------------------
+
+TreeSet = Literal["original", "time_calibrated"]
+
+
+def patristic_csv(og: str, tree_set: TreeSet, *, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "patristic", tree_set, f"{og}.csv.gz")
+
+
+def patristic_combined(tree_set: TreeSet, *, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "patristic", f"{tree_set}_all.csv.gz")
+
+
+def pair_discordance(*, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "patristic", "pair_discordance.csv.gz")
+
+
+def og_discordance_summary_local(*, cfg: Config | None = None) -> Path:
+    cfg = _get_cfg(cfg)
+    return _local(cfg, "summaries", "og_discordance_summary.csv")
+
+
+# ---------------------------------------------------------------------------
+# Whole-protein properties outliers (PCA / IsolationForest)
+# ---------------------------------------------------------------------------
+
+def properties_outlier_table(og: str, *, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "properties_outliers", f"{og}_outliers.tsv")
+
+
+def properties_pca_plot(og: str, *, cfg: Config | None = None) -> str:
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "properties_outliers", "plots", f"{og}_pca.png")
+
+
+def properties_outlier_index_local(*, cfg: Config | None = None) -> Path:
+    cfg = _get_cfg(cfg)
+    return _local(cfg, "summaries", "properties_outlier_index.csv")
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def is_s3(uri: str | Path) -> bool:
+    return isinstance(uri, str) and uri.startswith("s3://")
+
+
+def storage_class(uri: str | Path) -> Literal["s3", "local"]:
+    return "s3" if is_s3(uri) else "local"

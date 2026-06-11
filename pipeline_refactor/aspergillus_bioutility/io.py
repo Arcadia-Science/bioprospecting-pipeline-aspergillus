@@ -1,0 +1,107 @@
+"""Filesystem-agnostic I/O helpers.
+
+Every read/write inside the pipeline goes through one of these so callers
+don't care whether a URI points at S3 or the local filesystem. Atomic-write
+semantics on S3 are provided by writing to `{key}.partial` first and renaming
+into place on successful close.
+"""
+
+from __future__ import annotations
+
+import shutil
+import tempfile
+from contextlib import contextmanager
+from pathlib import Path
+from typing import IO, Iterator
+
+import fsspec
+
+from aspergillus_bioutility.paths import is_s3
+
+
+def _fs(uri: str | Path):
+    """Return the fsspec filesystem object that handles this URI."""
+    protocol = "s3" if is_s3(uri) else "file"
+    return fsspec.filesystem(protocol)
+
+
+def exists(uri: str | Path) -> bool:
+    """True if the object/file exists. Handles s3:// and local paths."""
+    return _fs(uri).exists(str(uri))
+
+
+@contextmanager
+def open_for_read(uri: str | Path, mode: str = "r") -> Iterator[IO]:
+    """Open a URI for reading. Caller is responsible for the resulting file-like."""
+    with fsspec.open(str(uri), mode=mode) as f:
+        yield f
+
+
+@contextmanager
+def open_for_write(uri: str | Path, mode: str = "w") -> Iterator[IO]:
+    """Open a URI for writing with atomic-rename semantics on S3.
+
+    On S3: writes to ``{key}.partial`` and only renames into place on a clean
+    exit, so a downstream reader never sees a half-written object. On local
+    paths: ensures the parent dir exists, then opens normally.
+    """
+    uri = str(uri)
+    if is_s3(uri):
+        fs = _fs(uri)
+        partial = uri + ".partial"
+        try:
+            with fsspec.open(partial, mode=mode) as f:
+                yield f
+        except Exception:
+            # leave the .partial in place for debugging; don't promote it
+            raise
+        else:
+            fs.mv(partial, uri)
+    else:
+        local_path = Path(uri)
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(local_path, mode) as f:
+            yield f
+
+
+@contextmanager
+def localised(uri: str | Path, *, write: bool = False) -> Iterator[Path]:
+    """Yield a local Path that mirrors the contents at ``uri``.
+
+    For local URIs, yields the original path directly (zero copy).
+    For S3 URIs, downloads into a tempdir on entry, yields a local Path.
+    If ``write=True`` and the block exits cleanly, uploads the (possibly
+    modified) file back to ``uri`` with atomic-rename semantics.
+    """
+    uri = str(uri)
+    if not is_s3(uri):
+        local_path = Path(uri)
+        if write:
+            local_path.parent.mkdir(parents=True, exist_ok=True)
+        yield local_path
+        return
+
+    fs = _fs(uri)
+    tmpdir = Path(tempfile.mkdtemp(prefix="aspergillus_bioutility_"))
+    local_path = tmpdir / Path(uri.split("/")[-1]).name
+    try:
+        if fs.exists(uri):
+            fs.get(uri, str(local_path))
+        yield local_path
+        if write and local_path.exists():
+            with open_for_write(uri, mode="wb") as out:
+                with open(local_path, "rb") as src:
+                    shutil.copyfileobj(src, out)
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def listdir(uri_or_prefix: str | Path) -> list[str]:
+    """Return basenames (not full URIs) of the immediate children of a directory or S3 prefix."""
+    uri = str(uri_or_prefix)
+    fs = _fs(uri)
+    try:
+        entries = fs.ls(uri, detail=False)
+    except FileNotFoundError:
+        return []
+    return [e.rstrip("/").split("/")[-1] for e in entries]

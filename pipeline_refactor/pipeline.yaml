@@ -1,0 +1,23 @@
+# Canonical run config. Override per-run via CLI flags or env-specific copies.
+#
+# `mode` is NOT in the S3 prefix — domain-step outputs are shared across modes
+# so a `domain_only` run followed by `full` skips work that's already done.
+
+run_id: auto                    # `auto` -> ${YYYY_MM}_${git_short_sha}; or set explicitly
+mode: full                      # `full` or `domain_only`
+
+s3:
+  bucket: alphafold-v6-aspergillus-structures
+  prefix: aspergillus_bioutility_pipeline/{run_id}
+
+noveltree:
+  msa_prefix:        s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/alignments/original/
+  tree_prefix:       s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/gene_family_trees/
+  properties_prefix: s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/protein_properties/aa-summary-stats/per-family-summaries/aa-physical-properties/
+
+afdb:
+  bucket: alphafold-v6-aspergillus-structures
+
+local:
+  results_dir: data/
+  cache_dir:   ~/.cache/aspergillus-bioutility/

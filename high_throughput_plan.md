@@ -46,7 +46,11 @@ Notes:
 
 ## Architectural shape
 
-### 1. Orthogroup resolver — `bioutility/orthogroups.py`
+> **Project layout.** All refactor work lives under `pipeline_refactor/` — a new top-level directory parallel to `data/` and `notebooks/`. The legacy notebook setup stays untouched so the two can be compared side-by-side. Inside `pipeline_refactor/`, the importable Python package is `aspergillus_bioutility/`, the run config is `pipeline.yaml`, and the orchestrator entry point is `Snakefile`. Install the package with `pip install -e pipeline_refactor/` so `aspergillus_bioutility` is importable from anywhere.
+>
+> **Naming convention.** The Python package is `aspergillus_bioutility` (underscore — Python identifier rules). The conda environment, S3 bucket prefix, and `~/.cache/` dir all use `aspergillus-bioutility` (hyphen — distribution / shell convention). Both refer to the same project.
+
+### 1. Orthogroup resolver — `pipeline_refactor/aspergillus_bioutility/orthogroups.py`
 
 A single module/CLI both notebooks and scripts call.
 
@@ -63,7 +67,7 @@ def resolve_orthogroups(spec: str | Path) -> list[str]:
 
 Canonical OG existence is defined by the presence of an MSA at `s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/alignments/original/<OG>.fa`. Cache the listing locally (e.g. `~/.cache/aspergillus-bioutility/og_index.json`) with a TTL or `--refresh` flag so we don't relist S3 on every invocation.
 
-### 2. Path abstraction — `bioutility/paths.py`
+### 2. Path abstraction — `pipeline_refactor/aspergillus_bioutility/paths.py`
 
 One module returns the canonical URI for every artifact. Every script imports this; no path is hard-coded anywhere else.
 
@@ -86,30 +90,30 @@ Behaviour controlled by a single config object (see §3):
 A single YAML file checked into the repo, with overrides via CLI or env.
 
 ```yaml
-run_id: 2026_06_v1
-mode: full          # or: domain_only
+run_id: 2026_06_abc1234    # auto-generated as ${YYYY_MM}_${git_short_sha}; override with --run-id
+mode: full                 # or: domain_only
 s3:
-  bucket: arcadia-aspergillus-bioutility
-  prefix: pipeline_outputs/{run_id}/{mode}
+  bucket: alphafold-v6-aspergillus-structures
+  prefix: aspergillus_bioutility_pipeline/{run_id}
 noveltree:
   msa_prefix:  s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/alignments/original/
   tree_prefix: s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/gene_family_trees/
   properties_prefix: s3://arcadia-noveltree/.../protein_properties/.../aa-physical-properties/
 afdb:
-  bucket: alphafold-v6-aspergillus-structures
+  bucket: alphafold-v6-aspergillus-structures      # PDBs live at the bucket root; outputs co-exist under aspergillus_bioutility_pipeline/
 local:
   results_dir: data/
   cache_dir:   ~/.cache/aspergillus-bioutility/
 ```
 
-`run_id` is part of every S3 path, so re-running with different parameters doesn't clobber an earlier run.
+`run_id` is part of every S3 path, so re-running with different parameters doesn't clobber an earlier run. `mode` is *not* in the path — both `full` and `domain_only` write their domain-step outputs to the same keys, so a `domain_only` run followed by a `full` run only re-runs the whole-protein steps. The orchestrator gates *which* rules run based on `mode`; the path scheme is mode-agnostic.
 
-### 4. Per-step scripts — `bioutility/steps/<step>.py`
+### 4. Per-step scripts — `pipeline_refactor/aspergillus_bioutility/steps/<step>.py`
 
 Each in-scope notebook becomes a script with the same shape:
 
 ```bash
-python -m bioutility.steps.tm_scores \
+python -m aspergillus_bioutility.steps.tm_scores \
     --orthogroups og_list.txt \
     --config pipeline.yaml \
     --parallel 16
@@ -117,7 +121,7 @@ python -m bioutility.steps.tm_scores \
 
 Internally:
 
-- Import the per-OG processing function from a sibling pure-Python module (`bioutility/lib/tm_scores.py`) — this is where the existing notebook logic ends up.
+- Import the per-OG processing function from a sibling pure-Python module (`aspergillus_bioutility/lib/tm_scores.py`) — this is where the existing notebook logic ends up.
 - Loop (or `joblib.Parallel`) over the resolved OG list.
 - For each OG: skip if `paths.<artifact>(og)` already exists, else compute and write.
 - Append a row to the step's local **summary table** (one row per OG, joined later).
@@ -125,14 +129,14 @@ Internally:
 Each step also declares the modes it participates in:
 
 ```python
-# bioutility/steps/tm_scores.py
+# aspergillus_bioutility/steps/tm_scores.py
 MODES = {"full"}            # whole-protein step → skipped in domain_only
 
-# bioutility/steps/domain_properties.py
+# aspergillus_bioutility/steps/domain_properties.py
 MODES = {"full", "domain_only"}
 ```
 
-The orchestrator (or the top-level CLI in the Make-fallback path) reads `MODES` and skips any step whose set doesn't contain the active mode. The original notebook stays as a thin wrapper that imports `bioutility.lib.tm_scores` for interactive inspection of a single OG — useful for debugging without touching the script.
+The orchestrator (or the top-level CLI in the Make-fallback path) reads `MODES` and skips any step whose set doesn't contain the active mode. The original notebook stays as a thin wrapper that imports `aspergillus_bioutility.lib.tm_scores` for interactive inspection of a single OG — useful for debugging without touching the script.
 
 ### 5. Orchestration — Snakemake
 
@@ -141,7 +145,7 @@ Snakemake is the recommended orchestrator because:
 - NovelTree (the upstream) already uses it, so the team's mental model carries over.
 - Per-OG wildcards are first-class: `output: paths.tm_pairs("{og}")` and Snakemake fans out automatically.
 - Built-in `--rerun-incomplete` and `--keep-going` give per-OG re-runnability for free.
-- `snakemake.remote.S3` (or fsspec-flavored `storage`) handles S3 outputs as DAG nodes.
+- `snakemake-storage-plugin-s3` (Snakemake 8+) handles S3 outputs as DAG nodes natively — `output: storage.s3("s3://bucket/key")`. The old `snakemake.remote.S3` interface is deprecated; don't use it.
 
 **Mode handling.** The Snakefile reads `config["mode"]` (passed in via `--config mode=domain_only` or via the YAML) and conditionally constructs the `rule all:` target list:
 
@@ -168,12 +172,12 @@ A reasonable fallback if we want to ship sooner: a Make target that calls each s
 
 | # | Notebook | New module | Modes | Per-OG runtime concern | Notes |
 |---|---|---|---|---|---|
-| 1 | `domain_splitting.ipynb` | `bioutility.steps.domain_splitting` | `full`, `domain_only` | TED/Pfam lookup + foldseek; moderate | Gates everything in steps 5, 6. Outputs feed steps 4, 5, 6 in `full` mode. |
-| 2 | `tmscore_vs_seqid.ipynb` | `bioutility.steps.tm_scores` | `full` | TM-align is O(N²) per OG, can dominate wall-clock for big OGs | Skipped in `domain_only`. Needs `present_genes` lookups on S3. |
-| 3 | `patristic_distances.ipynb` | `bioutility.steps.patristic_distances` | `full` | Light per OG; aggregation step concatenates to 65M-row long table | Skipped in `domain_only`. Expose a `--tree-set` flag for `original` vs `time_calibrated`. |
-| 4 | `properties_outliers.ipynb` | `bioutility.steps.properties_outliers` | `full` | Light | Skipped in `domain_only`. Depends on step 1 for the complete-members lists when run in `full` mode. |
-| 5 | `domain_properties.ipynb` | `bioutility.steps.domain_properties` | `full`, `domain_only` | Light per OG; many small files | Per-domain TSVs go to S3; per-OG outlier summary stays local. |
-| 6 | `domain_tree_rf_discordance.ipynb` | `bioutility.steps.domain_rf` | `full`, `domain_only` | Heavy: MAFFT + IQ-TREE per (OG, domain) | Biggest job by far at scale; consider per-domain instead of per-OG fan-out. |
+| 1 | `domain_splitting.ipynb` | `aspergillus_bioutility.steps.domain_splitting` | `full`, `domain_only` | TED/Pfam lookup + foldseek; moderate | Gates everything in steps 5, 6. Outputs feed steps 4, 5, 6 in `full` mode. |
+| 2 | `tmscore_vs_seqid.ipynb` | `aspergillus_bioutility.steps.tm_scores` | `full` | TM-align is O(N²) per OG, can dominate wall-clock for big OGs | Skipped in `domain_only`. Needs `present_genes` lookups on S3. |
+| 3 | `patristic_distances.ipynb` | `aspergillus_bioutility.steps.patristic_distances` | `full` | Light per OG; aggregation step concatenates to 65M-row long table | Skipped in `domain_only`. Expose a `--tree-set` flag for `original` vs `time_calibrated`. |
+| 4 | `properties_outliers.ipynb` | `aspergillus_bioutility.steps.properties_outliers` | `full` | Light | Skipped in `domain_only`. Depends on step 1 for the complete-members lists when run in `full` mode. |
+| 5 | `domain_properties.ipynb` | `aspergillus_bioutility.steps.domain_properties` | `full`, `domain_only` | Light per OG; many small files | Per-domain TSVs go to S3; per-OG outlier summary stays local. |
+| 6 | `domain_tree_rf_discordance.ipynb` | `aspergillus_bioutility.steps.domain_rf` | `full`, `domain_only` | Heavy: MAFFT + IQ-TREE per (OG, domain) | Biggest job by far at scale. Fan out per-OG (each job processes all domains of one OG) — matches the existing notebook's per-OG aggregation. |
 
 ## Storage strategy (S3 vs local)
 
@@ -210,19 +214,15 @@ Three mechanical changes:
 
 The two failure modes that bite when half of the artifacts move to S3:
 
-- **A downstream script hard-codes a local path that no longer exists.** Solved by making every cross-step lookup go through `paths.*`. Add a CI/grep check that flags any string starting with `data/orthogroup_` outside `paths.py`.
+- **A downstream script hard-codes a local path that no longer exists.** Solved by making every cross-step lookup go through `paths.*`. Add a CI/grep check that flags any string literal starting with `data/` outside `paths.py` (with an allow-list for the bootstrapping spots that load NovelTree inputs).
 - **A downstream script reads a file before it's finished uploading.** Solved by the `.partial` rename convention plus Snakemake's DAG ordering. If we fall back to Make + joblib instead of Snakemake, the orchestrator must wait for all per-OG jobs of a step to finish before launching the next step.
 
 ## Proposed phased delivery
 
-1. **Phase 1 — Foundations (no functional change).**
-   - `bioutility/orthogroups.py` (resolver + CLI).
-   - `bioutility/paths.py` and `pipeline.yaml`.
-   - `bioutility/io.py` (localised + atomic S3 write helpers).
-   - One smoke test: a script that resolves `--orthogroups all` and writes the OG list to a local CSV.
+1. **Phase 1 — Foundations (no functional change).** Detailed checklist in "Phase 1 — implementation checklist" below.
 
 2. **Phase 2 — Refactor the gating step and the domain-only path.**
-   - Convert `domain_splitting.ipynb` to `bioutility.steps.domain_splitting`.
+   - Convert `domain_splitting.ipynb` to `aspergillus_bioutility.steps.domain_splitting`.
    - Then `domain_properties` and `domain_rf`. This trio already supports the `domain_only` mode end-to-end, so we can ship and validate `--mode domain_only` before any whole-protein work lands.
    - Push outputs to S3 under the new path scheme. Update each notebook to be a thin wrapper for single-OG debugging.
 
@@ -236,11 +236,148 @@ The two failure modes that bite when half of the artifacts move to S3:
 5. **Phase 5 — Final report assembly.**
    - A small notebook (`pub/make_figures.ipynb`) that reads only the local summary tables and renders the curated figures. This is the only notebook a reader needs to re-run to reproduce the paper figures. It should branch on `mode` to omit whole-protein panels when run from a `domain_only` output set.
 
+## Phase 1 — implementation checklist
+
+Six sub-steps, ordered so each builds on the last. Total target ~1–2 days of focused work. Acceptance criteria at the bottom.
+
+### 1.1 — Bootstrap the package
+
+- [x] Create `pipeline_refactor/pyproject.toml`:
+  - Build backend: `hatchling`.
+  - Project name: `aspergillus-bioutility` (hyphen); version `0.1.0`.
+  - Python: `>=3.12` (matches the existing `aspergillus-bioutility-env` conda env).
+  - Runtime deps: `boto3`, `s3fs`, `fsspec`, `pyyaml`, `pandas`, `joblib`.
+  - Dev deps (optional `[project.optional-dependencies]`): `pytest`, `moto[server]`. *`moto[server]`* (not `moto[s3]`) is required because the moto `ThreadedMotoServer` we use for S3 tests pulls in `flask`+`werkzeug` from the `server` extra.
+- [x] Create `pipeline_refactor/aspergillus_bioutility/__init__.py` containing only `__version__ = "0.1.0"`.
+- [x] Create empty `pipeline_refactor/aspergillus_bioutility/lib/__init__.py` and `…/steps/__init__.py`.
+- [x] Create `pipeline_refactor/tests/__init__.py`.
+- [x] `pip install -e pipeline_refactor/` succeeds.
+- [x] `python -c "import aspergillus_bioutility; print(aspergillus_bioutility.__version__)"` prints `0.1.0`.
+
+### 1.2 — Config (`pipeline.yaml` + loader)
+
+- [x] Create `pipeline_refactor/pipeline.yaml` with the canonical content shown in §3 above.
+- [x] Create `aspergillus_bioutility/config.py` exposing:
+  - `@dataclass(frozen=True) class Config` with fields `run_id`, `mode`, `s3_bucket`, `s3_prefix`, `noveltree_msa_prefix`, `noveltree_tree_prefix`, `noveltree_properties_prefix`, `afdb_bucket`, `local_results_dir: Path`, `local_cache_dir: Path`.
+  - `def load_config(path: Path | None = None) -> Config` — defaults to `pipeline_refactor/pipeline.yaml`. Loads YAML, expands `~`, resolves the `{run_id}` template in `s3_prefix`, returns the frozen `Config`.
+  - `def _auto_run_id() -> str` — `f"{datetime.utcnow():%Y_%m}_{git_short_sha()}"`. Uses `subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip()`. Used when the YAML's `run_id` is missing or set to the literal string `auto`.
+  - `mode` defaults to `"full"` if absent in YAML; must be one of `{"full", "domain_only"}` or `load_config` raises `ValueError`.
+- [x] Test (`tests/test_config.py`):
+  - Loads the shipped YAML and asserts every field is populated.
+  - `run_id` matches `^[0-9]{4}_[0-9]{2}_[0-9a-f]{7,12}$` after auto-resolution.
+  - Invalid `mode` raises.
+
+### 1.3 — Path abstraction (`paths.py`)
+
+- [x] Create `aspergillus_bioutility/paths.py` exposing one function per artifact. **Functions returning S3 URIs** (per-OG, big):
+
+  | Step | Function signature | Returns |
+  |---|---|---|
+  | Domain splitting | `domain_fasta(og, domain, *, cfg=None)` | `s3://{bucket}/{prefix}/domain_splitting/domain_fastas/{og}_domain{domain}.fa` |
+  | Domain splitting | `domain_pdb(og, domain, *, cfg=None)` | `…/domain_splitting/domain_pdbs/{og}_domain{domain}.pdb` |
+  | Domain splitting | `domain_manifest(og, *, cfg=None)` | `…/domain_splitting/manifests/{og}_domains.tsv` |
+  | Domain splitting | `complete_members(og, *, cfg=None)` | `…/domain_splitting/complete_members/{og}_complete_members.tsv` |
+  | Domain properties | `domain_property_table(og, domain, *, cfg=None)` | `…/domain_properties/{og}_domain{domain}_properties.tsv` |
+  | Domain properties | `domain_outlier_table(og, domain, *, cfg=None)` | `…/domain_properties/{og}_domain{domain}_outliers.tsv` |
+  | Domain RF | `domain_alignment(og, domain, *, cfg=None)` | `…/domain_tree_analysis/domain_alignments/{og}_domain{domain}.aln` |
+  | Domain RF | `domain_tree(og, domain, *, cfg=None)` | `…/domain_tree_analysis/domain_trees/{og}_domain{domain}.nwk` |
+  | Domain RF | `domain_patristic_matrix(og, domain, *, cfg=None)` | `…/domain_tree_analysis/domain_matrices/{og}_domain{domain}_distmat.csv` |
+  | Domain RF | `domain_patristic_long(og, domain, *, cfg=None)` | `…/domain_tree_analysis/domain_patristic/{og}_domain{domain}_patristic.csv.gz` |
+  | Domain RF | `domain_rf_summary(og, *, cfg=None)` | `…/domain_tree_analysis/domain_vs_og_rf/{og}_domain_rf_summary.csv` *(per-OG — matches Option A)* |
+  | TM-score | `tm_pairs(og, *, cfg=None)` | `…/tm_scores/results/{og}_pairs.csv` |
+  | TM-score | `tm_plot(og, *, cfg=None)` | `…/tm_scores/plots/{og}_tm_vs_seqid.png` |
+  | Patristic | `patristic_csv(og, tree_set, *, cfg=None)` | `…/patristic/{tree_set}/{og}.csv.gz` *(tree_set ∈ {"original", "time_calibrated"})* |
+  | Patristic | `patristic_combined(tree_set, *, cfg=None)` | `…/patristic/{tree_set}_all.csv.gz` |
+  | Patristic | `pair_discordance(*, cfg=None)` | `…/patristic/pair_discordance.csv.gz` |
+  | Properties outliers | `properties_outlier_table(og, *, cfg=None)` | `…/properties_outliers/{og}_outliers.tsv` |
+  | Properties outliers | `properties_pca_plot(og, *, cfg=None)` | `…/properties_outliers/plots/{og}_pca.png` |
+
+- [x] **Functions returning local `Path`s** (small, aggregated):
+
+  | Step | Function signature | Returns |
+  |---|---|---|
+  | Domain splitting | `domain_index_local(*, cfg=None)` | `{local_results_dir}/summaries/domain_index.csv` |
+  | Domain properties | `domain_consensus_outliers_local(*, cfg=None)` | `{local_results_dir}/summaries/domain_consensus_outliers.csv` |
+  | Domain RF | `domain_rf_combined_local(*, cfg=None)` | `{local_results_dir}/summaries/domain_vs_og_rf.csv` |
+  | TM-score | `tm_run_summary_local(*, cfg=None)` | `{local_results_dir}/summaries/tm_run_summary.csv` |
+  | Patristic | `og_discordance_summary_local(*, cfg=None)` | `{local_results_dir}/summaries/og_discordance_summary.csv` |
+  | Properties outliers | `properties_outlier_index_local(*, cfg=None)` | `{local_results_dir}/summaries/properties_outlier_index.csv` |
+
+- [x] Helpers: `def is_s3(uri: str) -> bool`; `def storage_class(uri: str) -> Literal["s3", "local"]`.
+- [x] Every function takes a keyword-only `cfg=None`; if `None`, lazy-loads the singleton via `load_config()`.
+- [x] Test (`tests/test_paths.py`):
+  - Every resolver returns a string when called with `("OG0000001", 1)` (or whatever its signature requires).
+  - Every S3 URI starts with `s3://{cfg.s3_bucket}/{cfg.s3_prefix}/`.
+  - Every local path falls under `cfg.local_results_dir`.
+
+### 1.4 — I/O helpers (`io.py`)
+
+- [x] Create `aspergillus_bioutility/io.py` exposing:
+  - `def exists(uri: str) -> bool` — works for both `s3://...` and local paths via `fsspec`.
+  - `def open_for_read(uri: str, mode: str = "r") -> ContextManager[IO]` — thin `fsspec.open(uri, mode)` wrapper.
+  - `def open_for_write(uri: str, mode: str = "w") -> ContextManager[IO]` — for `s3://...` writes to `{uri}.partial` first, then `fs.mv(partial, uri)` on `__exit__` (skips the rename on error). For local paths just creates parent dirs and opens normally.
+  - `@contextmanager def localised(uri: str, *, write: bool = False) -> Iterator[Path]` — if `uri` is S3, download to a `tempfile.mkdtemp()` path on entry; on exit (if `write=True` and no exception), upload back via `open_for_write`. If `uri` is local, yields the `Path` directly. Used when wrapping `mafft` / `iqtree` / `TMalign` which need real local files.
+  - `def listdir(uri_or_prefix: str) -> list[str]` — returns the filenames (not full URIs) under an S3 prefix or local dir.
+- [x] Test (`tests/test_io.py`) using `moto[s3]`:
+  - Round-trip bytes through `open_for_write` → `open_for_read` for both `s3://mock-bucket/key` and a tmp local path.
+  - `localised(s3://...)` downloads, lets you read the file as a local path, and (with `write=True`) uploads modifications back.
+  - `open_for_write` does NOT leave a `.partial` file behind on a successful S3 write.
+  - `open_for_write` DOES leave the original key untouched when the writer raises (the `.partial` should remain so the failure is recoverable).
+
+### 1.5 — Orthogroup resolver + CLI (`orthogroups.py`)
+
+- [x] Create `aspergillus_bioutility/orthogroups.py` exposing:
+  - `OG_RE = re.compile(r"^OG\d{7}$")` (NovelTree uses 7-digit OG IDs based on the data we have).
+  - `def list_all_orthogroups(cfg: Config | None = None, *, refresh: bool = False) -> list[str]` — lists `cfg.noveltree_msa_prefix`, parses `OG#######` from each `*.fa` filename, returns a sorted list of unique IDs. Caches the result at `cfg.local_cache_dir / "og_index.json"` with a 24-hour TTL; `refresh=True` bypasses the cache.
+  - `def resolve_orthogroups(spec: str | Path, *, cfg: Config | None = None, refresh: bool = False) -> list[str]` —
+    - if `spec == "all"`: returns `list_all_orthogroups(...)`.
+    - if `spec` is a path: reads lines, strips whitespace, drops empty / `#`-prefixed lines, de-duplicates while preserving order, validates each against `OG_RE`. Cross-checks against `list_all_orthogroups()` and emits a `logging.warning` for any IDs not present in the canonical listing (does *not* drop them — caller may have a reason; just warns).
+    - raises `ValueError` if the resolved list is empty.
+- [x] CLI: `python -m aspergillus_bioutility.orthogroups` accepting:
+  - `--orthogroups SPEC` (default: `"all"`).
+  - `--config PATH` (default: `pipeline_refactor/pipeline.yaml`).
+  - `--refresh` (boolean flag).
+  - `--out PATH` (default: `og_list.csv`). Writes a single-column CSV with header `orthogroup`.
+- [x] Test (`tests/test_orthogroups.py`) using `moto[s3]`:
+  - Populate a mock S3 prefix with 5 fake MSA files (`OG0000001_famsa.fa` … `OG0000005_famsa.fa`).
+  - `list_all_orthogroups()` returns `["OG0000001", …, "OG0000005"]` sorted.
+  - Calling it again hits the cache (mock S3 should not be relisted — assert via a call counter or `mock.patch`).
+  - `resolve_orthogroups(<tmp file with "OG0000002\nOG9999999\n# comment\n">)` returns `["OG0000002", "OG9999999"]` and emits a warning about `OG9999999`.
+  - `resolve_orthogroups(<empty file>)` raises `ValueError`.
+
+### 1.6 — Smoke test against real S3
+
+- [x] `pipeline_refactor/tests/test_smoke.py`: runs `python -m aspergillus_bioutility.orthogroups --out /tmp/og_list.csv`, asserts exit-code 0 and that the output CSV has at least 1000 rows (sanity check that the NovelTree listing actually loaded). Mark this test with `@pytest.mark.s3` so we can skip it in CI when AWS credentials aren't available.
+- [x] Add to `pyproject.toml`:
+  ```toml
+  [tool.pytest.ini_options]
+  markers = ["s3: requires real AWS credentials"]
+  ```
+
+### Phase 1 acceptance
+
+All of these must be true before declaring Phase 1 done:
+
+- [x] `pip install -e pipeline_refactor/` succeeds from a clean venv.
+- [x] `pytest pipeline_refactor/tests/ -m "not s3"` is green (offline tests).
+- [x] `pytest pipeline_refactor/tests/` is green with AWS credentials configured.
+- [x] `python -m aspergillus_bioutility.orthogroups --out og_list.csv` writes a CSV with ~16,500 OGs (matches NovelTree's count from the existing notebook runs).
+- [x] `python -c "from aspergillus_bioutility.paths import domain_fasta; from aspergillus_bioutility.config import load_config; print(domain_fasta('OG0000001', 1, cfg=load_config()))"` prints `s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/{run_id}/domain_splitting/domain_fastas/OG0000001_domain1.fa` with `{run_id}` substituted.
+
+## Decisions
+
+Log the decision + date for each as it lands, so future contributors don't have to re-derive them.
+
+| Decided | Decision |
+|---|---|
+| 2026-06-11 | **S3 location.** All pipeline outputs live under `s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/{run_id}/`. Co-exists with the existing AlphaFold PDB artifacts in the same bucket; the `aspergillus_bioutility_pipeline/` prefix scopes everything this pipeline writes. |
+| 2026-06-11 | **Run-id convention.** Default is `${YYYY_MM}_${git_short_sha}` (e.g. `2026_06_abc1234`), auto-generated by the CLI when `--run-id` is not supplied. Date readability + code provenance + alpha-sortable. |
+| 2026-06-11 | **Mode and the S3 prefix.** Shared namespace: `mode` is *not* in the path. Both `full` and `domain_only` write domain-step outputs to identical keys, so a `domain_only` run followed by `full` only pays for the whole-protein steps the second time. The orchestrator gates *which* rules run based on `mode`; the path scheme is mode-agnostic. |
+| 2026-06-11 | **Project layout.** All refactor work lives under `pipeline_refactor/` — a sibling of the legacy `data/` and `notebooks/`. The legacy setup stays untouched so the two can be compared side-by-side during development. |
+| 2026-06-11 | **Compute target.** Local for now. Snakemake will be invoked as `snakemake --cores N` against a developer box. Revisit when we hit a wall-clock ceiling we can't tolerate. |
+| 2026-06-11 | **Existing `data/` outputs — promote or regenerate?** Regenerate. The first canonical pipeline run will produce every output from scratch through the orchestrator. Trades hours/days of compute for guaranteed reproducibility — every byte in the canonical S3 namespace will have been produced by the canonical code path at a known git SHA. The existing `data/` outputs stay in place as a reference for cross-checking the orchestrator's results during Phase 2 / Phase 3 validation, but they are *not* promoted to S3. |
+| 2026-06-11 | **Domain RF granularity.** Per-OG fan-out (Option A): each Snakemake job processes one orthogroup and loops through its domains internally. Matches the existing notebook's per-OG aggregation (`domain_vs_og_rf/<OG>_domain_rf_summary.csv` is already one file per OG, not per domain), avoids re-architecting the aggregation step, and keeps the DAG to ~16k jobs instead of ~48k. Acceptable trade-off given we're on local compute; revisit if we move to a cluster where the variance in per-OG wall-clock causes load-balancing problems. |
+
 ## Open questions to resolve before starting
 
-- **Bucket name and prefix convention.** Do we have an `arcadia-aspergillus-bioutility` bucket, or should outputs go into an existing bucket under a dedicated prefix?
-- **Compute target.** Local box, AWS Batch, Nextflow Tower, or an existing Arcadia HPC environment? This decides whether Snakemake submits via a profile or just `--cores N`.
-- **Run-id convention.** Date-stamped (`2026_06_v1`) or git-SHA-stamped? Affects S3 lifecycle rules.
-- **What to do with the existing `data/` outputs** from the current notebook runs — promote to the first canonical run, or wipe and re-generate from scratch under the new layout?
-- **Domain RF granularity.** Fan out per `(OG, domain)` rather than per `OG`? Most OGs have ≤ 3 domains; a few have many. Per-domain jobs balance more evenly on a cluster.
-- **`mode` and the S3 prefix.** The current draft puts `{mode}` in the S3 prefix so `full` and `domain_only` runs of the same OG list don't share output keys. The alternative is a single shared output namespace where both modes write to the same paths and `full` simply produces a superset — cheaper on storage and avoids redoing the domain steps when re-running in `full` mode after a `domain_only` run. Decide which behaviour we want before locking in the path scheme.
+*All resolved.* Phase 1 is unblocked.
