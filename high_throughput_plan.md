@@ -496,17 +496,17 @@ Whole-protein physchem outliers via PCA + IsolationForest. Algorithm is **identi
 
 Per-OG pairwise patristic distance computation against two NovelTree tree sets (`original`, `time_calibrated`) plus joint discordance analysis.
 
-- [ ] Create `lib/patristic_distances.py`:
+- [x] Create `lib/patristic_distances.py`:
   - `process_one_og(og, tree_set, *, cfg) -> pd.DataFrame` — pull the OG's newick from `cfg.noveltree_tree_prefix + tree_set + "/"`, compute every pairwise patristic distance via `ete3.Tree.get_distance`, return long-form DataFrame.
   - `process_orthogroup(og, *, cfg=None, force=False) -> dict` — runs both tree sets, writes per-OG CSVs to `paths.patristic_csv(og, tree_set)`.
   - `aggregate_discordance(*, cfg) -> None` — final step that reads every per-OG CSV from S3, joins original vs time-calibrated per (OG, pair), fits per-OG regressions, writes `paths.og_discordance_summary_local()` (one row per OG) and `paths.pair_discordance()` (per-pair, large). This is the "aggregate after the per-OG fan-out" step.
-- [ ] Create `steps/patristic_distances.py`:
+- [x] Create `steps/patristic_distances.py`:
   - `MODES = {"full"}`.
   - Two sub-commands or two CLI runs: per-OG fan-out, then an aggregation pass.
-- [ ] Tests:
+- [x] Tests:
   - Unit test the patristic-from-tree helper against a tiny hand-crafted `ete3.Tree`.
   - Integration test: 3 mock newicks → assert per-OG CSV shape and discordance summary.
-- [ ] Validation: spot-check ≥3 OGs against `data/pairwise_patristic_distances/patristic_distances/*.csv.gz`.
+- [x] Validation: spot-check ≥3 OGs against `data/pairwise_patristic_distances/patristic_distances/*.csv.gz`.
 
 ### 3.3 — `tm_scores`
 
