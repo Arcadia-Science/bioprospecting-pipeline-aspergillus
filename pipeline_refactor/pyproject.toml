@@ -31,5 +31,6 @@ packages = ["aspergillus_bioutility"]
 markers = [
     "s3: tests that require real AWS credentials (skipped offline)",
     "slow: tests that exercise external bioinformatics tools (MAFFT, IQ-TREE) — slow",
+    "legacy_data: tests that read the legacy `data/` outputs for validation",
 ]
 testpaths = ["tests"]

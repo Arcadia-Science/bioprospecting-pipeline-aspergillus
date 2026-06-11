@@ -45,9 +45,10 @@ def domain_fasta(og: str, domain: int, *, cfg: Config | None = None) -> str:
     return _s3(cfg, "domain_splitting", "domain_fastas", f"{og}_domain{domain}.fa")
 
 
-def domain_pdb(og: str, domain: int, *, cfg: Config | None = None) -> str:
+def domain_pdb(og: str, accession: str, domain: int, *, cfg: Config | None = None) -> str:
+    """One sliced PDB per (OG, member protein, domain). Legacy filename layout."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_splitting", "domain_pdbs", f"{og}_domain{domain}.pdb")
+    return _s3(cfg, "domain_splitting", "domain_pdbs", f"{og}_{accession}_domain{domain}.pdb")
 
 
 def domain_manifest(og: str, *, cfg: Config | None = None) -> str:

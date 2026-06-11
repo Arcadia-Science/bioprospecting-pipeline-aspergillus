@@ -32,8 +32,8 @@ def test_domain_fasta(cfg):
 
 
 def test_domain_pdb(cfg):
-    u = paths.domain_pdb("OG0000001", 2, cfg=cfg)
-    assert u.endswith("domain_splitting/domain_pdbs/OG0000001_domain2.pdb")
+    u = paths.domain_pdb("OG0000001", "A0A1L9WTK5", 2, cfg=cfg)
+    assert u.endswith("domain_splitting/domain_pdbs/OG0000001_A0A1L9WTK5_domain2.pdb")
 
 
 def test_domain_manifest(cfg):
@@ -186,7 +186,7 @@ def test_properties_outlier_index_local(cfg):
 
 S3_RESOLVERS = [
     (paths.domain_fasta, ("OG0000001", 1)),
-    (paths.domain_pdb, ("OG0000001", 1)),
+    (paths.domain_pdb, ("OG0000001", "A0A1L9WTK5", 1)),
     (paths.domain_manifest, ("OG0000001",)),
     (paths.complete_members, ("OG0000001",)),
     (paths.domain_property_table, ("OG0000001", 1)),

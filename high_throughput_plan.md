@@ -420,8 +420,11 @@ Medium complexity: subprocess calls to MAFFT + IQ-TREE, ete3 for tree manipulati
 
 ### 2.3 — `domain_splitting`
 
-The biggest port. Two pipelines (TED + Pfam), HMM projection, fold-redundancy detection, PDB slicing. Heavy reference data needs caching.
+The biggest port. Two pipelines (TED + Pfam), HMM projection, fold-redundancy detection, PDB slicing. Heavy reference data needs caching. Shipped in three increments:
 
+**2.3a (DONE — 2026-06-11): TED-only path, first-pass output.** Reference-data loading from the existing legacy `ted_lookup.pkl`, `accession→UPID` map from the legacy `present_genes` files, TED domain extraction + overlap resolution + KDE clustering, per-cluster FASTA writers, sliced PDBs, per-OG `domain_manifest.tsv`. Validated against OG0001778: identical 4 clusters discovered, 100 % agreement on cluster-membership labels for shared proteins (zero new-only members); the remaining members in `putdom1` and `putdom3` are exactly the proteins the legacy notebook recovers via HMM projection (deferred to 2.3b).
+
+- [x] `paths.domain_pdb(og, accession, domain)` schema-fix: per-(OG, member, domain) URI, not per-(OG, domain), to match the legacy `{og}_{acc}_{label}.pdb` filename convention.
 - [ ] Reference data plumbing in `lib/domain_splitting_refdata.py`:
   - `pfam_hmm_path(*, cfg=None) -> Path` — downloads + `hmmpress`es Pfam-A.hmm into `cfg.local_cache_dir / "pfam/"` on first call (~1.5 GB).
   - `ted_lookup_path(*, cfg=None) -> Path` — downloads TED bulk TSV into `cfg.local_cache_dir / "ted/"` on first call (~9.6 GB), filters to Aspergillus accessions (using the `present_genes` lookups), pickles the result.
