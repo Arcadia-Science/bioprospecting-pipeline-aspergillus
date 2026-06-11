@@ -30,5 +30,6 @@ packages = ["aspergillus_bioutility"]
 [tool.pytest.ini_options]
 markers = [
     "s3: tests that require real AWS credentials (skipped offline)",
+    "slow: tests that exercise external bioinformatics tools (MAFFT, IQ-TREE) — slow",
 ]
 testpaths = ["tests"]

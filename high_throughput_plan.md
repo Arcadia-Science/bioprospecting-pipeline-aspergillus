@@ -399,8 +399,8 @@ The smallest port: pure Python (BioPython + sklearn), no external binaries, no r
 
 Medium complexity: subprocess calls to MAFFT + IQ-TREE, ete3 for tree manipulation, fetches the reference OG tree from S3.
 
-- [ ] Confirm `mafft`, `iqtree2` (or `iqtree`), `ete3` available in `aspergillus-bioutility-env`. Install via `mamba install -c bioconda mafft iqtree ete3` if missing.
-- [ ] Create `lib/domain_rf.py`:
+- [x] Confirm `mafft`, `iqtree2` (or `iqtree`), `ete3` available in `aspergillus-bioutility-env`. Install via `mamba install -c bioconda mafft iqtree ete3` if missing.
+- [x] Create `lib/domain_rf.py`:
   - `parse_fasta_name(path) -> (og, domain_label)`, `header_to_gene(header) -> str`, `leaf_to_gene(leaf) -> str`, `relabel_fasta(src, dst) -> int`.
   - `run_mafft(in_fasta, out_aln, threads=4, args=("--auto",))` — subprocess wrapper, raises on non-zero exit.
   - `run_iqtree(aln, out_tree, model="LG", extra=("-fast",), threads=4)` — same.
@@ -409,14 +409,14 @@ Medium complexity: subprocess calls to MAFFT + IQ-TREE, ete3 for tree manipulati
   - `get_og_tree(og, *, cfg=None) -> ete3.Tree | None` — pulls from `cfg.noveltree_tree_prefix + "original/"` with `_iqt`-preferred lookup, caches the parsed Tree in-process.
   - `process_one_domain(og, domain, fasta_uri, *, cfg=None) -> dict` — relabel → MAFFT → IQ-TREE → patristic → RF; returns one summary row.
   - `process_orthogroup(og, *, cfg=None, fasta_dir=None) -> dict` — loops `process_one_domain` over all domains of an OG, writes alignments/trees/matrices/patristic to their respective S3 paths via `paths.domain_alignment`, etc., and one per-OG CSV via `paths.domain_rf_summary`.
-- [ ] Create `steps/domain_rf.py`:
+- [x] Create `steps/domain_rf.py`:
   - `MODES = {"full", "domain_only"}`.
   - Same CLI shape as 2.1. Adds `--threads` (passed to MAFFT/IQ-TREE).
-- [ ] Tests:
+- [x] Tests:
   - Unit test `header_to_gene` / `leaf_to_gene` / `relabel_fasta` / `parse_fasta_name`.
   - Unit test `rf_vs_og` on two manually-constructed `ete3.Tree`s with known overlap and known RF.
   - Integration test marked `@pytest.mark.slow`: tiny 5-seq FASTA → MAFFT + IQ-TREE → assert output files exist and tree parses.
-- [ ] Validation: cross-check `rf` / `norm_rf` values for 3 OGs against `data/domain_tree_analysis/domain_vs_og_rf/*.csv`.
+- [x] Validation: cross-check `rf` / `norm_rf` values for 3 OGs against `data/domain_tree_analysis/domain_vs_og_rf/*.csv`.
 
 ### 2.3 — `domain_splitting`
 
