@@ -95,23 +95,24 @@ data/protein_structures/alphafold/afdb_check_output/verification_detail/
 data/pairwise_patristic_distances/pair_discordance.csv.gz
 data/pairwise_patristic_distances/patristic_distances_time_calibrated_all.csv.gz
 data/pairwise_patristic_distances/patristic_distances_time_calibrated/*
-data/orthogroup_domain_analysis/pfam_db/*
-data/orthogroup_domain_analysis/hmm_projection/*
-data/orthogroup_domain_analysis/*
-data/domain_physicochemical/domainproperties/*
+data/domain_splitting/pfam_db/*
+data/domain_splitting/hmm_projection/*
+data/domain_splitting/*
+!data/domain_splitting/domain_annotations.tsv
+data/domain_properties/*
 
 # Domain RF outputs (live on S3, never in git)
-data/domain_patristic_and_RF/domain_alignments/
-data/domain_patristic_and_RF/domain_figures/
-data/domain_patristic_and_RF/domain_matrices/
-data/domain_patristic_and_RF/domain_patristic/
-data/domain_patristic_and_RF/domain_trees/
-data/domain_patristic_and_RF/domain_vs_og_rf/
-data/domain_patristic_and_RF/domain_patristic_all.csv.gz
-data/domain_patristic_and_RF/domain_vs_og_rf.csv
+data/domain_tree_analysis/domain_alignments/
+data/domain_tree_analysis/domain_figures/
+data/domain_tree_analysis/domain_matrices/
+data/domain_tree_analysis/domain_patristic/
+data/domain_tree_analysis/domain_trees/
+data/domain_tree_analysis/domain_vs_og_rf/
+data/domain_tree_analysis/domain_patristic_all.csv.gz
+data/domain_tree_analysis/domain_vs_og_rf.csv
 
 # Per-OG TM-score and recovery outputs (live on S3)
-data/orthogroup_tm_analysis/
+data/tm_scores/
 data/orthogroup_recovery/
 data/pull_msas_and_pdbs/OG*/
 
