@@ -465,10 +465,75 @@ The biggest port. Two pipelines (TED + Pfam), HMM projection, fold-redundancy de
 
 ### Phase 2 acceptance
 
-- [ ] `pytest pipeline_refactor/tests/ -m "not s3 and not slow"` is green.
-- [ ] Each of the three step CLIs runs end-to-end on a 3-OG list and produces outputs at the canonical S3 paths.
-- [ ] For ≥3 OGs, the new pipeline's outputs match the legacy notebook's outputs within tolerance (exact match for deterministic fields; ε-tolerance for stochastic ML).
+- [x] `pytest pipeline_refactor/tests/ -m "not s3 and not slow"` is green.
+- [x] Each of the three step CLIs runs end-to-end on a 3-OG list and produces outputs at the canonical S3 paths.
+- [x] For ≥3 OGs, the new pipeline's outputs match the legacy notebook's outputs within tolerance (exact match for deterministic fields; ε-tolerance for stochastic ML).
 - [ ] All three legacy notebooks have a "thin wrapper" markdown cell at the top explaining that `aspergillus_bioutility.lib.<step>.process_orthogroup(...)` is the canonical entry point and the notebook is for single-OG interactive debugging.
+
+## Phase 3 — implementation checklist
+
+Four sub-steps, ordered smallest → largest (same logic as Phase 2 — pattern is now nailed down, do the easy ones first).
+
+### 3.1 — `properties_outliers` (start here)
+
+Whole-protein physchem outliers via PCA + IsolationForest. Algorithm is **identical** to `lib.domain_properties.run_outlier_analysis` — the difference is it consumes the NovelTree-produced per-OG full-protein property tables instead of the per-domain ones our domain-splitting step produces.
+
+- [x] Create `pipeline_refactor/aspergillus_bioutility/lib/properties_outliers.py`:
+  - Reuse `clean_sequence`, `_mad_z`, `_format_drivers`, `run_outlier_analysis` from `lib.domain_properties` rather than duplicating.
+  - `_read_noveltree_property_table(og, *, cfg) -> pd.DataFrame` — reads the per-OG property table from `cfg.noveltree_properties_prefix + "{og}_summary_statistics.csv"` (or whichever filename convention NovelTree uses).
+  - `_load_complete_members(og, *, cfg) -> set[str]` — reads `paths.complete_members(og)` (an S3 URI produced by `domain_splitting`). Optional: if the file doesn't exist we skip the "complete-members only" pass.
+  - `process_orthogroup(og, *, cfg=None, force=False) -> dict` — runs outlier analysis twice (all proteins, complete-members only), writes the per-OG outlier TSV + PCA plot to S3, returns a summary dict.
+- [x] Create `pipeline_refactor/aspergillus_bioutility/steps/properties_outliers.py`:
+  - `MODES = {"full"}`. Skipped in `domain_only`.
+  - CLI: `--orthogroups`, `--config`, `--parallel`, `--force`.
+  - Writes the aggregated `paths.properties_outlier_index_local()` summary CSV.
+- [x] Tests (`tests/test_properties_outliers.py`):
+  - Unit test the property-table loader against a tiny mock CSV.
+  - Integration test that runs `process_orthogroup` against a small mock S3 prefix (via moto) and asserts the outlier TSV shape.
+- [x] Validation: cross-check against ≥1 OG's existing legacy outputs in `data/...` (TBD — the legacy notebook only produced inline figures, no on-disk TSVs we can diff against). Easier validation: cross-check that the *same* OGs are flagged as outliers in `--mode full` as in the standalone legacy run.
+
+### 3.2 — `patristic_distances`
+
+Per-OG pairwise patristic distance computation against two NovelTree tree sets (`original`, `time_calibrated`) plus joint discordance analysis.
+
+- [ ] Create `lib/patristic_distances.py`:
+  - `process_one_og(og, tree_set, *, cfg) -> pd.DataFrame` — pull the OG's newick from `cfg.noveltree_tree_prefix + tree_set + "/"`, compute every pairwise patristic distance via `ete3.Tree.get_distance`, return long-form DataFrame.
+  - `process_orthogroup(og, *, cfg=None, force=False) -> dict` — runs both tree sets, writes per-OG CSVs to `paths.patristic_csv(og, tree_set)`.
+  - `aggregate_discordance(*, cfg) -> None` — final step that reads every per-OG CSV from S3, joins original vs time-calibrated per (OG, pair), fits per-OG regressions, writes `paths.og_discordance_summary_local()` (one row per OG) and `paths.pair_discordance()` (per-pair, large). This is the "aggregate after the per-OG fan-out" step.
+- [ ] Create `steps/patristic_distances.py`:
+  - `MODES = {"full"}`.
+  - Two sub-commands or two CLI runs: per-OG fan-out, then an aggregation pass.
+- [ ] Tests:
+  - Unit test the patristic-from-tree helper against a tiny hand-crafted `ete3.Tree`.
+  - Integration test: 3 mock newicks → assert per-OG CSV shape and discordance summary.
+- [ ] Validation: spot-check ≥3 OGs against `data/pairwise_patristic_distances/patristic_distances/*.csv.gz`.
+
+### 3.3 — `tm_scores`
+
+Per-OG all-vs-all TM-align of every member's AlphaFold PDB plus regression against sequence identity. Reuses the TM-align machinery we already wrote for `domain_splitting`'s fold-redundancy detection.
+
+- [ ] Create `lib/tm_scores.py`:
+  - `_three_seq_identity_metrics(seq_a, seq_b) -> dict` — three identity metrics from the existing notebook (raw, ungapped, paired).
+  - `_pdb_pair_tm(pdb_a, pdb_b) -> float | None` — reuse the helper from `lib.domain_splitting._pairwise_tm` (move it into a shared `lib/_tm.py` or import it).
+  - `process_orthogroup(og, *, cfg=None, force=False) -> dict` — pull the OG's PDBs and MSA from S3, run all-vs-all TM-align in parallel, compute identity, write `paths.tm_pairs(og)` (the N²/2 pair CSV) and `paths.tm_plot(og)` (the regression PNG), append a row to the run summary.
+- [ ] Create `steps/tm_scores.py`:
+  - `MODES = {"full"}`.
+  - CLI flags `--parallel` (OGs in parallel) and `--threads` (cores for TM-align inside one OG).
+- [ ] Tests:
+  - Unit-test the identity helpers against hand-crafted sequence pairs.
+  - Integration smoke (marked slow) on one tiny OG.
+- [ ] Validation: spot-check ≥3 OGs against `data/tm_scores/results/*_pairs.csv`.
+
+### 3.4 — `--mode full` integration smoke
+
+- [ ] Extend `tests/test_integration_domain_only.py` (or add a sibling `test_integration_full.py`) that adds the three whole-protein steps to the chain and asserts every expected output exists.
+- [ ] Add a `make run-full` Makefile target.
+
+### Phase 3 acceptance
+
+- [ ] `pytest pipeline_refactor/tests/ -m "not s3 and not slow"` is green.
+- [ ] Each whole-protein step CLI runs end-to-end on a small OG list and produces outputs at the canonical S3 paths.
+- [ ] For ≥3 OGs, the new pipeline's outputs match the legacy notebook's outputs within tolerance.
 
 ## Decisions
 
