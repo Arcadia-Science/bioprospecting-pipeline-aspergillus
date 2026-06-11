@@ -45,15 +45,19 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="Disable Pfam-A fallback when TED finds no clusters.")
     p.add_argument("--no-projection", action="store_true",
                    help="Disable HMM projection (faster, but recall drops).")
+    p.add_argument("--no-fold-grouping", action="store_true",
+                   help="Disable TM-align fold-redundancy detection.")
     return p
 
 
-def _process_one(og: str, *, cfg, force: bool, source: str,
-                 pfam_fallback: bool, enable_projection: bool) -> dict:
+def _process_one(og: str, *, cfg, force: bool, source: str, pfam_fallback: bool,
+                 enable_projection: bool, enable_fold_grouping: bool) -> dict:
     try:
         return lib.process_orthogroup(
             og, cfg=cfg, force=force, source=source,
-            pfam_fallback=pfam_fallback, enable_projection=enable_projection,
+            pfam_fallback=pfam_fallback,
+            enable_projection=enable_projection,
+            enable_fold_grouping=enable_fold_grouping,
         )
     except Exception as exc:
         logger.exception("%s: failed", og)
@@ -72,6 +76,7 @@ def main(argv: list[str] | None = None) -> int:
         cfg=cfg, force=args.force, source=args.source,
         pfam_fallback=not args.no_pfam_fallback,
         enable_projection=not args.no_projection,
+        enable_fold_grouping=not args.no_fold_grouping,
     )
     if args.parallel > 1:
         results = Parallel(n_jobs=args.parallel, backend="loky")(

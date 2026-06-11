@@ -28,6 +28,8 @@ import tempfile
 from collections import defaultdict
 from pathlib import Path
 
+import hashlib
+import random
 import boto3
 import numpy as np
 import pandas as pd
@@ -36,6 +38,13 @@ from Bio import SeqIO
 from Bio.PDB import PDBIO, PDBParser, Select
 from scipy.ndimage import label as _nd_label
 from scipy.ndimage import maximum_filter
+
+try:
+    from tmtools import tm_align
+    from tmtools.io import get_residue_data
+except ImportError:  # pragma: no cover
+    tm_align = None
+    get_residue_data = None
 
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
@@ -87,6 +96,15 @@ HMM_PROJECT_EVALUE: float = 1e-3
 HMM_PROJECT_MIN_COVERAGE: float = 0.5
 HMM_PROJECT_MIN_LENGTH_FRAC: float = 0.5
 HMM_PROJECT_OVERLAP_THRESHOLD: float = 0.5
+
+# Fold-redundancy detection (TM-align)
+FOLD_GROUP_ENABLED: bool = True
+FOLD_GROUP_TM_THRESHOLD: float = 0.9
+FOLD_GROUP_SAMPLE_SIZE: int = 5
+FOLD_GROUP_SAMPLE_SEED: int = 0
+MIN_DOMAIN_RESIDUES: int = 20
+
+_BASE_DOMAIN_RE = re.compile(r"^((?:put|fin)?dom(?:ain)?\d+)(?:_copy\d+)?$")
 
 DOMTBL_COLS = [
     "target_name", "target_acc", "tlen",
@@ -536,45 +554,31 @@ def write_per_cluster_fastas(
     return written
 
 
-def slice_orthogroup_pdbs(
+def slice_pdbs_locally(
     og: str,
     labelled: pd.DataFrame,
     pdb_workdir: Path,
     *,
     cfg: Config,
-) -> tuple[list[dict], list[str]]:
-    """For every (member, domain) row, download the full PDB, slice it, upload.
-
-    Returns (records, uris). `records` mirrors the legacy notebook's pdb_records.
-    """
-    records = []
-    uris: list[str] = []
+) -> dict[tuple[str, str], Path]:
+    """Slice every (member, domain) PDB to a local tempfile. Returns
+    `{(accession, current_label): local_path}`. No S3 uploads; the caller
+    decides what to do after fold-redundancy + label promotion."""
+    out: dict[tuple[str, str], Path] = {}
+    full_pdb_cache: dict[str, Path | None] = {}
     for acc, gene_df in labelled.groupby("query_name"):
-        local_full = download_pdb(acc, pdb_workdir / f"{acc}.pdb", cfg=cfg)
-        if local_full is None:
+        if acc not in full_pdb_cache:
+            full_pdb_cache[acc] = download_pdb(acc, pdb_workdir / f"{acc}.pdb", cfg=cfg)
+        full = full_pdb_cache[acc]
+        if full is None:
             continue
         for _, row in gene_df.iterrows():
             label = str(row["domain_label"])
             start, end = int(row["env_from"]), int(row["env_to"])
             local_slice = pdb_workdir / f"{og}_{acc}_{label}.pdb"
-            ok = slice_pdb_local(local_full, local_slice, start, end)
-            if not ok:
-                records.append({
-                    "orthogroup": og, "query_name": acc, "domain_label": label,
-                    "target_name": row["target_name"], "start": start, "end": end,
-                    "pdb_path": None,
-                })
-                continue
-            n = _putdom_number(label)
-            out_uri = paths.domain_pdb(og, acc, n, cfg=cfg)
-            _upload_local(local_slice, out_uri)
-            uris.append(out_uri)
-            records.append({
-                "orthogroup": og, "query_name": acc, "domain_label": label,
-                "target_name": row["target_name"], "start": start, "end": end,
-                "pdb_path": out_uri,
-            })
-    return records, uris
+            if slice_pdb_local(full, local_slice, start, end):
+                out[(acc, label)] = local_slice
+    return out
 
 
 def write_domain_manifest(og: str, labelled: pd.DataFrame, *, cfg: Config) -> str:
@@ -970,6 +974,233 @@ def project_missing_members(
 
 
 # ---------------------------------------------------------------------------
+# Fold-redundancy detection (TM-align across cluster representatives)
+# ---------------------------------------------------------------------------
+
+def base_domain(label: str) -> str:
+    """Strip a trailing `_copyN` from a domain label. Handles every namespace
+    the pipeline uses: `putdom3`, `findom3[_copyN]`, `domain3[_copyN]`."""
+    m = _BASE_DOMAIN_RE.match(str(label))
+    return m.group(1) if m else str(label)
+
+
+def _promote_findom_to_domain(label: str) -> str:
+    """Promote any of `putdomN`, `findomN`, `domainN`, with optional `_copyM`
+    suffix, to its reconciled `domainN[_copyM]` form."""
+    m = re.match(r"^(?:put|fin)?dom(?:ain)?(\d+)(_copy\d+)?$", str(label))
+    if not m:
+        return str(label)
+    suffix = m.group(2) or ""
+    return f"domain{m.group(1)}{suffix}"
+
+
+def _pairwise_tm(pdb_a: Path, pdb_b: Path) -> float | None:
+    """Symmetrised TM-score (mean of chain1/chain2 norms) for two local PDBs."""
+    if tm_align is None or get_residue_data is None:
+        return None
+    parser = PDBParser(QUIET=True)
+    try:
+        sa = parser.get_structure("a", str(pdb_a))
+        sb = parser.get_structure("b", str(pdb_b))
+        coords_a, seq_a = get_residue_data(next(next(sa.get_models()).get_chains()))
+        coords_b, seq_b = get_residue_data(next(next(sb.get_models()).get_chains()))
+        if len(seq_a) < MIN_DOMAIN_RESIDUES or len(seq_b) < MIN_DOMAIN_RESIDUES:
+            return None
+        res = tm_align(coords_a, coords_b, seq_a, seq_b)
+        return 0.5 * (float(res.tm_norm_chain1) + float(res.tm_norm_chain2))
+    except Exception as exc:
+        logger.warning("TM-align failed for %s vs %s: %s", pdb_a.name, pdb_b.name, exc)
+        return None
+
+
+def compute_cluster_fold_groups(
+    og: str,
+    labelled: pd.DataFrame,
+    pdb_locator: dict[tuple[str, str], Path],
+    *,
+    tm_threshold: float = FOLD_GROUP_TM_THRESHOLD,
+    sample_size: int = FOLD_GROUP_SAMPLE_SIZE,
+    sample_seed: int = FOLD_GROUP_SAMPLE_SEED,
+) -> dict[str, str]:
+    """Sample PDBs from each cluster, run TM-align across clusters, merge
+    same-fold clusters into `findomN[_copyM]` labels via union-find.
+
+    `pdb_locator`: `{(accession, putdom_label): local_path_to_sliced_pdb}` — used
+    so we don't re-download anything. PDBs missing from this map are skipped.
+
+    Returns `{old_label: new_label}`. If labels[len] < 2, returns identity.
+    """
+    labels = sorted(labelled["domain_label"].unique())
+    if len(labels) < 2 or tm_align is None:
+        return {l: l for l in labels}
+
+    seed = int(hashlib.sha1(
+        (og + str(sample_seed)).encode("utf-8")
+    ).hexdigest()[:12], 16)
+    rng = random.Random(seed)
+
+    samples: dict[str, list[Path]] = {}
+    for lab in labels:
+        members = labelled.loc[labelled["domain_label"] == lab, "query_name"].tolist()
+        paths_for_lab = [pdb_locator.get((acc, lab)) for acc in members]
+        paths_for_lab = [p for p in paths_for_lab if p is not None and p.exists()]
+        if len(paths_for_lab) < 2:
+            continue
+        samples[lab] = rng.sample(paths_for_lab, min(sample_size, len(paths_for_lab)))
+    if len(samples) < 2:
+        return {l: l for l in labels}
+
+    sample_labels = sorted(samples.keys())
+    medians: dict[tuple[str, str], float] = {}
+    for i, a in enumerate(sample_labels):
+        for j in range(i + 1, len(sample_labels)):
+            b = sample_labels[j]
+            tms = []
+            for pa in samples[a]:
+                for pb in samples[b]:
+                    tm = _pairwise_tm(pa, pb)
+                    if tm is not None:
+                        tms.append(tm)
+            medians[(a, b)] = float(np.median(tms)) if tms else float("nan")
+
+    # Union-find on labels with median TM ≥ threshold
+    parent = {l: l for l in labels}
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    def union(x, y):
+        rx, ry = find(x), find(y)
+        if rx != ry:
+            parent[rx] = ry
+    for (a, b), tm in medians.items():
+        if not np.isnan(tm) and tm >= tm_threshold:
+            union(a, b)
+
+    groups: dict[str, list[str]] = {}
+    for lab in labels:
+        groups.setdefault(find(lab), []).append(lab)
+
+    def mean_env_from(lab: str) -> float:
+        return labelled.loc[labelled["domain_label"] == lab, "env_from"].astype(int).mean()
+
+    group_min_pos = {root: min(mean_env_from(l) for l in members)
+                     for root, members in groups.items()}
+    sorted_roots = sorted(groups, key=lambda r: group_min_pos[r])
+
+    relabel: dict[str, str] = {}
+    for new_idx, root in enumerate(sorted_roots, start=1):
+        members = sorted(groups[root], key=mean_env_from)
+        if len(members) == 1:
+            relabel[members[0]] = f"findom{new_idx}"
+        else:
+            logger.info(
+                "fold-redundancy: %s merged %s into findom%d (threshold=%.2f)",
+                og, members, new_idx, tm_threshold,
+            )
+            for copy_idx, lab in enumerate(members, start=1):
+                relabel[lab] = f"findom{new_idx}_copy{copy_idx}"
+    return relabel
+
+
+def resolve_within_member_base_domain_overlaps(
+    labelled: pd.DataFrame,
+    *,
+    containment_threshold: float = TED_CONTAINMENT_THRESHOLD,
+    rule: str = TED_OVERLAP_RESOLUTION,
+) -> tuple[pd.DataFrame, list[tuple[str, str]]]:
+    """After fold-redundancy, drop within-member contained copies of the SAME base.
+
+    Same shape as `resolve_ted_overlaps` but scoped to (member, base) groups.
+    Returns the filtered frame and a list of `(accession, dropped_label)` pairs
+    so the caller can also delete orphan sliced PDBs.
+    """
+    if labelled.empty or rule == "none":
+        return labelled, []
+    if rule not in ("keep_larger", "keep_smaller"):
+        raise ValueError(f"rule must be keep_larger / keep_smaller / none (got {rule!r})")
+
+    df = labelled.copy()
+    df["_len"] = df["env_to"].astype(int) - df["env_from"].astype(int) + 1
+    df["_base"] = df["domain_label"].map(base_domain)
+    size_ascending = (rule == "keep_smaller")
+
+    kept_idx: list = []
+    dropped: list[tuple[str, str]] = []
+    for (_member, _base), group in df.groupby(["query_name", "_base"], sort=False):
+        if len(group) == 1:
+            kept_idx.extend(group.index.tolist())
+            continue
+        ordered = group.sort_values("_len", ascending=size_ascending, kind="stable")
+        kept_intervals: list[tuple[int, int]] = []
+        for idx, row in ordered.iterrows():
+            a, b = int(row["env_from"]), int(row["env_to"])
+            length = b - a + 1
+            contained = False
+            for ka, kb in kept_intervals:
+                ov = max(0, min(b, kb) - max(a, ka) + 1)
+                if ov > 0 and ov / min(length, kb - ka + 1) >= containment_threshold:
+                    contained = True
+                    break
+            if contained:
+                dropped.append((row["query_name"], str(row["domain_label"])))
+                continue
+            kept_intervals.append((a, b))
+            kept_idx.append(idx)
+    out = df.loc[kept_idx].drop(columns=["_len", "_base"])
+    if dropped:
+        logger.info("within-member-overlap: dropped %d contained same-base copy(ies)", len(dropped))
+    return out.sort_values(["query_name", "env_from"]).reset_index(drop=True), dropped
+
+
+def write_combined_domain_fastas(
+    og: str,
+    df: pd.DataFrame,
+    seqs: dict[str, str],
+    *,
+    cfg: Config,
+) -> tuple[list[str], dict[str, str]]:
+    """Write one combined FASTA per BASE domain (pooling copies). Headers
+    carry the promoted `domainN[_copyM]` label. Returns:
+      * list of S3 URIs written
+      * `{findom_label: domain_label}` promotion map for the caller to apply
+        to the in-memory frame.
+    """
+    if df.empty:
+        return [], {}
+
+    work = df.copy()
+    work["_findom_base"] = work["domain_label"].map(base_domain)
+    work["_domain_label"] = work["domain_label"].map(_promote_findom_to_domain)
+    work["_domain_base"] = work["_domain_label"].map(base_domain)
+
+    promote = {str(old): str(new) for old, new in zip(work["domain_label"], work["_domain_label"])}
+    written: list[str] = []
+    for dom_base, group in work.groupby("_domain_base"):
+        # dom_base is like "domain3"; extract the int for paths.domain_fasta
+        n = int(re.sub(r"\D", "", dom_base))
+        uri = paths.domain_fasta(og, n, cfg=cfg)
+        lines = []
+        for _, row in group.sort_values(["_domain_label", "query_name", "env_from"]).iterrows():
+            acc = row["query_name"]
+            seq = seqs.get(acc)
+            if seq is None:
+                continue
+            start, end = int(row["env_from"]), int(row["env_to"])
+            sub = seq[start - 1:end]
+            if not sub:
+                continue
+            copy_label = str(row["_domain_label"])
+            target = str(row["target_name"])
+            lines.append(f">{acc}|{copy_label}|{target}|{start}-{end}\n{sub}")
+        if lines:
+            _write_text(uri, "\n".join(lines) + "\n")
+            written.append(uri)
+    return written, promote
+
+
+# ---------------------------------------------------------------------------
 # Per-OG orchestration
 # ---------------------------------------------------------------------------
 
@@ -981,6 +1212,7 @@ def process_orthogroup(
     source: str = "ted",
     pfam_fallback: bool = PFAM_FALLBACK_IF_NO_TED,
     enable_projection: bool = HMM_PROJECTION_ENABLED,
+    enable_fold_grouping: bool = FOLD_GROUP_ENABLED,
 ) -> dict:
     """TED + Pfam fallback + HMM projection for one OG.
 
@@ -1063,23 +1295,60 @@ def process_orthogroup(
                     .reset_index(drop=True)
                 )
 
-        # Stamp metadata on every row and write outputs
+        # Slice PDBs locally (don't upload yet — labels may change after
+        # fold-redundancy detection).
         labelled = labelled.copy()
         labelled.insert(0, "orthogroup", og)
+        local_slices = slice_pdbs_locally(og, labelled, td_path, cfg=cfg)
 
+        # Fold-redundancy detection: TM-align across cluster representatives
+        n_merged_groups = 0
+        if enable_fold_grouping and labelled["domain_label"].nunique() > 1 and tm_align is not None:
+            relabel = compute_cluster_fold_groups(og, labelled, local_slices)
+            if any(old != new for old, new in relabel.items()):
+                n_merged_groups = sum(1 for v in set(relabel.values()) if "_copy" in v)
+                # Apply relabel both in-memory and on the local slice paths
+                labelled["domain_label"] = labelled["domain_label"].map(
+                    lambda l: relabel.get(str(l), str(l))
+                )
+                new_slices: dict[tuple[str, str], Path] = {}
+                for (acc, old), p in local_slices.items():
+                    new_label = relabel.get(old, old)
+                    new_slices[(acc, new_label)] = p
+                local_slices = new_slices
+
+        # Within-member same-base overlap cleanup
+        labelled, dropped_pairs = resolve_within_member_base_domain_overlaps(labelled)
+        for (acc, dropped_label) in dropped_pairs:
+            local_slices.pop((acc, dropped_label), None)
+
+        # Promote findomN[_copyM] (or surviving putdomN) to canonical domainN[_copyM]
+        labelled["domain_label"] = labelled["domain_label"].map(_promote_findom_to_domain)
+        local_slices = {
+            (acc, _promote_findom_to_domain(lbl)): p for (acc, lbl), p in local_slices.items()
+        }
+
+        # ---- Write final outputs to S3 ----
         paths_written: list[str] = []
-        paths_written += write_per_cluster_fastas(og, labelled, seqs, cfg=cfg)
-        _, pdb_uris = slice_orthogroup_pdbs(og, labelled, td_path, cfg=cfg)
-        paths_written += pdb_uris
+        combined_uris, _ = write_combined_domain_fastas(og, labelled, seqs, cfg=cfg)
+        paths_written += combined_uris
+
+        # Upload PDBs with their final per-(member, copy) labels
+        for (acc, label), local_path in local_slices.items():
+            uri = paths.domain_pdb(og, acc, label, cfg=cfg)
+            _upload_local(local_path, uri)
+            paths_written.append(uri)
+
         paths_written.append(write_domain_manifest(og, labelled, cfg=cfg))
 
     return {
         "orthogroup": og,
         "n_members": len(seqs),
         "n_with_structure": n_with_structure,
-        "n_clusters": int(labelled["domain_label"].nunique()),
+        "n_clusters": int(labelled["domain_label"].map(base_domain).nunique()),
         "n_domain_rows": int(len(labelled)),
         "n_projected": n_projected,
+        "n_merged_copy_groups": n_merged_groups,
         "annotation_source": used_source,
         "skipped": False,
         "status": "ok",

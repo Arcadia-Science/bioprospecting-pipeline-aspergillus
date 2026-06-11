@@ -54,6 +54,63 @@ def test_putdom_number_rejects_bad_label():
 
 
 # ---------------------------------------------------------------------------
+# Label namespace helpers
+# ---------------------------------------------------------------------------
+
+def test_base_domain_strips_copy_suffix():
+    assert lib.base_domain("domain3_copy2") == "domain3"
+    assert lib.base_domain("findom1_copy7") == "findom1"
+    assert lib.base_domain("putdom2") == "putdom2"
+    assert lib.base_domain("domain5") == "domain5"
+
+
+def test_base_domain_passes_through_non_domain_labels():
+    assert lib.base_domain("anything_else") == "anything_else"
+
+
+def test_promote_findom_to_domain():
+    assert lib._promote_findom_to_domain("findom3_copy1") == "domain3_copy1"
+    assert lib._promote_findom_to_domain("findom7") == "domain7"
+    assert lib._promote_findom_to_domain("putdom1") == "domain1"  # legacy fallback
+    assert lib._promote_findom_to_domain("domain4_copy2") == "domain4_copy2"  # idempotent
+
+
+def test_promote_findom_to_domain_passes_through_unknown():
+    assert lib._promote_findom_to_domain("zzz") == "zzz"
+
+
+# ---------------------------------------------------------------------------
+# resolve_within_member_base_domain_overlaps
+# ---------------------------------------------------------------------------
+
+def test_within_member_overlap_drops_inner_contained_copy():
+    # Same member, same base, two copies; the inner one is fully contained in the outer.
+    df = pd.DataFrame([
+        {"query_name": "p1", "domain_label": "domain1_copy1", "env_from": 1, "env_to": 200,
+         "target_name": "TED_high"},
+        {"query_name": "p1", "domain_label": "domain1_copy2", "env_from": 50, "env_to": 100,
+         "target_name": "TED_high"},
+    ])
+    out, dropped = lib.resolve_within_member_base_domain_overlaps(df)
+    assert len(out) == 1
+    assert out.iloc[0]["domain_label"] == "domain1_copy1"   # larger kept by default
+    assert dropped == [("p1", "domain1_copy2")]
+
+
+def test_within_member_overlap_leaves_different_bases_alone():
+    # domain1 vs domain2 should never trigger this resolver
+    df = pd.DataFrame([
+        {"query_name": "p1", "domain_label": "domain1", "env_from": 1, "env_to": 200,
+         "target_name": "TED_high"},
+        {"query_name": "p1", "domain_label": "domain2", "env_from": 50, "env_to": 100,
+         "target_name": "TED_high"},
+    ])
+    out, dropped = lib.resolve_within_member_base_domain_overlaps(df)
+    assert len(out) == 2
+    assert dropped == []
+
+
+# ---------------------------------------------------------------------------
 # build_accession_to_upid
 # ---------------------------------------------------------------------------
 
