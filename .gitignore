@@ -99,3 +99,24 @@ data/orthogroup_domain_analysis/pfam_db/*
 data/orthogroup_domain_analysis/hmm_projection/*
 data/orthogroup_domain_analysis/*
 data/domain_physicochemical/domainproperties/*
+
+# Domain RF outputs (live on S3, never in git)
+data/domain_patristic_and_RF/domain_alignments/
+data/domain_patristic_and_RF/domain_figures/
+data/domain_patristic_and_RF/domain_matrices/
+data/domain_patristic_and_RF/domain_patristic/
+data/domain_patristic_and_RF/domain_trees/
+data/domain_patristic_and_RF/domain_vs_og_rf/
+data/domain_patristic_and_RF/domain_patristic_all.csv.gz
+data/domain_patristic_and_RF/domain_vs_og_rf.csv
+
+# Per-OG TM-score and recovery outputs (live on S3)
+data/orthogroup_tm_analysis/
+data/orthogroup_recovery/
+data/pull_msas_and_pdbs/OG*/
+
+# AFDB check leftovers and large lookup tables
+data/protein_structures/alphafold/afdb_check_output/human_ortholog_search/
+data/protein_structures/alphafold/afdb_check_output/orthogroup_metrics/
+data/protein_structures/alphafold/ted_aspergillus_choppings.tsv.gz
+data/protein_structures/alphafold/ted_lookup.pkl
