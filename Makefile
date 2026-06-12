@@ -64,3 +64,10 @@ snakemake-dry:
 
 snakemake-clean:
 	rm -rf .snakemake data/summaries/_fragments
+
+
+# Re-execute the figures notebook in-place. Reads local summary CSVs and writes
+# PNGs under data/figures/. Re-run after every fresh pipeline invocation.
+.PHONY: figures
+figures:
+	jupyter nbconvert --to notebook --execute --inplace pipeline_refactor/notebooks/make_figures.ipynb

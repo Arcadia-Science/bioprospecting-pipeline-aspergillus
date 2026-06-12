@@ -229,8 +229,7 @@ The two failure modes that bite when half of the artifacts move to S3:
 
 4. **Phase 4 — Orchestration.** *(done 2026-06-12)* `pipeline_refactor/Snakefile` ships per-OG fan-out rules for all six steps + six aggregation rules that concatenate per-OG result fragments into the canonical `paths.*_local()` summary CSVs. Mode-aware target list in `rule all` prunes the whole-protein chain when `mode=domain_only`. Sentinel-files-are-summary-fragments pattern keeps Snakemake's DAG tracking on small local files while the heavy artifacts continue to flow through `paths.*` to S3. New `make snakemake`, `make snakemake-dry`, `make snakemake-clean` targets.
 
-5. **Phase 5 — Final report assembly.**
-   - A small notebook (`pub/make_figures.ipynb`) that reads only the local summary tables and renders the curated figures. This is the only notebook a reader needs to re-run to reproduce the paper figures. It should branch on `mode` to omit whole-protein panels when run from a `domain_only` output set.
+5. **Phase 5 — Final report assembly.** *(done 2026-06-12)* `pipeline_refactor/notebooks/make_figures.ipynb` reads only the local summary CSVs (`paths.*_local()`) and renders six summary figures (pipeline status, domains/OG, outlier rate, patristic r², property outliers, TM-score success rate). Mode-aware — the three whole-protein figures gracefully skip when run from a `domain_only` output set. Every cell gracefully skips its plot when the required summary CSV is missing, so the notebook executes cleanly even before any pipeline run. New `make figures` target executes the notebook in place; PNGs land under `data/figures/`.
 
 ## Phase 1 — implementation checklist
 
