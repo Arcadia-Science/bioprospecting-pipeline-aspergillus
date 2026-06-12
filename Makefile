@@ -30,3 +30,14 @@ run-domain-only:
 	python -m aspergillus_bioutility.steps.domain_splitting --orthogroups $(OG_SPEC) --parallel $(PARALLEL)
 	python -m aspergillus_bioutility.steps.domain_properties --orthogroups $(OG_SPEC) --parallel $(PARALLEL)
 	python -m aspergillus_bioutility.steps.domain_rf         --orthogroups $(OG_SPEC) --parallel $(PARALLEL) --threads $(THREADS)
+
+# Run every step in sequence: domain_only chain + the three whole-protein steps
+# (TM-score, patristic distances, properties_outliers). This is the `--mode full`
+# pipeline. TM-align is the dominant cost (O(N^2) per OG); set --parallel high
+# and expect hours of wall-clock per ~100 OGs.
+.PHONY: run-full
+run-full: run-domain-only
+	python -m aspergillus_bioutility.steps.tm_scores            --orthogroups $(OG_SPEC) --parallel $(PARALLEL)
+	python -m aspergillus_bioutility.steps.patristic_distances  per-og   --orthogroups $(OG_SPEC) --parallel $(PARALLEL)
+	python -m aspergillus_bioutility.steps.patristic_distances  aggregate --orthogroups $(OG_SPEC)
+	python -m aspergillus_bioutility.steps.properties_outliers  --orthogroups $(OG_SPEC) --parallel $(PARALLEL)

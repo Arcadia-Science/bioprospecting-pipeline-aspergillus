@@ -526,8 +526,8 @@ Per-OG all-vs-all TM-align of every member's AlphaFold PDB plus regression again
 
 ### 3.4 — `--mode full` integration smoke
 
-- [ ] Extend `tests/test_integration_domain_only.py` (or add a sibling `test_integration_full.py`) that adds the three whole-protein steps to the chain and asserts every expected output exists.
-- [ ] Add a `make run-full` Makefile target.
+- [x] Extend `tests/test_integration_domain_only.py` (or add a sibling `test_integration_full.py`) that adds the three whole-protein steps to the chain and asserts every expected output exists.
+- [x] Add a `make run-full` Makefile target.
 
 ### Phase 3 acceptance
 
