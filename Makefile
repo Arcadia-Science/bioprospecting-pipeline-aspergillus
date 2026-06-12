@@ -41,3 +41,26 @@ run-full: run-domain-only
 	python -m aspergillus_bioutility.steps.patristic_distances  per-og   --orthogroups $(OG_SPEC) --parallel $(PARALLEL)
 	python -m aspergillus_bioutility.steps.patristic_distances  aggregate --orthogroups $(OG_SPEC)
 	python -m aspergillus_bioutility.steps.properties_outliers  --orthogroups $(OG_SPEC) --parallel $(PARALLEL)
+
+
+# Snakemake-based orchestrator (Phase 4). Resumable, per-OG-parallelised, mode-aware.
+# Override OG_SPEC, CORES, SNAKE_MODE; --rerun-incomplete picks up partial runs.
+#
+#   make snakemake-dry OG_SPEC=ogs.txt            # show the DAG without running
+#   make snakemake     OG_SPEC=ogs.txt CORES=8     # run full mode
+#   make snakemake     SNAKE_MODE=domain_only      # skip the whole-protein steps
+CORES ?= 4
+SNAKE_MODE ?= full
+SNAKEFILE := pipeline_refactor/Snakefile
+
+.PHONY: snakemake snakemake-dry snakemake-clean
+snakemake:
+	snakemake --snakefile $(SNAKEFILE) --cores $(CORES) --rerun-incomplete --keep-going \
+		--config orthogroups=$(OG_SPEC) mode=$(SNAKE_MODE)
+
+snakemake-dry:
+	snakemake --snakefile $(SNAKEFILE) -n --quiet \
+		--config orthogroups=$(OG_SPEC) mode=$(SNAKE_MODE)
+
+snakemake-clean:
+	rm -rf .snakemake data/summaries/_fragments

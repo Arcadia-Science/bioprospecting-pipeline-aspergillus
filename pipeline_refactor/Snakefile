@@ -1,0 +1,230 @@
+"""Aspergillus bioutility pipeline orchestrator.
+
+Per-OG fan-out for every step, with mode-aware DAG pruning so the same Snakefile
+runs `--mode full` and `--mode domain_only` without code changes.
+
+Usage::
+
+    # Resolve OG list once (caches under ~/.cache/aspergillus-bioutility/), then run.
+    snakemake --snakefile pipeline_refactor/Snakefile \\
+        --cores 8 --config orthogroups=og_list.txt
+
+    # Dry-run to see the DAG without executing
+    snakemake --snakefile pipeline_refactor/Snakefile -n --config orthogroups=og_list.txt
+
+    # Mode override
+    snakemake --snakefile pipeline_refactor/Snakefile \\
+        --cores 8 --config orthogroups=og_list.txt mode=domain_only
+
+Design choices
+--------------
+* Sentinel files double as per-OG summary rows. Every per-OG rule's output is
+  ``data/summaries/<step>_fragments/<og>.csv`` — a single-row CSV containing
+  whatever the step's `process_orthogroup` returned. An aggregate rule then
+  concatenates all fragments into the canonical ``paths.*_local()`` CSV, so the
+  final local output is identical to a sequential `make run-full` run.
+
+* Snakemake only tracks the local sentinels. The actual heavy artifacts
+  (FASTAs, PDBs, trees, distance matrices) live on S3 via ``paths.*`` and are
+  read back through ``aspergillus_bioutility.io`` — Snakemake doesn't need to
+  know about them.
+
+* `mode` is pulled from `pipeline.yaml` (or overridden via `--config mode=...`).
+  The `rule all` target list is built conditionally; mode-skipped rules
+  remain defined but Snakemake won't invoke them because nothing depends on
+  their outputs.
+"""
+
+from pathlib import Path
+import pandas as pd
+
+from aspergillus_bioutility import orthogroups as og_lib, paths
+from aspergillus_bioutility.config import load_config
+
+# ---------------------------------------------------------------------------
+# Load config + resolve OG list once at parse time
+# ---------------------------------------------------------------------------
+
+CFG = load_config(config.get("config"))
+MODE = config.get("mode", CFG.mode)
+assert MODE in {"full", "domain_only"}, f"mode must be full|domain_only (got {MODE!r})"
+
+# `orthogroups` can be "all" or a path to a file; resolve once.
+OG_SPEC = config.get("orthogroups", "all")
+OGS = og_lib.resolve_orthogroups(OG_SPEC, cfg=CFG)
+print(f"[Snakefile] mode={MODE}; {len(OGS)} orthogroup(s) to process")
+
+
+SUMMARY_ROOT = CFG.local_results_dir / "summaries"
+FRAGMENTS_ROOT = SUMMARY_ROOT / "_fragments"
+
+
+# ---------------------------------------------------------------------------
+# Helpers shared across rules
+# ---------------------------------------------------------------------------
+
+def _fragment(step: str, og: str) -> str:
+    """Per-OG sentinel-cum-summary-row path."""
+    return str(FRAGMENTS_ROOT / step / f"{og}.csv")
+
+
+def _write_fragment(fragment_path: str, result: dict) -> None:
+    """Persist one OG's `process_orthogroup` result as a single-row CSV."""
+    p = Path(fragment_path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    # Lists need to be serialised so they round-trip cleanly through CSV.
+    row = {k: (";".join(map(str, v)) if isinstance(v, list) else v)
+           for k, v in result.items()}
+    pd.DataFrame([row]).to_csv(p, index=False)
+
+
+def _concatenate_fragments(step: str, target_path: Path) -> None:
+    """Read every per-OG fragment for a step and write the canonical summary."""
+    fragments = sorted((FRAGMENTS_ROOT / step).glob("*.csv"))
+    if not fragments:
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        target_path.write_text("")
+        return
+    df = pd.concat([pd.read_csv(f) for f in fragments], ignore_index=True)
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(target_path, index=False)
+
+
+# ---------------------------------------------------------------------------
+# Per-OG rules — one per step
+# ---------------------------------------------------------------------------
+
+rule domain_splitting:
+    """Run domain annotation + clustering + fold-redundancy for one OG."""
+    output: _fragment("domain_splitting", "{og}")
+    threads: 1
+    run:
+        from aspergillus_bioutility.lib import domain_splitting as ds
+        result = ds.process_orthogroup(wildcards.og, cfg=CFG)
+        _write_fragment(output[0], result)
+
+
+rule domain_properties:
+    """Physicochemical outliers per domain. Needs domain_splitting outputs."""
+    input: _fragment("domain_splitting", "{og}")
+    output: _fragment("domain_properties", "{og}")
+    threads: 1
+    run:
+        from aspergillus_bioutility.lib import domain_properties as dp
+        result = dp.process_orthogroup(wildcards.og, cfg=CFG)
+        _write_fragment(output[0], result)
+
+
+rule domain_rf:
+    """MAFFT + IQ-TREE + RF vs parent OG tree, per OG. Needs domain_splitting."""
+    input: _fragment("domain_splitting", "{og}")
+    output: _fragment("domain_rf", "{og}")
+    threads: 4
+    run:
+        from aspergillus_bioutility.lib import domain_rf as drf
+        result = drf.process_orthogroup(wildcards.og, cfg=CFG, threads=threads)
+        _write_fragment(output[0], result)
+
+
+rule tm_scores:
+    """Whole-protein TM-align all-vs-all + sequence-similarity regression."""
+    output: _fragment("tm_scores", "{og}")
+    threads: 1
+    run:
+        from aspergillus_bioutility.lib import tm_scores as tm
+        result = tm.process_orthogroup(wildcards.og, cfg=CFG)
+        _write_fragment(output[0], result)
+
+
+rule patristic_distances_per_og:
+    """Per-OG patristic distances for both NovelTree tree sets."""
+    output: _fragment("patristic_distances", "{og}")
+    threads: 1
+    run:
+        from aspergillus_bioutility.lib import patristic_distances as pd_lib
+        result = pd_lib.process_orthogroup(wildcards.og, cfg=CFG)
+        _write_fragment(output[0], result)
+
+
+rule properties_outliers:
+    """Whole-protein PCA + IsolationForest outlier detection."""
+    output: _fragment("properties_outliers", "{og}")
+    threads: 1
+    run:
+        from aspergillus_bioutility.lib import properties_outliers as po
+        result = po.process_orthogroup(wildcards.og, cfg=CFG)
+        _write_fragment(output[0], result)
+
+
+# ---------------------------------------------------------------------------
+# Aggregation rules — concatenate per-OG fragments into the canonical summary
+# ---------------------------------------------------------------------------
+
+rule aggregate_domain_splitting:
+    input: expand(_fragment("domain_splitting", "{og}"), og=OGS)
+    output: str(paths.domain_index_local(cfg=CFG))
+    run:
+        _concatenate_fragments("domain_splitting", Path(output[0]))
+
+
+rule aggregate_domain_properties:
+    input: expand(_fragment("domain_properties", "{og}"), og=OGS)
+    output: str(paths.domain_consensus_outliers_local(cfg=CFG))
+    run:
+        _concatenate_fragments("domain_properties", Path(output[0]))
+
+
+rule aggregate_domain_rf:
+    input: expand(_fragment("domain_rf", "{og}"), og=OGS)
+    output: str(paths.domain_rf_combined_local(cfg=CFG))
+    run:
+        _concatenate_fragments("domain_rf", Path(output[0]))
+
+
+rule aggregate_tm_scores:
+    input: expand(_fragment("tm_scores", "{og}"), og=OGS)
+    output: str(paths.tm_run_summary_local(cfg=CFG))
+    run:
+        _concatenate_fragments("tm_scores", Path(output[0]))
+
+
+rule aggregate_properties_outliers:
+    input: expand(_fragment("properties_outliers", "{og}"), og=OGS)
+    output: str(paths.properties_outlier_index_local(cfg=CFG))
+    run:
+        _concatenate_fragments("properties_outliers", Path(output[0]))
+
+
+rule aggregate_patristic_discordance:
+    """Cross-tree-set discordance: depends on every per-OG patristic fragment."""
+    input: expand(_fragment("patristic_distances", "{og}"), og=OGS)
+    output:
+        local_summary = str(paths.og_discordance_summary_local(cfg=CFG)),
+    run:
+        from aspergillus_bioutility.lib import patristic_distances as pd_lib
+        pd_lib.aggregate_discordance(OGS, cfg=CFG)
+
+
+# ---------------------------------------------------------------------------
+# rule all — mode-aware target list
+# ---------------------------------------------------------------------------
+
+# Domain-only chain runs in both modes
+TARGETS = [
+    str(paths.domain_index_local(cfg=CFG)),
+    str(paths.domain_consensus_outliers_local(cfg=CFG)),
+    str(paths.domain_rf_combined_local(cfg=CFG)),
+]
+
+# Whole-protein chain runs in `full` mode only
+if MODE == "full":
+    TARGETS += [
+        str(paths.tm_run_summary_local(cfg=CFG)),
+        str(paths.og_discordance_summary_local(cfg=CFG)),
+        str(paths.properties_outlier_index_local(cfg=CFG)),
+    ]
+
+
+rule all:
+    input: TARGETS
+    default_target: True

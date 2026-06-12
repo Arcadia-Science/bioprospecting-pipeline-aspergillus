@@ -227,9 +227,7 @@ The two failure modes that bite when half of the artifacts move to S3:
 3. **Phase 3 — Refactor the whole-protein steps (only needed for `full` mode).**
    - `tm_scores`, `patristic_distances`, `properties_outliers`. None of these block each other once the resolver and path layer exist.
 
-4. **Phase 4 — Orchestration.**
-   - Add a `Snakefile` (or Make + joblib fallback) that wires the steps together, reads `mode` from config, and prunes the DAG as described above.
-   - Add an aggregation rule per step that pulls the per-OG summary rows into the local combined table.
+4. **Phase 4 — Orchestration.** *(done 2026-06-12)* `pipeline_refactor/Snakefile` ships per-OG fan-out rules for all six steps + six aggregation rules that concatenate per-OG result fragments into the canonical `paths.*_local()` summary CSVs. Mode-aware target list in `rule all` prunes the whole-protein chain when `mode=domain_only`. Sentinel-files-are-summary-fragments pattern keeps Snakemake's DAG tracking on small local files while the heavy artifacts continue to flow through `paths.*` to S3. New `make snakemake`, `make snakemake-dry`, `make snakemake-clean` targets.
 
 5. **Phase 5 — Final report assembly.**
    - A small notebook (`pub/make_figures.ipynb`) that reads only the local summary tables and renders the curated figures. This is the only notebook a reader needs to re-run to reproduce the paper figures. It should branch on `mode` to omit whole-protein panels when run from a `domain_only` output set.
