@@ -27,6 +27,7 @@ from pathlib import Path
 import pandas as pd
 from Bio import SeqIO
 from Bio.Align import substitution_matrices
+from joblib import Parallel, delayed
 
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
@@ -177,13 +178,41 @@ def _read_msa(og: str, *, cfg: Config) -> dict[str, str]:
 # Per-OG orchestration
 # ---------------------------------------------------------------------------
 
+def _pair_row(
+    a: str, b: str,
+    aligned: dict[str, str],
+    acc_to_pdb: dict[str, Path],
+    acc_to_upid: dict[str, str],
+    og: str,
+) -> dict | None:
+    """Compute one (a, b) row. Returns None if TM-align fails (matches the
+    sequential semantics — failed pairs are dropped, not recorded)."""
+    sim = pairwise_similarity(aligned[a], aligned[b])
+    tm = pairwise_tm_detailed(acc_to_pdb[a], acc_to_pdb[b])
+    if tm is None:
+        return None
+    return {
+        "orthogroup": og,
+        "acc_a": a, "acc_b": b,
+        "upid_a": acc_to_upid[a], "upid_b": acc_to_upid[b],
+        **sim, **tm,
+    }
+
+
 def process_orthogroup(
     og: str,
     *,
     cfg: Config | None = None,
     force: bool = False,
+    threads: int = 1,
 ) -> dict:
-    """Compute the per-OG pairwise TM-score + sequence-similarity table."""
+    """Compute the per-OG pairwise TM-score + sequence-similarity table.
+
+    `threads` controls per-OG parallelism over the N²/2 TM-align pairs. The
+    outer step driver already parallelises across OGs, so set `threads > 1`
+    when running few large OGs sequentially (where the inner loop dominates),
+    or leave at 1 when running many small OGs in parallel at the outer level.
+    """
     cfg = cfg if cfg is not None else load_config()
     out_uri = paths.tm_pairs(og, cfg=cfg)
     if not force and bio_io.exists(out_uri):
@@ -227,17 +256,18 @@ def process_orthogroup(
                 "paths_written": [],
             }
         accs = sorted(acc_to_pdb)
-        for a, b in combinations(accs, 2):
-            sim = pairwise_similarity(aligned[a], aligned[b])
-            tm = pairwise_tm_detailed(acc_to_pdb[a], acc_to_pdb[b])
-            if tm is None:
-                continue
-            rows.append({
-                "orthogroup": og,
-                "acc_a": a, "acc_b": b,
-                "upid_a": acc_to_upid[a], "upid_b": acc_to_upid[b],
-                **sim, **tm,
-            })
+        pairs = list(combinations(accs, 2))
+        if threads > 1 and len(pairs) > 1:
+            # `loky` (default for n_jobs > 1) forks subprocesses, which inherit
+            # acc_to_pdb / aligned by pickle; TM-align is CPU-bound C so processes
+            # beat threads for the GIL-free speedup.
+            results = Parallel(n_jobs=threads, backend="loky")(
+                delayed(_pair_row)(a, b, aligned, acc_to_pdb, acc_to_upid, og)
+                for a, b in pairs
+            )
+        else:
+            results = [_pair_row(a, b, aligned, acc_to_pdb, acc_to_upid, og) for a, b in pairs]
+        rows = [r for r in results if r is not None]
 
     if not rows:
         return {

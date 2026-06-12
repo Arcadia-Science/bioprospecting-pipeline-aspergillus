@@ -581,6 +581,130 @@ def slice_pdbs_locally(
     return out
 
 
+# Length-window constants — kept in sync with the legacy notebook's globals.
+_OUTLIER_SIGMA = 2.0
+_OUTLIER_PADDING_RESIDUES = 5
+_MIN_N_FOR_SD = 10  # below this, use median + MAD instead of mean + SD
+_MAD_SCALE = 1.4826  # makes MAD comparable to SD under normality
+
+
+def _length_window(lengths: list[int]) -> tuple[float, float, float, float]:
+    """Robust inclusion window. Returns (center, scale, low, high).
+
+    n >= MIN_N_FOR_SD: mean ± sigma*SD ± padding.
+    n  < MIN_N_FOR_SD: median ± sigma*(MAD*1.4826) ± padding (steadier on tiny
+    domain groups where one outlier inflates SD by 3x).
+    n == 0 or identical values: scale=0, window collapses to ±padding.
+    """
+    arr = np.asarray(list(lengths), dtype=float)
+    if arr.size == 0:
+        return (0.0, 0.0, -_OUTLIER_PADDING_RESIDUES, _OUTLIER_PADDING_RESIDUES)
+    if arr.size < _MIN_N_FOR_SD:
+        center = float(np.median(arr))
+        scale = float(np.median(np.abs(arr - center)) * _MAD_SCALE)
+    else:
+        center = float(arr.mean())
+        scale = float(arr.std(ddof=0))
+    half = _OUTLIER_SIGMA * scale + _OUTLIER_PADDING_RESIDUES
+    return (center, scale, center - half, center + half)
+
+
+def write_complete_members(
+    og: str,
+    labelled: pd.DataFrame,
+    *,
+    cfg: Config,
+    with_pdb: set[str] | None = None,
+) -> str:
+    """Write the per-OG complete-members TSV (legacy schema).
+
+    A "complete member" is a PDB-having accession that has at least one
+    hit *within the length window* for every canonical domain in the OG.
+    Length windows are computed per-base from the pooled per-base length
+    distribution (see `_length_window` — uses MAD when n < 10).
+
+    Each row carries per-canonical-domain `n_copies / copy_labels / sources /
+    coords / lengths` columns — the same schema the legacy notebook produces.
+    Multi-value cells are comma-separated to match.
+
+    `with_pdb` should be the set of accessions whose AlphaFold PDB is
+    available; if None, recomputes it from `pdb_s3_key(acc)`. Restricting
+    to PDB-having members matches the legacy notebook's behaviour and keeps
+    `properties_outliers`' complete-subset analysis well-defined.
+
+    Read back by `lib.properties_outliers.load_complete_members` to restrict
+    whole-protein outlier analysis to the domain-complete subset.
+    """
+    uri = paths.complete_members(og, cfg=cfg)
+    if labelled.empty:
+        _write_text(uri, "orthogroup\taccession\n")
+        return uri
+
+    df = labelled.copy()
+    df["start"] = df["env_from"].astype(int)
+    df["end"] = df["env_to"].astype(int)
+    df["domain_length"] = df["end"] - df["start"] + 1
+    df["_base"] = df["domain_label"].map(base_domain)
+
+    if with_pdb is None:
+        with_pdb = {acc for acc in df["query_name"].unique() if pdb_s3_key(acc, cfg=cfg) is not None}
+    df = df[df["query_name"].isin(with_pdb)]
+    if df.empty:
+        _write_text(uri, "orthogroup\taccession\n")
+        return uri
+
+    canonical = sorted(df["_base"].unique(), key=lambda b: int(b.removeprefix("domain")))
+
+    # Per-base length window + per-base pass-set
+    members_per_base: list[set[str]] = []
+    for base in canonical:
+        dom_rows = df[df["_base"] == base]
+        if dom_rows.empty:
+            members_per_base.append(set())
+            continue
+        lengths = dom_rows["domain_length"].to_numpy()
+        _center, scale, low, high = _length_window(list(lengths))
+        if scale == 0:
+            in_window = dom_rows
+        else:
+            in_window = dom_rows[
+                (dom_rows["domain_length"] >= low)
+                & (dom_rows["domain_length"] <= high)
+            ]
+        members_per_base.append(set(in_window["query_name"]))
+
+    complete = set.intersection(*members_per_base) if members_per_base else set()
+
+    rows = []
+    for acc in sorted(complete):
+        row: dict = {"orthogroup": og, "accession": acc}
+        for base in canonical:
+            hits = df[(df["_base"] == base) & (df["query_name"] == acc)].sort_values("env_from")
+            if hits.empty:
+                continue
+            labels = list(hits["domain_label"].astype(str))
+            sources = list(hits["target_name"].astype(str))
+            coords = [f"{int(s)}-{int(e)}" for s, e in zip(hits["env_from"], hits["env_to"])]
+            lengths = list(hits["domain_length"].astype(int))
+            row[f"{base}_n_copies"] = len(hits)
+            row[f"{base}_copy_labels"] = ",".join(labels)
+            row[f"{base}_sources"] = ",".join(sources)
+            row[f"{base}_coords"] = ",".join(coords)
+            row[f"{base}_lengths"] = ",".join(map(str, lengths))
+        rows.append(row)
+
+    cols = ["orthogroup", "accession"]
+    for base in canonical:
+        cols += [
+            f"{base}_n_copies", f"{base}_copy_labels",
+            f"{base}_sources", f"{base}_coords", f"{base}_lengths",
+        ]
+    out = pd.DataFrame(rows, columns=cols)
+    with bio_io.open_for_write(uri, mode="w") as fh:
+        out.to_csv(fh, sep="\t", index=False)
+    return uri
+
+
 def write_domain_manifest(og: str, labelled: pd.DataFrame, *, cfg: Config) -> str:
     """Write the per-OG manifest TSV (one row per (member, domain))."""
     uri = paths.domain_manifest(og, cfg=cfg)
@@ -1340,6 +1464,11 @@ def process_orthogroup(
             paths_written.append(uri)
 
         paths_written.append(write_domain_manifest(og, labelled, cfg=cfg))
+        # Members with at least one PDB slice on disk = members with an AlphaFold PDB.
+        with_pdb = {acc for (acc, _) in local_slices.keys()}
+        paths_written.append(
+            write_complete_members(og, labelled, cfg=cfg, with_pdb=with_pdb)
+        )
 
     return {
         "orthogroup": og,

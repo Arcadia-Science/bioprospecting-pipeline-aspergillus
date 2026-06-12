@@ -18,8 +18,10 @@ import argparse
 import csv
 import json
 import logging
+import os
 import re
 import sys
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -58,9 +60,20 @@ def _load_cached(cfg: Config, *, ttl: int) -> list[str] | None:
 
 
 def _write_cache(cfg: Config, ogs: list[str]) -> None:
+    """Write the OG index cache atomically (tmp + rename).
+
+    Concurrent invocations on a cluster (e.g. multiple Snakemake workers
+    each calling `resolve_orthogroups` on cache-miss) would otherwise race
+    on `write_text` and leave a half-written JSON. Atomic rename means the
+    cache is either valid-prior or valid-new — never corrupt mid-write.
+    The tmp file uses a PID suffix so two workers writing simultaneously
+    don't trample each other's tempfile either.
+    """
     p = _cache_path(cfg)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(
+    # PID + uuid suffix → unique even across threads within one process
+    tmp = p.with_name(f"{p.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.partial")
+    tmp.write_text(
         json.dumps(
             {
                 "refreshed_at": datetime.now(timezone.utc).isoformat(),
@@ -69,6 +82,7 @@ def _write_cache(cfg: Config, ogs: list[str]) -> None:
             }
         )
     )
+    os.replace(tmp, p)  # atomic on POSIX (same dir, same filesystem)
 
 
 def _list_s3_ogs(prefix: str) -> list[str]:

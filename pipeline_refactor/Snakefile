@@ -47,12 +47,33 @@ from aspergillus_bioutility.config import load_config
 
 CFG = load_config(config.get("config"))
 MODE = config.get("mode", CFG.mode)
-assert MODE in {"full", "domain_only"}, f"mode must be full|domain_only (got {MODE!r})"
+if MODE not in {"full", "domain_only"}:
+    raise ValueError(f"mode must be 'full' or 'domain_only' (got {MODE!r})")
 
 # `orthogroups` can be "all" or a path to a file; resolve once.
 OG_SPEC = config.get("orthogroups", "all")
 OGS = og_lib.resolve_orthogroups(OG_SPEC, cfg=CFG)
-print(f"[Snakefile] mode={MODE}; {len(OGS)} orthogroup(s) to process")
+CFG_FP = CFG.fingerprint()
+print(f"[Snakefile] mode={MODE}; {len(OGS)} orthogroup(s); config_hash={CFG_FP}; run_id={CFG.run_id}")
+
+# Persist a small lock file so future runs (and `make figures`) can detect
+# that the summary CSVs on disk came from a different effective config.
+import json as _json
+_LOCK = CFG.local_results_dir / "summaries" / "pipeline.lock"
+_LOCK.parent.mkdir(parents=True, exist_ok=True)
+if _LOCK.exists():
+    prior = _json.loads(_LOCK.read_text())
+    if prior.get("config_hash") and prior["config_hash"] != CFG_FP:
+        print(
+            f"[Snakefile] WARNING: existing summaries were produced under "
+            f"config_hash={prior['config_hash']!r} (run_id={prior.get('run_id')!r}); "
+            f"current config_hash={CFG_FP!r}. Outputs may mix. Consider "
+            f"`make snakemake-clean` if you want a fresh start."
+        )
+_LOCK.write_text(_json.dumps(
+    {"run_id": CFG.run_id, "mode": MODE, "config_hash": CFG_FP},
+    indent=2,
+))
 
 
 SUMMARY_ROOT = CFG.local_results_dir / "summaries"
@@ -69,22 +90,50 @@ def _fragment(step: str, og: str) -> str:
 
 
 def _write_fragment(fragment_path: str, result: dict) -> None:
-    """Persist one OG's `process_orthogroup` result as a single-row CSV."""
+    """Persist one OG's `process_orthogroup` result as a single-row CSV.
+
+    Atomic: writes to ``{path}.partial`` then renames on success. A SIGKILL
+    between the two leaves the fragment absent (not partial), so Snakemake
+    retries cleanly on the next invocation.
+    """
     p = Path(fragment_path)
     p.parent.mkdir(parents=True, exist_ok=True)
     # Lists need to be serialised so they round-trip cleanly through CSV.
     row = {k: (";".join(map(str, v)) if isinstance(v, list) else v)
            for k, v in result.items()}
-    pd.DataFrame([row]).to_csv(p, index=False)
+    tmp = p.with_suffix(p.suffix + ".partial")
+    pd.DataFrame([row]).to_csv(tmp, index=False)
+    tmp.replace(p)
 
 
 def _concatenate_fragments(step: str, target_path: Path) -> None:
-    """Read every per-OG fragment for a step and write the canonical summary."""
+    """Concatenate every per-OG fragment for a step into the canonical summary.
+
+    Fails loudly if zero fragments exist but OGs were requested — silently
+    writing an empty CSV would let downstream `make figures` quietly skip
+    plots and hide the fact that no per-OG jobs ran. When some fragments
+    exist but fewer than expected, warns but still produces the partial
+    output so partial-progress isn't lost.
+    """
     fragments = sorted((FRAGMENTS_ROOT / step).glob("*.csv"))
     if not fragments:
+        if OGS:
+            raise RuntimeError(
+                f"aggregate_{step}: no per-OG fragments found at "
+                f"{FRAGMENTS_ROOT / step} but {len(OGS)} OG(s) were requested. "
+                "Re-run Snakemake to populate the per-OG sentinels first."
+            )
+        # No OGs requested — fine to emit an empty (headerless) sentinel.
         target_path.parent.mkdir(parents=True, exist_ok=True)
         target_path.write_text("")
         return
+    if len(fragments) < len(OGS):
+        print(
+            f"[Snakefile] WARNING: aggregate_{step} has {len(fragments)}/"
+            f"{len(OGS)} fragments — {len(OGS) - len(fragments)} OG(s) "
+            "failed or were not run. Inspect .snakemake/log and re-run "
+            "to fill the gaps."
+        )
     df = pd.concat([pd.read_csv(f) for f in fragments], ignore_index=True)
     target_path.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(target_path, index=False)
@@ -129,10 +178,10 @@ rule domain_rf:
 rule tm_scores:
     """Whole-protein TM-align all-vs-all + sequence-similarity regression."""
     output: _fragment("tm_scores", "{og}")
-    threads: 1
+    threads: 4
     run:
         from aspergillus_bioutility.lib import tm_scores as tm
-        result = tm.process_orthogroup(wildcards.og, cfg=CFG)
+        result = tm.process_orthogroup(wildcards.og, cfg=CFG, threads=threads)
         _write_fragment(output[0], result)
 
 

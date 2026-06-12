@@ -8,9 +8,11 @@ For each OG:
 
 1. Discover its domain FASTAs (one per domain).
 2. Clean sequences, compute per-domain length-filter bounds (mean ± N_SD·SD + PAD).
-3. Compute 12 physicochemical properties per filtered sequence.
+3. Compute 12 physicochemical properties per filtered sequence (all persisted to
+   the per-domain property TSV — see `CORE_PROPERTIES`).
 4. Tag parent proteins missing ≥ FEW_DOMAIN_MIN_MISSING domains as "domain-poor".
-5. Run PCA + Isolation-Forest+MAD outlier detection per domain.
+5. Run PCA + Isolation-Forest+MAD outlier detection per domain on a subset of
+   those properties (see `OUTLIER_FEATURE_EXCLUDE`).
 6. Roll up per-domain iForest scores into a per-protein "physchem peripherality" z.
 7. Write per-domain property/outlier TSVs and per-OG consensus + peripherality CSVs.
 """
@@ -55,6 +57,16 @@ CORE_PROPERTIES = [
     "gravy_kyte_doolittle", "isoelectric_point", "charge_at_pH_7",
     "helix_fraction", "sheet_fraction", "molar_ext_coeff_reduced",
 ]
+
+# Properties that are computed and persisted to the per-domain property TSV
+# (CORE_PROPERTIES above) but excluded from outlier detection. They stay in
+# the raw output for downstream / future analyses; the PCA + iForest +
+# Mahalanobis just ignore them when `feature_cols` isn't given explicitly.
+OUTLIER_FEATURE_EXCLUDE = frozenset({
+    "molecular_weight",  # dominated by length; adds little independent signal
+    "helix_fraction",    # secondary-structure fractions are sequence-derived
+    "sheet_fraction",    #   predictions, not measurements — noisy on short seqs
+})
 
 MAHA_ALPHA = 0.01                        # Mahalanobis chi^2 quantile (informational)
 MAD_K = 3.5                              # iForest+MAD threshold multiplier
@@ -196,7 +208,9 @@ def run_outlier_analysis(
     if feature_cols is None:
         feature_cols = [
             c for c in df.columns
-            if c not in ("protein_id", "length") and pd.api.types.is_numeric_dtype(df[c])
+            if c not in ("protein_id", "length")
+            and c not in OUTLIER_FEATURE_EXCLUDE
+            and pd.api.types.is_numeric_dtype(df[c])
         ]
     N = len(df)
     P = len(feature_cols)

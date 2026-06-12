@@ -6,9 +6,11 @@ explicit path to override it.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import subprocess
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -37,6 +39,27 @@ class Config:
     afdb_pfam_hmm: Path
     local_results_dir: Path
     local_cache_dir: Path
+
+    def fingerprint(self) -> str:
+        """Deterministic 12-char hash of the run-affecting fields.
+
+        Excludes `run_id` and `local_*` paths — those are operator-level
+        knobs that shouldn't invalidate cached outputs. Includes every
+        upstream URI + mode, so a config swap that would actually change
+        which bytes get written produces a different fingerprint.
+
+        Use to detect "the summary CSVs on disk were produced by a
+        different config than the one I just loaded".
+        """
+        # Convert to dict, drop volatile fields, stringify Paths for stability.
+        d = asdict(self)
+        for k in ("run_id", "local_results_dir", "local_cache_dir"):
+            d.pop(k, None)
+        for k, v in list(d.items()):
+            if isinstance(v, Path):
+                d[k] = str(v)
+        canonical = json.dumps(d, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:12]
 
 
 def _git_short_sha() -> str:

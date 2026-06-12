@@ -2,7 +2,7 @@
 
 All work on the high-throughput pipeline lives here. The legacy notebook-based analysis stays untouched under the repo's top-level `data/` and `notebooks/` directories so the two can be compared side-by-side during the refactor.
 
-See `../high_throughput_plan.md` for the design, decisions, and phased delivery plan.
+See `../ARCHITECTURE.md` for the design and decisions log, and `../CHANGELOG.md` for delivery history.
 
 ## Layout (planned)
 

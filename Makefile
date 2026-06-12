@@ -56,14 +56,24 @@ SNAKEFILE := pipeline_refactor/Snakefile
 .PHONY: snakemake snakemake-dry snakemake-clean
 snakemake:
 	snakemake --snakefile $(SNAKEFILE) --cores $(CORES) --rerun-incomplete --keep-going \
-		--config orthogroups=$(OG_SPEC) mode=$(SNAKE_MODE)
+		--config orthogroups=$(OG_SPEC) mode=$(SNAKE_MODE) $(SNAKEFLAGS)
 
 snakemake-dry:
 	snakemake --snakefile $(SNAKEFILE) -n --quiet \
-		--config orthogroups=$(OG_SPEC) mode=$(SNAKE_MODE)
+		--config orthogroups=$(OG_SPEC) mode=$(SNAKE_MODE) $(SNAKEFLAGS)
 
 snakemake-clean:
 	rm -rf .snakemake data/summaries/_fragments
+	# Also drop the aggregated summary CSVs and pipeline.lock — they're the
+	# `rule all` targets, so Snakemake would otherwise see the DAG as
+	# satisfied even with fragments wiped (the "Nothing to be done /
+	# missing provenance" gotcha).
+	rm -f data/summaries/*.csv data/summaries/pipeline.lock
+
+# Wipe regenerated figures (aggregate + per-OG). Re-run `make figures` to rebuild.
+.PHONY: figures-clean
+figures-clean:
+	rm -rf data/figures
 
 
 # Re-execute the figures notebook in-place. Reads local summary CSVs and writes
@@ -73,9 +83,13 @@ snakemake-clean:
 # notebook — otherwise the kernel won't find the editable-installed package.
 CONDA_ENV ?= aspergillus-bioutility-env
 
+# Per-OG figure cap. Override with: make figures MAX_PER_OG=200
+MAX_PER_OG ?= 50
+
 .PHONY: figures
 figures:
 	conda run -n $(CONDA_ENV) python -m ipykernel install --user \
 		--name $(CONDA_ENV) --display-name "Python ($(CONDA_ENV))" > /dev/null 2>&1
-	conda run -n $(CONDA_ENV) jupyter nbconvert --to notebook --execute --inplace \
+	MAX_PER_OG=$(MAX_PER_OG) conda run -n $(CONDA_ENV) jupyter nbconvert \
+		--to notebook --execute --inplace \
 		pipeline_refactor/notebooks/make_figures.ipynb
