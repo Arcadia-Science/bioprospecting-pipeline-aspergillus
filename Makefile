@@ -68,6 +68,14 @@ snakemake-clean:
 
 # Re-execute the figures notebook in-place. Reads local summary CSVs and writes
 # PNGs under data/figures/. Re-run after every fresh pipeline invocation.
+#
+# Uses `conda run` to ensure the env's Python (not base conda's) executes the
+# notebook — otherwise the kernel won't find the editable-installed package.
+CONDA_ENV ?= aspergillus-bioutility-env
+
 .PHONY: figures
 figures:
-	jupyter nbconvert --to notebook --execute --inplace pipeline_refactor/notebooks/make_figures.ipynb
+	conda run -n $(CONDA_ENV) python -m ipykernel install --user \
+		--name $(CONDA_ENV) --display-name "Python ($(CONDA_ENV))" > /dev/null 2>&1
+	conda run -n $(CONDA_ENV) jupyter nbconvert --to notebook --execute --inplace \
+		pipeline_refactor/notebooks/make_figures.ipynb

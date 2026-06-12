@@ -121,3 +121,7 @@ data/protein_structures/alphafold/afdb_check_output/human_ortholog_search/
 data/protein_structures/alphafold/afdb_check_output/orthogroup_metrics/
 data/protein_structures/alphafold/ted_aspergillus_choppings.tsv.gz
 data/protein_structures/alphafold/ted_lookup.pkl
+# Snakemake state + pipeline outputs (regenerable; don't commit)
+.snakemake/
+data/summaries/
+data/figures/
