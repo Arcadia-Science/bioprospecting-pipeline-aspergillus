@@ -512,17 +512,17 @@ Per-OG pairwise patristic distance computation against two NovelTree tree sets (
 
 Per-OG all-vs-all TM-align of every member's AlphaFold PDB plus regression against sequence identity. Reuses the TM-align machinery we already wrote for `domain_splitting`'s fold-redundancy detection.
 
-- [ ] Create `lib/tm_scores.py`:
+- [x] Create `lib/tm_scores.py`:
   - `_three_seq_identity_metrics(seq_a, seq_b) -> dict` — three identity metrics from the existing notebook (raw, ungapped, paired).
   - `_pdb_pair_tm(pdb_a, pdb_b) -> float | None` — reuse the helper from `lib.domain_splitting._pairwise_tm` (move it into a shared `lib/_tm.py` or import it).
   - `process_orthogroup(og, *, cfg=None, force=False) -> dict` — pull the OG's PDBs and MSA from S3, run all-vs-all TM-align in parallel, compute identity, write `paths.tm_pairs(og)` (the N²/2 pair CSV) and `paths.tm_plot(og)` (the regression PNG), append a row to the run summary.
-- [ ] Create `steps/tm_scores.py`:
+- [x] Create `steps/tm_scores.py`:
   - `MODES = {"full"}`.
   - CLI flags `--parallel` (OGs in parallel) and `--threads` (cores for TM-align inside one OG).
-- [ ] Tests:
+- [x] Tests:
   - Unit-test the identity helpers against hand-crafted sequence pairs.
   - Integration smoke (marked slow) on one tiny OG.
-- [ ] Validation: spot-check ≥3 OGs against `data/tm_scores/results/*_pairs.csv`.
+- [x] Validation: spot-check ≥3 OGs against `data/tm_scores/results/*_pairs.csv`.
 
 ### 3.4 — `--mode full` integration smoke
 
