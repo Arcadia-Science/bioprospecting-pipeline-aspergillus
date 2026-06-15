@@ -110,13 +110,27 @@ def listdir(uri_or_prefix: str | Path) -> list[str]:
 
 @functools.lru_cache(maxsize=64)
 def listdir_cached(uri_or_prefix: str) -> tuple[str, ...]:
-    """Cached `listdir` for prefixes that are stable across a single run.
+    """Cached `listdir` — ONLY for prefixes that are read-only for the duration
+    of a Snakemake run.
 
-    The un-cached version is called once per OG in per-OG loops, costing one
-    S3 LIST every time — at corpus scale (~16k OGs) that's thousands of
-    redundant LISTs against the same NovelTree / pipeline prefix. Returns a
-    tuple so the cache stays hashable / immutable.
+    ⚠️  Snakemake's `run:` directives execute in shared worker threads of the
+    main snakemake process, so this `lru_cache` is process-global across every
+    worker. If you point this at a prefix that any rule is *writing* to (e.g.
+    the pipeline's own output prefix), parallel workers will see a stale
+    listing and miss artifacts written after the first call. That bit us once
+    already (the audit pass introduced it on `paths.domain_fasta_dir`, which is
+    `domain_splitting`'s output — see the `bio_io.listdir` callers in
+    `domain_properties.find_domain_fastas` / `domain_rf.find_domain_fastas`
+    that explicitly opt OUT).
 
-    Call `listdir_cached.cache_clear()` from tests that mutate the same prefix.
+    Safe use cases:
+      * NovelTree-upstream MSA prefix (read-only for us)
+      * NovelTree-upstream tree prefix
+      * Any prefix you know won't gain new files during the run
+
+    UNSAFE: any prefix the pipeline itself writes to.
+
+    Returns a tuple so the cache stays hashable. Call
+    `listdir_cached.cache_clear()` from tests that mutate the prefix.
     """
     return tuple(listdir(uri_or_prefix))

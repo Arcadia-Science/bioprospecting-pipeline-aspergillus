@@ -26,6 +26,7 @@ so `open data/figures/index.html` is the entry point regardless.
 """
 
 from __future__ import annotations
+import functools
 import html
 import io
 import logging
@@ -58,13 +59,20 @@ def upload_pyplot_figure(uri: str, *, dpi: int = 110) -> None:
         fh.write(buf.read())
 
 
+@functools.lru_cache(maxsize=1)
+def _s3_client():
+    """Reuse a single boto3 S3 client across all presigned-URL signings — a
+    gallery on a 16k-OG corpus signs ~2000+ URLs in a tight loop, so paying
+    the client-construction + credential-resolution cost once is meaningful."""
+    return boto3.client("s3")
+
+
 def presigned_url(s3_uri: str, *, ttl: int = PRESIGNED_TTL_SECONDS) -> str:
     """Generate a GetObject presigned URL for an `s3://bucket/key` URI."""
     if not s3_uri.startswith("s3://"):
         raise ValueError(f"not an S3 URI: {s3_uri}")
     bucket, key = s3_uri[len("s3://") :].split("/", 1)
-    s3 = boto3.client("s3")
-    return s3.generate_presigned_url(
+    return _s3_client().generate_presigned_url(
         "get_object",
         Params={"Bucket": bucket, "Key": key},
         ExpiresIn=ttl,

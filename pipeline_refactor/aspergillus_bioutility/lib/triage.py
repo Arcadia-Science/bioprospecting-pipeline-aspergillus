@@ -205,9 +205,13 @@ def cross_modality(
         out["max_rf_norm"] = out["max_rf_norm"].fillna(0.0)
         out["is_rf_outlier"] = out["is_rf_outlier"].fillna(False).astype(bool)
 
-    out["n_modalities_flagging"] = out["is_physchem_outlier"].astype(int) + out[
-        "is_rf_outlier"
-    ].astype(int)
+    # Defensive .fillna(False) before .astype(int): if a future change makes
+    # either column NaN-able (e.g. an outer-join introducing NaN bools), pandas
+    # would raise IntCastingNaNError on the cast. Cheap insurance.
+    out["n_modalities_flagging"] = (
+        out["is_physchem_outlier"].fillna(False).astype(int)
+        + out["is_rf_outlier"].fillna(False).astype(int)
+    )
 
     return out.sort_values(
         by=["n_modalities_flagging", "physchem_z"],
@@ -263,10 +267,20 @@ def fetch_uniprot_gene_names(
 ) -> dict[str, dict]:
     """Look up gene names for a batch of UniProt accessions.
 
-    Cached at `paths.uniprot_cache_local(cfg)`. Cache misses are batched into
-    chunks of `_UNIPROT_BATCH` and fired at `rest.uniprot.org`. Accessions
-    that the lookup couldn't resolve are cached as empty strings so we don't
-    keep retrying them.
+    Cached at `paths.uniprot_cache_local(cfg)`. Misses are batched into chunks
+    of `_UNIPROT_BATCH` and fired at `rest.uniprot.org`.
+
+    Two important behaviours of the cache:
+
+      * Accessions that *were* fetched in a successful batch but didn't come
+        back from UniProt (real 404s — UniProt doesn't know about them) are
+        cached as empty so we don't keep retrying.
+      * Accessions in a batch that *failed* (network blip, 5xx) are NOT cached
+        — so the next invocation retries them. Otherwise a single hiccup
+        would poison the cache permanently.
+
+    Atomic cache write (`.partial` rename) prevents a crash mid-write from
+    leaving a corrupt JSON that the next run would discard.
     """
     cache_path = paths.uniprot_cache_local(cfg=cfg)
     cache_path.parent.mkdir(parents=True, exist_ok=True)
@@ -283,6 +297,11 @@ def fetch_uniprot_gene_names(
         return cached
 
     logger.info("UniProt: fetching gene names for %d accession(s)", len(needed))
+    # Track which accessions were actually attempted in a *successful* batch —
+    # only those get the "empty string" sentinel below. Failed batches leave
+    # their accessions out of the cache so future runs retry.
+    successfully_attempted: set[str] = set()
+    session = requests.Session()
     for i in range(0, len(needed), _UNIPROT_BATCH):
         chunk = needed[i : i + _UNIPROT_BATCH]
         query = " OR ".join(f"accession:{a}" for a in chunk)
@@ -293,28 +312,35 @@ def fetch_uniprot_gene_names(
             "size": "500",
         }
         try:
-            resp = requests.get(_UNIPROT_URL, params=params, timeout=request_timeout)
+            resp = session.get(_UNIPROT_URL, params=params, timeout=request_timeout)
             resp.raise_for_status()
         except requests.RequestException as exc:
             logger.warning(
-                "UniProt request failed (%s); leaving %d accessions unresolved", exc, len(chunk)
+                "UniProt batch %d-%d failed (%s); will retry on next run",
+                i, i + len(chunk), exc,
             )
-            break
-        parsed = _parse_uniprot_tsv(resp.text)
-        cached.update(parsed)
+            # `continue` rather than `break` so a single 5xx mid-stream
+            # doesn't abort every later chunk.
+            continue
+        successfully_attempted.update(chunk)
+        cached.update(_parse_uniprot_tsv(resp.text))
         # Be polite — small inter-batch sleep keeps us comfortably under any
         # implicit rate limit, even for very large lookups.
         if i + _UNIPROT_BATCH < len(needed):
             time.sleep(0.1)
 
-    # Cache misses (accession not returned by the API) as empty strings to
-    # avoid hammering the API on every re-run.
-    for a in needed:
+    # Cache real-misses (accession was attempted but UniProt didn't return it)
+    # as empty strings; leave failed-batch accessions alone so they retry.
+    for a in successfully_attempted:
         cached.setdefault(
             a, {"gene_primary": "", "gene_names": "", "protein_name": "", "organism": ""}
         )
 
-    cache_path.write_text(json.dumps(cached, indent=2, sort_keys=True))
+    # Atomic write: tmp + rename so a crash mid-write doesn't leave a corrupt
+    # JSON that the next run would discard.
+    tmp_path = cache_path.with_suffix(cache_path.suffix + ".partial")
+    tmp_path.write_text(json.dumps(cached, indent=2, sort_keys=True))
+    tmp_path.replace(cache_path)
     return cached
 
 
@@ -325,18 +351,28 @@ def annotate_with_gene_names(
     accession_col: str = "parent_protein",
     refresh: bool = False,
 ) -> pd.DataFrame:
-    """Add `gene_primary`, `protein_name`, `organism` columns to a triage table."""
-    if df.empty or accession_col not in df.columns:
-        return df
+    """Add `gene_primary`, `protein_name`, `organism` columns to a triage table.
 
-    accessions = df[accession_col].dropna().unique().tolist()
+    Always returns a frame with those three columns present (empty strings on
+    miss) so downstream consumers can rely on the schema even when the
+    accession column is missing, the frame is empty, or UniProt is down.
+    """
+    out = df.copy()
+    # Guarantee the gene-annotation columns exist, even on empty input / missing
+    # accession column / UniProt outage. Downstream code can rely on the schema.
+    for col in ("gene_primary", "protein_name", "organism"):
+        if col not in out.columns:
+            out[col] = ""
+    if out.empty or accession_col not in out.columns:
+        return out
+
+    accessions = out[accession_col].dropna().unique().tolist()
     try:
         gene_map = fetch_uniprot_gene_names(accessions, cfg=cfg, refresh=refresh)
     except Exception as exc:  # noqa: BLE001 — annotation is best-effort
         logger.warning("UniProt lookup failed entirely (%s); annotation skipped", exc)
         gene_map = {}
 
-    out = df.copy()
     out["gene_primary"] = out[accession_col].map(
         lambda a: gene_map.get(a, {}).get("gene_primary", "")
     )

@@ -78,11 +78,13 @@ def test_fetch_uniprot_gene_names_caches_and_skips_known(local_cfg, monkeypatch)
     fake_response.raise_for_status = lambda: None
     calls = []
 
-    def fake_get(*args, **kwargs):
+    def fake_get(self, *args, **kwargs):
         calls.append(kwargs.get("params"))
         return fake_response
 
-    monkeypatch.setattr(lib.requests, "get", fake_get)
+    # Patch Session.get (the lib uses a session for connection pooling); this
+    # is a bound method, so the fake takes `self` as the first positional arg.
+    monkeypatch.setattr(lib.requests.Session, "get", fake_get)
 
     # First call: fetches both
     out1 = lib.fetch_uniprot_gene_names(["A1", "A2"], cfg=local_cfg)
@@ -105,17 +107,40 @@ def test_fetch_uniprot_gene_names_caches_and_skips_known(local_cfg, monkeypatch)
     assert len(calls) == 2
 
 
-def test_fetch_uniprot_handles_network_failure_gracefully(local_cfg, monkeypatch):
-    """A network error mid-fetch shouldn't blow up — accessions are cached as empty."""
+def test_fetch_uniprot_does_not_poison_cache_on_network_failure(local_cfg, monkeypatch):
+    """Network errors leave the affected accessions OUT of the cache so the next
+    call retries. (Previously a single failure cached every accession as empty,
+    locking the user into blank gene names until --refresh-genes.)"""
 
-    def boom(*_a, **_kw):
+    def boom(self, *_a, **_kw):
         raise lib.requests.ConnectionError("DNS lookup failed")
 
-    monkeypatch.setattr(lib.requests, "get", boom)
+    monkeypatch.setattr(lib.requests.Session, "get", boom)
     out = lib.fetch_uniprot_gene_names(["X1", "X2"], cfg=local_cfg)
-    # Both are present with empty annotation so we don't keep retrying them.
-    assert out["X1"]["gene_primary"] == ""
-    assert out["X2"]["gene_primary"] == ""
+    # Cache must NOT contain X1/X2 — they weren't successfully attempted.
+    assert "X1" not in out
+    assert "X2" not in out
+
+
+def test_fetch_uniprot_caches_real_misses_after_successful_batch(local_cfg, monkeypatch):
+    """If the API returns successfully but doesn't include an accession, that
+    *is* a real "UniProt doesn't know about it" — cache it as empty so we
+    don't keep asking."""
+    fake_response = type("R", (), {})()
+    fake_response.text = (
+        "Entry\tGene Names (primary)\tGene Names\tProtein names\tOrganism\n"
+        "A1\tabc\tabc\tFound\torganism\n"
+    )
+    fake_response.raise_for_status = lambda: None
+
+    def fake_get(self, *args, **kwargs):
+        return fake_response
+
+    monkeypatch.setattr(lib.requests.Session, "get", fake_get)
+    # A2 was asked about but UniProt didn't return it → cached as empty.
+    out = lib.fetch_uniprot_gene_names(["A1", "A2"], cfg=local_cfg)
+    assert out["A1"]["gene_primary"] == "abc"
+    assert out["A2"]["gene_primary"] == ""
 
 
 # ---------------------------------------------------------------------------

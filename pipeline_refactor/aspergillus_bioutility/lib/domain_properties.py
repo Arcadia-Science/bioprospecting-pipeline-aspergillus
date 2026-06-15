@@ -372,8 +372,11 @@ def find_domain_fastas(
         prefix = str(fasta_dir)
 
     matches: list[tuple[int, str]] = []
-    # Same prefix every OG → cache the S3 LIST. See `io.listdir_cached`.
-    for name in bio_io.listdir_cached(prefix):
+    # NOTE: uncached on purpose — this prefix is `domain_splitting`'s OUTPUT
+    # directory, which is actively being written to during a Snakemake run.
+    # The shared-worker-thread `lru_cache` would otherwise hand back a stale
+    # snapshot and we'd miss FASTAs written by parallel splitting jobs.
+    for name in bio_io.listdir(prefix):
         m = _DOMAIN_FASTA_RE.match(name)
         if m and m.group(1) == og:
             uri = prefix.rstrip("/") + "/" + name
@@ -438,7 +441,17 @@ def process_orthogroup(
     logger.info("Processing %s", og)
     domain_files = find_domain_fastas(og, cfg=cfg, fasta_dir=fasta_dir)
     if not domain_files:
-        raise FileNotFoundError(f"No domain FASTAs found for {og}")
+        # Splitting legitimately produced no FASTAs (no clusters, or
+        # `skip(too_few_structures)` → empty paths_written). Skip cleanly
+        # instead of raising — the splitting fragment already records why.
+        logger.info("%s: no domain FASTAs (splitting found no clusters); skipping", og)
+        return {
+            "orthogroup": og,
+            "n_domains": 0,
+            "skipped": True,
+            "status": "no_domains_from_splitting",
+            "paths_written": [],
+        }
 
     # Skip-if-done: outputs are considered complete when the per-domain property
     # TSV exists for EVERY domain AND the presence CSV exists. Presence is
