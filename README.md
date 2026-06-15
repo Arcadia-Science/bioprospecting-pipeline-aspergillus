@@ -1,6 +1,6 @@
 # 2026-aspergillus-bioutility
 
-A high-throughput pipeline for identifying proteins with putative **bio-utility** across the Aspergillus tree of life. The pipeline takes the ~16,500 orthogroups from a NovelTree Aspergillus run and produces, per orthogroup, a set of structural, phylogenetic, and physicochemical outlier scores. These layers are intended to be fused downstream into a single "biological novelty" ranking, with implications for *in silico* bioprospecting and the study of fungal diversity.
+A high-throughput pipeline for identifying proteins with putative **bio-utility** across the Aspergillus tree of life. The pipeline takes the ~16,500 orthogroups from a NovelTree Aspergillus run and produces, per orthogroup, a set of structural, phylogenetic, and physicochemical outlier scores. A post-pipeline triage step (`make triage`) fuses those modality-specific scores into a single cross-modality candidate list — proteins flagged by ≥2 independent modalities, annotated with UniProt gene names — with implications for *in silico* bioprospecting and the study of fungal diversity.
 
 ---
 
@@ -10,18 +10,26 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 .
 ├── pipeline_refactor/              # The active high-throughput pipeline
 │   ├── aspergillus_bioutility/     # Installable Python package
-│   │   ├── lib/                    # Per-OG processing logic (pure functions)
-│   │   ├── steps/                  # CLI drivers for each step
+│   │   ├── lib/                    # Processing logic (per-OG + post-pipeline)
+│   │   │   ├── domain_splitting.py     # per-OG, in DAG
+│   │   │   ├── domain_properties.py    # per-OG, in DAG
+│   │   │   ├── domain_rf.py            # per-OG, in DAG
+│   │   │   ├── tm_scores.py            # per-OG, in DAG (full mode)
+│   │   │   ├── patristic_distances.py  # per-OG, in DAG (full mode)
+│   │   │   ├── properties_outliers.py  # per-OG, in DAG (full mode)
+│   │   │   ├── figures.py              # post-pipeline: PNG → S3 + HTML gallery
+│   │   │   └── triage.py               # post-pipeline: ranked outliers + UniProt
+│   │   ├── steps/                  # CLI drivers (six DAG steps + triage)
 │   │   ├── orthogroups.py          # OG resolver (`all` or a text file)
-│   │   ├── paths.py                # Canonical S3/local URI scheme for every artifact
-│   │   ├── io.py                   # fsspec wrappers + atomic-write helpers
-│   │   └── config.py               # `pipeline.yaml` loader
+│   │   ├── paths.py                # Canonical S3/local URI scheme
+│   │   ├── io.py                   # fsspec + atomic-write + listdir_cached
+│   │   └── config.py               # `pipeline.yaml` loader + fingerprint
 │   ├── notebooks/
-│   │   └── make_figures.ipynb      # Reads local summaries, renders pipeline-summary figures
+│   │   └── make_figures.ipynb      # `make figures` runs this in-place
 │   ├── pipeline.yaml               # Canonical run config (run_id, mode, S3 paths, …)
 │   ├── pyproject.toml              # `pip install -e pipeline_refactor/` to install
-│   ├── Snakefile                   # Orchestrator — fans every step out per-OG
-│   └── tests/                      # 132 offline + 2 slow integration tests
+│   ├── Snakefile                   # Orchestrator — fans every per-OG step out
+│   └── tests/                      # 174 offline + 2 slow integration tests
 │
 ├── notebooks/                      # Legacy single-OG notebooks (debug + reference)
 │   ├── prep/                       # afdb_download, recover_msa_and_pdbs
@@ -34,10 +42,12 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 │   ├── protein_structures/alphafold/pdb_accessions/   # *_present_genes.txt per proteome
 │   ├── protein_structures/alphafold/ted_lookup.pkl    # TED domain lookup
 │   ├── domain_splitting/pfam_db/                       # Pfam-A.hmm + hmmpress indices
-│   └── summaries/                                       # ⬅ Pipeline writes here (aggregated CSVs)
+│   ├── summaries/                                       # ⬅ Pipeline writes here (aggregated CSVs)
+│   ├── figures/                                         # `make figures` — local HTML gallery
+│   └── triage/                                          # `make triage` — ranked candidates
 │
 ├── envs/dev.yml                    # Conda environment specification
-├── Makefile                        # Common targets (lint, run-domain-only, snakemake, figures, …)
+├── Makefile                        # Common targets (lint, snakemake, figures, triage, …)
 ├── ARCHITECTURE.md                 # How the pipeline is built and why
 └── CHANGELOG.md                    # What got built when
 ```
@@ -63,6 +73,15 @@ Per orthogroup, the pipeline runs **six** steps (which fall naturally into two g
 | 4 | `tm_scores` | All-vs-all TM-align of every member's AlphaFold structure, joined with three sequence-similarity metrics (column identity, shorter-sequence identity, BLOSUM62-normalised) read from the MSA columns. |
 | 5 | `patristic_distances` | Per-OG pairwise patristic distances against two NovelTree tree sets (`original` sequence-divergence, `time_calibrated` reconciled) plus per-OG regression forced through the origin → per-pair residual z-scores flag rate departures. |
 | 6 | `properties_outliers` | Whole-protein PCA + IsolationForest + Mahalanobis on NovelTree's pre-computed per-OG physicochemical property tables. |
+
+### Post-pipeline analysis — run after the DAG finishes
+
+These two steps aren't part of the Snakemake DAG; they read the pipeline's outputs and turn them into actionable views. Both have their own Makefile target and are safe to re-run independently.
+
+| Step | What it does |
+|---|---|
+| `make figures` | Re-executes `pipeline_refactor/notebooks/make_figures.ipynb`. Renders 6 aggregate plots + per-OG plots (domain architecture, RF-per-domain, outlier PCA, domain trees) for every OG. Default destination is S3 (`s3://.../figures/`); a local HTML gallery at `data/figures/index.html` embeds 7-day presigned URLs so you can browse every figure in a browser without downloading anything. `FIGURES_DEST=local` reverts to on-disk only. |
+| `make triage` | Aggregates per-modality outlier scores into a ranked candidate list. Joins `physchem_top.csv` (per-protein peripherality z) and `rf_top.csv` (per-(OG, domain) tree discordance) into `cross_modality.csv` — proteins flagged by ≥2 modalities sort to the top. UniProt gene names + species are pulled from `rest.uniprot.org` (cached locally so re-runs are free) so the shortlist isn't just opaque accessions. |
 
 ---
 
@@ -102,7 +121,7 @@ pip install -e 'pipeline_refactor/[dev]'
 # 5. Verify
 which mafft iqtree hmmscan
 python -c "import aspergillus_bioutility; print(aspergillus_bioutility.__version__)"
-pytest pipeline_refactor/tests/ -m "not s3 and not slow and not legacy_data"     # 153 tests
+pytest pipeline_refactor/tests/ -m "not s3 and not slow and not legacy_data"     # 174 tests
 ```
 
 ---
@@ -147,6 +166,9 @@ make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=domain_only
 
 # Generate summary figures
 make figures
+
+# Rank outliers + annotate with UniProt gene names → data/triage/cross_modality.csv
+make triage
 ```
 
 If a run dies partway through (transient S3 glitch, etc.), just re-invoke the same `make snakemake` line. The Makefile target passes `--rerun-incomplete --keep-going`, so Snakemake picks up exactly the (step, OG) jobs that are missing or stale.
@@ -165,9 +187,21 @@ echo -e "OG0001778\nOG0000967\nOG0002186" > ogs.txt
 make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=domain_only
 make figures                                                  # render summary + per-OG plots
 
-# --- Cap how many OGs get per-OG figures (default 50) ---
+# --- Render every OG's per-OG figures to S3 + build a browse-able gallery ---
+make figures                        # default: every OG → S3, gallery at data/figures/index.html
+open data/figures/index.html        # browse via 7-day presigned URLs
+
+# --- Quick spot-check on N OGs ---
 make figures MAX_PER_OG=10
-make figures MAX_PER_OG=999    # render everything
+
+# --- Legacy on-disk-only layout (pre-S3 behavior) ---
+make figures FIGURES_DEST=local
+
+# --- Triage outliers + cross-modality shortlist ---
+make triage                                        # default thresholds, fetches gene names from UniProt
+make triage TOP_N=500 PHYSCHEM_Z=2.5               # tune ranking
+make triage TRIAGE_FLAGS="--skip-gene-lookup"      # no network access
+open data/triage/cross_modality.csv                # the shortlist
 
 # --- Resume a partial run (transient S3 fail, killed midway, etc.) ---
 make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=domain_only
@@ -211,6 +245,7 @@ python -c "from aspergillus_bioutility import paths; from aspergillus_bioutility
 | `make snakemake` | Execute the DAG. Override `OG_SPEC`, `CORES`, `SNAKE_MODE`. |
 | `make snakemake-clean` | Wipe Snakemake state + per-OG result fragments (forces full re-run) |
 | `make figures` | Re-execute the summary-figures notebook in place |
+| `make triage` | Rank per-modality outliers, flag cross-modality candidates, annotate with UniProt gene names (`data/triage/`). Override knobs via `TOP_N`, `PHYSCHEM_Z`, `RF_THRESHOLD`, `TRIAGE_FLAGS`. |
 | `make run-domain-only` | Sequential (non-Snakemake) fallback — runs the three domain steps in order via the per-step CLIs |
 | `make run-full` | Sequential fallback — all six steps |
 | `make lint` / `make format` / `make pre-commit` | Standard housekeeping |
@@ -284,9 +319,19 @@ data/summaries/
   properties_outlier_index.csv       # from properties_outliers (full mode only)
 ```
 
-### Figures → local
+### Figures → S3 (browse from a local HTML gallery)
 
-Run `make figures` after a pipeline invocation. PNGs land under `data/figures/`:
+Run `make figures` after a pipeline invocation. By default, **every figure (aggregate + per-OG) is streamed to S3** under the run's prefix; a static HTML gallery is dropped locally at `data/figures/index.html`. Open that file in a browser — each `<img>` tag fetches its PNG directly from S3 via a 7-day presigned URL, with `loading="lazy"` so a 2000-image gallery doesn't melt the browser.
+
+```bash
+make figures                  # all OGs → S3 + data/figures/index.html (presigned URLs)
+open data/figures/index.html  # browse without downloading anything
+
+make figures MAX_PER_OG=10    # quick spot-check on 10 OGs
+make figures FIGURES_DEST=local   # legacy on-disk-only layout under data/figures/
+```
+
+The aggregate figures (6 corpus-level summaries) land at `s3://.../figures/aggregate/`:
 
 ```
 01_pipeline_status.png        # bar chart: ok / skipped / failed per step
@@ -296,6 +341,26 @@ Run `make figures` after a pipeline invocation. PNGs land under `data/figures/`:
 05_properties_outliers.png    # full mode only
 06_tm_success_rate.png        # full mode only
 ```
+
+Per-OG plots land at `s3://.../figures/per_og/<OG>/<OG>_<plot>.png`. The gallery's anchor-link index across the top jumps to any OG without scrolling.
+
+To refresh expired presigned URLs (re-signs without re-rendering — fast): `make figures` again.
+
+### Triage → local
+
+Run `make triage` after `make figures` to turn the per-modality outlier scores into a ranked shortlist annotated with UniProt gene names:
+
+```
+data/triage/
+  physchem_top.csv          # per-protein, ranked by physchem-peripherality |z|
+  rf_top.csv                # per (OG, domain), ranked by norm_rf (tree discordance)
+  cross_modality.csv        # ⬅ proteins flagged by ≥2 modalities — the shortlist
+  summary.txt               # counts + thresholds used
+```
+
+Gene names + species are joined in from UniProt's REST API in a single batched call. Results are cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json` so re-running the triage step is free. Override knobs via `make triage TOP_N=500 PHYSCHEM_Z=2.5` or pass extra flags via `TRIAGE_FLAGS="--skip-gene-lookup"` for offline runs.
+
+The `cross_modality.csv` columns are: `orthogroup, parent_protein, gene_primary, protein_name, organism, physchem_z, n_domains_scored, is_domain_poor, is_physchem_outlier, max_rf_norm, is_rf_outlier, n_modalities_flagging` — sorted so the strongest candidates (both signals firing) sit at the top.
 
 ---
 

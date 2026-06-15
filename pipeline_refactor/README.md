@@ -16,18 +16,28 @@ pipeline_refactor/
 │   ├── __init__.py
 │   ├── orthogroups.py              # OG resolver
 │   ├── paths.py                    # S3/local URI abstraction
-│   ├── io.py                       # fsspec + atomic-write helpers
-│   ├── config.py                   # pipeline.yaml loader
-│   ├── lib/                        # per-OG processing functions (importable)
-│   │   ├── domain_splitting.py
-│   │   ├── domain_properties.py
-│   │   ├── domain_rf.py
-│   │   ├── tm_scores.py
-│   │   ├── patristic_distances.py
-│   │   └── properties_outliers.py
-│   └── steps/                      # CLI entry points (one per step)
+│   ├── io.py                       # fsspec + atomic-write helpers + listdir_cached
+│   ├── config.py                   # pipeline.yaml loader + fingerprint
+│   ├── lib/                        # importable processing functions
+│   │   ├── domain_splitting.py     # per-OG, in DAG
+│   │   ├── domain_properties.py    # per-OG, in DAG
+│   │   ├── domain_rf.py            # per-OG, in DAG
+│   │   ├── tm_scores.py            # per-OG, in DAG (full mode only)
+│   │   ├── patristic_distances.py  # per-OG, in DAG (full mode only)
+│   │   ├── properties_outliers.py  # per-OG, in DAG (full mode only)
+│   │   ├── figures.py              # post-pipeline: PNG → S3 + HTML gallery
+│   │   └── triage.py               # post-pipeline: outlier ranking + UniProt lookup
+│   └── steps/                      # CLI entry points (one per per-OG step + triage)
 │       ├── domain_splitting.py
-│       └── ...
-├── notebooks/                      # figure-rendering notebook (make figures)
-└── tests/
+│       ├── domain_properties.py
+│       ├── domain_rf.py
+│       ├── tm_scores.py
+│       ├── patristic_distances.py
+│       ├── properties_outliers.py
+│       └── triage_outliers.py      # `make triage`
+├── notebooks/
+│   └── make_figures.ipynb          # `make figures` runs this in-place
+└── tests/                          # 174 offline tests (lib + steps + integration)
 ```
+
+The split between `lib/` and `steps/` is deliberate: `lib/*.py` is pure-Python and importable from notebooks, scripts, or tests; `steps/*.py` is the thin argparse driver that the Snakefile (or a human) invokes. The two post-pipeline modules (`lib/figures.py`, `lib/triage.py`) follow the same pattern — the notebook / `triage_outliers` CLI is the thin caller; the heavy lifting lives in `lib/`.

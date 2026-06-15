@@ -76,20 +76,57 @@ figures-clean:
 	rm -rf data/figures
 
 
-# Re-execute the figures notebook in-place. Reads local summary CSVs and writes
-# PNGs under data/figures/. Re-run after every fresh pipeline invocation.
+# Re-execute the figures notebook in-place.
+#
+# Default behaviour streams figures to S3 (under the run's S3 prefix) and drops
+# a local HTML gallery at data/figures/index.html — opening that file in a
+# browser loads each image via a 7-day presigned URL. Set FIGURES_DEST=local
+# to fall back to the legacy on-disk-only layout.
+#
+# By default every OG in `domain_index.csv` gets per-OG plots. Cap with
+# MAX_PER_OG=N for a quick spot-check.
 #
 # Uses `conda run` to ensure the env's Python (not base conda's) executes the
 # notebook — otherwise the kernel won't find the editable-installed package.
 CONDA_ENV ?= aspergillus-bioutility-env
 
-# Per-OG figure cap. Override with: make figures MAX_PER_OG=200
-MAX_PER_OG ?= 50
+FIGURES_DEST ?= s3
+MAX_PER_OG ?=
 
 .PHONY: figures
 figures:
 	conda run -n $(CONDA_ENV) python -m ipykernel install --user \
 		--name $(CONDA_ENV) --display-name "Python ($(CONDA_ENV))" > /dev/null 2>&1
-	MAX_PER_OG=$(MAX_PER_OG) conda run -n $(CONDA_ENV) jupyter nbconvert \
+	FIGURES_DEST=$(FIGURES_DEST) MAX_PER_OG=$(MAX_PER_OG) \
+		conda run -n $(CONDA_ENV) jupyter nbconvert \
 		--to notebook --execute --inplace \
 		pipeline_refactor/notebooks/make_figures.ipynb
+	@echo ""
+	@echo "  Open this in a browser:"
+	@echo "    open data/figures/index.html"
+	@echo ""
+
+
+# Triage step — turn per-modality outlier scores into a ranked candidate
+# shortlist annotated with UniProt gene names. Reads local summaries + per-OG
+# S3 artifacts. Writes data/triage/*.csv. Override knobs via env vars:
+#
+#   make triage TOP_N=500
+#   make triage PHYSCHEM_Z=2.5 RF_THRESHOLD=0.6
+#   make triage TRIAGE_FLAGS="--skip-gene-lookup"
+TOP_N ?= 200
+PHYSCHEM_Z ?= 2.0
+RF_THRESHOLD ?= 0.5
+TRIAGE_FLAGS ?=
+
+.PHONY: triage
+triage:
+	conda run -n $(CONDA_ENV) python -m aspergillus_bioutility.steps.triage_outliers \
+		--top-n $(TOP_N) \
+		--physchem-z-threshold $(PHYSCHEM_Z) \
+		--rf-threshold $(RF_THRESHOLD) \
+		$(TRIAGE_FLAGS)
+
+.PHONY: triage-clean
+triage-clean:
+	rm -rf data/triage

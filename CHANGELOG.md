@@ -2,6 +2,32 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-06-15 — Figures to S3 + presigned-URL gallery
+
+- `make figures` now defaults to streaming every figure (aggregate + per-OG) to S3 under `s3://.../figures/aggregate/` and `s3://.../figures/per_og/<OG>/`. A static HTML gallery lands locally at `data/figures/index.html` and references each image via a 7-day presigned URL so the user can browse the whole corpus from a single local file without downloading anything.
+- New `paths.figure_aggregate`, `paths.figure_per_og`, `paths.figure_gallery_local` resolvers.
+- New `aspergillus_bioutility.lib.figures` module: `upload_pyplot_figure` (PNG → BytesIO → `bio_io.open_for_write`), `presigned_url` (S3 GetObject signer), `generate_gallery` (HTML index with anchor-link index across OGs + `loading="lazy"` images).
+- `MAX_PER_OG` env var no longer caps at 50 by default — every OG gets per-OG plots. Set explicitly to spot-check (`make figures MAX_PER_OG=10`).
+- `FIGURES_DEST=local` reverts to the legacy `data/figures/` on-disk-only layout.
+- Tests: 7 new tests in `tests/test_figures.py` (S3 upload round-trip, presigning, gallery HTML structure for both modes).
+
+## 2026-06-15 — Triage step
+
+- New `aspergillus_bioutility.lib.triage` + `aspergillus_bioutility.steps.triage_outliers` CLI + `make triage` Makefile target.
+- Aggregates per-OG physchem peripherality (from S3) and the local domain-RF summary into ranked per-modality tables; joins them into a cross-modality view where proteins flagged by ≥2 modalities are the high-signal shortlist.
+- UniProt gene names + protein descriptions + species are pulled from `rest.uniprot.org/uniprotkb/search` in a single batched query, cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json` so re-runs are free.
+- Outputs: `data/triage/{physchem_top,rf_top,cross_modality}.csv` + `summary.txt`.
+- New `paths.triage_*` / `paths.uniprot_cache_local` resolvers; `requests` listed explicitly in `pyproject.toml`.
+- Tests: 14 new tests in `tests/test_triage.py` (UniProt TSV parsing, cache behaviour, per-modality aggregation, cross-modality join, end-to-end + CLI smoke).
+
+## 2026-06-15 — Audit pass
+
+- Bugs: cached boto3 S3 client (one client across millions of `download_pdb` calls); reordered writes in `domain_splitting.process_orthogroup` and `domain_properties.process_orthogroup` so the skip-if-done sentinel is the last artifact written; captured MAFFT/IQ-TREE stderr on `CalledProcessError`; warned when every TM-align fails between two fold clusters; dropped `mode` from `Config.fingerprint` so `pipeline.lock` is consistent with Snakefile mode overrides.
+- Tooling: dropped `--exit-zero` from `make lint`; ruff `--fix` + `format` swept 80+ issues; excluded legacy `notebooks/` from ruff; deleted duplicate `ogs_hum_orthologs.txt`; unified error-counting idiom across all 6 step drivers; patristic `aggregate` no longer returns 1 when `n_pairs=0`.
+- Stats: `aggregate_discordance` emits NaN slope/SD/r² for OGs with <5 pairs (was producing wild z-scores); uses `n-1` dof; raised `MIN_N_FOR_OUTLIER` from 4 to 10.
+- Perf: new `io.listdir_cached` wired into 4 per-OG hot paths; new `lib/patristic_distances.pairwise_patristic_matrix` (LCA-based) replaces ete3 per-pair `get_distance` in both `domain_rf` and `patristic_distances`; narrowed broad `except Exception` in `download_pdb` and the TM-align wrappers.
+- Tests: new `tests/test_steps.py` with 22 step-driver smoke tests (`--help`, `MODES` contract, mode-skip short-circuit, summary-CSV write, error-counting). Bumped from 131 to 167 offline tests; ruff clean.
+
 ## 2026-06-12 — Outlier-detection feature subset
 
 - New `OUTLIER_FEATURE_EXCLUDE = frozenset({"molecular_weight", "helix_fraction", "sheet_fraction"})` constant in `lib/domain_properties.py`.

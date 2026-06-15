@@ -16,6 +16,10 @@ dependencies = [
     "pyyaml",
     "pandas",
     "joblib",
+    # used by lib/triage.py for UniProt REST lookups. Already a transitive dep
+    # of boto3/moto, but listed explicitly so importing aspergillus_bioutility
+    # never depends on transitive resolution.
+    "requests",
 ]
 
 [project.optional-dependencies]

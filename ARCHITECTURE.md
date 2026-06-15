@@ -4,16 +4,18 @@ How the high-throughput pipeline is built and why. Operational instructions live
 
 ## Scope
 
-The pipeline converts six original notebooks into a single orchestrated DAG over the ~16,500-orthogroup NovelTree Aspergillus corpus:
+The pipeline converts six original notebooks into a single orchestrated DAG over the ~16,500-orthogroup NovelTree Aspergillus corpus, then layers two post-pipeline analysis steps on top:
 
-| Original notebook | New module |
-|---|---|
-| `notebooks/domain/domain_splitting.ipynb` | `aspergillus_bioutility.steps.domain_splitting` |
-| `notebooks/domain/domain_properties.ipynb` | `aspergillus_bioutility.steps.domain_properties` |
-| `notebooks/domain/domain_tree_rf_discordance.ipynb` | `aspergillus_bioutility.steps.domain_rf` |
-| `notebooks/full_sequence/tmscore_vs_seqid.ipynb` | `aspergillus_bioutility.steps.tm_scores` |
-| `notebooks/full_sequence/patristic_distances.ipynb` | `aspergillus_bioutility.steps.patristic_distances` |
-| `notebooks/full_sequence/properties_outliers.ipynb` | `aspergillus_bioutility.steps.properties_outliers` |
+| Layer | Module | Source |
+|---|---|---|
+| Per-OG | `aspergillus_bioutility.steps.domain_splitting` | from `notebooks/domain/domain_splitting.ipynb` |
+| Per-OG | `aspergillus_bioutility.steps.domain_properties` | from `notebooks/domain/domain_properties.ipynb` |
+| Per-OG | `aspergillus_bioutility.steps.domain_rf` | from `notebooks/domain/domain_tree_rf_discordance.ipynb` |
+| Per-OG | `aspergillus_bioutility.steps.tm_scores` | from `notebooks/full_sequence/tmscore_vs_seqid.ipynb` |
+| Per-OG | `aspergillus_bioutility.steps.patristic_distances` | from `notebooks/full_sequence/patristic_distances.ipynb` |
+| Per-OG | `aspergillus_bioutility.steps.properties_outliers` | from `notebooks/full_sequence/properties_outliers.ipynb` |
+| Post-pipeline | `pipeline_refactor/notebooks/make_figures.ipynb` (via `make figures`) | renders figures → S3 + local HTML gallery |
+| Post-pipeline | `aspergillus_bioutility.steps.triage_outliers` | aggregates per-modality outliers, flags cross-modality candidates |
 
 Explicitly out of scope: `afdb_download.ipynb` (one-off bootstrap), `recover_msa_and_pdbs.ipynb` (ad-hoc inspection), `msa_complexity.ipynb` (run once corpus-wide, not per-OG).
 
@@ -181,6 +183,34 @@ Two failure modes that bite when artifacts move to S3:
 - **A downstream script hard-codes a local path that no longer exists.** Solved by making every cross-step lookup go through `paths.*`. A grep check could flag any string literal starting with `data/` outside `paths.py` (with an allow-list for the bootstrapping spots that load NovelTree inputs).
 - **A downstream script reads a file before it's finished uploading.** Solved by the `.partial` rename convention plus Snakemake's DAG ordering.
 
+## Post-pipeline analysis layer
+
+The orchestrator stops once the local summary CSVs are written. Two non-orchestrated post-pipeline steps then turn those summaries (+ per-OG S3 artifacts) into actionable views. Both read pipeline outputs, don't depend on each other, and have their own Makefile target.
+
+### `make figures` — per-OG plots to S3 + local HTML gallery
+
+`pipeline_refactor/notebooks/make_figures.ipynb` reads the local summary CSVs and per-OG artifacts on S3, renders matplotlib figures, and dispatches them via `aspergillus_bioutility.lib.figures.upload_pyplot_figure(uri)` to one of two destinations:
+
+| `FIGURES_DEST` (env var) | Aggregate figures | Per-OG figures | Gallery URLs |
+|---|---|---|---|
+| `s3` *(default)* | `s3://.../figures/aggregate/<name>.png` | `s3://.../figures/per_og/<OG>/<OG>_<name>.png` | 7-day presigned URLs |
+| `local` | `data/figures/<name>.png` | `data/figures/per_og/<OG>/<OG>_<name>.png` | relative paths |
+
+In both modes, `aspergillus_bioutility.lib.figures.generate_gallery(...)` produces `data/figures/index.html` — one entry-point file the user opens in a browser. In S3 mode the page embeds 7-day presigned URLs so images load from S3 directly, with `loading="lazy"` so a ~2,000-image gallery doesn't blow up on open. An anchor-link index across the top lets the reader jump to any OG without scrolling.
+
+This split keeps the heavy artifacts on S3 (so the local repo doesn't carry ~200 MB of PNGs per run) while still giving the researcher a single local URL to browse everything.
+
+### `make triage` — outlier ranking + cross-modality shortlist
+
+`aspergillus_bioutility.lib.triage` aggregates each modality's outlier scores into a ranked candidate list:
+
+- **Physchem peripherality** is per-protein and lives per-OG on S3 (`paths.physchem_peripherality(og)`); the triage step fetches every OG with `n_parent_proteins_flagged > 0` and concatenates.
+- **Robinson-Foulds discordance** is per-(OG, domain) in `paths.domain_rf_combined_local()`; a protein "RF-flagged" means its containing OG has any domain whose `norm_rf` clears the threshold (a coarse first-cut — the user drills into `rf_top.csv` to see which specific domain).
+
+The cross-modality join (`cross_modality.csv`) is per-(OG, parent_protein) with both modality flags and `n_modalities_flagging`. Proteins flagged by ≥2 modalities sort to the top. UniProt gene names + protein descriptions + species are joined in from `rest.uniprot.org/uniprotkb/search` in a single batched query, cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json` so iterating on thresholds is free after the first call.
+
+The step works in both run modes — it just skips modalities whose summary CSV doesn't exist (so a `domain_only` triage uses physchem + RF only; a `full` triage will also pick up whole-protein property outliers, TM-score deviations, and patristic discordance once the full pipeline runs).
+
 ## Decisions
 
 Log of design decisions and when they were made, so future contributors don't have to re-derive them.
@@ -195,3 +225,10 @@ Log of design decisions and when they were made, so future contributors don't ha
 | 2026-06-11 | **Existing `data/` outputs — promote or regenerate?** Regenerate. The first canonical pipeline run will produce every output from scratch through the orchestrator. Trades hours/days of compute for guaranteed reproducibility — every byte in the canonical S3 namespace will have been produced by the canonical code path at a known git SHA. The existing `data/` outputs stay in place as a reference for cross-checking the orchestrator's results during validation, but they are *not* promoted to S3. |
 | 2026-06-11 | **Domain RF granularity.** Per-OG fan-out (Option A): each Snakemake job processes one orthogroup and loops through its domains internally. Matches the existing notebook's per-OG aggregation (`domain_vs_og_rf/<OG>_domain_rf_summary.csv` is already one file per OG, not per domain), avoids re-architecting the aggregation step, and keeps the DAG to ~16k jobs instead of ~48k. Acceptable trade-off given we're on local compute; revisit if we move to a cluster where the variance in per-OG wall-clock causes load-balancing problems. |
 | 2026-06-12 | **Outlier-detection feature subset.** PCA + IsolationForest + Mahalanobis use 9 of the 12 BioPython physchem properties (excludes `molecular_weight`, `helix_fraction`, `sheet_fraction` — see `OUTLIER_FEATURE_EXCLUDE` in `lib/domain_properties.py`). All 12 are still computed and persisted to the per-domain property TSV for future analyses; only the outlier-detection step subsets. Rationale: molecular weight is dominated by length and adds little independent signal; helix/sheet fractions are sequence-derived predictions, noisy on short domains. |
+| 2026-06-15 | **`MIN_N_FOR_OUTLIER` raised from 4 to 10.** At N=4 the PCA returns ~2 PCs and IsolationForest's trees have depth ≤2, so the scores are noise. N=10 is the practical floor where the methods discriminate reliably. OGs below the floor get `None` from `run_outlier_analysis` and are skipped downstream (logged at INFO). |
+| 2026-06-15 | **`mode` excluded from `Config.fingerprint()`.** The Snakefile lets the operator override `mode` at invocation time via `--config mode=...`; that override doesn't round-trip into `Config`. Including `mode` in the fingerprint made `pipeline.lock`'s `config_hash` disagree with its recorded `mode`. Output paths are mode-agnostic anyway (full and domain_only share keys for shared steps), so the fingerprint shouldn't track mode. |
+| 2026-06-15 | **End-of-OG sentinels in `domain_splitting` + `domain_properties`.** Cross-output atomicity gap: each step writes multiple per-OG outputs but `bio_io.open_for_write` only guarantees per-key atomicity. Skip-if-done at the top of `process_orthogroup` now checks the artifact written *last* (manifest in splitting; presence CSV in properties), so a crash anywhere between Phase 1 and Phase N leaves the sentinel absent → the next run picks up the OG from scratch. |
+| 2026-06-15 | **Faster pairwise patristic distances.** Replaced ete3's per-pair `get_distance` (O(N²·h) with the constant of ete3's Python traversal) with `lib/patristic_distances.pairwise_patristic_matrix` — a single tree traversal builds per-leaf ancestor chains; each pair's LCA is then a dict lookup. ~5-10× faster on hundreds-of-leaves trees and used by both `domain_rf` and the whole-protein patristic step. |
+| 2026-06-15 | **Triage step is post-pipeline, not orchestrated.** `make triage` runs *after* the per-modality steps finish. It's not in the Snakemake DAG because it reads only summary CSVs + per-OG artifacts (no heavy per-OG compute), runs in seconds-to-minutes for the whole corpus, and is what a human will iterate on (different thresholds, different gene-name lookups). Keeping it out of Snakemake means re-running it is a single command instead of a DAG invalidation. |
+| 2026-06-15 | **Gene-name annotation via UniProt REST, cached.** Triage joins `gene_primary`, `protein_name`, `organism` from `rest.uniprot.org/uniprotkb/search` in a single batched query. Misses (accessions UniProt couldn't resolve) are cached as empty so we don't keep retrying. Cache location: `~/.cache/aspergillus-bioutility/uniprot_genes.json`. Rationale: identifier mapping is a presentation concern, not a pipeline concern; doing it once at triage time keeps the pipeline self-contained and the gene-name lookup re-runnable in seconds. |
+| 2026-06-15 | **Figures to S3 by default; HTML gallery with presigned URLs.** `make figures` no longer caps at `MAX_PER_OG=50` and no longer drops thousands of PNGs into the repo. Default destination is S3 (`s3://.../figures/aggregate/`, `s3://.../figures/per_og/<OG>/`) and the only thing local is `data/figures/index.html` — a static HTML page that links every figure via a 7-day presigned URL with `loading="lazy"`. `FIGURES_DEST=local` falls back to the previous on-disk layout. Rationale: a corpus-scale run produces ~2,000 PNGs; keeping them on S3 mirrors the storage policy for every other per-OG artifact (alignments, trees, matrices) and still gives the user a single local entry point to browse everything. |
