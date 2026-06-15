@@ -58,11 +58,24 @@ print(f"[Snakefile] mode={MODE}; {len(OGS)} orthogroup(s); config_hash={CFG_FP};
 
 # Persist a small lock file so future runs (and `make figures`) can detect
 # that the summary CSVs on disk came from a different effective config.
+#
+# Snakemake's worker processes re-evaluate the Snakefile at module load, so
+# this code runs once per worker. With `--cores 8`, 8 workers can hit this
+# concurrently — naive `write_text` truncates-then-writes, opening a race
+# window where another worker reads the file as empty and raises
+# JSONDecodeError. We mitigate two ways:
+#   1. Tolerate a corrupt/empty read (treat as "no prior lock").
+#   2. Write atomically: write to a unique `.partial`, then `os.replace`.
 import json as _json
+import os as _os
+import uuid as _uuid
 _LOCK = CFG.local_results_dir / "summaries" / "pipeline.lock"
 _LOCK.parent.mkdir(parents=True, exist_ok=True)
 if _LOCK.exists():
-    prior = _json.loads(_LOCK.read_text())
+    try:
+        prior = _json.loads(_LOCK.read_text())
+    except _json.JSONDecodeError:
+        prior = {}  # mid-write by another worker; skip the drift check
     if prior.get("config_hash") and prior["config_hash"] != CFG_FP:
         print(
             f"[Snakefile] WARNING: existing summaries were produced under "
@@ -70,10 +83,12 @@ if _LOCK.exists():
             f"current config_hash={CFG_FP!r}. Outputs may mix. Consider "
             f"`make snakemake-clean` if you want a fresh start."
         )
-_LOCK.write_text(_json.dumps(
+_lock_tmp = _LOCK.with_suffix(f"{_LOCK.suffix}.{_os.getpid()}.{_uuid.uuid4().hex[:8]}.partial")
+_lock_tmp.write_text(_json.dumps(
     {"run_id": CFG.run_id, "mode": MODE, "config_hash": CFG_FP},
     indent=2,
 ))
+_os.replace(_lock_tmp, _LOCK)
 
 
 SUMMARY_ROOT = CFG.local_results_dir / "summaries"

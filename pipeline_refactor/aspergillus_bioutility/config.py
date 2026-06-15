@@ -17,7 +17,11 @@ from typing import Literal
 import yaml
 
 VALID_MODES: set[str] = {"full", "domain_only"}
-RUN_ID_RE = re.compile(r"^[0-9]{4}_[0-9]{2}_[0-9a-f]{7,40}$")
+# Auto-generated values are `YYYY_MM_<git_short_sha>` (e.g. `2026_06_abc1234`),
+# but operators may also pin to a human-readable label like
+# `2026_06_consolidated`. Require the YYYY_MM_ prefix for alpha-sortability +
+# date readability, then allow any alphanumeric / underscore / dash suffix.
+RUN_ID_RE = re.compile(r"^[0-9]{4}_[0-9]{2}_[A-Za-z0-9_\-]+$")
 
 _DEFAULT_YAML = Path(__file__).resolve().parent.parent / "pipeline.yaml"
 
@@ -74,18 +78,50 @@ def _auto_run_id() -> str:
     return f"{datetime.now(UTC):%Y_%m}_{_git_short_sha()}"
 
 
+def _sticky_run_id_from_lock(local_results_dir: Path) -> str | None:
+    """Return the run_id recorded in a previous run's `pipeline.lock`, if any.
+
+    `auto` originally re-derived the run_id from the current git SHA on every
+    invocation, which scatters S3 outputs across multiple prefixes whenever
+    a multi-commit analysis spans more than one HEAD. To make `auto` STICKY,
+    we check for a prior `pipeline.lock` (written by the Snakefile) and
+    reuse the run_id it recorded. To start fresh: `make snakemake-clean`
+    (which removes pipeline.lock) or pin `run_id:` explicitly in the YAML.
+    """
+    lock = local_results_dir / "summaries" / "pipeline.lock"
+    if not lock.exists():
+        return None
+    try:
+        prior = json.loads(lock.read_text())
+    except (json.JSONDecodeError, OSError):
+        return None
+    rid = prior.get("run_id")
+    if isinstance(rid, str) and RUN_ID_RE.match(rid):
+        return rid
+    return None
+
+
 def load_config(path: Path | str | None = None) -> Config:
     """Load and validate the pipeline config.
 
     Resolves the `{run_id}` template in `s3.prefix`, auto-fills `run_id`
     when set to `auto`, expands `~` in local paths, and validates `mode`.
+
+    `run_id: auto` is *sticky*: the first invocation resolves to
+    `YYYY_MM_<git_short_sha>` and the Snakefile persists it in
+    `pipeline.lock`. Subsequent invocations reuse that value so a
+    multi-commit analysis doesn't scatter its outputs across multiple
+    S3 prefixes. `make snakemake-clean` deletes `pipeline.lock` to
+    explicitly start a new run.
     """
     yaml_path = Path(path) if path is not None else _DEFAULT_YAML
     raw = yaml.safe_load(yaml_path.read_text())
 
+    local_results_dir = Path(raw["local"]["results_dir"]).expanduser()
+
     run_id = raw.get("run_id", "auto")
     if run_id == "auto" or run_id is None:
-        run_id = _auto_run_id()
+        run_id = _sticky_run_id_from_lock(local_results_dir) or _auto_run_id()
     if not RUN_ID_RE.match(run_id):
         raise ValueError(
             f"run_id {run_id!r} doesn't match {RUN_ID_RE.pattern!r}; "

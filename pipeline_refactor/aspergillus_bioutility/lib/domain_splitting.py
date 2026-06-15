@@ -1462,8 +1462,34 @@ def process_orthogroup(
     cfg = cfg if cfg is not None else load_config()
     manifest_uri = paths.domain_manifest(og, cfg=cfg)
     if not force and bio_io.exists(manifest_uri):
-        logger.info("%s: manifest already exists; skipping", og)
-        return {"orthogroup": og, "skipped": True, "paths_written": []}
+        # Reconstruct summary stats from the existing manifest. Returning
+        # `{orthogroup, skipped, paths_written}` would leave the local
+        # `domain_index.csv` aggregate with NaN n_clusters / n_domain_rows
+        # for this OG, which crashes the figures notebook's int(n_clusters).
+        # Reading the manifest is cheap (one small S3 GET per OG).
+        logger.info("%s: manifest already exists; rebuilding summary from S3", og)
+        with bio_io.open_for_read(manifest_uri, mode="r") as fh:
+            manifest = pd.read_csv(fh, sep="\t")
+        # `write_domain_manifest` renames `query_name` -> `accession`; tolerate
+        # either so this still works on manifests written by older code paths.
+        member_col = "accession" if "accession" in manifest.columns else "query_name"
+        n_members = (
+            int(manifest[member_col].nunique()) if member_col in manifest.columns else 0
+        )
+        n_domain_rows = int(len(manifest))
+        if "domain_label" in manifest.columns and not manifest.empty:
+            n_clusters = int(manifest["domain_label"].astype(str).map(base_domain).nunique())
+        else:
+            n_clusters = 0
+        return {
+            "orthogroup": og,
+            "n_members": n_members,
+            "n_clusters": n_clusters,
+            "n_domain_rows": n_domain_rows,
+            "skipped": True,
+            "status": "already_done",
+            "paths_written": [],
+        }
 
     with tempfile.TemporaryDirectory(prefix="ab_split_") as td:
         td_path = Path(td)
