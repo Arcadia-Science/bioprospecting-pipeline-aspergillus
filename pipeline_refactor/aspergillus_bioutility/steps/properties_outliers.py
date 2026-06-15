@@ -5,7 +5,6 @@ Mahalanobis outlier detection on every OG's NovelTree property table.
 """
 
 from __future__ import annotations
-
 import argparse
 import logging
 import sys
@@ -65,8 +64,8 @@ def main(argv: list[str] | None = None) -> int:
     summary_path = paths.properties_outlier_index_local(cfg=cfg)
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary.to_csv(summary_path, index=False)
-    n_fail = int(summary.get("error", pd.Series([None] * len(summary))).notna().sum()) if "error" in summary else 0
-    logger.info("Done. ok=%d failed=%d  summary -> %s", len(summary) - n_fail, n_fail, summary_path)
+    n_fail = sum(1 for r in results if r.get("error"))
+    logger.info("Done. ok=%d failed=%d  summary -> %s", len(results) - n_fail, n_fail, summary_path)
     return 0 if n_fail == 0 else 1
 
 

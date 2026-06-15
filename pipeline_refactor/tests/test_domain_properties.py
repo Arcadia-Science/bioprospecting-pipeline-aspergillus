@@ -1,21 +1,19 @@
 """Tests for the domain_properties lib + CLI."""
 
 from __future__ import annotations
-
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 import yaml
-
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import domain_properties as lib
-
 
 # ---------------------------------------------------------------------------
 # Unit tests for small helpers
 # ---------------------------------------------------------------------------
+
 
 def test_clean_sequence_uppercases_and_strips_gaps():
     assert lib.clean_sequence("acdef-G.H*ik") == "ACDEFGHIK"
@@ -84,6 +82,7 @@ def test_format_drivers_sorts_by_abs_z_and_shows_arrows():
 # compute_properties — validate against a known short sequence
 # ---------------------------------------------------------------------------
 
+
 def test_compute_properties_returns_none_below_min_length():
     assert lib.compute_properties("x", "ACD") is None  # below MIN_LENGTH=10
 
@@ -103,12 +102,15 @@ def test_compute_properties_basic_fields_present():
 # run_outlier_analysis — sanity check on a small synthetic table
 # ---------------------------------------------------------------------------
 
+
 def test_run_outlier_analysis_skips_below_min_n():
-    df = pd.DataFrame({
-        "protein_id": ["a", "b", "c"],
-        "length": [100, 100, 100],
-        "molecular_weight": [10.0, 10.0, 10.0],
-    })
+    df = pd.DataFrame(
+        {
+            "protein_id": ["a", "b", "c"],
+            "length": [100, 100, 100],
+            "molecular_weight": [10.0, 10.0, 10.0],
+        }
+    )
     assert lib.run_outlier_analysis(df, label="tiny") is None
 
 
@@ -117,20 +119,24 @@ def test_run_outlier_analysis_ranks_obvious_outlier_highest():
     the obvious outlier should still rank #1 by iso_score and Mahalanobis."""
     rng = np.random.default_rng(0)
     n = 20
-    typical = pd.DataFrame({
-        "protein_id": [f"t{i}" for i in range(n)],
-        "length": [100] * n,
-        "feat_a": rng.normal(0, 1, n),
-        "feat_b": rng.normal(0, 1, n),
-        "feat_c": rng.normal(0, 1, n),
-    })
-    outlier = pd.DataFrame({
-        "protein_id": ["outlier"],
-        "length": [100],
-        "feat_a": [50.0],
-        "feat_b": [0.0],
-        "feat_c": [0.0],
-    })
+    typical = pd.DataFrame(
+        {
+            "protein_id": [f"t{i}" for i in range(n)],
+            "length": [100] * n,
+            "feat_a": rng.normal(0, 1, n),
+            "feat_b": rng.normal(0, 1, n),
+            "feat_c": rng.normal(0, 1, n),
+        }
+    )
+    outlier = pd.DataFrame(
+        {
+            "protein_id": ["outlier"],
+            "length": [100],
+            "feat_a": [50.0],
+            "feat_b": [0.0],
+            "feat_c": [0.0],
+        }
+    )
     df = pd.concat([typical, outlier], ignore_index=True)
     result = lib.run_outlier_analysis(df, label="synthetic")
     assert result is not None
@@ -148,32 +154,23 @@ def test_run_outlier_analysis_ranks_obvious_outlier_highest():
 # process_orthogroup — tiny integration test on synthetic FASTAs
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def og_with_two_domains(tmp_path):
-    """Synthesize OG0009999 with two domains, 8 proteins each."""
+    """Synthesize OG0009999 with two domains, 12 proteins each.
+
+    Member count chosen to exceed `MIN_N_FOR_OUTLIER` (10) so the outlier
+    analysis exercises every code path end-to-end.
+    """
     og = "OG0009999"
     fasta_dir = tmp_path / "domain_fastas"
     fasta_dir.mkdir()
     # Two domains. Most proteins identical, one chemically extreme per domain.
-    domain1 = [
-        ("p1", "MKILVLLVALAVFTMLVQGEKLF" * 3),
-        ("p2", "MKILVLLVALAVFTMLVQGEKLF" * 3),
-        ("p3", "MKILVLLVALAVFTMLVQGEKLF" * 3),
-        ("p4", "MKILVLLVALAVFTMLVQGEKLF" * 3),
-        ("p5", "MKILVLLVALAVFTMLVQGEKLF" * 3),
-        ("p6", "MKILVLLVALAVFTMLVQGEKLF" * 3),
-        ("p7", "MKILVLLVALAVFTMLVQGEKLF" * 3),
-        ("p8", "DDDDEEEEKKKKRRRRDDDDEEEE" * 3),  # extreme charge
+    domain1 = [(f"p{i}", "MKILVLLVALAVFTMLVQGEKLF" * 3) for i in range(1, 12)] + [
+        ("p12", "DDDDEEEEKKKKRRRRDDDDEEEE" * 3),  # extreme charge
     ]
-    domain2 = [
-        ("p1", "GAGAGAGAGAGAGAGAGAGAGAGA" * 3),
-        ("p2", "GAGAGAGAGAGAGAGAGAGAGAGA" * 3),
-        ("p3", "GAGAGAGAGAGAGAGAGAGAGAGA" * 3),
-        ("p4", "GAGAGAGAGAGAGAGAGAGAGAGA" * 3),
-        ("p5", "GAGAGAGAGAGAGAGAGAGAGAGA" * 3),
-        ("p6", "GAGAGAGAGAGAGAGAGAGAGAGA" * 3),
-        ("p7", "GAGAGAGAGAGAGAGAGAGAGAGA" * 3),
-        ("p8", "WWWWWWWWWWWWWWWWWWWWWWWW" * 3),  # extreme aromaticity
+    domain2 = [(f"p{i}", "GAGAGAGAGAGAGAGAGAGAGAGA" * 3) for i in range(1, 12)] + [
+        ("p12", "WWWWWWWWWWWWWWWWWWWWWWWW" * 3),  # extreme aromaticity
     ]
 
     def _write(path: Path, items: list[tuple[str, str]]) -> None:
@@ -209,7 +206,9 @@ def test_find_domain_fastas_local(og_with_two_domains):
     assert all(str(fasta_dir) in u for _, u in found)
 
 
-def test_process_orthogroup_local_integration(og_with_two_domains, cfg_local, monkeypatch, moto_endpoint):
+def test_process_orthogroup_local_integration(
+    og_with_two_domains, cfg_local, monkeypatch, moto_endpoint
+):
     """End-to-end on tiny fixtures. S3 outputs land in moto's mock bucket."""
     import boto3
 

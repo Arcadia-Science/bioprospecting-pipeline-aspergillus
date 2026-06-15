@@ -32,7 +32,6 @@ Known gaps:
 """
 
 from __future__ import annotations
-
 import os
 from pathlib import Path
 
@@ -59,8 +58,11 @@ def full_mode_cfg(tmp_path, monkeypatch):
     import s3fs
 
     for var in (
-        "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_DEFAULT_REGION",
-        "AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_S3",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_DEFAULT_REGION",
+        "AWS_ENDPOINT_URL",
+        "AWS_ENDPOINT_URL_S3",
     ):
         monkeypatch.delenv(var, raising=False)
     s3fs.S3FileSystem.clear_instance_cache()
@@ -98,60 +100,115 @@ def full_mode_cfg(tmp_path, monkeypatch):
         return str(p)
 
     # --- domain_splitting / shared ---
-    monkeypatch.setattr(paths_mod, "domain_fasta",
-        lambda og, d, *, cfg=None: _local("domain_fastas", f"{og}_domain{d}.fa"))
-    monkeypatch.setattr(paths_mod, "domain_fasta_dir",
-        lambda *, cfg=None: _local("domain_fastas"))
-    monkeypatch.setattr(paths_mod, "domain_pdb",
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_fasta",
+        lambda og, d, *, cfg=None: _local("domain_fastas", f"{og}_domain{d}.fa"),
+    )
+    monkeypatch.setattr(paths_mod, "domain_fasta_dir", lambda *, cfg=None: _local("domain_fastas"))
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_pdb",
         lambda og, acc, d, *, cfg=None: _local(
             "domain_pdbs",
             f"{og}_{acc}_{'domain' + str(d) if isinstance(d, int) else d}.pdb",
-        ))
-    monkeypatch.setattr(paths_mod, "domain_manifest",
-        lambda og, *, cfg=None: _local("manifests", f"{og}_domains.tsv"))
-    monkeypatch.setattr(paths_mod, "complete_members",
-        lambda og, *, cfg=None: _local("complete_members", f"{og}_complete_members.tsv"))
+        ),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_manifest",
+        lambda og, *, cfg=None: _local("manifests", f"{og}_domains.tsv"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "complete_members",
+        lambda og, *, cfg=None: _local("complete_members", f"{og}_complete_members.tsv"),
+    )
 
     # --- domain_properties ---
-    monkeypatch.setattr(paths_mod, "domain_property_table",
-        lambda og, d, *, cfg=None: _local("domain_properties", f"{og}_domain{d}_properties.tsv"))
-    monkeypatch.setattr(paths_mod, "domain_outlier_table",
-        lambda og, d, *, cfg=None: _local("domain_properties", f"{og}_domain{d}_outliers.tsv"))
-    monkeypatch.setattr(paths_mod, "domain_presence",
-        lambda og, *, cfg=None: _local("domain_properties", f"{og}_domain_presence.csv"))
-    monkeypatch.setattr(paths_mod, "domain_cross_outliers",
-        lambda og, *, cfg=None: _local("domain_properties", f"{og}_cross_domain_outliers.tsv"))
-    monkeypatch.setattr(paths_mod, "physchem_peripherality",
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_property_table",
+        lambda og, d, *, cfg=None: _local("domain_properties", f"{og}_domain{d}_properties.tsv"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_outlier_table",
+        lambda og, d, *, cfg=None: _local("domain_properties", f"{og}_domain{d}_outliers.tsv"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_presence",
+        lambda og, *, cfg=None: _local("domain_properties", f"{og}_domain_presence.csv"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_cross_outliers",
+        lambda og, *, cfg=None: _local("domain_properties", f"{og}_cross_domain_outliers.tsv"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "physchem_peripherality",
         lambda og, *, by_domain=False, cfg=None: _local(
             "domain_properties",
             f"{og}_physchem_peripherality{'_by_domain' if by_domain else ''}.csv",
-        ))
+        ),
+    )
 
     # --- domain_rf ---
-    monkeypatch.setattr(paths_mod, "domain_alignment",
-        lambda og, d, *, cfg=None: _local("domain_alignments", f"{og}_domain{d}.aln"))
-    monkeypatch.setattr(paths_mod, "domain_tree",
-        lambda og, d, *, cfg=None: _local("domain_trees", f"{og}_domain{d}.nwk"))
-    monkeypatch.setattr(paths_mod, "domain_patristic_matrix",
-        lambda og, d, *, cfg=None: _local("domain_matrices", f"{og}_domain{d}_distmat.csv"))
-    monkeypatch.setattr(paths_mod, "domain_patristic_long",
-        lambda og, d, *, cfg=None: _local("domain_patristic", f"{og}_domain{d}_patristic.csv.gz"))
-    monkeypatch.setattr(paths_mod, "domain_rf_summary",
-        lambda og, *, cfg=None: _local("domain_vs_og_rf", f"{og}_domain_rf_summary.csv"))
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_alignment",
+        lambda og, d, *, cfg=None: _local("domain_alignments", f"{og}_domain{d}.aln"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_tree",
+        lambda og, d, *, cfg=None: _local("domain_trees", f"{og}_domain{d}.nwk"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_patristic_matrix",
+        lambda og, d, *, cfg=None: _local("domain_matrices", f"{og}_domain{d}_distmat.csv"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_patristic_long",
+        lambda og, d, *, cfg=None: _local("domain_patristic", f"{og}_domain{d}_patristic.csv.gz"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_rf_summary",
+        lambda og, *, cfg=None: _local("domain_vs_og_rf", f"{og}_domain_rf_summary.csv"),
+    )
 
     # --- whole-protein steps ---
-    monkeypatch.setattr(paths_mod, "tm_pairs",
-        lambda og, *, cfg=None: _local("tm_scores", f"{og}_pairs.csv"))
-    monkeypatch.setattr(paths_mod, "tm_plot",
-        lambda og, *, cfg=None: _local("tm_scores", "plots", f"{og}.png"))
-    monkeypatch.setattr(paths_mod, "patristic_csv",
-        lambda og, ts, *, cfg=None: _local("patristic", ts, f"{og}.csv.gz"))
-    monkeypatch.setattr(paths_mod, "patristic_combined",
-        lambda ts, *, cfg=None: _local("patristic", f"{ts}_all.csv.gz"))
-    monkeypatch.setattr(paths_mod, "pair_discordance",
-        lambda *, cfg=None: _local("patristic", "pair_discordance.csv.gz"))
-    monkeypatch.setattr(paths_mod, "properties_outlier_table",
-        lambda og, *, cfg=None: _local("properties_outliers", f"{og}_outliers.tsv"))
+    monkeypatch.setattr(
+        paths_mod, "tm_pairs", lambda og, *, cfg=None: _local("tm_scores", f"{og}_pairs.csv")
+    )
+    monkeypatch.setattr(
+        paths_mod, "tm_plot", lambda og, *, cfg=None: _local("tm_scores", "plots", f"{og}.png")
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "patristic_csv",
+        lambda og, ts, *, cfg=None: _local("patristic", ts, f"{og}.csv.gz"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "patristic_combined",
+        lambda ts, *, cfg=None: _local("patristic", f"{ts}_all.csv.gz"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "pair_discordance",
+        lambda *, cfg=None: _local("patristic", "pair_discordance.csv.gz"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "properties_outlier_table",
+        lambda og, *, cfg=None: _local("properties_outliers", f"{og}_outliers.tsv"),
+    )
 
     # Clear in-process caches so the test starts cold
     ds._clear_caches_for_tests()
@@ -171,7 +228,7 @@ def test_full_mode_pipeline_end_to_end(full_mode_cfg, tmp_path):
     from aspergillus_bioutility.lib import tm_scores as tm
 
     cfg = full_mode_cfg
-    og = "OG0003085"   # smallest OG with legacy tm_scores output (55 pairs)
+    og = "OG0003085"  # smallest OG with legacy tm_scores output (55 pairs)
 
     # 1. domain_splitting
     split = ds.process_orthogroup(og, cfg=cfg)
@@ -187,7 +244,9 @@ def test_full_mode_pipeline_end_to_end(full_mode_cfg, tmp_path):
         assert Path(paths_mod.domain_property_table(og, d)).exists()
 
     # 3. domain_rf
-    rf = drf.process_orthogroup(og, cfg=cfg, fasta_dir=Path(paths_mod.domain_fasta_dir()), threads=2)
+    rf = drf.process_orthogroup(
+        og, cfg=cfg, fasta_dir=Path(paths_mod.domain_fasta_dir()), threads=2
+    )
     assert rf["skipped"] is False
     rf_df = pd.read_csv(paths_mod.domain_rf_summary(og))
     assert len(rf_df) == split["n_clusters"]

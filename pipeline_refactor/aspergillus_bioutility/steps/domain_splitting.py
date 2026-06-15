@@ -12,7 +12,6 @@ Usage::
 """
 
 from __future__ import annotations
-
 import argparse
 import logging
 import sys
@@ -39,22 +38,46 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--config", type=Path, default=None)
     p.add_argument("--parallel", type=int, default=1)
     p.add_argument("--force", action="store_true")
-    p.add_argument("--source", choices=["ted", "pfam"], default="ted",
-                   help="Primary annotation source. Default: ted (with Pfam fallback).")
-    p.add_argument("--no-pfam-fallback", action="store_true",
-                   help="Disable Pfam-A fallback when TED finds no clusters.")
-    p.add_argument("--no-projection", action="store_true",
-                   help="Disable HMM projection (faster, but recall drops).")
-    p.add_argument("--no-fold-grouping", action="store_true",
-                   help="Disable TM-align fold-redundancy detection.")
+    p.add_argument(
+        "--source",
+        choices=["ted", "pfam"],
+        default="ted",
+        help="Primary annotation source. Default: ted (with Pfam fallback).",
+    )
+    p.add_argument(
+        "--no-pfam-fallback",
+        action="store_true",
+        help="Disable Pfam-A fallback when TED finds no clusters.",
+    )
+    p.add_argument(
+        "--no-projection",
+        action="store_true",
+        help="Disable HMM projection (faster, but recall drops).",
+    )
+    p.add_argument(
+        "--no-fold-grouping",
+        action="store_true",
+        help="Disable TM-align fold-redundancy detection.",
+    )
     return p
 
 
-def _process_one(og: str, *, cfg, force: bool, source: str, pfam_fallback: bool,
-                 enable_projection: bool, enable_fold_grouping: bool) -> dict:
+def _process_one(
+    og: str,
+    *,
+    cfg,
+    force: bool,
+    source: str,
+    pfam_fallback: bool,
+    enable_projection: bool,
+    enable_fold_grouping: bool,
+) -> dict:
     try:
         return lib.process_orthogroup(
-            og, cfg=cfg, force=force, source=source,
+            og,
+            cfg=cfg,
+            force=force,
+            source=source,
             pfam_fallback=pfam_fallback,
             enable_projection=enable_projection,
             enable_fold_grouping=enable_fold_grouping,
@@ -69,11 +92,12 @@ def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     cfg = load_config(args.config)
     ogs = orthogroups.resolve_orthogroups(args.orthogroups, cfg=cfg)
-    logger.info("Resolved %d orthogroup(s); mode=%s parallel=%d",
-                len(ogs), cfg.mode, args.parallel)
+    logger.info("Resolved %d orthogroup(s); mode=%s parallel=%d", len(ogs), cfg.mode, args.parallel)
 
     fn_args = dict(
-        cfg=cfg, force=args.force, source=args.source,
+        cfg=cfg,
+        force=args.force,
+        source=args.source,
         pfam_fallback=not args.no_pfam_fallback,
         enable_projection=not args.no_projection,
         enable_fold_grouping=not args.no_fold_grouping,
@@ -89,8 +113,8 @@ def main(argv: list[str] | None = None) -> int:
     summary_path = paths.domain_index_local(cfg=cfg)
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary.to_csv(summary_path, index=False)
-    n_fail = int(summary.get("error", pd.Series([None] * len(summary))).notna().sum()) if "error" in summary else 0
-    logger.info("Done. ok=%d failed=%d  summary -> %s", len(summary) - n_fail, n_fail, summary_path)
+    n_fail = sum(1 for r in results if r.get("error"))
+    logger.info("Done. ok=%d failed=%d  summary -> %s", len(results) - n_fail, n_fail, summary_path)
     return 0 if n_fail == 0 else 1
 
 

@@ -1,6 +1,6 @@
 [project]
-name = "TODO: Tool name"
-description = "TODO: Tool description"
+name = "aspergillus-bioutility-repo"
+description = "High-throughput Aspergillus bio-utility pipeline (umbrella project; installable package lives in pipeline_refactor/)."
 version = "0.0.0"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -17,9 +17,19 @@ indent-width = 4
 # run ruff on jupyter notebooks (this is not enabled by default)
 extend-include = ["*.ipynb"]
 
+# Legacy notebooks under notebooks/ are reference/debug-only — see README.md.
+# They predate the refactor and are not part of the production code path.
+extend-exclude = ["notebooks/"]
+
 [tool.ruff.lint.per-file-ignores]
 # ignore star and unused imports
 "__init__.py" = ["F403", "F405"]
+# Notebooks intermix imports with markdown cells and may legitimately exceed
+# the strict line-length for prose lines.
+# E402: module-level imports not at top of cell (markdown precedes them).
+# E501: long lines in prose cells.
+# F811: cells may re-execute and shadow earlier names harmlessly.
+"*.ipynb" = ["E402", "E501", "F811"]
 
 [tool.ruff.lint]
 select = [

@@ -1,6 +1,6 @@
 .PHONY: lint
 lint:
-	ruff check --exit-zero .
+	ruff check .
 
 .PHONY: format
 format:

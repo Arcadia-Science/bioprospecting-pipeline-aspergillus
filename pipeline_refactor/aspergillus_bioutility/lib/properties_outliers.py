@@ -17,11 +17,8 @@ so the two steps stay in sync. The wrapping in here is just I/O + summary.
 """
 
 from __future__ import annotations
-
 import io as _stdlib_io
 import logging
-import re
-from pathlib import Path
 
 import pandas as pd
 
@@ -35,7 +32,14 @@ logger = logging.getLogger(__name__)
 PROPERTY_TABLE_SUFFIX = "_summary_statistics.csv"
 _BANNED_COLUMNS = ("Unnamed: 0",)
 _ID_COL_CANDIDATES = (
-    "id", "ID", "sequence_id", "seq_id", "protein", "protein_id", "name", "header",
+    "id",
+    "ID",
+    "sequence_id",
+    "seq_id",
+    "protein",
+    "protein_id",
+    "name",
+    "header",
 )
 
 
@@ -119,14 +123,17 @@ def _outlier_table_with_consensus(df: pd.DataFrame) -> pd.DataFrame | None:
     result = dp_lib.run_outlier_analysis(df, label="whole-protein")
     if result is None:
         return None
-    t = result["table"].rename(columns={
-        "protein_id": "id",
-        "flagged": "iso_outlier",
-        "maha_outlier_ref": "maha_outlier",
-    })
+    t = result["table"].rename(
+        columns={
+            "protein_id": "id",
+            "flagged": "iso_outlier",
+            "maha_outlier_ref": "maha_outlier",
+        }
+    )
     t["n_methods_flagging"] = t["iso_outlier"].astype(int) + t["maha_outlier"].astype(int)
     return t.sort_values(
-        ["n_methods_flagging", "mahalanobis"], ascending=False,
+        ["n_methods_flagging", "mahalanobis"],
+        ascending=False,
     ).reset_index(drop=True)
 
 
@@ -153,15 +160,21 @@ def process_orthogroup(
     if len(df) < dp_lib.MIN_N_FOR_OUTLIER:
         logger.info("%s: only %d proteins; skipping", og, len(df))
         return {
-            "orthogroup": og, "n_proteins": len(df),
-            "skipped": False, "status": "too_few_proteins", "paths_written": [],
+            "orthogroup": og,
+            "n_proteins": len(df),
+            "skipped": False,
+            "status": "too_few_proteins",
+            "paths_written": [],
         }
 
     all_table = _outlier_table_with_consensus(df)
     if all_table is None:
         return {
-            "orthogroup": og, "n_proteins": len(df),
-            "skipped": False, "status": "no_outliers_returned", "paths_written": [],
+            "orthogroup": og,
+            "n_proteins": len(df),
+            "skipped": False,
+            "status": "no_outliers_returned",
+            "paths_written": [],
         }
 
     # Optional: complete-members-only pass
@@ -193,7 +206,11 @@ def process_orthogroup(
     return {
         "orthogroup": og,
         "n_proteins": int(len(df)),
-        "n_complete_members": int(0 if complete is None else len(complete & set(_accession_from_seq_id(s) for s in df["protein_id"]))),
+        "n_complete_members": int(
+            0
+            if complete is None
+            else len(complete & set(_accession_from_seq_id(s) for s in df["protein_id"]))
+        ),
         "n_outliers_iso_all": n_iso_all,
         "n_outliers_consensus_all": n_both_all,
         "n_outliers_iso_complete": n_iso_complete,

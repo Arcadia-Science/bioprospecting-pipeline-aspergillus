@@ -16,13 +16,11 @@ Ported from `notebooks/full_sequence/patristic_distances.ipynb`. Two phases:
 """
 
 from __future__ import annotations
-
 import io as _stdlib_io
 import logging
 import re
+from collections.abc import Iterable
 from itertools import combinations
-from pathlib import Path
-from typing import Iterable, Literal
 
 import numpy as np
 import pandas as pd
@@ -42,12 +40,49 @@ _OG_RE = re.compile(r"^(OG\d+)")
 # Per-OG distance computation
 # ---------------------------------------------------------------------------
 
+
 def _parse_newick(newick: str) -> Tree:
     """Parse newick — try format=1 (named internals) first, fall back to default."""
     try:
         return Tree(newick, format=1)
     except Exception:
         return Tree(newick)
+
+
+def pairwise_patristic_matrix(tree: Tree) -> tuple[list, np.ndarray]:
+    """All-pairs patristic distances via a single tree traversal + LCA lookup.
+
+    `tree.get_distance(a, b)` walks both leaves to their LCA on every call → the
+    naive double loop is O(N²·h) with the constant of ete3's Python-level
+    traversal. This builds a per-leaf ancestor chain once and finds each pair's
+    LCA via O(1) dict lookup, then sums two precomputed leaf→ancestor distances.
+
+    Returns `(leaves, dist_matrix)` where `leaves` is in `tree.iter_leaves()`
+    order and `dist_matrix[i, j]` is the patristic distance between leaves i, j.
+    """
+    leaves = list(tree.iter_leaves())
+    n = len(leaves)
+    # chains[i] = list of (node, cum_dist_from_leaf_i_to_node), leaf-up to root.
+    chains: list[list[tuple]] = []
+    for leaf in leaves:
+        path = [(leaf, 0.0)]
+        node = leaf
+        d = 0.0
+        while node.up is not None:
+            d += node.dist
+            node = node.up
+            path.append((node, d))
+        chains.append(path)
+    matrix = np.zeros((n, n))
+    for i in range(n):
+        node_to_dist = {id(node): d for node, d in chains[i]}
+        for j in range(i + 1, n):
+            for node_j, d_j in chains[j]:
+                d_i = node_to_dist.get(id(node_j))
+                if d_i is not None:
+                    matrix[i, j] = matrix[j, i] = d_i + d_j
+                    break
+    return leaves, matrix
 
 
 def patristic_distances(newick_str: str, og: str) -> pd.DataFrame:
@@ -57,14 +92,14 @@ def patristic_distances(newick_str: str, og: str) -> pd.DataFrame:
     one row per unordered leaf-pair with `gene_a < gene_b`.
     """
     tree = _parse_newick(newick_str)
-    leaves = tree.get_leaves()
-    leaf_names = [l.name for l in leaves]
-    if len(leaves) < 2:
+    if len(tree.get_leaves()) < 2:
         return pd.DataFrame(columns=["orthogroup", "gene_a", "gene_b", "patristic_distance"])
-    name_to_leaf = dict(zip(leaf_names, leaves))
+    leaves, matrix = pairwise_patristic_matrix(tree)
+    leaf_names = [leaf.name for leaf in leaves]
+    name_to_idx = {name: i for i, name in enumerate(leaf_names)}
     rows = []
     for a, b in combinations(sorted(leaf_names), 2):
-        rows.append((og, a, b, name_to_leaf[a].get_distance(name_to_leaf[b])))
+        rows.append((og, a, b, float(matrix[name_to_idx[a], name_to_idx[b]])))
     return pd.DataFrame(rows, columns=["orthogroup", "gene_a", "gene_b", "patristic_distance"])
 
 
@@ -74,13 +109,15 @@ def _tree_set_prefix(cfg: Config, tree_set: str) -> str:
     return cfg.noveltree_tree_prefix.rstrip("/") + f"/{tree_set}/"
 
 
-def _find_tree_uri(og: str, tree_set: str, *, cfg: Config,
-                   prefer_method: str | None = "_iqt") -> str | None:
+def _find_tree_uri(
+    og: str, tree_set: str, *, cfg: Config, prefer_method: str | None = "_iqt"
+) -> str | None:
     """Locate an OG's newick under a tree-set prefix. Prefer files containing
     `prefer_method` (e.g. `_iqt` over `_ft`) when multiple are present."""
     prefix = _tree_set_prefix(cfg, tree_set)
+    # Same prefix every OG (per tree_set) → cache. See `io.listdir_cached`.
     matches: list[str] = []
-    for name in bio_io.listdir(prefix):
+    for name in bio_io.listdir_cached(prefix):
         m = _OG_RE.match(name)
         if m and m.group(1) == og:
             matches.append(name)
@@ -145,6 +182,7 @@ def process_orthogroup(
 # Cross-tree-set aggregation (run once, after the per-OG fan-out)
 # ---------------------------------------------------------------------------
 
+
 def _read_per_og_csv(og: str, tree_set: str, *, cfg: Config) -> pd.DataFrame:
     uri = paths.patristic_csv(og, tree_set, cfg=cfg)
     if not bio_io.exists(uri):
@@ -169,13 +207,10 @@ def aggregate_discordance(
         timec = _read_per_og_csv(og, "time_calibrated", cfg=cfg)
         if orig.empty or timec.empty:
             continue
-        merged = (
-            orig.rename(columns={"patristic_distance": "original_dist"})
-            .merge(
-                timec.rename(columns={"patristic_distance": "time_dist"}),
-                on=["orthogroup", "gene_a", "gene_b"],
-                how="inner",
-            )
+        merged = orig.rename(columns={"patristic_distance": "original_dist"}).merge(
+            timec.rename(columns={"patristic_distance": "time_dist"}),
+            on=["orthogroup", "gene_a", "gene_b"],
+            how="inner",
         )
         if merged.empty:
             continue
@@ -198,12 +233,36 @@ def aggregate_discordance(
         sum_to=("to", "sum"),
         sum_o2=("o2", "sum"),
     )
-    stats["slope"] = np.where(stats["sum_t2"] > 0, stats["sum_to"] / stats["sum_t2"], np.nan)
+    # Per-OG regression `original = β · time` forced through the origin.
+    # With <MIN_PAIRS_FOR_REGRESSION pairs the slope / SD / r² are numerically
+    # defined but statistically meaningless — degenerate fits would otherwise
+    # leak into the discordance summary as wild z-scores. Mark them NaN so
+    # downstream code can filter cleanly.
+    MIN_PAIRS_FOR_REGRESSION = 5
+    enough_pairs = stats["n_pairs"] >= MIN_PAIRS_FOR_REGRESSION
+    stats["slope"] = np.where(
+        enough_pairs & (stats["sum_t2"] > 0),
+        stats["sum_to"] / stats["sum_t2"],
+        np.nan,
+    )
     ss_res = (stats["sum_o2"] - stats["slope"] * stats["sum_to"]).clip(lower=0)
     stats["residual_ss"] = ss_res
-    stats["residual_sd"] = np.sqrt(ss_res / stats["n_pairs"].clip(lower=1))
-    stats["r_squared"] = np.where(stats["sum_o2"] > 0, 1 - ss_res / stats["sum_o2"], np.nan)
+    # dof = n - 1 for a no-intercept regression with one free parameter.
+    dof = (stats["n_pairs"] - 1).clip(lower=1)
+    stats["residual_sd"] = np.where(enough_pairs, np.sqrt(ss_res / dof), np.nan)
+    stats["r_squared"] = np.where(
+        enough_pairs & (stats["sum_o2"] > 0), 1 - ss_res / stats["sum_o2"], np.nan
+    )
     stats["cv_residual"] = stats["residual_sd"] / stats["slope"].abs().replace(0, np.nan)
+    n_too_few = int((~enough_pairs).sum())
+    if n_too_few:
+        logger.info(
+            "aggregate_discordance: %d/%d OG(s) had fewer than %d pairs; "
+            "their slope/residual_sd/r_squared are NaN.",
+            n_too_few,
+            len(stats),
+            MIN_PAIRS_FOR_REGRESSION,
+        )
     stats_df = stats.reset_index().sort_values("r_squared", na_position="last")
 
     # Pair-level residuals + within-OG z-scores
@@ -234,7 +293,10 @@ def aggregate_discordance(
 
     logger.info(
         "aggregate_discordance: %d pairs across %d OGs -> %s + %s",
-        len(paired_sorted), len(stats_df), og_summary_p, pair_uri,
+        len(paired_sorted),
+        len(stats_df),
+        og_summary_p,
+        pair_uri,
     )
     return {
         "n_pairs": int(len(paired_sorted)),

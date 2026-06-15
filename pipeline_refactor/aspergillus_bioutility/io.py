@@ -7,12 +7,13 @@ into place on successful close.
 """
 
 from __future__ import annotations
-
+import functools
 import shutil
 import tempfile
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import IO, Iterator
+from typing import IO
 
 import fsspec
 
@@ -105,3 +106,17 @@ def listdir(uri_or_prefix: str | Path) -> list[str]:
     except FileNotFoundError:
         return []
     return [e.rstrip("/").split("/")[-1] for e in entries]
+
+
+@functools.lru_cache(maxsize=64)
+def listdir_cached(uri_or_prefix: str) -> tuple[str, ...]:
+    """Cached `listdir` for prefixes that are stable across a single run.
+
+    The un-cached version is called once per OG in per-OG loops, costing one
+    S3 LIST every time — at corpus scale (~16k OGs) that's thousands of
+    redundant LISTs against the same NovelTree / pipeline prefix. Returns a
+    tuple so the cache stays hashable / immutable.
+
+    Call `listdir_cached.cache_clear()` from tests that mutate the same prefix.
+    """
+    return tuple(listdir(uri_or_prefix))

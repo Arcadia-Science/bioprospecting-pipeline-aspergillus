@@ -18,22 +18,21 @@ Deferred to 2.3c:
 """
 
 from __future__ import annotations
-
+import functools
+import hashlib
 import io as _stdlib_io
 import logging
 import pickle
+import random
 import re
 import shutil
+import subprocess
 import tempfile
-from collections import defaultdict
 from pathlib import Path
 
-import hashlib
-import random
 import boto3
 import numpy as np
 import pandas as pd
-import subprocess
 from Bio import SeqIO
 from Bio.PDB import PDBIO, PDBParser, Select
 from scipy.ndimage import label as _nd_label
@@ -61,7 +60,7 @@ MIN_MEMBERS_WITH_STRUCTURE = 3
 
 # TED handling
 TED_CONSENSUS_LEVELS: tuple[str, ...] = ("high", "med")
-TED_MULTI_SEGMENT_POLICY: str = "collapse"   # drop / explode / collapse
+TED_MULTI_SEGMENT_POLICY: str = "collapse"  # drop / explode / collapse
 TED_CONTAINMENT_THRESHOLD: float = 0.7
 TED_OVERLAP_RESOLUTION: str = "keep_larger"
 
@@ -107,15 +106,29 @@ MIN_DOMAIN_RESIDUES: int = 20
 _BASE_DOMAIN_RE = re.compile(r"^((?:put|fin)?dom(?:ain)?\d+)(?:_copy\d+)?$")
 
 DOMTBL_COLS = [
-    "target_name", "target_acc", "tlen",
-    "query_name", "query_acc", "qlen",
-    "full_evalue", "full_score", "full_bias",
-    "dom_num", "dom_of",
-    "dom_cevalue", "dom_ievalue", "dom_score", "dom_bias",
-    "hmm_from", "hmm_to",
-    "ali_from", "ali_to",
-    "env_from", "env_to",
-    "posterior_prob", "description",
+    "target_name",
+    "target_acc",
+    "tlen",
+    "query_name",
+    "query_acc",
+    "qlen",
+    "full_evalue",
+    "full_score",
+    "full_bias",
+    "dom_num",
+    "dom_of",
+    "dom_cevalue",
+    "dom_ievalue",
+    "dom_score",
+    "dom_bias",
+    "hmm_from",
+    "hmm_to",
+    "ali_from",
+    "ali_to",
+    "env_from",
+    "env_to",
+    "posterior_prob",
+    "description",
 ]
 
 
@@ -188,6 +201,7 @@ def get_ted_lookup(cfg: Config) -> dict[str, list[dict]]:
 # S3 and MSA helpers
 # ---------------------------------------------------------------------------
 
+
 def _accession_from_record(rec) -> str:
     """`Aspergillus-aculeatus_tr|A0A1L9WTK5|…` → `A0A1L9WTK5`."""
     parts = rec.id.split("|")
@@ -201,7 +215,9 @@ def msa_uri_for_orthogroup(og: str, *, cfg: Config) -> str:
     tool suffix isn't part of the OG ID, so we list-and-match.
     """
     prefix = cfg.noveltree_msa_prefix
-    names = bio_io.listdir(prefix)
+    # Per-OG hot path called by every step; the NovelTree prefix is stable
+    # across a run, so cache the LIST result. See `io.listdir_cached`.
+    names = bio_io.listdir_cached(prefix)
     match = next((n for n in names if n.startswith(f"{og}_") or n.startswith(f"{og}.")), None)
     if match is None:
         # Fall back to the conventional famsa name
@@ -234,16 +250,33 @@ def pdb_s3_key(accession: str, *, cfg: Config) -> str | None:
     return f"{cfg.afdb_structures_prefix.rstrip('/')}/{upid}/{accession}.pdb"
 
 
+@functools.lru_cache(maxsize=1)
+def _s3_client():
+    """Reuse a single boto3 S3 client across the ~millions of `download_pdb` calls
+    a corpus run makes. boto3 clients are thread-safe; forking workers inherit
+    None and rebuild lazily."""
+    return boto3.client("s3")
+
+
 def download_pdb(accession: str, dest: Path, *, cfg: Config) -> Path | None:
-    """Download an accession's PDB to `dest`. Returns the path or None on failure."""
+    """Download an accession's PDB to `dest`. Returns the path or None on failure.
+
+    Narrow exception handling: boto3's `ClientError` covers IAM denied, key
+    not found, throttling, transient 5xx, etc. — all legitimate "skip this
+    member" outcomes. Anything else (network errors, unexpected boto3 bugs)
+    is re-raised so a bad-credentials run fails loud instead of producing
+    silently-empty domain sets.
+    """
+    from botocore.exceptions import BotoCoreError, ClientError
+
     key = pdb_s3_key(accession, cfg=cfg)
     if key is None:
         return None
     dest.parent.mkdir(parents=True, exist_ok=True)
     try:
-        boto3.client("s3").download_file(cfg.afdb_bucket, key, str(dest))
+        _s3_client().download_file(cfg.afdb_bucket, key, str(dest))
         return dest
-    except Exception as exc:
+    except (ClientError, BotoCoreError) as exc:
         logger.warning("PDB download failed for %s (%s): %s", accession, key, exc)
         return None
 
@@ -251,6 +284,7 @@ def download_pdb(accession: str, dest: Path, *, cfg: Config) -> Path | None:
 # ---------------------------------------------------------------------------
 # TED domain extraction
 # ---------------------------------------------------------------------------
+
 
 def _max_intersegment_gap(segments: list[tuple[int, int]]) -> int:
     if len(segments) < 2:
@@ -277,35 +311,45 @@ def get_ted_domains_for_orthogroup(seqs: dict[str, str], *, cfg: Config) -> pd.D
             if is_multi and policy == "explode":
                 n_explode += 1
                 for idx, (s, e) in enumerate(segments, start=1):
-                    rows.append({
-                        "query_name": acc,
-                        "target_name": f"TED_{ent['consensus']}",
-                        "env_from": s, "env_to": e,
-                        "segments": [(s, e)],
-                        "is_multi_segment": False, "intersegment_gap": 0,
-                        "chain_length": ent["chain_length"],
-                        "fasta_length": len(seq),
-                        "dom_ievalue": float("nan"),
-                        "ted_segment_index": idx,
-                    })
+                    rows.append(
+                        {
+                            "query_name": acc,
+                            "target_name": f"TED_{ent['consensus']}",
+                            "env_from": s,
+                            "env_to": e,
+                            "segments": [(s, e)],
+                            "is_multi_segment": False,
+                            "intersegment_gap": 0,
+                            "chain_length": ent["chain_length"],
+                            "fasta_length": len(seq),
+                            "dom_ievalue": float("nan"),
+                            "ted_segment_index": idx,
+                        }
+                    )
                 continue
             if is_multi and policy == "collapse":
                 n_collapse += 1
-            rows.append({
-                "query_name": acc,
-                "target_name": f"TED_{ent['consensus']}",
-                "env_from": ent["start"], "env_to": ent["end"],
-                "segments": segments,
-                "is_multi_segment": bool(is_multi),
-                "intersegment_gap": int(gap),
-                "chain_length": ent["chain_length"],
-                "fasta_length": len(seq),
-                "dom_ievalue": float("nan"),
-            })
+            rows.append(
+                {
+                    "query_name": acc,
+                    "target_name": f"TED_{ent['consensus']}",
+                    "env_from": ent["start"],
+                    "env_to": ent["end"],
+                    "segments": segments,
+                    "is_multi_segment": bool(is_multi),
+                    "intersegment_gap": int(gap),
+                    "chain_length": ent["chain_length"],
+                    "fasta_length": len(seq),
+                    "dom_ievalue": float("nan"),
+                }
+            )
     if n_drop or n_explode or n_collapse:
         logger.info(
             "TED multi-segment policy=%r: drop=%d explode=%d collapse=%d",
-            policy, n_drop, n_explode, n_collapse,
+            policy,
+            n_drop,
+            n_explode,
+            n_collapse,
         )
     return pd.DataFrame(rows)
 
@@ -324,7 +368,9 @@ def resolve_ted_overlaps(
     if df.empty or rule == "none":
         return df
     if rule not in ("keep_larger", "keep_smaller"):
-        raise ValueError(f"TED_OVERLAP_RESOLUTION must be keep_larger/keep_smaller/none (got {rule!r})")
+        raise ValueError(
+            f"TED_OVERLAP_RESOLUTION must be keep_larger/keep_smaller/none (got {rule!r})"
+        )
 
     df = df.copy()
     df["_len"] = df["env_to"].astype(int) - df["env_from"].astype(int) + 1
@@ -332,7 +378,7 @@ def resolve_ted_overlaps(
 
     def _segments(row) -> list[tuple[int, int]]:
         segs = row.get("segments")
-        if isinstance(segs, (list, tuple)) and segs:
+        if isinstance(segs, list | tuple) and segs:
             return [(int(s), int(e)) for s, e in segs]
         return [(int(row["env_from"]), int(row["env_to"]))]
 
@@ -346,12 +392,14 @@ def resolve_ted_overlaps(
     def _seg_len(segs) -> int:
         return sum(e - s + 1 for s, e in segs)
 
-    size_ascending = (rule == "keep_smaller")
+    size_ascending = rule == "keep_smaller"
     kept_rows = []
     n_dropped = 0
     for _, group in df.groupby("query_name", sort=False):
         ordered = group.sort_values(
-            ["_conf_rank", "_len"], ascending=[True, size_ascending], kind="stable",
+            ["_conf_rank", "_len"],
+            ascending=[True, size_ascending],
+            kind="stable",
         )
         kept_segs_lists: list[list[tuple[int, int]]] = []
         for _, row in ordered.iterrows():
@@ -399,9 +447,9 @@ def cluster_ted_domains(df: pd.DataFrame, n_members: int) -> pd.DataFrame:
     bw = TED_KDE_BANDWIDTH
     sg, eg = np.meshgrid(grid, grid, indexing="ij")
     density = np.zeros_like(sg)
-    for s, e in zip(starts, ends):
+    for s, e in zip(starts, ends, strict=False):
         density += np.exp(-0.5 * (((sg - s) / bw) ** 2 + ((eg - e) / bw) ** 2))
-    density /= len(starts) * 2 * np.pi * bw ** 2
+    density /= len(starts) * 2 * np.pi * bw**2
 
     peak_min_sep = max(3, int(TED_PEAK_MIN_SEPARATION * grid_size))
     local_max = maximum_filter(density, size=peak_min_sep)
@@ -428,7 +476,11 @@ def cluster_ted_domains(df: pd.DataFrame, n_members: int) -> pd.DataFrame:
 
     logger.info(
         "cluster_ted: peaks=%d n_hits=%d density_max=%.3f threshold=%.3f bw=%.3f",
-        len(peak_starts), len(df), density.max(), threshold, bw,
+        len(peak_starts),
+        len(df),
+        density.max(),
+        threshold,
+        bw,
     )
 
     if len(peak_starts) == 0:
@@ -463,6 +515,7 @@ def cluster_ted_domains(df: pd.DataFrame, n_members: int) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # Output writers
 # ---------------------------------------------------------------------------
+
 
 class _DomainSelect(Select):
     """BioPython PDBIO selector that emits only ATOM residues in [start, end] of one chain."""
@@ -545,7 +598,7 @@ def write_per_cluster_fastas(
             if seq is None:
                 continue
             start, end = int(row["env_from"]), int(row["env_to"])
-            sub = seq[start - 1:end]
+            sub = seq[start - 1 : end]
             pfam = row["target_name"]
             lines.append(f">{acc}|{pfam}|{start}-{end}\n{sub}")
         if lines:
@@ -647,7 +700,9 @@ def write_complete_members(
     df["_base"] = df["domain_label"].map(base_domain)
 
     if with_pdb is None:
-        with_pdb = {acc for acc in df["query_name"].unique() if pdb_s3_key(acc, cfg=cfg) is not None}
+        with_pdb = {
+            acc for acc in df["query_name"].unique() if pdb_s3_key(acc, cfg=cfg) is not None
+        }
     df = df[df["query_name"].isin(with_pdb)]
     if df.empty:
         _write_text(uri, "orthogroup\taccession\n")
@@ -668,8 +723,7 @@ def write_complete_members(
             in_window = dom_rows
         else:
             in_window = dom_rows[
-                (dom_rows["domain_length"] >= low)
-                & (dom_rows["domain_length"] <= high)
+                (dom_rows["domain_length"] >= low) & (dom_rows["domain_length"] <= high)
             ]
         members_per_base.append(set(in_window["query_name"]))
 
@@ -684,7 +738,9 @@ def write_complete_members(
                 continue
             labels = list(hits["domain_label"].astype(str))
             sources = list(hits["target_name"].astype(str))
-            coords = [f"{int(s)}-{int(e)}" for s, e in zip(hits["env_from"], hits["env_to"])]
+            coords = [
+                f"{int(s)}-{int(e)}" for s, e in zip(hits["env_from"], hits["env_to"], strict=False)
+            ]
             lengths = list(hits["domain_length"].astype(int))
             row[f"{base}_n_copies"] = len(hits)
             row[f"{base}_copy_labels"] = ",".join(labels)
@@ -696,8 +752,11 @@ def write_complete_members(
     cols = ["orthogroup", "accession"]
     for base in canonical:
         cols += [
-            f"{base}_n_copies", f"{base}_copy_labels",
-            f"{base}_sources", f"{base}_coords", f"{base}_lengths",
+            f"{base}_n_copies",
+            f"{base}_copy_labels",
+            f"{base}_sources",
+            f"{base}_coords",
+            f"{base}_lengths",
         ]
     out = pd.DataFrame(rows, columns=cols)
     with bio_io.open_for_write(uri, mode="w") as fh:
@@ -733,6 +792,7 @@ def write_domain_manifest(og: str, labelled: pd.DataFrame, *, cfg: Config) -> st
 # Pfam fallback (used when TED returns nothing)
 # ---------------------------------------------------------------------------
 
+
 def ensure_pfam_hmm(cfg: Config) -> Path:
     """Return the prepared Pfam-A.hmm path; verify the hmmpress indices exist."""
     hmm = cfg.afdb_pfam_hmm
@@ -762,9 +822,23 @@ def parse_domtblout(path: Path) -> pd.DataFrame:
         return pd.DataFrame(columns=DOMTBL_COLS)
     df = pd.DataFrame(rows, columns=DOMTBL_COLS)
     for col in (
-        "tlen", "qlen", "full_evalue", "full_score", "full_bias",
-        "dom_num", "dom_of", "dom_cevalue", "dom_ievalue", "dom_score", "dom_bias",
-        "hmm_from", "hmm_to", "ali_from", "ali_to", "env_from", "env_to",
+        "tlen",
+        "qlen",
+        "full_evalue",
+        "full_score",
+        "full_bias",
+        "dom_num",
+        "dom_of",
+        "dom_cevalue",
+        "dom_ievalue",
+        "dom_score",
+        "dom_bias",
+        "hmm_from",
+        "hmm_to",
+        "ali_from",
+        "ali_to",
+        "env_from",
+        "env_to",
         "posterior_prob",
     ):
         df[col] = pd.to_numeric(df[col], errors="coerce")
@@ -777,9 +851,12 @@ def run_hmmscan(fasta_path: Path, out_dir: Path, *, cfg: Config) -> pd.DataFrame
     domtbl = out_dir / (fasta_path.stem + ".domtbl")
     cmd = [
         "hmmscan",
-        "--cpu", str(HMMSCAN_CPU),
-        "--domtblout", str(domtbl),
-        "-o", "/dev/null",
+        "--cpu",
+        str(HMMSCAN_CPU),
+        "--domtblout",
+        str(domtbl),
+        "-o",
+        "/dev/null",
     ]
     if USE_PFAM_GATHERING:
         cmd.append("--cut_ga")
@@ -891,6 +968,7 @@ def _normalise_pfam_to_ted_columns(pfam_df: pd.DataFrame, seqs: dict[str, str]) 
 # HMM projection
 # ---------------------------------------------------------------------------
 
+
 def _check_projection_tools() -> bool:
     return all(shutil.which(t) is not None for t in ("mafft", "hmmbuild", "hmmsearch"))
 
@@ -918,7 +996,8 @@ def build_domain_hmm(
         subprocess.run(["mafft", "--auto", "--quiet", str(fa)], check=True, stdout=out)
     subprocess.run(
         ["hmmbuild", "-n", f"{og}_{label}", str(hmm), str(aln)],
-        check=True, capture_output=True,
+        check=True,
+        capture_output=True,
     )
     return hmm
 
@@ -936,14 +1015,22 @@ def search_hmm_against_candidates(
     with open(cand_fa, "w") as f:
         for acc, seq in candidate_seqs.items():
             f.write(f">{acc}\n{seq}\n")
-    subprocess.run([
-        "hmmsearch",
-        "--domtblout", str(domtbl),
-        "-o", "/dev/null",
-        "-E", str(HMM_PROJECT_EVALUE),
-        "--domE", str(HMM_PROJECT_EVALUE),
-        str(hmm_path), str(cand_fa),
-    ], check=True)
+    subprocess.run(
+        [
+            "hmmsearch",
+            "--domtblout",
+            str(domtbl),
+            "-o",
+            "/dev/null",
+            "-E",
+            str(HMM_PROJECT_EVALUE),
+            "--domE",
+            str(HMM_PROJECT_EVALUE),
+            str(hmm_path),
+            str(cand_fa),
+        ],
+        check=True,
+    )
     rows = []
     with open(domtbl) as fh:
         for line in fh:
@@ -953,20 +1040,24 @@ def search_hmm_against_candidates(
             if len(parts) < 23:
                 continue
             try:
-                rows.append({
-                    "query_name": parts[0],
-                    "hmm_length": int(parts[5]),
-                    "dom_ievalue": float(parts[12]),
-                    "env_from": int(parts[19]),
-                    "env_to": int(parts[20]),
-                })
+                rows.append(
+                    {
+                        "query_name": parts[0],
+                        "hmm_length": int(parts[5]),
+                        "dom_ievalue": float(parts[12]),
+                        "env_from": int(parts[19]),
+                        "env_to": int(parts[20]),
+                    }
+                )
             except (ValueError, IndexError):
                 continue
     return pd.DataFrame(rows)
 
 
 def filter_projection_hits(
-    hits: pd.DataFrame, ref_lengths: list[int], hmm_length: int,
+    hits: pd.DataFrame,
+    ref_lengths: list[int],
+    hmm_length: int,
 ) -> pd.DataFrame:
     """Apply E-value, HMM-coverage, and length-vs-reference filters."""
     if hits.empty:
@@ -975,9 +1066,7 @@ def filter_projection_hits(
     df = hits.copy()
     df["hit_length"] = df["env_to"] - df["env_from"] + 1
     df["hmm_coverage"] = df["hit_length"] / max(hmm_length, 1)
-    df["length_frac_vs_ref"] = (
-        df["hit_length"] / median_ref_len if median_ref_len > 0 else 0.0
-    )
+    df["length_frac_vs_ref"] = df["hit_length"] / median_ref_len if median_ref_len > 0 else 0.0
     keep = (
         (df["dom_ievalue"] <= HMM_PROJECT_EVALUE)
         & (df["hmm_coverage"] >= HMM_PROJECT_MIN_COVERAGE)
@@ -1033,7 +1122,7 @@ def project_missing_members(
             if seq is None:
                 continue
             start, end = int(row["env_from"]), int(row["env_to"])
-            sub = seq[start - 1:end]
+            sub = seq[start - 1 : end]
             if len(sub) >= 20:
                 ref_subseqs[acc] = sub
                 ref_lengths.append(len(sub))
@@ -1053,14 +1142,16 @@ def project_missing_members(
         kept = filter_projection_hits(hits, ref_lengths, hmm_length)
         base_target = dom_df["target_name"].iloc[0]
         for _, h in kept.iterrows():
-            candidates.append({
-                "query_name": h["query_name"],
-                "target_name": f"{base_target}_hmmproj",
-                "env_from": int(h["env_from"]),
-                "env_to": int(h["env_to"]),
-                "dom_ievalue": float(h["dom_ievalue"]),
-                "domain_label": label,
-            })
+            candidates.append(
+                {
+                    "query_name": h["query_name"],
+                    "target_name": f"{base_target}_hmmproj",
+                    "env_from": int(h["env_from"]),
+                    "env_to": int(h["env_to"]),
+                    "dom_ievalue": float(h["dom_ievalue"]),
+                    "domain_label": label,
+                }
+            )
 
     if not candidates:
         return pd.DataFrame()
@@ -1068,9 +1159,7 @@ def project_missing_members(
     # Phase 2: resolve overlaps across all candidates (per member)
     occupied: dict[str, list[tuple[int, int]]] = {}
     for _, ex in labelled.iterrows():
-        occupied.setdefault(ex["query_name"], []).append(
-            (int(ex["env_from"]), int(ex["env_to"]))
-        )
+        occupied.setdefault(ex["query_name"], []).append((int(ex["env_from"]), int(ex["env_to"])))
 
     cand_df = (
         pd.DataFrame(candidates)
@@ -1101,6 +1190,7 @@ def project_missing_members(
 # Fold-redundancy detection (TM-align across cluster representatives)
 # ---------------------------------------------------------------------------
 
+
 def base_domain(label: str) -> str:
     """Strip a trailing `_copyN` from a domain label. Handles every namespace
     the pipeline uses: `putdom3`, `findom3[_copyN]`, `domain3[_copyN]`."""
@@ -1119,7 +1209,14 @@ def _promote_findom_to_domain(label: str) -> str:
 
 
 def _pairwise_tm(pdb_a: Path, pdb_b: Path) -> float | None:
-    """Symmetrised TM-score (mean of chain1/chain2 norms) for two local PDBs."""
+    """Symmetrised TM-score (mean of chain1/chain2 norms) for two local PDBs.
+
+    Narrow exception handling: the expected failure modes are an empty/
+    HETATM-only PDB (StopIteration on first chain) or TM-align rejecting
+    the inputs (ValueError from tmtools). Other exceptions (e.g. AttributeError
+    from a code bug) are re-raised so genuine regressions don't hide as
+    "skipped pair" warnings.
+    """
     if tm_align is None or get_residue_data is None:
         return None
     parser = PDBParser(QUIET=True)
@@ -1132,7 +1229,7 @@ def _pairwise_tm(pdb_a: Path, pdb_b: Path) -> float | None:
             return None
         res = tm_align(coords_a, coords_b, seq_a, seq_b)
         return 0.5 * (float(res.tm_norm_chain1) + float(res.tm_norm_chain2))
-    except Exception as exc:
+    except (FileNotFoundError, OSError, StopIteration, ValueError, RuntimeError) as exc:
         logger.warning("TM-align failed for %s vs %s: %s", pdb_a.name, pdb_b.name, exc)
         return None
 
@@ -1156,11 +1253,9 @@ def compute_cluster_fold_groups(
     """
     labels = sorted(labelled["domain_label"].unique())
     if len(labels) < 2 or tm_align is None:
-        return {l: l for l in labels}
+        return {lab: lab for lab in labels}
 
-    seed = int(hashlib.sha1(
-        (og + str(sample_seed)).encode("utf-8")
-    ).hexdigest()[:12], 16)
+    seed = int(hashlib.sha1((og + str(sample_seed)).encode("utf-8")).hexdigest()[:12], 16)
     rng = random.Random(seed)
 
     samples: dict[str, list[Path]] = {}
@@ -1172,7 +1267,7 @@ def compute_cluster_fold_groups(
             continue
         samples[lab] = rng.sample(paths_for_lab, min(sample_size, len(paths_for_lab)))
     if len(samples) < 2:
-        return {l: l for l in labels}
+        return {lab: lab for lab in labels}
 
     sample_labels = sorted(samples.keys())
     medians: dict[tuple[str, str], float] = {}
@@ -1185,19 +1280,33 @@ def compute_cluster_fold_groups(
                     tm = _pairwise_tm(pa, pb)
                     if tm is not None:
                         tms.append(tm)
-            medians[(a, b)] = float(np.median(tms)) if tms else float("nan")
+            if not tms:
+                logger.warning(
+                    "fold-redundancy %s: every TM-align failed between clusters "
+                    "%s and %s (all sampled PDBs too short or unreadable); "
+                    "treating as distinct folds.",
+                    og,
+                    a,
+                    b,
+                )
+                medians[(a, b)] = float("nan")
+            else:
+                medians[(a, b)] = float(np.median(tms))
 
     # Union-find on labels with median TM ≥ threshold
-    parent = {l: l for l in labels}
+    parent = {lab: lab for lab in labels}
+
     def find(x):
         while parent[x] != x:
             parent[x] = parent[parent[x]]
             x = parent[x]
         return x
+
     def union(x, y):
         rx, ry = find(x), find(y)
         if rx != ry:
             parent[rx] = ry
+
     for (a, b), tm in medians.items():
         if not np.isnan(tm) and tm >= tm_threshold:
             union(a, b)
@@ -1209,8 +1318,9 @@ def compute_cluster_fold_groups(
     def mean_env_from(lab: str) -> float:
         return labelled.loc[labelled["domain_label"] == lab, "env_from"].astype(int).mean()
 
-    group_min_pos = {root: min(mean_env_from(l) for l in members)
-                     for root, members in groups.items()}
+    group_min_pos = {
+        root: min(mean_env_from(lab) for lab in members) for root, members in groups.items()
+    }
     sorted_roots = sorted(groups, key=lambda r: group_min_pos[r])
 
     relabel: dict[str, str] = {}
@@ -1221,7 +1331,10 @@ def compute_cluster_fold_groups(
         else:
             logger.info(
                 "fold-redundancy: %s merged %s into findom%d (threshold=%.2f)",
-                og, members, new_idx, tm_threshold,
+                og,
+                members,
+                new_idx,
+                tm_threshold,
             )
             for copy_idx, lab in enumerate(members, start=1):
                 relabel[lab] = f"findom{new_idx}_copy{copy_idx}"
@@ -1248,7 +1361,7 @@ def resolve_within_member_base_domain_overlaps(
     df = labelled.copy()
     df["_len"] = df["env_to"].astype(int) - df["env_from"].astype(int) + 1
     df["_base"] = df["domain_label"].map(base_domain)
-    size_ascending = (rule == "keep_smaller")
+    size_ascending = rule == "keep_smaller"
 
     kept_idx: list = []
     dropped: list[tuple[str, str]] = []
@@ -1299,7 +1412,10 @@ def write_combined_domain_fastas(
     work["_domain_label"] = work["domain_label"].map(_promote_findom_to_domain)
     work["_domain_base"] = work["_domain_label"].map(base_domain)
 
-    promote = {str(old): str(new) for old, new in zip(work["domain_label"], work["_domain_label"])}
+    promote = {
+        str(old): str(new)
+        for old, new in zip(work["domain_label"], work["_domain_label"], strict=False)
+    }
     written: list[str] = []
     for dom_base, group in work.groupby("_domain_base"):
         # dom_base is like "domain3"; extract the int for paths.domain_fasta
@@ -1312,7 +1428,7 @@ def write_combined_domain_fastas(
             if seq is None:
                 continue
             start, end = int(row["env_from"]), int(row["env_to"])
-            sub = seq[start - 1:end]
+            sub = seq[start - 1 : end]
             if not sub:
                 continue
             copy_label = str(row["_domain_label"])
@@ -1327,6 +1443,7 @@ def write_combined_domain_fastas(
 # ---------------------------------------------------------------------------
 # Per-OG orchestration
 # ---------------------------------------------------------------------------
+
 
 def process_orthogroup(
     og: str,
@@ -1359,9 +1476,12 @@ def process_orthogroup(
         if n_with_structure < MIN_MEMBERS_WITH_STRUCTURE:
             logger.info("%s: only %d members have a PDB; skipping", og, n_with_structure)
             return {
-                "orthogroup": og, "n_members": len(seqs),
+                "orthogroup": og,
+                "n_members": len(seqs),
                 "n_with_structure": n_with_structure,
-                "n_clusters": 0, "skipped": False, "status": "skip(too_few_structures)",
+                "n_clusters": 0,
+                "skipped": False,
+                "status": "skip(too_few_structures)",
                 "paths_written": [],
             }
 
@@ -1384,12 +1504,19 @@ def process_orthogroup(
                 used_source = "pfam_fallback"
 
         if labelled.empty:
-            logger.info("%s: no clusters from %s%s", og, source,
-                        " (Pfam fallback also empty)" if pfam_fallback and source == "ted" else "")
+            logger.info(
+                "%s: no clusters from %s%s",
+                og,
+                source,
+                " (Pfam fallback also empty)" if pfam_fallback and source == "ted" else "",
+            )
             return {
-                "orthogroup": og, "n_members": len(seqs),
+                "orthogroup": og,
+                "n_members": len(seqs),
                 "n_with_structure": n_with_structure,
-                "n_clusters": 0, "skipped": False, "status": "no_clusters",
+                "n_clusters": 0,
+                "skipped": False,
+                "status": "no_clusters",
                 "paths_written": [],
             }
 
@@ -1404,8 +1531,10 @@ def process_orthogroup(
                 n_projected = len(projected)
                 # Carry through the QC columns (projection rows don't have them)
                 for col, default in (
-                    ("segments", None), ("is_multi_segment", False),
-                    ("intersegment_gap", 0), ("chain_length", float("nan")),
+                    ("segments", None),
+                    ("is_multi_segment", False),
+                    ("intersegment_gap", 0),
+                    ("chain_length", float("nan")),
                     ("fasta_length", float("nan")),
                 ):
                     if col not in projected.columns:
@@ -1433,7 +1562,7 @@ def process_orthogroup(
                 n_merged_groups = sum(1 for v in set(relabel.values()) if "_copy" in v)
                 # Apply relabel both in-memory and on the local slice paths
                 labelled["domain_label"] = labelled["domain_label"].map(
-                    lambda l: relabel.get(str(l), str(l))
+                    lambda lab: relabel.get(str(lab), str(lab))
                 )
                 new_slices: dict[tuple[str, str], Path] = {}
                 for (acc, old), p in local_slices.items():
@@ -1443,7 +1572,7 @@ def process_orthogroup(
 
         # Within-member same-base overlap cleanup
         labelled, dropped_pairs = resolve_within_member_base_domain_overlaps(labelled)
-        for (acc, dropped_label) in dropped_pairs:
+        for acc, dropped_label in dropped_pairs:
             local_slices.pop((acc, dropped_label), None)
 
         # Promote findomN[_copyM] (or surviving putdomN) to canonical domainN[_copyM]
@@ -1463,12 +1592,13 @@ def process_orthogroup(
             _upload_local(local_path, uri)
             paths_written.append(uri)
 
-        paths_written.append(write_domain_manifest(og, labelled, cfg=cfg))
-        # Members with at least one PDB slice on disk = members with an AlphaFold PDB.
+        # `complete_members` is written BEFORE the manifest so that the manifest
+        # acts as an end-of-OG sentinel: skip-if-done at line 1347 tests for it,
+        # so a crash before this point leaves the manifest absent and the next
+        # run will pick the OG up from scratch. See 1.2 in the audit.
         with_pdb = {acc for (acc, _) in local_slices.keys()}
-        paths_written.append(
-            write_complete_members(og, labelled, cfg=cfg, with_pdb=with_pdb)
-        )
+        paths_written.append(write_complete_members(og, labelled, cfg=cfg, with_pdb=with_pdb))
+        paths_written.append(write_domain_manifest(og, labelled, cfg=cfg))
 
     return {
         "orthogroup": og,

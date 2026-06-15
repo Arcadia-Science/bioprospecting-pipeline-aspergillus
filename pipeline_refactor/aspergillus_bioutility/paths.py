@@ -9,7 +9,6 @@ Local resolvers return a `pathlib.Path` (under `cfg.local_results_dir`).
 """
 
 from __future__ import annotations
-
 from pathlib import Path
 from typing import Literal
 
@@ -39,6 +38,7 @@ def _local(cfg: Config, *parts: str) -> Path:
 # ---------------------------------------------------------------------------
 # Domain splitting (gating step)
 # ---------------------------------------------------------------------------
+
 
 def domain_fasta(og: str, domain: int, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
@@ -75,6 +75,7 @@ def domain_index_local(*, cfg: Config | None = None) -> Path:
 # ---------------------------------------------------------------------------
 # Domain physicochemical properties
 # ---------------------------------------------------------------------------
+
 
 def domain_fasta_dir(*, cfg: Config | None = None) -> str:
     """S3 prefix that holds every OG's domain FASTAs (flat layout)."""
@@ -124,6 +125,7 @@ def domain_consensus_outliers_local(*, cfg: Config | None = None) -> Path:
 # Domain phylogenetics (MAFFT + IQ-TREE + RF)
 # ---------------------------------------------------------------------------
 
+
 def domain_alignment(og: str, domain: int, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
     return _s3(cfg, "domain_tree_analysis", "domain_alignments", f"{og}_domain{domain}.aln")
@@ -168,6 +170,7 @@ def domain_rf_combined_local(*, cfg: Config | None = None) -> Path:
 # ---------------------------------------------------------------------------
 # TM-score (whole-protein structural similarity vs sequence identity)
 # ---------------------------------------------------------------------------
+
 
 def tm_pairs(og: str, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
@@ -215,6 +218,7 @@ def og_discordance_summary_local(*, cfg: Config | None = None) -> Path:
 # Whole-protein properties outliers (PCA / IsolationForest)
 # ---------------------------------------------------------------------------
 
+
 def properties_outlier_table(og: str, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
     return _s3(cfg, "properties_outliers", f"{og}_outliers.tsv")
@@ -233,6 +237,7 @@ def properties_outlier_index_local(*, cfg: Config | None = None) -> Path:
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def is_s3(uri: str | Path) -> bool:
     return isinstance(uri, str) and uri.startswith("s3://")

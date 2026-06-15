@@ -6,12 +6,10 @@ Skipped automatically when AWS credentials aren't configured. Run with:
 """
 
 from __future__ import annotations
-
 import csv
 import os
 
 import pytest
-
 from aspergillus_bioutility import orthogroups
 
 pytestmark = pytest.mark.s3
@@ -27,6 +25,7 @@ def _have_aws_creds() -> bool:
 def _skip_without_aws(monkeypatch):
     """Strip moto-test creds and the cached s3fs instance from earlier tests."""
     import s3fs
+
     for var in (
         "AWS_ACCESS_KEY_ID",
         "AWS_SECRET_ACCESS_KEY",

@@ -20,16 +20,14 @@ Typical usage::
 """
 
 from __future__ import annotations
-
 import argparse
 import logging
 import sys
 from pathlib import Path
 
-import pandas as pd
 from joblib import Parallel, delayed
 
-from aspergillus_bioutility import orthogroups, paths
+from aspergillus_bioutility import orthogroups
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import patristic_distances as lib
 
@@ -84,8 +82,13 @@ def _run_per_og(args, cfg) -> int:
 def _run_aggregate(args, cfg) -> int:
     ogs = orthogroups.resolve_orthogroups(args.orthogroups, cfg=cfg)
     result = lib.aggregate_discordance(ogs, cfg=cfg)
-    logger.info("aggregate done. %d pairs, %d OGs scored", result["n_pairs"], result["n_ogs_scored"])
-    return 0 if result["n_pairs"] > 0 else 1
+    logger.info(
+        "aggregate done. %d pairs, %d OGs scored", result["n_pairs"], result["n_ogs_scored"]
+    )
+    # Zero pairs is a legitimate outcome (e.g. running aggregate before per-og,
+    # or all OGs in the spec had empty trees). Only return non-zero on an actual
+    # exception, which would have raised before reaching this point.
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

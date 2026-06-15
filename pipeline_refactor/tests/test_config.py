@@ -1,9 +1,7 @@
-import re
 from pathlib import Path
 
 import pytest
 import yaml
-
 from aspergillus_bioutility.config import RUN_ID_RE, Config, load_config
 
 

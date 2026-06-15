@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import boto3
 import pytest
-
 from aspergillus_bioutility import io as bio_io
 
 BUCKET = "test-bucket"
@@ -21,6 +20,7 @@ def mock_s3(moto_endpoint):
 
 
 # ---------- local round-trip ----------
+
 
 def test_local_round_trip(tmp_path):
     target = tmp_path / "subdir" / "hello.txt"
@@ -39,6 +39,7 @@ def test_open_for_write_creates_parent_dirs(tmp_path):
 
 
 # ---------- s3 round-trip ----------
+
 
 def test_s3_round_trip(mock_s3):
     uri = f"s3://{BUCKET}/path/to/obj.txt"
@@ -73,6 +74,7 @@ def test_s3_atomic_write_leaves_partial_on_failure(mock_s3):
 
 # ---------- localised() ----------
 
+
 def test_localised_passthrough_for_local_paths(tmp_path):
     p = tmp_path / "x.txt"
     p.write_text("local data")
@@ -96,6 +98,7 @@ def test_localised_round_trip_for_s3(mock_s3):
 
 
 # ---------- listdir ----------
+
 
 def test_listdir_local(tmp_path):
     (tmp_path / "a").touch()

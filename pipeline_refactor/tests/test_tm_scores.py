@@ -3,18 +3,15 @@
 from __future__ import annotations
 
 import pytest
-
 from aspergillus_bioutility.lib import tm_scores as lib
-
 
 # ---------------------------------------------------------------------------
 # parse_uniprot_acc
 # ---------------------------------------------------------------------------
 
+
 def test_parse_uniprot_acc_middle_pipe_field():
-    assert lib.parse_uniprot_acc(
-        "Aspergillus-fischeri_tr|A0A1U8QFC3|A1CZQ9-NEOFI"
-    ) == "A0A1U8QFC3"
+    assert lib.parse_uniprot_acc("Aspergillus-fischeri_tr|A0A1U8QFC3|A1CZQ9-NEOFI") == "A0A1U8QFC3"
 
 
 def test_parse_uniprot_acc_no_match_returns_none():
@@ -25,6 +22,7 @@ def test_parse_uniprot_acc_no_match_returns_none():
 # ---------------------------------------------------------------------------
 # pairwise_similarity
 # ---------------------------------------------------------------------------
+
 
 def test_pairwise_similarity_identical_sequences():
     s = "ACDEFGHIKLMNPQRSTVWY"
@@ -78,6 +76,7 @@ def test_pairwise_similarity_mismatched_lengths_raises():
 # pairwise_tm_detailed — only the unhappy paths can be unit-tested without
 # real PDB inputs; the happy path is exercised by the legacy-data validation.
 # ---------------------------------------------------------------------------
+
 
 def test_pairwise_tm_returns_none_on_missing_pdb(tmp_path):
     fake_a = tmp_path / "ghost_a.pdb"

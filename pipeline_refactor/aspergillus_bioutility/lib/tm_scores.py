@@ -17,9 +17,9 @@ on demand from the local summaries.
 """
 
 from __future__ import annotations
-
 import io as _stdlib_io
 import logging
+import re
 import tempfile
 from itertools import combinations
 from pathlib import Path
@@ -35,9 +35,9 @@ from aspergillus_bioutility.config import Config, load_config
 from aspergillus_bioutility.lib import domain_splitting as ds
 
 try:
+    from Bio.PDB import PDBParser
     from tmtools import tm_align
     from tmtools.io import get_residue_data
-    from Bio.PDB import PDBParser
 except ImportError:  # pragma: no cover
     tm_align = None
     get_residue_data = None
@@ -51,12 +51,13 @@ _BLOSUM62 = substitution_matrices.load("BLOSUM62")
 _GAP_CHARS = set("-.")
 
 #: NovelTree's MSA header convention: `<species_prefix>|<uniprot_acc>|<...>`.
-_UNIPROT_HEADER_RE = __import__("re").compile(r"^[^|]+\|([^|]+)\|")
+_UNIPROT_HEADER_RE = re.compile(r"^[^|]+\|([^|]+)\|")
 
 
 # ---------------------------------------------------------------------------
 # Tiny pure helpers
 # ---------------------------------------------------------------------------
+
 
 def parse_uniprot_acc(header: str) -> str | None:
     """Extract the middle pipe-field as the UniProt accession."""
@@ -96,7 +97,7 @@ def pairwise_similarity(seq_a: str, seq_b: str) -> dict[str, float]:
     len_a = sum(1 for c in seq_a if c not in _GAP_CHARS)
     len_b = sum(1 for c in seq_b if c not in _GAP_CHARS)
 
-    for ca, cb in zip(seq_a, seq_b):
+    for ca, cb in zip(seq_a, seq_b, strict=False):
         a_gap = ca in _GAP_CHARS
         b_gap = cb in _GAP_CHARS
         if a_gap and b_gap:
@@ -143,7 +144,11 @@ def pairwise_tm_detailed(pdb_a: Path, pdb_b: Path) -> dict[str, float] | None:
             "tm_avg": 0.5 * (float(res.tm_norm_chain1) + float(res.tm_norm_chain2)),
             "rmsd": float(res.rmsd),
         }
-    except Exception as exc:
+    # Narrow: missing PDB file (FileNotFoundError/OSError), empty/HETATM-only
+    # PDB (StopIteration), TM-align reject (ValueError), or tmtools internal
+    # error (RuntimeError). Other exceptions re-raise so code bugs aren't
+    # silently swallowed as "skipped pair". See audit item 1.4.
+    except (FileNotFoundError, OSError, StopIteration, ValueError, RuntimeError) as exc:
         logger.warning("TM-align failed for %s vs %s: %s", pdb_a.name, pdb_b.name, exc)
         return None
 
@@ -151,6 +156,7 @@ def pairwise_tm_detailed(pdb_a: Path, pdb_b: Path) -> dict[str, float] | None:
 # ---------------------------------------------------------------------------
 # MSA + PDB I/O
 # ---------------------------------------------------------------------------
+
 
 def _read_msa(og: str, *, cfg: Config) -> dict[str, str]:
     """Stream the OG's MSA from S3 and return `{accession: aligned_sequence}`.
@@ -178,8 +184,10 @@ def _read_msa(og: str, *, cfg: Config) -> dict[str, str]:
 # Per-OG orchestration
 # ---------------------------------------------------------------------------
 
+
 def _pair_row(
-    a: str, b: str,
+    a: str,
+    b: str,
     aligned: dict[str, str],
     acc_to_pdb: dict[str, Path],
     acc_to_upid: dict[str, str],
@@ -193,9 +201,12 @@ def _pair_row(
         return None
     return {
         "orthogroup": og,
-        "acc_a": a, "acc_b": b,
-        "upid_a": acc_to_upid[a], "upid_b": acc_to_upid[b],
-        **sim, **tm,
+        "acc_a": a,
+        "acc_b": b,
+        "upid_a": acc_to_upid[a],
+        "upid_b": acc_to_upid[b],
+        **sim,
+        **tm,
     }
 
 
@@ -223,8 +234,10 @@ def process_orthogroup(
     n_total = len(aligned)
     if n_total < MIN_MEMBERS_WITH_STRUCTURE:
         return {
-            "orthogroup": og, "n_total": n_total,
-            "skipped": False, "status": "too_few_members",
+            "orthogroup": og,
+            "n_total": n_total,
+            "skipped": False,
+            "status": "too_few_members",
             "paths_written": [],
         }
 
@@ -232,9 +245,11 @@ def process_orthogroup(
     members_with_struct = [a for a in aligned if a in acc_to_upid]
     if len(members_with_struct) < MIN_MEMBERS_WITH_STRUCTURE:
         return {
-            "orthogroup": og, "n_total": n_total,
+            "orthogroup": og,
+            "n_total": n_total,
             "n_with_structure": len(members_with_struct),
-            "skipped": False, "status": "too_few_with_structure",
+            "skipped": False,
+            "status": "too_few_with_structure",
             "paths_written": [],
         }
 
@@ -249,10 +264,12 @@ def process_orthogroup(
                 acc_to_pdb[acc] = pdb
         if len(acc_to_pdb) < MIN_MEMBERS_WITH_STRUCTURE:
             return {
-                "orthogroup": og, "n_total": n_total,
+                "orthogroup": og,
+                "n_total": n_total,
                 "n_with_structure": len(members_with_struct),
                 "n_pdbs_downloaded": len(acc_to_pdb),
-                "skipped": False, "status": "too_few_pdbs",
+                "skipped": False,
+                "status": "too_few_pdbs",
                 "paths_written": [],
             }
         accs = sorted(acc_to_pdb)
@@ -262,8 +279,7 @@ def process_orthogroup(
             # acc_to_pdb / aligned by pickle; TM-align is CPU-bound C so processes
             # beat threads for the GIL-free speedup.
             results = Parallel(n_jobs=threads, backend="loky")(
-                delayed(_pair_row)(a, b, aligned, acc_to_pdb, acc_to_upid, og)
-                for a, b in pairs
+                delayed(_pair_row)(a, b, aligned, acc_to_pdb, acc_to_upid, og) for a, b in pairs
             )
         else:
             results = [_pair_row(a, b, aligned, acc_to_pdb, acc_to_upid, og) for a, b in pairs]
@@ -271,11 +287,13 @@ def process_orthogroup(
 
     if not rows:
         return {
-            "orthogroup": og, "n_total": n_total,
+            "orthogroup": og,
+            "n_total": n_total,
             "n_with_structure": len(members_with_struct),
             "n_pdbs_downloaded": len(acc_to_pdb),
             "n_pairs_successful": 0,
-            "skipped": False, "status": "no_successful_pairs",
+            "skipped": False,
+            "status": "no_successful_pairs",
             "paths_written": [],
         }
 

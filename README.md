@@ -102,7 +102,7 @@ pip install -e 'pipeline_refactor/[dev]'
 # 5. Verify
 which mafft iqtree hmmscan
 python -c "import aspergillus_bioutility; print(aspergillus_bioutility.__version__)"
-pytest pipeline_refactor/tests/ -m "not s3 and not slow and not legacy_data"     # 132 tests
+pytest pipeline_refactor/tests/ -m "not s3 and not slow and not legacy_data"     # 153 tests
 ```
 
 ---

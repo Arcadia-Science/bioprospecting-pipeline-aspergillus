@@ -4,27 +4,30 @@ All work on the high-throughput pipeline lives here. The legacy notebook-based a
 
 See `../ARCHITECTURE.md` for the design and decisions log, and `../CHANGELOG.md` for delivery history.
 
-## Layout (planned)
+## Layout
 
 ```
 pipeline_refactor/
 ├── README.md                       # this file
 ├── pyproject.toml                  # makes `aspergillus_bioutility` installable
 ├── pipeline.yaml                   # canonical run config
-├── Snakefile                       # orchestration (Phase 4)
+├── Snakefile                       # orchestration (per-OG fan-out, mode-aware)
 ├── aspergillus_bioutility/         # the Python package
 │   ├── __init__.py
 │   ├── orthogroups.py              # OG resolver
 │   ├── paths.py                    # S3/local URI abstraction
 │   ├── io.py                       # fsspec + atomic-write helpers
+│   ├── config.py                   # pipeline.yaml loader
 │   ├── lib/                        # per-OG processing functions (importable)
 │   │   ├── domain_splitting.py
+│   │   ├── domain_properties.py
+│   │   ├── domain_rf.py
 │   │   ├── tm_scores.py
-│   │   └── ...
+│   │   ├── patristic_distances.py
+│   │   └── properties_outliers.py
 │   └── steps/                      # CLI entry points (one per step)
 │       ├── domain_splitting.py
-│       ├── tm_scores.py
 │       └── ...
-├── notebooks/                      # thin debug wrappers for single-OG inspection
+├── notebooks/                      # figure-rendering notebook (make figures)
 └── tests/
 ```

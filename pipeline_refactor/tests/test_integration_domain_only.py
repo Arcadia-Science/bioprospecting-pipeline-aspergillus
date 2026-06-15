@@ -23,7 +23,6 @@ End-to-end runtime is roughly 2-3 minutes per OG.
 """
 
 from __future__ import annotations
-
 import os
 from pathlib import Path
 
@@ -52,8 +51,11 @@ def integration_cfg(tmp_path, monkeypatch):
     # Strip the conftest's fake moto creds + any moto endpoint so boto3 falls
     # back to ~/.aws/credentials and routes at real S3.
     for var in (
-        "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_DEFAULT_REGION",
-        "AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_S3",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_DEFAULT_REGION",
+        "AWS_ENDPOINT_URL",
+        "AWS_ENDPOINT_URL_S3",
     ):
         monkeypatch.delenv(var, raising=False)
     s3fs.S3FileSystem.clear_instance_cache()
@@ -91,40 +93,78 @@ def integration_cfg(tmp_path, monkeypatch):
         return str(p)
 
     # Redirect every per-OG S3 resolver to a local Path.
-    monkeypatch.setattr(paths_mod, "domain_fasta",
-        lambda og, d, *, cfg=None: _local("domain_fastas", f"{og}_domain{d}.fa"))
-    monkeypatch.setattr(paths_mod, "domain_fasta_dir",
-        lambda *, cfg=None: _local("domain_fastas"))
-    monkeypatch.setattr(paths_mod, "domain_pdb",
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_fasta",
+        lambda og, d, *, cfg=None: _local("domain_fastas", f"{og}_domain{d}.fa"),
+    )
+    monkeypatch.setattr(paths_mod, "domain_fasta_dir", lambda *, cfg=None: _local("domain_fastas"))
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_pdb",
         lambda og, acc, d, *, cfg=None: _local(
             "domain_pdbs",
             f"{og}_{acc}_{'domain' + str(d) if isinstance(d, int) else d}.pdb",
-        ))
-    monkeypatch.setattr(paths_mod, "domain_manifest",
-        lambda og, *, cfg=None: _local("manifests", f"{og}_domains.tsv"))
-    monkeypatch.setattr(paths_mod, "domain_property_table",
-        lambda og, d, *, cfg=None: _local("domain_properties", f"{og}_domain{d}_properties.tsv"))
-    monkeypatch.setattr(paths_mod, "domain_outlier_table",
-        lambda og, d, *, cfg=None: _local("domain_properties", f"{og}_domain{d}_outliers.tsv"))
-    monkeypatch.setattr(paths_mod, "domain_presence",
-        lambda og, *, cfg=None: _local("domain_properties", f"{og}_domain_presence.csv"))
-    monkeypatch.setattr(paths_mod, "domain_cross_outliers",
-        lambda og, *, cfg=None: _local("domain_properties", f"{og}_cross_domain_outliers.tsv"))
-    monkeypatch.setattr(paths_mod, "physchem_peripherality",
+        ),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_manifest",
+        lambda og, *, cfg=None: _local("manifests", f"{og}_domains.tsv"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_property_table",
+        lambda og, d, *, cfg=None: _local("domain_properties", f"{og}_domain{d}_properties.tsv"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_outlier_table",
+        lambda og, d, *, cfg=None: _local("domain_properties", f"{og}_domain{d}_outliers.tsv"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_presence",
+        lambda og, *, cfg=None: _local("domain_properties", f"{og}_domain_presence.csv"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_cross_outliers",
+        lambda og, *, cfg=None: _local("domain_properties", f"{og}_cross_domain_outliers.tsv"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "physchem_peripherality",
         lambda og, *, by_domain=False, cfg=None: _local(
             "domain_properties",
             f"{og}_physchem_peripherality{'_by_domain' if by_domain else ''}.csv",
-        ))
-    monkeypatch.setattr(paths_mod, "domain_alignment",
-        lambda og, d, *, cfg=None: _local("domain_alignments", f"{og}_domain{d}.aln"))
-    monkeypatch.setattr(paths_mod, "domain_tree",
-        lambda og, d, *, cfg=None: _local("domain_trees", f"{og}_domain{d}.nwk"))
-    monkeypatch.setattr(paths_mod, "domain_patristic_matrix",
-        lambda og, d, *, cfg=None: _local("domain_matrices", f"{og}_domain{d}_distmat.csv"))
-    monkeypatch.setattr(paths_mod, "domain_patristic_long",
-        lambda og, d, *, cfg=None: _local("domain_patristic", f"{og}_domain{d}_patristic.csv.gz"))
-    monkeypatch.setattr(paths_mod, "domain_rf_summary",
-        lambda og, *, cfg=None: _local("domain_vs_og_rf", f"{og}_domain_rf_summary.csv"))
+        ),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_alignment",
+        lambda og, d, *, cfg=None: _local("domain_alignments", f"{og}_domain{d}.aln"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_tree",
+        lambda og, d, *, cfg=None: _local("domain_trees", f"{og}_domain{d}.nwk"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_patristic_matrix",
+        lambda og, d, *, cfg=None: _local("domain_matrices", f"{og}_domain{d}_distmat.csv"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_patristic_long",
+        lambda og, d, *, cfg=None: _local("domain_patristic", f"{og}_domain{d}_patristic.csv.gz"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_rf_summary",
+        lambda og, *, cfg=None: _local("domain_vs_og_rf", f"{og}_domain_rf_summary.csv"),
+    )
 
     # Clear in-process caches so the test starts cold
     ds._clear_caches_for_tests()
@@ -140,7 +180,7 @@ def test_domain_only_pipeline_end_to_end(integration_cfg, tmp_path):
     from aspergillus_bioutility.lib import domain_splitting as ds
 
     cfg = integration_cfg
-    og = "OG0002186"   # smallest OG with legacy outputs: 1 domain, 78 leaves
+    og = "OG0002186"  # smallest OG with legacy outputs: 1 domain, 78 leaves
 
     # --- Step 1: domain_splitting ---
     split_result = ds.process_orthogroup(og, cfg=cfg)
@@ -153,6 +193,7 @@ def test_domain_only_pipeline_end_to_end(integration_cfg, tmp_path):
 
     # --- Step 2: domain_properties (consumes splitting outputs from local paths) ---
     from aspergillus_bioutility import paths as paths_mod
+
     props_result = dp.process_orthogroup(og, cfg=cfg, fasta_dir=Path(paths_mod.domain_fasta_dir()))
     assert props_result["skipped"] is False
     assert props_result["n_domains"] == split_result["n_clusters"]
@@ -165,12 +206,22 @@ def test_domain_only_pipeline_end_to_end(integration_cfg, tmp_path):
         assert "molecular_weight" in df.columns
 
     # --- Step 3: domain_rf (also consumes splitting outputs) ---
-    rf_result = drf.process_orthogroup(og, cfg=cfg, fasta_dir=Path(paths_mod.domain_fasta_dir()), threads=2)
+    rf_result = drf.process_orthogroup(
+        og, cfg=cfg, fasta_dir=Path(paths_mod.domain_fasta_dir()), threads=2
+    )
     assert rf_result["skipped"] is False
     rf_summary_p = Path(paths_mod.domain_rf_summary(og))
     assert rf_summary_p.exists()
     rf_df = pd.read_csv(rf_summary_p)
     # The legacy OG0002186 has one domain that produces an RF row
     assert len(rf_df) == split_result["n_clusters"]
-    assert set(rf_df.columns) >= {"orthogroup", "domain", "n_shared", "rf", "max_rf", "norm_rf", "status"}
+    assert set(rf_df.columns) >= {
+        "orthogroup",
+        "domain",
+        "n_shared",
+        "rf",
+        "max_rf",
+        "norm_rf",
+        "status",
+    }
     assert (rf_df["status"] == "ok").all(), f"expected all rows ok, got {list(rf_df['status'])}"

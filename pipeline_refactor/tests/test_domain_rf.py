@@ -1,7 +1,6 @@
 """Tests for the domain_rf lib + CLI."""
 
 from __future__ import annotations
-
 import shutil
 from pathlib import Path
 
@@ -9,15 +8,14 @@ import boto3
 import numpy as np
 import pytest
 import yaml
-from ete3 import Tree
-
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import domain_rf as lib
-
+from ete3 import Tree
 
 # ---------------------------------------------------------------------------
 # Unit tests for the pure helpers
 # ---------------------------------------------------------------------------
+
 
 def test_header_to_gene_strips_leading_gt_and_takes_first_field():
     assert lib.header_to_gene(">A0A1L9R541|domain4|TED_high|541-640") == "A0A1L9R541"
@@ -25,7 +23,9 @@ def test_header_to_gene_strips_leading_gt_and_takes_first_field():
 
 
 def test_leaf_to_gene_returns_middle_field():
-    assert lib.leaf_to_gene("Aspergillus-aculeatinus_tr|A0ACD1H1R3|A0ACD1H1R3-9EURO") == "A0ACD1H1R3"
+    assert (
+        lib.leaf_to_gene("Aspergillus-aculeatinus_tr|A0ACD1H1R3|A0ACD1H1R3-9EURO") == "A0ACD1H1R3"
+    )
 
 
 def test_leaf_to_gene_handles_no_pipes():
@@ -47,7 +47,7 @@ def test_relabel_fasta_dedups_and_strips_to_gene(tmp_path):
     src.write_text(
         ">A0A1|domain1|TED|1-100\nAAAA\n"
         ">A0A2|domain1|TED|1-100\nBBBB\n"
-        ">A0A1|domain1|TED|50-150\nCCCC\n"   # duplicate gene id; should be dropped
+        ">A0A1|domain1|TED|50-150\nCCCC\n"  # duplicate gene id; should be dropped
     )
     dst = tmp_path / "out.fasta"
     n = lib.relabel_fasta(src, dst)
@@ -63,6 +63,7 @@ def test_relabel_fasta_dedups_and_strips_to_gene(tmp_path):
 # ---------------------------------------------------------------------------
 # rf_vs_og with manually-constructed trees
 # ---------------------------------------------------------------------------
+
 
 def test_rf_vs_og_identical_topology_gives_zero_rf():
     # Same topology, same leaf names (post-leaf_to_gene reduction).
@@ -98,6 +99,7 @@ def test_rf_vs_og_too_few_shared_leaves_returns_skip():
 # patristic_from_tree
 # ---------------------------------------------------------------------------
 
+
 def test_patristic_from_tree_returns_symmetric_matrix():
     tree = Tree("((a:1.0,b:1.0):0.5,(c:0.5,d:1.5):0.5);")
     long_df, matrix_df = lib.patristic_from_tree(tree, "OG0000001", "domain1")
@@ -107,12 +109,19 @@ def test_patristic_from_tree_returns_symmetric_matrix():
     assert (np.diag(arr) == 0).all()
     # Long form has N choose 2 rows for N=4 → 6
     assert len(long_df) == 6
-    assert set(long_df.columns) == {"orthogroup", "domain", "gene_a", "gene_b", "patristic_distance"}
+    assert set(long_df.columns) == {
+        "orthogroup",
+        "domain",
+        "gene_a",
+        "gene_b",
+        "patristic_distance",
+    }
 
 
 # ---------------------------------------------------------------------------
 # Reference-tree lookup against a mock S3 prefix
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def cfg_with_mock_tree_prefix(moto_endpoint, tmp_path):
@@ -130,6 +139,7 @@ def cfg_with_mock_tree_prefix(moto_endpoint, tmp_path):
 
 def _put_tree(uri: str, newick: str) -> None:
     import fsspec
+
     with fsspec.open(uri, mode="w") as f:
         f.write(newick)
 
@@ -143,7 +153,7 @@ def test_get_og_tree_prefers_iqt_when_multiple_methods_exist(cfg_with_mock_tree_
     t = lib.get_og_tree("OG0000001", cfg=cfg)
     assert t is not None
     # The iqt tree should have p4/p5/p6 leaf names (not p1/p2/p3)
-    leaves = {l.name for l in t.get_leaves()}
+    leaves = {leaf.name for leaf in t.get_leaves()}
     assert "a|p4|x" in leaves
 
 
@@ -159,9 +169,12 @@ def test_get_og_tree_missing_og_returns_none(cfg_with_mock_tree_prefix):
 # Skipped unless explicitly opted in via `pytest -m slow`.
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.slow
 def test_run_mafft_and_iqtree_on_tiny_fasta(tmp_path):
-    if shutil.which("mafft") is None or (shutil.which("iqtree") is None and shutil.which("iqtree2") is None):
+    if shutil.which("mafft") is None or (
+        shutil.which("iqtree") is None and shutil.which("iqtree2") is None
+    ):
         pytest.skip("mafft/iqtree not installed")
     in_fasta = tmp_path / "in.fasta"
     in_fasta.write_text(

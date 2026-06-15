@@ -7,30 +7,30 @@ since it needs the legacy ted_lookup.pkl on disk.
 """
 
 from __future__ import annotations
-
 import pickle
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
-
 from aspergillus_bioutility.lib import domain_splitting as lib
-
 
 # ---------------------------------------------------------------------------
 # Small pure helpers
 # ---------------------------------------------------------------------------
 
+
 def test_accession_from_record_pipe_form():
     class _R:
         id = "Aspergillus-aculeatus_tr|A0A1L9WTK5|A0A1L9WTK5-ASPA1"
+
     assert lib._accession_from_record(_R()) == "A0A1L9WTK5"
 
 
 def test_accession_from_record_no_pipes():
     class _R:
         id = "P12345"
+
     assert lib._accession_from_record(_R()) == "P12345"
 
 
@@ -56,6 +56,7 @@ def test_putdom_number_rejects_bad_label():
 # ---------------------------------------------------------------------------
 # Label namespace helpers
 # ---------------------------------------------------------------------------
+
 
 def test_base_domain_strips_copy_suffix():
     assert lib.base_domain("domain3_copy2") == "domain3"
@@ -83,28 +84,53 @@ def test_promote_findom_to_domain_passes_through_unknown():
 # resolve_within_member_base_domain_overlaps
 # ---------------------------------------------------------------------------
 
+
 def test_within_member_overlap_drops_inner_contained_copy():
     # Same member, same base, two copies; the inner one is fully contained in the outer.
-    df = pd.DataFrame([
-        {"query_name": "p1", "domain_label": "domain1_copy1", "env_from": 1, "env_to": 200,
-         "target_name": "TED_high"},
-        {"query_name": "p1", "domain_label": "domain1_copy2", "env_from": 50, "env_to": 100,
-         "target_name": "TED_high"},
-    ])
+    df = pd.DataFrame(
+        [
+            {
+                "query_name": "p1",
+                "domain_label": "domain1_copy1",
+                "env_from": 1,
+                "env_to": 200,
+                "target_name": "TED_high",
+            },
+            {
+                "query_name": "p1",
+                "domain_label": "domain1_copy2",
+                "env_from": 50,
+                "env_to": 100,
+                "target_name": "TED_high",
+            },
+        ]
+    )
     out, dropped = lib.resolve_within_member_base_domain_overlaps(df)
     assert len(out) == 1
-    assert out.iloc[0]["domain_label"] == "domain1_copy1"   # larger kept by default
+    assert out.iloc[0]["domain_label"] == "domain1_copy1"  # larger kept by default
     assert dropped == [("p1", "domain1_copy2")]
 
 
 def test_within_member_overlap_leaves_different_bases_alone():
     # domain1 vs domain2 should never trigger this resolver
-    df = pd.DataFrame([
-        {"query_name": "p1", "domain_label": "domain1", "env_from": 1, "env_to": 200,
-         "target_name": "TED_high"},
-        {"query_name": "p1", "domain_label": "domain2", "env_from": 50, "env_to": 100,
-         "target_name": "TED_high"},
-    ])
+    df = pd.DataFrame(
+        [
+            {
+                "query_name": "p1",
+                "domain_label": "domain1",
+                "env_from": 1,
+                "env_to": 200,
+                "target_name": "TED_high",
+            },
+            {
+                "query_name": "p1",
+                "domain_label": "domain2",
+                "env_from": 50,
+                "env_to": 100,
+                "target_name": "TED_high",
+            },
+        ]
+    )
     out, dropped = lib.resolve_within_member_base_domain_overlaps(df)
     assert len(out) == 2
     assert dropped == []
@@ -114,13 +140,18 @@ def test_within_member_overlap_leaves_different_bases_alone():
 # build_accession_to_upid
 # ---------------------------------------------------------------------------
 
+
 def test_build_accession_to_upid_handles_multiple_proteomes(tmp_path):
     (tmp_path / "UP000000001_present_genes.txt").write_text("ACC1\nACC2\n")
     (tmp_path / "UP000000002_present_genes.txt").write_text("ACC3\n# comment line\nACC4\n")
     (tmp_path / "ignore.txt").write_text("not a proteome list")  # filtered by glob
     m = lib.build_accession_to_upid(tmp_path)
-    assert m == {"ACC1": "UP000000001", "ACC2": "UP000000001",
-                 "ACC3": "UP000000002", "ACC4": "UP000000002"}
+    assert m == {
+        "ACC1": "UP000000001",
+        "ACC2": "UP000000001",
+        "ACC3": "UP000000002",
+        "ACC4": "UP000000002",
+    }
 
 
 def test_build_accession_to_upid_raises_on_empty_dir(tmp_path):
@@ -132,43 +163,55 @@ def test_build_accession_to_upid_raises_on_empty_dir(tmp_path):
 # resolve_ted_overlaps
 # ---------------------------------------------------------------------------
 
+
 def _row(query, src, lo, hi, segs=None):
     segs = segs or [(lo, hi)]
     return {
-        "query_name": query, "target_name": src,
-        "env_from": lo, "env_to": hi, "segments": segs,
-        "is_multi_segment": len(segs) > 1, "intersegment_gap": 0,
-        "chain_length": 1000, "fasta_length": 1000,
+        "query_name": query,
+        "target_name": src,
+        "env_from": lo,
+        "env_to": hi,
+        "segments": segs,
+        "is_multi_segment": len(segs) > 1,
+        "intersegment_gap": 0,
+        "chain_length": 1000,
+        "fasta_length": 1000,
         "dom_ievalue": np.nan,
     }
 
 
 def test_resolve_ted_overlaps_drops_contained_smaller():
     # Larger covers smaller almost entirely → smaller dropped (keep_larger default)
-    df = pd.DataFrame([
-        _row("p1", "TED_high", 1, 200),
-        _row("p1", "TED_high", 50, 150),
-    ])
+    df = pd.DataFrame(
+        [
+            _row("p1", "TED_high", 1, 200),
+            _row("p1", "TED_high", 50, 150),
+        ]
+    )
     out = lib.resolve_ted_overlaps(df)
     assert len(out) == 1
     assert out.iloc[0]["env_from"] == 1
 
 
 def test_resolve_ted_overlaps_keeps_adjacent_domains():
-    df = pd.DataFrame([
-        _row("p1", "TED_high", 1, 100),
-        _row("p1", "TED_high", 200, 300),
-    ])
+    df = pd.DataFrame(
+        [
+            _row("p1", "TED_high", 1, 100),
+            _row("p1", "TED_high", 200, 300),
+        ]
+    )
     out = lib.resolve_ted_overlaps(df)
     assert len(out) == 2
 
 
 def test_resolve_ted_overlaps_high_beats_med_regardless_of_size():
     # Smaller TED_high should win over larger TED_med when contained
-    df = pd.DataFrame([
-        _row("p1", "TED_med", 1, 200),
-        _row("p1", "TED_high", 50, 150),
-    ])
+    df = pd.DataFrame(
+        [
+            _row("p1", "TED_med", 1, 200),
+            _row("p1", "TED_high", 50, 150),
+        ]
+    )
     out = lib.resolve_ted_overlaps(df)
     assert len(out) == 1
     assert out.iloc[0]["target_name"] == "TED_high"
@@ -184,14 +227,13 @@ def test_resolve_ted_overlaps_empty_passthrough():
 # cluster_ted_domains
 # ---------------------------------------------------------------------------
 
+
 def test_cluster_ted_domains_finds_two_distinct_clusters():
     # 8 members, each with two non-overlapping domains: residues 10-90 and 110-190
     rows = []
     for i in range(8):
-        rows.append(_row(f"p{i}", "TED_high", 10, 90)
-                    | {"fasta_length": 200})
-        rows.append(_row(f"p{i}", "TED_high", 110, 190)
-                    | {"fasta_length": 200})
+        rows.append(_row(f"p{i}", "TED_high", 10, 90) | {"fasta_length": 200})
+        rows.append(_row(f"p{i}", "TED_high", 110, 190) | {"fasta_length": 200})
     df = pd.DataFrame(rows)
     out = lib.cluster_ted_domains(df, n_members=8)
     # Survives the MIN_DOMAIN_ABSOLUTE_MEMBERS=3 floor and the 10% fraction
@@ -262,14 +304,24 @@ def test_slice_pdb_local_deletes_empty_slice(tmp_path):
 # TED-lookup loader & integration smoke against local legacy data
 # ---------------------------------------------------------------------------
 
+
 def test_get_ted_lookup_loads_from_pickle(tmp_path, monkeypatch):
     """Round-trip: pickle a tiny lookup, point cfg at it, load it back."""
-    from aspergillus_bioutility.config import load_config
     import yaml
+    from aspergillus_bioutility.config import load_config
 
     fake_lookup = {
-        "ACC1": [{"index": 0, "segments": [(1, 100)], "consensus": "high",
-                  "start": 1, "end": 100, "length": 100, "chain_length": 200}],
+        "ACC1": [
+            {
+                "index": 0,
+                "segments": [(1, 100)],
+                "consensus": "high",
+                "start": 1,
+                "end": 100,
+                "length": 100,
+                "chain_length": 200,
+            }
+        ],
     }
     pkl = tmp_path / "ted_lookup.pkl"
     with open(pkl, "wb") as fh:
@@ -291,7 +343,8 @@ def test_get_ted_lookup_loads_from_pickle(tmp_path, monkeypatch):
 @pytest.mark.legacy_data
 def test_process_orthogroup_against_real_ted(tmp_path, moto_endpoint):
     """End-to-end on OG0001778 using the legacy TED lookup + present_genes files."""
-    import boto3, yaml
+    import boto3
+    import yaml
     from aspergillus_bioutility.config import load_config
 
     repo_root = Path(__file__).parent.parent.parent
@@ -311,7 +364,7 @@ def test_process_orthogroup_against_real_ted(tmp_path, moto_endpoint):
     base["local"]["results_dir"] = str(tmp_path / "data")
     cfg_path = tmp_path / "pipeline.yaml"
     cfg_path.write_text(yaml.safe_dump(base))
-    cfg = load_config(cfg_path)
+    load_config(cfg_path)  # validates the YAML; result unused (test is skipped)
 
     lib._clear_caches_for_tests()
 

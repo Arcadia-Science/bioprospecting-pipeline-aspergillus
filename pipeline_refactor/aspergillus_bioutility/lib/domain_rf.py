@@ -17,7 +17,6 @@ S3 keys via `paths.*` so downstream code can reach a single domain directly.
 """
 
 from __future__ import annotations
-
 import io as _stdlib_io
 import logging
 import re
@@ -34,6 +33,7 @@ from ete3 import Tree
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import Config, load_config
+from aspergillus_bioutility.lib.patristic_distances import pairwise_patristic_matrix
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +45,7 @@ THREADS_DEFAULT = 4
 MAFFT_ARGS_DEFAULT: tuple[str, ...] = ("--auto",)
 IQTREE_MODEL_DEFAULT = "LG"
 IQTREE_EXTRA_DEFAULT: tuple[str, ...] = ("-fast",)
-MIN_SEQS = 4    # need >=4 leaves for an unrooted topology to be informative
+MIN_SEQS = 4  # need >=4 leaves for an unrooted topology to be informative
 MIN_SHARED = 4  # RF requires >=4 shared leaves to be meaningful
 PREFER_REF_METHOD = "_iqt"
 
@@ -67,6 +67,7 @@ def _resolve_bin(*candidates: str) -> str:
 # ---------------------------------------------------------------------------
 # Tiny pure helpers (unit-testable in isolation)
 # ---------------------------------------------------------------------------
+
 
 def header_to_gene(header: str) -> str:
     """'A0A1L9R541|domain4|TED_high|541-640' → 'A0A1L9R541'."""
@@ -126,6 +127,26 @@ def relabel_fasta(src: Path, dst: Path) -> int:
 # External-tool wrappers (subprocess)
 # ---------------------------------------------------------------------------
 
+
+def _run_tool(cmd: list[str], *, stdout=None, tool_name: str) -> None:
+    """Run an external bioinformatics tool, capture stderr, and surface it on failure.
+
+    Previously stderr was sent to DEVNULL — failures then raised a bare
+    CalledProcessError with no diagnostic, which made cluster debugging painful.
+    """
+    res = subprocess.run(
+        cmd, stdout=stdout or subprocess.DEVNULL, stderr=subprocess.PIPE, check=False
+    )
+    if res.returncode != 0:
+        stderr_text = res.stderr.decode("utf-8", errors="replace").strip()
+        raise subprocess.CalledProcessError(
+            res.returncode,
+            cmd,
+            output=res.stdout,
+            stderr=(stderr_text or f"{tool_name} exited {res.returncode} with no stderr"),
+        )
+
+
 def run_mafft(
     in_fasta: Path,
     out_aln: Path,
@@ -137,9 +158,10 @@ def run_mafft(
     """Run MAFFT, writing the alignment to `out_aln`. Raises on non-zero exit."""
     mafft = binary or _resolve_bin("mafft")
     with open(out_aln, "w") as out:
-        subprocess.run(
+        _run_tool(
             [mafft, *args, "--thread", str(threads), str(in_fasta)],
-            stdout=out, stderr=subprocess.DEVNULL, check=True,
+            stdout=out,
+            tool_name="mafft",
         )
 
 
@@ -157,11 +179,20 @@ def run_iqtree(
     with tempfile.TemporaryDirectory() as td:
         prefix = Path(td) / "domtree"
         cmd = [
-            iqtree, "-s", str(aln), "-m", model,
-            "-nt", str(threads), "-pre", str(prefix),
-            "-redo", "-quiet", *extra,
+            iqtree,
+            "-s",
+            str(aln),
+            "-m",
+            model,
+            "-nt",
+            str(threads),
+            "-pre",
+            str(prefix),
+            "-redo",
+            "-quiet",
+            *extra,
         ]
-        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        _run_tool(cmd, tool_name="iqtree")
         tf = prefix.with_suffix(".treefile")
         if not tf.exists():
             raise FileNotFoundError(f"IQ-TREE produced no treefile for {aln.name}")
@@ -172,17 +203,23 @@ def run_iqtree(
 # Tree-level analysis
 # ---------------------------------------------------------------------------
 
+
 def patristic_from_tree(tree: Tree, og: str, domain: str) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Compute every pairwise patristic distance. Returns (long_df, matrix_df)."""
-    leaves = sorted(tree.get_leaves(), key=lambda x: x.name)
-    names = [l.name for l in leaves]
-    n = len(names)
-    M = np.zeros((n, n))
-    rows = []
-    for i, j in combinations(range(n), 2):
-        d = leaves[i].get_distance(leaves[j])
-        M[i, j] = M[j, i] = d
-        rows.append((og, domain, names[i], names[j], d))
+    """Compute every pairwise patristic distance. Returns (long_df, matrix_df).
+
+    Uses the shared LCA-based matrix builder (~5-10x faster than per-pair
+    `ete3.get_distance` on trees with hundreds of leaves).
+    """
+    raw_leaves, raw_matrix = pairwise_patristic_matrix(tree)
+    # Sort by leaf name so output ordering matches the legacy implementation.
+    order = sorted(range(len(raw_leaves)), key=lambda i: raw_leaves[i].name)
+    leaves = [raw_leaves[i] for i in order]
+    names = [leaf.name for leaf in leaves]
+    M = raw_matrix[np.ix_(order, order)]
+    rows = [
+        (og, domain, names[i], names[j], float(M[i, j]))
+        for i, j in combinations(range(len(names)), 2)
+    ]
     long_df = pd.DataFrame(
         rows, columns=["orthogroup", "domain", "gene_a", "gene_b", "patristic_distance"]
     )
@@ -199,12 +236,18 @@ def rf_vs_og(domain_tree: Tree, og_tree: Tree, *, min_shared: int = MIN_SHARED) 
     n_shared = len(common)
     if n_shared < min_shared:
         return {
-            "n_shared": n_shared, "rf": np.nan, "max_rf": np.nan,
-            "norm_rf": np.nan, "status": f"skip(<{min_shared} shared)",
+            "n_shared": n_shared,
+            "rf": np.nan,
+            "max_rf": np.nan,
+            "norm_rf": np.nan,
+            "status": f"skip(<{min_shared} shared)",
         }
     return {
-        "n_shared": n_shared, "rf": int(rf), "max_rf": int(max_rf),
-        "norm_rf": (rf / max_rf) if max_rf else np.nan, "status": "ok",
+        "n_shared": n_shared,
+        "rf": int(rf),
+        "max_rf": int(max_rf),
+        "norm_rf": (rf / max_rf) if max_rf else np.nan,
+        "status": "ok",
     }
 
 
@@ -266,6 +309,7 @@ def _clear_ref_cache_for_tests() -> None:
 # Domain FASTA discovery
 # ---------------------------------------------------------------------------
 
+
 def find_domain_fastas(
     og: str,
     *,
@@ -279,7 +323,8 @@ def find_domain_fastas(
     else:
         prefix = str(fasta_dir)
     matches: list[tuple[int, str]] = []
-    for name in bio_io.listdir(prefix):
+    # Same prefix every OG → cache the S3 LIST. See `io.listdir_cached`.
+    for name in bio_io.listdir_cached(prefix):
         m = _DOMAIN_FASTA_RE.match(name)
         if m and m.group(1) == og:
             uri = prefix.rstrip("/") + "/" + name
@@ -291,6 +336,7 @@ def find_domain_fastas(
 # ---------------------------------------------------------------------------
 # Per-(OG, domain) and per-OG orchestration
 # ---------------------------------------------------------------------------
+
 
 def _stage_domain_fasta_locally(uri: str, dst: Path) -> None:
     """Copy a (possibly S3) domain FASTA to a local path so MAFFT can read it."""
@@ -340,9 +386,15 @@ def process_one_domain(
         _stage_domain_fasta_locally(fasta_uri, raw_fasta)
         n_seq = relabel_fasta(raw_fasta, relabeled)
         if n_seq < MIN_SEQS:
-            return {**base, "n_domain_leaves": n_seq, "n_shared": 0,
-                    "rf": np.nan, "max_rf": np.nan, "norm_rf": np.nan,
-                    "status": f"skip(<{MIN_SEQS} seqs)"}
+            return {
+                **base,
+                "n_domain_leaves": n_seq,
+                "n_shared": 0,
+                "rf": np.nan,
+                "max_rf": np.nan,
+                "norm_rf": np.nan,
+                "status": f"skip(<{MIN_SEQS} seqs)",
+            }
 
         run_mafft(relabeled, local_aln, threads=threads, args=mafft_args)
         run_iqtree(local_aln, local_tree, threads=threads, model=iqtree_model, extra=iqtree_extra)
@@ -366,9 +418,15 @@ def process_one_domain(
 
     og_tree = get_og_tree(og, cfg=cfg)
     if og_tree is None:
-        return {**base, "n_domain_leaves": n_domain_leaves, "n_shared": 0,
-                "rf": np.nan, "max_rf": np.nan, "norm_rf": np.nan,
-                "status": "no_og_tree"}
+        return {
+            **base,
+            "n_domain_leaves": n_domain_leaves,
+            "n_shared": 0,
+            "rf": np.nan,
+            "max_rf": np.nan,
+            "norm_rf": np.nan,
+            "status": "no_og_tree",
+        }
     rf = rf_vs_og(domain_tree, og_tree)
     return {**base, "n_domain_leaves": n_domain_leaves, **rf}
 
@@ -400,17 +458,29 @@ def process_orthogroup(
     rows: list[dict] = []
     for domain_num, fasta_uri in domain_files:
         try:
-            rows.append(process_one_domain(
-                og, domain_num, fasta_uri, cfg=cfg, threads=threads,
-            ))
+            rows.append(
+                process_one_domain(
+                    og,
+                    domain_num,
+                    fasta_uri,
+                    cfg=cfg,
+                    threads=threads,
+                )
+            )
         except Exception as exc:
             logger.exception("%s domain%d: failed", og, domain_num)
-            rows.append({
-                "orthogroup": og, "domain": f"domain{domain_num}",
-                "n_domain_leaves": 0, "n_shared": 0,
-                "rf": np.nan, "max_rf": np.nan, "norm_rf": np.nan,
-                "status": f"error:{type(exc).__name__}",
-            })
+            rows.append(
+                {
+                    "orthogroup": og,
+                    "domain": f"domain{domain_num}",
+                    "n_domain_leaves": 0,
+                    "n_shared": 0,
+                    "rf": np.nan,
+                    "max_rf": np.nan,
+                    "norm_rf": np.nan,
+                    "status": f"error:{type(exc).__name__}",
+                }
+            )
 
     summary_df = pd.DataFrame(rows)
     with bio_io.open_for_write(summary_uri, mode="w") as fh:
@@ -422,9 +492,7 @@ def process_orthogroup(
         "n_domains": len(domain_files),
         "n_domains_ok": n_ok,
         "skipped": False,
-        "paths_written": [summary_uri] + [
-            paths.domain_alignment(og, d, cfg=cfg) for d, _ in domain_files
-        ] + [
-            paths.domain_tree(og, d, cfg=cfg) for d, _ in domain_files
-        ],
+        "paths_written": [summary_uri]
+        + [paths.domain_alignment(og, d, cfg=cfg) for d, _ in domain_files]
+        + [paths.domain_tree(og, d, cfg=cfg) for d, _ in domain_files],
     }

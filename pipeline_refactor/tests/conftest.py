@@ -6,13 +6,12 @@ server and reset its backends between tests via the `/moto-api/reset` endpoint.
 """
 
 from __future__ import annotations
-
 import urllib.request
 
-import boto3
 import fsspec
 import pytest
 import s3fs
+from aspergillus_bioutility import io as bio_io
 from moto.server import ThreadedMotoServer
 
 
@@ -22,6 +21,16 @@ def _aws_creds(monkeypatch):
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test")
     monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+
+
+@pytest.fixture(autouse=True)
+def _clear_listdir_cache():
+    """`io.listdir_cached` is a process-lifetime LRU cache; the moto-reset
+    fixture wipes S3 state between tests, so the cache would otherwise hand
+    back stale entries from a prior test's bucket layout."""
+    bio_io.listdir_cached.cache_clear()
+    yield
+    bio_io.listdir_cached.cache_clear()
 
 
 @pytest.fixture(scope="session")

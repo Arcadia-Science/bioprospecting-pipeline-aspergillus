@@ -1,8 +1,6 @@
 """Tests for the patristic_distances lib + CLI."""
 
 from __future__ import annotations
-
-import io as _stdlib_io
 from pathlib import Path
 
 import boto3
@@ -11,8 +9,6 @@ import numpy as np
 import pandas as pd
 import pytest
 import yaml
-from ete3 import Tree
-
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import patristic_distances as lib
 
@@ -23,6 +19,7 @@ MOCK_TREE_PREFIX = "gene_family_trees"
 # ---------------------------------------------------------------------------
 # Unit tests for the small helpers
 # ---------------------------------------------------------------------------
+
 
 def test_patristic_distances_long_format():
     # A tiny 3-leaf tree
@@ -48,6 +45,7 @@ def test_patristic_distances_empty_tree_returns_empty_df():
 # ---------------------------------------------------------------------------
 # S3 tree-listing + per-OG processing via moto
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def cfg_with_mock_trees(moto_endpoint, tmp_path):
@@ -114,6 +112,7 @@ def test_process_orthogroup_writes_both_tree_sets(cfg_with_mock_trees):
 # Cross-tree-set discordance aggregation
 # ---------------------------------------------------------------------------
 
+
 def test_aggregate_discordance_fits_slope_and_writes_summary(cfg_with_mock_trees):
     cfg = cfg_with_mock_trees
     p_orig = f"s3://{MOCK_BUCKET}/{MOCK_TREE_PREFIX}/original/"
@@ -133,11 +132,12 @@ def test_aggregate_discordance_fits_slope_and_writes_summary(cfg_with_mock_trees
     assert result["n_pairs"] >= 1
 
     from aspergillus_bioutility import paths
+
     summary = pd.read_csv(paths.og_discordance_summary_local(cfg=cfg))
     assert len(summary) == 1
     row = summary.iloc[0]
     assert row["orthogroup"] == "OG0000100"
-    assert 0.005 < row["slope"] < 0.015     # original/time ratio is ~0.01 across pairs
+    assert 0.005 < row["slope"] < 0.015  # original/time ratio is ~0.01 across pairs
     assert row["n_pairs"] == 6
     # Perfect proportional relationship → r² near 1
     assert row["r_squared"] > 0.99

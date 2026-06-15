@@ -5,13 +5,12 @@ explicit path to override it.
 """
 
 from __future__ import annotations
-
 import hashlib
 import json
 import re
 import subprocess
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -43,17 +42,21 @@ class Config:
     def fingerprint(self) -> str:
         """Deterministic 12-char hash of the run-affecting fields.
 
-        Excludes `run_id` and `local_*` paths — those are operator-level
-        knobs that shouldn't invalidate cached outputs. Includes every
-        upstream URI + mode, so a config swap that would actually change
-        which bytes get written produces a different fingerprint.
+        Excludes `run_id`, `mode`, and `local_*` paths. `mode` is excluded
+        because the Snakefile can override it at invocation time via
+        `--config mode=...`, which doesn't round-trip into `Config`; including
+        it here would make `pipeline.lock`'s `config_hash` disagree with the
+        `mode` it records. Output paths are also mode-agnostic (see ARCHITECTURE.md).
+
+        Includes every upstream URI + S3 layout, so a config swap that would
+        actually change which bytes get written produces a different fingerprint.
 
         Use to detect "the summary CSVs on disk were produced by a
         different config than the one I just loaded".
         """
         # Convert to dict, drop volatile fields, stringify Paths for stability.
         d = asdict(self)
-        for k in ("run_id", "local_results_dir", "local_cache_dir"):
+        for k in ("run_id", "mode", "local_results_dir", "local_cache_dir"):
             d.pop(k, None)
         for k, v in list(d.items()):
             if isinstance(v, Path):
@@ -64,14 +67,11 @@ class Config:
 
 def _git_short_sha() -> str:
     """Return the 7-char short SHA of HEAD. Raises if git is unavailable."""
-    return (
-        subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True)
-        .strip()
-    )
+    return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
 
 
 def _auto_run_id() -> str:
-    return f"{datetime.now(timezone.utc):%Y_%m}_{_git_short_sha()}"
+    return f"{datetime.now(UTC):%Y_%m}_{_git_short_sha()}"
 
 
 def load_config(path: Path | str | None = None) -> Config:

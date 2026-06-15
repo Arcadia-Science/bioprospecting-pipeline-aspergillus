@@ -2,7 +2,6 @@
 to point at the mock bucket."""
 
 from __future__ import annotations
-
 import logging
 from pathlib import Path
 
@@ -10,7 +9,6 @@ import boto3
 import fsspec
 import pytest
 import yaml
-
 from aspergillus_bioutility import orthogroups
 from aspergillus_bioutility.config import load_config
 
@@ -116,6 +114,7 @@ def test_resolve_missing_file_raises(cfg_with_mock_prefix, tmp_path):
 
 
 # ---------- CLI ----------
+
 
 def test_cli_writes_csv(cfg_with_mock_prefix, tmp_path):
     _seed_msas(["OG0000001", "OG0000002"])

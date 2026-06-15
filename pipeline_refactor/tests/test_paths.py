@@ -6,11 +6,9 @@ falls under `cfg.local_results_dir/summaries/`.
 """
 
 from __future__ import annotations
-
 from pathlib import Path
 
 import pytest
-
 from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import load_config
 
@@ -25,6 +23,7 @@ def _s3_root(cfg) -> str:
 
 
 # ----- domain splitting -----
+
 
 def test_domain_fasta(cfg):
     u = paths.domain_fasta("OG0000001", 2, cfg=cfg)
@@ -52,6 +51,7 @@ def test_domain_index_local(cfg):
 
 
 # ----- domain properties -----
+
 
 def test_domain_property_table(cfg):
     u = paths.domain_property_table("OG0000001", 1, cfg=cfg)
@@ -94,6 +94,7 @@ def test_domain_consensus_outliers_local(cfg):
 
 # ----- domain RF / trees -----
 
+
 def test_domain_alignment(cfg):
     u = paths.domain_alignment("OG0000001", 3, cfg=cfg)
     assert u.endswith("domain_tree_analysis/domain_alignments/OG0000001_domain3.aln")
@@ -127,6 +128,7 @@ def test_domain_rf_combined_local(cfg):
 
 # ----- TM-score -----
 
+
 def test_tm_pairs(cfg):
     u = paths.tm_pairs("OG0007031", cfg=cfg)
     assert u.endswith("tm_scores/results/OG0007031_pairs.csv")
@@ -143,6 +145,7 @@ def test_tm_run_summary_local(cfg):
 
 
 # ----- patristic -----
+
 
 def test_patristic_csv_per_tree_set(cfg):
     u = paths.patristic_csv("OG0000001", "original", cfg=cfg)
@@ -166,6 +169,7 @@ def test_og_discordance_summary_local(cfg):
 
 
 # ----- properties outliers -----
+
 
 def test_properties_outlier_table(cfg):
     u = paths.properties_outlier_table("OG0001778", cfg=cfg)

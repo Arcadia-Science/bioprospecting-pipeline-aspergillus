@@ -13,7 +13,6 @@ with a 24-hour TTL so we don't repeatedly hammer S3.
 """
 
 from __future__ import annotations
-
 import argparse
 import csv
 import json
@@ -22,7 +21,7 @@ import os
 import re
 import sys
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import fsspec
@@ -53,7 +52,7 @@ def _load_cached(cfg: Config, *, ttl: int) -> list[str] | None:
         refreshed_at = datetime.fromisoformat(raw["refreshed_at"])
     except (json.JSONDecodeError, KeyError, ValueError):
         return None
-    age = (datetime.now(timezone.utc) - refreshed_at).total_seconds()
+    age = (datetime.now(UTC) - refreshed_at).total_seconds()
     if age > ttl:
         return None
     return list(raw["ogs"])
@@ -76,7 +75,7 @@ def _write_cache(cfg: Config, ogs: list[str]) -> None:
     tmp.write_text(
         json.dumps(
             {
-                "refreshed_at": datetime.now(timezone.utc).isoformat(),
+                "refreshed_at": datetime.now(UTC).isoformat(),
                 "ttl_seconds": DEFAULT_TTL_SECONDS,
                 "ogs": ogs,
             }
@@ -172,6 +171,7 @@ def resolve_orthogroups(
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
+
 
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
