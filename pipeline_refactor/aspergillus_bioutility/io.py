@@ -8,8 +8,10 @@ into place on successful close.
 
 from __future__ import annotations
 import functools
+import os
 import shutil
 import tempfile
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -18,6 +20,44 @@ from typing import IO
 import fsspec
 
 from aspergillus_bioutility.paths import is_s3
+
+
+def _atomic_partial(path: Path) -> Path:
+    """Return the tmp-file Path that pairs with `path` for atomic writes.
+
+    Includes the writer's PID and a uuid so concurrent rule executions never
+    collide on the same partial file (matches the Snakefile pipeline.lock
+    convention). The caller is expected to `os.replace(tmp, path)` after a
+    successful write.
+    """
+    return path.with_suffix(f"{path.suffix}.{os.getpid()}.{uuid.uuid4().hex[:8]}.partial")
+
+
+def atomic_write_text(path: Path, content: str, *, encoding: str = "utf-8") -> None:
+    """Write `content` to `path` atomically: tmp + os.replace."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = _atomic_partial(path)
+    try:
+        tmp.write_text(content, encoding=encoding)
+        os.replace(tmp, path)
+    except Exception:
+        # If anything fails, leave nothing behind so the next run can retry cleanly.
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def atomic_write_dataframe(df, path: Path, **to_csv_kwargs) -> None:
+    """`df.to_csv(path, **kwargs)` made atomic via tmp + os.replace."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = _atomic_partial(path)
+    try:
+        df.to_csv(tmp, **to_csv_kwargs)
+        os.replace(tmp, path)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def _fs(uri: str | Path):

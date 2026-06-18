@@ -69,6 +69,11 @@ snakemake-clean:
 	# satisfied even with fragments wiped (the "Nothing to be done /
 	# missing provenance" gotcha).
 	rm -f data/summaries/*.csv data/summaries/pipeline.lock
+	# Also clean any leftover atomic-write .partial files (PID + uuid suffixed).
+	# A crash mid-write may leave these orphaned; the next run would skip
+	# rewriting (Snakemake sees the canonical file as up-to-date) without
+	# this glob clearing them out.
+	find data/summaries data/triage data/figures -name '*.partial' -type f -delete 2>/dev/null || true
 
 # Wipe regenerated figures (aggregate + per-OG). Re-run `make figures` to rebuild.
 .PHONY: figures-clean
@@ -112,10 +117,16 @@ figures:
 # S3 artifacts. Writes data/triage/*.csv. Override knobs via env vars:
 #
 #   make triage TOP_N=500
-#   make triage PHYSCHEM_Z=2.5 RF_THRESHOLD=0.6
-#   make triage TRIAGE_FLAGS="--skip-gene-lookup"
+#   make triage PHYSCHEM_Z=3.0 RF_THRESHOLD=0.6
+#   make triage TRIAGE_FLAGS="--skip-uniprot"        # MSA species only, no UniProt fetch
+#   make triage TRIAGE_FLAGS="--skip-gene-lookup"    # neither MSA nor UniProt — pure offline
+#
+# By default, the triage CLI uses the per-modality library defaults
+# (`DEFAULT_{PHYSCHEM,PATRISTIC,STRUCTURAL}_Z_THRESHOLD = 3.5`). The Makefile
+# only overrides when the user sets PHYSCHEM_Z explicitly on the command line —
+# otherwise all three modalities track the lib default in lock-step.
 TOP_N ?= 200
-PHYSCHEM_Z ?= 2.0
+PHYSCHEM_Z ?=
 RF_THRESHOLD ?= 0.5
 TRIAGE_FLAGS ?=
 
@@ -123,7 +134,7 @@ TRIAGE_FLAGS ?=
 triage:
 	conda run -n $(CONDA_ENV) python -m aspergillus_bioutility.steps.triage_outliers \
 		--top-n $(TOP_N) \
-		--physchem-z-threshold $(PHYSCHEM_Z) \
+		$(if $(PHYSCHEM_Z),--physchem-z-threshold $(PHYSCHEM_Z),) \
 		--rf-threshold $(RF_THRESHOLD) \
 		$(TRIAGE_FLAGS)
 

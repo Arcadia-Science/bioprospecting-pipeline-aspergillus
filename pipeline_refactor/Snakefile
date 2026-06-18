@@ -38,7 +38,7 @@ Design choices
 from pathlib import Path
 import pandas as pd
 
-from aspergillus_bioutility import orthogroups as og_lib, paths
+from aspergillus_bioutility import io as bio_io, orthogroups as og_lib, paths
 from aspergillus_bioutility.config import load_config
 
 # ---------------------------------------------------------------------------
@@ -139,8 +139,7 @@ def _concatenate_fragments(step: str, target_path: Path) -> None:
                 "Re-run Snakemake to populate the per-OG sentinels first."
             )
         # No OGs requested — fine to emit an empty (headerless) sentinel.
-        target_path.parent.mkdir(parents=True, exist_ok=True)
-        target_path.write_text("")
+        bio_io.atomic_write_text(target_path, "")
         return
     if len(fragments) < len(OGS):
         print(
@@ -150,8 +149,10 @@ def _concatenate_fragments(step: str, target_path: Path) -> None:
             "to fill the gaps."
         )
     df = pd.concat([pd.read_csv(f) for f in fragments], ignore_index=True)
-    target_path.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(target_path, index=False)
+    # Atomic write: a SIGKILL between concat and write must not leave a
+    # half-written canonical summary that the next Snakemake run treats
+    # as the `rule all` target.
+    bio_io.atomic_write_dataframe(df, target_path, index=False)
 
 
 # ---------------------------------------------------------------------------
@@ -190,33 +191,86 @@ rule domain_rf:
         _write_fragment(output[0], result)
 
 
-rule tm_scores:
-    """Whole-protein TM-align all-vs-all + sequence-similarity regression."""
-    output: _fragment("tm_scores", "{og}")
+# Whole-protein steps — only defined when `mode == "full"`. In domain_only
+# mode these rules don't exist at all, so manual `snakemake tm_scores` or
+# similar fails immediately with "no rule" instead of silently firing the
+# whole-protein O(N²) compute. Matches the `MODES = {"full"}` declarations
+# in each step's CLI driver.
+if MODE == "full":
+
+    rule tm_scores:
+        """Whole-protein TM-align all-vs-all + sequence-similarity regression.
+
+        Depends on domain_splitting because `tm_scores.process_orthogroup` reads
+        `complete_members` + the OG MSA written by domain_splitting. Without this
+        explicit dep, tm_scores could race ahead of domain_splitting on a partial
+        fragment listing (same race that bit OG0000220 between structural ↔ rf).
+        """
+        input: _fragment("domain_splitting", "{og}")
+        output: _fragment("tm_scores", "{og}")
+        threads: 4
+        run:
+            from aspergillus_bioutility.lib import tm_scores as tm
+            result = tm.process_orthogroup(wildcards.og, cfg=CFG, threads=threads)
+            _write_fragment(output[0], result)
+
+
+    rule patristic_distances_per_og:
+        """Per-OG patristic distances for both NovelTree tree sets."""
+        output: _fragment("patristic_distances", "{og}")
+        threads: 1
+        run:
+            from aspergillus_bioutility.lib import patristic_distances as pd_lib
+            result = pd_lib.process_orthogroup(wildcards.og, cfg=CFG)
+            _write_fragment(output[0], result)
+
+
+    rule properties_outliers:
+        """Whole-protein PCA + IsolationForest outlier detection.
+
+        Depends on domain_splitting because `properties_outliers.process_orthogroup`
+        reads `complete_members` produced by domain_splitting. Without the explicit
+        dep, properties_outliers could race ahead of splitting.
+        """
+        input: _fragment("domain_splitting", "{og}")
+        output: _fragment("properties_outliers", "{og}")
+        threads: 1
+        run:
+            from aspergillus_bioutility.lib import properties_outliers as po
+            result = po.process_orthogroup(wildcards.og, cfg=CFG)
+            _write_fragment(output[0], result)
+
+
+rule patristic_peripherality:
+    """Per-(OG, domain, leaf) patristic peripherality (MAD-z of mean tree
+    distance). Needs domain_rf to have written the patristic matrices."""
+    input: _fragment("domain_rf", "{og}")
+    output: _fragment("patristic_peripherality", "{og}")
+    threads: 1
+    run:
+        from aspergillus_bioutility.lib import patristic_peripherality as pp
+        result = pp.process_orthogroup(wildcards.og, cfg=CFG)
+        _write_fragment(output[0], result)
+
+
+rule structural_peripherality:
+    """Per-(OG, domain, member) structural peripherality (full all-vs-all
+    TM-align, parallelized inside the rule via joblib). Needs:
+      * domain_splitting — sliced PDBs (the structural input)
+      * domain_rf        — MAFFT alignment per domain (read to compute the
+                           sequence-identity columns of the pair CSV)
+    Without the explicit domain_rf dependency the two rules race; if structural
+    fires first, the pair CSV gets NaN for column_identity/shorter_identity
+    and the resulting TM-vs-seq plot is empty for that OG (see CHANGELOG
+    2026-06-17 for the OG0000220 incident)."""
+    input:
+        _fragment("domain_splitting", "{og}"),
+        _fragment("domain_rf", "{og}"),
+    output: _fragment("structural_peripherality", "{og}")
     threads: 4
     run:
-        from aspergillus_bioutility.lib import tm_scores as tm
-        result = tm.process_orthogroup(wildcards.og, cfg=CFG, threads=threads)
-        _write_fragment(output[0], result)
-
-
-rule patristic_distances_per_og:
-    """Per-OG patristic distances for both NovelTree tree sets."""
-    output: _fragment("patristic_distances", "{og}")
-    threads: 1
-    run:
-        from aspergillus_bioutility.lib import patristic_distances as pd_lib
-        result = pd_lib.process_orthogroup(wildcards.og, cfg=CFG)
-        _write_fragment(output[0], result)
-
-
-rule properties_outliers:
-    """Whole-protein PCA + IsolationForest outlier detection."""
-    output: _fragment("properties_outliers", "{og}")
-    threads: 1
-    run:
-        from aspergillus_bioutility.lib import properties_outliers as po
-        result = po.process_orthogroup(wildcards.og, cfg=CFG)
+        from aspergillus_bioutility.lib import structural_peripherality as sp
+        result = sp.process_orthogroup(wildcards.og, cfg=CFG, threads=threads)
         _write_fragment(output[0], result)
 
 
@@ -245,28 +299,54 @@ rule aggregate_domain_rf:
         _concatenate_fragments("domain_rf", Path(output[0]))
 
 
-rule aggregate_tm_scores:
-    input: expand(_fragment("tm_scores", "{og}"), og=OGS)
-    output: str(paths.tm_run_summary_local(cfg=CFG))
+# Whole-protein aggregators — only defined when `mode == "full"`. Matches
+# the per-OG full-only rule gating above so manual invocation fails fast in
+# domain_only mode.
+if MODE == "full":
+
+    rule aggregate_tm_scores:
+        input: expand(_fragment("tm_scores", "{og}"), og=OGS)
+        output: str(paths.tm_run_summary_local(cfg=CFG))
+        run:
+            _concatenate_fragments("tm_scores", Path(output[0]))
+
+
+    rule aggregate_properties_outliers:
+        input: expand(_fragment("properties_outliers", "{og}"), og=OGS)
+        output: str(paths.properties_outlier_index_local(cfg=CFG))
+        run:
+            _concatenate_fragments("properties_outliers", Path(output[0]))
+
+
+    rule aggregate_patristic_discordance:
+        """Cross-tree-set discordance: depends on every per-OG patristic fragment.
+
+        `aggregate_discordance` writes TWO files — the local per-OG summary CSV
+        AND a per-pair CSV on S3. Both must be declared as outputs so Snakemake
+        re-runs the rule if either is deleted; previously only the local summary
+        was tracked.
+        """
+        input: expand(_fragment("patristic_distances", "{og}"), og=OGS)
+        output:
+            local_summary = str(paths.og_discordance_summary_local(cfg=CFG)),
+            pair_discordance = str(paths.pair_discordance(cfg=CFG)),
+        run:
+            from aspergillus_bioutility.lib import patristic_distances as pd_lib
+            pd_lib.aggregate_discordance(OGS, cfg=CFG)
+
+
+rule aggregate_patristic_peripherality:
+    input: expand(_fragment("patristic_peripherality", "{og}"), og=OGS)
+    output: str(paths.patristic_peripherality_index_local(cfg=CFG))
     run:
-        _concatenate_fragments("tm_scores", Path(output[0]))
+        _concatenate_fragments("patristic_peripherality", Path(output[0]))
 
 
-rule aggregate_properties_outliers:
-    input: expand(_fragment("properties_outliers", "{og}"), og=OGS)
-    output: str(paths.properties_outlier_index_local(cfg=CFG))
+rule aggregate_structural_peripherality:
+    input: expand(_fragment("structural_peripherality", "{og}"), og=OGS)
+    output: str(paths.structural_peripherality_index_local(cfg=CFG))
     run:
-        _concatenate_fragments("properties_outliers", Path(output[0]))
-
-
-rule aggregate_patristic_discordance:
-    """Cross-tree-set discordance: depends on every per-OG patristic fragment."""
-    input: expand(_fragment("patristic_distances", "{og}"), og=OGS)
-    output:
-        local_summary = str(paths.og_discordance_summary_local(cfg=CFG)),
-    run:
-        from aspergillus_bioutility.lib import patristic_distances as pd_lib
-        pd_lib.aggregate_discordance(OGS, cfg=CFG)
+        _concatenate_fragments("structural_peripherality", Path(output[0]))
 
 
 # ---------------------------------------------------------------------------
@@ -278,6 +358,10 @@ TARGETS = [
     str(paths.domain_index_local(cfg=CFG)),
     str(paths.domain_consensus_outliers_local(cfg=CFG)),
     str(paths.domain_rf_combined_local(cfg=CFG)),
+    # Per-(OG, domain, member) peripherality modalities — both run in every
+    # mode (their inputs come from domain_rf and domain_splitting).
+    str(paths.patristic_peripherality_index_local(cfg=CFG)),
+    str(paths.structural_peripherality_index_local(cfg=CFG)),
 ]
 
 # Whole-protein chain runs in `full` mode only
