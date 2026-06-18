@@ -19,9 +19,12 @@ pipeline_refactor/
 │   ├── io.py                       # fsspec + atomic-write helpers + listdir_cached
 │   ├── config.py                   # pipeline.yaml loader + fingerprint
 │   ├── lib/                        # importable processing functions
+│   │   ├── peripherality_common.py # shared MAD-z helper + 3.5 threshold constant
 │   │   ├── domain_splitting.py     # per-OG, in DAG
-│   │   ├── domain_properties.py    # per-OG, in DAG
+│   │   ├── domain_properties.py    # per-OG, in DAG  (physchem peripherality)
 │   │   ├── domain_rf.py            # per-OG, in DAG
+│   │   ├── patristic_peripherality.py  # per-OG, in DAG  (tree peripherality)
+│   │   ├── structural_peripherality.py # per-OG, in DAG  (TM-align peripherality)
 │   │   ├── tm_scores.py            # per-OG, in DAG (full mode only)
 │   │   ├── patristic_distances.py  # per-OG, in DAG (full mode only)
 │   │   ├── properties_outliers.py  # per-OG, in DAG (full mode only)
@@ -31,13 +34,15 @@ pipeline_refactor/
 │       ├── domain_splitting.py
 │       ├── domain_properties.py
 │       ├── domain_rf.py
+│       ├── patristic_peripherality.py
+│       ├── structural_peripherality.py
 │       ├── tm_scores.py
 │       ├── patristic_distances.py
 │       ├── properties_outliers.py
 │       └── triage_outliers.py      # `make triage`
 ├── notebooks/
 │   └── make_figures.ipynb          # `make figures` runs this in-place
-└── tests/                          # 174 offline tests (lib + steps + integration)
+└── tests/                          # ~190 offline unit tests + 2 integration tests
 ```
 
 The split between `lib/` and `steps/` is deliberate: `lib/*.py` is pure-Python and importable from notebooks, scripts, or tests; `steps/*.py` is the thin argparse driver that the Snakefile (or a human) invokes. The two post-pipeline modules (`lib/figures.py`, `lib/triage.py`) follow the same pattern — the notebook / `triage_outliers` CLI is the thin caller; the heavy lifting lives in `lib/`.

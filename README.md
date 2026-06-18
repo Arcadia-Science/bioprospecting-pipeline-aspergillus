@@ -29,7 +29,7 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 │   ├── pipeline.yaml               # Canonical run config (run_id, mode, S3 paths, …)
 │   ├── pyproject.toml              # `pip install -e pipeline_refactor/` to install
 │   ├── Snakefile                   # Orchestrator — fans every per-OG step out
-│   └── tests/                      # 174 offline + 2 slow integration tests
+│   └── tests/                      # ~190 offline + 2 slow integration tests
 │
 ├── notebooks/                      # Legacy single-OG notebooks (debug + reference)
 │   ├── prep/                       # afdb_download, recover_msa_and_pdbs
@@ -65,14 +65,16 @@ Per orthogroup, the pipeline runs **six** steps (which fall naturally into two g
 | 1 | `domain_splitting` | Annotates each member protein with domain boundaries (TED → KDE clustering → Pfam fallback → HMM projection → TM-align fold-redundancy → canonical `domainN[_copyM]` labels). Emits per-OG domain FASTAs, sliced PDBs, and a manifest. |
 | 2 | `domain_properties` | Per-domain physicochemical analysis. Computes 12 BioPython properties per length-filtered sequence (all persisted in the per-domain property TSV for future analyses) and runs PCA + IsolationForest + Mahalanobis outlier detection on a curated 9-feature subset (excludes `molecular_weight`, `helix_fraction`, `sheet_fraction` — see `OUTLIER_FEATURE_EXCLUDE`). Rolls per-domain iForest scores up to a per-protein "physchem peripherality" z-score. |
 | 3 | `domain_rf` | For each (OG, domain): align with MAFFT → build tree with IQ-TREE → compute pairwise patristic distances → compute Robinson-Foulds distance vs the parent OG's full-protein tree. Surfaces domains whose phylogeny disagrees with the protein's. |
+| 4 | `patristic_peripherality` | Per-(OG, domain, leaf) MAD-z of mean patristic distance over the domain tree from step 3. High `|z|` = leaf sits on a long, lonely branch. Outlier flag at `|z| > 3.5` (`DEFAULT_PATRISTIC_Z_THRESHOLD`). |
+| 5 | `structural_peripherality` | Full all-vs-all TM-align over the sliced domain PDBs. Per-`(OG, domain, accession)` MAD-z of mean TM-score against the rest of the domain family. Also writes a per-pair CSV (`<OG>_domain<N>_pairs.csv`) with TM + MSA-derived sequence identity + length-outlier flags — the same data the legacy notebook's `plot_domain` figure used. Outlier flag at `|z| > 3.5` (`DEFAULT_STRUCTURAL_Z_THRESHOLD`). |
 
 ### Whole-protein steps — only in `--mode full`
 
 | # | Step | What it does |
 |---|---|---|
-| 4 | `tm_scores` | All-vs-all TM-align of every member's AlphaFold structure, joined with three sequence-similarity metrics (column identity, shorter-sequence identity, BLOSUM62-normalised) read from the MSA columns. |
-| 5 | `patristic_distances` | Per-OG pairwise patristic distances against two NovelTree tree sets (`original` sequence-divergence, `time_calibrated` reconciled) plus per-OG regression forced through the origin → per-pair residual z-scores flag rate departures. |
-| 6 | `properties_outliers` | Whole-protein PCA + IsolationForest + Mahalanobis on NovelTree's pre-computed per-OG physicochemical property tables. |
+| 6 | `tm_scores` | All-vs-all TM-align of every member's AlphaFold structure, joined with three sequence-similarity metrics (column identity, shorter-sequence identity, BLOSUM62-normalised) read from the MSA columns. |
+| 7 | `patristic_distances` | Per-OG pairwise patristic distances against two NovelTree tree sets (`original` sequence-divergence, `time_calibrated` reconciled) plus per-OG regression forced through the origin → per-pair residual z-scores flag rate departures. |
+| 8 | `properties_outliers` | Whole-protein PCA + IsolationForest + Mahalanobis on NovelTree's pre-computed per-OG physicochemical property tables. |
 
 ### Post-pipeline analysis — run after the DAG finishes
 
@@ -80,8 +82,8 @@ These two steps aren't part of the Snakemake DAG; they read the pipeline's outpu
 
 | Step | What it does |
 |---|---|
-| `make figures` | Re-executes `pipeline_refactor/notebooks/make_figures.ipynb`. Renders 6 aggregate plots + per-OG plots (domain architecture, RF-per-domain, outlier PCA, domain trees) for every OG. Default destination is S3 (`s3://.../figures/`); a local HTML gallery at `data/figures/index.html` embeds 7-day presigned URLs so you can browse every figure in a browser without downloading anything. `FIGURES_DEST=local` reverts to on-disk only. |
-| `make triage` | Aggregates per-modality outlier scores into a ranked candidate list. Joins `physchem_top.csv` (per-protein peripherality z) and `rf_top.csv` (per-(OG, domain) tree discordance) into `cross_modality.csv` — proteins flagged by ≥2 modalities sort to the top. UniProt gene names + species are pulled from `rest.uniprot.org` (cached locally so re-runs are free) so the shortlist isn't just opaque accessions. |
+| `make figures` | Re-executes `pipeline_refactor/notebooks/make_figures.ipynb`. Renders 6 aggregate plots + per-OG plots (domain architecture, RF-per-domain, outlier PCA, multi-modality domain trees with 3 dots per tip, TM-vs-sequence-divergence per `(OG, domain)`) for every OG. Default destination is S3 (`s3://.../figures/`); a local HTML gallery at `data/figures/index.html` embeds 7-day presigned URLs so you can browse every figure in a browser without downloading anything. `FIGURES_DEST=local` reverts to on-disk only. |
+| `make triage` | Aggregates per-modality outlier scores into a ranked candidate list. Joins `physchem_top.csv` · `patristic_top.csv` · `structural_top.csv` (all per-`(OG, domain, accession)` at `|z| ≥ 3.5`) into `cross_modality.csv` — proteins flagged by ≥2 modalities sort to the top, three-of-three sit at the very top. `rf_top.csv` (per-`(OG, domain)` tree discordance) is kept as a side table for drill-down. UniProt gene names + species are pulled from `rest.uniprot.org` (cached locally so re-runs are free) so the shortlist isn't just opaque accessions. |
 
 ---
 
@@ -121,7 +123,7 @@ pip install -e 'pipeline_refactor/[dev]'
 # 5. Verify
 which mafft iqtree hmmscan
 python -c "import aspergillus_bioutility; print(aspergillus_bioutility.__version__)"
-pytest pipeline_refactor/tests/ -m "not s3 and not slow and not legacy_data"     # 174 tests
+pytest pipeline_refactor/tests/ -m "not s3 and not slow and not legacy_data"     # ~190 tests
 ```
 
 ---
@@ -260,10 +262,21 @@ Same Snakefile, same outputs already in place are reused. Only the three additio
 
 ### Pinning the `run_id`
 
-By default the config auto-generates `run_id = ${YYYY_MM}_${git_short_sha}`. That's fine for a single working session — but if your git HEAD changes mid-pipeline, the resolved `run_id` changes too. To pin it, edit `pipeline_refactor/pipeline.yaml`:
+`run_id: auto` resolves to `${YYYY_MM}_${git_short_sha}` on the **first** invocation, then becomes **sticky** — subsequent invocations reuse the value recorded in `data/summaries/pipeline.lock` so a multi-commit analysis doesn't scatter outputs across multiple S3 prefixes. To explicitly start fresh, `make snakemake-clean` (which removes `pipeline.lock`).
+
+To pin to a deliberate label instead, edit `pipeline_refactor/pipeline.yaml`:
 
 ```yaml
-run_id: 2026_06_my_run     # any string matching ^[0-9]{4}_[0-9]{2}_[0-9a-f]{7,40}$
+run_id: 2026_06_my_run     # any string matching ^[0-9]{4}_[0-9]{2}_[A-Za-z0-9_\-]+$
+```
+
+If you ever end up with outputs scattered across multiple run-id prefixes (e.g. you ran the pipeline before sticky-`auto` was added), use the consolidation script to copy everything into one canonical prefix server-side:
+
+```bash
+python scripts/consolidate_run_ids.py \
+    --target 2026_06_consolidated \
+    --source 2026_06_old_id_1 2026_06_old_id_2 \
+    --dry-run        # remove --dry-run to actually copy
 ```
 
 ---
@@ -352,15 +365,17 @@ Run `make triage` after `make figures` to turn the per-modality outlier scores i
 
 ```
 data/triage/
-  physchem_top.csv          # per-protein, ranked by physchem-peripherality |z|
-  rf_top.csv                # per (OG, domain), ranked by norm_rf (tree discordance)
-  cross_modality.csv        # ⬅ proteins flagged by ≥2 modalities — the shortlist
+  physchem_top.csv          # per-(OG, domain, accession), |z| >= 3.5 on physchem
+  patristic_top.csv         # per-(OG, domain, accession), |z| >= 3.5 on patristic
+  structural_top.csv        # per-(OG, domain, accession), |z| >= 3.5 on structural
+  rf_top.csv                # per-(OG, domain), ranked by norm_rf (side table)
+  cross_modality.csv        # ⬅ outer-joined; n_modalities_flagging ∈ {0,1,2,3}
   summary.txt               # counts + thresholds used
 ```
 
-Gene names + species are joined in from UniProt's REST API in a single batched call. Results are cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json` so re-running the triage step is free. Override knobs via `make triage TOP_N=500 PHYSCHEM_Z=2.5` or pass extra flags via `TRIAGE_FLAGS="--skip-gene-lookup"` for offline runs.
+Gene names + species are joined in from UniProt's REST API in a single batched call. Results are cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json` so re-running the triage step is free. Override knobs via `make triage TOP_N=500 PHYSCHEM_Z=3.0` or pass extra flags via `TRIAGE_FLAGS="--skip-gene-lookup"` for offline runs.
 
-The `cross_modality.csv` columns are: `orthogroup, parent_protein, gene_primary, protein_name, organism, physchem_z, n_domains_scored, is_domain_poor, is_physchem_outlier, max_rf_norm, is_rf_outlier, n_modalities_flagging` — sorted so the strongest candidates (both signals firing) sit at the top.
+`cross_modality.csv` is per-`(orthogroup, domain, accession)` with `physchem_z`, `patristic_z`, `structural_z` and the corresponding `is_*_outlier` flags, plus `n_modalities_flagging` (0–3) and the joined UniProt annotations. Rows with `n_modalities_flagging == 3` are the strongest candidates — flagged independently by sequence properties, tree position, and 3D structure.
 
 ---
 
