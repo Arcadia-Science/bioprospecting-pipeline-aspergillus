@@ -133,21 +133,28 @@ def test_generate_gallery_produces_well_formed_html(tmp_path, cfg_with_bucket):
     )
     assert out.exists()
     html = out.read_text()
-    # Title + meta line
+    # Title + run metadata
     assert "Aspergillus bio-utility" in html
-    assert "effective_mode=domain_only" in html
+    assert "mode=domain_only" in html
     assert "figures_dest=s3" in html
-    # Aggregate figure rendered with a presigned URL (signature query param)
+    # Aggregate figure rendered server-side with a presigned URL
     assert "01_pipeline_status.png" in html
-    assert "Signature=" in html  # SigV2 ("Signature=") or SigV4 ("X-Amz-Signature=")
-    # Per-OG anchor index across the top
-    assert 'href="#og-OG0000001"' in html
-    assert 'href="#og-OG0000002"' in html
-    # Each OG gets its own <details> block
-    assert html.count("<details") == 2
-    # 3 per-OG + 1 aggregate = 4 figures total
-    assert html.count("<figure") == 4
-    # Browser-side lazy loading so a 2000-img gallery doesn't melt the browser
+    assert "Signature=" in html  # SigV2 / SigV4
+    # JS dependencies + JSON data block embedded
+    assert 'id="gallery-data"' in html
+    assert "datatables.net" in html.lower()
+    # Per-OG figures rendered client-side via JS — assert they're in the JSON
+    # blob the JS will read on page load.
+    import re, json
+    m = re.search(r'<script id="gallery-data" type="application/json">(.*?)</script>',
+                  html, re.DOTALL)
+    assert m, "embedded JSON data block missing"
+    data = json.loads(m.group(1).replace("<\\/", "</"))
+    assert set(data["per_og_figures"]) == {"OG0000001", "OG0000002"}
+    assert len(data["per_og_figures"]["OG0000001"]) == 2
+    assert len(data["aggregate_figures"]) == 1
+    # Browser-side lazy loading still on (aggregate <figure> elements +
+    # the JS template for per-OG thumbnails)
     assert 'loading="lazy"' in html
 
 
@@ -169,8 +176,15 @@ def test_generate_gallery_with_local_uris_uses_relative_paths(tmp_path, cfg_with
         extra_metadata={"figures_dest": "local"},
     )
     html = (fig_dir / "index.html").read_text()
+    # Aggregate <figure> rendered server-side with a relative path.
     assert 'src="01.png"' in html
-    assert 'src="per_og/OG0000001/OG0000001_pca.png' in html
+    # Per-OG figures live inside the embedded JSON data block (JS-rendered).
+    import re, json
+    m = re.search(r'<script id="gallery-data" type="application/json">(.*?)</script>',
+                  html, re.DOTALL)
+    data = json.loads(m.group(1).replace("<\\/", "</"))
+    per_og_url = data["per_og_figures"]["OG0000001"][0]["url"]
+    assert "per_og/OG0000001/OG0000001_pca.png" in per_og_url
     # The "presigned for 7 days" note doesn't appear in pure-local mode.
     assert "presigned for 7 days" not in html
 
@@ -185,5 +199,13 @@ def test_generate_gallery_handles_no_figures(tmp_path, cfg_with_bucket):
         output_path=out,
     )
     html = out.read_text()
-    assert "no summary plots present yet" in html
+    # No aggregate figures + no per-OG figures still produces a valid page
+    # with the empty JSON blob. The triage section is removed by JS at runtime
+    # if the triage table is empty.
     assert "Per-OG figures (0 orthogroup" in html
+    import re, json
+    m = re.search(r'<script id="gallery-data" type="application/json">(.*?)</script>',
+                  html, re.DOTALL)
+    data = json.loads(m.group(1).replace("<\\/", "</"))
+    assert data["aggregate_figures"] == []
+    assert data["per_og_figures"] == {}
