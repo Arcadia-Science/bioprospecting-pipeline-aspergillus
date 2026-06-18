@@ -62,6 +62,31 @@ def test_parse_uniprot_tsv_empty_input_returns_empty():
     assert lib._parse_uniprot_tsv("Entry\tGene Names (primary)\n") == {}
 
 
+def test_parse_uniprot_tsv_short_rows_dont_indexerror():
+    """UniProt sometimes returns rows shorter than the header (trailing empty
+    fields dropped) — e.g. an entry with no gene_primary/gene_names/protein_name
+    comes back as just `accession<TAB>organism`. The parser must pad short rows
+    rather than raise IndexError, which would otherwise abort the whole batch."""
+    body = (
+        "Entry\tGene Names (primary)\tGene Names\tProtein names\tOrganism\n"
+        # A normal row.
+        "A0A1L9R541\tgcvT\tgcvT yvbG\tFoo protein\tAspergillus niger\n"
+        # Trailing empties dropped — only 2 fields instead of 5.
+        "C8VKK0\tAspergillus nidulans\n"
+        # Mid-row empties present but final ones dropped — 3 fields instead of 5.
+        "Q4WBK0\t\tANIA_01899\n"
+    )
+    out = lib._parse_uniprot_tsv(body)
+    assert set(out.keys()) == {"A0A1L9R541", "C8VKK0", "Q4WBK0"}
+    # Short-row entries get empty strings for the missing columns.
+    assert out["C8VKK0"]["protein_name"] == ""
+    assert out["C8VKK0"]["organism"] == ""
+    assert out["Q4WBK0"]["protein_name"] == ""
+    assert out["Q4WBK0"]["organism"] == ""
+    # Normal row unaffected.
+    assert out["A0A1L9R541"]["gene_primary"] == "gcvT"
+
+
 # ---------------------------------------------------------------------------
 # Gene-name fetch + cache
 # ---------------------------------------------------------------------------
@@ -159,6 +184,8 @@ def _write_rf(cfg, rows):
 
 
 def test_physchem_top_aggregates_per_og(local_cfg, monkeypatch):
+    """physchem_top now uses the `by_domain` peripherality and normalizes
+    columns to `orthogroup, domain, accession, physchem_z, is_physchem_outlier`."""
     _write_consensus(
         local_cfg,
         [
@@ -168,24 +195,21 @@ def test_physchem_top_aggregates_per_og(local_cfg, monkeypatch):
         ],
     )
 
-    # Mock per-OG peripherality CSV reads
     fake_peripherality = {
         "OG0000001": pd.DataFrame(
             {
                 "orthogroup": ["OG0000001"] * 3,
+                "domain": ["domain1"] * 3,
                 "parent_protein": ["A1", "A2", "A3"],
                 "physchem_peripherality_z": [3.5, -2.8, 0.5],
-                "n_domains_scored": [2, 2, 2],
-                "is_domain_poor": [False, False, False],
             }
         ),
         "OG0000003": pd.DataFrame(
             {
                 "orthogroup": ["OG0000003"] * 2,
+                "domain": ["domain1"] * 2,
                 "parent_protein": ["B1", "B2"],
                 "physchem_peripherality_z": [4.1, 1.0],
-                "n_domains_scored": [1, 1],
-                "is_domain_poor": [True, False],
             }
         ),
     }
@@ -193,11 +217,10 @@ def test_physchem_top_aggregates_per_og(local_cfg, monkeypatch):
     real_read = lib._read_csv_uri
 
     def fake_read(uri, **kwargs):
-        # Per-OG peripherality fetches go to S3 (mocked); other reads (the
-        # local consensus CSV) fall through to the real reader.
-        if "peripherality" in str(uri):
+        s = str(uri)
+        if "physchem_peripherality" in s and "by_domain" in s:
             for og, df in fake_peripherality.items():
-                if og in str(uri):
+                if og in s:
                     return df
             return pd.DataFrame()
         return real_read(uri, **kwargs)
@@ -205,13 +228,84 @@ def test_physchem_top_aggregates_per_og(local_cfg, monkeypatch):
     monkeypatch.setattr(lib, "_read_csv_uri", fake_read)
 
     result = lib.physchem_top(local_cfg, n_top=10, z_threshold=2.0)
-    # 3+2 = 5 rows total
     assert len(result) == 5
-    # Top should be B1 (4.1), then A1 (3.5)
-    assert result.iloc[0]["parent_protein"] == "B1"
-    assert result.iloc[1]["parent_protein"] == "A1"
-    # Outlier flag at |z| >= 2.0 → A1, A2, B1; not A3 or B2
-    assert int(result["is_physchem_outlier"].sum()) == 3
+    # Top by z desc: B1 (4.1), then A1 (3.5)
+    assert result.iloc[0]["accession"] == "B1"
+    assert result.iloc[1]["accession"] == "A1"
+    # One-sided z >= 2.0 → A1 (3.5), B1 (4.1) only.
+    # A2 has z=-2.8 (negative = "central", not peripheral) → not flagged.
+    assert int(result["is_physchem_outlier"].sum()) == 2
+    # Standardized column name
+    assert "physchem_z" in result.columns
+    assert "domain" in result.columns
+
+
+def test_patristic_top_filters_and_normalizes(local_cfg, monkeypatch):
+    """patristic_top reads `paths.patristic_peripherality(og)` per OG and emits
+    `(orthogroup, domain, accession, patristic_z, is_patristic_outlier)`."""
+    pd.DataFrame(
+        [{"orthogroup": "OG1", "n_domains": 1}, {"orthogroup": "OG2", "n_domains": 2}]
+    ).to_csv(local_cfg.local_results_dir / "summaries" / "domain_index.csv", index=False)
+
+    real_read = lib._read_csv_uri
+
+    def fake_read(uri, **k):
+        s = str(uri)
+        if "patristic_peripherality" in s and "OG1" in s:
+            return pd.DataFrame(
+                [
+                    {"orthogroup": "OG1", "domain": "domain1", "leaf": "X1",
+                     "patristic_peripherality_z": 3.2, "is_patristic_outlier": True},
+                    {"orthogroup": "OG1", "domain": "domain1", "leaf": "X2",
+                     "patristic_peripherality_z": -0.4, "is_patristic_outlier": False},
+                ]
+            )
+        if "patristic_peripherality" in s and "OG2" in s:
+            return pd.DataFrame(
+                [
+                    {"orthogroup": "OG2", "domain": "domain1", "leaf": "Y1",
+                     "patristic_peripherality_z": 4.5, "is_patristic_outlier": True},
+                ]
+            )
+        return real_read(uri, **k)
+
+    monkeypatch.setattr(lib, "_read_csv_uri", fake_read)
+
+    # Track the live library default rather than hard-coding 2.0 so a
+    # future threshold change automatically updates the test expectation.
+    result = lib.patristic_top(local_cfg, n_top=10, z_threshold=lib.DEFAULT_PATRISTIC_Z_THRESHOLD)
+    assert len(result) == 3
+    assert {"orthogroup", "domain", "accession", "patristic_z", "is_patristic_outlier"} \
+        <= set(result.columns)
+    assert result.iloc[0]["accession"] == "Y1"
+    # At the default 3.5 threshold: z=4.5 (flagged), z=3.2 + z=-0.4 (not flagged)
+    expected_flagged = int((result["patristic_z"] >= lib.DEFAULT_PATRISTIC_Z_THRESHOLD).sum())
+    assert int(result["is_patristic_outlier"].sum()) == expected_flagged
+    assert expected_flagged >= 1  # mock data is engineered so at least Y1 (z=4.5) clears 3.5
+
+
+def test_structural_top_normalizes_columns(local_cfg, monkeypatch):
+    pd.DataFrame([{"orthogroup": "OG1", "n_domains": 1}]).to_csv(
+        local_cfg.local_results_dir / "summaries" / "domain_index.csv", index=False
+    )
+    real_read = lib._read_csv_uri
+
+    def fake_read(uri, **k):
+        s = str(uri)
+        if "structural_peripherality" in s:
+            return pd.DataFrame(
+                [
+                    {"orthogroup": "OG1", "domain": "domain1", "accession": "A1",
+                     "structural_peripherality_z": 3.5, "is_structural_outlier": True},
+                ]
+            )
+        return real_read(uri, **k)
+
+    monkeypatch.setattr(lib, "_read_csv_uri", fake_read)
+    result = lib.structural_top(local_cfg, n_top=10, z_threshold=lib.DEFAULT_STRUCTURAL_Z_THRESHOLD)
+    assert len(result) == 1
+    assert {"orthogroup", "domain", "accession", "structural_z",
+            "is_structural_outlier"} <= set(result.columns)
 
 
 def test_physchem_top_warns_when_no_summary(local_cfg, caplog):
@@ -224,50 +318,55 @@ def test_physchem_top_warns_when_no_summary(local_cfg, caplog):
     assert any("domain_consensus_outliers.csv" in r.message for r in caplog.records)
 
 
-def test_rf_top_filters_short_trees_and_bad_status(local_cfg):
-    _write_rf(
-        local_cfg,
+def test_rf_top_filters_short_trees_and_bad_status(local_cfg, monkeypatch):
+    """Per-(OG, domain) RF detail lives on S3 (one CSV per OG), not in the
+    local one-row-per-OG aggregate. `rf_top` should fetch from S3 via the
+    domain_index list of OGs, then apply status + min-shared filters."""
+    # The local domain_index just lists the OGs that were processed.
+    # Write it so `_load_rf_per_domain` can read the OG names.
+    pd.DataFrame(
         [
-            {
-                "orthogroup": "OG1",
-                "domain": "domain1",
-                "n_shared": 20,
-                "rf": 6,
-                "max_rf": 10,
-                "norm_rf": 0.6,
-                "status": "ok",
-            },
-            # Filtered out: too few shared leaves
-            {
-                "orthogroup": "OG2",
-                "domain": "domain1",
-                "n_shared": 3,
-                "rf": 2,
-                "max_rf": 4,
-                "norm_rf": 0.5,
-                "status": "ok",
-            },
-            # Filtered out: non-ok status
-            {
-                "orthogroup": "OG3",
-                "domain": "domain1",
-                "n_shared": 20,
-                "rf": 8,
-                "max_rf": 10,
-                "norm_rf": 0.8,
-                "status": "error:TimeoutExpired",
-            },
-            {
-                "orthogroup": "OG4",
-                "domain": "domain2",
-                "n_shared": 50,
-                "rf": 4,
-                "max_rf": 10,
-                "norm_rf": 0.4,
-                "status": "ok",
-            },
-        ],
-    )
+            {"orthogroup": "OG1", "n_domains": 1},
+            {"orthogroup": "OG2", "n_domains": 1},
+            {"orthogroup": "OG3", "n_domains": 1},
+            {"orthogroup": "OG4", "n_domains": 1},
+        ]
+    ).to_csv(local_cfg.local_results_dir / "summaries" / "domain_index.csv", index=False)
+
+    # Each OG's per-domain RF summary on S3 is mocked through _read_csv_uri.
+    per_og_rf = {
+        "OG1": pd.DataFrame(
+            [{"orthogroup": "OG1", "domain": "domain1", "n_shared": 20,
+              "rf": 6, "max_rf": 10, "norm_rf": 0.6, "status": "ok"}]
+        ),
+        "OG2": pd.DataFrame(
+            [{"orthogroup": "OG2", "domain": "domain1", "n_shared": 3,
+              "rf": 2, "max_rf": 4, "norm_rf": 0.5, "status": "ok"}]
+        ),  # filtered out — too few shared leaves
+        "OG3": pd.DataFrame(
+            [{"orthogroup": "OG3", "domain": "domain1", "n_shared": 20,
+              "rf": 8, "max_rf": 10, "norm_rf": 0.8,
+              "status": "error:TimeoutExpired"}]
+        ),  # filtered out — non-ok status
+        "OG4": pd.DataFrame(
+            [{"orthogroup": "OG4", "domain": "domain2", "n_shared": 50,
+              "rf": 4, "max_rf": 10, "norm_rf": 0.4, "status": "ok"}]
+        ),
+    }
+
+    real_read = lib._read_csv_uri
+
+    def fake_read(uri, **kwargs):
+        # The per-OG RF summary URI contains `domain_vs_og_rf/<OG>_domain_rf_summary`
+        s = str(uri)
+        if "domain_rf_summary" in s:
+            for og, df in per_og_rf.items():
+                if og in s:
+                    return df
+            return pd.DataFrame()
+        return real_read(uri, **kwargs)
+
+    monkeypatch.setattr(lib, "_read_csv_uri", fake_read)
 
     result = lib.rf_top(local_cfg, n_top=10, rf_threshold=0.5, min_shared_leaves=8)
     assert set(result["orthogroup"]) == {"OG1", "OG4"}
@@ -280,56 +379,89 @@ def test_rf_top_filters_short_trees_and_bad_status(local_cfg):
 # ---------------------------------------------------------------------------
 
 
-def test_cross_modality_flags_proteins_in_two_modalities():
+def test_cross_modality_three_way_join_flags():
+    """3-modality outer-join. A protein flagged by all three sits at the top
+    with n_modalities_flagging = 3. Missing modalities are treated as
+    'not flagged' (False)."""
     physchem = pd.DataFrame(
-        {
-            "orthogroup": ["OG1", "OG1", "OG2"],
-            "parent_protein": ["A1", "A2", "B1"],
-            "physchem_z": [3.5, 2.5, 4.0],
-            "n_domains_scored": [2, 2, 1],
-            "is_domain_poor": [False, False, False],
-            "is_physchem_outlier": [True, True, True],
-        }
+        [
+            {"orthogroup": "OG1", "domain": "domain1", "accession": "A1",
+             "physchem_z": 3.5, "is_physchem_outlier": True},
+            {"orthogroup": "OG1", "domain": "domain1", "accession": "A2",
+             "physchem_z": 0.5, "is_physchem_outlier": False},
+        ]
     )
-    rf = pd.DataFrame(
-        {
-            "orthogroup": ["OG1", "OG1", "OG2"],
-            "domain": ["domain1", "domain2", "domain1"],
-            "norm_rf": [0.7, 0.2, 0.1],  # OG1 has a discordant domain, OG2 doesn't
-        }
+    patristic = pd.DataFrame(
+        [
+            {"orthogroup": "OG1", "domain": "domain1", "accession": "A1",
+             "patristic_z": 4.0, "is_patristic_outlier": True},
+        ]
     )
-    cross = lib.cross_modality(physchem, rf, rf_threshold=0.5)
-    assert len(cross) == 3
-    og1 = cross[cross["orthogroup"] == "OG1"]
-    og2 = cross[cross["orthogroup"] == "OG2"]
-    assert (og1["is_rf_outlier"] == True).all()  # noqa: E712
-    assert (og2["is_rf_outlier"] == False).all()  # noqa: E712
-    # Proteins in OG1 are cross-modality (both flags True → n=2)
-    assert (og1["n_modalities_flagging"] == 2).all()
-    assert (og2["n_modalities_flagging"] == 1).all()
-    # Sorted: cross-modality first
-    assert cross.iloc[0]["n_modalities_flagging"] == 2
+    structural = pd.DataFrame(
+        [
+            {"orthogroup": "OG1", "domain": "domain1", "accession": "A1",
+             "structural_z": 2.5, "is_structural_outlier": True},
+            # Note A2 is structural-outlier only — should still appear in cross
+            # with n_modalities_flagging=1.
+            {"orthogroup": "OG1", "domain": "domain1", "accession": "A2",
+             "structural_z": 3.0, "is_structural_outlier": True},
+        ]
+    )
+    cross = lib.cross_modality(physchem, patristic, structural)
+    # Outer join: 2 unique (OG, domain, accession) tuples.
+    assert len(cross) == 2
+    a1 = cross[cross["accession"] == "A1"].iloc[0]
+    a2 = cross[cross["accession"] == "A2"].iloc[0]
+    assert a1["n_modalities_flagging"] == 3
+    assert a2["n_modalities_flagging"] == 1
+    # Sorted: triple-flag protein first
+    assert cross.iloc[0]["accession"] == "A1"
+    # Sort tie-breaker: A1 has signed max_z = max(3.5, 4.0, 2.5) = 4.0
+    assert "max_z" in cross.columns
+    assert cross.iloc[0]["max_z"] == 4.0
 
 
-def test_cross_modality_handles_missing_rf_table():
+def test_cross_modality_sort_uses_signed_max_z_not_abs():
+    """The tie-breaker is `max_z` (signed), not `max_abs_z`. A protein with a
+    large NEGATIVE z (highly inlier / central) should NOT outrank a protein
+    with a positive z, even though abs(z) might be larger. Pins the one-sided
+    semantic: peripherality is directional, central proteins are not outliers."""
     physchem = pd.DataFrame(
-        {
-            "orthogroup": ["OG1"],
-            "parent_protein": ["A1"],
-            "physchem_z": [3.0],
-            "n_domains_scored": [1],
-            "is_domain_poor": [False],
-            "is_physchem_outlier": [True],
-        }
+        [
+            # Both proteins are not flagged anywhere (n_modalities_flagging = 0)
+            {"orthogroup": "OG1", "domain": "domain1", "accession": "POS",
+             "physchem_z": 2.0, "is_physchem_outlier": False},
+            {"orthogroup": "OG1", "domain": "domain1", "accession": "NEG",
+             "physchem_z": -5.0, "is_physchem_outlier": False},
+        ]
     )
-    cross = lib.cross_modality(physchem, pd.DataFrame())
+    cross = lib.cross_modality(physchem, pd.DataFrame(), pd.DataFrame())
+    # NaN-padded modalities mean max_z is the signed max — POS has 2.0, NEG has -5.0.
+    # Signed max says POS > NEG. abs-based sort would put NEG (abs=5.0) on top.
+    assert cross.iloc[0]["accession"] == "POS"
+    assert cross.iloc[1]["accession"] == "NEG"
+
+
+def test_cross_modality_handles_missing_modalities():
+    """If patristic + structural are missing, fall back to physchem-only —
+    those columns get filled with NaN z + False flags."""
+    physchem = pd.DataFrame(
+        [
+            {"orthogroup": "OG1", "domain": "domain1", "accession": "A1",
+             "physchem_z": 3.0, "is_physchem_outlier": True},
+        ]
+    )
+    cross = lib.cross_modality(physchem, pd.DataFrame(), pd.DataFrame())
     assert len(cross) == 1
-    assert bool(cross.iloc[0]["is_rf_outlier"]) is False
-    assert cross.iloc[0]["n_modalities_flagging"] == 1
+    row = cross.iloc[0]
+    assert bool(row["is_physchem_outlier"]) is True
+    assert bool(row["is_patristic_outlier"]) is False
+    assert bool(row["is_structural_outlier"]) is False
+    assert row["n_modalities_flagging"] == 1
 
 
-def test_cross_modality_empty_physchem_returns_empty():
-    assert lib.cross_modality(pd.DataFrame(), pd.DataFrame()).empty
+def test_cross_modality_all_empty_returns_empty():
+    assert lib.cross_modality(pd.DataFrame(), pd.DataFrame(), pd.DataFrame()).empty
 
 
 # ---------------------------------------------------------------------------
@@ -338,53 +470,58 @@ def test_cross_modality_empty_physchem_returns_empty():
 
 
 def test_triage_writes_all_outputs(local_cfg, monkeypatch):
-    """Full triage call writes physchem_top, rf_top, cross_modality, and summary."""
+    """Full 3-modality triage writes 5 output CSVs + summary.txt."""
     _write_consensus(
         local_cfg,
-        [
-            {"orthogroup": "OG0000001", "n_parent_proteins_flagged": 2},
-        ],
+        [{"orthogroup": "OG0000001", "n_parent_proteins_flagged": 2}],
     )
-    _write_rf(
-        local_cfg,
-        [
-            {
-                "orthogroup": "OG0000001",
-                "domain": "domain1",
-                "n_shared": 30,
-                "rf": 8,
-                "max_rf": 10,
-                "norm_rf": 0.8,
-                "status": "ok",
-            },
-        ],
-    )
-    monkeypatch.setattr(
-        lib,
-        "_read_csv_uri",
-        lambda uri, **k: (
-            pd.DataFrame(
-                {
-                    "orthogroup": ["OG0000001"] * 2,
-                    "parent_protein": ["A1", "A2"],
-                    "physchem_peripherality_z": [3.2, -2.4],
-                    "n_domains_scored": [1, 1],
-                    "is_domain_poor": [False, False],
-                }
-            )
-            if "peripherality" in str(uri)
-            else pd.read_csv(str(uri))
-        ),
+    pd.DataFrame([{"orthogroup": "OG0000001", "n_domains": 1}]).to_csv(
+        local_cfg.local_results_dir / "summaries" / "domain_index.csv", index=False,
     )
 
+    real_read = lib._read_csv_uri
+
+    def fake_read(uri, **k):
+        s = str(uri)
+        if "physchem_peripherality" in s and "by_domain" in s:
+            return pd.DataFrame(
+                [
+                    {"orthogroup": "OG0000001", "domain": "domain1",
+                     "parent_protein": "A1", "physchem_peripherality_z": 3.2},
+                    {"orthogroup": "OG0000001", "domain": "domain1",
+                     "parent_protein": "A2", "physchem_peripherality_z": -2.4},
+                ]
+            )
+        if "patristic_peripherality" in s:
+            return pd.DataFrame(
+                [{"orthogroup": "OG0000001", "domain": "domain1", "leaf": "A1",
+                  "patristic_peripherality_z": 3.0, "is_patristic_outlier": True}]
+            )
+        if "structural_peripherality" in s:
+            return pd.DataFrame(
+                [{"orthogroup": "OG0000001", "domain": "domain1", "accession": "A1",
+                  "structural_peripherality_z": 2.5, "is_structural_outlier": True}]
+            )
+        if "domain_rf_summary" in s:
+            return pd.DataFrame(
+                [{"orthogroup": "OG0000001", "domain": "domain1", "n_shared": 30,
+                  "rf": 8, "max_rf": 10, "norm_rf": 0.8, "status": "ok"}]
+            )
+        return real_read(uri, **k)
+
+    monkeypatch.setattr(lib, "_read_csv_uri", fake_read)
+
     out_paths = lib.triage(local_cfg, skip_gene_lookup=True)
-    for key in ("physchem_top", "rf_top", "cross_modality", "summary"):
+    for key in ("physchem_top", "patristic_top", "structural_top",
+                "rf_top", "cross_modality", "summary"):
         assert key in out_paths
         assert out_paths[key].exists(), f"{key} not written"
 
     summary = out_paths["summary"].read_text()
     assert "CROSS-MODALITY" in summary
-    assert "physchem outliers" in summary
+    assert "TRIPLE-FLAG" in summary
+    assert "patristic" in summary
+    assert "structural" in summary
 
 
 def test_triage_with_no_pipeline_outputs_does_not_crash(local_cfg):
@@ -408,43 +545,41 @@ def test_cli_help_exits_cleanly(capsys):
 
 
 def test_cli_runs_end_to_end_with_skip_gene_lookup(local_cfg, monkeypatch):
+    """CLI smoke — minimal fixtures + 3 modalities + skip annotation."""
     _write_consensus(
         local_cfg,
-        [
-            {"orthogroup": "OG0000001", "n_parent_proteins_flagged": 1},
-        ],
+        [{"orthogroup": "OG0000001", "n_parent_proteins_flagged": 1}],
     )
-    _write_rf(
-        local_cfg,
-        [
-            {
-                "orthogroup": "OG0000001",
-                "domain": "domain1",
-                "n_shared": 20,
-                "rf": 4,
-                "max_rf": 10,
-                "norm_rf": 0.4,
-                "status": "ok",
-            },
-        ],
+    pd.DataFrame([{"orthogroup": "OG0000001", "n_domains": 1}]).to_csv(
+        local_cfg.local_results_dir / "summaries" / "domain_index.csv", index=False,
     )
-    monkeypatch.setattr(
-        lib,
-        "_read_csv_uri",
-        lambda uri, **k: (
-            pd.DataFrame(
-                {
-                    "orthogroup": ["OG0000001"],
-                    "parent_protein": ["A1"],
-                    "physchem_peripherality_z": [3.0],
-                    "n_domains_scored": [1],
-                    "is_domain_poor": [False],
-                }
+    real_read = lib._read_csv_uri
+
+    def fake_read(uri, **k):
+        s = str(uri)
+        if "physchem_peripherality" in s and "by_domain" in s:
+            return pd.DataFrame(
+                [{"orthogroup": "OG0000001", "domain": "domain1",
+                  "parent_protein": "A1", "physchem_peripherality_z": 3.0}]
             )
-            if "peripherality" in str(uri)
-            else pd.read_csv(str(uri))
-        ),
-    )
+        if "patristic_peripherality" in s:
+            return pd.DataFrame(
+                [{"orthogroup": "OG0000001", "domain": "domain1", "leaf": "A1",
+                  "patristic_peripherality_z": 2.5, "is_patristic_outlier": True}]
+            )
+        if "structural_peripherality" in s:
+            return pd.DataFrame(
+                [{"orthogroup": "OG0000001", "domain": "domain1", "accession": "A1",
+                  "structural_peripherality_z": 0.5, "is_structural_outlier": False}]
+            )
+        if "domain_rf_summary" in s:
+            return pd.DataFrame(
+                [{"orthogroup": "OG0000001", "domain": "domain1", "n_shared": 20,
+                  "rf": 4, "max_rf": 10, "norm_rf": 0.4, "status": "ok"}]
+            )
+        return real_read(uri, **k)
+
+    monkeypatch.setattr(lib, "_read_csv_uri", fake_read)
     cfg_path = local_cfg.local_results_dir.parent / "pipeline.yaml"
     rc = step.main(["--config", str(cfg_path), "--skip-gene-lookup"])
     assert rc == 0

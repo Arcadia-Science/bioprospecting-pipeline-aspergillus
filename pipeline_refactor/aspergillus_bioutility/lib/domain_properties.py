@@ -38,6 +38,7 @@ from sklearn.preprocessing import StandardScaler
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import Config, load_config
+from aspergillus_bioutility.lib.peripherality_common import _mad_z
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +88,15 @@ ISO_TREES = 200
 # downstream (logged at INFO). See audit item 1.8.
 MIN_N_FOR_OUTLIER = 10
 DRIVER_TOP_N = 3
+
+#: Per-FEATURE z-score cutoff used to pick which physchem properties to call
+#: out as "drivers" of an outlier. Deliberately TWO-SIDED (`abs(z) >= T`) and
+#: kept at 2.0 — this is a different concept from the per-PROTEIN outlier
+#: threshold (one-sided, 3.5, in lib/peripherality_common.py). A protein
+#: flagged at composite z=4 might have several individual features at z=2,
+#: each contributing to the overall signal in either direction; 3.5 here
+#: would empty the drivers list for most outliers. Do not unify with the
+#: peripherality threshold.
 DRIVER_Z_THRESHOLD = 2.0
 PERIPHERALITY_AGG = "max"
 
@@ -128,18 +138,6 @@ def parse_parent_protein_id(protein_id: str) -> str:
         return pid3
     return pid
 
-
-def _mad_z(values) -> np.ndarray:
-    """Iglewicz-Hoaglin modified z: 0.6745·(x-median)/MAD. Falls back to SD, then zeros."""
-    v = np.asarray(values, dtype=float)
-    med = np.median(v)
-    mad = np.median(np.abs(v - med))
-    if mad > 0:
-        return 0.6745 * (v - med) / mad
-    sd = v.std(ddof=0)
-    if sd > 0:
-        return (v - med) / sd
-    return np.zeros_like(v)
 
 
 def _format_drivers(z_row: pd.Series, top_n: int, z_threshold: float) -> str:

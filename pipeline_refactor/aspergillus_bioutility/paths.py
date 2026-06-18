@@ -122,6 +122,53 @@ def domain_consensus_outliers_local(*, cfg: Config | None = None) -> Path:
 
 
 # ---------------------------------------------------------------------------
+# Patristic peripherality (per-(OG, domain, leaf), derived from domain tree
+# distance matrices). Sister modality to `physchem_peripherality`.
+# ---------------------------------------------------------------------------
+
+
+def patristic_peripherality(og: str, *, cfg: Config | None = None) -> str:
+    """Per-OG patristic peripherality z-scores. One row per (domain, leaf)."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "patristic_peripherality", f"{og}_patristic_peripherality.csv")
+
+
+def patristic_peripherality_index_local(*, cfg: Config | None = None) -> Path:
+    """Aggregate (one row per OG) of patristic-peripherality run summaries."""
+    cfg = _get_cfg(cfg)
+    return _local(cfg, "summaries", "patristic_peripherality_index.csv")
+
+
+# ---------------------------------------------------------------------------
+# Structural peripherality (per-(OG, domain, member), derived from sampled
+# all-vs-reps TM-align across the sliced domain PDBs).
+# ---------------------------------------------------------------------------
+
+
+def structural_peripherality(og: str, *, cfg: Config | None = None) -> str:
+    """Per-OG structural peripherality z-scores. One row per (domain, accession)."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "structural_peripherality", f"{og}_structural_peripherality.csv")
+
+
+def domain_tm_pairs(og: str, domain: int, *, cfg: Config | None = None) -> str:
+    """Per-(OG, domain) all-vs-all TM-align + sequence-identity pair CSV.
+
+    Mirrors the legacy notebook's `<og>_<base>_pairs.csv` shape so any
+    TM-vs-sequence-divergence plotting code carries over. Written by the
+    `structural_peripherality` step (one file per (OG, domain) alongside the
+    per-OG peripherality summary)."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "structural_peripherality", "pairs", f"{og}_domain{domain}_pairs.csv")
+
+
+def structural_peripherality_index_local(*, cfg: Config | None = None) -> Path:
+    """Aggregate (one row per OG) of structural-peripherality run summaries."""
+    cfg = _get_cfg(cfg)
+    return _local(cfg, "summaries", "structural_peripherality_index.csv")
+
+
+# ---------------------------------------------------------------------------
 # Domain phylogenetics (MAFFT + IQ-TREE + RF)
 # ---------------------------------------------------------------------------
 
@@ -273,6 +320,16 @@ def triage_dir(*, cfg: Config | None = None) -> Path:
 def triage_physchem_top_local(*, cfg: Config | None = None) -> Path:
     """Per-protein physchem peripherality, ranked + annotated with gene names."""
     return triage_dir(cfg=cfg) / "physchem_top.csv"
+
+
+def triage_patristic_top_local(*, cfg: Config | None = None) -> Path:
+    """Per-(OG, domain, leaf) patristic peripherality, ranked + annotated."""
+    return triage_dir(cfg=cfg) / "patristic_top.csv"
+
+
+def triage_structural_top_local(*, cfg: Config | None = None) -> Path:
+    """Per-(OG, domain, member) structural peripherality, ranked + annotated."""
+    return triage_dir(cfg=cfg) / "structural_top.csv"
 
 
 def triage_rf_top_local(*, cfg: Config | None = None) -> Path:

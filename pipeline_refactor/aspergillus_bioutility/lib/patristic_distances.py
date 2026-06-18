@@ -35,6 +35,10 @@ logger = logging.getLogger(__name__)
 TREE_SETS: tuple[str, ...] = ("original", "time_calibrated")
 _OG_RE = re.compile(r"^(OG\d+)")
 
+#: Minimum gene-pair count below which per-OG slope / SD / r² are reported
+#: as NaN (statistically meaningless on tiny OGs — see `aggregate_discordance`).
+MIN_PAIRS_FOR_REGRESSION: int = 5
+
 
 # ---------------------------------------------------------------------------
 # Per-OG distance computation
@@ -238,7 +242,6 @@ def aggregate_discordance(
     # defined but statistically meaningless — degenerate fits would otherwise
     # leak into the discordance summary as wild z-scores. Mark them NaN so
     # downstream code can filter cleanly.
-    MIN_PAIRS_FOR_REGRESSION = 5
     enough_pairs = stats["n_pairs"] >= MIN_PAIRS_FOR_REGRESSION
     stats["slope"] = np.where(
         enough_pairs & (stats["sum_t2"] > 0),
@@ -276,10 +279,11 @@ def aggregate_discordance(
 
     paths_written: list[str] = []
 
-    # Local per-OG summary (one row per OG)
+    # Local per-OG summary (one row per OG). Atomic — a crash mid-write must
+    # not leave a half-written CSV that the next snakemake run treats as a
+    # valid `rule all` target.
     og_summary_p = paths.og_discordance_summary_local(cfg=cfg)
-    og_summary_p.parent.mkdir(parents=True, exist_ok=True)
-    stats_df.to_csv(og_summary_p, index=False)
+    bio_io.atomic_write_dataframe(stats_df, og_summary_p, index=False)
     paths_written.append(str(og_summary_p))
 
     # S3 per-pair discordance (large; one row per gene pair)

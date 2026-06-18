@@ -10,12 +10,19 @@ Usage::
     python -m aspergillus_bioutility.steps.triage_outliers \\
         --config pipeline_refactor/pipeline.yaml \\
         --top-n 200 \\
-        --physchem-z-threshold 2.0 \\
         --rf-threshold 0.5
 
-The `cross_modality.csv` output is the shortlist — proteins flagged by ≥2
-modalities. Gene names + species are joined in from UniProt's REST API
-(cached locally so re-runs are free; pass `--skip-gene-lookup` to disable).
+The per-modality z-thresholds default to the library defaults (3.5 — see
+`lib/peripherality_common.DEFAULT_PERIPHERALITY_Z_THRESHOLD`). Pass
+`--physchem-z-threshold`, `--patristic-z-threshold`, or `--structural-z-threshold`
+to override. The triage step re-thresholds patristic + structural from raw z,
+so changing the threshold here is enough to refresh the boolean flags without
+re-running the per-modality steps.
+
+`cross_modality.csv` is the outer join of all three modalities per
+(OG, domain, accession). Filter on `n_modalities_flagging >= 2` for the
+shortlist. Gene names from UniProt + species from MSA headers are joined
+in automatically (pass `--skip-gene-lookup` to disable).
 """
 
 from __future__ import annotations
@@ -54,7 +61,19 @@ def _build_parser() -> argparse.ArgumentParser:
         "--physchem-z-threshold",
         type=float,
         default=lib.DEFAULT_PHYSCHEM_Z_THRESHOLD,
-        help="|z| above which a protein is flagged as a physchem outlier.",
+        help="z above which a protein is flagged as a physchem outlier (one-sided).",
+    )
+    p.add_argument(
+        "--patristic-z-threshold",
+        type=float,
+        default=lib.DEFAULT_PATRISTIC_Z_THRESHOLD,
+        help="z above which a leaf is flagged as a patristic-peripherality outlier (one-sided).",
+    )
+    p.add_argument(
+        "--structural-z-threshold",
+        type=float,
+        default=lib.DEFAULT_STRUCTURAL_Z_THRESHOLD,
+        help="z above which a member is flagged as a structural-peripherality outlier (one-sided).",
     )
     p.add_argument(
         "--rf-threshold",
@@ -65,7 +84,16 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--skip-gene-lookup",
         action="store_true",
-        help="Skip the UniProt REST gene-name annotation (offline runs).",
+        help="Skip ALL annotation (no MSA species lookup, no UniProt). Offline runs.",
+    )
+    p.add_argument(
+        "--skip-uniprot",
+        action="store_true",
+        help=(
+            "Skip just the UniProt REST call (so gene_primary / protein_name "
+            "are blank). Species (`organism`) is still populated from the "
+            "NovelTree MSA headers. Use when UniProt is flaky."
+        ),
     )
     p.add_argument(
         "--refresh-genes",
@@ -84,8 +112,11 @@ def main(argv: list[str] | None = None) -> int:
         cfg,
         n_top=args.top_n,
         physchem_z_threshold=args.physchem_z_threshold,
+        patristic_z_threshold=args.patristic_z_threshold,
+        structural_z_threshold=args.structural_z_threshold,
         rf_threshold=args.rf_threshold,
         skip_gene_lookup=args.skip_gene_lookup,
+        skip_uniprot=args.skip_uniprot,
         refresh_genes=args.refresh_genes,
     )
 
