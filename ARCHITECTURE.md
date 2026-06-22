@@ -112,6 +112,8 @@ python -m aspergillus_bioutility.steps.tm_scores \
     --parallel 16
 ```
 
+The `triage_outliers` step also accepts `--fdr-alpha` (default `0.05`, matching `lib/triage.py:DEFAULT_FDR_ALPHA`) which controls the Benjamini–Hochberg threshold for the FDR-controlled `is_*_outlier_fdr` flags.
+
 Internally:
 
 - Import the per-OG processing function from a sibling pure-Python module (`aspergillus_bioutility/lib/tm_scores.py`).
@@ -209,9 +211,14 @@ This split keeps the heavy artifacts on S3 (so the local repo doesn't carry ~200
 - **Structural peripherality** — per-`(OG, domain, accession)` at `paths.structural_peripherality(og)`. MAD-z of mean TM-score from a full all-vs-all alignment of the sliced domain PDBs. Per-pair detail (TM + MSA-derived sequence identity + length-outlier flags) lives in `paths.domain_tm_pairs(og, domain)`; the figures notebook reads it to render the per-`(OG, domain)` TM-vs-sequence-divergence scatter that ports the legacy `domain_splitting` notebook's `plot_domain`.
 - **Robinson-Foulds discordance** is per-`(OG, domain)` in `paths.domain_rf_combined_local()`; kept as a side table (`rf_top.csv`) for drill-down rather than joined into the per-protein cross-modality view.
 
-The cross-modality join (`cross_modality.csv`) is per-`(OG, domain, accession)` with `physchem_z` · `patristic_z` · `structural_z`, the corresponding `is_*_outlier` flags, and `n_modalities_flagging ∈ {0,1,2,3}`. Three-of-three at the top, two-of-three next, one-of-three for follow-up. UniProt gene names + protein descriptions + species are joined in from `rest.uniprot.org/uniprotkb/search` in a single batched query, cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json` so iterating on thresholds is free after the first call.
+The cross-modality join (`cross_modality.csv`) is per-`(OG, domain, accession)` and carries **two parallel sets of flags**:
 
-The 3.5 threshold matches the figures notebook's tip-ring + red-label highlighting cutoff, so data and plots are in lock-step. Under Gaussian-ish per-domain data at N≈30 leaves, `|z| > 3.5` corresponds to roughly the top 0.05%, so spurious cross-modality coincidences are rare. To change the threshold globally, edit `DEFAULT_{PHYSCHEM,PATRISTIC,STRUCTURAL}_Z_THRESHOLD` in `lib/triage.py` + the figures notebook's `OUTLIER_Z_THRESHOLD` / `ARCH_OUTLIER_Z_THRESHOLD`; re-running `make triage` alone refreshes the boolean flags + the `*_top.csv` shortlists (the raw `*_z` columns are immune).
+1. **z-threshold flagging** — `physchem_z` · `patristic_z` · `structural_z` with the corresponding `is_*_outlier` flags and `n_modalities_flagging ∈ {0,1,2,3}`. Threshold is `|z| ≥ 3.5` (the per-modality `DEFAULT_*_Z_THRESHOLD`).
+2. **FDR-controlled flagging** — for each modality, the one-sided upper-tail p-value of the standard normal at z (`0.5 · erfc(z/√2)`) is computed across every `(OG, domain, accession)` row, Benjamini–Hochberg-adjusted within the modality, and the row is flagged `is_*_outlier_fdr` when `q ≤ DEFAULT_FDR_ALPHA` (default `0.05`, overridable via `--fdr-alpha`). The cross-modality variant `n_modalities_flagging_fdr ∈ {0,1,2,3}` counts FDR-flagged modalities; `min_q` is the per-row minimum across modalities.
+
+The two signals are complementary: a row that's both `n_modalities_flagging ≥ 2` AND `n_modalities_flagging_fdr ≥ 2` is the **gold tier** — strong absolute effect AND statistically defensible against the corpus-wide null. UniProt gene names + protein descriptions + species are joined in from `rest.uniprot.org/uniprotkb/search` in a single batched query, cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json` so iterating on thresholds is free after the first call.
+
+The 3.5 threshold matches the figures notebook's tip-ring + red-label highlighting cutoff, so data and plots are in lock-step. Under Gaussian-ish per-domain data at N≈30 leaves, `|z| > 3.5` corresponds to roughly the top 0.05%, so spurious cross-modality coincidences are rare. To change the threshold globally, edit `DEFAULT_{PHYSCHEM,PATRISTIC,STRUCTURAL}_Z_THRESHOLD` in `lib/triage.py` + the figures notebook's `OUTLIER_Z_THRESHOLD` / `ARCH_OUTLIER_Z_THRESHOLD`; re-running `make triage` alone refreshes the boolean flags + the `*_top.csv` shortlists (the raw `*_z` columns are immune). The FDR threshold is independent — change `DEFAULT_FDR_ALPHA` in `lib/triage.py` (or pass `--fdr-alpha`) without touching the z-threshold knobs.
 
 The step works in both run modes — it just skips modalities whose summary CSV doesn't exist (so a `domain_only` triage uses physchem + patristic + structural + RF; a `full` triage will also pick up whole-protein property outliers, TM-score deviations, and patristic discordance once the full pipeline runs).
 

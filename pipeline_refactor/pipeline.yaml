@@ -8,7 +8,7 @@
 # so an analysis spanning multiple commits doesn't scatter outputs across S3
 # prefixes. `make snakemake-clean` removes pipeline.lock to start fresh.
 # Pin to any `YYYY_MM_<label>` string for a fully explicit run.
-run_id: 2026_06_consolidated
+run_id: auto
 mode: full                      # `full` or `domain_only`
 
 s3:

@@ -136,13 +136,18 @@ DOMTBL_COLS = [
 # Reference-data loaders (cached per-process)
 # ---------------------------------------------------------------------------
 
-_acc_to_upid_cache: dict[str, str] | None = None
+# Cache keyed by the present_genes directory. Two configs that point at
+# different upstream catalogs (e.g. tests vs production) must not share the
+# lookup, so we key on the resolved directory rather than seeding a
+# process-global singleton from whichever cfg called first. Same pattern as
+# `domain_rf._ref_lookup_by_prefix`.
+_acc_to_upid_cache_by_dir: dict[str, dict[str, str]] = {}
 _ted_lookup_cache: dict[str, list[dict]] | None = None
 
 
 def _clear_caches_for_tests() -> None:
-    global _acc_to_upid_cache, _ted_lookup_cache
-    _acc_to_upid_cache = None
+    global _ted_lookup_cache
+    _acc_to_upid_cache_by_dir.clear()
     _ted_lookup_cache = None
 
 
@@ -168,15 +173,17 @@ def build_accession_to_upid(present_dir: Path) -> dict[str, str]:
 
 
 def get_accession_to_upid(cfg: Config) -> dict[str, str]:
-    global _acc_to_upid_cache
-    if _acc_to_upid_cache is None:
-        _acc_to_upid_cache = build_accession_to_upid(cfg.afdb_present_genes_dir)
+    key = str(cfg.afdb_present_genes_dir)
+    cached = _acc_to_upid_cache_by_dir.get(key)
+    if cached is None:
+        cached = build_accession_to_upid(cfg.afdb_present_genes_dir)
+        _acc_to_upid_cache_by_dir[key] = cached
         logger.info(
             "Loaded %d accession→UPID entries from %s",
-            len(_acc_to_upid_cache),
+            len(cached),
             cfg.afdb_present_genes_dir,
         )
-    return _acc_to_upid_cache
+    return cached
 
 
 def get_ted_lookup(cfg: Config) -> dict[str, list[dict]]:
@@ -1137,6 +1144,16 @@ def project_missing_members(
                 if line.startswith("LENG"):
                     hmm_length = int(line.split()[1])
                     break
+        if hmm_length <= 0:
+            # No LENG line → hmm_coverage in filter_projection_hits would
+            # become `hit_length / 1`, which is always >> HMM_PROJECT_MIN_COVERAGE
+            # and silently lets every hit through. Skip projection for this
+            # cluster rather than projecting against a malformed HMM.
+            logger.warning(
+                "%s %s: built HMM has no LENG line (length=0); skipping projection",
+                og, label,
+            )
+            continue
         cand_seqs = {acc: seqs[acc] for acc in candidate_accs if acc in seqs}
         hits = search_hmm_against_candidates(hmm, cand_seqs, work_dir / og)
         kept = filter_projection_hits(hits, ref_lengths, hmm_length)
@@ -1418,8 +1435,17 @@ def write_combined_domain_fastas(
     }
     written: list[str] = []
     for dom_base, group in work.groupby("_domain_base"):
-        # dom_base is like "domain3"; extract the int for paths.domain_fasta
-        n = int(re.sub(r"\D", "", dom_base))
+        # dom_base is like "domain3"; extract the int for paths.domain_fasta.
+        # Use a strict match (not re.sub of digit-extraction) so any regression
+        # that produces e.g. "domain3_copy2" or "putdomN" past the promotion
+        # pipeline fails loudly instead of silently extracting "32".
+        m = re.match(r"^domain(\d+)$", str(dom_base))
+        if m is None:
+            raise ValueError(
+                f"expected domain label of the form 'domainN' after promotion, "
+                f"got {dom_base!r} for OG {og}"
+            )
+        n = int(m.group(1))
         uri = paths.domain_fasta(og, n, cfg=cfg)
         lines = []
         for _, row in group.sort_values(["_domain_label", "query_name", "env_from"]).iterrows():

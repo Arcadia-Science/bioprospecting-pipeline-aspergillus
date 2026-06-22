@@ -78,13 +78,21 @@ def test_parse_uniprot_tsv_short_rows_dont_indexerror():
     )
     out = lib._parse_uniprot_tsv(body)
     assert set(out.keys()) == {"A0A1L9R541", "C8VKK0", "Q4WBK0"}
-    # Short-row entries get empty strings for the missing columns.
+    # Short-row entries get empty strings for the missing trailing columns.
     assert out["C8VKK0"]["protein_name"] == ""
     assert out["C8VKK0"]["organism"] == ""
     assert out["Q4WBK0"]["protein_name"] == ""
     assert out["Q4WBK0"]["organism"] == ""
+    # Surviving non-empty fields land in column-order, not field-name order.
+    # Pin the current padding behavior so a parser change that silently
+    # reassigns columns doesn't slip past — a 2-field row places the second
+    # field at position 1 (gene_primary), NOT at position 4 (organism).
+    assert out["C8VKK0"]["gene_primary"] == "Aspergillus nidulans"
+    # A 3-field row puts field 2 at position 2 (gene_names).
+    assert out["Q4WBK0"]["gene_names"] == "ANIA_01899"
     # Normal row unaffected.
     assert out["A0A1L9R541"]["gene_primary"] == "gcvT"
+    assert out["A0A1L9R541"]["organism"] == "Aspergillus niger"
 
 
 # ---------------------------------------------------------------------------
@@ -308,6 +316,45 @@ def test_structural_top_normalizes_columns(local_cfg, monkeypatch):
             "is_structural_outlier"} <= set(result.columns)
 
 
+def test_structural_top_collapses_copy_labels_to_base(local_cfg, monkeypatch):
+    """Fold-redundancy splits a domain into `domain1` + `domain1_copy2`. The
+    structural CSV emits separate rows per copy. Triage's per-modality loader
+    must collapse them to a single (OG, base_domain, accession) row before
+    the cross-modality join — otherwise the copy rows orphan-join with no
+    physchem/patristic counterpart and `n_modalities_flagging` is wrong."""
+    pd.DataFrame([{"orthogroup": "OG1", "n_domains": 1}]).to_csv(
+        local_cfg.local_results_dir / "summaries" / "domain_index.csv", index=False
+    )
+    real_read = lib._read_csv_uri
+
+    def fake_read(uri, **k):
+        s = str(uri)
+        if "structural_peripherality" in s:
+            return pd.DataFrame(
+                [
+                    {"orthogroup": "OG1", "domain": "domain1", "accession": "A1",
+                     "structural_peripherality_z": 2.0, "is_structural_outlier": False},
+                    # Copy variant for the same (OG, base_domain, accession).
+                    {"orthogroup": "OG1", "domain": "domain1_copy2", "accession": "A1",
+                     "structural_peripherality_z": 4.0, "is_structural_outlier": True},
+                ]
+            )
+        return real_read(uri, **k)
+
+    monkeypatch.setattr(lib, "_read_csv_uri", fake_read)
+    result = lib.structural_top(local_cfg, n_top=10,
+                                z_threshold=lib.DEFAULT_STRUCTURAL_Z_THRESHOLD)
+    # The two source rows collapse to a single base-keyed row.
+    assert len(result) == 1
+    row = result.iloc[0]
+    assert row["domain"] == "domain1"
+    assert row["accession"] == "A1"
+    # Max-z wins (the copy with z=4.0).
+    assert row["structural_z"] == pytest.approx(4.0)
+    # OR-flag — true since the z=4.0 copy was flagged.
+    assert bool(row["is_structural_outlier"]) is True
+
+
 def test_physchem_top_warns_when_no_summary(local_cfg, caplog):
     """No domain_consensus_outliers.csv on disk → returns empty + warns."""
     import logging
@@ -523,6 +570,37 @@ def test_triage_writes_all_outputs(local_cfg, monkeypatch):
     assert "patristic" in summary
     assert "structural" in summary
 
+    # Content checks — the engineered fixtures above flag A1 across all three
+    # modalities (physchem z=3.2 ≥ threshold, patristic z=3.0, structural z=2.5
+    # → only physchem+patristic clear z=3.5; rebind below to confirm the count
+    # logic, not just the file presence).
+    cross_df = pd.read_csv(out_paths["cross_modality"])
+    a1_rows = cross_df[
+        (cross_df["orthogroup"] == "OG0000001")
+        & (cross_df["domain"] == "domain1")
+        & (cross_df["accession"] == "A1")
+    ]
+    assert len(a1_rows) == 1, "A1 must appear exactly once after the 3-way join"
+    row = a1_rows.iloc[0]
+    # All three z-scores survived the outer-join intact.
+    assert row["physchem_z"] == pytest.approx(3.2)
+    assert row["patristic_z"] == pytest.approx(3.0)
+    assert row["structural_z"] == pytest.approx(2.5)
+    # max_z is max of the three.
+    assert row["max_z"] == pytest.approx(3.2)
+    # n_modalities_flagging counts modalities at z >= their threshold (3.5):
+    # physchem 3.2 < 3.5 → False; patristic 3.0 < 3.5 → False;
+    # structural 2.5 < 3.5 → False. Expect 0 z-flags here.
+    assert int(row["n_modalities_flagging"]) == 0
+    # A2 has physchem_z=-2.4 only — must appear with NaN in the other two.
+    a2_rows = cross_df[
+        (cross_df["orthogroup"] == "OG0000001")
+        & (cross_df["accession"] == "A2")
+    ]
+    assert len(a2_rows) == 1
+    assert pd.isna(a2_rows.iloc[0]["patristic_z"])
+    assert pd.isna(a2_rows.iloc[0]["structural_z"])
+
 
 def test_triage_with_no_pipeline_outputs_does_not_crash(local_cfg):
     """Running triage before the pipeline has produced anything should noop cleanly."""
@@ -583,3 +661,95 @@ def test_cli_runs_end_to_end_with_skip_gene_lookup(local_cfg, monkeypatch):
     cfg_path = local_cfg.local_results_dir.parent / "pipeline.yaml"
     rc = step.main(["--config", str(cfg_path), "--skip-gene-lookup"])
     assert rc == 0
+
+
+# ---------------------------------------------------------------------------
+# FDR / BH machinery
+# ---------------------------------------------------------------------------
+
+
+def test_bh_qvalues_matches_scipy_on_known_input():
+    """Cross-check the in-house BH against scipy. If scipy isn't available
+    (older env), skip — the hand-rolled implementation is what runs in
+    production anyway."""
+    pytest.importorskip("scipy")
+    from scipy.stats import false_discovery_control as scipy_bh
+    import numpy as np
+
+    p = np.array([0.001, 0.008, 0.039, 0.041, 0.042, 0.06, 0.074, 0.205, 0.212, 0.216])
+    assert np.allclose(lib._bh_qvalues(p), scipy_bh(p, method="bh"))
+
+
+def test_bh_qvalues_propagates_nan():
+    """NaN p-values pass through as NaN; non-NaN entries are corrected as a
+    single family — so missing modality data doesn't dilute the multiple-
+    testing burden on the proteins we actually tested."""
+    import numpy as np
+    p = np.array([0.001, np.nan, 0.05, 0.5, np.nan])
+    q = lib._bh_qvalues(p)
+    assert np.isnan(q[1]) and np.isnan(q[4])
+    assert q[0] < q[2] < q[3]  # monotone in p (ignoring NaN positions)
+
+
+def test_apply_fdr_adds_pqf_columns():
+    """`_apply_fdr` produces `<modality>_p`, `<modality>_q`,
+    `is_<modality>_outlier_fdr` from a `<modality>_z` column."""
+    df = pd.DataFrame({"physchem_z": [4.5, 2.0, 1.0, 0.0, -1.0]})
+    out = lib._apply_fdr(df, "physchem_z", alpha=0.05)
+    assert {"physchem_p", "physchem_q", "is_physchem_outlier_fdr"} <= set(out.columns)
+    # z=4.5 → tiny p (~3e-6); should clear q ≤ 0.05 even after BH.
+    flagged = out["is_physchem_outlier_fdr"].astype(bool).tolist()
+    assert flagged == [True, False, False, False, False]
+    # p monotone in z (one-sided upper tail): larger z → smaller p.
+    p_sorted_by_z = out.sort_values("physchem_z", ascending=False)["physchem_p"].tolist()
+    assert p_sorted_by_z == sorted(p_sorted_by_z)
+
+
+def test_apply_fdr_handles_empty_and_missing_column():
+    """No crash on edge cases."""
+    assert lib._apply_fdr(pd.DataFrame(), "physchem_z").empty
+    df = pd.DataFrame({"other_col": [1, 2, 3]})
+    out = lib._apply_fdr(df, "physchem_z")
+    # No `physchem_z` column → returns df unchanged (no _p/_q added)
+    assert "physchem_p" not in out.columns
+
+
+def test_cross_modality_emits_fdr_columns_and_count():
+    """When the per-modality inputs carry `is_*_outlier_fdr` flags, the
+    cross-modality table aggregates them into `n_modalities_flagging_fdr`
+    and `min_q` exactly like the z-based counterparts."""
+    physchem = pd.DataFrame([{
+        "orthogroup": "OG1", "domain": "domain1", "accession": "A1",
+        "physchem_z": 4.5, "is_physchem_outlier": True,
+        "physchem_q": 0.001, "is_physchem_outlier_fdr": True,
+    }])
+    patristic = pd.DataFrame([{
+        "orthogroup": "OG1", "domain": "domain1", "accession": "A1",
+        "patristic_z": 5.0, "is_patristic_outlier": True,
+        "patristic_q": 0.0005, "is_patristic_outlier_fdr": True,
+    }])
+    structural = pd.DataFrame([{
+        "orthogroup": "OG1", "domain": "domain1", "accession": "A1",
+        "structural_z": 2.0, "is_structural_outlier": False,
+        "structural_q": 0.2, "is_structural_outlier_fdr": False,
+    }])
+    cross = lib.cross_modality(physchem, patristic, structural)
+    row = cross.iloc[0]
+    assert row["n_modalities_flagging"] == 2
+    assert row["n_modalities_flagging_fdr"] == 2
+    assert row["min_q"] == 0.0005  # smallest q wins
+    # The new sort key puts FDR-flagged rows ahead of z-only flagged rows.
+    assert "n_modalities_flagging_fdr" in cross.columns
+
+
+def test_cross_modality_tolerates_missing_fdr_columns():
+    """Backward-compat: if the per-modality frames don't have FDR columns
+    (e.g. a legacy caller skipped `_apply_fdr`), cross_modality should still
+    work and emit `n_modalities_flagging_fdr = 0` for every row."""
+    physchem = pd.DataFrame([{
+        "orthogroup": "OG1", "domain": "domain1", "accession": "A1",
+        "physchem_z": 4.5, "is_physchem_outlier": True,
+    }])
+    cross = lib.cross_modality(physchem, pd.DataFrame(), pd.DataFrame())
+    assert "n_modalities_flagging_fdr" in cross.columns
+    assert (cross["n_modalities_flagging_fdr"] == 0).all()

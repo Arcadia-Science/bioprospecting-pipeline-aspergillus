@@ -20,7 +20,7 @@ from pathlib import Path
 import pandas as pd
 from joblib import Parallel, delayed
 
-from aspergillus_bioutility import orthogroups, paths
+from aspergillus_bioutility import io as bio_io, orthogroups, paths
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import domain_properties as lib
 
@@ -101,8 +101,9 @@ def main(argv: list[str] | None = None) -> int:
 
     summary = pd.DataFrame(results)
     summary_path = paths.domain_consensus_outliers_local(cfg=cfg)
-    summary_path.parent.mkdir(parents=True, exist_ok=True)
-    summary.to_csv(summary_path, index=False)
+    # Atomic — a SIGKILL or concurrent snakemake aggregator must not leave a
+    # half-written canonical summary that downstream consumers treat as valid.
+    bio_io.atomic_write_dataframe(summary, summary_path, index=False)
     n_fail = sum(1 for r in results if r.get("error"))
     logger.info("Done. ok=%d failed=%d  summary -> %s", len(results) - n_fail, n_fail, summary_path)
     return 0 if n_fail == 0 else 1

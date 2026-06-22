@@ -82,22 +82,39 @@ def open_for_read(uri: str | Path, mode: str = "r") -> Iterator[IO]:
 def open_for_write(uri: str | Path, mode: str = "w") -> Iterator[IO]:
     """Open a URI for writing with atomic-rename semantics on S3.
 
-    On S3: writes to ``{key}.partial`` and only renames into place on a clean
-    exit, so a downstream reader never sees a half-written object. On local
+    On S3: writes to ``{key}.{pid}.{uuid}.partial`` and only renames into place
+    on a clean exit, so a downstream reader never sees a half-written object
+    and two concurrent writers never collide on the partial key. On local
     paths: ensures the parent dir exists, then opens normally.
     """
     uri = str(uri)
     if is_s3(uri):
         fs = _fs(uri)
-        partial = uri + ".partial"
+        partial = f"{uri}.{os.getpid()}.{uuid.uuid4().hex[:8]}.partial"
         try:
             with fsspec.open(partial, mode=mode) as f:
                 yield f
         except Exception:
-            # leave the .partial in place for debugging; don't promote it
+            # PID/uuid-keyed partials accumulate forever if we leave them, so
+            # best-effort delete on failure rather than the previous
+            # "leave for debugging" behavior.
+            try:
+                fs.rm(partial)
+            except Exception:
+                pass
             raise
-        else:
+        # On clean exit, promote the partial to the target. If the rename
+        # itself fails (e.g. transient S3 error after a successful body write),
+        # best-effort clean up the orphan partial so it doesn't accumulate
+        # forever across retries.
+        try:
             fs.mv(partial, uri)
+        except Exception:
+            try:
+                fs.rm(partial)
+            except Exception:
+                pass
+            raise
     else:
         local_path = Path(uri)
         local_path.parent.mkdir(parents=True, exist_ok=True)

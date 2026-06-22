@@ -56,6 +56,7 @@ import time
 from collections.abc import Iterable
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -85,6 +86,7 @@ from aspergillus_bioutility.lib.patristic_peripherality import (
 from aspergillus_bioutility.lib.structural_peripherality import (
     DEFAULT_STRUCTURAL_Z_THRESHOLD,
 )
+from aspergillus_bioutility.lib.domain_splitting import base_domain
 
 DEFAULT_PHYSCHEM_Z_THRESHOLD = _CANONICAL_Z
 
@@ -93,6 +95,14 @@ DEFAULT_PHYSCHEM_Z_THRESHOLD = _CANONICAL_Z
 #: the cross-modality protein-level join, which now uses per-domain
 #: peripherality (patristic_z) as the tree-side signal.
 DEFAULT_RF_THRESHOLD = 0.5
+
+#: FDR target for Benjamini-Hochberg control. The peripherality z-scores are
+#: converted to one-sided upper-tail p-values under the standard normal null
+#: (z ≥ 3.5 → p ≈ 2.3e-4) and BH-adjusted across all (OG, domain, accession)
+#: rows of a given modality. `q ≤ DEFAULT_FDR_ALPHA` is the FDR-controlled
+#: outlier flag (lives alongside the existing z-threshold flag — "gold tier"
+#: is when BOTH agree).
+DEFAULT_FDR_ALPHA = 0.05
 
 #: Top-N kept per modality table (the cross-modality joins across these).
 DEFAULT_TOP_N = 500
@@ -107,6 +117,81 @@ DEFAULT_TOP_N = 500
 _UNIPROT_BATCH = 75
 _UNIPROT_URL = "https://rest.uniprot.org/uniprotkb/search"
 _UNIPROT_FIELDS = "accession,gene_primary,gene_names,protein_name,organism_name"
+
+
+# ---------------------------------------------------------------------------
+# FDR control
+# ---------------------------------------------------------------------------
+
+
+def _bh_qvalues(p_values: np.ndarray) -> np.ndarray:
+    """Benjamini-Hochberg adjusted p-values (= q-values) for a 1-D array.
+
+    NaN p-values pass through as NaN (treated as untestable). Non-NaN entries
+    are corrected as a single family; the BH rank is computed over them only,
+    so missing modality data doesn't dilute the multiple-testing burden of
+    the proteins we actually tested.
+
+    The implementation is the standard step-up:
+        sort p ascending → rank 1..n
+        raw_q_i = p_i * n / rank_i
+        enforce monotonicity from the right: q_i = min(raw_q_i, raw_q_{i+1}, ...)
+        clamp to [0, 1]
+    Equivalent to `scipy.stats.false_discovery_control(..., method='bh')` but
+    avoids a scipy>=1.11 hard dependency.
+    """
+    out = np.full_like(p_values, np.nan, dtype=float)
+    mask = np.isfinite(p_values)
+    if not mask.any():
+        return out
+    p = p_values[mask]
+    n = len(p)
+    order = np.argsort(p)
+    ranked = p[order]
+    raw = ranked * n / np.arange(1, n + 1)
+    # Monotonicity from the right
+    monotone = np.minimum.accumulate(raw[::-1])[::-1]
+    q_sorted = np.minimum(monotone, 1.0)
+    # Restore original order
+    q = np.empty_like(q_sorted)
+    q[order] = q_sorted
+    out[mask] = q
+    return out
+
+
+def _apply_fdr(df: pd.DataFrame, z_col: str, alpha: float = DEFAULT_FDR_ALPHA) -> pd.DataFrame:
+    """Add `<modality>_p`, `<modality>_q`, and `is_<modality>_outlier_fdr`
+    columns to `df` based on `z_col`. The modality name is derived by
+    stripping the trailing `_z` (e.g., `physchem_z` → `physchem`).
+
+    Statistics:
+      * `p`: one-sided upper-tail of the standard normal evaluated at z.
+        Peripherality is directional — only HIGH z represents an outlier —
+        so the test is one-sided.
+      * `q`: Benjamini-Hochberg adjusted p across the whole modality column.
+        Interpretation: "of all rows flagged at q ≤ α, an expected fraction
+        α are false discoveries."
+      * `is_<modality>_outlier_fdr`: `q ≤ alpha`. NaN q's flag False.
+    """
+    from scipy.special import erfc
+
+    if df.empty or z_col not in df.columns:
+        return df
+    modality = z_col[:-2] if z_col.endswith("_z") else z_col
+    df = df.copy()
+    z = pd.to_numeric(df[z_col], errors="coerce").to_numpy()
+    # One-sided upper-tail p-value of the standard normal: 0.5 * erfc(z/√2).
+    # scipy.special.erfc is vectorised in C; NaN inputs propagate to NaN
+    # outputs, so no explicit mask is needed.
+    with np.errstate(invalid="ignore"):
+        p_values = 0.5 * erfc(z / np.sqrt(2))
+    q_values = _bh_qvalues(p_values)
+    df[f"{modality}_p"] = p_values
+    df[f"{modality}_q"] = q_values
+    df[f"is_{modality}_outlier_fdr"] = (
+        pd.Series(q_values, index=df.index).fillna(1.0) <= alpha
+    )
+    return df
 
 
 # ---------------------------------------------------------------------------
@@ -166,6 +251,16 @@ def _load_modality_per_domain(
     The original sources use slightly different schemas (physchem calls it
     `parent_protein`, patristic uses `leaf`, structural uses `accession`).
     This standardizes them for the cross-modality join.
+
+    Also normalizes the `domain` column to its BASE label (strips `_copyN`
+    suffixes via `domain_splitting.base_domain`). Structural peripherality
+    can emit rows keyed `domain1` AND `domain1_copy2` for a single protein
+    when fold-redundancy detection has split a domain into copies; physchem
+    and patristic only emit the base label. Without this normalization the
+    outer-join in `cross_modality` silently drops the copy rows into
+    n_modalities_flagging=1 (or duplicates them as orphan rows). Multiple
+    copies are collapsed to one row per (OG, base_domain, accession): max z
+    (the most outlier-y copy wins) and OR-ed flag.
     """
     logger.info("%s: fetching per-OG peripherality CSVs for %d OG(s)",
                 modality, len(candidate_ogs))
@@ -183,7 +278,35 @@ def _load_modality_per_domain(
               accession_col: "accession"}
     combined = combined.rename(columns={k: v for k, v in rename.items() if k in combined.columns})
     keep = ["orthogroup", "domain", "accession", f"{modality}_z", f"is_{modality}_outlier"]
-    return combined[[c for c in keep if c in combined.columns]].copy()
+    combined = combined[[c for c in keep if c in combined.columns]].copy()
+
+    if "domain" in combined.columns:
+        combined["domain"] = combined["domain"].astype(str).map(base_domain)
+        # Aggregate copies to base. Only applies when the modality actually
+        # emitted multiple rows per (OG, base_domain, accession) — which today
+        # is only structural; physchem/patristic are no-ops because their
+        # source CSVs already key on base labels.
+        key = ["orthogroup", "domain", "accession"]
+        present_z = f"{modality}_z" in combined.columns
+        present_flag = f"is_{modality}_outlier" in combined.columns
+        # Require every grouping key actually exists before the groupby — a
+        # malformed source CSV missing `orthogroup` or `accession` would have
+        # KeyErrored deep inside pandas otherwise.
+        if all(k in combined.columns for k in key) and (present_z or present_flag):
+            agg: dict[str, str] = {}
+            if present_z:
+                agg[f"{modality}_z"] = "max"
+            if present_flag:
+                agg[f"is_{modality}_outlier"] = "any"
+            combined = (
+                combined.groupby(key, as_index=False, sort=False, dropna=False)
+                .agg(agg)
+            )
+            if present_flag:
+                combined[f"is_{modality}_outlier"] = (
+                    combined[f"is_{modality}_outlier"].fillna(False).astype(bool)
+                )
+    return combined
 
 
 def physchem_top(
@@ -358,15 +481,18 @@ def cross_modality(
     """Per-(OG, accession, domain) view across all THREE modalities.
 
     Outer-joins the three per-domain modality frames on `(orthogroup, domain,
-    accession)`. Each protein-domain row carries:
+    accession)`. The `domain` column is already base-normalized in
+    `_load_modality_per_domain` so structural's copy-suffixed rows collapse
+    onto the same key as physchem/patristic. Each protein-domain row carries:
 
       * `physchem_z` + `is_physchem_outlier`   (chemistry of the sequence)
       * `patristic_z` + `is_patristic_outlier` (position in the domain tree)
       * `structural_z` + `is_structural_outlier` (TM-align vs sampled reps)
-      * `n_modalities_flagging`  (0-3, sum of the three booleans)
+      * `n_modalities_flagging`  (0-3, sum of the three z-threshold booleans)
+      * `n_modalities_flagging_fdr` (0-3, sum of the three BH-FDR booleans)
 
-    Sorted by `n_modalities_flagging` desc, then by max signed z across the three
-    modalities desc. Proteins flagged by all three sit at the top.
+    Sorted by `n_modalities_flagging_fdr` desc, then `n_modalities_flagging`
+    desc, then `max_z` desc. FDR-confirmed candidates float to the top.
 
     All three inputs should be the **per-domain** loader output (columns
     `orthogroup, domain, accession, <metric>_z, is_<metric>_outlier`), not
@@ -403,26 +529,48 @@ def cross_modality(
     # Guarantee every modality column exists; missing-data rows are "not flagged".
     for modality in ("physchem", "patristic", "structural"):
         z_col, flag_col = f"{modality}_z", f"is_{modality}_outlier"
+        fdr_flag_col = f"is_{modality}_outlier_fdr"
+        q_col = f"{modality}_q"
         if z_col not in out.columns:
             out[z_col] = float("nan")
         if flag_col not in out.columns:
             out[flag_col] = False
         out[flag_col] = out[flag_col].fillna(False).astype(bool)
+        # FDR columns are optional — only present when triage() ran
+        # `_apply_fdr`. When missing, treat the FDR flag as False so the
+        # `_fdr` aggregates still compute cleanly.
+        if q_col not in out.columns:
+            out[q_col] = float("nan")
+        if fdr_flag_col not in out.columns:
+            out[fdr_flag_col] = False
+        out[fdr_flag_col] = out[fdr_flag_col].fillna(False).astype(bool)
 
     out["n_modalities_flagging"] = (
         out["is_physchem_outlier"].astype(int)
         + out["is_patristic_outlier"].astype(int)
         + out["is_structural_outlier"].astype(int)
     )
+    # FDR-controlled counterpart: how many modalities have q ≤ alpha for this
+    # row? Equivalent in spirit to `n_modalities_flagging` but using the BH
+    # threshold instead of the per-modality z-threshold. The "gold tier"
+    # candidate has BOTH counters at their max.
+    out["n_modalities_flagging_fdr"] = (
+        out["is_physchem_outlier_fdr"].astype(int)
+        + out["is_patristic_outlier_fdr"].astype(int)
+        + out["is_structural_outlier_fdr"].astype(int)
+    )
     # Tie-break the n=N rows by the maximum z across modalities (one-sided,
     # since peripherality is directional — negative z is "central", not an
     # outlier). A protein with extreme physchem AND tree position lands above
     # one with marginal flags in all three.
     out["max_z"] = out[["physchem_z", "patristic_z", "structural_z"]].max(axis=1, skipna=True)
+    # Smallest q across modalities (lowest = strongest evidence). NaN-aware
+    # min: if any modality has a real q, that wins; otherwise NaN.
+    out["min_q"] = out[["physchem_q", "patristic_q", "structural_q"]].min(axis=1, skipna=True)
 
     return out.sort_values(
-        by=["n_modalities_flagging", "max_z"],
-        ascending=[False, False],
+        by=["n_modalities_flagging_fdr", "n_modalities_flagging", "max_z"],
+        ascending=[False, False, False],
         na_position="last",
     ).reset_index(drop=True)
 
@@ -551,11 +699,10 @@ def fetch_uniprot_gene_names(
             a, {"gene_primary": "", "gene_names": "", "protein_name": "", "organism": ""}
         )
 
-    # Atomic write: tmp + rename so a crash mid-write doesn't leave a corrupt
-    # JSON that the next run would discard.
-    tmp_path = cache_path.with_suffix(cache_path.suffix + ".partial")
-    tmp_path.write_text(json.dumps(cached, indent=2, sort_keys=True))
-    tmp_path.replace(cache_path)
+    # Atomic write via the shared helper so the partial filename includes
+    # writer PID + uuid — matches the rest of the pipeline and gets swept by
+    # `make snakemake-clean` along with every other orphaned `.partial`.
+    bio_io.atomic_write_text(cache_path, json.dumps(cached, indent=2, sort_keys=True))
     return cached
 
 
@@ -680,6 +827,7 @@ def triage(
     patristic_z_threshold: float = DEFAULT_PATRISTIC_Z_THRESHOLD,
     structural_z_threshold: float = DEFAULT_STRUCTURAL_Z_THRESHOLD,
     rf_threshold: float = DEFAULT_RF_THRESHOLD,
+    fdr_alpha: float = DEFAULT_FDR_ALPHA,
     skip_gene_lookup: bool = False,
     skip_uniprot: bool = False,
     refresh_genes: bool = False,
@@ -718,6 +866,12 @@ def triage(
         physchem_full["is_physchem_outlier"] = (
             physchem_full["physchem_z"] >= physchem_z_threshold
         )
+        # FDR-controlled flag lives alongside the z-threshold flag — the "gold
+        # tier" candidate is one where BOTH agree. BH is applied within the
+        # modality (= 42k tests = 42k p-values); cross-modality multiple
+        # testing isn't compounded since the modalities are scientifically
+        # distinct hypotheses, not multiple comparisons of the same hypothesis.
+        physchem_full = _apply_fdr(physchem_full, "physchem_z", alpha=fdr_alpha)
 
     patristic_full = _load_modality_per_domain(
         cfg, modality="patristic",
@@ -731,6 +885,7 @@ def triage(
         patristic_full["is_patristic_outlier"] = (
             patristic_full["patristic_z"] >= patristic_z_threshold
         )
+        patristic_full = _apply_fdr(patristic_full, "patristic_z", alpha=fdr_alpha)
 
     structural_full = _load_modality_per_domain(
         cfg, modality="structural",
@@ -744,6 +899,7 @@ def triage(
         structural_full["is_structural_outlier"] = (
             structural_full["structural_z"] >= structural_z_threshold
         )
+        structural_full = _apply_fdr(structural_full, "structural_z", alpha=fdr_alpha)
 
     def _top(df: pd.DataFrame, z_col: str) -> pd.DataFrame:
         if df.empty:
@@ -820,10 +976,18 @@ def triage(
     def _count(df, col):
         return int(df.get(col, pd.Series(dtype=bool)).sum()) if not df.empty else 0
 
-    n_phys = _count(physchem, "is_physchem_outlier")
-    n_pat = _count(patristic, "is_patristic_outlier")
-    n_str = _count(structural, "is_structural_outlier")
+    # Count over the *_full frames (every (OG, domain, accession) row, before
+    # top-N truncation) so the z-threshold and FDR counts share the same
+    # denominator. Counting z-outliers in the truncated `physchem` / `patristic`
+    # / `structural` top tables would undercount any row ranked below the cutoff,
+    # making the two numbers in the summary refer to different row sets.
+    n_phys = _count(physchem_full, "is_physchem_outlier")
+    n_pat = _count(patristic_full, "is_patristic_outlier")
+    n_str = _count(structural_full, "is_structural_outlier")
     n_rf = _count(rf, "is_rf_outlier")
+    n_phys_fdr = _count(physchem_full, "is_physchem_outlier_fdr")
+    n_pat_fdr = _count(patristic_full, "is_patristic_outlier_fdr")
+    n_str_fdr = _count(structural_full, "is_structural_outlier_fdr")
     n_cross = (
         int((cross.get("n_modalities_flagging", pd.Series(dtype=int)) >= 2).sum())
         if not cross.empty else 0
@@ -832,14 +996,40 @@ def triage(
         int((cross.get("n_modalities_flagging", pd.Series(dtype=int)) >= 3).sum())
         if not cross.empty else 0
     )
+    n_cross_fdr = (
+        int((cross.get("n_modalities_flagging_fdr", pd.Series(dtype=int)) >= 2).sum())
+        if not cross.empty else 0
+    )
+    n_three_fdr = (
+        int((cross.get("n_modalities_flagging_fdr", pd.Series(dtype=int)) >= 3).sum())
+        if not cross.empty else 0
+    )
+    n_gold = (
+        int(((cross.get("n_modalities_flagging", pd.Series(dtype=int)) >= 2) &
+             (cross.get("n_modalities_flagging_fdr", pd.Series(dtype=int)) >= 2)).sum())
+        if not cross.empty else 0
+    )
     lines = [
         f"Triage run summary  ({pd.Timestamp.now(tz='UTC'):%Y-%m-%d %H:%M:%S UTC})",
+        "",
+        "Z-threshold flagging (one-sided z ≥ T):",
         f"  physchem   outliers (z >= {physchem_z_threshold}):   {n_phys}",
         f"  patristic  outliers (z >= {patristic_z_threshold}):  {n_pat}",
         f"  structural outliers (z >= {structural_z_threshold}): {n_str}",
         f"  RF discordant domains (norm_rf >= {rf_threshold}):  {n_rf}",
-        f"  CROSS-MODALITY (>=2 modalities flagging):           {n_cross}",
-        f"  TRIPLE-FLAG    (all 3 modalities flagging):         {n_three}",
+        "",
+        f"FDR-controlled flagging (Benjamini-Hochberg, q ≤ {fdr_alpha:.3g}):",
+        f"  physchem   outliers (q ≤ {fdr_alpha:.3g}):   {n_phys_fdr}",
+        f"  patristic  outliers (q ≤ {fdr_alpha:.3g}):  {n_pat_fdr}",
+        f"  structural outliers (q ≤ {fdr_alpha:.3g}): {n_str_fdr}",
+        "",
+        "Cross-modality counts:",
+        f"  CROSS-MODALITY z-only       (n_modalities_flagging     >=2):  {n_cross}",
+        f"  TRIPLE-FLAG    z-only       (n_modalities_flagging     >=3):  {n_three}",
+        f"  CROSS-MODALITY FDR-controlled (n_modalities_flagging_fdr >=2): {n_cross_fdr}",
+        f"  TRIPLE-FLAG    FDR-controlled (n_modalities_flagging_fdr >=3): {n_three_fdr}",
+        f"  GOLD TIER (≥2 z-flagged modalities AND ≥2 FDR-flagged modalities): {n_gold}",
+        "",
         f"  per-modality top-N kept:                            {n_top}",
         "",
         f"Outputs at {out_dir}:",

@@ -101,7 +101,11 @@ def _sticky_run_id_from_lock(local_results_dir: Path) -> str | None:
     return None
 
 
-def load_config(path: Path | str | None = None) -> Config:
+def load_config(
+    path: Path | str | None = None,
+    *,
+    run_id_override: str | None = None,
+) -> Config:
     """Load and validate the pipeline config.
 
     Resolves the `{run_id}` template in `s3.prefix`, auto-fills `run_id`
@@ -113,13 +117,16 @@ def load_config(path: Path | str | None = None) -> Config:
     multi-commit analysis doesn't scatter its outputs across multiple
     S3 prefixes. `make snakemake-clean` deletes `pipeline.lock` to
     explicitly start a new run.
+
+    `run_id_override` (used by the Snakefile to thread `--config run_id=X`
+    through to the resolved Config) wins over the YAML value when set.
     """
     yaml_path = Path(path) if path is not None else _DEFAULT_YAML
     raw = yaml.safe_load(yaml_path.read_text())
 
     local_results_dir = Path(raw["local"]["results_dir"]).expanduser()
 
-    run_id = raw.get("run_id", "auto")
+    run_id = run_id_override if run_id_override else raw.get("run_id", "auto")
     if run_id == "auto" or run_id is None:
         run_id = _sticky_run_id_from_lock(local_results_dir) or _auto_run_id()
     if not RUN_ID_RE.match(run_id):

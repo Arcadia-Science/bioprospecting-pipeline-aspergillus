@@ -125,3 +125,4 @@ data/protein_structures/alphafold/ted_lookup.pkl
 .snakemake/
 data/summaries/
 data/figures/
+.claude/

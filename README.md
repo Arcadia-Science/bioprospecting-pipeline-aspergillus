@@ -19,7 +19,7 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 │   │   │   ├── properties_outliers.py  # per-OG, in DAG (full mode)
 │   │   │   ├── figures.py              # post-pipeline: PNG → S3 + HTML gallery
 │   │   │   └── triage.py               # post-pipeline: ranked outliers + UniProt
-│   │   ├── steps/                  # CLI drivers (six DAG steps + triage)
+│   │   ├── steps/                  # CLI drivers (eight DAG steps + triage)
 │   │   ├── orthogroups.py          # OG resolver (`all` or a text file)
 │   │   ├── paths.py                # Canonical S3/local URI scheme
 │   │   ├── io.py                   # fsspec + atomic-write + listdir_cached
@@ -56,7 +56,7 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 
 ## What the pipeline does
 
-Per orthogroup, the pipeline runs **six** steps (which fall naturally into two groups):
+Per orthogroup, the pipeline runs **eight** steps (which fall naturally into two groups):
 
 ### Domain steps — run in both modes
 
@@ -93,8 +93,8 @@ Two modes, selectable via `pipeline.yaml` or `--config mode=…`:
 
 | Mode | Steps run | Typical wall-clock for 6 OGs at `CORES=4` |
 |---|---|---|
-| **`domain_only`** *(default for development)* | 1, 2, 3 | ~30 min |
-| **`full`** | 1, 2, 3, 4, 5, 6 | ~24 hours (TM-align dominates) |
+| **`domain_only`** *(default for development)* | 1, 2, 3, 4, 5 | ~30 min |
+| **`full`** | 1, 2, 3, 4, 5, 6, 7, 8 | ~24 hours (TM-align dominates) |
 
 The S3 namespace is **shared** across modes — running `domain_only` first and then `full` only re-runs the three whole-protein steps; the domain outputs are reused.
 
@@ -244,12 +244,10 @@ python -c "from aspergillus_bioutility import paths; from aspergillus_bioutility
 | Target | What |
 |---|---|
 | `make snakemake-dry` | Dry-run the DAG, show what would execute |
-| `make snakemake` | Execute the DAG. Override `OG_SPEC`, `CORES`, `SNAKE_MODE`. |
-| `make snakemake-clean` | Wipe Snakemake state + per-OG result fragments (forces full re-run) |
+| `make snakemake` | Execute the DAG. Override `OG_SPEC`, `CORES`, `SNAKE_MODE`, `RUN_ID`. |
+| `make snakemake-clean` | Wipe Snakemake state, per-OG result fragments, atomic-write partials, S3-write sentinels, and `.incomplete` markers (forces full re-run) |
 | `make figures` | Re-execute the summary-figures notebook in place |
 | `make triage` | Rank per-modality outliers, flag cross-modality candidates, annotate with UniProt gene names (`data/triage/`). Override knobs via `TOP_N`, `PHYSCHEM_Z`, `RF_THRESHOLD`, `TRIAGE_FLAGS`. |
-| `make run-domain-only` | Sequential (non-Snakemake) fallback — runs the three domain steps in order via the per-step CLIs |
-| `make run-full` | Sequential fallback — all six steps |
 | `make lint` / `make format` / `make pre-commit` | Standard housekeeping |
 
 ### Switching to `--mode full`
@@ -258,13 +256,19 @@ python -c "from aspergillus_bioutility import paths; from aspergillus_bioutility
 make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=full
 ```
 
-Same Snakefile, same outputs already in place are reused. Only the three additional whole-protein steps execute.
+Same Snakefile, same outputs already in place are reused. Only the three additional whole-protein steps (`tm_scores`, `patristic_distances`, `properties_outliers`) execute.
 
 ### Pinning the `run_id`
 
 `run_id: auto` resolves to `${YYYY_MM}_${git_short_sha}` on the **first** invocation, then becomes **sticky** — subsequent invocations reuse the value recorded in `data/summaries/pipeline.lock` so a multi-commit analysis doesn't scatter outputs across multiple S3 prefixes. To explicitly start fresh, `make snakemake-clean` (which removes `pipeline.lock`).
 
-To pin to a deliberate label instead, edit `pipeline_refactor/pipeline.yaml`:
+To pin a deliberate label for a single invocation, pass `RUN_ID` on the command line — this wins over the YAML value and resolves the S3 prefix accordingly:
+
+```bash
+make snakemake OG_SPEC=ogs.txt CORES=8 SNAKE_MODE=domain_only RUN_ID=2026_06_full473
+```
+
+To pin permanently, edit `pipeline_refactor/pipeline.yaml`:
 
 ```yaml
 run_id: 2026_06_my_run     # any string matching ^[0-9]{4}_[0-9]{2}_[A-Za-z0-9_\-]+$
@@ -307,6 +311,11 @@ domain_tree_analysis/
   domain_matrices/OG#######_domain<N>_distmat.csv
   domain_patristic/OG#######_domain<N>_patristic.csv.gz
   domain_vs_og_rf/OG#######_domain_rf_summary.csv
+patristic_peripherality/
+  OG#######_patristic_peripherality.csv     # per-(OG, domain, leaf) MAD-z
+structural_peripherality/
+  OG#######_structural_peripherality.csv    # per-(OG, domain, accession) MAD-z
+  OG#######_domain<N>_pairs.csv             # per-pair TM + seqid + length flags
 tm_scores/
   results/OG#######_pairs.csv
   plots/OG#######_tm_vs_seqid.png
@@ -324,17 +333,36 @@ Under `data/summaries/`, one row per OG:
 
 ```
 data/summaries/
-  domain_index.csv                   # from domain_splitting
-  domain_consensus_outliers.csv      # from domain_properties
-  domain_vs_og_rf.csv                # from domain_rf
-  tm_run_summary.csv                 # from tm_scores         (full mode only)
-  og_discordance_summary.csv         # from patristic_distances (full mode only)
-  properties_outlier_index.csv       # from properties_outliers (full mode only)
+  domain_index.csv                       # from domain_splitting
+  domain_consensus_outliers.csv          # from domain_properties
+  domain_vs_og_rf.csv                    # from domain_rf
+  patristic_peripherality_index.csv      # from patristic_peripherality
+  structural_peripherality_index.csv     # from structural_peripherality
+  tm_run_summary.csv                     # from tm_scores             (full mode only)
+  og_discordance_summary.csv             # from patristic_distances   (full mode only)
+  properties_outlier_index.csv           # from properties_outliers   (full mode only)
+```
+
+Sentinel/sidecar files that may also appear under `data/summaries/`:
+
+```
+pipeline.lock                            # config_hash + run_id + mode of last run
+*.s3_pair.ok                             # touched after a successful S3 sidecar write
+*.incomplete                             # written when fewer fragments aggregated than expected
+                                          # (one missing OG per line; see _concatenate_fragments)
 ```
 
 ### Figures → S3 (browse from a local HTML gallery)
 
 Run `make figures` after a pipeline invocation. By default, **every figure (aggregate + per-OG) is streamed to S3** under the run's prefix; a static HTML gallery is dropped locally at `data/figures/index.html`. Open that file in a browser — each `<img>` tag fetches its PNG directly from S3 via a 7-day presigned URL, with `loading="lazy"` so a 2000-image gallery doesn't melt the browser.
+
+The gallery embeds a sortable DataTables-powered candidate table built from `cross_modality.csv`. Per-row sparkline shows `(patristic_z, physchem_z, structural_z)` with three outline colours that encode which test flagged the cell:
+
+- 🔴 red outline — z-only (z ≥ 3.5 but q > 0.05)
+- 🔵 blue outline — q-only (q ≤ 0.05 but z < 3.5)
+- 🟣 purple outline — both (the **gold-tier** signal)
+
+A filter chip row at the top of the page subsets rows by `n_modalities_flagging_fdr` (3-of-3 / 2-of-3 / 1-of-3 / 0). Default sort is `n_mod_fdr desc`, then `n_mod desc`, then `max_z desc`. Both `n_mod` (z-threshold) and `n_mod_fdr` (FDR-controlled) plus `min_q` are exposed as table columns.
 
 ```bash
 make figures                  # all OGs → S3 + data/figures/index.html (presigned URLs)
@@ -375,7 +403,15 @@ data/triage/
 
 Gene names + species are joined in from UniProt's REST API in a single batched call. Results are cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json` so re-running the triage step is free. Override knobs via `make triage TOP_N=500 PHYSCHEM_Z=3.0` or pass extra flags via `TRIAGE_FLAGS="--skip-gene-lookup"` for offline runs.
 
-`cross_modality.csv` is per-`(orthogroup, domain, accession)` with `physchem_z`, `patristic_z`, `structural_z` and the corresponding `is_*_outlier` flags, plus `n_modalities_flagging` (0–3) and the joined UniProt annotations. Rows with `n_modalities_flagging == 3` are the strongest candidates — flagged independently by sequence properties, tree position, and 3D structure.
+`cross_modality.csv` is per-`(orthogroup, domain, accession)` and carries two parallel signals:
+
+| Column family | Columns | What |
+|---|---|---|
+| Raw z + z-threshold flags | `physchem_z`, `patristic_z`, `structural_z`, `is_physchem_outlier`, `is_patristic_outlier`, `is_structural_outlier`, `n_modalities_flagging` (0–3), `max_z` | One-sided z ≥ 3.5 (the per-modality `DEFAULT_*_Z_THRESHOLD`). `n_modalities_flagging` is the count of modalities flagging at this threshold. |
+| FDR-controlled flags | `physchem_p`, `patristic_p`, `structural_p`, `physchem_q`, `patristic_q`, `structural_q`, `is_physchem_outlier_fdr`, `is_patristic_outlier_fdr`, `is_structural_outlier_fdr`, `n_modalities_flagging_fdr` (0–3), `min_q` | One-sided p (standard-normal upper tail), Benjamini–Hochberg adjusted within each modality. `q ≤ DEFAULT_FDR_ALPHA = 0.05` sets the `*_fdr` flag. Override via `make triage TRIAGE_FLAGS="--fdr-alpha 0.01"`. |
+| Annotations | `gene_primary`, `gene_names`, `protein_name`, `organism` | Joined from UniProt (skipped under `--skip-uniprot` / `--skip-gene-lookup`). |
+
+The two signals are complementary: a row that's both `n_modalities_flagging ≥ 2` AND `n_modalities_flagging_fdr ≥ 2` is the **gold tier** — strong absolute effect AND statistically defensible. Rows with `n_modalities_flagging_fdr == 3` (independently FDR-flagged by sequence properties, tree position, and structure) are the strongest candidates.
 
 ---
 
@@ -392,7 +428,7 @@ Every step has been validated against the legacy notebooks on at least one ortho
 | `patristic_distances` | OG0001778 | Max abs diff `0.000e+00` over all 5,356 gene pairs |
 | `properties_outliers` | OG0001778 | Top outliers match the legacy ranking (biologically sensible edge-of-tree species) |
 
-End-to-end full-mode integration smoke ran in 484 s on OG0003085 (all six steps chained through the canonical `paths.*` URIs).
+End-to-end full-mode integration smoke ran in 484 s on OG0003085 (all eight steps chained through the canonical `paths.*` URIs).
 
 ---
 

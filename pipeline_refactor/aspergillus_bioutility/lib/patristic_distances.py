@@ -279,14 +279,11 @@ def aggregate_discordance(
 
     paths_written: list[str] = []
 
-    # Local per-OG summary (one row per OG). Atomic — a crash mid-write must
-    # not leave a half-written CSV that the next snakemake run treats as a
-    # valid `rule all` target.
-    og_summary_p = paths.og_discordance_summary_local(cfg=cfg)
-    bio_io.atomic_write_dataframe(stats_df, og_summary_p, index=False)
-    paths_written.append(str(og_summary_p))
-
-    # S3 per-pair discordance (large; one row per gene pair)
+    # Write the S3 per-pair discordance FIRST and the local summary LAST. The
+    # Snakefile tracks only the local summary; if the S3 write fails partway,
+    # the local summary will not exist and Snakemake retries the rule. The
+    # earlier order (local first, S3 second) silently succeeded the rule even
+    # when the S3 upload failed.
     pair_uri = paths.pair_discordance(cfg=cfg)
     buf = _stdlib_io.BytesIO()
     paired_sorted.to_csv(buf, index=False, compression="gzip")
@@ -294,6 +291,10 @@ def aggregate_discordance(
     with bio_io.open_for_write(pair_uri, mode="wb") as fh:
         fh.write(buf.read())
     paths_written.append(pair_uri)
+
+    og_summary_p = paths.og_discordance_summary_local(cfg=cfg)
+    bio_io.atomic_write_dataframe(stats_df, og_summary_p, index=False)
+    paths_written.append(str(og_summary_p))
 
     logger.info(
         "aggregate_discordance: %d pairs across %d OGs -> %s + %s",

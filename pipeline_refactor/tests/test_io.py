@@ -50,26 +50,43 @@ def test_s3_round_trip(mock_s3):
         assert f.read() == "hello s3"
 
 
+def _list_partial_keys(uri: str) -> list[str]:
+    """Return any partial-file siblings of `uri` left on S3. Partial names
+    are PID + uuid suffixed (`{key}.{pid}.{uuid}.partial`), so glob-match
+    rather than checking a fixed name. Returns [] when the parent prefix
+    has no objects at all (clean state)."""
+    import fsspec
+    fs = fsspec.filesystem("s3")
+    parent = uri.rsplit("/", 1)[0]
+    name = uri.rsplit("/", 1)[1]
+    try:
+        entries = fs.ls(parent)
+    except FileNotFoundError:
+        return []
+    return [k for k in entries if name in k and k.endswith(".partial")]
+
+
 def test_s3_atomic_write_promotes_partial_on_success(mock_s3):
     uri = f"s3://{BUCKET}/atomic/ok.txt"
-    partial = uri + ".partial"
     with bio_io.open_for_write(uri, mode="w") as f:
         f.write("done")
-    # Final key exists, .partial was renamed away.
+    # Final key exists, no leftover .{pid}.{uuid}.partial siblings.
     assert bio_io.exists(uri)
-    assert not bio_io.exists(partial)
+    assert _list_partial_keys(uri) == []
 
 
-def test_s3_atomic_write_leaves_partial_on_failure(mock_s3):
+def test_s3_atomic_write_cleans_up_partial_on_failure(mock_s3):
+    """An exception inside the open_for_write block must not leave an orphan
+    `.{pid}.{uuid}.partial` on S3 — PID/uuid-keyed partials would otherwise
+    accumulate forever across retries."""
     uri = f"s3://{BUCKET}/atomic/fail.txt"
-    partial = uri + ".partial"
     with pytest.raises(RuntimeError):
         with bio_io.open_for_write(uri, mode="w") as f:
             f.write("half")
             raise RuntimeError("boom")
-    # Final key was NOT created; the .partial is left for inspection.
+    # Final key was NOT created; the partial was cleaned up best-effort.
     assert not bio_io.exists(uri)
-    assert bio_io.exists(partial)
+    assert _list_partial_keys(uri) == []
 
 
 # ---------- localised() ----------

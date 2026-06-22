@@ -33,6 +33,7 @@ Usage:
 """
 
 from __future__ import annotations
+import contextlib
 import logging
 import sys
 from dataclasses import replace
@@ -44,6 +45,22 @@ from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import figures as fig_lib
 from aspergillus_bioutility.lib import triage as triage_lib
+
+
+@contextlib.contextmanager
+def _override_candidate_ogs(ogs: list[str]):
+    """Temporarily override triage's candidate-OG discovery. Restoring the
+    originals on exit prevents permanent module pollution if this script is
+    ever imported as a library."""
+    orig_phys = triage_lib._candidate_ogs_for_physchem
+    orig_tree = triage_lib._candidate_ogs_for_tree_modalities
+    triage_lib._candidate_ogs_for_physchem = lambda _cfg: ogs
+    triage_lib._candidate_ogs_for_tree_modalities = lambda _cfg: ogs
+    try:
+        yield
+    finally:
+        triage_lib._candidate_ogs_for_physchem = orig_phys
+        triage_lib._candidate_ogs_for_tree_modalities = orig_tree
 
 
 def _isolated_cfg(target_run_id: str):
@@ -112,15 +129,11 @@ def main(target_run_id: str, og_list_path: Path) -> int:
 
     # Triage normally enumerates candidate OGs by reading the local
     # `domain_consensus_outliers.csv` / `domain_index.csv` summaries — which
-    # we don't have in the isolated dir. Substitute the user-supplied OG list.
-    triage_lib._candidate_ogs_for_physchem = lambda _cfg: ogs
-    triage_lib._candidate_ogs_for_tree_modalities = lambda _cfg: ogs
-
-    # Run triage — reads per-OG modality CSVs from S3 under the target prefix,
-    # writes outputs to <isolated>/triage/. UniProt annotations reuse the
-    # shared on-disk cache at ~/.cache/aspergillus-bioutility/uniprot_genes.json.
+    # we don't have in the isolated dir. Substitute the user-supplied OG list,
+    # scoped to this call so triage_lib isn't permanently mutated.
     log.info("running triage for %d OG(s)...", len(ogs))
-    out_paths = triage_lib.triage(cfg)
+    with _override_candidate_ogs(ogs):
+        out_paths = triage_lib.triage(cfg)
     cross_modality_csv = out_paths["cross_modality"]
     log.info("triage CSVs:")
     for k, v in out_paths.items():

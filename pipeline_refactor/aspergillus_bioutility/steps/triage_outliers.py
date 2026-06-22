@@ -82,6 +82,18 @@ def _build_parser() -> argparse.ArgumentParser:
         help="norm_rf above which a (OG, domain) is flagged as topologically discordant.",
     )
     p.add_argument(
+        "--fdr-alpha",
+        type=float,
+        default=lib.DEFAULT_FDR_ALPHA,
+        help=(
+            "Benjamini-Hochberg FDR target. Each modality's z-scores are "
+            "converted to one-sided upper-tail p-values under the standard "
+            "normal null and BH-adjusted across the modality; the resulting "
+            "`is_*_outlier_fdr` flag (and `n_modalities_flagging_fdr` count) "
+            "lives alongside the z-threshold flag. Default 0.05."
+        ),
+    )
+    p.add_argument(
         "--skip-gene-lookup",
         action="store_true",
         help="Skip ALL annotation (no MSA species lookup, no UniProt). Offline runs.",
@@ -115,6 +127,7 @@ def main(argv: list[str] | None = None) -> int:
         patristic_z_threshold=args.patristic_z_threshold,
         structural_z_threshold=args.structural_z_threshold,
         rf_threshold=args.rf_threshold,
+        fdr_alpha=args.fdr_alpha,
         skip_gene_lookup=args.skip_gene_lookup,
         skip_uniprot=args.skip_uniprot,
         refresh_genes=args.refresh_genes,

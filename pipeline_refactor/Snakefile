@@ -45,7 +45,7 @@ from aspergillus_bioutility.config import load_config
 # Load config + resolve OG list once at parse time
 # ---------------------------------------------------------------------------
 
-CFG = load_config(config.get("config"))
+CFG = load_config(config.get("config"), run_id_override=config.get("run_id"))
 MODE = config.get("mode", CFG.mode)
 if MODE not in {"full", "domain_only"}:
     raise ValueError(f"mode must be 'full' or 'domain_only' (got {MODE!r})")
@@ -107,18 +107,15 @@ def _fragment(step: str, og: str) -> str:
 def _write_fragment(fragment_path: str, result: dict) -> None:
     """Persist one OG's `process_orthogroup` result as a single-row CSV.
 
-    Atomic: writes to ``{path}.partial`` then renames on success. A SIGKILL
-    between the two leaves the fragment absent (not partial), so Snakemake
-    retries cleanly on the next invocation.
+    Routes through `bio_io.atomic_write_dataframe` so the partial filename
+    includes the writer's PID + uuid (matching the rest of the pipeline) —
+    concurrent rule executions never collide and a SIGKILL leaves an
+    identifiable orphan that `make snakemake-clean` sweeps.
     """
-    p = Path(fragment_path)
-    p.parent.mkdir(parents=True, exist_ok=True)
     # Lists need to be serialised so they round-trip cleanly through CSV.
     row = {k: (";".join(map(str, v)) if isinstance(v, list) else v)
            for k, v in result.items()}
-    tmp = p.with_suffix(p.suffix + ".partial")
-    pd.DataFrame([row]).to_csv(tmp, index=False)
-    tmp.replace(p)
+    bio_io.atomic_write_dataframe(pd.DataFrame([row]), Path(fragment_path), index=False)
 
 
 def _concatenate_fragments(step: str, target_path: Path) -> None:
@@ -126,11 +123,20 @@ def _concatenate_fragments(step: str, target_path: Path) -> None:
 
     Fails loudly if zero fragments exist but OGs were requested — silently
     writing an empty CSV would let downstream `make figures` quietly skip
-    plots and hide the fact that no per-OG jobs ran. When some fragments
-    exist but fewer than expected, warns but still produces the partial
-    output so partial-progress isn't lost.
+    plots and hide the fact that no per-OG jobs ran.
+
+    When some fragments exist but fewer than expected (typically because
+    `--keep-going` was used and some per-OG rules failed), still writes
+    the canonical summary so partial progress isn't lost — BUT also writes
+    a sibling `.incomplete` sentinel listing the missing OGs. Downstream
+    consumers (triage, figures) read the sentinel and flag the run as
+    partial; without it Snakemake's `rule all` would silently succeed
+    against a partial output.
     """
     fragments = sorted((FRAGMENTS_ROOT / step).glob("*.csv"))
+    incomplete_sentinel = target_path.with_suffix(target_path.suffix + ".incomplete")
+    # Drop any stale sentinel from a prior run; we'll re-write below if needed.
+    incomplete_sentinel.unlink(missing_ok=True)
     if not fragments:
         if OGS:
             raise RuntimeError(
@@ -142,12 +148,17 @@ def _concatenate_fragments(step: str, target_path: Path) -> None:
         bio_io.atomic_write_text(target_path, "")
         return
     if len(fragments) < len(OGS):
+        found_ogs = {f.stem for f in fragments}
+        missing = sorted(set(OGS) - found_ogs)
         print(
             f"[Snakefile] WARNING: aggregate_{step} has {len(fragments)}/"
-            f"{len(OGS)} fragments — {len(OGS) - len(fragments)} OG(s) "
-            "failed or were not run. Inspect .snakemake/log and re-run "
-            "to fill the gaps."
+            f"{len(OGS)} fragments — {len(missing)} OG(s) failed or were "
+            f"not run. Writing partial summary; downstream readers will "
+            f"see {incomplete_sentinel.name} and flag the run as partial."
         )
+        # Sentinel body: one missing OG per line. Cheap to inspect and lets
+        # operators script `xargs` re-runs of the gaps if desired.
+        bio_io.atomic_write_text(incomplete_sentinel, "\n".join(missing) + "\n")
     df = pd.concat([pd.read_csv(f) for f in fragments], ignore_index=True)
     # Atomic write: a SIGKILL between concat and write must not leave a
     # half-written canonical summary that the next Snakemake run treats
@@ -321,18 +332,27 @@ if MODE == "full":
     rule aggregate_patristic_discordance:
         """Cross-tree-set discordance: depends on every per-OG patristic fragment.
 
-        `aggregate_discordance` writes TWO files — the local per-OG summary CSV
-        AND a per-pair CSV on S3. Both must be declared as outputs so Snakemake
-        re-runs the rule if either is deleted; previously only the local summary
-        was tracked.
+        `aggregate_discordance` writes the local per-OG summary CSV AND a per-pair
+        CSV on S3. Snakemake treats outputs as local filesystem paths and cannot
+        track an `s3://...` URI directly. To keep the two-file write coupled, the
+        function writes the S3 pair file FIRST and the local summary LAST: a
+        partial failure leaves the local summary absent and Snakemake re-runs
+        cleanly.
+
+        Operational caveat: deleting the S3 pair file independently of the local
+        summary will NOT trigger a re-run on its own. To force re-aggregation,
+        also delete the local summary CSV (or touch a `.s3_pair.ok` sibling
+        sentinel — written after the S3 upload as a local output Snakemake CAN
+        track).
         """
         input: expand(_fragment("patristic_distances", "{og}"), og=OGS)
         output:
-            local_summary = str(paths.og_discordance_summary_local(cfg=CFG)),
-            pair_discordance = str(paths.pair_discordance(cfg=CFG)),
+            summary=str(paths.og_discordance_summary_local(cfg=CFG)),
+            s3_pair_ok=str(paths.og_discordance_summary_local(cfg=CFG)) + ".s3_pair.ok",
         run:
             from aspergillus_bioutility.lib import patristic_distances as pd_lib
             pd_lib.aggregate_discordance(OGS, cfg=CFG)
+            Path(output.s3_pair_ok).touch()
 
 
 rule aggregate_patristic_peripherality:

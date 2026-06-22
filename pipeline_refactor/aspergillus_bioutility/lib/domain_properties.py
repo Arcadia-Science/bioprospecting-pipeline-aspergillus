@@ -341,7 +341,11 @@ def compute_physchem_peripherality(
         .agg(
             physchem_peripherality_z=("physchem_peripherality_z", aggfun),
             n_domains_scored=("domain", "nunique"),
-            is_domain_poor=("is_domain_poor", "max"),
+            # `groupby(...).agg(("is_domain_poor", "any"))` preserves the bool
+            # dtype; `"max"` here would coerce to int because the bool column's
+            # max is computed numerically. Downstream code (gallery, triage)
+            # expects an actual bool.
+            is_domain_poor=("is_domain_poor", "any"),
         )
         .reset_index()
         .sort_values("physchem_peripherality_z", ascending=False)

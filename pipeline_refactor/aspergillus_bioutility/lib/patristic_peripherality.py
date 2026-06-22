@@ -142,11 +142,20 @@ def compute_for_og(og: str, *, cfg: Config) -> pd.DataFrame:
             continue
 
         n_leaves = int(matrix.shape[0])
-        # `mean_dist[leaf]` averages over the row, which includes the leaf's
-        # own zero on the diagonal. The constant offset doesn't affect the
-        # MAD-z ranking, so we don't bother removing the diagonal.
-        mean_dist = matrix.mean(axis=1)
-        median_dist = matrix.median(axis=1)
+        # Exclude the zero diagonal from the per-leaf summary so the persisted
+        # `mean_dist` / `median_dist` columns are the actual mean / median of
+        # distances TO OTHER LEAVES, not biased by the self-distance. The MAD-z
+        # ranking is invariant under a constant offset and was unaffected by the
+        # earlier diagonal-included calculation, but the raw values written to
+        # disk were biased low by (N-1)/N and not cross-domain comparable.
+        np_matrix = matrix.to_numpy(dtype=float).copy()
+        if np_matrix.shape[0] == np_matrix.shape[1]:
+            np.fill_diagonal(np_matrix, np.nan)
+        with np.errstate(invalid="ignore"):
+            mean_vals = np.nanmean(np_matrix, axis=1)
+            median_vals = np.nanmedian(np_matrix, axis=1)
+        mean_dist = pd.Series(mean_vals, index=matrix.index)
+        median_dist = pd.Series(median_vals, index=matrix.index)
 
         if n_leaves < MIN_LEAVES_FOR_PERIPHERALITY:
             # Compute the metrics anyway but mark them with z=NaN — too few

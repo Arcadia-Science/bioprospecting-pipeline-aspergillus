@@ -32,6 +32,29 @@ def test_explicit_run_id_overrides_auto(tmp_path):
     assert cfg.s3_prefix.endswith("2026_06_abc1234")
 
 
+def test_run_id_override_wins_over_yaml(tmp_path):
+    """`run_id_override` (used by the Snakefile to thread `--config run_id=X`)
+    wins over the YAML value, and resolves the S3 prefix accordingly."""
+    base = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
+    base["run_id"] = "2026_06_abc1234"
+    p = tmp_path / "pipeline.yaml"
+    p.write_text(yaml.safe_dump(base))
+    cfg = load_config(p, run_id_override="2026_06_cli_pin")
+    assert cfg.run_id == "2026_06_cli_pin"
+    assert cfg.s3_prefix.endswith("2026_06_cli_pin")
+
+
+def test_run_id_override_none_falls_through_to_yaml(tmp_path):
+    """An empty `run_id_override` (e.g. when the Makefile omits the flag)
+    must not stomp on the YAML value."""
+    base = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
+    base["run_id"] = "2026_06_abc1234"
+    p = tmp_path / "pipeline.yaml"
+    p.write_text(yaml.safe_dump(base))
+    cfg = load_config(p, run_id_override=None)
+    assert cfg.run_id == "2026_06_abc1234"
+
+
 def test_invalid_mode_raises(tmp_path):
     base = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
     base["mode"] = "halfway"

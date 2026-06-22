@@ -255,7 +255,11 @@ def rf_vs_og(domain_tree: Tree, og_tree: Tree, *, min_shared: int = MIN_SHARED) 
 # Reference OG tree lookup
 # ---------------------------------------------------------------------------
 
-_ref_lookup: dict[str, str] | None = None
+# Cache keyed by the noveltree tree prefix. Two configs that point at different
+# upstream trees (e.g. tests vs production) must not share the lookup, so we
+# key on the prefix itself rather than seeding a process-global singleton from
+# whichever cfg called first.
+_ref_lookup_by_prefix: dict[str, dict[str, str]] = {}
 
 
 def _build_ref_lookup(cfg: Config) -> dict[str, str]:
@@ -282,11 +286,13 @@ def _build_ref_lookup(cfg: Config) -> dict[str, str]:
 
 def get_og_tree(og: str, *, cfg: Config | None = None) -> Tree | None:
     """Return the parsed full-protein reference tree for an OG, or None."""
-    global _ref_lookup
     cfg = cfg if cfg is not None else load_config()
-    if _ref_lookup is None:
-        _ref_lookup = _build_ref_lookup(cfg)
-    uri = _ref_lookup.get(og)
+    prefix = cfg.noveltree_tree_prefix.rstrip("/") + "/original/"
+    lookup = _ref_lookup_by_prefix.get(prefix)
+    if lookup is None:
+        lookup = _build_ref_lookup(cfg)
+        _ref_lookup_by_prefix[prefix] = lookup
+    uri = lookup.get(og)
     if uri is None:
         return None
     with bio_io.open_for_read(uri, mode="r") as fh:
@@ -300,9 +306,8 @@ def get_og_tree(og: str, *, cfg: Config | None = None) -> Tree | None:
 
 
 def _clear_ref_cache_for_tests() -> None:
-    """Test helper: drop the cached reference lookup."""
-    global _ref_lookup
-    _ref_lookup = None
+    """Test helper: drop every cached reference lookup."""
+    _ref_lookup_by_prefix.clear()
 
 
 # ---------------------------------------------------------------------------

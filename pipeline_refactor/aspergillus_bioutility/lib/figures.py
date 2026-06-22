@@ -118,6 +118,41 @@ def _safe_float(v) -> float | None:
     return f
 
 
+def _safe_bool(v) -> bool:
+    """Convert pandas/numpy scalar to bool (False for NaN/None).
+
+    Plain `bool(nan)` returns True (truthy float), which would silently flag
+    every row whose source cell was missing.
+    """
+    if v is None:
+        return False
+    try:
+        if pd.isna(v):
+            return False
+    except (TypeError, ValueError):
+        pass
+    return bool(v)
+
+
+def _safe_int(v, default: int = 0) -> int:
+    """Convert pandas/numpy scalar to int (default for NaN/None).
+
+    Plain `int(nan or 0)` raises because `nan or 0` evaluates to `nan`
+    (truthy float) and `int(nan)` fails.
+    """
+    if v is None:
+        return default
+    try:
+        if pd.isna(v):
+            return default
+    except (TypeError, ValueError):
+        pass
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return default
+
+
 #: Default location of the human → Aspergillus ortholog TSV produced by the
 #: AFDB ortholog-search step. The path is repo-root relative; pass an explicit
 #: `human_orthologs_tsv` to `generate_gallery` to override.
@@ -184,23 +219,39 @@ def _load_triage_rows(triage_csv_path: Path | None) -> list[dict]:
         logger.warning("triage CSV unreadable at %s (%s); table will be empty",
                        triage_csv_path, type(exc).__name__, exc_info=True)
         return []
+    def _safe_str(val) -> str:
+        # `str(NaN)` returns "nan" (truthy), so `str(val) or ""` doesn't
+        # catch NaN-valued IDs. Use pd.isna so missing IDs render as "".
+        return "" if pd.isna(val) else str(val)
+
     rows: list[dict] = []
     for _, r in df.iterrows():
         rows.append({
-            "og": str(r.get("orthogroup", "")) or "",
-            "domain": str(r.get("domain", "")) or "",
-            "accession": str(r.get("accession", "")) or "",
+            "og": _safe_str(r.get("orthogroup")),
+            "domain": _safe_str(r.get("domain")),
+            "accession": _safe_str(r.get("accession")),
             "gene": (str(r.get("gene_primary", "")) or "") if pd.notna(r.get("gene_primary")) else "",
             "protein_name": (str(r.get("protein_name", "")) or "") if pd.notna(r.get("protein_name")) else "",
             "organism": (str(r.get("organism", "")) or "") if pd.notna(r.get("organism")) else "",
             "physchem_z": _safe_float(r.get("physchem_z")),
             "patristic_z": _safe_float(r.get("patristic_z")),
             "structural_z": _safe_float(r.get("structural_z")),
-            "is_physchem_outlier": bool(r.get("is_physchem_outlier", False)),
-            "is_patristic_outlier": bool(r.get("is_patristic_outlier", False)),
-            "is_structural_outlier": bool(r.get("is_structural_outlier", False)),
-            "n_mod": int(r.get("n_modalities_flagging", 0) or 0),
+            "is_physchem_outlier": _safe_bool(r.get("is_physchem_outlier", False)),
+            "is_patristic_outlier": _safe_bool(r.get("is_patristic_outlier", False)),
+            "is_structural_outlier": _safe_bool(r.get("is_structural_outlier", False)),
+            # FDR-controlled flags + q-values (BH across the whole modality).
+            # `_safe_bool` returns False for NaN; backward-compat with
+            # cross_modality CSVs from before the FDR machinery was added.
+            "is_physchem_outlier_fdr": _safe_bool(r.get("is_physchem_outlier_fdr", False)),
+            "is_patristic_outlier_fdr": _safe_bool(r.get("is_patristic_outlier_fdr", False)),
+            "is_structural_outlier_fdr": _safe_bool(r.get("is_structural_outlier_fdr", False)),
+            "physchem_q": _safe_float(r.get("physchem_q")),
+            "patristic_q": _safe_float(r.get("patristic_q")),
+            "structural_q": _safe_float(r.get("structural_q")),
+            "n_mod": _safe_int(r.get("n_modalities_flagging")),
+            "n_mod_fdr": _safe_int(r.get("n_modalities_flagging_fdr")),
             "max_z": _safe_float(r.get("max_z")),
+            "min_q": _safe_float(r.get("min_q")),
         })
     return rows
 
@@ -331,7 +382,17 @@ a.og-link::after {{ content: " ↓"; font-size: 10px; opacity: 0.5; }}
 /* Significant-modality outlier: black outline. `outline` (not `border`) so the
  * cell's pixel size doesn't change — keeps the row vertical rhythm consistent
  * and makes "above threshold" visually obvious vs. "near-significant". */
-.spark-cell.outlier {{ outline: 2px solid #000; outline-offset: 0; }}
+/* Outline encodes WHICH test fired:
+ *   .z-only    red    — z >= 3.5 but BH q > 0.05 (fixed-threshold flag only)
+ *   .q-only    blue   — BH q <= 0.05 but z < 3.5 (FDR-only)
+ *   .both      purple — both fired (the strong signal; "gold tier")
+ *   (neither)         — no outline
+ * Same scheme used for tree-tip rings in cell 22 of make_figures.ipynb. */
+.spark-cell.z-only {{ outline: 2px solid #d62728; outline-offset: 0; }}   /* red */
+.spark-cell.q-only {{ outline: 2px solid #1f77b4; outline-offset: 0; }}   /* blue */
+.spark-cell.both   {{ outline: 2px solid #7e2eb1; outline-offset: 0; }}   /* purple */
+/* Legacy class name kept for older HTML snapshots — same as `.both`. */
+.spark-cell.outlier {{ outline: 2px solid #7e2eb1; outline-offset: 0; }}
 .spark-cell.nan {{ background: #e5e7eb; }}
 .note {{
     background: var(--warn-bg); border: 1px solid var(--warn-border);
@@ -397,12 +458,21 @@ details.og-section[open] summary::before {{ content: "▾ "; }}
     <h1>{title}</h1>
     <p class="meta">{meta}</p>
     <div class="filter-bar">
-        <strong>Candidate filter:</strong>
+        <strong>FDR filter (modalities at q ≤ 0.05):</strong>
         <button class="chip active" data-filter="all">All</button>
-        <button class="chip" data-filter="3">3-of-3 flagged</button>
-        <button class="chip" data-filter="2">2-of-3 flagged</button>
-        <button class="chip" data-filter="1">1-of-3 flagged</button>
-        <button class="chip" data-filter="0">0 flagged</button>
+        <button class="chip" data-filter="3">3-of-3</button>
+        <button class="chip" data-filter="2">2-of-3</button>
+        <button class="chip" data-filter="1">1-of-3</button>
+        <button class="chip" data-filter="0">0</button>
+        <span style="margin-left:16px;font-size:11px;color:var(--muted)">
+            sparkline outline:
+            <span style="display:inline-block;width:11px;height:11px;border-radius:2px;background:#fff;outline:2px solid #d62728;vertical-align:middle"></span>
+            z-only ·
+            <span style="display:inline-block;width:11px;height:11px;border-radius:2px;background:#fff;outline:2px solid #1f77b4;vertical-align:middle"></span>
+            q-only ·
+            <span style="display:inline-block;width:11px;height:11px;border-radius:2px;background:#fff;outline:2px solid #7e2eb1;vertical-align:middle"></span>
+            both
+        </span>
     </div>
 </header>
 
@@ -431,6 +501,34 @@ details.og-section[open] summary::before {{ content: "▾ "; }}
 <script>
 const DATA = JSON.parse(document.getElementById('gallery-data').textContent);
 
+// ---------- Triage-table column layout ----------
+// Column order MUST match the row array assembled below in tableData.map().
+// Centralizing the indices here makes adding/removing columns a one-line
+// change instead of hunting through targets/order/createdRow/chip-filter.
+const COL = {{
+    OG:              0,
+    DOMAIN:          1,
+    ACCESSION:       2,
+    GENE:            3,
+    PROTEIN_NAME:    4,
+    ORGANISM:        5,
+    HUMAN_GENE:      6,
+    HUMAN_PROTEIN:   7,
+    PATRISTIC_Z:     8,
+    PHYSCHEM_Z:      9,
+    STRUCTURAL_Z:   10,
+    N_MOD:          11,
+    N_MOD_FDR:      12,
+    MAX_Z:          13,
+    MIN_Q:          14,
+    SPARKLINE:      15,
+    FLAGS_INDEX:    16,  // hidden — searchable text index of modality flags
+}};
+const NUMERIC_COLS = [
+    COL.PATRISTIC_Z, COL.PHYSCHEM_Z, COL.STRUCTURAL_Z,
+    COL.N_MOD, COL.N_MOD_FDR, COL.MAX_Z, COL.MIN_Q,
+];
+
 // ---------- z-score sparkline (matches coolwarm: blue<0, red>0) ----------
 const Z_VMAX = 5;  // visual scaling reference; >|5| saturates
 function zColor(z) {{
@@ -440,26 +538,41 @@ function zColor(z) {{
     if (z >= 0) return `rgba(214, 39, 40, ${{alpha}})`;  // red for positive (peripheral)
     return `rgba(31, 119, 180, ${{alpha}})`;             // blue for negative (central)
 }}
-function zCell(z, isOutlier) {{
+function zCell(z, isZFlag, isQFlag, qValue) {{
     if (z === null || z === undefined || isNaN(z)) {{
         return '<span class="spark-cell nan" title="n/a"></span>';
     }}
-    // `outlier` class adds a black outline to make above-threshold cells pop
-    // visually (vs. cells that are near-significant but didn't quite clear T).
-    const cls = isOutlier ? "spark-cell outlier" : "spark-cell";
-    const tip = `z=${{z.toFixed(2)}}` + (isOutlier ? " (outlier)" : "");
+    // Outline color encodes which test(s) flagged this cell:
+    //   red    z-only  (z ≥ 3.5 but q > 0.05)
+    //   blue   q-only  (q ≤ 0.05 but z < 3.5)
+    //   purple both    (the "gold tier" signal)
+    let cls = "spark-cell";
+    if (isZFlag && isQFlag) cls = "spark-cell both";
+    else if (isZFlag)       cls = "spark-cell z-only";
+    else if (isQFlag)       cls = "spark-cell q-only";
+    let tip = `z=${{z.toFixed(2)}}`;
+    if (qValue !== null && qValue !== undefined && !isNaN(qValue)) {{
+        tip += `  q=${{qValue.toExponential(2)}}`;
+    }}
+    if (isZFlag && isQFlag) tip += "  [z+q]";
+    else if (isZFlag)       tip += "  [z-only]";
+    else if (isQFlag)       tip += "  [q-only]";
     return `<span class="${{cls}}" style="background:${{zColor(z)}}" title="${{tip}}"></span>`;
 }}
 function sparkline(row) {{
     // Same modality order as the multi-modality tree: patristic (closest to
-    // tree) → physchem (middle) → structural (closest to label). Keeping the
-    // two views aligned means a row's sparkline reads left-to-right the same
-    // way as a tip's dot triplet.
+    // tree) → physchem (middle) → structural (closest to label). Outline
+    // color per cell follows the (z, q) combination above.
     return `<span class="sparkline">` +
-        zCell(row.patristic_z, row.is_patristic_outlier) +
-        zCell(row.physchem_z,  row.is_physchem_outlier) +
-        zCell(row.structural_z, row.is_structural_outlier) +
+        zCell(row.patristic_z,  row.is_patristic_outlier,  row.is_patristic_outlier_fdr,  row.patristic_q) +
+        zCell(row.physchem_z,   row.is_physchem_outlier,   row.is_physchem_outlier_fdr,   row.physchem_q) +
+        zCell(row.structural_z, row.is_structural_outlier, row.is_structural_outlier_fdr, row.structural_q) +
         `</span>`;
+}}
+function fmtQ(q) {{
+    if (q === null || q === undefined || isNaN(q)) return '—';
+    if (q < 1e-3) return q.toExponential(1);
+    return q.toFixed(3);
 }}
 function fmtZ(z) {{
     if (z === null || z === undefined || isNaN(z)) return '—';
@@ -492,7 +605,7 @@ $(document).ready(function() {{
                 r.gene, r.protein_name, r.organism,
                 hGene, hProt,
                 fmtZ(r.patristic_z), fmtZ(r.physchem_z), fmtZ(r.structural_z),
-                r.n_mod, fmtZ(r.max_z), sparkline(r),
+                r.n_mod, r.n_mod_fdr, fmtZ(r.max_z), fmtQ(r.min_q), sparkline(r),
                 // Hidden field for filtering — searchable index of the modalities flagged.
                 (r.is_physchem_outlier ? 'physchem ' : '') +
                 (r.is_patristic_outlier ? 'patristic ' : '') +
@@ -503,31 +616,34 @@ $(document).ready(function() {{
             data: tableData,
             pageLength: 25,
             lengthMenu: [10, 25, 50, 100, 250],
-            order: [[11, 'desc'], [12, 'desc']],
+            // Default sort: n_mod_fdr desc (FDR-confirmed strongest first),
+            // then n_mod desc (z-threshold tiebreaker), then max_z desc.
+            order: [[COL.N_MOD_FDR, 'desc'], [COL.N_MOD, 'desc'], [COL.MAX_Z, 'desc']],
             columnDefs: [
                 // Make the OG cell a link that scrolls to + opens that OG's
                 // per-OG section. Raw string is preserved for sort/search;
                 // only the rendered display is wrapped.
-                {{ targets: [0], render: function(data, type) {{
+                {{ targets: [COL.OG], render: function(data, type) {{
                     if (type === 'display') {{
                         return `<a class="og-link" href="#og-${{data}}" onclick="return openOgSection(event, '${{data}}')">${{data}}</a>`;
                     }}
                     return data;
                 }} }},
-                {{ targets: [2], className: 'acc' }},
+                {{ targets: [COL.ACCESSION], className: 'acc' }},
                 // Searchable text columns: OG / domain / accession / gene /
                 // protein name / organism / human gene / human protein /
                 // hidden modality-flags index. Numeric + sparkline columns
                 // are sortable but NOT searchable — otherwise typing e.g. "3"
                 // matched every z-score row, drowning out name hits.
-                {{ targets: [8, 9, 10, 11, 12], className: 'num', searchable: false }},
-                {{ targets: [13], orderable: false, searchable: false }},
-                {{ targets: [14], visible: false, searchable: true }},
+                {{ targets: NUMERIC_COLS, className: 'num', searchable: false }},
+                {{ targets: [COL.SPARKLINE], orderable: false, searchable: false }},
+                {{ targets: [COL.FLAGS_INDEX], visible: false, searchable: true }},
             ],
             createdRow: function(row, data) {{
-                const nMod = data[11];
-                if (nMod === 3) $(row).addClass('three-mod-row');
-                else if (nMod === 2) $(row).addClass('outlier-row');
+                const nMod = data[COL.N_MOD], nModFdr = data[COL.N_MOD_FDR];
+                // Gold tier: 3-of-3 FDR-flagged (the highest-confidence signal).
+                if (nModFdr === 3) $(row).addClass('three-mod-row');
+                else if (nModFdr >= 2 || nMod >= 2) $(row).addClass('outlier-row');
             }},
             language: {{
                 search: "Search:",
@@ -545,9 +661,11 @@ $(document).ready(function() {{
         $(this).addClass('active');
         if (!dt) return;
         const f = $(this).data('filter');
-        // Column 11 = n_mod (was 9 before human-ortholog columns were inserted).
-        if (f === 'all') dt.column(11).search('').draw();
-        else dt.column(11).search('^' + f + '$', true, false).draw();
+        // n_mod_fdr (FDR-controlled count). Filtering on the FDR variant
+        // rather than the raw z-threshold count surfaces the
+        // statistically-defensible candidates first.
+        if (f === 'all') dt.column(COL.N_MOD_FDR).search('').draw();
+        else dt.column(COL.N_MOD_FDR).search('^' + f + '$', true, false).draw();
     }});
     renderPerOgSections();
 }});
@@ -576,9 +694,9 @@ function openDetail(og, domain, accession) {{
         html.push(`<p class="panel-meta">${{accession}}${{parts.length ? ' · ' + parts.join(' · ') : ''}}</p>`);
         // Z summary with sparkline
         html.push('<div class="z-summary">');
-        html.push(`<div class="z-item">${{zCell(r.patristic_z, r.is_patristic_outlier)}}<span>patristic ${{fmtZ(r.patristic_z)}}</span></div>`);
-        html.push(`<div class="z-item">${{zCell(r.physchem_z, r.is_physchem_outlier)}}<span>physchem ${{fmtZ(r.physchem_z)}}</span></div>`);
-        html.push(`<div class="z-item">${{zCell(r.structural_z, r.is_structural_outlier)}}<span>structural ${{fmtZ(r.structural_z)}}</span></div>`);
+        html.push(`<div class="z-item">${{zCell(r.patristic_z, r.is_patristic_outlier, r.is_patristic_outlier_fdr, r.patristic_q)}}<span>patristic ${{fmtZ(r.patristic_z)}} (q=${{fmtQ(r.patristic_q)}})</span></div>`);
+        html.push(`<div class="z-item">${{zCell(r.physchem_z, r.is_physchem_outlier, r.is_physchem_outlier_fdr, r.physchem_q)}}<span>physchem ${{fmtZ(r.physchem_z)}} (q=${{fmtQ(r.physchem_q)}})</span></div>`);
+        html.push(`<div class="z-item">${{zCell(r.structural_z, r.is_structural_outlier, r.is_structural_outlier_fdr, r.structural_q)}}<span>structural ${{fmtZ(r.structural_z)}} (q=${{fmtQ(r.structural_q)}})</span></div>`);
         html.push('</div>');
         html.push(`<p style="font-size:12px;color:var(--muted);margin:0 0 8px 0"><strong>${{r.n_mod}}</strong>/3 modalities flagged</p>`);
     }}
@@ -700,6 +818,7 @@ def generate_gallery(
     extra_metadata: dict | None = None,
     triage_csv_path: Path | None = None,
     human_orthologs_tsv: Path | None = None,
+    disable_triage_table: bool = False,
 ) -> Path:
     """Write a self-contained interactive HTML gallery.
 
@@ -719,7 +838,9 @@ def generate_gallery(
     vanilla JS — only dependency is DataTables.js from CDN.
 
     `triage_csv_path` defaults to `paths.triage_cross_modality_local(cfg)`
-    when not passed. Pass `None` explicitly to suppress the table.
+    when not passed; the table is auto-loaded if that file exists. To suppress
+    the table even when a default CSV exists (e.g. when rendering a snapshot
+    for a different run_id), pass `disable_triage_table=True`.
     """
     output_path.parent.mkdir(parents=True, exist_ok=True)
     extra_metadata = extra_metadata or {}
@@ -733,11 +854,14 @@ def generate_gallery(
     }
 
     # Load the triage table — default to cfg.triage_cross_modality_local, allow opt-out.
-    if triage_csv_path is None:
-        candidate = paths.triage_cross_modality_local(cfg=cfg)
-        if candidate.exists():
-            triage_csv_path = candidate
-    triage_rows = _load_triage_rows(triage_csv_path)
+    if disable_triage_table:
+        triage_rows: list[dict] = []
+    else:
+        if triage_csv_path is None:
+            candidate = paths.triage_cross_modality_local(cfg=cfg)
+            if candidate.exists():
+                triage_csv_path = candidate
+        triage_rows = _load_triage_rows(triage_csv_path)
 
     # Load human-ortholog annotation (optional). Default to the repo-root-relative
     # path produced by the AFDB ortholog search; pass `human_orthologs_tsv=None`
@@ -810,7 +934,9 @@ def generate_gallery(
         '<th>gene</th><th>protein name</th><th>organism</th>'
         '<th>human gene</th><th>human protein</th>'
         '<th>patristic</th><th>physchem</th><th>structural</th>'
-        '<th>n_mod</th><th>max z</th><th>modalities</th>'
+        '<th title="modalities flagging at z >= 3.5">n_mod</th>'
+        '<th title="modalities flagging at BH q <= 0.05">n_mod_fdr</th>'
+        '<th>max z</th><th>min q</th><th>modalities</th>'
         '<th class="hidden-col">flags</th>'
         '</tr></thead><tbody></tbody></table></section>'
     )
@@ -847,7 +973,9 @@ def generate_gallery(
         per_og_section=per_og_section,
         json_data=json_data,
     )
-    output_path.write_text(html_out, encoding="utf-8")
+    # Atomic write: a crash or two concurrent gallery builds must not leave a
+    # truncated index.html that the next browser load sees as the canonical page.
+    bio_io.atomic_write_text(output_path, html_out)
 
     n_per_og_total = sum(len(v) for v in per_og_figs.values())
     logger.info(

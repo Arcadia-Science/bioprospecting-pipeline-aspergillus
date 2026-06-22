@@ -26,12 +26,36 @@ import argparse
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
 
 import boto3
+import yaml
 from botocore.config import Config as BotoConfig
 
-BUCKET = "alphafold-v6-aspergillus-structures"
-PIPELINE_PREFIX = "aspergillus_bioutility_pipeline"
+
+def _load_bucket_and_prefix() -> tuple[str, str]:
+    """Read bucket + pipeline prefix from `pipeline_refactor/pipeline.yaml`.
+
+    The YAML's `s3.prefix` carries the `{run_id}` placeholder; strip everything
+    from `/{run_id}` onwards to recover the literal pipeline prefix (e.g.
+    `aspergillus_bioutility_pipeline`). Reading the raw YAML — rather than
+    going through `load_config()` — sidesteps the auto-resolution of `run_id`,
+    which would require an env+lock file this script doesn't care about.
+    """
+    yaml_path = Path(__file__).resolve().parent.parent / "pipeline_refactor" / "pipeline.yaml"
+    raw = yaml.safe_load(yaml_path.read_text())
+    bucket = raw["s3"]["bucket"]
+    prefix_template: str = raw["s3"]["prefix"]
+    base = prefix_template.split("/{run_id}", 1)[0]
+    if base == prefix_template:
+        raise ValueError(
+            f"pipeline.yaml s3.prefix={prefix_template!r} doesn't contain "
+            "'/{run_id}' — can't derive the consolidation base prefix."
+        )
+    return bucket, base
+
+
+BUCKET, PIPELINE_PREFIX = _load_bucket_and_prefix()
 
 
 def _s3_client():

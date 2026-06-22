@@ -4,22 +4,22 @@ without touching the local `data/` state — useful when a different run_id is
 currently active (e.g. you want to inspect `2026_06_test10`'s results while a
 new `2026_06_full473` snakemake is still grinding).
 
-Writes the standalone gallery to `/tmp/<run_id>_gallery.html`. No write
-operations against `data/` or `.snakemake/`, so this is safe to run concurrently
-with an active snakemake / make-figures invocation.
+Writes the standalone gallery to `--out` (default `/tmp/<run_id>_gallery.html`).
+No write operations against `data/` or `.snakemake/`, so this is safe to run
+concurrently with an active snakemake / make-figures invocation.
 
 Usage:
-    python scripts/build_gallery_for_run.py <run_id>
-
     python scripts/build_gallery_for_run.py 2026_06_test10
+    python scripts/build_gallery_for_run.py 2026_06_test10 --out gallery.html
 """
 
 from __future__ import annotations
+import argparse
 import sys
 from dataclasses import replace
 from pathlib import Path
 
-import boto3
+import boto3  # noqa: F401  # imported for fsspec credential discovery
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline_refactor"))
 
@@ -28,7 +28,7 @@ from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import figures as fig_lib
 
 
-def main(run_id: str) -> int:
+def main(run_id: str, out_path: Path) -> int:
     cfg = load_config()
     # Override BOTH run_id AND the (pre-resolved) s3_prefix so paths.* + the
     # gallery's metadata strip reflect the target run, not the currently-pinned
@@ -71,9 +71,10 @@ def main(run_id: str) -> int:
         print("  Did `make figures FIGURES_DEST=s3` ever run for this run_id?", file=sys.stderr)
         return 1
 
-    # Triage CSV is local-only; we don't have a copy for any non-current run.
-    # Pass an explicit non-existent path so the table block is skipped.
-    out_path = Path(f"/tmp/{run_id}_gallery.html")
+    # Triage CSV is local-only; we don't have a copy for any non-current run,
+    # so suppress the table block explicitly rather than relying on the
+    # auto-default fallback (which would silently load the currently-active
+    # run's CSV).
     fig_lib.generate_gallery(
         cfg=cfg,
         aggregate_uris=aggregate_uris,
@@ -81,7 +82,7 @@ def main(run_id: str) -> int:
         output_path=out_path,
         effective_mode="snapshot",
         extra_metadata={"snapshot_for": run_id, "source": "S3 listing"},
-        triage_csv_path=Path("/this/does/not/exist"),
+        disable_triage_table=True,
         # human_orthologs_tsv left as None → auto-loads default if present
     )
     print(f"\n→ Open: file://{out_path}")
@@ -89,7 +90,12 @@ def main(run_id: str) -> int:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        print(f"usage: {sys.argv[0]} <run_id>", file=sys.stderr)
-        sys.exit(2)
-    sys.exit(main(sys.argv[1]))
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("run_id", help="run_id to snapshot (e.g. 2026_06_test10)")
+    parser.add_argument(
+        "--out", type=Path, default=None,
+        help="Output HTML path (default: /tmp/<run_id>_gallery.html)",
+    )
+    args = parser.parse_args()
+    out = args.out if args.out is not None else Path(f"/tmp/{args.run_id}_gallery.html")
+    sys.exit(main(args.run_id, out))

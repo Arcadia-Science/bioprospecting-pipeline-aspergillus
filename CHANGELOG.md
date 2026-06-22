@@ -2,7 +2,65 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
-## 2026-06-16 — Three-modality outlier system + 3.5 threshold
+## 2026-06-21 — FDR triage + audit pass
+
+Twofold pass over the codebase: (a) added Benjamini–Hochberg FDR control to the cross-modality triage so the per-modality flags carry a statistical interpretation, and (b) cleaned up bugs and inconsistencies flagged by a multi-agent review (run separately from the FDR work).
+
+**Triage / FDR**
+
+- **New per-modality p / q / `is_*_outlier_fdr` columns in `cross_modality.csv`.** `lib/triage._apply_fdr` adds `<modality>_p` (one-sided upper-tail of the standard normal at z, computed via `scipy.special.erfc`), `<modality>_q` (BH-adjusted within the modality), and `is_<modality>_outlier_fdr` (`q ≤ DEFAULT_FDR_ALPHA = 0.05`, overridable via `--fdr-alpha`). The new cross-modality count `n_modalities_flagging_fdr ∈ {0,1,2,3}` and per-row `min_q` join the existing z-threshold count `n_modalities_flagging`. The two signals are complementary — a row that's both `n_mod ≥ 2` AND `n_mod_fdr ≥ 2` is the gold tier.
+- **`triage._load_modality_per_domain` now collapses `domainN_copyK` rows to base `domainN`.** Structural peripherality emits one row per fold-redundant copy; the cross-modality outer-join was silently dropping copy rows or duplicating them as orphans. Per-modality aggregation: `max` of z, `any` of the bool flag (preserves bool dtype, matches the recent `domain_properties` fix).
+- **Bug fix: z-threshold counts in the triage `summary.txt` now use `*_full` frames** instead of the top-N truncated `*_top` frames, so they share the same denominator as the FDR counts.
+- **Gallery refactor**: interactive HTML gallery now renders a sortable DataTables-powered candidate table built from `cross_modality.csv`. Per-row sparkline of `(patristic_z, physchem_z, structural_z)` with outline colours encoding which test flagged the cell — red (z-only), blue (q-only), purple (both; gold tier). Filter chips at the top subset rows by `n_modalities_flagging_fdr`. Column indices centralised into a `COL` const block so future column additions are a one-line change.
+
+**Atomic-write hardening (carried over from `420f561`)**
+
+- **`bio_io.atomic_write_dataframe` / `atomic_write_text`** with PID + uuid `.partial` suffixes are now the single path for every CSV/JSON write across the pipeline (Snakefile `_write_fragment`, every `steps/*.py`, `lib/*.py` summary writers, the UniProt cache in `lib/triage`).
+- **`aggregate_discordance` writes S3 pair file first, local summary last,** with the Snakefile rule declaring both the local summary AND a `<summary>.s3_pair.ok` sentinel as outputs so the rule re-runs if either is missing.
+- **`_concatenate_fragments` now writes `<summary>.incomplete`** (one missing OG per line) when fewer fragments are present than expected, so downstream consumers can tell the canonical summary apart from a partial-progress one. `--keep-going` continues to write the partial summary so progress isn't lost.
+- **`make snakemake-clean` extended** to also sweep `*.ok`, `*.incomplete`, and `~/.cache/aspergillus-bioutility/*.partial`.
+
+**RUN_ID override + Makefile cleanup**
+
+- **New `RUN_ID` Makefile variable** threaded through `--config run_id=X` into the Snakefile and `load_config(..., run_id_override=...)`. Pinning a specific `run_id` for a single invocation no longer requires editing `pipeline.yaml`. The override resolves the S3 prefix correctly (`s3.prefix.format(run_id=...)` happens after the override is applied).
+- **`make run-domain-only` and `make run-full` deleted.** They were dead code — Snakemake is the canonical orchestrator, and the sequential targets had silently drifted by missing the two new peripherality steps.
+
+**Other correctness fixes**
+
+- `domain_splitting._domain_base` extraction uses a strict `re.match(r'^domain(\d+)$', ...)` instead of `re.sub(r'\D', '', ...)`, so a regression that produces `domain3_copy2` or `putdomN` fails loudly rather than silently writing to the wrong slot.
+- `domain_splitting._acc_to_upid_cache` re-keyed by present-genes directory (matches the recent `domain_rf._ref_lookup_by_prefix` fix) so a test config and a production config cannot share a stale lookup.
+- `lib/figures._load_triage_rows` guards `str(NaN)` (which is `"nan"`, truthy) with `pd.isna` for OG / domain / accession columns.
+- `lib/figures.generate_gallery` gained an explicit `disable_triage_table=False` kwarg so `scripts/build_gallery_for_run.py` can suppress the table on snapshot renders without resorting to a fake `/this/does/not/exist` sentinel path.
+- `scripts/consolidate_run_ids.py` now reads bucket + pipeline prefix from `pipeline.yaml` instead of hardcoding them; `scripts/build_gallery_for_run.py` uses `argparse` (with `--out`) instead of manual `sys.argv` parsing.
+- `make triage` default `TOP_N` aligned with `lib/triage.py:DEFAULT_TOP_N = 500` (was 200 in the Makefile).
+
+Tests: 2 new in `test_config.py` covering the `run_id_override` keyword and the falls-through-to-YAML behaviour. No test regressions.
+
+## 2026-06-18 — Documentation updates
+
+- README + ARCHITECTURE refreshed to describe the eight-step pipeline (two new peripherality steps now first-class in the DAG) and the new presigned-URL gallery.
+
+## 2026-06-18 — Interactive HTML gallery
+
+- `lib/figures.generate_gallery` rewritten as a DataTables-powered single-page app: sortable candidate table built from `cross_modality.csv`, per-row sparkline, click-to-open detail panel with per-OG figures, lightbox for image zoom, anchor-link index across OGs, vanilla-JS dependencies (only DataTables from CDN). Static HTML is self-contained — open `data/figures/index.html` in any browser and every image loads via 7-day presigned URLs.
+- New per-row "show only proteins with human ortholog" detail UI; the human-ortholog TSV (`data/protein_structures/alphafold/ortholog_tsvs/<UPID>.tsv` aggregated) is auto-loaded if present.
+
+## 2026-06-18 — Atomic writes + Snakefile race fixes + mode gating
+
+- Introduced `bio_io.atomic_write_dataframe` / `atomic_write_text` with PID + uuid `.partial` suffixes; routed every step's summary writer through them. A `SIGKILL` mid-write leaves an identifiable orphan that `make snakemake-clean` sweeps; concurrent workers cannot collide on the same `.partial` name.
+- Snakefile `pipeline.lock` write now uses tmp + `os.replace` with PID + uuid suffix; corrupt-read tolerated as "no prior lock" (was the rare-but-real cause of crashed worker module-loads on `--cores 8`).
+- Per-step `MODES` declarations now consulted by step-driver CLIs to short-circuit cleanly in mode-incompatible runs (was a silent no-op + summary CSV write).
+- `domain_rf._ref_lookup` re-keyed by tree prefix (was a process-global "first config wins" cache).
+- `lib/patristic_peripherality` and `lib/structural_peripherality` exclude the matrix diagonal before `np.nanmean`/`np.nanmedian`, giving unbiased per-row mean/median distances.
+- `lib/domain_splitting` guards `hmm_length <= 0` in the projection path; was a latent silent bug.
+
+## 2026-06-18 — Figures notebook overhaul
+
+- `pipeline_refactor/notebooks/make_figures.ipynb` re-organized into a deterministic load-then-render structure: every aggregate plot is a pure function of the local summary CSVs, every per-OG plot a pure function of per-OG S3 artifacts. The notebook now executes cleanly even when a summary CSV is missing (cells skip individually rather than crashing the run).
+- Multi-modality domain trees (cell 22) render three coloured dots per tip — patristic / physchem / structural — with red rings at `|z| > 3.5`. Single-tree-per-(OG, domain) layout replaces the prior two-tree pair.
+- TM-vs-sequence-divergence per `(OG, domain)` figure ported from the legacy `domain_splitting` notebook.
+
+
 
 Cross-modality outlier detection now joins **three** independent per-`(OG, domain, accession)` modalities (physchem · patristic · structural), all at a single uniform `|z| ≥ 3.5` cutoff. Figures consolidated and length-filtering surfaced on the structural side.
 

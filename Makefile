@@ -13,67 +13,48 @@ pre-commit:
 
 
 # -----------------------------------------------------------------------------
-# Pipeline runs
+# Pipeline runs (Snakemake orchestrator — resumable, per-OG-parallelised,
+# mode-aware). Override OG_SPEC, CORES, SNAKE_MODE, RUN_ID via the command line.
+# `--rerun-incomplete` picks up partial runs.
+#
+#   make snakemake-dry OG_SPEC=ogs.txt                            # show the DAG without running
+#   make snakemake     OG_SPEC=ogs.txt CORES=8                    # full mode (the YAML default)
+#   make snakemake     OG_SPEC=ogs.txt SNAKE_MODE=domain_only     # skip the whole-protein steps
+#   make snakemake     OG_SPEC=ogs.txt RUN_ID=2026_06_full473     # pin a specific run_id
 # -----------------------------------------------------------------------------
 
-# Default orthogroup spec — override on the command line:
-#   make run-domain-only OG_SPEC=ogs.txt
-#   make run-domain-only OG_SPEC=all
 OG_SPEC ?= ogs.txt
-PARALLEL ?= 1
-THREADS ?= 4
-
-# Run the three domain-only steps in sequence: splitting -> properties -> rf.
-# This is the `--mode domain_only` pipeline; whole-protein steps are skipped.
-.PHONY: run-domain-only
-run-domain-only:
-	python -m aspergillus_bioutility.steps.domain_splitting --orthogroups $(OG_SPEC) --parallel $(PARALLEL)
-	python -m aspergillus_bioutility.steps.domain_properties --orthogroups $(OG_SPEC) --parallel $(PARALLEL)
-	python -m aspergillus_bioutility.steps.domain_rf         --orthogroups $(OG_SPEC) --parallel $(PARALLEL) --threads $(THREADS)
-
-# Run every step in sequence: domain_only chain + the three whole-protein steps
-# (TM-score, patristic distances, properties_outliers). This is the `--mode full`
-# pipeline. TM-align is the dominant cost (O(N^2) per OG); set --parallel high
-# and expect hours of wall-clock per ~100 OGs.
-.PHONY: run-full
-run-full: run-domain-only
-	python -m aspergillus_bioutility.steps.tm_scores            --orthogroups $(OG_SPEC) --parallel $(PARALLEL)
-	python -m aspergillus_bioutility.steps.patristic_distances  per-og   --orthogroups $(OG_SPEC) --parallel $(PARALLEL)
-	python -m aspergillus_bioutility.steps.patristic_distances  aggregate --orthogroups $(OG_SPEC)
-	python -m aspergillus_bioutility.steps.properties_outliers  --orthogroups $(OG_SPEC) --parallel $(PARALLEL)
-
-
-# Snakemake-based orchestrator (Phase 4). Resumable, per-OG-parallelised, mode-aware.
-# Override OG_SPEC, CORES, SNAKE_MODE; --rerun-incomplete picks up partial runs.
-#
-#   make snakemake-dry OG_SPEC=ogs.txt            # show the DAG without running
-#   make snakemake     OG_SPEC=ogs.txt CORES=8     # run full mode
-#   make snakemake     SNAKE_MODE=domain_only      # skip the whole-protein steps
 CORES ?= 4
 SNAKE_MODE ?= full
+RUN_ID ?=
 SNAKEFILE := pipeline_refactor/Snakefile
 
 .PHONY: snakemake snakemake-dry snakemake-clean
 snakemake:
 	snakemake --snakefile $(SNAKEFILE) --cores $(CORES) --rerun-incomplete --keep-going \
-		--config orthogroups=$(OG_SPEC) mode=$(SNAKE_MODE) $(SNAKEFLAGS)
+		--config orthogroups=$(OG_SPEC) mode=$(SNAKE_MODE) \
+		$(if $(RUN_ID),run_id=$(RUN_ID),) $(SNAKEFLAGS)
 
 snakemake-dry:
 	snakemake --snakefile $(SNAKEFILE) -n --quiet \
-		--config orthogroups=$(OG_SPEC) mode=$(SNAKE_MODE) $(SNAKEFLAGS)
+		--config orthogroups=$(OG_SPEC) mode=$(SNAKE_MODE) \
+		$(if $(RUN_ID),run_id=$(RUN_ID),) $(SNAKEFLAGS)
 
 snakemake-clean:
 	rm -rf .snakemake data/summaries/_fragments
-	# Also drop the aggregated summary CSVs and pipeline.lock — they're the
-	# `rule all` targets, so Snakemake would otherwise see the DAG as
-	# satisfied even with fragments wiped (the "Nothing to be done /
-	# missing provenance" gotcha).
-	rm -f data/summaries/*.csv data/summaries/pipeline.lock
+	# Also drop the aggregated summary CSVs, pipeline.lock, and the S3-write
+	# sentinel files (*.s3_pair.ok). They're the `rule all` targets, so
+	# Snakemake would otherwise see the DAG as satisfied even with fragments
+	# wiped (the "Nothing to be done / missing provenance" gotcha).
+	rm -f data/summaries/*.csv data/summaries/pipeline.lock \
+	      data/summaries/*.ok data/summaries/*.incomplete
 	# Also clean any leftover atomic-write .partial files (PID + uuid suffixed).
 	# A crash mid-write may leave these orphaned; the next run would skip
 	# rewriting (Snakemake sees the canonical file as up-to-date) without
-	# this glob clearing them out.
-	find data/summaries data/triage data/figures -name '*.partial' -type f -delete 2>/dev/null || true
+	# this glob clearing them out. Sweep the UniProt cache too — it lives
+	# under ~/.cache/aspergillus-bioutility/ so the same crash class affects it.
+	find data/summaries data/triage data/figures ~/.cache/aspergillus-bioutility \
+	    -name '*.partial' -type f -delete 2>/dev/null || true
 
 # Wipe regenerated figures (aggregate + per-OG). Re-run `make figures` to rebuild.
 .PHONY: figures-clean
@@ -125,7 +106,8 @@ figures:
 # (`DEFAULT_{PHYSCHEM,PATRISTIC,STRUCTURAL}_Z_THRESHOLD = 3.5`). The Makefile
 # only overrides when the user sets PHYSCHEM_Z explicitly on the command line —
 # otherwise all three modalities track the lib default in lock-step.
-TOP_N ?= 200
+# TOP_N tracks `lib/triage.py:DEFAULT_TOP_N`; keep these in sync.
+TOP_N ?= 500
 PHYSCHEM_Z ?=
 RF_THRESHOLD ?= 0.5
 TRIAGE_FLAGS ?=

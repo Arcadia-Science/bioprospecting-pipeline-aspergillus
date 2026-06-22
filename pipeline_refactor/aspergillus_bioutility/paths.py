@@ -14,17 +14,18 @@ from typing import Literal
 
 from aspergillus_bioutility.config import Config, load_config
 
-_cfg_cache: Config | None = None
-
 
 def _get_cfg(cfg: Config | None) -> Config:
-    """Resolve the active config — explicit arg wins, otherwise lazy singleton."""
-    global _cfg_cache
+    """Resolve the active config — explicit arg wins, otherwise lazy-load.
+
+    No process-wide cache: a test or script that loads a non-default config
+    must not be silently overridden by a stale singleton seeded earlier in
+    the same process. The YAML read is cheap (microseconds), and callers in
+    the hot path (Snakefile, lib steps) all pass `cfg=` explicitly.
+    """
     if cfg is not None:
         return cfg
-    if _cfg_cache is None:
-        _cfg_cache = load_config()
-    return _cfg_cache
+    return load_config()
 
 
 def _s3(cfg: Config, *parts: str) -> str:
