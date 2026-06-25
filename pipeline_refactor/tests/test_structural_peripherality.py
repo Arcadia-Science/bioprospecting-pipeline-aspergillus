@@ -8,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 import yaml
 from aspergillus_bioutility.config import load_config
@@ -44,23 +45,16 @@ def test_compute_for_domain_flags_low_tm_member(local_cfg, monkeypatch, tmp_path
     outlier_acc = f"A{n_members - 1}"
     members = [(f"A{i}", f"s3://fake/A{i}.pdb") for i in range(n_members)]
 
-    def fake_tm(pdb_a, pdb_b):
-        if outlier_acc in str(pdb_a) or outlier_acc in str(pdb_b):
-            return 0.4
-        return 0.9
-
     def fake_download(uri, dest, *, cfg):
-        # Create empty placeholder so subsequent _tm_score has a real Path.
+        # Create empty placeholder so subsequent TM-align workers see a real Path.
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.touch()
         return dest
 
-    monkeypatch.setattr(lib, "_tm_score", fake_tm)
     monkeypatch.setattr(lib, "_download_pdb_to", fake_download)
 
-    # The full pair-detail worker calls into tm_scores.pairwise_tm_detailed,
-    # not the scalar `_tm_score`. Patch the detailed version too so the test
-    # doesn't need real PDBs.
+    # The active pair worker calls into tm_scores.pairwise_tm_detailed; patch
+    # that so the test doesn't need real PDBs.
     def fake_tm_detailed(pdb_a, pdb_b):
         is_outlier = outlier_acc in str(pdb_a) or outlier_acc in str(pdb_b)
         score = 0.4 if is_outlier else 0.9
@@ -126,10 +120,19 @@ def test_length_window_matches_domain_properties_convention():
 
 
 def test_compute_for_domain_flags_length_outliers_in_pairs(local_cfg, monkeypatch, tmp_path):
-    """The pair CSV gains outlier_a / outlier_b / outlier_pair columns from the
-    ungapped MSA lengths. The PERIPHERALITY computation itself still uses
-    every pair (legacy behaviour); only the flag is added for downstream
-    plotting / triage."""
+    """Length outliers receive two consistent signals:
+
+    1. The all-vs-all pair CSV flags every pair they participate in
+       (`outlier_a` / `outlier_b` / `outlier_pair`) for downstream
+       per-pair analyses that want to keep them.
+    2. The per-member peripherality CSV EXCLUDES them from MAD-z —
+       `length_filtered=True`, z=NaN, `is_structural_outlier=False`,
+       and `n_valid_members` reflects the length-filtered population.
+       TM-align is too length-sensitive to leave size outliers in the
+       baseline (they'd score low against the bulk regardless of structural
+       similarity, dragging the median TM down and turning every size
+       outlier into a structural outlier).
+    """
     members = [(f"A{i}", f"s3://fake/A{i}.pdb") for i in range(10)]
 
     # Alignment lengths: A0..A8 ~ 100 aa, A9 = 500 aa. With 9 tight members
@@ -173,12 +176,20 @@ def test_compute_for_domain_flags_length_outliers_in_pairs(local_cfg, monkeypatc
     # Pairs that don't include A9 must NOT be flagged.
     non_a9 = pairs_df[(pairs_df["acc_a"] != "A9") & (pairs_df["acc_b"] != "A9")]
     assert (~non_a9["outlier_pair"].astype(bool)).all()
-    # The peripherality (per-member) table should ALSO include the length-stats
-    # signal so downstream callers can see at a glance how many valid members
-    # contributed to the MAD-z baseline. The flag itself lives in the pair CSV
-    # (one length-outlier member taints every pair it participates in), but the
-    # per-member table is where triage joins on accession.
-    assert "n_valid_members" in peri_df.columns
+    # The peripherality (per-member) table reflects the length-outlier
+    # exclusion. n_valid_members is the size of the MAD-z baseline AFTER
+    # dropping length outliers — 9 here, not 10, because A9 (500 aa) sits
+    # outside the mean ± (2·SD + 5 aa) window the other members define.
+    assert {"n_valid_members", "length_filtered"} <= set(peri_df.columns)
     assert peri_df["n_valid_members"].notna().all()
-    # All 10 members had successful TM-align in the mock -> n_valid_members == 10.
-    assert (peri_df["n_valid_members"] == 10).all()
+    assert (peri_df["n_valid_members"] == 9).all()
+    # A9 row: flagged as length_filtered, z is NaN, not an outlier.
+    a9_row = peri_df[peri_df["accession"] == "A9"].iloc[0]
+    assert bool(a9_row["length_filtered"]) is True
+    assert pd.isna(a9_row["structural_peripherality_z"])
+    assert bool(a9_row["is_structural_outlier"]) is False
+    # Every other row: length_filtered False, and z is finite (since the mock
+    # gives every pair tm_avg=0.8 -> every kept member has mean_tm=0.8 -> MAD
+    # is 0 and _mad_z falls back to a non-trivial finite value).
+    non_a9 = peri_df[peri_df["accession"] != "A9"]
+    assert (~non_a9["length_filtered"].astype(bool)).all()

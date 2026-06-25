@@ -171,12 +171,27 @@ def _concatenate_fragments(step: str, target_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 rule domain_splitting:
-    """Run domain annotation + clustering + fold-redundancy for one OG."""
+    """Run domain annotation + clustering + fold-redundancy for one OG.
+
+    `enable_subclustering` is opt-in (default OFF). To turn it on for a run,
+    pass `--config enable_subclustering=true` to snakemake (or set
+    SNAKEFLAGS='--config enable_subclustering=true' for `make snakemake`).
+    With it ON, heterogeneous within-cluster TM distributions get split via
+    KDE + hierarchical clustering BEFORE the standard fold-redundancy step.
+    """
     output: _fragment("domain_splitting", "{og}")
     threads: 1
     run:
         from aspergillus_bioutility.lib import domain_splitting as ds
-        result = ds.process_orthogroup(wildcards.og, cfg=CFG)
+        # Accept the standard "true/yes/1/on" idioms for the config flag so
+        # `--config enable_subclustering=true` works the way operators expect.
+        _raw = str(config.get("enable_subclustering", "false")).strip().lower()
+        _enable_subc = _raw in {"1", "true", "yes", "y", "on"}
+        result = ds.process_orthogroup(
+            wildcards.og,
+            cfg=CFG,
+            enable_subclustering=_enable_subc,
+        )
         _write_fragment(output[0], result)
 
 
@@ -212,10 +227,12 @@ if MODE == "full":
     rule tm_scores:
         """Whole-protein TM-align all-vs-all + sequence-similarity regression.
 
-        Depends on domain_splitting because `tm_scores.process_orthogroup` reads
-        `complete_members` + the OG MSA written by domain_splitting. Without this
-        explicit dep, tm_scores could race ahead of domain_splitting on a partial
-        fragment listing (same race that bit OG0000220 between structural ↔ rf).
+        Depends on domain_splitting because `tm_scores.process_orthogroup` calls
+        `ds.get_accession_to_upid(cfg)` (the TED accession→UPID lookup that
+        domain_splitting builds on first use) and uses the per-OG sliced PDB
+        listing. Without this explicit dep, tm_scores could race ahead of
+        domain_splitting on a partial fragment listing (same race class that
+        bit OG0000220 between structural ↔ rf).
         """
         input: _fragment("domain_splitting", "{og}")
         output: _fragment("tm_scores", "{og}")
@@ -254,8 +271,17 @@ if MODE == "full":
 
 rule patristic_peripherality:
     """Per-(OG, domain, leaf) patristic peripherality (MAD-z of mean tree
-    distance). Needs domain_rf to have written the patristic matrices."""
-    input: _fragment("domain_rf", "{og}")
+    distance). Needs domain_rf to have written the patristic matrices.
+
+    The `domain_splitting` dep is explicit here too — `domain_rf` already
+    depends on it transitively, but declaring it as a direct input means a
+    future change that lets `domain_rf` skip `domain_splitting` (or run them
+    in parallel) doesn't silently let this rule start before its true
+    upstream. Mirrors the dual dep on `structural_peripherality` below.
+    """
+    input:
+        _fragment("domain_splitting", "{og}"),
+        _fragment("domain_rf", "{og}"),
     output: _fragment("patristic_peripherality", "{og}")
     threads: 1
     run:

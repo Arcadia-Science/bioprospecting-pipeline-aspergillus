@@ -89,9 +89,19 @@ s3:
   bucket: alphafold-v6-aspergillus-structures
   prefix: aspergillus_bioutility_pipeline/{run_id}
 noveltree:
-  msa_prefix:  s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/alignments/original/
+  msa_prefix:  s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/alignments/original/  # upstream NovelTree only; NOT used for slicing (see witch_bug_report.md)
   tree_prefix: s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/gene_family_trees/
   properties_prefix: s3://arcadia-noveltree/.../protein_properties/.../aa-physical-properties/
+  # OrthoFinder per-OG FASTAs — the canonical full (unaligned, untrimmed)
+  # sequence source for domain slicing. Two parallel directories; we check
+  # both in order. See witch_bug_report.md for the legacy WITCH coord-mismatch
+  # this replaces.
+  og_fasta_prefixes:
+    - s3://arcadia-noveltree/.../orthofinder/mcl/species_tree_og_fas/
+    - s3://arcadia-noveltree/.../orthofinder/mcl/gene_tree_og_fas/
+  # Time-calibrated species tree (NovelTree). Consumed by the figures
+  # notebook to render the species-tree-aligned architecture plot.
+  species_tree_uri: s3://arcadia-noveltree/.../species_trees/time_calibrated/time_calibrated_species_tree.newick
 afdb:
   bucket: alphafold-v6-aspergillus-structures   # PDBs at bucket root; outputs co-exist under aspergillus_bioutility_pipeline/
 local:
@@ -113,6 +123,8 @@ python -m aspergillus_bioutility.steps.tm_scores \
 ```
 
 The `triage_outliers` step also accepts `--fdr-alpha` (default `0.05`, matching `lib/triage.py:DEFAULT_FDR_ALPHA`) which controls the Benjamini–Hochberg threshold for the FDR-controlled `is_*_outlier_fdr` flags.
+
+The `domain_splitting` step also accepts `--enable-subclustering` (opt-in, default OFF). When set, a KDE-based within-cluster bimodality detector runs between KDE clustering and the existing fold-redundancy step: clusters whose within-cluster TM distribution is multimodal get hierarchically split, and the existing fold-redundancy merge then naturally places any structurally-foreign sub-cluster into the correct cluster (no special-case reassignment logic). For `make snakemake` runs use the dedicated `ENABLE_SUBCLUSTERING=true` Makefile variable (NOT a second `--config` flag via `SNAKEFLAGS` — Snakemake's `--config` dict-replacement behaviour would silently drop the `orthogroups=…` and expand to the full corpus).
 
 Internally:
 
@@ -146,6 +158,34 @@ Snakemake is the orchestrator because:
 **Mode handling.** The Snakefile reads `config["mode"]` (passed in via `--config mode=domain_only` or via the YAML) and conditionally constructs the `rule all:` target list. Rules for skipped steps still exist but Snakemake won't invoke them.
 
 **Error handling.** Aggregation rules fail loudly (RuntimeError) when zero fragments exist but the OG list is non-empty, and warn when some fragments are missing — silently emitting empty aggregations was a stealth-failure-mode in earlier versions.
+
+## Sequence-source canonicalisation (OG FASTA vs WITCH MSA)
+
+`domain_splitting` slices every per-domain FASTA, runs Pfam fallback hmmscan, and feeds the HMM-projection HMM-build + hmmsearch all from a single sequence dict: `full_seqs` from `noveltree.og_fasta_prefixes` (the OrthoFinder per-OG FASTAs — full UniProt chains, untrimmed). It does NOT use `noveltree.msa_prefix` (the WITCH MSA) for any slicing.
+
+The reason is a coord-system mismatch. WITCH builds an HMM-backbone alignment and discards insertion-only columns per-sequence — its ungapped output for a protein is the conserved core only, NOT the full UniProt chain, and the residues sit at scattered original-chain positions. TED's `env_from` / `env_to` are in full-chain space. Slicing `witch_seq[start-1:end]` with TED coords silently returns truncated, wrong, or empty residue stretches for proteins WITCH trimmed — see `witch_bug_report.md` for the full diagnosis and the WITCH-impact analysis (`data/witch_impact/`) across the 473-OG corpus. The OG FASTA, by contrast, has the full UniProt chain for every member, so `full_seq[env_from-1:env_to]` is always correct.
+
+The WITCH MSA stays as the input to upstream NovelTree steps (tree-building, whole-protein peripherality), where its insertion-trimming behaviour is correct and desirable. Only `domain_splitting`'s slicing path was wrong.
+
+`og_fasta_prefixes` is a list to support OrthoFinder's two parallel outputs (`species_tree_og_fas/`, `gene_tree_og_fas/`) — neither is a strict superset of the other; the resolver tries each in order and returns the first hit.
+
+## Within-cluster sub-clustering (opt-in, default OFF)
+
+The KDE clustering in `domain_splitting` operates on **sequence position only** (fractional `env_from`). Two structurally distinct folds that happen to occupy similar chain positions get pooled into the same cluster — invisible to the position KDE and invisible to the existing fold-redundancy step (which only tests *across* clusters, not within). Confirmed empirically: OG0000220's "domain3" cluster is two structurally distinct sub-populations sharing the same C-terminal position.
+
+`enable_subclustering=True` (off by default) inserts a structural refinement between KDE clustering and fold-redundancy:
+
+1. **Detect**: for each cluster, sample 10 PDBs, compute the within-cluster TM matrix (45 pairs), run KDE + `scipy.signal.find_peaks` on the 1-D distribution (`detect_multimodal_within_tms` in `lib/domain_splitting.py` — shared with the AB diagnostic). Adjacent peaks must be separated by ≥ `KDE_MIN_PEAK_SEPARATION` (= 0.20 TM units) and the valley between them must dip below `(1 − KDE_MIN_VALLEY_DROP) ×` min(peak densities) (= 0.50 — i.e. valley is at most half the lower peak).
+2. **Split**: hierarchical clustering (`scipy.cluster.hierarchy.linkage`, average linkage) on the (1 − TM) distance matrix; cut at `1 − valley_tm`. Each sampled PDB lands in one sub-cluster.
+3. **Propagate**: pick a representative per sub-cluster (member with highest mean within-sub-TM); for every non-sampled cluster member, TM-align against each rep and assign to the closest sub-cluster.
+4. **Re-label**: largest sub-cluster keeps the original `putdomN`; others get fresh `putdomK+1, K+2, …` slots. The existing fold-redundancy step then naturally merges any sub-cluster that's structurally identical to another existing cluster — implicit cross-cluster reassignment of "contaminator" members with no special-case logic.
+
+`scripts/ab_fold_redundancy.py` is the read-only feedback loop for this step: it parses the per-OG `data/fold_redundancy_ab/{og}.csv` artefacts (which include `sample_a_accs`, `cross_tms` grid, `within_<x>_tms` upper-triangulars, and pre/post-promotion labels) to report two complementary diagnostics:
+
+- **`suspected_contaminations.csv`** — cluster members whose TM ≥ 0.9 against ≥ 80 % of another cluster's sample (clear cross-cluster misclassifications).
+- **`suspected_subclusters.csv`** — clusters whose within-cluster TM distribution is multimodal (heterogeneous; candidates for the splitter).
+
+The detector logic uses the same `detect_multimodal_within_tms` function the production splitter uses, so the diagnostic numbers and the splitter decisions cannot drift apart.
 
 ## Storage strategy (S3 vs local)
 
@@ -200,6 +240,16 @@ The orchestrator stops once the local summary CSVs are written. Two non-orchestr
 
 In both modes, `aspergillus_bioutility.lib.figures.generate_gallery(...)` produces `data/figures/index.html` — one entry-point file the user opens in a browser. In S3 mode the page embeds 7-day presigned URLs so images load from S3 directly, with `loading="lazy"` so a ~2,000-image gallery doesn't blow up on open. An anchor-link index across the top lets the reader jump to any OG without scrolling.
 
+**Per-OG architecture views** — three coordinated variants, all writing through `_save_per_og(og, "<suffix>.png")`:
+
+| Filename | What's on the y-axis | When to use it |
+|---|---|---|
+| `<OG>_architecture.png` | Member accessions in z-score order | The default — quick read of which proteins are outliers in which modalities, in a compact stack. |
+| `<OG>_species_architecture.png` | Time-calibrated species tree (pruned to OG taxa) on the left; member proteins as stacked rows on the right. Multi-protein species span multiple rows with the leaf y-coord centered on them. | See whether outlier proteins cluster phylogenetically across species. |
+| `<OG>_gene_tree_architecture.png` | OG gene family tree ("original" IQ-Tree, midpoint-rooted) on the left; one protein per leaf. | See whether outliers form a clade *within* the gene family — paralogs naturally separate. |
+
+All three share `_color_for_labels` / `_draw_protein_row` / the outlier-suffix logic so colours and red labels are consistent across views.
+
 This split keeps the heavy artifacts on S3 (so the local repo doesn't carry ~200 MB of PNGs per run) while still giving the researcher a single local URL to browse everything.
 
 ### `make triage` — outlier ranking + cross-modality shortlist
@@ -208,7 +258,7 @@ This split keeps the heavy artifacts on S3 (so the local repo doesn't carry ~200
 
 - **Physchem peripherality** — per-`(OG, domain, parent_protein)` at `paths.physchem_peripherality(og, by_domain=True)`; the source CSV stores raw `physchem_peripherality_z` only, and `is_physchem_outlier` is synthesized at read-time inside triage.
 - **Patristic peripherality** — per-`(OG, domain, leaf)` at `paths.patristic_peripherality(og)`. MAD-z of mean patristic distance over the domain tree built by `domain_rf`.
-- **Structural peripherality** — per-`(OG, domain, accession)` at `paths.structural_peripherality(og)`. MAD-z of mean TM-score from a full all-vs-all alignment of the sliced domain PDBs. Per-pair detail (TM + MSA-derived sequence identity + length-outlier flags) lives in `paths.domain_tm_pairs(og, domain)`; the figures notebook reads it to render the per-`(OG, domain)` TM-vs-sequence-divergence scatter that ports the legacy `domain_splitting` notebook's `plot_domain`.
+- **Structural peripherality** — per-`(OG, domain, accession)` at `paths.structural_peripherality(og)`. MAD-z of mean TM-score from a full all-vs-all alignment of the sliced domain PDBs, computed against a **length-matched baseline**: members whose ungapped domain length sits outside `mean ± (2·SD + 5 aa)` are excluded from both the baseline and from receiving a z-score (TM-align is strongly length-sensitive), and carry `length_filtered=True` in the per-OG CSV — `cross_modality.csv` propagates this flag so consumers can see why a structural z came back NaN. Per-pair detail (TM + MSA-derived sequence identity + length-outlier flags) lives in `paths.domain_tm_pairs(og, domain)`; the figures notebook reads it to render the per-`(OG, domain)` TM-vs-sequence-divergence scatter that ports the legacy `domain_splitting` notebook's `plot_domain`.
 - **Robinson-Foulds discordance** is per-`(OG, domain)` in `paths.domain_rf_combined_local()`; kept as a side table (`rf_top.csv`) for drill-down rather than joined into the per-protein cross-modality view.
 
 The cross-modality join (`cross_modality.csv`) is per-`(OG, domain, accession)` and carries **two parallel sets of flags**:
@@ -235,7 +285,7 @@ Log of design decisions and when they were made, so future contributors don't ha
 | 2026-06-11 | **Compute target.** Local for now. Snakemake will be invoked as `snakemake --cores N` against a developer box. Revisit when we hit a wall-clock ceiling we can't tolerate. |
 | 2026-06-11 | **Existing `data/` outputs — promote or regenerate?** Regenerate. The first canonical pipeline run will produce every output from scratch through the orchestrator. Trades hours/days of compute for guaranteed reproducibility — every byte in the canonical S3 namespace will have been produced by the canonical code path at a known git SHA. The existing `data/` outputs stay in place as a reference for cross-checking the orchestrator's results during validation, but they are *not* promoted to S3. |
 | 2026-06-11 | **Domain RF granularity.** Per-OG fan-out (Option A): each Snakemake job processes one orthogroup and loops through its domains internally. Matches the existing notebook's per-OG aggregation (`domain_vs_og_rf/<OG>_domain_rf_summary.csv` is already one file per OG, not per domain), avoids re-architecting the aggregation step, and keeps the DAG to ~16k jobs instead of ~48k. Acceptable trade-off given we're on local compute; revisit if we move to a cluster where the variance in per-OG wall-clock causes load-balancing problems. |
-| 2026-06-12 | **Outlier-detection feature subset.** PCA + IsolationForest + Mahalanobis use 9 of the 12 BioPython physchem properties (excludes `molecular_weight`, `helix_fraction`, `sheet_fraction` — see `OUTLIER_FEATURE_EXCLUDE` in `lib/domain_properties.py`). All 12 are still computed and persisted to the per-domain property TSV for future analyses; only the outlier-detection step subsets. Rationale: molecular weight is dominated by length and adds little independent signal; helix/sheet fractions are sequence-derived predictions, noisy on short domains. |
+| 2026-06-12 | **Outlier-detection feature subset.** PCA + IsolationForest + Mahalanobis use 7 of the 10 BioPython physchem properties (excludes `molecular_weight`, `helix_fraction`, `sheet_fraction` — see `OUTLIER_FEATURE_EXCLUDE` in `lib/domain_properties.py`). All 10 are still computed and persisted to the per-domain property TSV for future analyses; only the outlier-detection step subsets. Rationale: molecular weight is dominated by length and adds little independent signal; helix/sheet fractions are sequence-derived predictions, noisy on short domains. |
 | 2026-06-15 | **`MIN_N_FOR_OUTLIER` raised from 4 to 10.** At N=4 the PCA returns ~2 PCs and IsolationForest's trees have depth ≤2, so the scores are noise. N=10 is the practical floor where the methods discriminate reliably. OGs below the floor get `None` from `run_outlier_analysis` and are skipped downstream (logged at INFO). |
 | 2026-06-15 | **`mode` excluded from `Config.fingerprint()`.** The Snakefile lets the operator override `mode` at invocation time via `--config mode=...`; that override doesn't round-trip into `Config`. Including `mode` in the fingerprint made `pipeline.lock`'s `config_hash` disagree with its recorded `mode`. Output paths are mode-agnostic anyway (full and domain_only share keys for shared steps), so the fingerprint shouldn't track mode. |
 | 2026-06-15 | **End-of-OG sentinels in `domain_splitting` + `domain_properties`.** Cross-output atomicity gap: each step writes multiple per-OG outputs but `bio_io.open_for_write` only guarantees per-key atomicity. Skip-if-done at the top of `process_orthogroup` now checks the artifact written *last* (manifest in splitting; presence CSV in properties), so a crash anywhere between Phase 1 and Phase N leaves the sentinel absent → the next run picks up the OG from scratch. |

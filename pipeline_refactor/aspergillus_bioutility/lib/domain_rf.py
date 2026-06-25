@@ -227,20 +227,24 @@ def patristic_from_tree(tree: Tree, og: str, domain: str) -> tuple[pd.DataFrame,
     return long_df, matrix_df
 
 
-def rf_vs_og(domain_tree: Tree, og_tree: Tree, *, min_shared: int = MIN_SHARED) -> dict:
-    """Robinson-Foulds on shared leaves. Returns a result dict with `status`."""
+def rf_vs_og(domain_tree: Tree, og_tree: Tree) -> dict:
+    """Robinson-Foulds on shared leaves. Returns a result dict with `status`.
+
+    Uses the module-level `MIN_SHARED` floor — there's only one caller and no
+    reason to expose this as a knob.
+    """
     og = og_tree.copy()
     for leaf in og.get_leaves():
         leaf.name = leaf_to_gene(leaf.name)
     rf, max_rf, common, *_ = domain_tree.robinson_foulds(og, unrooted_trees=True)
     n_shared = len(common)
-    if n_shared < min_shared:
+    if n_shared < MIN_SHARED:
         return {
             "n_shared": n_shared,
             "rf": np.nan,
             "max_rf": np.nan,
             "norm_rf": np.nan,
-            "status": f"skip(<{min_shared} shared)",
+            "status": f"skip(<{MIN_SHARED} shared)",
         }
     return {
         "n_shared": n_shared,

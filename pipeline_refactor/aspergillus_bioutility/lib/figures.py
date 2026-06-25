@@ -31,6 +31,7 @@ import html
 import io
 import json
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -153,6 +154,26 @@ def _safe_int(v, default: int = 0) -> int:
         return default
 
 
+#: Outlier-detector physchem features (CORE_PROPERTIES − OUTLIER_FEATURE_EXCLUDE
+#: in `lib/domain_properties.py`), one circle per feature in the dashboard's
+#: "physchem drivers" column. Each tuple is `(z-column property name, short
+#: label, tooltip)`. The order is fixed so a reader who learns "first dot =
+#: charge" can read every row at a glance.
+_PHYS_DRIVER_FEATURES: tuple[tuple[str, str, str], ...] = (
+    ("charge_at_pH_7",          "chg",    "charge at pH 7"),
+    ("isoelectric_point",       "pI",     "isoelectric point"),
+    ("gravy_kyte_doolittle",    "GRAVY",  "GRAVY hydropathy"),
+    ("aromaticity",             "aro",    "aromaticity"),
+    ("flexibility_mean",        "flex",   "flexibility (Vihinen)"),
+    ("instability_index",       "instab", "instability index"),
+    ("molar_ext_coeff_reduced", "ε280",   "extinction coefficient (reduced)"),
+)
+#: `|z| ≥ threshold` colours the circle filled (red if z > 0, blue if z < 0).
+#: Matches `domain_properties.DRIVER_Z_THRESHOLD` so the dashboard's filled
+#: circles correspond exactly to entries in that step's `top_drivers` column.
+_PHYS_DRIVER_Z_THRESHOLD: float = 2.0
+
+
 #: Default location of the human → Aspergillus ortholog TSV produced by the
 #: AFDB ortholog-search step. The path is repo-root relative; pass an explicit
 #: `human_orthologs_tsv` to `generate_gallery` to override.
@@ -166,10 +187,11 @@ def _load_human_orthologs(tsv_path: Path | None) -> dict[str, list[dict]]:
     """Read the human → Aspergillus ortholog TSV and return {og: [hits, ...]}.
 
     The TSV's `top_orthogroup` column carries an alignment-method suffix
-    (e.g. `OG0001778_famsa` or `..._witch`); we strip everything from the
-    first `_` to recover the canonical OG ID. Multiple human proteins can map
-    to the same OG (paralog families) → each OG keeps a list sorted by
-    `top_pident` descending. Missing fields fall back to empty strings / None.
+    (e.g. `OG0001778_famsa`); we split on the first `_` to recover the
+    canonical OG ID, so any suffix the producer adds works without code
+    changes. Multiple human proteins can map to the same OG (paralog
+    families) → each OG keeps a list sorted by `top_pident` descending.
+    Missing fields fall back to empty strings / None.
     """
     if tsv_path is None or not tsv_path.exists():
         return {}
@@ -184,7 +206,7 @@ def _load_human_orthologs(tsv_path: Path | None) -> dict[str, list[dict]]:
         raw_og = r.get("top_orthogroup")
         if not isinstance(raw_og, str) or not raw_og.startswith("OG"):
             continue
-        # Strip `_famsa`, `_witch`, ...
+        # Strip the alignment-method suffix (e.g. `_famsa`).
         og = raw_og.split("_", 1)[0]
         gene_field = str(r.get("Gene Names", "")) if pd.notna(r.get("Gene Names")) else ""
         # UniProt `Gene Names` is space-separated; the FIRST symbol is the
@@ -202,6 +224,130 @@ def _load_human_orthologs(tsv_path: Path | None) -> dict[str, list[dict]]:
         })
     for hits in out.values():
         hits.sort(key=lambda h: -(h["pident"] or 0))
+    return out
+
+
+def _load_domain_spans(
+    triage_rows: list[dict], cfg,
+) -> dict[tuple[str, str, str], tuple[int, int]]:
+    """Per-(OG, base_domain, accession) `(start, end)` residue positions in
+    the parent protein, looked up from each OG's `paths.domain_manifest`
+    TSV. Reads each OG's manifest at most once per call. Missing manifests
+    / rows are tolerated silently (the row's span renders as empty).
+
+    The manifest's `domain_label` can carry `_copyN` suffixes after
+    fold-redundancy merging; we collapse to the base domain via
+    `domain_splitting.base_domain` so the lookup matches what the triage
+    CSV stores in its `domain` column.
+    """
+    from aspergillus_bioutility.lib.domain_splitting import base_domain
+
+    # Group rows by OG so we read each manifest once.
+    by_og: dict[str, set[tuple[str, str]]] = {}
+    for r in triage_rows:
+        og = r.get("og") or ""
+        dom = str(r.get("domain") or "")
+        acc = r.get("accession") or ""
+        if not og or not dom or not acc:
+            continue
+        by_og.setdefault(og, set()).add((dom, acc))
+
+    out: dict[tuple[str, str, str], tuple[int, int]] = {}
+    for og, keys in by_og.items():
+        uri = paths.domain_manifest(og, cfg=cfg)
+        try:
+            with bio_io.open_for_read(uri, mode="r") as fh:
+                df = pd.read_csv(fh, sep="\t", comment="#")
+        except FileNotFoundError:
+            continue
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                "domain manifest unreadable for %s (%s); spans omitted",
+                og, type(exc).__name__,
+            )
+            continue
+        if df.empty or not {"accession", "domain_label", "start", "end"} <= set(df.columns):
+            continue
+        df["start"] = pd.to_numeric(df["start"], errors="coerce")
+        df["end"] = pd.to_numeric(df["end"], errors="coerce")
+        df = df.dropna(subset=["start", "end"]).copy()
+        df["start"] = df["start"].astype(int)
+        df["end"] = df["end"].astype(int)
+        df["_base"] = df["domain_label"].astype(str).map(base_domain)
+        for dom, acc in keys:
+            sub = df[(df["_base"] == dom) & (df["accession"].astype(str) == acc)]
+            if sub.empty:
+                continue
+            # If a protein has multiple manifest rows for the same base domain
+            # (e.g. a rare multi-copy case where both copies hit the same
+            # protein), report the outer envelope.
+            out[(og, dom, acc)] = (int(sub["start"].min()), int(sub["end"].max()))
+    return out
+
+
+def _load_phys_drivers(
+    triage_rows: list[dict], cfg,
+) -> dict[tuple[str, str, str], dict[str, float]]:
+    """Per-(OG, base_domain, accession) physchem property z-vector, lazy-loaded
+    from the per-domain outlier-analysis TSVs that `domain_properties` writes
+    to S3.
+
+    Returns `{(og, "domainN", accession): {property: z_value}}` for properties
+    in `_PHYS_DRIVER_FEATURES`. NOTE: reads `paths.domain_outlier_table` (the
+    output of `run_outlier_analysis`, with `<feature>_z` columns), NOT
+    `paths.domain_property_table` (the raw BioPython values). Reads each TSV
+    once per unique (og, N) seen in the triage table — at gallery scale
+    (≤ few thousand rows, ≤ hundreds of OG/domain pairs) that's a bounded
+    number of small TSV reads. Missing files / parse errors are tolerated
+    silently (a row whose vector is absent renders as all-hollow circles).
+    """
+    # Lazy import — `lib.domain_properties` imports from this module's siblings
+    # but not from `figures` itself, so a top-level import would be fine; doing
+    # it here keeps `lib.figures` cheaper to import (e.g. from notebooks that
+    # don't need the dashboard's physchem-driver enrichment).
+    from aspergillus_bioutility.lib.domain_properties import parse_parent_protein_id
+
+    needed: set[tuple[str, int]] = set()
+    for r in triage_rows:
+        og = r.get("og")
+        dom = r.get("domain")
+        if not og or not dom:
+            continue
+        m = re.match(r"^domain(\d+)$", str(dom))
+        if not m:
+            continue
+        needed.add((og, int(m.group(1))))
+
+    z_cols = [f"{prop}_z" for prop, _, _ in _PHYS_DRIVER_FEATURES]
+    out: dict[tuple[str, str, str], dict[str, float]] = {}
+    for og, d in sorted(needed):
+        uri = paths.domain_outlier_table(og, d, cfg=cfg)
+        try:
+            with bio_io.open_for_read(uri, mode="r") as fh:
+                df = pd.read_csv(fh, sep="\t")
+        except FileNotFoundError:
+            continue
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                "physchem outlier TSV unreadable for %s domain%d (%s); "
+                "drivers omitted for these rows", og, d, type(exc).__name__,
+            )
+            continue
+        if df.empty or "protein_id" not in df.columns:
+            continue
+        dom_label = f"domain{d}"
+        for _, row in df.iterrows():
+            acc = parse_parent_protein_id(str(row["protein_id"]))
+            vec: dict[str, float] = {}
+            for prop, zc in zip(
+                [p for p, _, _ in _PHYS_DRIVER_FEATURES], z_cols, strict=True,
+            ):
+                if zc in df.columns:
+                    v = row[zc]
+                    if pd.notna(v):
+                        vec[prop] = float(v)
+            if vec:
+                out[(og, dom_label, acc)] = vec
     return out
 
 
@@ -256,8 +402,18 @@ def _load_triage_rows(triage_csv_path: Path | None) -> list[dict]:
     return rows
 
 
+_PER_DOMAIN_RE = re.compile(r"^(domain\d+)(?:_(.+))?$")
+
+
 def _resolve_fig(uri: str, *, output_dir: Path) -> dict:
-    """Turn an S3 or local URI into a `{url, label, og, domain, fig_kind}` dict."""
+    """Turn an S3 or local URI into a `{url, label, og, domain, fig_kind}` dict.
+
+    Per-domain figures follow `<OG>_domain<N>[_<rest>].png` — the trailing
+    digit is mandatory. Without that requirement, OG-wide figures like
+    `<OG>_domain_outlier_pca.png` would be mis-tagged as belonging to a
+    bogus `domain="domain"` and get shunted into the detail panel's
+    collapsed "Other figures" section.
+    """
     url, label = _gallery_img_src(uri, output_dir=output_dir)
     fig_kind = ""
     og = ""
@@ -269,15 +425,10 @@ def _resolve_fig(uri: str, *, output_dir: Path) -> dict:
         if og_candidate.startswith("OG"):
             og = og_candidate
             tail = stem.split("_", 1)[1]
-            # `domain<N>_<rest>` → extract domain<N>; otherwise it's an OG-wide figure
-            if tail.startswith("domain"):
-                # e.g. "domain1_tree" or "domain2_tm_vs_seq"
-                first_underscore = tail.find("_")
-                if first_underscore > 0:
-                    domain = tail[:first_underscore]
-                    fig_kind = tail[first_underscore + 1:]
-                else:
-                    domain = tail
+            m = _PER_DOMAIN_RE.match(tail)
+            if m:
+                domain = m.group(1)
+                fig_kind = m.group(2) or ""
             else:
                 fig_kind = tail
     return {
@@ -509,11 +660,11 @@ const COL = {{
     OG:              0,
     DOMAIN:          1,
     ACCESSION:       2,
-    GENE:            3,
-    PROTEIN_NAME:    4,
-    ORGANISM:        5,
-    HUMAN_GENE:      6,
-    HUMAN_PROTEIN:   7,
+    DOMAIN_SPAN:     3,
+    GENE:            4,
+    PROTEIN_NAME:    5,
+    ORGANISM:        6,
+    HUMAN_GENE:      7,
     PATRISTIC_Z:     8,
     PHYSCHEM_Z:      9,
     STRUCTURAL_Z:   10,
@@ -522,12 +673,27 @@ const COL = {{
     MAX_Z:          13,
     MIN_Q:          14,
     SPARKLINE:      15,
-    FLAGS_INDEX:    16,  // hidden — searchable text index of modality flags
+    PHYS_DRIVERS:   16,
+    FLAGS_INDEX:    17,  // hidden — searchable text index of modality flags
 }};
 const NUMERIC_COLS = [
     COL.PATRISTIC_Z, COL.PHYSCHEM_Z, COL.STRUCTURAL_Z,
     COL.N_MOD, COL.N_MOD_FDR, COL.MAX_Z, COL.MIN_Q,
 ];
+
+// Physchem driver features — display order, short label, hover tooltip.
+// Must match `_PHYS_DRIVER_FEATURES` on the Python side so reader-learned
+// "first dot = charge" actually holds across every row.
+const PHYS_DRIVER_FEATURES = [
+    ["charge_at_pH_7",          "chg",    "charge at pH 7"],
+    ["isoelectric_point",       "pI",     "isoelectric point"],
+    ["gravy_kyte_doolittle",    "GRAVY",  "GRAVY hydropathy"],
+    ["aromaticity",             "aro",    "aromaticity"],
+    ["flexibility_mean",        "flex",   "flexibility (Vihinen)"],
+    ["instability_index",       "instab", "instability index"],
+    ["molar_ext_coeff_reduced", "ε280",   "extinction coefficient (reduced)"],
+];
+const PHYS_DRIVER_Z_THRESHOLD = 2.0;
 
 // ---------- z-score sparkline (matches coolwarm: blue<0, red>0) ----------
 const Z_VMAX = 5;  // visual scaling reference; >|5| saturates
@@ -569,6 +735,43 @@ function sparkline(row) {{
         zCell(row.structural_z, row.is_structural_outlier, row.is_structural_outlier_fdr, row.structural_q) +
         `</span>`;
 }}
+
+// Per-physchem-property "drivers" sparkline. Each row shows one circle per
+// outlier-detector feature (7 total), in PHYS_DRIVER_FEATURES order. A
+// property whose per-protein z passes the ±PHYS_DRIVER_Z_THRESHOLD bar is
+// filled (red for higher than bulk, blue for lower); otherwise it renders
+// as a hollow grey ring. The hover tooltip on each circle names the
+// property and reports z.
+function driverCell(prop, tip, z) {{
+    let bg = "transparent";
+    let outlineClr = "var(--muted)";
+    let arrow = "";
+    if (z !== null && z !== undefined && !isNaN(z)) {{
+        if (z >= PHYS_DRIVER_Z_THRESHOLD) {{
+            // Red — significantly higher than the length-matched bulk.
+            const intensity = Math.min(1, Math.abs(z) / Z_VMAX);
+            const a = 0.25 + 0.75 * intensity;
+            bg = `rgba(214, 39, 40, ${{a}})`;
+            outlineClr = "transparent";
+            arrow = " ↑";
+        }} else if (z <= -PHYS_DRIVER_Z_THRESHOLD) {{
+            // Blue — significantly lower than the bulk.
+            const intensity = Math.min(1, Math.abs(z) / Z_VMAX);
+            const a = 0.25 + 0.75 * intensity;
+            bg = `rgba(31, 119, 180, ${{a}})`;
+            outlineClr = "transparent";
+            arrow = " ↓";
+        }}
+    }}
+    const zStr = (z === null || z === undefined || isNaN(z)) ? "n/a" : z.toFixed(2);
+    return `<span class="spark-cell" style="background:${{bg}};outline:1px solid ${{outlineClr}};outline-offset:-1px"`
+        + ` title="${{tip}}: z=${{zStr}}${{arrow}}"></span>`;
+}}
+function driverSparkline(row) {{
+    const v = row.phys_drivers || {{}};
+    const cells = PHYS_DRIVER_FEATURES.map(([prop, , tip]) => driverCell(prop, tip, v[prop])).join("");
+    return `<span class="sparkline">` + cells + `</span>`;
+}}
 function fmtQ(q) {{
     if (q === null || q === undefined || isNaN(q)) return '—';
     if (q < 1e-3) return q.toExponential(1);
@@ -578,6 +781,14 @@ function fmtZ(z) {{
     if (z === null || z === undefined || isNaN(z)) return '—';
     return z.toFixed(2);
 }}
+function fmtSpan(start, end) {{
+    if (start === null || start === undefined || end === null || end === undefined) {{
+        return '';
+    }}
+    // En-dash separator + length in parens makes the size of the domain
+    // visible at a glance (vs. just the residue range).
+    return `${{start}}–${{end}} (${{end - start + 1}} aa)`;
+}}
 
 // ---------- DataTable init ----------
 let dt = null;
@@ -585,27 +796,27 @@ $(document).ready(function() {{
     if (DATA.triage.length === 0) {{
         $('#triage-section').remove();
     }} else {{
-        // Per-OG human ortholog summary for the table cells. Detail panel
-        // shows the full list; the table just shows the top-hit gene with a
-        // "+N" badge when paralogs exist, and a truncated protein name.
-        function humanCells(og) {{
+        // Per-OG human ortholog summary for the table cell. Detail panel
+        // shows the full list (with the verbose human protein names); the
+        // table just shows the top-hit gene with a "+N" badge when paralogs
+        // exist, since the full human protein name was usually >60 chars
+        // and made the row too tall.
+        function humanGeneCell(og) {{
             const hits = DATA.human_orthologs && DATA.human_orthologs[og];
-            if (!hits || hits.length === 0) return ["", ""];
+            if (!hits || hits.length === 0) return "";
             const top = hits[0];
             const moreCount = hits.length - 1;
-            const geneCell = (top.gene || "") + (moreCount > 0 ? ` +${{moreCount}}` : "");
-            let prot = top.protein_name || "";
-            if (prot.length > 60) prot = prot.slice(0, 57) + "...";
-            return [geneCell, prot];
+            return (top.gene || "") + (moreCount > 0 ? ` +${{moreCount}}` : "");
         }}
         const tableData = DATA.triage.map(r => {{
-            const [hGene, hProt] = humanCells(r.og);
             return [
                 r.og, r.domain, r.accession,
+                fmtSpan(r.domain_start, r.domain_end),
                 r.gene, r.protein_name, r.organism,
-                hGene, hProt,
+                humanGeneCell(r.og),
                 fmtZ(r.patristic_z), fmtZ(r.physchem_z), fmtZ(r.structural_z),
-                r.n_mod, r.n_mod_fdr, fmtZ(r.max_z), fmtQ(r.min_q), sparkline(r),
+                r.n_mod, r.n_mod_fdr, fmtZ(r.max_z), fmtQ(r.min_q),
+                sparkline(r), driverSparkline(r),
                 // Hidden field for filtering — searchable index of the modalities flagged.
                 (r.is_physchem_outlier ? 'physchem ' : '') +
                 (r.is_patristic_outlier ? 'patristic ' : '') +
@@ -636,7 +847,12 @@ $(document).ready(function() {{
                 // are sortable but NOT searchable — otherwise typing e.g. "3"
                 // matched every z-score row, drowning out name hits.
                 {{ targets: NUMERIC_COLS, className: 'num', searchable: false }},
-                {{ targets: [COL.SPARKLINE], orderable: false, searchable: false }},
+                {{ targets: [COL.SPARKLINE, COL.PHYS_DRIVERS], orderable: false, searchable: false }},
+                // Domain-span cell — monospace, searchable (so the user can
+                // type a start residue), but NOT orderable; the display
+                // string "234–512 (279 aa)" would sort alphanumerically and
+                // put "1000–…" before "234–…".
+                {{ targets: [COL.DOMAIN_SPAN], className: 'acc', orderable: false }},
                 {{ targets: [COL.FLAGS_INDEX], visible: false, searchable: true }},
             ],
             createdRow: function(row, data) {{
@@ -691,7 +907,9 @@ function openDetail(og, domain, accession) {{
         if (r.gene) parts.push(`<strong>${{r.gene}}</strong>`);
         if (r.protein_name) parts.push(r.protein_name);
         if (r.organism) parts.push(`<em>${{r.organism}}</em>`);
-        html.push(`<p class="panel-meta">${{accession}}${{parts.length ? ' · ' + parts.join(' · ') : ''}}</p>`);
+        const span = fmtSpan(r.domain_start, r.domain_end);
+        const accLine = span ? `${{accession}} · <code>${{span}}</code>` : accession;
+        html.push(`<p class="panel-meta">${{accLine}}${{parts.length ? ' · ' + parts.join(' · ') : ''}}</p>`);
         // Z summary with sparkline
         html.push('<div class="z-summary">');
         html.push(`<div class="z-item">${{zCell(r.patristic_z, r.is_patristic_outlier, r.is_patristic_outlier_fdr, r.patristic_q)}}<span>patristic ${{fmtZ(r.patristic_z)}} (q=${{fmtQ(r.patristic_q)}})</span></div>`);
@@ -699,6 +917,27 @@ function openDetail(og, domain, accession) {{
         html.push(`<div class="z-item">${{zCell(r.structural_z, r.is_structural_outlier, r.is_structural_outlier_fdr, r.structural_q)}}<span>structural ${{fmtZ(r.structural_z)}} (q=${{fmtQ(r.structural_q)}})</span></div>`);
         html.push('</div>');
         html.push(`<p style="font-size:12px;color:var(--muted);margin:0 0 8px 0"><strong>${{r.n_mod}}</strong>/3 modalities flagged</p>`);
+        // Per-property physchem driver breakdown — same sparkline as in the
+        // table row, plus a labelled list below it for the properties that
+        // actually crossed ±PHYS_DRIVER_Z_THRESHOLD (the rest stay implicit in
+        // the hollow circles above).
+        const v = r.phys_drivers || {{}};
+        const drivers = PHYS_DRIVER_FEATURES
+            .map(([prop, label, tip]) => [prop, label, tip, v[prop]])
+            .filter(([, , , z]) => z !== undefined && Math.abs(z) >= PHYS_DRIVER_Z_THRESHOLD);
+        html.push('<div style="margin:6px 0 4px 0;display:flex;align-items:center;gap:8px">');
+        html.push(`<span style="font-size:12px;color:var(--muted)">physchem drivers</span>`);
+        html.push(driverSparkline(r));
+        html.push('</div>');
+        if (drivers.length > 0) {{
+            html.push('<ul style="margin:0 0 8px 0;padding-left:18px;font-size:12px">');
+            for (const [, label, tip, z] of drivers) {{
+                const arrow = z >= 0 ? '↑' : '↓';
+                const colour = z >= 0 ? '#d62728' : '#1f77b4';
+                html.push(`<li><strong style="color:${{colour}}">${{label}}</strong> ${{tip}}: z=${{z.toFixed(2)}} ${{arrow}}</li>`);
+            }}
+            html.push('</ul>');
+        }}
     }}
     // Human ortholog section (when available for this OG). Lists every hit
     // with gene / protein name / % identity. Sorted top → bottom by pident
@@ -845,6 +1084,14 @@ def generate_gallery(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     extra_metadata = extra_metadata or {}
 
+    # Capture the start time BEFORE signing any URLs so the displayed expiry
+    # reflects the earliest URL's lifetime (a few seconds before the latest).
+    # `_resolve_fig` signs each URL individually with its own `now() + TTL`,
+    # so URLs signed later expire slightly later — but the user sees a single
+    # expiry note, and overstating it would mean the first URLs break before
+    # the displayed time.
+    gallery_start_dt = datetime.now(UTC)
+
     # Resolve image URIs once, attaching og/domain/fig_kind tags so the JS
     # detail panel can filter to the focal domain.
     aggregate_figs = [_resolve_fig(u, output_dir=output_path.parent) for u in aggregate_uris]
@@ -862,6 +1109,26 @@ def generate_gallery(
             if candidate.exists():
                 triage_csv_path = candidate
         triage_rows = _load_triage_rows(triage_csv_path)
+
+    # Enrich each triage row with its per-property physchem z-vector, drawn
+    # from `paths.domain_outlier_table(og, N)`. The dashboard's "physchem
+    # drivers" column renders one circle per property: red filled if z is
+    # significantly above the bulk, blue if significantly below, hollow if
+    # not driving the outlier. Empty / unavailable per-domain TSVs leave the
+    # row's `phys_drivers` dict empty so circles render all-hollow.
+    #
+    # Also pull the per-domain residue span (start, end in the parent
+    # protein) from `paths.domain_manifest(og)` so the dashboard can show
+    # where in the protein the flagged domain sits.
+    if triage_rows:
+        drivers_by_key = _load_phys_drivers(triage_rows, cfg)
+        spans_by_key = _load_domain_spans(triage_rows, cfg)
+        for r in triage_rows:
+            key = (r.get("og", ""), str(r.get("domain", "")), r.get("accession", ""))
+            r["phys_drivers"] = drivers_by_key.get(key, {})
+            span = spans_by_key.get(key)
+            r["domain_start"] = span[0] if span else None
+            r["domain_end"] = span[1] if span else None
 
     # Load human-ortholog annotation (optional). Default to the repo-root-relative
     # path produced by the AFDB ortholog search; pass `human_orthologs_tsv=None`
@@ -890,13 +1157,12 @@ def generate_gallery(
         any(uri.startswith("s3://") for uri in aggregate_uris)
         or any(any(u.startswith("s3://") for u in v) for v in per_og_uris.values())
     )
-    # Compute the actual expiry timestamp (now + TTL). Caveat: each `<img>`
-    # URL was signed individually inside `_resolve_fig` and signatures
-    # generated marginally later within this same `generate_gallery` call will
-    # expire a few seconds later. The displayed time is the earliest expiry
-    # (matches the FIRST URL signed); the latest expiry is at most ~seconds
-    # after that for any plausible figure count.
-    expiry_dt = datetime.now(UTC) + timedelta(seconds=PRESIGNED_TTL_SECONDS)
+    # Expiry shown to the user = (start-of-gallery-build) + TTL. Each `<img>`
+    # URL was signed inside `_resolve_fig` with its own `now() + TTL`; the
+    # ones signed first expire first, the ones signed last expire a few
+    # seconds later. Anchoring the display to the start timestamp guarantees
+    # we never overstate any URL's lifetime.
+    expiry_dt = gallery_start_dt + timedelta(seconds=PRESIGNED_TTL_SECONDS)
     expiry_str = expiry_dt.strftime("%Y-%m-%d %H:%M UTC")
     expiry_note = (
         f'<p class="note">Image URLs are presigned and expire <strong>{expiry_str}</strong> '
@@ -921,22 +1187,33 @@ def generate_gallery(
         summary_section = ""
 
     # Triage table section (always emit container; JS removes if empty)
+    driver_legend = ", ".join(
+        f"{label} = {tip}" for _, label, tip in _PHYS_DRIVER_FEATURES
+    )
     triage_section = (
         '<section id="triage-section">'
         f'<h2>Cross-modality candidate table ({len(triage_rows)} rows)</h2>'
         '<p class="hint">Click any row to open the detail panel with that protein\'s OG figures. '
         'Sort by column header; the search box top-right matches across '
-        'OG / accession / gene / protein name / organism / domain '
+        'OG / accession / gene / protein name / organism / domain / human gene '
         '(z-score numeric columns are excluded so a literal "3" doesn\'t match every row). '
-        'Filter chips in the header limit to n-of-3 flagged.</p>'
+        'Filter chips in the header limit to n-of-3 flagged. '
+        'The full <em>human protein name</em> per row is in the detail panel rather than the table — it was usually too long to fit cleanly.</p>'
+        f'<p class="hint"><strong>physchem drivers</strong> — one circle per physchem feature, '
+        f'in fixed left→right order: {driver_legend}. '
+        'Red = z ≥ +2 (significantly higher than the length-matched bulk); '
+        'blue = z ≤ −2 (significantly lower); hollow = not driving the outlier. '
+        'Hover any circle for the exact z.</p>'
         '<table id="triage-table" class="display compact"><thead><tr>'
         '<th>OG</th><th>domain</th><th>accession</th>'
+        '<th title="domain start–end in the parent protein (residue positions)">domain span (aa)</th>'
         '<th>gene</th><th>protein name</th><th>organism</th>'
-        '<th>human gene</th><th>human protein</th>'
+        '<th>human gene</th>'
         '<th>patristic</th><th>physchem</th><th>structural</th>'
         '<th title="modalities flagging at z >= 3.5">n_mod</th>'
         '<th title="modalities flagging at BH q <= 0.05">n_mod_fdr</th>'
         '<th>max z</th><th>min q</th><th>modalities</th>'
+        '<th title="per-physchem-feature drivers (z ≥ ±2)">physchem drivers</th>'
         '<th class="hidden-col">flags</th>'
         '</tr></thead><tbody></tbody></table></section>'
     )

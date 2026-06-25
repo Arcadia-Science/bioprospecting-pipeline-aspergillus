@@ -20,6 +20,16 @@ domain — a true estimate, not a sample.
    structurally divergent proteins. High z (one-sided) = unusual structure relative
    to the rest of the family.
 
+**Length-outlier exclusion.** Sequences whose ungapped domain length falls
+outside `mean ± (LENGTH_FILTER_N_SD·SD + LENGTH_FILTER_PAD_AA)` are excluded
+from both the MAD-z baseline AND from receiving a z-score — TM-align is
+strongly length-sensitive (short/long chains score low against the bulk
+regardless of structural similarity). This mirrors `domain_properties.py`,
+which drops length outliers before computing physchem properties. Length
+outliers still appear in the per-OG output (with `length_filtered=True`,
+z=NaN, `is_structural_outlier=False`) so cross-modality joins remain
+complete; the all-vs-all pair CSV is unchanged.
+
 ## Compute cost
 
 Worst-case ~150 members per domain → ~11k pairs × ~100ms / (threads=4)
@@ -38,8 +48,12 @@ discards the local copy at end.
 
 `paths.structural_peripherality(og)` — one CSV per OG with columns:
 
-  orthogroup, domain, accession, n_members, mean_tm, median_tm,
-  structural_peripherality_z, is_structural_outlier
+  orthogroup, domain, accession, n_members, n_valid_members, mean_tm,
+  median_tm, structural_peripherality_z, is_structural_outlier, length_filtered
+
+`length_filtered=True` means the row was excluded from MAD-z because its
+ungapped domain length sat outside the per-domain length window (see
+LENGTH_FILTER_N_SD / LENGTH_FILTER_PAD_AA).
 """
 
 from __future__ import annotations
@@ -85,9 +99,14 @@ DEFAULT_THREADS = 4
 
 #: Length-filter window (mean ± LENGTH_FILTER_N_SD·SD + PAD residues). Matches
 #: the convention used by `domain_properties.LENGTH_FILTER_N_SD/PAD_AA`.
-#: Members outside this window get `outlier_a`/`outlier_b` flags in the pair
-#: CSV — the peripherality computation itself still uses every pair (legacy
-#: behaviour); the flag is for downstream plotting + filtering.
+#: Members outside this window:
+#:   * still appear in the all-vs-all pair CSV (with `outlier_a`/`outlier_b`
+#:     flags) so downstream per-pair analyses remain complete, but
+#:   * are EXCLUDED from both the MAD-z baseline and from receiving a z-score
+#:     in the per-OG peripherality CSV (mirrors `domain_properties` — TM-align
+#:     is strongly length-sensitive, so a structural z computed over a mixed
+#:     length population flags size outliers as structure outliers).
+#: Excluded rows carry `length_filtered=True` in the output CSV.
 LENGTH_FILTER_N_SD: float = 2.0
 LENGTH_FILTER_PAD_AA: int = 5
 
@@ -143,16 +162,6 @@ def _domain_pdb_uris_for_og(og: str, *, cfg: Config) -> dict[str, list[tuple[str
     return out
 
 
-def _tm_score(pdb_a: Path, pdb_b: Path) -> float | None:
-    """Symmetrised TM-score for two local PDBs.
-
-    Uses `domain_splitting._pairwise_tm`'s exception narrowing (StopIteration
-    / ValueError / RuntimeError / FileNotFoundError → return None). Anything
-    else propagates so genuine bugs aren't silently dropped.
-    """
-    return ds._pairwise_tm(pdb_a, pdb_b)
-
-
 def _download_pdb_to(uri: str, dest: Path, *, cfg: Config) -> Path | None:
     """Download an S3 PDB to a local path. Reuses domain_splitting's cached
     boto3 client."""
@@ -173,18 +182,6 @@ def _download_pdb_to(uri: str, dest: Path, *, cfg: Config) -> Path | None:
 # ---------------------------------------------------------------------------
 # Per-(OG, domain) compute
 # ---------------------------------------------------------------------------
-
-
-def _pair_tm(i: int, j: int, pdb_paths: list[Path | None]) -> tuple[int, int, float | None]:
-    """Worker for joblib: compute one TM score between the i-th and j-th PDB
-    in `pdb_paths`. Returns `(i, j, tm)` so the caller can reassemble the
-    symmetric matrix. Returns None for `tm` if either path is missing or
-    TM-align fails for narrow expected reasons (handled inside `_tm_score`).
-    """
-    pa, pb = pdb_paths[i], pdb_paths[j]
-    if pa is None or pb is None:
-        return (i, j, None)
-    return (i, j, _tm_score(pa, pb))
 
 
 def _length_window(lengths: list[int]) -> tuple[float, float, float, float]:
@@ -349,6 +346,9 @@ def compute_for_domain(
             "median_tm": float("nan"),
             "structural_peripherality_z": float("nan"),
             "is_structural_outlier": False,
+            # No length filter applied — population is below MAD-z threshold,
+            # so a length window from <MIN_MEMBERS sequences isn't meaningful.
+            "length_filtered": False,
         } for acc, _ in members]
         return pd.DataFrame(nan_rows), pd.DataFrame()
 
@@ -379,6 +379,22 @@ def compute_for_domain(
                 acc for acc, n_aa in ungapped.items()
                 if n_aa < low or n_aa > high
             }
+            # Manifest accessions that have a PDB but are missing from the
+            # MAFFT alignment (e.g. domain_rf dropped them as length filter
+            # casualties or they failed alignment) would otherwise sneak
+            # through the length filter. Treat them as length outliers so
+            # they get the same `length_filtered=True` semantics downstream.
+            missing_from_alignment = {acc for acc in accs if acc not in aligned}
+            if missing_from_alignment:
+                logger.info(
+                    "structural %s %s: %d member(s) absent from MAFFT alignment "
+                    "(treating as length outliers): %s",
+                    og, domain_label, len(missing_from_alignment),
+                    sorted(missing_from_alignment)[:5] + (
+                        ["..."] if len(missing_from_alignment) > 5 else []
+                    ),
+                )
+                length_outliers |= missing_from_alignment
 
     n_present = sum(1 for p in pdb_paths if p is not None)
     n_pairs = n_present * (n_present - 1) // 2
@@ -428,35 +444,55 @@ def compute_for_domain(
             mat[i, j] = tm_avg
             mat[j, i] = tm_avg
 
-    # Per-member mean / median TM, ignoring the (NaN) self-diagonal AND any
-    # failed pairs (which are also NaN). Use nanmean/nanmedian.
+    # Length-outlier handling. TM-align is strongly length-sensitive — short
+    # or long chains score low against the bulk regardless of structural
+    # similarity. To decouple structural from length, we:
+    #   1. Restrict the "baseline" to length-matched (kept) members only.
+    #   2. Compute every member's mean_tm against ONLY the kept members so
+    #      kept members' baseline isn't dragged down by their pairs against
+    #      length outliers. Without this, the very signal we tried to clean
+    #      still leaks back in via the column dimension of `mat`.
+    #   3. MAD-z over the kept members' mean_tm.
+    # Length outliers still get a `mean_tm` (their pairs against kept members),
+    # so the row remains interpretable for downstream plotting, but they
+    # don't receive a z-score and `length_filtered=True`. The all-vs-all
+    # pair CSV is unchanged so per-pair analyses still see every pair.
+    length_outlier_mask = np.array(
+        [accs[i] in length_outliers for i in range(n)], dtype=bool,
+    )
+    # NaN-out columns of length outliers so nanmean only averages over kept
+    # neighbours. The diagonal is already NaN (self-pair never written), and
+    # any pair-level TM-align failures are also NaN — so nanmean naturally
+    # ignores all three.
+    kept_cols = ~length_outlier_mask
+    mat_kept_cols = np.where(kept_cols[np.newaxis, :], mat, np.nan)
     with np.errstate(invalid="ignore", divide="ignore"):
-        mean_tms = np.nanmean(mat, axis=1)
-        median_tms = np.nanmedian(mat, axis=1)
+        mean_tms = np.nanmean(mat_kept_cols, axis=1)
+        median_tms = np.nanmedian(mat_kept_cols, axis=1)
 
-    # Robust z on the mean TMs. Lower mean_tm = more divergent, so we
-    # z-score `-mean_tm` to make peripherality POSITIVE for divergent
+    # Robust z on the kept members' mean TMs. Lower mean_tm = more divergent,
+    # so we z-score `-mean_tm` to make peripherality POSITIVE for divergent
     # proteins (consistent with the physchem + patristic sister modalities).
     #
-    # Survivorship caveat: when some pairs fail (TM-align crash or one PDB
-    # missing), the affected members get `mean_tm=NaN` and are EXCLUDED from
-    # the median/MAD baseline below. If most members succeed the bias is
-    # negligible; if many fail the survivors' z reflects a smaller subset of
-    # the population. `n_valid_members` is exported per-row so downstream
-    # callers can spot rows whose z was computed over a thinned baseline.
+    # Survivorship caveat: members with zero successful pairs against the kept
+    # set have `mean_tm=NaN` and are also excluded. If many fail the survivors'
+    # z reflects a smaller subset of the population. `n_valid_members` is
+    # exported per-row so downstream callers can spot rows whose z was
+    # computed over a thinned baseline.
     valid_mask = ~np.isnan(mean_tms)
-    n_valid_members = int(valid_mask.sum())
+    scoring_mask = valid_mask & ~length_outlier_mask
+    n_valid_members = int(scoring_mask.sum())
     if n_valid_members < MIN_MEMBERS:
         logger.warning(
-            "structural %s %s: only %d members had ≥1 successful pair; "
-            "skipping z-score",
-            og, domain_label, n_valid_members,
+            "structural %s %s: only %d members had ≥1 successful pair AND "
+            "passed the length filter (excluded %d length outliers); skipping z-score",
+            og, domain_label, n_valid_members, int(length_outlier_mask.sum()),
         )
         zs = np.full(n, np.nan)
     else:
-        z_valid = _mad_z(-mean_tms[valid_mask])
+        z_valid = _mad_z(-mean_tms[scoring_mask])
         zs = np.full(n, np.nan)
-        zs[valid_mask] = z_valid
+        zs[scoring_mask] = z_valid
 
     rows = []
     for i in range(n):
@@ -466,13 +502,14 @@ def compute_for_domain(
             "domain": domain_label,
             "accession": acc,
             "n_members": n,
-            "n_valid_members": n_valid_members,  # baseline N for MAD-z
+            "n_valid_members": n_valid_members,  # baseline N for MAD-z (excludes length outliers)
             "mean_tm": float(mean_tms[i]) if not np.isnan(mean_tms[i]) else float("nan"),
             "median_tm": float(median_tms[i]) if not np.isnan(median_tms[i]) else float("nan"),
             "structural_peripherality_z": float(zs[i]) if not np.isnan(zs[i]) else float("nan"),
             "is_structural_outlier": bool(
                 not np.isnan(zs[i]) and zs[i] >= DEFAULT_STRUCTURAL_Z_THRESHOLD
             ),
+            "length_filtered": bool(length_outlier_mask[i]),
         })
     return pd.DataFrame(rows), pairs_df
 

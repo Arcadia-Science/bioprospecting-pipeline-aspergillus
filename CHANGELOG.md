@@ -2,6 +2,40 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-06-22 — Sequence-source refactor + within-cluster sub-clustering
+
+A two-part day. **Part 1** swapped out the WITCH-trimmed MSA as the slicing sequence source (which had a fundamental coord-system mismatch with TED's full-chain `env_from`/`env_to` — see `witch_bug_report.md`). **Part 2** discovered that some "domain N" clusters in OG0000220 are actually two structurally distinct sub-populations (KDE clusters by sequence position only, so two folds at the same position get pooled), and added an opt-in detection + splitting step.
+
+**Canonical sequence source: OG FASTA (replaces WITCH MSA)**
+
+- **New config field** `noveltree.og_fasta_prefixes` (list — checks `species_tree_og_fas/` first, falls back to `gene_tree_og_fas/`). Resolved into `Config.noveltree_og_fasta_prefixes: tuple[str, ...]`.
+- **New `domain_splitting.og_fasta_uri_for_orthogroup(og, cfg)`** — tries each prefix and returns the first that exists.
+- **New `domain_splitting.load_og_full_sequences(og, cfg, write_to=None)`** — streams the OG FASTA, returns `{accession: full UniProt sequence}` (untrimmed; same coord system as TED). Optional local-FASTA write for hmmscan.
+- **`process_orthogroup` rewired** to use `full_seqs` from the OG FASTA everywhere — TED clustering input, Pfam hmmscan fallback input, HMM-projection HMM-build refs + hmmsearch targets, per-domain FASTA slicing. The legacy `degap_msa_to_fasta` and `chain_sequence_from_pdb` helpers are retained as utilities but no longer load-bearing.
+- **`write_combined_domain_fastas` signature simplified** — single `full_seqs` argument; the per-protein length sanity check + `_coverage_sanity_check` audit stay.
+- **Architecture plot uses OG FASTA length** instead of the previous `max(MSA, max_end, TED chain_length)` reconciliation. Single canonical length per protein.
+- **WITCH-impact analysis on the full 473-OG corpus** captured at `data/witch_impact/per_protein.csv.gz` + `per_og.csv`: only 35 of 38,963 proteins (0.1 %) were WITCH-trimmed, all of which have AFDB PDBs — so the previously-silent bug bit a small subset (OG0000220 was disproportionately affected at ~10 % of its rows).
+
+**Fold-redundancy: sample size, AB log, contamination detection, KDE-based subclustering**
+
+- **`FOLD_GROUP_SAMPLE_SIZE` bumped 5 → 10.** Within-cluster pairs jump from 10 to 45; cross-cluster pairs per pair from 25 to 100. Gives the KDE-based diagnostic clean enough statistics to detect bimodal within-cluster distributions (the 5-PDB sample was too small).
+- **AB log gained `sample_a_accs` / `sample_b_accs` columns** (parallel to `cross_tms` grid + `within_<x>_tms` upper-triangular). Failed TM-aligns now emit NaN slots so the grid is reconstructible. Also **`cluster_a_final` / `cluster_b_final`** for the post-promotion `domainN[_copyM]` labels — much friendlier than the internal `putdomN` numbering.
+- **New `_detect_contamination` in `scripts/ab_fold_redundancy.py`** — scans the cross-cluster grid for accessions whose row/column is ≥80 % high-TM (≥0.9) against the other cluster; reports the suspected contaminator with both `current_cluster_final` and `suspected_cluster_final`.
+- **New module-level `KDE_*` constants in `lib/domain_splitting.py`** (`KDE_BANDWIDTH`, `KDE_MIN_PEAK_HEIGHT_FRAC`, `KDE_MIN_VALLEY_DROP`, `KDE_MIN_PEAK_SEPARATION`, `KDE_MIN_SAMPLES`) — single source of truth shared by production and diagnostic.
+- **New `detect_multimodal_within_tms(tms, …)`** — pure-function KDE + `scipy.signal.find_peaks` on a 1-D within-cluster TM vector. Used by BOTH the AB diagnostic (`_detect_subclusters`) and the new production splitter, so they cannot drift.
+- **New opt-in `_split_heterogeneous_clusters` step in `lib/domain_splitting.py`** — for each cluster, computes the full NxN within-cluster TM matrix on a sample, runs the KDE detector; if multimodal, hierarchically-clusters on (1 − TM) at cut height `1 − valley_tm`. Picks a representative per sub-cluster and propagates the assignment to non-sampled members via TM-vs-rep. Sub-clusters get fresh `putdomN` slots so the existing fold-redundancy step naturally merges any sub-cluster that's structurally identical to another existing cluster — i.e. cross-cluster "reassignment" of contaminators happens for free.
+- **New `enable_subclustering` flag** in `process_orthogroup` (default OFF — same opt-in pattern as `enable_projection` / `enable_fold_grouping`). Threaded through the Snakefile (`--config enable_subclustering=true|false`) and the step CLI (`--enable-subclustering`). Default-OFF means production behaviour is unchanged until you flip it.
+- **`n_sub_split` added to `process_orthogroup`'s result dict** so the per-OG summary CSV reports how many clusters got split in each OG.
+
+**Tree + architecture figure cleanup**
+
+- **Architecture plot text-floating bug fixed** — text labels for multi-segment TED domains used to float past the right edge of the axis when WITCH trimmed the protein. Length reconciliation now uses `max(MSA_len, max_end, TED_chain_length)` (and after the OG-FASTA refactor, just the OG FASTA length, since it IS the chain length).
+- **Tree tip dots + outlier rings now centred** — switched from `ax.scatter(facecolors='none', linewidths=1.2)` to `ax.plot(marker='o', markerfacecolor='none', markeredgewidth=1.2)`. Matplotlib 3.x renders hollow scatter markers with a subtle bottom-right offset; `plot` reliably centres them.
+- **Per-tree z/q/both outlier-ring legend removed.** The gallery's top filter bar already shows the same ring-colour key once for the whole page; per-tree copy was redundant and overlapped the top of the tree at upper-left.
+- **`_save_per_og` local saves now use `bbox_inches='tight'`** to match the S3 upload path.
+
+Tests: 4 new in `test_domain_splitting.py` for the KDE detector + within-cluster TM matrix builder. 208 → 212 offline tests passing.
+
 ## 2026-06-21 — FDR triage + audit pass
 
 Twofold pass over the codebase: (a) added Benjamini–Hochberg FDR control to the cross-modality triage so the per-modality flags carry a statistical interpretation, and (b) cleaned up bugs and inconsistencies flagged by a multi-agent review (run separately from the FDR work).

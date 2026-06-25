@@ -22,12 +22,14 @@ import functools
 import hashlib
 import io as _stdlib_io
 import logging
+import math
 import pickle
 import random
 import re
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Iterable
 from pathlib import Path
 
 import boto3
@@ -99,8 +101,34 @@ HMM_PROJECT_OVERLAP_THRESHOLD: float = 0.5
 # Fold-redundancy detection (TM-align)
 FOLD_GROUP_ENABLED: bool = True
 FOLD_GROUP_TM_THRESHOLD: float = 0.9
-FOLD_GROUP_SAMPLE_SIZE: int = 5
+# Number of PDBs sampled per cluster for fold-redundancy detection. 10 gives
+# 10*9/2 = 45 within-cluster pairs and 10*10 = 100 cross-cluster pairs per
+# pair — enough to detect bimodal within-cluster TM distributions cleanly
+# (via the KDE + peak-finding detector in scripts/ab_fold_redundancy.py).
+# At N=5 (the prior value) we had only 10 within-pairs, requiring a tight
+# KDE bandwidth and producing noisy mode estimates. ~4× more TM-aligns per
+# cluster pair vs N=5 — ~30-60 s extra per OG.
+FOLD_GROUP_SAMPLE_SIZE: int = 10
 FOLD_GROUP_SAMPLE_SEED: int = 0
+
+# ----- Within-cluster multimodality (sub-cluster) detection knobs -----
+# These power BOTH the production-side _split_heterogeneous_clusters step
+# (lib/domain_splitting.py) AND the diagnostic in
+# scripts/ab_fold_redundancy.py — same function, same numbers, so the AB
+# log mirror what the splitter would do.
+#
+# KDE is fit on the within-cluster TM-score sample with bw_method =
+# KDE_BANDWIDTH; peaks must have density ≥ KDE_MIN_PEAK_HEIGHT_FRAC × max
+# density to count. Adjacent peaks must be separated by ≥
+# KDE_MIN_PEAK_SEPARATION in TM units AND the valley between them must dip
+# below (1 - KDE_MIN_VALLEY_DROP) × min(peak_density) — i.e. the modes have
+# to be well-resolved, not just a wobble on one mode. KDE_MIN_SAMPLES is the
+# floor on pair count before we even attempt detection.
+KDE_BANDWIDTH: float = 0.08
+KDE_MIN_PEAK_HEIGHT_FRAC: float = 0.30
+KDE_MIN_VALLEY_DROP: float = 0.50
+KDE_MIN_PEAK_SEPARATION: float = 0.20
+KDE_MIN_SAMPLES: int = 6
 MIN_DOMAIN_RESIDUES: int = 20
 
 _BASE_DOMAIN_RE = re.compile(r"^((?:put|fin)?dom(?:ain)?\d+)(?:_copy\d+)?$")
@@ -232,8 +260,90 @@ def msa_uri_for_orthogroup(og: str, *, cfg: Config) -> str:
     return prefix.rstrip("/") + "/" + match
 
 
+def og_fasta_uri_for_orthogroup(og: str, *, cfg: Config) -> str:
+    """Resolve the S3 URI of the orthogroup's full (unaligned, untrimmed)
+    FASTA. This is the canonical sequence source — the WITCH MSA
+    (msa_uri_for_orthogroup) trims insertion-only residues per-protein
+    and so its residue indices don't match TED's full-chain coords.
+
+    OrthoFinder writes the per-OG FASTAs to TWO parallel directories
+    (`species_tree_og_fas/` and `gene_tree_og_fas/`) — neither is a
+    strict superset of the other. We check each prefix in order and
+    return the first one that contains `{og}.fa`. Raises FileNotFoundError
+    when none of the configured prefixes has it.
+    """
+    candidates: list[str] = []
+    for prefix in cfg.noveltree_og_fasta_prefixes:
+        uri = prefix.rstrip("/") + f"/{og}.fa"
+        candidates.append(uri)
+        if bio_io.exists(uri):
+            return uri
+    raise FileNotFoundError(
+        f"No OG FASTA found for {og} in any configured prefix:\n  "
+        + "\n  ".join(candidates)
+    )
+
+
+def load_og_full_sequences(
+    og: str,
+    *,
+    cfg: Config,
+    write_to: Path | None = None,
+) -> dict[str, str]:
+    """Stream the OG's full-sequence FASTA from S3 and return
+    `{accession: full_protein_sequence}`. Sequences are the untrimmed
+    UniProt chain — same indexing as TED env_from/env_to.
+
+    When `write_to` is provided, also writes a local FASTA copy (useful
+    as input to hmmscan / hmmsearch, which need a path on disk).
+
+    Tries `cfg.noveltree_og_fasta_prefixes` in order; raises
+    FileNotFoundError if none have the OG.
+    """
+    uri = og_fasta_uri_for_orthogroup(og, cfg=cfg)
+    with bio_io.open_for_read(uri, mode="r") as fh:
+        text = fh.read()
+    if isinstance(text, bytes):
+        text = text.decode("utf-8")
+    seqs: dict[str, str] = {}
+    if write_to is not None:
+        write_to.parent.mkdir(parents=True, exist_ok=True)
+        out = open(write_to, "w")
+    else:
+        out = None
+    try:
+        for rec in SeqIO.parse(_stdlib_io.StringIO(text), "fasta"):
+            acc = _accession_from_record(rec)
+            seq = str(rec.seq).replace("-", "").replace(".", "")
+            seqs[acc] = seq
+            if out is not None:
+                out.write(f">{acc}\n{seq}\n")
+    finally:
+        if out is not None:
+            out.close()
+    return seqs
+
+
 def degap_msa_to_fasta(msa_uri: str, out_path: Path) -> dict[str, str]:
-    """Stream an MSA (S3 or local), write a gap-free FASTA, return {accession: seq}."""
+    """Stream an MSA (S3 or local), write a gap-free FASTA, return {accession: seq}.
+
+    IMPORTANT — coordinate system caveat:
+        NovelTree's MSAs are produced by WITCH (`*_witch.fa`), which builds an
+        HMM-backbone alignment and DISCARDS insertion-only residues (any column
+        a member sequence doesn't HMM-align to is dropped). The ungapped
+        sequences this function returns are therefore the conserved CORE only —
+        they are NOT the full UniProt / AlphaFold chain. For a protein whose
+        orthogroup region is a subset of its full chain (signal peptide, fungus-
+        specific extension, flexible linker, etc.), the returned sequence is
+        shorter than the chain and its residues are at SCATTERED chain
+        positions, not contiguous.
+
+        Consequence: TED's env_from / env_to coordinates are in FULL CHAIN
+        space and MUST NOT be used to index into the strings returned here.
+        Doing so produces silently-truncated or empty domain slices for
+        WITCH-trimmed proteins. Use `chain_sequence_from_pdb(...)` for any
+        slicing that needs to round-trip TED coords. See witch_bug_report.md.
+    """
     seqs: dict[str, str] = {}
     with bio_io.open_for_read(msa_uri, mode="r") as fh:
         text = fh.read()
@@ -542,6 +652,39 @@ class _DomainSelect(Select):
         return self.start <= resseq <= self.end
 
 
+def chain_sequence_from_pdb(pdb_path: Path) -> str | None:
+    """Return the one-letter sequence of the first chain in `pdb_path`.
+
+    Uses tmtools.io.get_residue_data so the residue ordering and one-letter
+    code mapping match exactly what TM-align sees elsewhere in the pipeline.
+    For AlphaFold structures the residue numbering is 1..chain_length
+    continuous, so the returned string `s` satisfies
+    `s[i-1]` == residue at PDB position `i` — exactly the indexing the
+    TED env_from/env_to columns assume.
+
+    Returns None if the PDB is unreadable, has no chains, or tmtools is
+    unavailable. Callers must handle None.
+    """
+    if get_residue_data is None:
+        return None
+    try:
+        parser = PDBParser(QUIET=True)
+        structure = parser.get_structure("p", str(pdb_path))
+        chain = next(next(structure.get_models()).get_chains())
+        _coords, seq = get_residue_data(chain)
+        # get_residue_data returns a str on recent tmtools; older versions
+        # returned an array-like. Coerce defensively.
+        if isinstance(seq, str):
+            return seq
+        return "".join(seq)
+    except (StopIteration, FileNotFoundError, OSError, ValueError) as exc:
+        logger.warning(
+            "chain_sequence_from_pdb(%s): %s: %s",
+            pdb_path, type(exc).__name__, exc,
+        )
+        return None
+
+
 def slice_pdb_local(pdb_path: Path, out_path: Path, start: int, end: int) -> bool:
     """Write a PDB containing only residues `start..end` of the first chain.
 
@@ -623,7 +766,13 @@ def slice_pdbs_locally(
 ) -> dict[tuple[str, str], Path]:
     """Slice every (member, domain) PDB to a local tempfile. Returns
     `{(accession, current_label): local_path}`. No S3 uploads; the caller
-    decides what to do after fold-redundancy + label promotion."""
+    decides what to do after fold-redundancy + label promotion.
+
+    Sequence-level slicing (per-domain FASTA writes) does NOT use PDBs —
+    it sources residues from the OG FASTA via `load_og_full_sequences`.
+    PDBs are only needed for the structural artefacts (sliced PDBs + the
+    fold-redundancy TM-align comparisons).
+    """
     out: dict[tuple[str, str], Path] = {}
     full_pdb_cache: dict[str, Path | None] = {}
     for acc, gene_df in labelled.groupby("query_name"):
@@ -1090,7 +1239,7 @@ def filter_projection_hits(
 def project_missing_members(
     og: str,
     labelled: pd.DataFrame,
-    seqs: dict[str, str],
+    full_seqs: dict[str, str],
     work_dir: Path,
     *,
     cfg: Config,
@@ -1101,11 +1250,17 @@ def project_missing_members(
     Cross-cluster overlap resolution: a candidate projection is dropped if it
     overlaps either an existing direct call OR a higher-confidence projection
     already accepted on the same member by more than `HMM_PROJECT_OVERLAP_THRESHOLD`.
+
+    `full_seqs`: {accession: full untrimmed UniProt sequence} from the OG
+    FASTA (`load_og_full_sequences`). Used for BOTH reference subseqs
+    (HMM build) AND candidate hmmsearch targets, so projected
+    env_from / env_to come out in chain coords (consistent with the TED
+    rows already in `labelled`).
     """
     if not HMM_PROJECTION_ENABLED or labelled.empty or not _check_projection_tools():
         return pd.DataFrame()
 
-    accs_with_pdb = {acc for acc in seqs if pdb_s3_key(acc, cfg=cfg) is not None}
+    accs_with_pdb = {acc for acc in full_seqs if pdb_s3_key(acc, cfg=cfg) is not None}
 
     def _overlap_frac(a_start, a_end, b_start, b_end):
         a_len = a_end - a_start + 1
@@ -1125,11 +1280,11 @@ def project_missing_members(
         ref_lengths: list[int] = []
         for _, row in dom_df.iterrows():
             acc = row["query_name"]
-            seq = seqs.get(acc)
-            if seq is None:
+            src_seq = full_seqs.get(acc)
+            if src_seq is None:
                 continue
             start, end = int(row["env_from"]), int(row["env_to"])
-            sub = seq[start - 1 : end]
+            sub = src_seq[start - 1 : end]
             if len(sub) >= 20:
                 ref_subseqs[acc] = sub
                 ref_lengths.append(len(sub))
@@ -1154,7 +1309,9 @@ def project_missing_members(
                 og, label,
             )
             continue
-        cand_seqs = {acc: seqs[acc] for acc in candidate_accs if acc in seqs}
+        # Full-chain candidate sequences so projected env_from/env_to come
+        # out in chain coords (consistent with the TED rows in `labelled`).
+        cand_seqs = {acc: full_seqs[acc] for acc in candidate_accs if acc in full_seqs}
         hits = search_hmm_against_candidates(hmm, cand_seqs, work_dir / og)
         kept = filter_projection_hits(hits, ref_lengths, hmm_length)
         base_target = dom_df["target_name"].iloc[0]
@@ -1251,6 +1408,132 @@ def _pairwise_tm(pdb_a: Path, pdb_b: Path) -> float | None:
         return None
 
 
+def detect_multimodal_within_tms(
+    tms: list[float],
+    *,
+    grid_size: int = 100,
+    kde_bandwidth: float = KDE_BANDWIDTH,
+    min_peak_height_frac: float = KDE_MIN_PEAK_HEIGHT_FRAC,
+    min_valley_drop: float = KDE_MIN_VALLEY_DROP,
+    min_peak_separation: float = KDE_MIN_PEAK_SEPARATION,
+    min_samples: int = KDE_MIN_SAMPLES,
+) -> dict | None:
+    """KDE + peak-finding on a 1-D list of within-cluster TM-scores.
+
+    Returns:
+        None  — if the distribution looks unimodal (or has insufficient
+                samples / degenerate variance to test).
+        dict  — when the distribution is multimodal:
+            {
+                "valley_tm":          float,        # the cut threshold
+                "peak_positions":     list[float],
+                "peak_densities":     list[float],
+                "valley_density_ratio": float,      # valley / min(peak densities)
+            }
+
+    Shared between production splitting (`_split_heterogeneous_clusters`) and
+    the AB diagnostic (`scripts/ab_fold_redundancy.py`) so the two stay in
+    lockstep — same constants, same logic, same calls. Drops NaN entries.
+    """
+    from scipy.signal import find_peaks
+    from scipy.stats import gaussian_kde
+
+    finite = [t for t in tms if t == t]  # filter NaN
+    if len(finite) < min_samples:
+        return None
+    try:
+        kde = gaussian_kde(finite, bw_method=kde_bandwidth)
+    except Exception:
+        # zero-variance sample → degenerate (unimodal by definition).
+        return None
+    xs = np.linspace(0.0, 1.0, grid_size)
+    ys = kde(xs)
+    ymax = float(ys.max()) if len(ys) else 0.0
+    if ymax <= 0:
+        return None
+    peak_idx, _ = find_peaks(ys, height=min_peak_height_frac * ymax)
+    if len(peak_idx) < 2:
+        return None
+    peaks = sorted(
+        [(float(xs[i]), float(ys[i])) for i in peak_idx],
+        key=lambda p: p[0],
+    )
+    # Walk adjacent peak pairs; flag at the first pair that satisfies both
+    # the peak-separation and valley-depth rules.
+    for k in range(len(peaks) - 1):
+        (xp1, yp1), (xp2, yp2) = peaks[k], peaks[k + 1]
+        if xp2 - xp1 < min_peak_separation:
+            continue
+        valley_slice = ys[peak_idx[k]:peak_idx[k + 1] + 1]
+        if len(valley_slice) == 0:
+            continue
+        v_local = int(valley_slice.argmin())
+        valley_density = float(valley_slice.min())
+        valley_x = float(xs[peak_idx[k] + v_local])
+        valley_threshold = (1.0 - min_valley_drop) * min(yp1, yp2)
+        if valley_density > valley_threshold:
+            continue
+        return {
+            "valley_tm": valley_x,
+            "peak_positions": [p[0] for p in peaks],
+            "peak_densities": [p[1] for p in peaks],
+            "valley_density_ratio": (
+                valley_density / min(yp1, yp2) if min(yp1, yp2) > 0 else float("nan")
+            ),
+        }
+    return None
+
+
+def _within_cluster_tm_matrix(sample: list[Path]) -> np.ndarray:
+    """NxN symmetric TM-score matrix for a cluster sample. Diagonal = 1.0.
+    Off-diagonal failed pairs filled with NaN. Used by the sub-cluster split
+    step where we need the full matrix (not just upper-triangular) to drive
+    hierarchical clustering / find representatives."""
+    n = len(sample)
+    mat = np.eye(n, dtype=float)
+    for i in range(n):
+        for j in range(i + 1, n):
+            tm = _pairwise_tm(sample[i], sample[j])
+            v = tm if tm is not None else float("nan")
+            mat[i, j] = v
+            mat[j, i] = v
+    return mat
+
+
+def _within_cluster_tms(sample: list[Path]) -> list[float]:
+    """All-vs-all TM-align over a cluster sample. Returns the upper-triangular
+    list (n choose 2 entries) of TM-scores in lexicographic (i<j) order. Failed
+    alignments are emitted as NaN so the position-to-accession mapping is
+    preserved (caller can pair scores with the sample's accession list)."""
+    out: list[float] = []
+    for i in range(len(sample)):
+        for j in range(i + 1, len(sample)):
+            tm = _pairwise_tm(sample[i], sample[j])
+            out.append(tm if tm is not None else float("nan"))
+    return out
+
+
+def _mwu_decision(
+    cross: list[float],
+    within: list[float],
+    alpha: float = 0.05,
+) -> tuple[bool, float, float]:
+    """One-sided Mann–Whitney U: H1 = cross stochastically less than within.
+
+    Returns (merge_under_mwu, p_value, effect_size). Merge when we fail to
+    reject H0 (no evidence cross-cluster TMs are systematically worse than
+    within-cluster TMs → same fold). `effect_size` is U / (n_cross * n_within)
+    = empirical P(cross < within) with ties counted half.
+    """
+    if len(cross) < 2 or len(within) < 2:
+        return False, float("nan"), float("nan")
+    from scipy.stats import mannwhitneyu
+
+    res = mannwhitneyu(cross, within, alternative="less")
+    effect = float(res.statistic) / (len(cross) * len(within))
+    return (bool(res.pvalue >= alpha), float(res.pvalue), effect)
+
+
 def compute_cluster_fold_groups(
     og: str,
     labelled: pd.DataFrame,
@@ -1259,6 +1542,8 @@ def compute_cluster_fold_groups(
     tm_threshold: float = FOLD_GROUP_TM_THRESHOLD,
     sample_size: int = FOLD_GROUP_SAMPLE_SIZE,
     sample_seed: int = FOLD_GROUP_SAMPLE_SEED,
+    ab_log_path: Path | None = None,
+    mwu_alpha: float = 0.05,
 ) -> dict[str, str]:
     """Sample PDBs from each cluster, run TM-align across clusters, merge
     same-fold clusters into `findomN[_copyM]` labels via union-find.
@@ -1266,7 +1551,16 @@ def compute_cluster_fold_groups(
     `pdb_locator`: `{(accession, putdom_label): local_path_to_sliced_pdb}` — used
     so we don't re-download anything. PDBs missing from this map are skipped.
 
-    Returns `{old_label: new_label}`. If labels[len] < 2, returns identity.
+    `ab_log_path` (opt-in): when set, additionally compute within-cluster
+    TM-aligns (cached once per cluster) and write a per-OG CSV recording
+    BOTH the current median-TM-threshold rule AND a Mann–Whitney U
+    alternative for every cluster pair. **The production partition still
+    uses the median rule** — the AB log is a side artefact for offline
+    comparison via `scripts/ab_fold_redundancy.py`.
+
+    Returns `{old_label: new_label}`. With fewer than 2 labels — or no
+    `tm_align` callable — there's nothing to merge, so returns the identity
+    map.
     """
     labels = sorted(labelled["domain_label"].unique())
     if len(labels) < 2 or tm_align is None:
@@ -1275,29 +1569,52 @@ def compute_cluster_fold_groups(
     seed = int(hashlib.sha1((og + str(sample_seed)).encode("utf-8")).hexdigest()[:12], 16)
     rng = random.Random(seed)
 
-    samples: dict[str, list[Path]] = {}
+    # Track each sample as (accession, path) pairs so the AB log can record
+    # WHICH accession contributed each TM-score. Order is preserved across
+    # the sample + every downstream loop, so cross_tms / within_tms are
+    # exactly aligned to sample_<x>_accs by index.
+    samples: dict[str, list[tuple[str, Path]]] = {}
     for lab in labels:
         members = labelled.loc[labelled["domain_label"] == lab, "query_name"].tolist()
-        paths_for_lab = [pdb_locator.get((acc, lab)) for acc in members]
-        paths_for_lab = [p for p in paths_for_lab if p is not None and p.exists()]
-        if len(paths_for_lab) < 2:
+        # Keep accession + path together; drop any (acc, None) pairs upstream.
+        acc_paths: list[tuple[str, Path]] = []
+        for acc in members:
+            p = pdb_locator.get((acc, lab))
+            if p is not None and p.exists():
+                acc_paths.append((acc, p))
+        if len(acc_paths) < 2:
             continue
-        samples[lab] = rng.sample(paths_for_lab, min(sample_size, len(paths_for_lab)))
+        samples[lab] = rng.sample(acc_paths, min(sample_size, len(acc_paths)))
     if len(samples) < 2:
         return {lab: lab for lab in labels}
 
+    # Per-cluster within-sample TM-aligns. Computed once per cluster and
+    # reused across every cross-cluster comparison this cluster participates
+    # in (avoids re-aligning the same within-cluster pairs K times). Only
+    # populated when the AB log is enabled.
+    within_tms: dict[str, list[float]] = {}
+    if ab_log_path is not None:
+        for lab, acc_paths in samples.items():
+            paths_only = [p for _, p in acc_paths]
+            within_tms[lab] = _within_cluster_tms(paths_only)
+
     sample_labels = sorted(samples.keys())
     medians: dict[tuple[str, str], float] = {}
+    # Full per-pair record for the AB log (raw TMs + both decisions). Empty
+    # when ab_log_path is None.
+    ab_rows: list[dict] = []
     for i, a in enumerate(sample_labels):
         for j in range(i + 1, len(sample_labels)):
             b = sample_labels[j]
-            tms = []
-            for pa in samples[a]:
-                for pb in samples[b]:
+            # Row-major grid: a_index * n_b + b_index. NaN entries preserve
+            # the position-to-accession mapping when a TM-align fails.
+            tms: list[float] = []
+            for _acc_a, pa in samples[a]:
+                for _acc_b, pb in samples[b]:
                     tm = _pairwise_tm(pa, pb)
-                    if tm is not None:
-                        tms.append(tm)
-            if not tms:
+                    tms.append(tm if tm is not None else float("nan"))
+            finite_tms = [t for t in tms if t == t]
+            if not finite_tms:
                 logger.warning(
                     "fold-redundancy %s: every TM-align failed between clusters "
                     "%s and %s (all sampled PDBs too short or unreadable); "
@@ -1308,9 +1625,69 @@ def compute_cluster_fold_groups(
                 )
                 medians[(a, b)] = float("nan")
             else:
-                medians[(a, b)] = float(np.median(tms))
+                medians[(a, b)] = float(np.median(finite_tms))
 
-    # Union-find on labels with median TM ≥ threshold
+            if ab_log_path is not None:
+                cross_med = medians[(a, b)]
+                merge_under_median = bool(
+                    not np.isnan(cross_med) and cross_med >= tm_threshold
+                )
+                pooled_within = [
+                    t for t in (within_tms.get(a, []) + within_tms.get(b, []))
+                    if t == t
+                ]
+                merge_under_mwu, mwu_p, mwu_effect = _mwu_decision(
+                    finite_tms, pooled_within, alpha=mwu_alpha
+                )
+                ab_rows.append({
+                    "orthogroup": og,
+                    "cluster_a": a,
+                    "cluster_b": b,
+                    "n_a_sampled": len(samples[a]),
+                    "n_b_sampled": len(samples[b]),
+                    "n_a_total": int(
+                        (labelled["domain_label"] == a).sum()
+                    ),
+                    "n_b_total": int(
+                        (labelled["domain_label"] == b).sum()
+                    ),
+                    # Raw counts (incl. NaN slots so the grid stays
+                    # reconstructible) and counts of finite values.
+                    "cross_n": len(tms),
+                    "cross_n_finite": len(finite_tms),
+                    "within_a_n": len(within_tms.get(a, [])),
+                    "within_b_n": len(within_tms.get(b, [])),
+                    "cross_median": cross_med,
+                    "within_a_median": (
+                        float(np.nanmedian(within_tms[a]))
+                        if within_tms.get(a) else float("nan")
+                    ),
+                    "within_b_median": (
+                        float(np.nanmedian(within_tms[b]))
+                        if within_tms.get(b) else float("nan")
+                    ),
+                    # Accession lists — parallel to the sample order. Combined
+                    # with cross_tms (row-major a-by-b) and within_<x>_tms
+                    # (upper-triangular i<j), these let the AB analysis recover
+                    # which protein contributed each score.
+                    "sample_a_accs": ";".join(acc for acc, _ in samples[a]),
+                    "sample_b_accs": ";".join(acc for acc, _ in samples[b]),
+                    "cross_tms": ";".join(f"{t:.4f}" for t in tms),
+                    "within_a_tms": ";".join(
+                        f"{t:.4f}" for t in within_tms.get(a, [])
+                    ),
+                    "within_b_tms": ";".join(
+                        f"{t:.4f}" for t in within_tms.get(b, [])
+                    ),
+                    "merge_under_median": merge_under_median,
+                    "merge_under_mwu": merge_under_mwu,
+                    "mwu_p": mwu_p,
+                    "mwu_effect": mwu_effect,
+                    "tm_threshold": tm_threshold,
+                    "mwu_alpha": mwu_alpha,
+                })
+
+    # Union-find on labels with median TM ≥ threshold (production rule).
     parent = {lab: lab for lab in labels}
 
     def find(x):
@@ -1355,7 +1732,245 @@ def compute_cluster_fold_groups(
             )
             for copy_idx, lab in enumerate(members, start=1):
                 relabel[lab] = f"findom{new_idx}_copy{copy_idx}"
+
+    # Write the AB log AFTER union-find so we can backfill each row with the
+    # post-promotion `domainN[_copyM]` label — much friendlier to read than
+    # the internal `putdomN` numbering, which gets reshuffled by the merge
+    # + promotion steps.
+    if ab_log_path is not None and ab_rows:
+        final_for = {
+            putdom: _promote_findom_to_domain(findom)
+            for putdom, findom in relabel.items()
+        }
+        for row in ab_rows:
+            row["cluster_a_final"] = final_for.get(row["cluster_a"], row["cluster_a"])
+            row["cluster_b_final"] = final_for.get(row["cluster_b"], row["cluster_b"])
+        # Order columns so the final labels sit next to the putdom ones.
+        df_ab = pd.DataFrame(ab_rows)
+        col_order = list(df_ab.columns)
+        for col in ("cluster_a_final", "cluster_b_final"):
+            col_order.remove(col)
+        # Insert cluster_a_final right after cluster_a and cluster_b_final
+        # right after cluster_b. The pair `(cluster_a, cluster_a_final)` and
+        # `(cluster_b, cluster_b_final)` then read naturally side-by-side.
+        col_order.insert(col_order.index("cluster_a") + 1, "cluster_a_final")
+        col_order.insert(col_order.index("cluster_b") + 1, "cluster_b_final")
+        bio_io.atomic_write_dataframe(
+            df_ab[col_order], Path(ab_log_path), index=False
+        )
+
     return relabel
+
+
+# ---------------------------------------------------------------------------
+# Within-cluster sub-cluster splitting (opt-in; runs before fold-redundancy)
+# ---------------------------------------------------------------------------
+
+
+def _split_heterogeneous_clusters(
+    og: str,
+    labelled: pd.DataFrame,
+    local_slices: dict[tuple[str, str], Path],
+    pdb_workdir: Path,
+    *,
+    cfg: Config,
+    sample_size: int = FOLD_GROUP_SAMPLE_SIZE,
+    sample_seed: int = FOLD_GROUP_SAMPLE_SEED,
+    kde_bandwidth: float = KDE_BANDWIDTH,
+) -> tuple[pd.DataFrame, dict[tuple[str, str], Path], dict[str, list[str]]]:
+    """For each cluster in `labelled`, detect within-cluster multimodality
+    via KDE + peak-finding; if multimodal, split the cluster into sub-
+    clusters using hierarchical clustering on the (1-TM) distance matrix
+    and propagate the assignment to all non-sampled members.
+
+    Returns:
+        (labelled, local_slices, split_map)
+
+        - `labelled`: copy of the input frame with `domain_label` rewritten
+          where splits occurred. New labels reuse the `putdom` namespace
+          (so the existing `compute_cluster_fold_groups` step works
+          unchanged): the original `putdomN` stays for the LARGEST
+          sub-cluster, additional sub-clusters take fresh putdom slots
+          (`putdomK+1`, `putdomK+2`, …, K = max existing putdom number).
+        - `local_slices`: copy of the input dict, re-keyed so the new
+          (acc, label) tuples point at the same on-disk PDBs.
+        - `split_map`: diagnostic record `{original_putdom: [new_putdom, …]}`.
+
+    The existing fold-redundancy step (running AFTER this) naturally
+    handles the "reassignment" of a contaminator that was split off into
+    its own sub-cluster: if that sub-cluster's structure matches an
+    existing cluster, union-find merges it. No special-case logic.
+
+    Singleton sub-clusters (1 member after propagation) are allowed.
+    `compute_cluster_fold_groups` already requires ≥ 2 sample paths and so
+    will skip a singleton — leaving it as its own `domainN` after promotion
+    (the user can spot it in the manifest as a structurally unusual outlier).
+    """
+    if labelled.empty or tm_align is None:
+        return labelled, local_slices, {}
+
+    # Use the SAME seed as compute_cluster_fold_groups so the splitter's
+    # within-cluster sample matches the sample fold-redundancy records in the
+    # AB log. Without this consistency, the AB log can flag a cluster as
+    # multimodal while the splitter — drawing a different random sample —
+    # sees a clean cluster and doesn't act (the original `+ "split"` bug
+    # behaved exactly this way on OG0000220's putdom2, which has 1–3
+    # contaminators in 75 members; sample of 10 had ~25–50% catch rate per
+    # seed, so different seeds produced different verdicts).
+    seed = int(hashlib.sha1((og + str(sample_seed)).encode("utf-8")).hexdigest()[:12], 16)
+    rng = random.Random(seed)
+
+    split_map: dict[str, list[str]] = {}
+    next_putdom = (
+        max(
+            (int(m.group(1)) for m in (
+                re.match(r"^putdom(\d+)$", str(lab))
+                for lab in labelled["domain_label"].unique()
+            ) if m),
+            default=0,
+        ) + 1
+    )
+
+    # Build a {label: [(acc, path), …]} index over the existing local slices.
+    by_label: dict[str, list[tuple[str, Path]]] = {}
+    for (acc, lab), p in local_slices.items():
+        if p is None or not p.exists():
+            continue
+        by_label.setdefault(lab, []).append((acc, p))
+
+    relabel: dict[tuple[str, str], str] = {}  # (acc, old_label) -> new_label
+    # Floor: enough members to produce KDE_MIN_SAMPLES within-cluster pairs
+    # (one TM-score per pair). n*(n-1)/2 >= KDE_MIN_SAMPLES → n >= ceil of
+    # the positive root of n²-n-2·K = 0. For KDE_MIN_SAMPLES=6 → n>=4.
+    # The previous gate `len(acc_paths) < KDE_MIN_SAMPLES + 1` confused
+    # member count with pair count and skipped any cluster < 7 members.
+    min_members_for_kde = math.ceil(0.5 + math.sqrt(0.25 + 2 * KDE_MIN_SAMPLES))
+    for lab, acc_paths in by_label.items():
+        if len(acc_paths) < min_members_for_kde:
+            # Too few members to generate KDE_MIN_SAMPLES within-cluster pairs.
+            continue
+        sample = rng.sample(acc_paths, min(sample_size, len(acc_paths)))
+        sample_paths = [p for _, p in sample]
+        within_mat = _within_cluster_tm_matrix(sample_paths)
+        # Upper-triangular TM-score vector (excluding the 1.0 diagonal).
+        triu = within_mat[np.triu_indices_from(within_mat, k=1)].tolist()
+        detection = detect_multimodal_within_tms(triu, kde_bandwidth=kde_bandwidth)
+        if detection is None:
+            continue
+
+        valley_tm = detection["valley_tm"]
+        # Distance matrix: 1 - TM, NaN handled by setting to max-distance.
+        D = 1.0 - within_mat
+        D[np.isnan(D)] = 1.0
+        # Symmetrise (slight numerical asymmetry possible) + zero diagonal.
+        D = 0.5 * (D + D.T)
+        np.fill_diagonal(D, 0.0)
+        # Hierarchical clustering: average linkage on the condensed distance
+        # vector. Cut height = (1 - valley_tm) so the cut separates
+        # exactly the modes the KDE found.
+        from scipy.cluster.hierarchy import fcluster, linkage
+        condensed = D[np.triu_indices_from(D, k=1)]
+        try:
+            Z = linkage(condensed, method="average")
+        except ValueError:
+            continue  # degenerate distances; skip split
+        sample_subs = fcluster(Z, t=1.0 - valley_tm, criterion="distance")
+        unique_subs = sorted(set(sample_subs.tolist()))
+        if len(unique_subs) < 2:
+            continue  # cut still produced one cluster; nothing to split
+
+        # Pick a representative per sub-cluster — the sampled PDB with the
+        # highest mean TM-score to the other members of its sub-cluster.
+        # Singleton sub-clusters use their lone member as the rep.
+        reps: dict[int, tuple[str, Path]] = {}
+        for sub_id in unique_subs:
+            members_idx = [k for k, s in enumerate(sample_subs) if s == sub_id]
+            if len(members_idx) == 1:
+                reps[sub_id] = sample[members_idx[0]]
+                continue
+            sub_tm = within_mat[np.ix_(members_idx, members_idx)]
+            # nanmean across rows; the highest-mean member is most central.
+            with np.errstate(invalid="ignore"):
+                means = np.nanmean(sub_tm, axis=1)
+            best_local_idx = int(np.nanargmax(means))
+            reps[sub_id] = sample[members_idx[best_local_idx]]
+
+        # Propagation: every NON-sampled member of the cluster TM-aligns to
+        # each representative. Assign to the sub-cluster with highest TM.
+        sampled_accs = {acc for acc, _ in sample}
+        assignments: dict[str, int] = {}  # acc -> sub_id
+        for k, (acc, _) in enumerate(sample):
+            assignments[acc] = int(sample_subs[k])
+        for acc, p in acc_paths:
+            if acc in assignments:
+                continue
+            best_sub, best_tm = None, -1.0
+            for sub_id, (_, rep_path) in reps.items():
+                tm = _pairwise_tm(p, rep_path)
+                if tm is None:
+                    continue
+                if tm > best_tm:
+                    best_tm, best_sub = tm, sub_id
+            if best_sub is None:
+                # All TM-aligns failed; leave with the original label by
+                # convention (skip assignment).
+                continue
+            assignments[acc] = best_sub
+
+        # Promote sub-cluster ids to fresh `putdomN` labels. The LARGEST
+        # sub-cluster keeps the original label; others get next-available
+        # putdomN slots. Tie-break by smallest sub_id so the assignment is
+        # deterministic.
+        sub_counts = {sub_id: 0 for sub_id in unique_subs}
+        for acc, sub_id in assignments.items():
+            sub_counts[sub_id] += 1
+        # Sort sub_ids by (count desc, sub_id asc) — largest first.
+        sub_ids_ranked = sorted(
+            sub_counts, key=lambda s: (-sub_counts[s], s)
+        )
+        sub_to_label: dict[int, str] = {}
+        for k, sub_id in enumerate(sub_ids_ranked):
+            if k == 0:
+                sub_to_label[sub_id] = lab  # original cluster name
+            else:
+                sub_to_label[sub_id] = f"putdom{next_putdom}"
+                next_putdom += 1
+
+        # Apply the assignment to every (acc, old_label) for this cluster.
+        for acc, _ in acc_paths:
+            sub_id = assignments.get(acc)
+            new_lab = sub_to_label.get(sub_id, lab) if sub_id is not None else lab
+            relabel[(acc, lab)] = new_lab
+
+        new_labels = sorted(set(sub_to_label.values()))
+        # Only record the split when it actually produced ≥2 labels.
+        if len(new_labels) >= 2:
+            split_map[lab] = new_labels
+            logger.info(
+                "%s: split %s into %s (counts: %s); valley_tm=%.3f",
+                og, lab, new_labels,
+                {sub_to_label[s]: sub_counts[s] for s in unique_subs},
+                valley_tm,
+            )
+
+    if not split_map:
+        # Nothing was split; return originals unchanged.
+        return labelled, local_slices, {}
+
+    # Materialise the relabel into a new `labelled` frame and re-key
+    # `local_slices` so the (acc, label) tuples point at the same files
+    # but under the new labels.
+    new_labelled = labelled.copy()
+    new_labelled["domain_label"] = [
+        relabel.get((acc, lab), lab)
+        for acc, lab in zip(new_labelled["query_name"], new_labelled["domain_label"], strict=False)
+    ]
+    new_slices: dict[tuple[str, str], Path] = {}
+    for (acc, old_lab), p in local_slices.items():
+        new_lab = relabel.get((acc, old_lab), old_lab)
+        new_slices[(acc, new_lab)] = p
+
+    return new_labelled, new_slices, split_map
 
 
 def resolve_within_member_base_domain_overlaps(
@@ -1408,10 +2023,96 @@ def resolve_within_member_base_domain_overlaps(
     return out.sort_values(["query_name", "env_from"]).reset_index(drop=True), dropped
 
 
+def _slice_domain_residues(
+    *,
+    og: str, acc: str, label: str,
+    start: int, end: int,
+    full_seqs: dict[str, str],
+) -> tuple[str | None, str]:
+    """Slice residues [start..end] (inclusive, 1-indexed) for one (acc, domain)
+    from the orthogroup's full (unaligned, untrimmed) FASTA.
+
+    The OG FASTA (`load_og_full_sequences`) provides the canonical full
+    UniProt chain sequence — same indexing as TED's env_from / env_to.
+    Slicing is therefore always correct in length and identity. No WITCH
+    fallback is needed (see witch_bug_report.md for the history).
+
+    Returns (sub, source) where source ∈ {"full", "missing"}.
+    `sub` is None when the accession is absent from the OG FASTA or the
+    slice falls past the chain.
+    """
+    seq = full_seqs.get(acc)
+    if seq is None:
+        return None, "missing"
+    sub = seq[start - 1 : end]
+    if not sub:
+        logger.warning(
+            "%s %s %s: slice [%d:%d] of %d-aa full sequence is empty; "
+            "TED coords out of range — domain skipped",
+            og, label, acc, start, end, len(seq),
+        )
+        return None, "full"
+    return sub, "full"
+
+
+def _coverage_sanity_check(
+    og: str,
+    df: pd.DataFrame,
+    full_seqs: dict[str, str],
+) -> None:
+    """Per-protein audit: for each accession in `df`, log
+    (residues in any domain, residues not in any domain, chain_length) and
+    warn if they don't reconcile.
+
+    `full_seqs` provides chain_length (= len of the full UniProt sequence
+    from the OG FASTA). The check uses the UNION of domain intervals (so
+    overlapping domains don't double-count) — `covered + uncovered` must
+    equal `chain_length`. Useful as an end-of-step audit; doesn't affect
+    any output.
+    """
+    if df.empty:
+        return
+    for acc, gene_df in df.groupby("query_name"):
+        chain = full_seqs.get(acc)
+        if chain is None:
+            continue  # can't audit without a chain length
+        chain_len = len(chain)
+        intervals = sorted(
+            (int(s), int(e)) for s, e in zip(gene_df["env_from"], gene_df["env_to"], strict=False)
+        )
+        # Compute union of intervals
+        union: list[tuple[int, int]] = []
+        for s, e in intervals:
+            if not union or s > union[-1][1] + 1:
+                union.append((s, e))
+            else:
+                union[-1] = (union[-1][0], max(union[-1][1], e))
+        covered = sum(e - s + 1 for s, e in union)
+        # Clip the covered count to the chain length in case a (probably-bad)
+        # TED interval extends past it — covered residues outside the chain
+        # don't exist, so they shouldn't count toward chain coverage.
+        out_of_range = sum(max(0, e - chain_len) for s, e in union)
+        if out_of_range > 0:
+            logger.warning(
+                "%s coverage: %s has %d residues in domain intervals "
+                "extending past chain_length=%d (TED coord drift?)",
+                og, acc, out_of_range, chain_len,
+            )
+        covered_in_chain = covered - out_of_range
+        uncovered = chain_len - covered_in_chain
+        if covered_in_chain + uncovered != chain_len:
+            logger.warning(
+                "%s coverage: %s arithmetic mismatch — covered_in_chain=%d, "
+                "uncovered=%d, chain_length=%d (sum=%d)",
+                og, acc, covered_in_chain, uncovered, chain_len,
+                covered_in_chain + uncovered,
+            )
+
+
 def write_combined_domain_fastas(
     og: str,
     df: pd.DataFrame,
-    seqs: dict[str, str],
+    full_seqs: dict[str, str],
     *,
     cfg: Config,
 ) -> tuple[list[str], dict[str, str]]:
@@ -1420,6 +2121,13 @@ def write_combined_domain_fastas(
       * list of S3 URIs written
       * `{findom_label: domain_label}` promotion map for the caller to apply
         to the in-memory frame.
+
+    `full_seqs`: {accession: full untrimmed UniProt sequence}, as returned by
+    `load_og_full_sequences(og, cfg)`. TED's env_from/env_to coords are in
+    chain space; the OG FASTA gives us those chain sequences directly, so
+    slicing is always correct. Proteins not in `full_seqs` are skipped
+    (no silent fallback). See witch_bug_report.md for the legacy WITCH
+    coord-system mismatch this replaced.
     """
     if df.empty:
         return [], {}
@@ -1434,6 +2142,7 @@ def write_combined_domain_fastas(
         for old, new in zip(work["domain_label"], work["_domain_label"], strict=False)
     }
     written: list[str] = []
+    n_skipped_wrong_length = 0
     for dom_base, group in work.groupby("_domain_base"):
         # dom_base is like "domain3"; extract the int for paths.domain_fasta.
         # Use a strict match (not re.sub of digit-extraction) so any regression
@@ -1450,19 +2159,45 @@ def write_combined_domain_fastas(
         lines = []
         for _, row in group.sort_values(["_domain_label", "query_name", "env_from"]).iterrows():
             acc = row["query_name"]
-            seq = seqs.get(acc)
-            if seq is None:
-                continue
             start, end = int(row["env_from"]), int(row["env_to"])
-            sub = seq[start - 1 : end]
-            if not sub:
-                continue
+            expected_len = end - start + 1
             copy_label = str(row["_domain_label"])
+            sub, _src = _slice_domain_residues(
+                og=og, acc=acc, label=copy_label,
+                start=start, end=end,
+                full_seqs=full_seqs,
+            )
+            if sub is None:
+                continue
+            # Length sanity check — every domain FASTA entry must have
+            # exactly env_to - env_from + 1 residues. The full-seq slicer
+            # satisfies this by construction except when TED coords run
+            # past the chain end (caught upstream as a None return). Drop
+            # rows that come out the wrong length so downstream physchem
+            # / domain_rf never see truncated sequences passed off as
+            # full-length domains.
+            if len(sub) != expected_len:
+                n_skipped_wrong_length += 1
+                logger.warning(
+                    "%s %s %s: wrong sliced length — got %d aa, expected %d "
+                    "(env=%d-%d); SKIPPING.",
+                    og, copy_label, acc, len(sub), expected_len, start, end,
+                )
+                continue
             target = str(row["target_name"])
             lines.append(f">{acc}|{copy_label}|{target}|{start}-{end}\n{sub}")
         if lines:
             _write_text(uri, "\n".join(lines) + "\n")
             written.append(uri)
+    if n_skipped_wrong_length:
+        logger.warning(
+            "%s: skipped %d domain entries with wrong sliced length across "
+            "all domain FASTAs", og, n_skipped_wrong_length,
+        )
+
+    # End-of-step audit: log domain coverage vs chain length per protein.
+    _coverage_sanity_check(og, work, full_seqs)
+
     return written, promote
 
 
@@ -1480,10 +2215,24 @@ def process_orthogroup(
     pfam_fallback: bool = PFAM_FALLBACK_IF_NO_TED,
     enable_projection: bool = HMM_PROJECTION_ENABLED,
     enable_fold_grouping: bool = FOLD_GROUP_ENABLED,
+    enable_subclustering: bool = False,
+    log_fold_redundancy_ab: bool = True,
 ) -> dict:
     """TED + Pfam fallback + HMM projection for one OG.
 
     `source`: ``"ted"`` (default) or ``"pfam"`` to start with the Pfam path.
+    `log_fold_redundancy_ab`: write a per-OG side artefact comparing the
+        median-TM merge rule against a Mann–Whitney alternative. Default ON
+        so the test10/full runs capture the data; set False to skip the
+        small extra TM-align cost when not running the A/B comparison.
+    `enable_subclustering`: opt-in. When True, runs
+        `_split_heterogeneous_clusters` between PDB slicing and
+        fold-redundancy detection — clusters with bimodal within-cluster
+        TM distributions get split into sub-clusters, and the existing
+        fold-redundancy step then naturally merges any sub-cluster whose
+        structure matches an existing cluster (handling cross-cluster
+        contamination as a side effect). Default OFF until the splitter's
+        behaviour has been validated on the corpus.
     """
     cfg = cfg if cfg is not None else load_config()
     manifest_uri = paths.domain_manifest(og, cfg=cfg)
@@ -1519,17 +2268,21 @@ def process_orthogroup(
 
     with tempfile.TemporaryDirectory(prefix="ab_split_") as td:
         td_path = Path(td)
-        ungapped = td_path / f"{og}.ungapped.fasta"
-        msa_uri = msa_uri_for_orthogroup(og, cfg=cfg)
-        seqs = degap_msa_to_fasta(msa_uri, ungapped)
+        # Canonical sequence source: the orthogroup's full (unaligned,
+        # untrimmed) FASTA from NovelTree's OrthoFinder output. These are
+        # the same sequences the orthogroup was built from — no WITCH
+        # trimming, no coord-system mismatch with TED env_from/env_to.
+        # We also write a local copy for hmmscan (which needs a path).
+        og_fasta_local = td_path / f"{og}.full.fasta"
+        full_seqs = load_og_full_sequences(og, cfg=cfg, write_to=og_fasta_local)
 
         # Membership check
-        n_with_structure = sum(1 for acc in seqs if pdb_s3_key(acc, cfg=cfg) is not None)
+        n_with_structure = sum(1 for acc in full_seqs if pdb_s3_key(acc, cfg=cfg) is not None)
         if n_with_structure < MIN_MEMBERS_WITH_STRUCTURE:
             logger.info("%s: only %d members have a PDB; skipping", og, n_with_structure)
             return {
                 "orthogroup": og,
-                "n_members": len(seqs),
+                "n_members": len(full_seqs),
                 "n_with_structure": n_with_structure,
                 "n_clusters": 0,
                 "skipped": False,
@@ -1539,20 +2292,20 @@ def process_orthogroup(
 
         used_source = source
         if source == "pfam":
-            raw_pfam = run_hmmscan(ungapped, td_path, cfg=cfg)
+            raw_pfam = run_hmmscan(og_fasta_local, td_path, cfg=cfg)
             resolved = resolve_overlaps(raw_pfam)
-            labelled = assign_domain_labels(resolved, n_members=len(seqs))
-            labelled = _normalise_pfam_to_ted_columns(labelled, seqs)
+            labelled = assign_domain_labels(resolved, n_members=len(full_seqs))
+            labelled = _normalise_pfam_to_ted_columns(labelled, full_seqs)
         else:
-            raw = get_ted_domains_for_orthogroup(seqs, cfg=cfg)
+            raw = get_ted_domains_for_orthogroup(full_seqs, cfg=cfg)
             resolved = resolve_ted_overlaps(raw)
-            labelled = cluster_ted_domains(resolved, n_members=len(seqs))
+            labelled = cluster_ted_domains(resolved, n_members=len(full_seqs))
             if labelled.empty and pfam_fallback:
                 logger.info("%s: TED found no clusters; trying Pfam-A fallback…", og)
-                raw_pfam = run_hmmscan(ungapped, td_path, cfg=cfg)
+                raw_pfam = run_hmmscan(og_fasta_local, td_path, cfg=cfg)
                 resolved_pfam = resolve_overlaps(raw_pfam)
-                labelled = assign_domain_labels(resolved_pfam, n_members=len(seqs))
-                labelled = _normalise_pfam_to_ted_columns(labelled, seqs)
+                labelled = assign_domain_labels(resolved_pfam, n_members=len(full_seqs))
+                labelled = _normalise_pfam_to_ted_columns(labelled, full_seqs)
                 used_source = "pfam_fallback"
 
         if labelled.empty:
@@ -1564,7 +2317,7 @@ def process_orthogroup(
             )
             return {
                 "orthogroup": og,
-                "n_members": len(seqs),
+                "n_members": len(full_seqs),
                 "n_with_structure": n_with_structure,
                 "n_clusters": 0,
                 "skipped": False,
@@ -1572,12 +2325,17 @@ def process_orthogroup(
                 "paths_written": [],
             }
 
-        # HMM projection — recover members without direct calls
+        # HMM projection — recover members without direct calls. Both the
+        # reference subseqs and the hmmsearch targets are sliced from the
+        # OG FASTA, so projected env_from / env_to come out in chain coords
+        # (matching the TED rows already in `labelled`).
         n_projected = 0
         if enable_projection:
             proj_dir = td_path / "hmm_projection"
             proj_dir.mkdir(parents=True, exist_ok=True)
-            projected = project_missing_members(og, labelled, seqs, proj_dir, cfg=cfg)
+            projected = project_missing_members(
+                og, labelled, full_seqs, proj_dir, cfg=cfg,
+            )
             if not projected.empty:
                 logger.info("%s: HMM projection recovered %d hit(s)", og, len(projected))
                 n_projected = len(projected)
@@ -1592,7 +2350,7 @@ def process_orthogroup(
                     if col not in projected.columns:
                         projected[col] = default
                 projected["fasta_length"] = projected["query_name"].map(
-                    lambda a: len(seqs.get(a, ""))
+                    lambda a: len(full_seqs.get(a, ""))
                 )
                 labelled = (
                     pd.concat([labelled, projected], ignore_index=True)
@@ -1606,10 +2364,33 @@ def process_orthogroup(
         labelled.insert(0, "orthogroup", og)
         local_slices = slice_pdbs_locally(og, labelled, td_path, cfg=cfg)
 
+        # OPT-IN: split heterogeneous clusters BEFORE fold-redundancy, so the
+        # existing fold-redundancy merge can naturally place any "alien"
+        # sub-cluster into the structurally-correct existing cluster.
+        # See `_split_heterogeneous_clusters` docstring + the AB log
+        # `suspected_subclusters.csv` for the diagnostic that drives this.
+        n_sub_split = 0
+        if enable_subclustering and tm_align is not None:
+            labelled, local_slices, split_map = _split_heterogeneous_clusters(
+                og, labelled, local_slices, td_path, cfg=cfg,
+            )
+            n_sub_split = len(split_map)
+            if n_sub_split:
+                logger.info(
+                    "%s: split %d cluster(s) into sub-clusters: %s",
+                    og, n_sub_split, split_map,
+                )
+
         # Fold-redundancy detection: TM-align across cluster representatives
         n_merged_groups = 0
         if enable_fold_grouping and labelled["domain_label"].nunique() > 1 and tm_align is not None:
-            relabel = compute_cluster_fold_groups(og, labelled, local_slices)
+            ab_path = (
+                paths.fold_redundancy_ab_local(og, cfg=cfg)
+                if log_fold_redundancy_ab else None
+            )
+            relabel = compute_cluster_fold_groups(
+                og, labelled, local_slices, ab_log_path=ab_path,
+            )
             if any(old != new for old, new in relabel.items()):
                 n_merged_groups = sum(1 for v in set(relabel.values()) if "_copy" in v)
                 # Apply relabel both in-memory and on the local slice paths
@@ -1635,7 +2416,9 @@ def process_orthogroup(
 
         # ---- Write final outputs to S3 ----
         paths_written: list[str] = []
-        combined_uris, _ = write_combined_domain_fastas(og, labelled, seqs, cfg=cfg)
+        combined_uris, _ = write_combined_domain_fastas(
+            og, labelled, full_seqs, cfg=cfg,
+        )
         paths_written += combined_uris
 
         # Upload PDBs with their final per-(member, copy) labels
@@ -1644,21 +2427,22 @@ def process_orthogroup(
             _upload_local(local_path, uri)
             paths_written.append(uri)
 
-        # `complete_members` is written BEFORE the manifest so that the manifest
-        # acts as an end-of-OG sentinel: skip-if-done at line 1347 tests for it,
-        # so a crash before this point leaves the manifest absent and the next
-        # run will pick the OG up from scratch. See 1.2 in the audit.
+        # `complete_members` is written BEFORE the manifest so the manifest
+        # acts as an end-of-OG sentinel: the skip-if-done check at the top of
+        # `process_orthogroup` tests for the manifest, so a crash before this
+        # point leaves it absent and the next run picks the OG up from scratch.
         with_pdb = {acc for (acc, _) in local_slices.keys()}
         paths_written.append(write_complete_members(og, labelled, cfg=cfg, with_pdb=with_pdb))
         paths_written.append(write_domain_manifest(og, labelled, cfg=cfg))
 
     return {
         "orthogroup": og,
-        "n_members": len(seqs),
+        "n_members": len(full_seqs),
         "n_with_structure": n_with_structure,
         "n_clusters": int(labelled["domain_label"].map(base_domain).nunique()),
         "n_domain_rows": int(len(labelled)),
         "n_projected": n_projected,
+        "n_sub_split": n_sub_split,
         "n_merged_copy_groups": n_merged_groups,
         "annotation_source": used_source,
         "skipped": False,

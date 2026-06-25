@@ -85,7 +85,7 @@ ISO_TREES = 200
 # and IsolationForest with tree depth ≤2 → scores are noise. N=10 is the
 # practical minimum where the methods start to discriminate reliably; OGs with
 # fewer members get a None back from `run_outlier_analysis` and are skipped
-# downstream (logged at INFO). See audit item 1.8.
+# downstream (logged at INFO).
 MIN_N_FOR_OUTLIER = 10
 DRIVER_TOP_N = 3
 
@@ -101,7 +101,10 @@ DRIVER_Z_THRESHOLD = 2.0
 PERIPHERALITY_AGG = "max"
 
 _DOMAIN_FASTA_RE = re.compile(r"^(OG\d{7})_domain(\d+)\.(fasta|fa|faa)$")
-_UNIPROT_RE = re.compile(r"^[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2}$")
+# The `^`/`$` anchors must wrap BOTH alternatives, otherwise `re.compile`
+# parses them as `(^A)|(B$)` and the prefix branch matches anywhere in the
+# string (no end anchor) while the suffix branch matches anywhere it ends.
+_UNIPROT_RE = re.compile(r"^([OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2})$")
 
 
 # ---------------------------------------------------------------------------
@@ -254,7 +257,11 @@ def run_outlier_analysis(
     var_ratio = pca.explained_variance_ratio_
     cum_var = np.cumsum(var_ratio)
     K_PCS = int(np.searchsorted(cum_var, 0.90) + 1)
-    K_PCS = max(2, min(K_PCS, n_pca))
+    # K_PCS must equal the actual number of PCs used in the Mahalanobis sum
+    # below; previously this clamped to a floor of 2, but in the low-P
+    # degenerate case `n_pca` can be 1, giving a chi² threshold with df=2
+    # against a sum built from only one PC.
+    K_PCS = max(1, min(K_PCS, n_pca))
 
     pcs_k = pcs[:, :K_PCS]
     pc_var = pca.explained_variance_[:K_PCS]
@@ -277,7 +284,11 @@ def run_outlier_analysis(
         {
             "protein_id": ids,
             "pc1": pcs[:, 0],
-            "pc2": pcs[:, 1] if pcs.shape[1] >= 2 else 0.0,
+            # NaN, not 0.0, in the degenerate 1-PC case so the absent axis
+            # doesn't masquerade as a real coordinate in downstream scatter
+            # plots / QC. (Broadcasting a scalar 0.0 looks legit but is a
+            # silent constant column.)
+            "pc2": pcs[:, 1] if pcs.shape[1] >= 2 else np.nan,
             "iso_score": iso_score,
             "flagged": iso_flag,
             "top_drivers": drivers,
@@ -313,7 +324,9 @@ def compute_physchem_peripherality(
         t = result["table"]
         ids = t["protein_id"].tolist()
         iso_z = _mad_z(t["iso_score"].values)
-        for pid, pz in zip(ids, iso_z, strict=False):
+        # strict=True catches any future divergence between `ids` and `iso_z`;
+        # they're built from the same row set today but the safety is free.
+        for pid, pz in zip(ids, iso_z, strict=True):
             parent = parse_parent_protein_id(pid)
             rows.append(
                 {
@@ -459,7 +472,7 @@ def process_orthogroup(
     # TSV exists for EVERY domain AND the presence CSV exists. Presence is
     # written LAST (see Phase 7 below) so its existence proves the whole pipeline
     # ran end-to-end — a crash between Phase 2 and Phase 6 leaves presence absent
-    # and the next run picks up. See audit item 1.2.
+    # and the next run picks up.
     target_uris = [paths.domain_property_table(og, d, cfg=cfg) for d, _ in domain_files]
     presence_uri = paths.domain_presence(og, cfg=cfg)
     if not force and bio_io.exists(presence_uri) and all(bio_io.exists(u) for u in target_uris):
@@ -554,7 +567,7 @@ def process_orthogroup(
     )
     domain_poor_proteins = set(presence_df.loc[presence_df["domain_poor"], "parent_protein"])
     # presence_uri is written LAST (after all other phases) as an end-of-OG
-    # sentinel. See the skip-if-done block above and audit item 1.2.
+    # sentinel. See the skip-if-done block above.
 
     # ---- Phase 4: outlier analysis per domain ----
     outlier_results: dict[int, dict] = {}

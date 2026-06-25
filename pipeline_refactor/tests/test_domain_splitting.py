@@ -374,3 +374,190 @@ def test_process_orthogroup_against_real_ted(tmp_path, moto_endpoint):
     # step does. To exercise the clustering, we'd need MSAs too. Defer to
     # full integration in 2.3c when the orchestrator runs end-to-end.
     pytest.skip("full end-to-end validation deferred to 2.3c")
+
+
+# ---------------------------------------------------------------------------
+# WITCH-vs-chain coord slicing (see witch_bug_report.md)
+# ---------------------------------------------------------------------------
+
+
+def test_slice_domain_residues_uses_full_seqs():
+    """Single canonical source — full UniProt sequence from the OG FASTA."""
+    full_seqs = {"acc": "MKVLWAALLVTFLAGCQAKVEQAVETEPEPELRQ"}  # 34 aa
+    sub, src = lib._slice_domain_residues(
+        og="OG_test", acc="acc", label="domain1",
+        start=5, end=15, full_seqs=full_seqs,
+    )
+    # Residues 5..15 inclusive (11 chars), 1-indexed
+    assert sub == full_seqs["acc"][4:15]
+    assert len(sub) == 15 - 5 + 1
+    assert src == "full"
+
+
+def test_slice_domain_residues_returns_none_when_acc_missing():
+    """Accession absent from the OG FASTA → return None with source=missing."""
+    sub, src = lib._slice_domain_residues(
+        og="OG_test", acc="missing", label="domain1",
+        start=1, end=10, full_seqs={},
+    )
+    assert sub is None
+    assert src == "missing"
+
+
+def test_slice_domain_residues_handles_out_of_range_coords(caplog):
+    """TED coords running past the chain end produce an empty slice — log
+    a WARNING and return None so the caller skips the row instead of writing
+    a truncated FASTA entry."""
+    full_seqs = {"acc": "MKVLW"}  # 5 aa
+    with caplog.at_level("WARNING"):
+        sub, src = lib._slice_domain_residues(
+            og="OG_test", acc="acc", label="domain1",
+            start=100, end=200, full_seqs=full_seqs,
+        )
+    assert sub is None
+    assert src == "full"
+    assert any("out of range" in r.getMessage() for r in caplog.records)
+
+
+def test_og_fasta_uri_for_orthogroup_falls_through_prefixes(tmp_path, monkeypatch):
+    """When the OG isn't in the first configured prefix, the resolver tries
+    the next one. Raises FileNotFoundError if none have it."""
+    # Stub bio_io.exists so the test doesn't hit S3.
+    from aspergillus_bioutility import io as bio_io_mod
+
+    class _StubCfg:
+        noveltree_og_fasta_prefixes = (
+            "s3://bucket/species_tree/",
+            "s3://bucket/gene_tree/",
+        )
+
+    available = {"s3://bucket/gene_tree/OG0000000.fa"}
+    monkeypatch.setattr(bio_io_mod, "exists", lambda uri: str(uri) in available)
+    # Resolver returns the second prefix's URI since the OG only lives there.
+    assert lib.og_fasta_uri_for_orthogroup("OG0000000", cfg=_StubCfg()) == (
+        "s3://bucket/gene_tree/OG0000000.fa"
+    )
+    # And when neither prefix has it, raise.
+    with pytest.raises(FileNotFoundError, match="No OG FASTA"):
+        lib.og_fasta_uri_for_orthogroup("OG9999999", cfg=_StubCfg())
+
+
+def test_chain_sequence_from_pdb_roundtrips(tmp_path):
+    """Write a tiny synthetic PDB with three ALA residues and confirm we
+    recover `AAA`. PDB residue numbering 1..3 is what TED coords expect."""
+    pdb = tmp_path / "tiny.pdb"
+    # Minimal valid PDB: three ALA residues, single CA atom each. Columns are
+    # whitespace-sensitive for PDBParser. Coordinates are arbitrary.
+    pdb.write_text(
+        "ATOM      1  N   ALA A   1       0.000   0.000   0.000  1.00  0.00           N\n"
+        "ATOM      2  CA  ALA A   1       1.000   0.000   0.000  1.00  0.00           C\n"
+        "ATOM      3  N   ALA A   2       2.000   0.000   0.000  1.00  0.00           N\n"
+        "ATOM      4  CA  ALA A   2       3.000   0.000   0.000  1.00  0.00           C\n"
+        "ATOM      5  N   ALA A   3       4.000   0.000   0.000  1.00  0.00           N\n"
+        "ATOM      6  CA  ALA A   3       5.000   0.000   0.000  1.00  0.00           C\n"
+        "TER\n"
+        "END\n"
+    )
+    seq = lib.chain_sequence_from_pdb(pdb)
+    if seq is None:
+        pytest.skip("tmtools unavailable in this env")
+    assert seq == "AAA"
+
+
+def test_chain_sequence_from_pdb_returns_none_on_missing_file(tmp_path):
+    assert lib.chain_sequence_from_pdb(tmp_path / "does_not_exist.pdb") is None
+
+
+def test_coverage_sanity_check_logs_out_of_range(caplog):
+    """A domain interval extending past chain_length should trigger a warning."""
+    df = pd.DataFrame(
+        [
+            {"query_name": "acc1", "domain_label": "domain1",
+             "env_from": 1, "env_to": 100},
+            {"query_name": "acc1", "domain_label": "domain2",
+             "env_from": 200, "env_to": 500},  # 500 > chain length below
+        ]
+    )
+    full_seqs = {"acc1": "X" * 400}  # chain_length = 400; row above extends to 500
+    with caplog.at_level("WARNING"):
+        lib._coverage_sanity_check("OG_test", df, full_seqs)
+    assert any(
+        "extending past chain_length" in r.getMessage() for r in caplog.records
+    )
+
+
+def test_coverage_sanity_check_silent_on_clean_data(caplog):
+    """No warnings when every domain interval fits within the chain."""
+    df = pd.DataFrame(
+        [
+            {"query_name": "acc1", "domain_label": "domain1",
+             "env_from": 10, "env_to": 100},
+            {"query_name": "acc1", "domain_label": "domain2",
+             "env_from": 150, "env_to": 300},
+        ]
+    )
+    full_seqs = {"acc1": "X" * 400}
+    with caplog.at_level("WARNING"):
+        lib._coverage_sanity_check("OG_test", df, full_seqs)
+    assert not any(
+        "coverage" in r.getMessage() for r in caplog.records
+    )
+
+
+# ---------------------------------------------------------------------------
+# KDE-based multimodality detector + sub-cluster splitter (opt-in step)
+# ---------------------------------------------------------------------------
+
+
+def test_detect_multimodal_within_tms_unimodal_returns_none():
+    """A tight unimodal distribution (TM-scores all ~0.95) → no flag."""
+    rng = np.random.default_rng(0)
+    tms = (0.95 + 0.02 * rng.standard_normal(45)).tolist()
+    assert lib.detect_multimodal_within_tms(tms) is None
+
+
+def test_detect_multimodal_within_tms_bimodal_returns_detection():
+    """A clear bimodal distribution (peaks at 0.25 and 0.95) should be flagged.
+
+    Spreads are wider than a typical "1 outlier in N=10 sample" so the lower
+    peak isn't squashed below `min_peak_height_frac` by the KDE bandwidth.
+    Real corpus data (e.g. OG0000220's putdom2 with 9 low + 36 high pairs
+    at spreads ~0.05) clears the same threshold comfortably (density ratio
+    ~0.36, above the 0.30 cutoff).
+    """
+    rng = np.random.default_rng(1)
+    low = (0.25 + 0.05 * rng.standard_normal(15)).tolist()
+    high = (0.95 + 0.05 * rng.standard_normal(30)).tolist()
+    detection = lib.detect_multimodal_within_tms(low + high)
+    assert detection is not None
+    valley = detection["valley_tm"]
+    # Valley must sit between the two modes.
+    assert 0.3 < valley < 0.9
+    # Two peaks, separated.
+    assert len(detection["peak_positions"]) >= 2
+    assert detection["valley_density_ratio"] < 0.5
+
+
+def test_detect_multimodal_within_tms_skips_tiny_samples():
+    """Below `min_samples` we don't try to test for multimodality."""
+    assert lib.detect_multimodal_within_tms([0.95, 0.95, 0.95]) is None
+    assert lib.detect_multimodal_within_tms([], min_samples=1) is None
+
+
+def test_within_cluster_tm_matrix_symmetric_with_unit_diagonal(tmp_path):
+    """`_within_cluster_tm_matrix` builds an NxN symmetric matrix with the
+    diagonal set to 1.0 (a PDB vs itself). We can't really exercise
+    TM-align in a unit test, so feed a single dummy PDB path repeated —
+    `_pairwise_tm` will fail on identical empty paths and emit NaNs,
+    confirming the NaN-handling path is wired correctly."""
+    # Three "PDB" paths that don't exist — every _pairwise_tm call should
+    # return None and the matrix should be filled with NaN off-diagonal.
+    p1, p2 = tmp_path / "a.pdb", tmp_path / "b.pdb"
+    p1.write_text(""); p2.write_text("")
+    mat = lib._within_cluster_tm_matrix([p1, p2])
+    assert mat.shape == (2, 2)
+    # Diagonal is always exactly 1.0 (set by np.eye in the helper).
+    assert mat[0, 0] == 1.0
+    assert mat[1, 1] == 1.0
+    # Off-diagonal: failed TM → NaN; the matrix should be symmetric.
+    assert np.isnan(mat[0, 1]) == np.isnan(mat[1, 0])

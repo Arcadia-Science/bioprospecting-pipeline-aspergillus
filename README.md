@@ -62,11 +62,11 @@ Per orthogroup, the pipeline runs **eight** steps (which fall naturally into two
 
 | # | Step | What it does |
 |---|---|---|
-| 1 | `domain_splitting` | Annotates each member protein with domain boundaries (TED → KDE clustering → Pfam fallback → HMM projection → TM-align fold-redundancy → canonical `domainN[_copyM]` labels). Emits per-OG domain FASTAs, sliced PDBs, and a manifest. |
-| 2 | `domain_properties` | Per-domain physicochemical analysis. Computes 12 BioPython properties per length-filtered sequence (all persisted in the per-domain property TSV for future analyses) and runs PCA + IsolationForest + Mahalanobis outlier detection on a curated 9-feature subset (excludes `molecular_weight`, `helix_fraction`, `sheet_fraction` — see `OUTLIER_FEATURE_EXCLUDE`). Rolls per-domain iForest scores up to a per-protein "physchem peripherality" z-score. |
+| 1 | `domain_splitting` | Annotates each member protein with domain boundaries (TED → KDE clustering → Pfam fallback → HMM projection → TM-align fold-redundancy → canonical `domainN[_copyM]` labels). Sequences sliced from the **OG FASTA** (`noveltree.og_fasta_prefixes`) — not the WITCH-aligned MSA — so TED's full-chain `env_from`/`env_to` coords land on the right residues (see `witch_bug_report.md`). Emits per-OG domain FASTAs, sliced PDBs, and a manifest. Opt-in: pass `--config enable_subclustering=true` to insert a KDE-based within-cluster split between KDE clustering and fold-redundancy (catches positionally-overlapping but structurally distinct sub-populations). |
+| 2 | `domain_properties` | Per-domain physicochemical analysis. Computes 10 BioPython properties per length-filtered sequence (all persisted in the per-domain property TSV for future analyses) and runs PCA + IsolationForest + Mahalanobis outlier detection on a curated 7-feature subset (excludes `molecular_weight`, `helix_fraction`, `sheet_fraction` — see `OUTLIER_FEATURE_EXCLUDE`). Rolls per-domain iForest scores up to a per-protein "physchem peripherality" z-score. |
 | 3 | `domain_rf` | For each (OG, domain): align with MAFFT → build tree with IQ-TREE → compute pairwise patristic distances → compute Robinson-Foulds distance vs the parent OG's full-protein tree. Surfaces domains whose phylogeny disagrees with the protein's. |
 | 4 | `patristic_peripherality` | Per-(OG, domain, leaf) MAD-z of mean patristic distance over the domain tree from step 3. High `|z|` = leaf sits on a long, lonely branch. Outlier flag at `|z| > 3.5` (`DEFAULT_PATRISTIC_Z_THRESHOLD`). |
-| 5 | `structural_peripherality` | Full all-vs-all TM-align over the sliced domain PDBs. Per-`(OG, domain, accession)` MAD-z of mean TM-score against the rest of the domain family. Also writes a per-pair CSV (`<OG>_domain<N>_pairs.csv`) with TM + MSA-derived sequence identity + length-outlier flags — the same data the legacy notebook's `plot_domain` figure used. Outlier flag at `|z| > 3.5` (`DEFAULT_STRUCTURAL_Z_THRESHOLD`). |
+| 5 | `structural_peripherality` | Full all-vs-all TM-align over the sliced domain PDBs. Per-`(OG, domain, accession)` MAD-z of mean TM-score against the length-matched bulk of the domain family. **Length outliers** (ungapped length outside `mean ± (2·SD + 5 aa)`) are dropped from both the MAD-z baseline and from receiving a z-score, since TM-align is strongly length-sensitive; their row is preserved with `length_filtered=True` for downstream visibility. Also writes a per-pair CSV (`<OG>_domain<N>_pairs.csv`) with TM + MSA-derived sequence identity + length-outlier flags. Outlier flag at `|z| > 3.5` (`DEFAULT_STRUCTURAL_Z_THRESHOLD`). |
 
 ### Whole-protein steps — only in `--mode full`
 
@@ -82,8 +82,13 @@ These two steps aren't part of the Snakemake DAG; they read the pipeline's outpu
 
 | Step | What it does |
 |---|---|
-| `make figures` | Re-executes `pipeline_refactor/notebooks/make_figures.ipynb`. Renders 6 aggregate plots + per-OG plots (domain architecture, RF-per-domain, outlier PCA, multi-modality domain trees with 3 dots per tip, TM-vs-sequence-divergence per `(OG, domain)`) for every OG. Default destination is S3 (`s3://.../figures/`); a local HTML gallery at `data/figures/index.html` embeds 7-day presigned URLs so you can browse every figure in a browser without downloading anything. `FIGURES_DEST=local` reverts to on-disk only. |
+| `make figures` | Re-executes `pipeline_refactor/notebooks/make_figures.ipynb`. Renders 6 aggregate plots + per-OG plots: **three architecture variants** (linear `<OG>_architecture.png`, species-tree-aligned `<OG>_species_architecture.png`, gene-tree-aligned `<OG>_gene_tree_architecture.png`), RF-per-domain, outlier PCA, multi-modality domain trees with 3 dots per tip, TM-vs-sequence-divergence per `(OG, domain)`. Default destination is S3 (`s3://.../figures/`); a local HTML gallery at `data/figures/index.html` embeds 7-day presigned URLs so you can browse every figure in a browser without downloading anything. `FIGURES_DEST=local` reverts to on-disk only. |
 | `make triage` | Aggregates per-modality outlier scores into a ranked candidate list. Joins `physchem_top.csv` · `patristic_top.csv` · `structural_top.csv` (all per-`(OG, domain, accession)` at `|z| ≥ 3.5`) into `cross_modality.csv` — proteins flagged by ≥2 modalities sort to the top, three-of-three sit at the very top. `rf_top.csv` (per-`(OG, domain)` tree discordance) is kept as a side table for drill-down. UniProt gene names + species are pulled from `rest.uniprot.org` (cached locally so re-runs are free) so the shortlist isn't just opaque accessions. |
+
+An optional MCP server in `mcp/` exposes the gallery's triage data + S3 artifacts to
+Claude Code for outlier scoping — see `mcp/README.md` for setup and
+`.claude/skills/outlier-scoping/SKILL.md` for the methodology (loaded on-demand, so it
+stays out of the way during pipeline work).
 
 ---
 
@@ -175,67 +180,26 @@ make triage
 
 If a run dies partway through (transient S3 glitch, etc.), just re-invoke the same `make snakemake` line. The Makefile target passes `--rerun-incomplete --keep-going`, so Snakemake picks up exactly the (step, OG) jobs that are missing or stale.
 
-### Cheat sheet
+### Less-common knobs
 
-Copy-paste commands for the most common day-to-day operations.
+The "Running the pipeline" snippet above covers the day-to-day path. The flags below cover things you don't normally need:
 
 ```bash
-# --- Quick status ---
-make snakemake-dry OG_SPEC=ogs.txt SNAKE_MODE=domain_only   # what would run?
-ls data/summaries/_fragments/*/                              # which per-OG jobs are done?
+# Opt in to KDE-based within-cluster sub-cluster splitting (off by default; see ARCHITECTURE.md).
+# Use ENABLE_SUBCLUSTERING=true — never via SNAKEFLAGS=--config ... (Snakemake's
+# second --config silently overwrites the first; see the Makefile comment).
+make snakemake OG_SPEC=ogs.txt CORES=4 ENABLE_SUBCLUSTERING=true
 
-# --- First-time run on a small subset ---
-echo -e "OG0001778\nOG0000967\nOG0002186" > ogs.txt
-make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=domain_only
-make figures                                                  # render summary + per-OG plots
+# Audit fold-redundancy decisions (cross-cluster contaminators, within-cluster multimodality).
+python scripts/ab_fold_redundancy.py --out data/fold_redundancy_ab/_report/
 
-# --- Render every OG's per-OG figures to S3 + build a browse-able gallery ---
-make figures                        # default: every OG → S3, gallery at data/figures/index.html
-open data/figures/index.html        # browse via 7-day presigned URLs
+# Tune TM-align parallelism per OG (use when a few large OGs dominate wall-clock).
+python -m aspergillus_bioutility.steps.tm_scores --orthogroups ogs.txt --parallel 1 --threads 8
 
-# --- Quick spot-check on N OGs ---
-make figures MAX_PER_OG=10
-
-# --- Legacy on-disk-only layout (pre-S3 behavior) ---
-make figures FIGURES_DEST=local
-
-# --- Triage outliers + cross-modality shortlist ---
-make triage                                        # default thresholds, fetches gene names from UniProt
-make triage TOP_N=500 PHYSCHEM_Z=2.5               # tune ranking
-make triage TRIAGE_FLAGS="--skip-gene-lookup"      # no network access
-open data/triage/cross_modality.csv                # the shortlist
-
-# --- Resume a partial run (transient S3 fail, killed midway, etc.) ---
-make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=domain_only
-#   (Makefile target already passes --rerun-incomplete --keep-going)
-
-# --- Promote a domain_only run to full mode ---
-#   Domain outputs are reused as-is; only TM/patristic/property-outliers run.
-make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=full
-
-# --- Throw extra flags at snakemake (e.g. profile a slow job) ---
-make snakemake OG_SPEC=ogs.txt SNAKEFLAGS="--profile=local --stats=run.json"
-
-# --- Tune TM-align parallelism per OG (use when few large OGs dominate) ---
-python -m aspergillus_bioutility.steps.tm_scores \
-    --orthogroups ogs.txt --parallel 1 --threads 8
-
-# --- Force-rebuild everything (nuclear) ---
-make snakemake-clean                                          # wipe .snakemake + fragments
-make figures-clean                                            # wipe data/figures/
-make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=domain_only
-make figures
-
-# --- Run a single step manually (legacy / debugging) ---
-python -m aspergillus_bioutility.steps.domain_splitting --orthogroups ogs.txt --parallel 4
-python -m aspergillus_bioutility.steps.domain_properties --orthogroups ogs.txt --parallel 4
-python -m aspergillus_bioutility.steps.domain_rf         --orthogroups ogs.txt --parallel 4 --threads 4
-
-# --- Resolve the full canonical OG list (cached for 24 hours) ---
+# Resolve the full canonical OG list (cached 24h).
 python -m aspergillus_bioutility.orthogroups --orthogroups all --out og_list.csv
-python -m aspergillus_bioutility.orthogroups --orthogroups all --refresh --out og_list.csv  # bypass cache
 
-# --- Inspect a per-OG output URI without running anything ---
+# Inspect a per-OG output URI without running anything.
 python -c "from aspergillus_bioutility import paths; from aspergillus_bioutility.config import load_config; print(paths.domain_manifest('OG0001778', cfg=load_config()))"
 ```
 

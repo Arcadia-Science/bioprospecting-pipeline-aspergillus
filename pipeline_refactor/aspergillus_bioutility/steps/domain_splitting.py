@@ -59,6 +59,18 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Disable TM-align fold-redundancy detection.",
     )
+    p.add_argument(
+        "--enable-subclustering",
+        action="store_true",
+        help=(
+            "Opt-in: split structurally heterogeneous clusters before "
+            "fold-redundancy detection. Uses KDE + peak finding on each "
+            "cluster's within-cluster TM-score distribution; bimodal "
+            "clusters get hierarchically split. The standard "
+            "fold-redundancy step then naturally merges any sub-cluster "
+            "whose structure matches an existing cluster."
+        ),
+    )
     return p
 
 
@@ -71,6 +83,7 @@ def _process_one(
     pfam_fallback: bool,
     enable_projection: bool,
     enable_fold_grouping: bool,
+    enable_subclustering: bool,
 ) -> dict:
     try:
         return lib.process_orthogroup(
@@ -81,6 +94,7 @@ def _process_one(
             pfam_fallback=pfam_fallback,
             enable_projection=enable_projection,
             enable_fold_grouping=enable_fold_grouping,
+            enable_subclustering=enable_subclustering,
         )
     except Exception as exc:
         logger.exception("%s: failed", og)
@@ -101,6 +115,7 @@ def main(argv: list[str] | None = None) -> int:
         pfam_fallback=not args.no_pfam_fallback,
         enable_projection=not args.no_projection,
         enable_fold_grouping=not args.no_fold_grouping,
+        enable_subclustering=args.enable_subclustering,
     )
     if args.parallel > 1:
         results = Parallel(n_jobs=args.parallel, backend="loky")(

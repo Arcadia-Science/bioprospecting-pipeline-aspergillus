@@ -37,10 +37,13 @@ is NOT pre-filtered — all rows are written, sorted so the strongest
 candidates (3-of-3) sit at the top. Filter downstream on
 `n_modalities_flagging >= 2` for the shortlist if you want a tighter view.
 
-All three modalities share the same one-sided outlier threshold
-(`DEFAULT_PERIPHERALITY_Z_THRESHOLD = 3.5`) via
-`lib/peripherality_common.py` — the canonical source of truth for the
-threshold value.
+All three modalities share the same one-sided outlier threshold via
+`lib/peripherality_common.DEFAULT_PERIPHERALITY_Z_THRESHOLD` (= 3.5).
+The modality-specific aliases — `DEFAULT_PHYSCHEM_Z_THRESHOLD`,
+`DEFAULT_PATRISTIC_Z_THRESHOLD`, `DEFAULT_STRUCTURAL_Z_THRESHOLD` — are
+imported from the same constant; if you ever want one modality to use a
+different threshold, change the alias and the asymmetry becomes visible
+at the call site.
 
 UniProt annotation: `gene_primary`, `protein_name` pulled from
 `rest.uniprot.org`, cached on disk so re-runs are free. `organism` comes
@@ -274,10 +277,25 @@ def _load_modality_per_domain(
         return pd.DataFrame()
 
     combined = pd.concat(rows, ignore_index=True)
+    # Loudly surface a malformed per-OG CSV that's missing its key columns —
+    # silently dropping them lands as `KeyError` deep inside the groupby below
+    # or as a confusingly empty triage table downstream.
+    for req in (accession_col, z_col):
+        if req not in combined.columns:
+            logger.warning(
+                "%s: source CSVs are missing the expected column %r (got %s); "
+                "this modality will be missing from cross_modality",
+                modality, req, sorted(combined.columns),
+            )
     rename = {z_col: f"{modality}_z", flag_col: f"is_{modality}_outlier",
               accession_col: "accession"}
     combined = combined.rename(columns={k: v for k, v in rename.items() if k in combined.columns})
     keep = ["orthogroup", "domain", "accession", f"{modality}_z", f"is_{modality}_outlier"]
+    # Structural emits a `length_filtered` flag so consumers can tell why a
+    # structural z came back NaN (length-outlier exclusion vs. missing PDB
+    # vs. tiny domain). Carry it through for that modality only.
+    if modality == "structural" and "length_filtered" in combined.columns:
+        keep.append("length_filtered")
     combined = combined[[c for c in keep if c in combined.columns]].copy()
 
     if "domain" in combined.columns:
@@ -289,6 +307,7 @@ def _load_modality_per_domain(
         key = ["orthogroup", "domain", "accession"]
         present_z = f"{modality}_z" in combined.columns
         present_flag = f"is_{modality}_outlier" in combined.columns
+        present_len = "length_filtered" in combined.columns
         # Require every grouping key actually exists before the groupby — a
         # malformed source CSV missing `orthogroup` or `accession` would have
         # KeyErrored deep inside pandas otherwise.
@@ -298,6 +317,11 @@ def _load_modality_per_domain(
                 agg[f"{modality}_z"] = "max"
             if present_flag:
                 agg[f"is_{modality}_outlier"] = "any"
+            if present_len:
+                # If ANY copy of this (OG, base_domain, accession) was length-
+                # filtered, propagate that — readers can then see that the
+                # base-domain row's z was computed on a length-filtered subset.
+                agg["length_filtered"] = "any"
             combined = (
                 combined.groupby(key, as_index=False, sort=False, dropna=False)
                 .agg(agg)
@@ -305,6 +329,10 @@ def _load_modality_per_domain(
             if present_flag:
                 combined[f"is_{modality}_outlier"] = (
                     combined[f"is_{modality}_outlier"].fillna(False).astype(bool)
+                )
+            if present_len:
+                combined["length_filtered"] = (
+                    combined["length_filtered"].fillna(False).astype(bool)
                 )
     return combined
 

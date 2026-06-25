@@ -13,6 +13,9 @@ def test_load_shipped_config_populates_every_field():
     assert cfg.s3_bucket
     assert cfg.s3_prefix.endswith(cfg.run_id)
     assert cfg.noveltree_msa_prefix.startswith("s3://")
+    assert isinstance(cfg.noveltree_og_fasta_prefixes, tuple)
+    assert len(cfg.noveltree_og_fasta_prefixes) >= 1
+    assert all(p.startswith("s3://") for p in cfg.noveltree_og_fasta_prefixes)
     assert cfg.noveltree_tree_prefix.startswith("s3://")
     assert cfg.noveltree_properties_prefix.startswith("s3://")
     assert cfg.afdb_bucket

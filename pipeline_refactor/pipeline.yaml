@@ -19,6 +19,26 @@ noveltree:
   msa_prefix:        s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/alignments/original/
   tree_prefix:       s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/gene_family_trees/
   properties_prefix: s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/protein_properties/aa-summary-stats/per-family-summaries/aa-physical-properties/
+  # OrthoFinder per-OG FASTAs containing the FULL (unaligned, untrimmed)
+  # member sequences as they entered the orthogroup. This is the
+  # canonical sequence source for domain_splitting — the WITCH MSA
+  # (msa_prefix above) is alignment-only and trims insertion-only
+  # residues, which puts its residue indices in a different coord
+  # system than TED's full-chain env_from/env_to. See witch_bug_report.md.
+  #
+  # OrthoFinder writes two parallel directories (the same FASTA naming
+  # `OG#######.fa`, but partially-overlapping sets of OGs — neither is
+  # a strict superset). species_tree_og_fas/ holds the OGs used for the
+  # species tree (single-copy-ish); gene_tree_og_fas/ holds the broader
+  # set used for gene-family trees. We check BOTH per-OG, taking the
+  # first one that exists.
+  og_fasta_prefixes:
+    - s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/species_tree_og_fas/
+    - s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/gene_tree_og_fas/
+  # Time-calibrated species tree (NovelTree output). Used by the figures
+  # notebook to render each OG's domain architecture aligned to the
+  # species phylogeny; multi-protein species get multiple stacked rows.
+  species_tree_uri: s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/species_trees/time_calibrated/time_calibrated_species_tree.newick
 
 afdb:
   bucket: alphafold-v6-aspergillus-structures

@@ -13,9 +13,20 @@ the rest of this domain's family" metric. We then MAD-z it (Iglewicz-Hoaglin
 robust z-score) within the domain, exactly mirroring `domain_properties._mad_z`.
 High z (one-sided) = the leaf sits unusually far from the cluster — a phylogenetic outlier.
 
+**Small-N behaviour.** Domains with fewer than `MIN_LEAVES_FOR_PERIPHERALITY`
+leaves get one row per leaf with `z=NaN, is_patristic_outlier=False`, so the
+protein remains visible in the cross-modality outer join.
+
+**No length filter.** Unlike `domain_properties` (drops length outliers before
+computing physchem) and `structural_peripherality` (excludes length outliers
+from MAD-z, since TM-align is length-sensitive), patristic peripherality uses
+every leaf in the domain tree. Branch lengths reflect evolutionary divergence,
+not protein size, so a short or long member doesn't artificially inflate its
+mean tree distance. The asymmetry with the sister modalities is intentional.
+
 Used downstream by:
-  * `make figures` cell 22b — second tree per (OG, domain) coloured by
-    `patristic_peripherality_z` (sister to the physchem-coloured tree).
+  * `make figures` cell 22 — per-(OG, domain) tree, first modality column
+    coloured by `patristic_peripherality_z`.
   * `make triage` — joins this with physchem + structural peripherality into
     the per-(OG, protein, domain) cross-modality table.
 """

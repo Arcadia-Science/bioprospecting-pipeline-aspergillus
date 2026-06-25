@@ -35,6 +35,8 @@ class Config:
     noveltree_msa_prefix: str
     noveltree_tree_prefix: str
     noveltree_properties_prefix: str
+    noveltree_og_fasta_prefixes: tuple[str, ...]
+    noveltree_species_tree_uri: str
     afdb_bucket: str
     afdb_structures_prefix: str
     afdb_present_genes_dir: Path
@@ -46,11 +48,15 @@ class Config:
     def fingerprint(self) -> str:
         """Deterministic 12-char hash of the run-affecting fields.
 
-        Excludes `run_id`, `mode`, and `local_*` paths. `mode` is excluded
+        Excludes `run_id`, `mode`, and all LOCAL paths. `mode` is excluded
         because the Snakefile can override it at invocation time via
         `--config mode=...`, which doesn't round-trip into `Config`; including
-        it here would make `pipeline.lock`'s `config_hash` disagree with the
-        `mode` it records. Output paths are also mode-agnostic (see ARCHITECTURE.md).
+        it would make `pipeline.lock`'s `config_hash` disagree with the
+        `mode` it records. Output paths are mode-agnostic (see ARCHITECTURE.md).
+        Local paths (`local_*`, `afdb_present_genes_dir`, `afdb_ted_lookup_pickle`,
+        `afdb_pfam_hmm`) are cache locations, not upstream sources — they
+        shouldn't perturb the fingerprint just because one machine puts the
+        Pfam HMM in a different directory.
 
         Includes every upstream URI + S3 layout, so a config swap that would
         actually change which bytes get written produces a different fingerprint.
@@ -58,9 +64,13 @@ class Config:
         Use to detect "the summary CSVs on disk were produced by a
         different config than the one I just loaded".
         """
-        # Convert to dict, drop volatile fields, stringify Paths for stability.
+        # Convert to dict, drop volatile + local fields, stringify Paths.
         d = asdict(self)
-        for k in ("run_id", "mode", "local_results_dir", "local_cache_dir"):
+        for k in (
+            "run_id", "mode",
+            "local_results_dir", "local_cache_dir",
+            "afdb_present_genes_dir", "afdb_ted_lookup_pickle", "afdb_pfam_hmm",
+        ):
             d.pop(k, None)
         for k, v in list(d.items()):
             if isinstance(v, Path):
@@ -152,6 +162,8 @@ def load_config(
         noveltree_msa_prefix=nt["msa_prefix"],
         noveltree_tree_prefix=nt["tree_prefix"],
         noveltree_properties_prefix=nt["properties_prefix"],
+        noveltree_og_fasta_prefixes=tuple(nt["og_fasta_prefixes"]),
+        noveltree_species_tree_uri=nt["species_tree_uri"],
         afdb_bucket=afdb["bucket"],
         afdb_structures_prefix=afdb.get("structures_prefix", "alphafoldv6_structures"),
         afdb_present_genes_dir=Path(
