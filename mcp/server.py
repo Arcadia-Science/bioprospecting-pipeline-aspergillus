@@ -114,23 +114,154 @@ def _extract_gallery_json(html_text: str) -> dict:
     return json.loads(m.group(1))
 
 
+#: Physchem driver feature keys, in the fixed order the pipeline emits them as
+#: `{feature}_z` columns in outlier_summary.csv. Mirrors figures._PHYS_DRIVER_FEATURES.
+_PHYS_FEATURE_KEYS = (
+    "charge_at_pH_7", "isoelectric_point", "gravy_kyte_doolittle", "aromaticity",
+    "flexibility_mean", "instability_index", "molar_ext_coeff_reduced",
+)
+
+
+def _csv_float(v):
+    try:
+        f = float(v)
+        return None if f != f else f  # NaN -> None
+    except (TypeError, ValueError):
+        return None
+
+
+def _csv_bool(v) -> bool:
+    return str(v).strip().lower() in {"true", "1", "1.0", "yes"}
+
+
+def _csv_int(v):
+    f = _csv_float(v)
+    return int(f) if f is not None else None
+
+
+def _load_from_csv(csv_path: str) -> dict:
+    """Build the gallery-data dict from outlier_summary.csv (+ .meta.json).
+
+    The structured CSV the figures stage writes alongside index.html. Reading it
+    is cheaper and cleaner than scraping the HTML `<script>` blob, and it carries
+    the physchem drivers as numeric `{feature}_z` columns (reconstructed into the
+    per-row `phys_drivers` dict the tools expect). Figures are not in the CSV, so
+    figure-returning fields are empty under this source — fine for scoping."""
+    import csv as _csv
+
+    meta_path = re.sub(r"\.csv$", ".meta.json", csv_path)
+    metadata: dict = {}
+    if os.path.exists(meta_path):
+        with open(meta_path, encoding="utf-8") as fh:
+            metadata = json.load(fh)
+
+    triage: list[dict] = []
+    human_orthologs: dict[str, list[dict]] = {}
+    with open(csv_path, encoding="utf-8", newline="") as fh:
+        for r in _csv.DictReader(fh):
+            og = r.get("og", "")
+            drivers = {
+                k: _csv_float(r.get(f"{k}_z"))
+                for k in _PHYS_FEATURE_KEYS
+                if _csv_float(r.get(f"{k}_z")) is not None
+            }
+            triage.append({
+                "og": og,
+                "domain": r.get("domain", ""),
+                "accession": r.get("accession", ""),
+                "gene": r.get("gene", "") or "",
+                "protein_name": r.get("protein_name", "") or "",
+                "organism": r.get("organism", "") or "",
+                "physchem_z": _csv_float(r.get("physchem_z")),
+                "patristic_z": _csv_float(r.get("patristic_z")),
+                "structural_z": _csv_float(r.get("structural_z")),
+                "physchem_q": _csv_float(r.get("physchem_q")),
+                "patristic_q": _csv_float(r.get("patristic_q")),
+                "structural_q": _csv_float(r.get("structural_q")),
+                "is_physchem_outlier": _csv_bool(r.get("is_physchem_outlier")),
+                "is_patristic_outlier": _csv_bool(r.get("is_patristic_outlier")),
+                "is_structural_outlier": _csv_bool(r.get("is_structural_outlier")),
+                "is_physchem_outlier_fdr": _csv_bool(r.get("is_physchem_outlier_fdr")),
+                "is_patristic_outlier_fdr": _csv_bool(r.get("is_patristic_outlier_fdr")),
+                "is_structural_outlier_fdr": _csv_bool(r.get("is_structural_outlier_fdr")),
+                "n_mod": _csv_int(r.get("n_mod")),
+                "n_mod_fdr": _csv_int(r.get("n_mod_fdr")),
+                "max_z": _csv_float(r.get("max_z")),
+                "min_q": _csv_float(r.get("min_q")),
+                "phys_drivers": drivers,
+                "domain_start": _csv_int(r.get("domain_start")),
+                "domain_end": _csv_int(r.get("domain_end")),
+            })
+            if og not in human_orthologs and _csv_bool(r.get("has_human_ortholog")):
+                human_orthologs[og] = [{
+                    "human_acc": r.get("human_acc", "") or "",
+                    "gene": r.get("human_gene", "") or "",
+                    "all_genes": r.get("human_all_genes", "") or "",
+                    "protein_name": r.get("human_protein_name", "") or "",
+                    "pident": _csv_float(r.get("human_pident")),
+                    "qcov": _csv_float(r.get("human_qcov")),
+                    "tcov": _csv_float(r.get("human_tcov")),
+                    "confidence": r.get("human_confidence", "") or "",
+                }]
+    return {
+        "metadata": metadata,
+        "aggregate_figures": [],
+        "triage": triage,
+        "per_og_figures": {},
+        "human_orthologs": human_orthologs,
+    }
+
+
 @lru_cache(maxsize=1)
 def _load_data() -> dict:
-    """Load the gallery-data object once. JSON export > HTML index."""
+    """Load the gallery-data object once. Priority: explicit JSON export, then
+    the structured outlier_summary.csv (explicit OUTLIER_CSV_PATH or a sibling
+    of the HTML), then scraping the HTML index."""
     json_path = os.environ.get("OUTLIER_JSON_PATH")
     if json_path and os.path.exists(json_path):
         with open(json_path, encoding="utf-8") as fh:
             return json.load(fh)
 
     html_path = os.environ.get("OUTLIER_HTML_PATH", "index.html")
+    csv_path = os.environ.get("OUTLIER_CSV_PATH")
+    if not csv_path:  # auto-detect a sibling of the HTML index
+        sibling = os.path.join(os.path.dirname(html_path), "outlier_summary.csv")
+        if os.path.exists(sibling):
+            csv_path = sibling
+    if csv_path and os.path.exists(csv_path):
+        return _load_from_csv(csv_path)
+
     if os.path.exists(html_path):
         with open(html_path, encoding="utf-8") as fh:
             return _extract_gallery_json(fh.read())
 
     raise FileNotFoundError(
-        "No data source. Set OUTLIER_JSON_PATH or OUTLIER_HTML_PATH "
-        f"(looked for HTML at '{html_path}')."
+        "No data source. Set OUTLIER_CSV_PATH, OUTLIER_JSON_PATH or "
+        f"OUTLIER_HTML_PATH (looked for HTML at '{html_path}')."
     )
+
+
+@lru_cache(maxsize=1)
+def _load_literature() -> list[dict]:
+    """Curated literature references (a JSON list), each tying a paper to a
+    finding with a `stance` + brief `summary` + citation. Read from
+    OUTLIER_LITERATURE_PATH, else a `literature.json` sibling of the CSV/HTML
+    source. Empty list if none is configured. Human/agent-curated (e.g. from a
+    PubMed/bioRxiv concordance pass), NOT auto-derived."""
+    path = os.environ.get("OUTLIER_LITERATURE_PATH")
+    if not path:
+        base = (os.environ.get("OUTLIER_CSV_PATH")
+                or os.environ.get("OUTLIER_HTML_PATH", "index.html"))
+        cand = os.path.join(os.path.dirname(base), "literature.json")
+        path = cand if os.path.exists(cand) else None
+    if not path or not os.path.exists(path):
+        return []
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except Exception:  # noqa: BLE001
+        return []
+    return data if isinstance(data, list) else data.get("references", [])
 
 
 def _signature(row: dict, fdr: bool = True) -> str:
@@ -856,6 +987,132 @@ def list_orthogroup_members(
     }
 
 
+def _domain_scoping_uri(kind: str, og: str, domain: str, run_id: str) -> Optional[str]:
+    """Precomputed per-(OG, domain) scoping table written by lib/domain_scoping.
+    `kind` is 'divergent' or 'conservation'. Override with
+    OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE (placeholders {run_id} {og} {n} {kind})."""
+    n = _domain_number(domain)
+    if n is None:
+        return None
+    tmpl = os.environ.get(
+        "OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE",
+        "s3://alphafold-v6-aspergillus-structures/"
+        "aspergillus_bioutility_pipeline/{run_id}/"
+        "domain_scoping/{og}_domain{n}_{kind}.csv",
+    )
+    return tmpl.format(run_id=run_id, og=og, n=n, kind=kind)
+
+
+def _read_csv_rows(uri: str) -> Optional[list[dict]]:
+    """Read a CSV (S3 or local) into a list of dict rows, or None if absent."""
+    import csv as _csv
+    import io as _io
+    if uri.startswith("s3://"):
+        try:
+            import boto3
+        except ImportError:
+            return None
+        bucket, _, key = uri.removeprefix("s3://").partition("/")
+        try:
+            body = boto3.client("s3").get_object(
+                Bucket=bucket, Key=key
+            )["Body"].read().decode()
+        except Exception:
+            return None
+        return list(_csv.DictReader(_io.StringIO(body)))
+    if os.path.exists(uri):
+        with open(uri, encoding="utf-8", newline="") as fh:
+            return list(_csv.DictReader(fh))
+    return None
+
+
+#: The precomputed divergent table tags rows by the threshold they were
+#: generated at; this is the most inclusive one (= min of
+#: domain_scoping.CONS_THRESHOLDS), whose rows are the superset we re-filter by
+#: conservation for any requested threshold >= it.
+_PRECOMPUTED_BASE_THRESHOLD = 0.7
+
+
+def _fetch_precomputed_divergence(
+    og: str, domain: str, accession: str, threshold: float,
+) -> Optional[dict]:
+    """analyze_domain_divergence-shaped result from the precomputed
+    domain_scoping tables, or None to fall back to the on-the-fly MSA scan.
+
+    Usable only when `threshold >= _PRECOMPUTED_BASE_THRESHOLD` (we re-filter the
+    inclusive base set by conservation). Returns None — not an empty result — if
+    the table is missing or the accession has no rows, so a genuinely-zero member
+    or an id-form mismatch is re-verified against the MSA rather than trusted."""
+    if threshold < _PRECOMPUTED_BASE_THRESHOLD:
+        return None
+    run_id = _load_data().get("metadata", {}).get("run_id")
+    if not run_id:
+        return None
+    div_uri = _domain_scoping_uri("divergent", og, domain, run_id)
+    rows = _read_csv_rows(div_uri) if div_uri else None
+    if rows is None:
+        return None
+
+    def fnum(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
+    positions, bases, saw_accession = [], [], False
+    for r in rows:
+        if r.get("accession") != accession:
+            continue
+        saw_accession = True
+        if fnum(r.get("threshold")) != _PRECOMPUTED_BASE_THRESHOLD:
+            continue
+        cons = fnum(r.get("conservation"))
+        if cons is None or cons < threshold:
+            continue
+        local = r.get("domain_local_residue")
+        local = int(float(local)) if local not in (None, "") else None
+        chain = r.get("chain_residue")
+        chain = int(float(chain)) if chain not in (None, "") else None
+        is_del = r.get("kind") == "deletion"
+        positions.append({
+            "alignment_col": int(float(r["alignment_col"])),
+            "target_residue": None if is_del else local,
+            "near_residue": local if is_del else None,
+            "kind": r.get("kind"),
+            "consensus_aa": r.get("consensus_aa") or None,
+            "target_aa": None if is_del else (r.get("target_aa") or None),
+            "conservation": round(cons, 3),
+            "occupancy": round(fnum(r.get("occupancy")) or 0.0, 3),
+            "chain_residue": chain,
+            "domain_local_residue": local,
+        })
+        if r.get("coordinate_basis"):
+            bases.append(r["coordinate_basis"])
+    if not saw_accession:
+        return None  # accession not in table → verify against the MSA instead
+    positions.sort(key=lambda p: p["alignment_col"])
+
+    # n_seqs / n_columns from the conservation table, if present.
+    n_seqs = n_cols = None
+    cons_uri = _domain_scoping_uri("conservation", og, domain, run_id)
+    cons_rows = _read_csv_rows(cons_uri) if cons_uri else None
+    if cons_rows:
+        n_cols = len(cons_rows)
+        ns = fnum(cons_rows[0].get("n_seqs"))
+        n_seqs = int(ns) if ns is not None else None
+
+    return {
+        "n_columns": n_cols,
+        "n_sequences": n_seqs,
+        "n_background": (n_seqs - 1) if n_seqs else None,
+        "conservation_threshold": threshold,
+        "n_divergent_conserved": len(positions),
+        "positions": positions,
+        "coordinate_basis": bases[0] if bases else "domain_local",
+        "source": "precomputed_domain_scoping",
+    }
+
+
 @mcp.tool
 def analyze_domain_divergence(
     accession: str,
@@ -887,6 +1144,21 @@ def analyze_domain_divergence(
     span = None
     if row and row.get("domain_start") is not None and row.get("domain_end") is not None:
         span = (row["domain_start"], row["domain_end"])
+
+    # --- Source 0 (cheapest): precomputed domain_scoping table --------------
+    # A lookup in the per-domain divergent table the pipeline writes — no MSA
+    # fetch / FAMSA. Returns None (→ fall through) if the table is absent, the
+    # threshold is below what was precomputed, or the member has no rows there.
+    if dom:
+        pre = _fetch_precomputed_divergence(og, dom, accession, conservation_threshold)
+        if pre and pre["positions"]:
+            if len(pre["positions"]) > max_positions:
+                pre["truncated_to"] = max_positions
+                pre["positions"] = pre["positions"][:max_positions]
+            pre.update({"og": og, "accession": accession, "domain": dom,
+                        "aligned_on_the_fly": False,
+                        "domain_span": list(span) if span else None})
+            return pre
 
     # --- Source 1 (preferred): pre-aligned per-domain MSA -------------------
     dom_aln = _fetch_domain_alignment(og, dom) if dom else None
@@ -951,6 +1223,143 @@ def analyze_domain_divergence(
                    "source": source, "aligned_on_the_fly": did_align,
                    "domain_span": span, "coordinate_basis": coordinate_basis})
     return result
+
+
+def _fetch_precomputed_struct_divergence(
+    og: str, domain: str, accession: str, min_deviation: float, max_positions: int,
+) -> Optional[dict]:
+    """Per-member structural-divergent positions from the precomputed
+    domain_scoping/{og}_domain{n}_struct_divergent.csv, or None to signal the
+    table (or the accession's rows) is absent."""
+    run_id = _load_data().get("metadata", {}).get("run_id")
+    if not run_id:
+        return None
+    uri = _domain_scoping_uri("struct_divergent", og, domain, run_id)
+    rows = _read_csv_rows(uri) if uri else None
+    if rows is None:
+        return None
+
+    def fnum(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
+    def fint(v):
+        f = fnum(v)
+        return int(f) if f is not None else None
+
+    positions, saw_accession = [], False
+    for r in rows:
+        if r.get("accession") != accession:
+            continue
+        saw_accession = True
+        dev = fnum(r.get("target_deviation"))
+        if dev is None or dev < min_deviation:
+            continue
+        positions.append({
+            "alignment_col": fint(r.get("alignment_col")),
+            "chain_residue": fint(r.get("chain_residue")),
+            "domain_local_residue": fint(r.get("domain_local_residue")),
+            "kind": "structural",
+            "target_deviation": round(dev, 3),
+            "background_rmsf": fnum(r.get("background_rmsf")),
+            "deviation_ratio": fnum(r.get("deviation_ratio")),
+            "n_background": fint(r.get("n_background")),
+            "target_plddt": fnum(r.get("target_plddt")),
+        })
+    if not saw_accession:
+        return None
+    positions.sort(key=lambda p: (p["alignment_col"] is None, p["alignment_col"]))
+    result = {
+        "min_deviation": min_deviation,
+        "n_structural_divergent": len(positions),
+        "positions": positions,
+        "source": "precomputed_domain_scoping",
+    }
+    if len(positions) > max_positions:
+        result["truncated_to"] = max_positions
+        result["positions"] = positions[:max_positions]
+    return result
+
+
+@mcp.tool
+def analyze_structural_divergence(
+    accession: str,
+    og: str,
+    domain: Optional[str] = None,
+    min_deviation: float = 2.0,
+    max_positions: int = 60,
+) -> dict:
+    """STRUCTURAL counterpart of analyze_domain_divergence. Treats the members'
+    superposed sliced-domain Cα as a structural alignment over the SAME
+    alignment columns and reports where THIS outlier's backbone breaks away from
+    a structurally-conserved column: the other members' Cα are tight but the
+    outlier sits `target_deviation` Angstrom from their centroid (filter with
+    `min_deviation`; `deviation_ratio` = deviation / background spread). Same
+    `alignment_col` / `chain_residue` frame as the sequence divergence, so the
+    two overlay directly.
+
+    Reading the pair is the point: a sequence divergent-conserved position that
+    is NOT flagged here = fold conserved, chemistry moved (functional-novelty);
+    one that IS flagged here = genuine backbone remodeling. Discount hits with a
+    low `target_plddt` as possible model artifacts.
+
+    Precomputed lookup (domain_scoping). Returns a `note` if the table or the
+    domain's sliced PDBs are unavailable — run the pipeline to populate it."""
+    row = next(
+        (r for r in _load_data()["triage"]
+         if r["accession"] == accession and r["og"] == og
+         and (domain is None or r["domain"] == domain)),
+        None,
+    )
+    dom = domain or (row["domain"] if row else None)
+    span = None
+    if row and row.get("domain_start") is not None and row.get("domain_end") is not None:
+        span = (row["domain_start"], row["domain_end"])
+    if not dom:
+        return {"og": og, "accession": accession, "positions": [],
+                "error": "Could not resolve a domain for this accession."}
+    res = _fetch_precomputed_struct_divergence(og, dom, accession, min_deviation, max_positions)
+    if res is None:
+        return {"og": og, "accession": accession, "domain": dom, "positions": [],
+                "note": "No precomputed structural-divergence table for this domain "
+                        "(or its sliced PDBs were unavailable). Run the domain_scoping "
+                        "pipeline stage to populate domain_scoping/*_struct_divergent.csv."}
+    res.update({"og": og, "accession": accession, "domain": dom,
+                "domain_span": list(span) if span else None})
+    return res
+
+
+@mcp.tool
+def get_literature(
+    og: Optional[str] = None,
+    accession: Optional[str] = None,
+) -> dict:
+    """Publications relevant to the run's findings — the source for a report's
+    references section. Each entry ties a paper to an OG (and optionally a
+    domain/accession) with a brief `summary` and a citation (title, authors,
+    year, journal, pmid/doi/url). Filter by `og` and/or `accession`.
+
+    These are human/agent-curated (e.g. from the PubMed / bioRxiv concordance
+    pass), kept in a `literature.json` sidecar — NOT auto-derived from the data.
+    An entry with no `og` is treated as run-global and always returned. (Entries
+    may carry a `stance`; it is not used or surfaced for now.)"""
+    refs = _load_literature()
+    out = []
+    for r in refs:
+        if og and r.get("og") and r["og"] != og:
+            continue
+        if accession and r.get("accession") and r["accession"] != accession:
+            continue
+        out.append(r)
+    return {
+        "n": len(out),
+        "references": out,
+        "note": None if refs else (
+            "No literature.json found. Set OUTLIER_LITERATURE_PATH or place "
+            "literature.json beside the CSV/HTML source."),
+    }
 
 
 if __name__ == "__main__":

@@ -1046,6 +1046,142 @@ function renderPerOgSections() {{
 """
 
 
+#: Basename of the flat key-outlier CSV the MCP server reads instead of
+#: scraping the HTML gallery blob. Written as a sibling of the gallery HTML.
+OUTLIER_SUMMARY_BASENAME = "outlier_summary.csv"
+
+
+def _phys_dir(z, thresh: float = _PHYS_DRIVER_Z_THRESHOLD):
+    """Binarise a physchem-driver z to the dashboard circle's direction:
+    +1 (red, z >= +T), -1 (blue, z <= -T), 0 (hollow), or None if missing."""
+    if z is None or pd.isna(z):
+        return None
+    if z >= thresh:
+        return 1
+    if z <= -thresh:
+        return -1
+    return 0
+
+
+def _row_signature(row: dict, fdr: bool = True) -> str:
+    """Modality signature from the three axis flags. Mirrors the MCP server's
+    `_signature` so the CSV's `signature` column matches what scoping expects."""
+    sfx = "_fdr" if fdr else ""
+    parts = [
+        name
+        for name, key in (
+            ("patristic", "is_patristic_outlier"),
+            ("physchem", "is_physchem_outlier"),
+            ("structural", "is_structural_outlier"),
+        )
+        if row.get(f"{key}{sfx}")
+    ]
+    if not parts:
+        return "none"
+    if len(parts) == 3:
+        return "all_three"
+    if parts == ["physchem"]:
+        return "physchem_only"
+    if parts == ["structural"]:
+        return "structural_only"
+    if parts == ["patristic"]:
+        return "patristic_only"
+    return "+".join(parts)
+
+
+def write_outlier_summary_csv(
+    triage_rows: list[dict],
+    human_orthologs: dict[str, list[dict]],
+    csv_path: Path,
+    *,
+    cfg: Config,
+    effective_mode: str = "",
+) -> Path:
+    """Write the flat key-outlier summary CSV (+ a tiny `.meta.json` sidecar).
+
+    One row per triage domain (all of them) carrying, as plain values rather
+    than the HTML's coloured circles:
+
+      * identity (og, domain, accession, gene, protein_name, organism, span);
+      * modality `signature` (FDR) and `signature_z` (|z|>=3.5), plus each
+        axis's z, q, and both flag flavours;
+      * every physchem driver as a numeric `{feature}_z` AND a binarised
+        `{feature}_dir` (+1 red / 0 hollow / -1 blue — the circle, as a number);
+      * the OG's top human ortholog (acc / gene / pident / qcov / tcov / conf).
+
+    This is the structured form the MCP server reads directly, so it never has
+    to parse the HTML `<script id="gallery-data">` blob. The `.meta.json`
+    sidecar carries run_id / mode / config_hash (the server needs run_id for
+    its Tier-2 S3 fetches).
+    """
+    feat_keys = [p for p, _, _ in _PHYS_DRIVER_FEATURES]
+    records: list[dict] = []
+    for r in triage_rows:
+        og = r.get("og", "")
+        drivers = r.get("phys_drivers") or {}
+        hits = human_orthologs.get(og) or []
+        top = hits[0] if hits else {}
+        rec = {
+            "og": og,
+            "domain": r.get("domain", ""),
+            "accession": r.get("accession", ""),
+            "gene": r.get("gene", ""),
+            "protein_name": r.get("protein_name", ""),
+            "organism": r.get("organism", ""),
+            "domain_start": r.get("domain_start"),
+            "domain_end": r.get("domain_end"),
+            "signature": _row_signature(r, fdr=True),
+            "signature_z": _row_signature(r, fdr=False),
+            "patristic_z": r.get("patristic_z"),
+            "physchem_z": r.get("physchem_z"),
+            "structural_z": r.get("structural_z"),
+            "patristic_q": r.get("patristic_q"),
+            "physchem_q": r.get("physchem_q"),
+            "structural_q": r.get("structural_q"),
+            "is_patristic_outlier": bool(r.get("is_patristic_outlier")),
+            "is_physchem_outlier": bool(r.get("is_physchem_outlier")),
+            "is_structural_outlier": bool(r.get("is_structural_outlier")),
+            "is_patristic_outlier_fdr": bool(r.get("is_patristic_outlier_fdr")),
+            "is_physchem_outlier_fdr": bool(r.get("is_physchem_outlier_fdr")),
+            "is_structural_outlier_fdr": bool(r.get("is_structural_outlier_fdr")),
+            "n_mod": r.get("n_mod"),
+            "n_mod_fdr": r.get("n_mod_fdr"),
+            "max_z": r.get("max_z"),
+            "min_q": r.get("min_q"),
+            "has_human_ortholog": bool(hits),
+            "human_acc": top.get("human_acc", ""),
+            "human_gene": top.get("gene", ""),
+            "human_all_genes": top.get("all_genes", ""),
+            "human_protein_name": top.get("protein_name", ""),
+            "human_pident": top.get("pident"),
+            "human_qcov": top.get("qcov"),
+            "human_tcov": top.get("tcov"),
+            "human_confidence": top.get("confidence", ""),
+        }
+        for k in feat_keys:
+            z = drivers.get(k)
+            rec[f"{k}_z"] = z
+            rec[f"{k}_dir"] = _phys_dir(z)
+        records.append(rec)
+
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    df = pd.DataFrame.from_records(records)
+    bio_io.atomic_write_dataframe(df, csv_path, index=False)
+
+    meta = {
+        "run_id": cfg.run_id,
+        "mode": effective_mode,
+        "config_hash": cfg.fingerprint(),
+        "n_rows": len(records),
+        "schema_version": 1,
+    }
+    bio_io.atomic_write_text(
+        csv_path.with_suffix(".meta.json"), json.dumps(meta, indent=2)
+    )
+    logger.info("wrote outlier summary CSV: %s (%d rows)", csv_path, len(records))
+    return csv_path
+
+
 def generate_gallery(
     *,
     cfg: Config,
@@ -1238,6 +1374,19 @@ def generate_gallery(
         "per_og_figures": per_og_figs,
         "human_orthologs": human_orthologs,
     }
+    # Also emit the flat key-outlier CSV (+ meta sidecar) next to the HTML, so
+    # the MCP server reads structured values instead of scraping this blob.
+    # Guard on triage_rows: a snapshot build (disable_triage_table) must not
+    # clobber a real run's CSV with an empty one.
+    if triage_rows:
+        write_outlier_summary_csv(
+            triage_rows,
+            human_orthologs,
+            output_path.parent / OUTLIER_SUMMARY_BASENAME,
+            cfg=cfg,
+            effective_mode=effective_mode,
+        )
+
     # Escape `</script` inside the JSON so embedded HTML strings can't break out.
     json_data = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
 

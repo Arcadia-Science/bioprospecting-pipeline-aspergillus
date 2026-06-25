@@ -105,6 +105,53 @@ def domain_outlier_table(og: str, domain: int, *, cfg: Config | None = None) -> 
     return _s3(cfg, "domain_properties", f"{og}_domain{domain}_outliers.tsv")
 
 
+# ---------------------------------------------------------------------------
+# Domain scoping precomputes (per-column conservation + divergent positions),
+# consumed by the MCP scoping server / figure tools as cheap lookups instead
+# of re-parsing the per-domain MSA. Written by lib/domain_scoping.py.
+# ---------------------------------------------------------------------------
+
+
+def domain_conservation(og: str, domain: int, *, cfg: Config | None = None) -> str:
+    """Per-alignment-column consensus / conservation / occupancy / residue
+    counts for one domain's MSA (computed over all members)."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_scoping", f"{og}_domain{domain}_conservation.csv")
+
+
+def domain_divergent_positions(og: str, domain: int, *, cfg: Config | None = None) -> str:
+    """Per-member divergent-conserved positions for one domain: where each
+    member breaks an otherwise-conserved column, at a few thresholds, with the
+    member's own chain residue anchored."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_scoping", f"{og}_domain{domain}_divergent.csv")
+
+
+def domain_scoping_index_local(*, cfg: Config | None = None) -> Path:
+    cfg = _get_cfg(cfg)
+    return _local(cfg, "summaries", "domain_scoping_index.csv")
+
+
+def domain_structural_conservation(og: str, domain: int, *, cfg: Config | None = None) -> str:
+    """Per-alignment-column structural conservation for one domain: Cα
+    coordinate dispersion (RMSF) across the members' superposed sliced PDBs,
+    on the same column index as domain_conservation. Plus per-column mean
+    pLDDT. Written by lib/domain_scoping.py (best-effort: needs the sliced
+    PDBs + numpy)."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_scoping", f"{og}_domain{domain}_struct_conservation.csv")
+
+
+def domain_structural_divergent(og: str, domain: int, *, cfg: Config | None = None) -> str:
+    """Per-member structurally-divergent positions for one domain: columns where
+    the other members' superposed Cα are tight but this member's Cα sits far
+    from their centroid — the structural analogue of divergent-conserved
+    sequence positions, on the same alignment-column index. Written by
+    lib/domain_scoping.py (best-effort)."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_scoping", f"{og}_domain{domain}_struct_divergent.csv")
+
+
 def domain_presence(og: str, *, cfg: Config | None = None) -> str:
     """Per-OG table of `parent_protein -> n_domains_present + domain_poor` flag."""
     cfg = _get_cfg(cfg)

@@ -21,7 +21,7 @@ pre-commit:
 #   make snakemake     OG_SPEC=ogs.txt CORES=8                         # full mode (the YAML default)
 #   make snakemake     OG_SPEC=ogs.txt SNAKE_MODE=domain_only          # skip the whole-protein steps
 #   make snakemake     OG_SPEC=ogs.txt RUN_ID=2026_06_full473          # pin a specific run_id
-#   make snakemake     OG_SPEC=ogs.txt ENABLE_SUBCLUSTERING=true       # opt-in KDE subclustering
+#   make snakemake     OG_SPEC=ogs.txt ENABLE_SUBCLUSTERING=false      # disable KDE subclustering (ON by default)
 #
 # IMPORTANT: every config key (orthogroups, mode, run_id, enable_subclustering)
 # goes into a SINGLE `--config` invocation below. Splitting them across
@@ -35,7 +35,9 @@ OG_SPEC ?= ogs.txt
 CORES ?= 4
 SNAKE_MODE ?= full
 RUN_ID ?=
-ENABLE_SUBCLUSTERING ?=
+# KDE subclustering is ON by default (best resolves the correct domains).
+# Override with `make snakemake ENABLE_SUBCLUSTERING=false` to disable.
+ENABLE_SUBCLUSTERING ?= true
 SNAKEFILE := pipeline_refactor/Snakefile
 
 # A single --config block consolidating every key. Used by both `snakemake`

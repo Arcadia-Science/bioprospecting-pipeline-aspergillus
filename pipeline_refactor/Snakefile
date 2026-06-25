@@ -173,19 +173,19 @@ def _concatenate_fragments(step: str, target_path: Path) -> None:
 rule domain_splitting:
     """Run domain annotation + clustering + fold-redundancy for one OG.
 
-    `enable_subclustering` is opt-in (default OFF). To turn it on for a run,
-    pass `--config enable_subclustering=true` to snakemake (or set
-    SNAKEFLAGS='--config enable_subclustering=true' for `make snakemake`).
-    With it ON, heterogeneous within-cluster TM distributions get split via
-    KDE + hierarchical clustering BEFORE the standard fold-redundancy step.
+    `enable_subclustering` is ON by default — it splits heterogeneous
+    within-cluster TM distributions via KDE + hierarchical clustering BEFORE
+    the standard fold-redundancy step, which resolves the correct domains more
+    faithfully. To turn it OFF for a run, pass `--config enable_subclustering=false`
+    to snakemake (or `make snakemake ENABLE_SUBCLUSTERING=false`).
     """
     output: _fragment("domain_splitting", "{og}")
     threads: 1
     run:
         from aspergillus_bioutility.lib import domain_splitting as ds
-        # Accept the standard "true/yes/1/on" idioms for the config flag so
-        # `--config enable_subclustering=true` works the way operators expect.
-        _raw = str(config.get("enable_subclustering", "false")).strip().lower()
+        # Default ON; accept the standard "true/yes/1/on" idioms. Pass
+        # `--config enable_subclustering=false` (or any falsey idiom) to disable.
+        _raw = str(config.get("enable_subclustering", "true")).strip().lower()
         _enable_subc = _raw in {"1", "true", "yes", "y", "on"}
         result = ds.process_orthogroup(
             wildcards.og,
@@ -214,6 +214,23 @@ rule domain_rf:
     run:
         from aspergillus_bioutility.lib import domain_rf as drf
         result = drf.process_orthogroup(wildcards.og, cfg=CFG, threads=threads)
+        _write_fragment(output[0], result)
+
+
+rule domain_scoping:
+    """Per-(OG, domain) scoping precomputes: per-column sequence conservation +
+    per-member divergent-conserved positions. Reads the per-domain MSA written
+    by domain_rf, so it depends on both domain_splitting and domain_rf. Runs in
+    every mode. Output tables are cheap lookups for the MCP scoping server and
+    the alignment-figure renderer (no MSA re-parse)."""
+    input:
+        _fragment("domain_splitting", "{og}"),
+        _fragment("domain_rf", "{og}"),
+    output: _fragment("domain_scoping", "{og}")
+    threads: 1
+    run:
+        from aspergillus_bioutility.lib import domain_scoping as dsc
+        result = dsc.process_orthogroup(wildcards.og, cfg=CFG, threads=threads)
         _write_fragment(output[0], result)
 
 
@@ -395,6 +412,13 @@ rule aggregate_structural_peripherality:
         _concatenate_fragments("structural_peripherality", Path(output[0]))
 
 
+rule aggregate_domain_scoping:
+    input: expand(_fragment("domain_scoping", "{og}"), og=OGS)
+    output: str(paths.domain_scoping_index_local(cfg=CFG))
+    run:
+        _concatenate_fragments("domain_scoping", Path(output[0]))
+
+
 # ---------------------------------------------------------------------------
 # rule all — mode-aware target list
 # ---------------------------------------------------------------------------
@@ -408,6 +432,8 @@ TARGETS = [
     # mode (their inputs come from domain_rf and domain_splitting).
     str(paths.patristic_peripherality_index_local(cfg=CFG)),
     str(paths.structural_peripherality_index_local(cfg=CFG)),
+    # Per-(OG, domain) scoping precomputes (conservation + divergent positions).
+    str(paths.domain_scoping_index_local(cfg=CFG)),
 ]
 
 # Whole-protein chain runs in `full` mode only
