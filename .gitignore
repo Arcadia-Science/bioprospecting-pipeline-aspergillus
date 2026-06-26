@@ -129,3 +129,6 @@ data/triage/
 data/fold_redundancy_ab/
 data/witch_impact/
 .claude/
+
+.brief_cache/
+scratchpad_brief_*

@@ -36,6 +36,10 @@ normalized to `accession` inside `_load_modality_per_domain`:
 is NOT pre-filtered — all rows are written, sorted so the strongest
 candidates (3-of-3) sit at the top. Filter downstream on
 `n_modalities_flagging >= 2` for the shortlist if you want a tighter view.
+A `has_structure` column records whether the accession has an AlphaFold
+model, so a NaN `structural_z` reads unambiguously: `False` = no model
+exists (expected gap), `True` = model exists but the domain was too sparse
+to score structurally (or the slice failed) — a "could-have-signal" gap.
 
 All three modalities share the same one-sided outlier threshold via
 `lib/peripherality_common.DEFAULT_PERIPHERALITY_Z_THRESHOLD` (= 3.5).
@@ -89,7 +93,7 @@ from aspergillus_bioutility.lib.patristic_peripherality import (
 from aspergillus_bioutility.lib.structural_peripherality import (
     DEFAULT_STRUCTURAL_Z_THRESHOLD,
 )
-from aspergillus_bioutility.lib.domain_splitting import base_domain
+from aspergillus_bioutility.lib.domain_splitting import base_domain, pdb_s3_key
 
 DEFAULT_PHYSCHEM_Z_THRESHOLD = _CANONICAL_Z
 
@@ -869,7 +873,10 @@ def triage(
       * `rf_top.csv`           per-(OG, domain) topology discordance (side table)
       * `cross_modality.csv`   joins the 3 peripherality modalities per (OG,
                                 accession, domain). `n_modalities_flagging`
-                                runs 0-3. Sorted strongest-first.
+                                runs 0-3. Carries `has_structure` so a NaN
+                                structural_z is disambiguated (no model vs.
+                                model present but domain too sparse to score).
+                                Sorted strongest-first.
       * `summary.txt`          counts + thresholds used
     """
     out_dir = paths.triage_dir(cfg=cfg)
@@ -965,6 +972,21 @@ def triage(
         patristic=patristic_full,
         structural=structural_full,
     )
+
+    # Per-protein AlphaFold availability, so a NaN `structural_z` can be read
+    # correctly. `has_structure == False` means no AlphaFold model exists for
+    # this accession (the NaN is the expected gap). `has_structure == True`
+    # with a NaN `structural_z` means a model DOES exist but the domain was too
+    # sparse to score (structural_peripherality MIN_MEMBERS) or the slice
+    # failed — a more interesting "could-have-signal" gap worth triaging.
+    # Same definition as the domain manifest's column: `pdb_s3_key` is a cached
+    # UPID dict lookup, so this is one in-memory lookup per unique accession.
+    if not cross.empty and "accession" in cross.columns:
+        _struct_avail = {
+            acc: pdb_s3_key(acc, cfg=cfg) is not None
+            for acc in cross["accession"].astype(str).unique()
+        }
+        cross["has_structure"] = cross["accession"].astype(str).map(_struct_avail)
 
     # Annotate. Species comes from MSA headers; gene names from UniProt
     # (best-effort). `accession` is the join column for all four tables.

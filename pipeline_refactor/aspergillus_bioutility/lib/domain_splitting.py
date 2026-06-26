@@ -78,6 +78,23 @@ MIN_DOMAIN_ABSOLUTE_MEMBERS: int = 3
 # TED confidence ordering for tie-breaks
 _TED_CONFIDENCE_RANK = {"TED_high": 0, "TED_med": 1, "TED_low": 2}
 
+# Consensus-architecture reconciliation. TED parses each AlphaFold model
+# independently and sometimes over-splits one (bilobed / discontiguous) domain
+# into two in a low-confidence minority of an orthogroup's members, while the
+# high-confidence majority keeps it as a single domain — so structurally
+# identical members get inconsistent domain counts. We collapse a secondary
+# domain cluster into the domain that contains it when it is (a) a MINORITY of
+# the OG, (b) ENVELOPE-NESTED inside another domain in most members that carry
+# it, and (c) predominantly LOW-confidence. Each guard protects a real
+# architecture: genuine multi-domain families are not a minority; genuine
+# adjacent domains are side-by-side (not nested); genuine inserted domains that
+# TED is sure about are high-confidence.
+RECONCILE_ARCHITECTURE: bool = True
+RECONCILE_NESTING_THRESHOLD: float = 0.8        # envelope containment to call "nested"
+RECONCILE_NESTING_MEMBER_FRACTION: float = 0.8  # frac of the cluster's members nested
+RECONCILE_MINORITY_FRACTION: float = 0.5        # collapse only if present in < this frac of OG
+RECONCILE_LOW_CONF_FRACTION: float = 0.5        # >= this frac of cluster hits low-confidence
+
 _PRESENT_GENES_GLOB = "*_present_genes.txt"
 
 # Pfam fallback knobs
@@ -930,7 +947,22 @@ def write_domain_manifest(og: str, labelled: pd.DataFrame, *, cfg: Config) -> st
     df["start"] = df["env_from"].astype(int)
     df["end"] = df["env_to"].astype(int)
     df["length"] = df["end"] - df["start"] + 1
-    cols = ["query_name", "domain_label", "start", "end", "length", "target_name"]
+    # Per-member AlphaFold availability, recorded explicitly. Domain assignment
+    # is sequence-based and runs on every member, but PDB slicing / structural
+    # peripherality only ran for members that have a structure. Without this
+    # column a structureless member is indistinguishable in the manifest from
+    # one that simply wasn't a structural outlier — this makes "domains defined
+    # but no structure" a first-class, queryable fact. `pdb_s3_key` is a cached
+    # dict lookup, so one call per unique accession is cheap.
+    _struct_by_acc = {
+        acc: pdb_s3_key(acc, cfg=cfg) is not None
+        for acc in df["query_name"].astype(str).unique()
+    }
+    df["has_structure"] = df["query_name"].astype(str).map(_struct_by_acc)
+    cols = [
+        "query_name", "domain_label", "start", "end", "length",
+        "has_structure", "target_name",
+    ]
     if "is_multi_segment" in df.columns:
         df["is_multi_segment"] = df["is_multi_segment"].fillna(False).astype(bool)
         cols.append("is_multi_segment")
@@ -1370,6 +1402,104 @@ def base_domain(label: str) -> str:
     the pipeline uses: `putdom3`, `findom3[_copyN]`, `domain3[_copyN]`."""
     m = _BASE_DOMAIN_RE.match(str(label))
     return m.group(1) if m else str(label)
+
+
+def _is_low_confidence(target_name) -> bool:
+    """A TED hit is low-confidence unless it was called at the `high` consensus
+    level (e.g. `TED_high`, `TED_high_hmmproj`). `TED_med*`, projected-from-med,
+    and anything unrecognised count as low-confidence."""
+    return "high" not in str(target_name)
+
+
+def reconcile_consensus_architecture(
+    labelled: pd.DataFrame,
+    *,
+    nesting_threshold: float = RECONCILE_NESTING_THRESHOLD,
+    nesting_member_fraction: float = RECONCILE_NESTING_MEMBER_FRACTION,
+    minority_fraction: float = RECONCILE_MINORITY_FRACTION,
+    low_conf_fraction: float = RECONCILE_LOW_CONF_FRACTION,
+) -> tuple[pd.DataFrame, list[tuple[str, str]]]:
+    """Collapse a low-confidence, minority, envelope-nested secondary domain
+    cluster into the domain that contains it, so structurally identical members
+    of an orthogroup get a consistent domain count.
+
+    Operates on the post-clustering (+ post-projection) frame, before slicing,
+    using only domain envelopes + TED confidence (no structures). A secondary
+    base-domain cluster K (i.e. not the most-populous "primary" cluster) is
+    collapsed into the primary when ALL hold:
+      * minority   — K is present in `< minority_fraction` of the OG's members;
+      * nested     — in `>= nesting_member_fraction` of K's members, K's envelope
+                     is `>= nesting_threshold` contained in a LARGER domain of the
+                     same member (it is a sub-region, not an adjacent domain);
+      * low-conf   — `>= low_conf_fraction` of K's hits are low-confidence.
+    On collapse, a member that also carries the primary domain has its K rows
+    DROPPED (it already has the full domain); a member carrying only K (an
+    orphan) has its K rows RELABELLED to the primary (it is the same fold, just
+    mis-clustered). Returns `(reconciled_df, [(accession, dropped_label), ...])`.
+    The dropped list lets the caller delete orphan slices — but this runs BEFORE
+    slicing, so normally there are none to delete.
+    """
+    if labelled.empty or "domain_label" not in labelled.columns:
+        return labelled, []
+    df = labelled.copy()
+    df["_base"] = df["domain_label"].astype(str).map(base_domain)
+    members_per_base = df.groupby("_base")["query_name"].nunique()
+    if len(members_per_base) < 2:
+        return labelled, []  # single-cluster OG: nothing to reconcile
+    primary = members_per_base.idxmax()
+    n_members = df["query_name"].nunique()
+
+    # per (member, base) envelope = (min start, max end) across its segments/rows
+    env_by_member: dict[str, dict[str, tuple[int, int]]] = {}
+    for (mem, base), g in df.groupby(["query_name", "_base"]):
+        env_by_member.setdefault(mem, {})[base] = (
+            int(g["env_from"].min()), int(g["env_to"].max())
+        )
+
+    drop_idx: list = []
+    relabel_idx: list = []
+    dropped: list[tuple[str, str]] = []
+    primary_label = df[df["_base"] == primary]["domain_label"].iloc[0]
+
+    for base in members_per_base.index:
+        if base == primary:
+            continue
+        sub = df[df["_base"] == base]
+        members_K = list(sub["query_name"].unique())
+        nK = len(members_K)
+        if nK == 0 or nK / n_members >= minority_fraction:
+            continue
+        if sub["target_name"].map(_is_low_confidence).mean() < low_conf_fraction:
+            continue
+        # nesting: in how many of K's members is K contained in a larger domain?
+        nested_members = set()
+        for mem in members_K:
+            envs = env_by_member.get(mem, {})
+            ks, ke = envs[base]
+            klen = ke - ks + 1
+            for ob, (os_, oe) in envs.items():
+                if ob == base or (oe - os_ + 1) < klen:
+                    continue
+                ov = max(0, min(ke, oe) - max(ks, os_) + 1)
+                if klen > 0 and ov / klen >= nesting_threshold:
+                    nested_members.add(mem)
+                    break
+        if len(nested_members) / nK < nesting_member_fraction:
+            continue
+        # COLLAPSE base -> primary
+        for idx, row in sub.iterrows():
+            mem = row["query_name"]
+            if primary in env_by_member.get(mem, {}):
+                drop_idx.append(idx)          # member already carries the full domain
+            else:
+                relabel_idx.append(idx)        # orphan: same fold, mis-clustered
+            dropped.append((mem, str(row["domain_label"])))
+
+    if relabel_idx:
+        df.loc[relabel_idx, "domain_label"] = primary_label
+    if drop_idx:
+        df = df.drop(index=drop_idx)
+    return df.drop(columns=["_base"]).reset_index(drop=True), dropped
 
 
 def _promote_findom_to_domain(label: str) -> str:
@@ -2215,8 +2345,9 @@ def process_orthogroup(
     pfam_fallback: bool = PFAM_FALLBACK_IF_NO_TED,
     enable_projection: bool = HMM_PROJECTION_ENABLED,
     enable_fold_grouping: bool = FOLD_GROUP_ENABLED,
-    enable_subclustering: bool = False,
+    enable_subclustering: bool = True,
     log_fold_redundancy_ab: bool = True,
+    reconcile_architecture: bool = RECONCILE_ARCHITECTURE,
 ) -> dict:
     """TED + Pfam fallback + HMM projection for one OG.
 
@@ -2225,14 +2356,16 @@ def process_orthogroup(
         median-TM merge rule against a Mann–Whitney alternative. Default ON
         so the test10/full runs capture the data; set False to skip the
         small extra TM-align cost when not running the A/B comparison.
-    `enable_subclustering`: opt-in. When True, runs
+    `enable_subclustering`: ON by default (best resolves the correct domains;
+        matches the Snakefile/Makefile default). Runs
         `_split_heterogeneous_clusters` between PDB slicing and
         fold-redundancy detection — clusters with bimodal within-cluster
         TM distributions get split into sub-clusters, and the existing
         fold-redundancy step then naturally merges any sub-cluster whose
         structure matches an existing cluster (handling cross-cluster
-        contamination as a side effect). Default OFF until the splitter's
-        behaviour has been validated on the corpus.
+        contamination as a side effect). Pass False to disable. Deterministic
+        either way (sha1-seeded sampling), but on/off changes membership — keep
+        it fixed across runs you intend to compare.
     """
     cfg = cfg if cfg is not None else load_config()
     manifest_uri = paths.domain_manifest(og, cfg=cfg)
@@ -2358,6 +2491,21 @@ def process_orthogroup(
                     .reset_index(drop=True)
                 )
 
+        # Consensus-architecture reconciliation — collapse a low-confidence,
+        # minority, envelope-nested secondary cluster into the domain that
+        # contains it, so structurally identical members get the same domain
+        # count. Runs on the full (TED + projected) frame, before slicing, so no
+        # orphan slices are created for collapsed domains.
+        n_reconciled = 0
+        if reconcile_architecture:
+            labelled, reconciled = reconcile_consensus_architecture(labelled)
+            n_reconciled = len(reconciled)
+            if n_reconciled:
+                logger.info(
+                    "%s: reconciled %d over-split domain hit(s) into the consensus "
+                    "single domain", og, n_reconciled,
+                )
+
         # Slice PDBs locally (don't upload yet — labels may change after
         # fold-redundancy detection).
         labelled = labelled.copy()
@@ -2442,6 +2590,7 @@ def process_orthogroup(
         "n_clusters": int(labelled["domain_label"].map(base_domain).nunique()),
         "n_domain_rows": int(len(labelled)),
         "n_projected": n_projected,
+        "n_reconciled": n_reconciled,
         "n_sub_split": n_sub_split,
         "n_merged_copy_groups": n_merged_groups,
         "annotation_source": used_source,

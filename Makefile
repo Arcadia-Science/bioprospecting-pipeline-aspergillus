@@ -139,3 +139,37 @@ triage:
 .PHONY: triage-clean
 triage-clean:
 	rm -rf data/triage
+
+
+# Candidate validation brief — one command gathers every mechanical input
+# (per-domain MSA, precomputed divergence/structural tables, full-protein PDB)
+# from the run's S3 outputs, derives the divergence/detail/structure JSONs,
+# picks slice members, and renders the full brief (figure + 3D viewer +
+# literature). The ONLY hand-authored input is the content BRIEF=...json (the
+# verdict/evidence/literature/protocol judgment).
+#
+#   # 1. scaffold the judgment file (auto-fills stats/provenance):
+#   make brief-init OG=OG0004809 DOMAIN=domain1 ACC=A0A3A2ZC54 BRIEF=content.json
+#   # 2. fill the TODOs in content.json, then render:
+#   make brief OG=OG0004809 DOMAIN=domain1 ACC=A0A3A2ZC54 BRIEF=content.json OUT=brief.html
+#
+# RUN_ID defaults to data/figures/outlier_summary.meta.json; override if needed.
+OG ?=
+DOMAIN ?=
+ACC ?=
+BRIEF ?=
+OUT ?= candidate_brief.html
+BRIEF_FLAGS ?=
+
+.PHONY: brief-init
+brief-init:
+	conda run -n $(CONDA_ENV) python scripts/build_candidate_brief.py \
+		--og $(OG) --domain $(DOMAIN) --accession $(ACC) \
+		$(if $(RUN_ID),--run-id $(RUN_ID),) --init-brief $(BRIEF)
+
+.PHONY: brief
+brief:
+	conda run -n $(CONDA_ENV) python scripts/build_candidate_brief.py \
+		--og $(OG) --domain $(DOMAIN) --accession $(ACC) \
+		$(if $(RUN_ID),--run-id $(RUN_ID),) \
+		--brief $(BRIEF) --out $(OUT) $(BRIEF_FLAGS)

@@ -42,6 +42,130 @@ AA3 = {"A": "Ala", "R": "Arg", "N": "Asn", "D": "Asp", "C": "Cys", "E": "Glu",
        "M": "Met", "F": "Phe", "P": "Pro", "S": "Ser", "T": "Thr", "W": "Trp",
        "Y": "Tyr", "V": "Val"}
 
+# Grantham (1974) side-chain descriptors: composition, polarity, volume. The
+# pairwise Grantham distance is the standard "how physicochemically different
+# are these two residues" metric -- we grade the focal tile's colour by it, so
+# a conservative swap reads pale and a radical change reads deep. Tuple order:
+# (composition, polarity, volume).
+_GRANTHAM = {
+    "S": (1.42, 9.2, 32.0),  "R": (0.65, 10.5, 124.0), "L": (0.0, 4.9, 111.0),
+    "P": (0.39, 8.0, 32.5),  "T": (0.71, 8.6, 61.0),   "A": (0.0, 8.1, 31.0),
+    "V": (0.0, 5.9, 84.0),   "G": (0.74, 9.0, 3.0),    "I": (0.0, 5.2, 111.0),
+    "F": (0.0, 5.2, 132.0),  "Y": (0.20, 6.2, 136.0),  "C": (2.75, 5.5, 55.0),
+    "H": (0.58, 10.4, 96.0), "Q": (0.89, 10.5, 85.0),  "N": (1.33, 11.6, 56.0),
+    "K": (0.33, 11.3, 119.0),"D": (1.38, 13.0, 54.0),  "E": (0.92, 12.3, 83.0),
+    "M": (0.0, 5.7, 105.0),  "W": (0.13, 5.4, 170.0),
+}
+_G_ALPHA, _G_BETA, _G_GAMMA = 1.833, 0.1018, 0.000399
+_G_SCALE = 50.723  # puts the raw distance on Grantham's reported 0..215 scale
+
+
+def grantham(a: str | None, b: str | None) -> float | None:
+    """Raw Grantham (1974) physicochemical distance between two residues.
+    Returns None for a gap/indel or any non-standard symbol."""
+    pa, pb = _GRANTHAM.get(a or ""), _GRANTHAM.get(b or "")
+    if pa is None or pb is None:
+        return None
+    dc, dp, dv = pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2]
+    return (_G_ALPHA * dc * dc + _G_BETA * dp * dp + _G_GAMMA * dv * dv) ** 0.5
+
+
+def grantham_scaled(a: str | None, b: str | None) -> float | None:
+    """Grantham distance on the conventional 0..215 scale (Cys<->Trp = max)."""
+    d = grantham(a, b)
+    return None if d is None else d * _G_SCALE
+
+
+# Most divergent pair (Cys<->Trp) anchors the colour ramp's full intensity.
+_G_MAX = grantham("C", "W")
+
+
+def _lerp_hex(c0: str, c1: str, t: float) -> str:
+    a = [int(c0[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(a[k] + (b[k] - a[k]) * t):02x}" for k in range(3))
+
+
+# --- charge/driver-aware metric -----------------------------------------
+# Grantham weights composition/polarity/volume but barely registers a change
+# in *formal charge* (Asp->Asn scores ~23/215 despite losing a carboxylate).
+# When the candidate's story is electrostatic, grade instead on a distance
+# built from the SAME property families the physchem axis flags: side-chain
+# charge, Kyte-Doolittle hydropathy, aromaticity, and volume -- each
+# standardized across the 20 residues so no single scale dominates by units.
+_KD = {"A": 1.8, "R": -4.5, "N": -3.5, "D": -3.5, "C": 2.5, "E": -3.5,
+       "Q": -3.5, "G": -0.4, "H": -3.2, "I": 4.5, "L": 3.8, "K": -3.9,
+       "M": 1.9, "F": 2.8, "P": -1.6, "S": -0.8, "T": -0.7, "W": -0.9,
+       "Y": -1.3, "V": 4.2}
+_CHG = {"D": -1.0, "E": -1.0, "K": 1.0, "R": 1.0, "H": 0.1}
+_AROM = set("FWY")
+
+
+def _driver_vectors() -> dict[str, list[float]]:
+    import statistics as _st
+    aas = list(_GRANTHAM)
+    cols = {
+        "charge": [_CHG.get(a, 0.0) for a in aas],
+        "hydropathy": [_KD[a] for a in aas],
+        "aromaticity": [1.0 if a in _AROM else 0.0 for a in aas],
+        "volume": [_GRANTHAM[a][2] for a in aas],
+    }
+    z = {name: [(v - _st.fmean(vals)) / (_st.pstdev(vals) or 1.0) for v in vals]
+         for name, vals in cols.items()}
+    return {a: [z[name][i] for name in cols] for i, a in enumerate(aas)}
+
+
+_DRIVER = _driver_vectors()
+
+
+def driver_distance(a: str | None, b: str | None) -> float | None:
+    """Euclidean distance over standardized [charge, hydropathy, aromaticity,
+    volume]. None for a gap/indel. Charge-sensitive, unlike Grantham."""
+    va, vb = _DRIVER.get(a or ""), _DRIVER.get(b or "")
+    if va is None or vb is None:
+        return None
+    return sum((x - y) ** 2 for x, y in zip(va, vb)) ** 0.5
+
+
+_DRIVER_MAX = max(driver_distance(a, b) for a in _DRIVER for b in _DRIVER)
+
+#: Display name per metric. Both are always embedded in the page; COLOR_METRIC
+#: only sets which one is shown FIRST (the page toggles between them live).
+METRIC_NAMES = {"grantham": "Grantham distance",
+                "driver": "charge/property divergence"}
+METRICS = tuple(METRIC_NAMES)
+COLOR_METRIC = "grantham"  # initial selection, set from --metric in main()
+
+
+def metric_fraction(cons: str | None, tgt: str | None, metric: str) -> float | None:
+    """0..1 divergence of the focal residue from consensus under `metric`."""
+    if metric == "driver":
+        d = driver_distance(cons, tgt)
+        return None if d is None else min(1.0, d / _DRIVER_MAX)
+    d = grantham(cons, tgt)
+    return None if d is None else min(1.0, d / _G_MAX)
+
+
+def metric_label(cons: str | None, tgt: str | None, metric: str) -> str:
+    """Short score string (e.g. 'Grantham 23/215'); '' for a gap/indel."""
+    f = metric_fraction(cons, tgt, metric)
+    if f is None:
+        return ""
+    return (f"Grantham {grantham_scaled(cons, tgt):.0f}/215" if metric == "grantham"
+            else f"charge/property divergence {f * 100:.0f}/100")
+
+
+def metric_style(cons: str | None, tgt: str | None, metric: str) -> str:
+    """Inline tile style graded by `metric`, within the figure's amber identity
+    (pale cream -> burnt amber). Gaps get a neutral hatch (no distance defined)."""
+    f = metric_fraction(cons, tgt, metric)
+    if f is None:  # indel / gap
+        return ("background:repeating-linear-gradient(45deg,#efe7da 0 3px,#fff 3px 6px);"
+                "color:var(--ink-faint);border-color:var(--line)")
+    f = f ** 0.75  # gamma < 1 keeps mid-range swaps visible
+    return (f"background:{_lerp_hex('#fbf1e0', '#8f3d0a', f)};"
+            f"color:{'#fff' if f >= 0.5 else '#6b3d12'};border-color:var(--amber)")
+
 
 def role_of(cons: str | None, tgt: str | None) -> tuple[str, str]:
     """(css-class, short label) describing what the substitution changes."""
@@ -296,9 +420,22 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
     bars = cols_html(lambda p: f"<span class='cbar'><i style='height:{max(6, round(p['conservation']*46))}px'></i></span>")
     pcts = cols_html(lambda p: f"<span class='cpct'>{round(p['conservation']*100)}%</span>")
     cons_row = cols_html(lambda p: f"<span class='tile cons'>{esc(p['consensus_aa'])}</span>")
-    tgt_row = cols_html(
-        lambda p: f"<span class='tile tam diff{' key' if p['conservation'] >= highlight else ''}'>"
-                  f"{esc(p['target_aa'])}</span>")
+    def _tile_title(c, t, m):
+        lab = metric_label(c, t, m)
+        return (f"{c}→{t} · {lab} from consensus" if lab
+                else "gap / indel — no distance defined")
+
+    def _tgt_tile(p):
+        c, t = p["consensus_aa"], p["target_aa"]
+        key = " key" if p["conservation"] >= highlight else ""
+        # Embed BOTH metrics so the page can recolour live without re-rendering.
+        data = " ".join(
+            f"data-style-{m}='{metric_style(c, t, m)}' "
+            f'data-t-{m}="{esc(_tile_title(c, t, m))}"' for m in METRICS)
+        return (f"<span class='tile tam diff{key}' {data} "
+                f"style='{metric_style(c, t, COLOR_METRIC)}' "
+                f'title="{esc(_tile_title(c, t, COLOR_METRIC))}">{esc(t)}</span>')
+    tgt_row = cols_html(_tgt_tile)
     nums = cols_html(lambda p: f"<span class='colnum'>{esc(p.get('chain_residue') or p.get('domain_local_residue'))}</span>")
 
     # ---- structural row (optional): per-column backbone RMSF + a section
@@ -365,6 +502,10 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
     for p in key_positions:
         cls, lab = role_of(p["consensus_aa"], p["target_aa"])
         col = p["alignment_col"]
+        _lg = metric_label(p["consensus_aa"], p["target_aa"], "grantham")
+        _ld = metric_label(p["consensus_aa"], p["target_aa"], "driver")
+        gtxt = ((f' · <span class="gscore" data-grantham="{esc(_lg)}" data-driver="{esc(_ld)}">'
+                 f'{esc(_lg if COLOR_METRIC == "grantham" else _ld)}</span>') if _lg else "")
         # prefer the REAL residue counts from the MSA when available
         if dist_by_col.get(col):
             d = dict(dist_by_col[col])
@@ -387,7 +528,7 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
         <div class="card-top">
           <span class="mut"><span class="from">{esc(p['consensus_aa'])}</span><span class="pos">{esc(p.get('chain_residue') or p.get('domain_local_residue'))}</span><span class="to">{esc(p['target_aa'])}</span></span>
           <span class="role {cls}">{esc(lab)}</span>
-          <span class="coords">alignment col {col} · {round(p['conservation']*100)}% conserved · occupancy {p['occupancy']:.0%}</span>
+          <span class="coords">alignment col {col} · {round(p['conservation']*100)}% conserved · occupancy {p['occupancy']:.0%}{gtxt}</span>
         </div>
         <p class="cons-note">{note}</p>
       </div>"""
@@ -436,7 +577,8 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
         source=esc(div.get("source", "")), acc=esc(acc),
         plddt_note=(f" The domain model is high-confidence (mean pLDDT {plddt:.1f})."
                     if plddt is not None else ""),
-    )
+        metric_name=METRIC_NAMES[COLOR_METRIC],
+    ) + _toggle_script()
 
 
 TEMPLATE = """<title>{title}</title>
@@ -496,6 +638,15 @@ TEMPLATE = """<title>{title}</title>
   .sw{{width:14px;height:14px;border-radius:3px;border:1px solid var(--line)}}
   .sw.cons{{background:#eef6f4}} .sw.diff{{background:var(--amber-soft);border-color:var(--amber)}}
   .sw.key{{background:var(--amber-soft);outline:2px solid var(--amber);outline-offset:-3px}}
+  .gradbar{{width:108px;height:14px;border-radius:3px;border:1px solid var(--line);background:linear-gradient(90deg,#fbf1e0,#8f3d0a)}}
+  .gradends{{display:flex;justify-content:space-between;width:108px;font-family:var(--mono);font-size:9.5px;color:var(--ink-faint);margin-top:2px}}
+  .metric-toggle{{display:inline-flex;align-items:center;gap:8px;margin:0 0 16px;font-family:var(--mono)}}
+  .mt-label{{color:var(--ink-faint);text-transform:uppercase;letter-spacing:.11em;font-size:10.5px}}
+  .mbtn{{font-family:var(--mono);font-size:12px;padding:5px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);border-radius:6px;cursor:pointer}}
+  .mbtn[aria-pressed="true"]{{background:var(--amber-soft);border-color:var(--amber);color:#9a5c14;font-weight:600}}
+  .mbtn:focus-visible{{outline:2px solid var(--teal);outline-offset:2px}}
+  .tile.tam{{transition:background .16s ease,color .16s ease}}
+  @media (prefers-reduced-motion:reduce){{.tile.tam{{transition:none}}}}
   .card{{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin-bottom:18px}}
   .card-top{{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}}
   .mut{{font-family:var(--mono);font-size:22px;font-weight:600}}
@@ -551,7 +702,12 @@ TEMPLATE = """<title>{title}</title>
   </div>
 
   <p class="sec-label">2 · Genus consensus vs. target, column by column</p>
-  <p class="sec-sub">Bar height = fraction of homologs carrying the consensus residue. Columns ≥{highlight}% conserved are outlined.</p>
+  <p class="sec-sub">Bar height = fraction of homologs carrying the consensus residue. Columns ≥{highlight}% conserved are outlined. Each <b>target</b> tile is shaded by its <b class="metric-name">{metric_name}</b> from the consensus residue — pale for a conservative swap, deep amber for a physicochemically radical one (hover a tile for the score).</p>
+  <div class="metric-toggle" role="group" aria-label="Colour metric">
+    <span class="mt-label">colour by</span>
+    <button type="button" class="mbtn" data-m="grantham" aria-pressed="false">Grantham</button>
+    <button type="button" class="mbtn" data-m="driver" aria-pressed="false">charge-aware</button>
+  </div>
   <div class="panel">
     <div class="aln-scroll"><div class="aln">
       <div class="aln-row"><span class="rowlab consv">conservation</span>{bars}</div>
@@ -563,8 +719,8 @@ TEMPLATE = """<title>{title}</title>
     </div></div>
     <div class="aln-legend">
       <span class="lg"><span class="sw cons"></span> genus consensus</span>
-      <span class="lg"><span class="sw diff"></span> target substitution</span>
       <span class="lg"><span class="sw key"></span> near-invariant column</span>
+      <span class="lg"><span style="display:flex;flex-direction:column"><span class="gradbar"></span><span class="gradends"><span>conservative</span><span>radical</span></span></span> target, by <span class="metric-name">{metric_name}</span></span>
     </div>
     {struct_note}
   </div>
@@ -586,6 +742,40 @@ TEMPLATE = """<title>{title}</title>
 """
 
 
+# Live metric toggle. Plain string (NOT .format'd), so the JS braces stay
+# literal. Each target tile carries data-style-<m>/data-t-<m> for both metrics
+# and each card score a data-<m>; clicking a button swaps them in place.
+_TOGGLE_JS = """
+<script>
+(function(){
+  var NAMES = {grantham: "Grantham distance", driver: "charge/property divergence"};
+  function apply(m){
+    document.querySelectorAll(".tile.tam").forEach(function(el){
+      var s = el.getAttribute("data-style-" + m), t = el.getAttribute("data-t-" + m);
+      if (s) { el.style.cssText = s; }
+      if (t) { el.setAttribute("title", t); }
+    });
+    document.querySelectorAll(".gscore").forEach(function(el){
+      el.textContent = el.getAttribute("data-" + m) || "";
+    });
+    document.querySelectorAll(".metric-name").forEach(function(el){ el.textContent = NAMES[m]; });
+    document.querySelectorAll(".mbtn").forEach(function(b){
+      b.setAttribute("aria-pressed", b.getAttribute("data-m") === m ? "true" : "false");
+    });
+  }
+  document.querySelectorAll(".mbtn").forEach(function(b){
+    b.addEventListener("click", function(){ apply(b.getAttribute("data-m")); });
+  });
+  apply("__INITIAL_METRIC__");
+})();
+</script>
+"""
+
+
+def _toggle_script() -> str:
+    return _TOGGLE_JS.replace("__INITIAL_METRIC__", COLOR_METRIC)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -594,6 +784,11 @@ def main() -> int:
     ap.add_argument("--out", default="divergence_figure.html")
     ap.add_argument("--highlight-threshold", type=float, default=0.95,
                     help="conservation cutoff to outline/label a column (default 0.95)")
+    ap.add_argument("--metric", choices=["grantham", "driver"], default="grantham",
+                    help="how the focal tile is shaded by distance from consensus: "
+                    "'grantham' (composition/polarity/volume, the standard) or "
+                    "'driver' (charge/hydropathy/aromaticity/volume — charge-sensitive, "
+                    "use when the candidate's signal is electrostatic). Default grantham.")
     ap.add_argument("--alignment", help="the per-domain .aln; enables REAL residue "
                     "counts + a genuine sequence slice")
     ap.add_argument("--slice-members", help="comma-separated accessions to show as "
@@ -610,6 +805,9 @@ def main() -> int:
                     "(analyze_structural_divergence JSON, or *_struct_divergent.csv rows) — "
                     "marks structurally-divergent columns + a Structure section")
     args = ap.parse_args()
+
+    global COLOR_METRIC
+    COLOR_METRIC = args.metric
 
     def _load(path):
         if not path:

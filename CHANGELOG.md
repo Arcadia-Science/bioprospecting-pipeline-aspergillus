@@ -2,6 +2,22 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-06-25 — Consensus-architecture reconciliation in domain splitting + MCP/figure tooling
+
+**Domain splitting: collapse over-split domains to the orthogroup consensus**
+
+- **Root cause (OG0004809):** TED parses each AlphaFold model independently and over-split one bilobed/discontiguous domain into two *interleaved* domains (segments alternate and fill each other's gaps) in a low-confidence minority of members — 11 of 77, plus 2 mis-clustered single hits — while the high-confidence majority kept it single. Investigation: the affected members are structurally indistinguishable from the single-domain members (≈0.99 TM), the natural balanced structural bipartition is interpenetrating (interface ~24%, centroid-sep ratio ~0.2 — one intertwined fold), and the split correlates with TED `med` vs `high` confidence. So `domain2` is not a real extra domain — it's an *inconsistent annotation* of a fold the majority calls one domain. (Framing corrected mid-investigation: an earlier "phantom/spurious" call over-stated it — the fold is genuinely borderline-bilobed; the defect is the inconsistency, not a fabricated domain.)
+- **Fix:** new `reconcile_consensus_architecture`, run after clustering + HMM projection and before slicing. Collapses a secondary cluster into the domain that contains it iff it is **minority** (`<0.5` of members) **and envelope-nested** (`≥0.8` containment in `≥0.8` of its members) **and low-confidence** (`≥0.5` TED `med`). Members with the containing domain drop the nested hit; mis-clustered orphans are relabelled to it. The three guards are jointly required because an over-split and a genuine inserted domain are geometrically identical — only the conjunction separates them.
+- **Approaches rejected (and why):** a resolver-stage geometry fix — the over-split's segments *interleave with* (don't overlap) the host's, so segment/envelope containment can't detect it; and a within-member structural TM check — the envelope slices are nested by construction, so that TM is ~circular.
+- **Tests:** 6 new cases (collapses over-split minority; relabels orphan; keeps real adjacent two-domain; keeps high-confidence nested insertion; keeps majority nested domain; single-cluster no-op). Validated on real OG0004809: clusters **2 → 1**, members-with-2-domains **11 → 0**.
+- **Caching caveat:** thresholds are module constants (`RECONCILE_*`), not in `Config.fingerprint()`. `process_orthogroup` skips any OG whose manifest already exists (existence check, not hash), and the fingerprint only *warns* on mismatch — so a **fresh `run_id`** (or deleting prior manifests) is required for the behavior change to take effect; re-running with the same `run_id` reuses stale splitting outputs.
+
+**Outlier-scope MCP + divergence figure**
+
+- `analyze_domain_divergence` now emits per-position `grantham` (0–215) and `driver_divergence` (0–100, charge-aware) so a substitution can be ranked/coloured by how physicochemically different it is, not just that it differs.
+- `scripts/render_divergence_figure.py`: focal-residue tiles shaded by that distance with a live Grantham ⇄ charge-aware toggle (`--metric` sets the initial view).
+- New `scripts/render_candidate_brief.py` + `candidate-brief` skill: a fixed-format shareable candidate dossier driven by a `brief.json` + the MCP JSONs. `outlier-scoping` skill gained an explicit multi-pronged literature-query recipe and a forward-looking applied-use-cases step.
+
 ## 2026-06-22 — Sequence-source refactor + within-cluster sub-clustering
 
 A two-part day. **Part 1** swapped out the WITCH-trimmed MSA as the slicing sequence source (which had a fundamental coord-system mismatch with TED's full-chain `env_from`/`env_to` — see `witch_bug_report.md`). **Part 2** discovered that some "domain N" clusters in OG0000220 are actually two structurally distinct sub-populations (KDE clusters by sequence position only, so two folds at the same position get pooled), and added an opt-in detection + splitting step.

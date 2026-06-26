@@ -17,6 +17,7 @@ S3 keys via `paths.*` so downstream code can reach a single domain directly.
 """
 
 from __future__ import annotations
+import hashlib
 import io as _stdlib_io
 import logging
 import re
@@ -173,8 +174,14 @@ def run_iqtree(
     extra: tuple[str, ...] = IQTREE_EXTRA_DEFAULT,
     threads: int = THREADS_DEFAULT,
     binary: str | None = None,
+    seed: int | None = None,
 ) -> None:
-    """Run IQ-TREE in a tempdir (it spews side files), copy out the .treefile."""
+    """Run IQ-TREE in a tempdir (it spews side files), copy out the .treefile.
+
+    `seed` pins IQ-TREE's stochastic ML tree search so the topology + branch
+    lengths (hence patristic distances → patristic_z/q) are reproducible across
+    runs. Without it IQ-TREE picks a time-based seed and results drift run to run.
+    """
     iqtree = binary or _resolve_bin("iqtree2", "iqtree")
     with tempfile.TemporaryDirectory() as td:
         prefix = Path(td) / "domtree"
@@ -190,6 +197,7 @@ def run_iqtree(
             str(prefix),
             "-redo",
             "-quiet",
+            *(["-seed", str(seed)] if seed is not None else []),
             *extra,
         ]
         _run_tool(cmd, tool_name="iqtree")
@@ -409,7 +417,13 @@ def process_one_domain(
             }
 
         run_mafft(relabeled, local_aln, threads=threads, args=mafft_args)
-        run_iqtree(local_aln, local_tree, threads=threads, model=iqtree_model, extra=iqtree_extra)
+        # Deterministic per-(OG, domain) seed (sha1, the house style used in
+        # domain_splitting) so IQ-TREE's tree search is reproducible run to run.
+        iqtree_seed = int(
+            hashlib.sha1(f"{og}_domain{domain}".encode()).hexdigest()[:8], 16
+        )
+        run_iqtree(local_aln, local_tree, threads=threads, model=iqtree_model,
+                   extra=iqtree_extra, seed=iqtree_seed)
         _upload_local_file(local_aln, aln_uri, mode="rb")
         _upload_local_file(local_tree, tree_uri, mode="rb")
 

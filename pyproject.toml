@@ -30,9 +30,14 @@ extend-exclude = ["notebooks/"]
 # E501: long lines in prose cells.
 # F811: cells may re-execute and shadow earlier names harmlessly.
 "*.ipynb" = ["E402", "E501", "F811"]
-# The divergence-figure renderer emits a self-contained HTML page; its inline
-# CSS/HTML template f-strings are legitimately longer than the code line limit.
+# The divergence-figure and candidate-brief renderers emit self-contained HTML
+# pages; their inline CSS/HTML template f-strings are legitimately longer than
+# the code line limit.
 "scripts/render_divergence_figure.py" = ["E501"]
+"scripts/render_candidate_brief.py" = ["E501"]
+"scripts/render_structure_viewer.py" = ["E501"]
+# Orchestrator: dense dict-comprehension rows mapping CSV → MCP-shaped JSON.
+"scripts/build_candidate_brief.py" = ["E501"]
 
 [tool.ruff.lint]
 select = [

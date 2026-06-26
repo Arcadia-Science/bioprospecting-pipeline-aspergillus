@@ -224,6 +224,81 @@ def test_resolve_ted_overlaps_empty_passthrough():
 
 
 # ---------------------------------------------------------------------------
+# reconcile_consensus_architecture
+# ---------------------------------------------------------------------------
+
+
+def _lrow(query, label, lo, hi, src="TED_med"):
+    return {"query_name": query, "target_name": src, "env_from": lo, "env_to": hi,
+            "domain_label": label}
+
+
+def _arch_df(n_single, n_split, *, split_conf="TED_med", adjacent=False, n_orphan=0):
+    """OG frame: `n_single` single-domain (putdom1) members, `n_split` members
+    with putdom1 + a putdom2, and `n_orphan` members with only putdom2."""
+    rows = []
+    for i in range(n_single):
+        rows.append(_lrow(f"s{i}", "putdom1", 80, 500))
+    for i in range(n_split):
+        rows.append(_lrow(f"d{i}", "putdom1", 80, 500))
+        if adjacent:
+            rows.append(_lrow(f"d{i}", "putdom2", 520, 700, src=split_conf))  # side-by-side
+        else:
+            rows.append(_lrow(f"d{i}", "putdom2", 120, 340, src=split_conf))  # nested
+    for i in range(n_orphan):
+        rows.append(_lrow(f"o{i}", "putdom2", 120, 340, src=split_conf))
+    return pd.DataFrame(rows)
+
+
+def test_reconcile_collapses_oversplit_minority():
+    df = _arch_df(n_single=6, n_split=2)  # putdom2 nested, low-conf, 2/8 minority
+    out, dropped = lib.reconcile_consensus_architecture(df)
+    assert set(out["domain_label"]) == {"putdom1"}
+    assert out.groupby("query_name").size().max() == 1  # everyone single-domain
+    assert len(dropped) == 2
+
+
+def test_reconcile_relabels_orphan_to_primary():
+    # 5 nested + 1 orphan (putdom2-only) out of a large single-domain majority
+    df = _arch_df(n_single=10, n_split=5, n_orphan=1)
+    out, dropped = lib.reconcile_consensus_architecture(df)
+    assert set(out["domain_label"]) == {"putdom1"}
+    # the orphan kept exactly one row, relabelled to the primary
+    assert (out["query_name"] == "o0").sum() == 1
+    assert out[out["query_name"] == "o0"]["domain_label"].iloc[0] == "putdom1"
+
+
+def test_reconcile_keeps_adjacent_real_two_domain():
+    # putdom2 is side-by-side (not nested) AND present in every member → kept
+    df = _arch_df(n_single=0, n_split=5, adjacent=True)
+    out, dropped = lib.reconcile_consensus_architecture(df)
+    assert set(out["domain_label"]) == {"putdom1", "putdom2"}
+    assert dropped == []
+
+
+def test_reconcile_keeps_high_confidence_nested_minority():
+    # nested + minority, but TED_high (a real, confident insertion) → kept
+    df = _arch_df(n_single=6, n_split=2, split_conf="TED_high")
+    out, dropped = lib.reconcile_consensus_architecture(df)
+    assert set(out["domain_label"]) == {"putdom1", "putdom2"}
+    assert dropped == []
+
+
+def test_reconcile_keeps_majority_nested_domain():
+    # nested + low-conf, but present in the MAJORITY → not an over-split → kept
+    df = _arch_df(n_single=1, n_split=6)
+    out, dropped = lib.reconcile_consensus_architecture(df)
+    assert "putdom2" in set(out["domain_label"])
+    assert dropped == []
+
+
+def test_reconcile_single_cluster_noop():
+    df = _arch_df(n_single=5, n_split=0)
+    out, dropped = lib.reconcile_consensus_architecture(df)
+    assert dropped == [] and len(out) == len(df)
+
+
+# ---------------------------------------------------------------------------
 # cluster_ted_domains
 # ---------------------------------------------------------------------------
 
