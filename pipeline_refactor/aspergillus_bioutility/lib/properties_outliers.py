@@ -19,7 +19,10 @@ so the two steps stay in sync. The wrapping in here is just I/O + summary.
 from __future__ import annotations
 import io as _stdlib_io
 import logging
+import tempfile
+from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from aspergillus_bioutility import io as bio_io
@@ -117,6 +120,68 @@ def load_complete_members(og: str, *, cfg: Config) -> set[str] | None:
     return set(cm["accession"].astype(str).tolist())
 
 
+def _enrich_with_new_features(
+    og: str,
+    df: pd.DataFrame,
+    *,
+    cfg: Config,
+    with_structure: bool,
+    workdir: Path | None,
+) -> pd.DataFrame:
+    """Add the domain-stage parity features to the whole-protein table so `full`
+    mode measures the same biology over whole proteins.
+
+    NovelTree's table already carries the classic ProtParam descriptors, so we
+    add only the NEW features: the three sequence features
+    (`SEQUENCE_EXTRA_PROPERTIES`) computed from the full-protein sequences, and —
+    when `with_structure` — the four structure features
+    (`STRUCTURE_PROPERTIES`) computed over the FULL-protein AlphaFold model (the
+    "full protein structure" source, vs the sliced-domain PDB used at the domain
+    stage). Keyed by accession; members whose sequence/PDB is unavailable get
+    NaN (then dropped/imputed by `run_outlier_analysis`). Best-effort: any
+    import/S3 failure degrades to NaN columns rather than raising.
+    """
+    from aspergillus_bioutility.lib import domain_splitting as ds
+
+    accs = [_accession_from_seq_id(s) for s in df["protein_id"]]
+
+    # --- sequence features from the full-protein sequences ---
+    try:
+        seqs = ds.load_og_full_sequences(og, cfg=cfg)
+    except Exception:  # noqa: BLE001 - FASTA missing/unreadable
+        seqs = {}
+    seq_feats: dict[str, dict] = {}
+    for acc in set(accs):
+        s = dp_lib.clean_sequence(seqs.get(acc, ""))
+        if len(s) >= dp_lib.MIN_LENGTH:
+            seq_feats[acc] = dp_lib.extra_sequence_features(s)
+    for col in dp_lib.SEQUENCE_EXTRA_PROPERTIES:
+        df[col] = [seq_feats.get(a, {}).get(col, np.nan) for a in accs]
+
+    # --- structure features from the full-protein AlphaFold model ---
+    if with_structure and workdir is not None:
+        from aspergillus_bioutility.lib import structure_properties as sp
+
+        struct_feats: dict[str, dict] = {}
+        for acc in set(accs):
+            dest = workdir / f"{acc}.pdb"
+            try:
+                pdb = ds.download_pdb(acc, dest, cfg=cfg)
+            except Exception:  # noqa: BLE001
+                pdb = None
+            if pdb is not None:
+                props = sp.compute_structure_properties(str(pdb))
+                if props is not None:
+                    struct_feats[acc] = props
+        logger.info(
+            "%s: full-protein structure features for %d/%d proteins",
+            og, len(struct_feats), len(set(accs)),
+        )
+        for col in dp_lib.STRUCTURE_PROPERTIES:
+            df[col] = [struct_feats.get(a, {}).get(col, np.nan) for a in accs]
+    return df
+
+
 def _outlier_table_with_consensus(df: pd.DataFrame) -> pd.DataFrame | None:
     """Run `lib.domain_properties.run_outlier_analysis` and recompute a
     Mahalanobis-flag column so the table mirrors the legacy two-method output."""
@@ -142,6 +207,7 @@ def process_orthogroup(
     *,
     cfg: Config | None = None,
     force: bool = False,
+    with_structure: bool = True,
 ) -> dict:
     """Run whole-protein outlier detection for one OG.
 
@@ -149,6 +215,10 @@ def process_orthogroup(
     `domain_splitting` outputs exist for this OG, additionally runs a second
     pass restricted to domain-complete members and includes a `complete_only`
     column on the table.
+
+    The NovelTree property table is enriched with the parity features (see
+    `_enrich_with_new_features`) so `full` mode measures the same chemistry as
+    the domain stage; `with_structure=False` skips the full-protein PDB fetch.
     """
     cfg = cfg if cfg is not None else load_config()
     out_uri = paths.properties_outlier_table(og, cfg=cfg)
@@ -167,7 +237,18 @@ def process_orthogroup(
             "paths_written": [],
         }
 
-    all_table = _outlier_table_with_consensus(df)
+    struct_tmp = (
+        tempfile.TemporaryDirectory(prefix=f"wpprop_{og}_") if with_structure else None
+    )
+    try:
+        df = _enrich_with_new_features(
+            og, df, cfg=cfg, with_structure=with_structure,
+            workdir=Path(struct_tmp.name) if struct_tmp else None,
+        )
+        all_table = _outlier_table_with_consensus(df)
+    finally:
+        if struct_tmp is not None:
+            struct_tmp.cleanup()
     if all_table is None:
         return {
             "orthogroup": og,

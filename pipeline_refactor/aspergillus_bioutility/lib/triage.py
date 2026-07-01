@@ -124,6 +124,14 @@ DEFAULT_TOP_N = 500
 _UNIPROT_BATCH = 75
 _UNIPROT_URL = "https://rest.uniprot.org/uniprotkb/search"
 _UNIPROT_FIELDS = "accession,gene_primary,gene_names,protein_name,organism_name"
+#: A UniProt `accession:<id>` query term must be a plain alphanumeric accession.
+#: Members from taxa with no UniProt reference proteome carry genome ids with a
+#: species prefix and separators (e.g. `Aspergillus-spHF37_RMJ20628`); the `-`/`_`
+#: break the query so UniProt 400-rejects the WHOLE batch — poisoning every valid
+#: accession batched with it, and retrying forever (the id never resolves). Skip
+#: anything that isn't plain uppercase-alphanumeric (all real UniProt accessions
+#: are; the placeholder/genome ids that break the query are not).
+_UNIPROT_ACC_RE = re.compile(r"^[A-Z0-9]+$")
 
 
 # ---------------------------------------------------------------------------
@@ -691,7 +699,21 @@ def fetch_uniprot_gene_names(
     if not needed:
         return cached
 
-    logger.info("UniProt: fetching gene names for %d accession(s)", len(needed))
+    # Don't send non-UniProt ids to UniProt: a malformed `accession:` term 400s
+    # the whole batch (poisoning the valid accessions batched with it, forever).
+    # These come from taxa with no UniProt reference proteome (genome ids like
+    # `Aspergillus-spHF37_RMJ…`); they have no UniProt annotation by definition,
+    # so cache them empty below rather than re-querying every run.
+    non_uniprot = [a for a in needed if not _UNIPROT_ACC_RE.match(a)]
+    needed = [a for a in needed if _UNIPROT_ACC_RE.match(a)]
+    if non_uniprot:
+        logger.info(
+            "UniProt: skipping %d non-UniProt id(s) (no reference proteome; "
+            "cached unannotated, not queried)", len(non_uniprot),
+        )
+
+    if needed:
+        logger.info("UniProt: fetching gene names for %d accession(s)", len(needed))
     # Track which accessions were actually attempted in a *successful* batch —
     # only those get the "empty string" sentinel below. Failed batches leave
     # their accessions out of the cache so future runs retry.
@@ -724,9 +746,11 @@ def fetch_uniprot_gene_names(
         if i + _UNIPROT_BATCH < len(needed):
             time.sleep(0.1)
 
-    # Cache real-misses (accession was attempted but UniProt didn't return it)
-    # as empty strings; leave failed-batch accessions alone so they retry.
-    for a in successfully_attempted:
+    # Cache as empty: accessions UniProt was asked about but didn't return (real
+    # 404s), AND the non-UniProt ids we deliberately skipped — both have no UniProt
+    # annotation, so cache empty rather than re-fetching/re-skipping every run.
+    # Failed-batch accessions are left out so they retry.
+    for a in (*successfully_attempted, *non_uniprot):
         cached.setdefault(
             a, {"gene_primary": "", "gene_names": "", "protein_name": "", "organism": ""}
         )

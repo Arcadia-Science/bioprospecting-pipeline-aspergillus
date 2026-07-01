@@ -52,10 +52,18 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Also compute redundant physchem extras (AA composition, etc.).",
     )
+    p.add_argument(
+        "--no-structure",
+        action="store_true",
+        help="Skip structure-aware features (surface charge/hydropathy, salt "
+        "bridges) that require fetching the sliced domain PDBs from S3.",
+    )
     return p
 
 
-def _process_one(og: str, *, cfg, fasta_dir, force: bool, include_extras: bool) -> dict:
+def _process_one(
+    og: str, *, cfg, fasta_dir, force: bool, include_extras: bool, with_structure: bool
+) -> dict:
     try:
         return lib.process_orthogroup(
             og,
@@ -63,6 +71,7 @@ def _process_one(og: str, *, cfg, fasta_dir, force: bool, include_extras: bool) 
             fasta_dir=fasta_dir,
             force=force,
             include_extras=include_extras,
+            with_structure=with_structure,
         )
     except Exception as exc:
         logger.exception("%s: failed", og)
@@ -84,6 +93,7 @@ def main(argv: list[str] | None = None) -> int:
                 fasta_dir=args.fasta_dir,
                 force=args.force,
                 include_extras=args.include_extras,
+                with_structure=not args.no_structure,
             )
             for og in ogs
         )
@@ -95,6 +105,7 @@ def main(argv: list[str] | None = None) -> int:
                 fasta_dir=args.fasta_dir,
                 force=args.force,
                 include_extras=args.include_extras,
+                with_structure=not args.no_structure,
             )
             for og in ogs
         ]

@@ -21,6 +21,7 @@ from __future__ import annotations
 import io as _stdlib_io
 import logging
 import re
+import tempfile
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -60,9 +61,31 @@ CORE_PROPERTIES = [
     "gravy_kyte_doolittle",
     "isoelectric_point",
     "charge_at_pH_7",
+    # --- added sequence-derived features (2026): decorrelated from the above ---
+    # `acid_charge_shift` captures pH-dependence (His/terminus protonation in the
+    # acid range) distinct from net charge; `cys_fraction` is a disulfide proxy;
+    # `glyc_sequon_density` is an N-glycosylation-site proxy. All cheap, all
+    # sequence-only, all carrying signal the original 7 averages miss.
+    "acid_charge_shift",
+    "cys_fraction",
+    "glyc_sequon_density",
     "helix_fraction",
     "sheet_fraction",
     "molar_ext_coeff_reduced",
+]
+
+#: Structure-aware features computed from the sliced domain PDB (see
+#: `lib.structure_properties`). NOT computable from sequence, so they are NOT in
+#: CORE_PROPERTIES (which `compute_properties` must fully populate); they are
+#: merged into the per-domain table in `process_orthogroup` when a PDB is
+#: available, and are NaN otherwise. `run_outlier_analysis` drops all-NaN columns
+#: and median-imputes partial NaNs, so an offline run with no structures simply
+#: falls back to the sequence features.
+STRUCTURE_PROPERTIES = [
+    "surface_charge_at_pH7",
+    "surface_gravy",
+    "frac_charged_surface",
+    "n_salt_bridges_per100",
 ]
 
 # Properties that are computed and persisted to the per-domain property TSV
@@ -99,6 +122,48 @@ DRIVER_TOP_N = 3
 #: peripherality threshold.
 DRIVER_Z_THRESHOLD = 2.0
 PERIPHERALITY_AGG = "max"
+
+#: Per-feature weights applied (as sqrt, on the standardized matrix) to the
+#: PCA + IsolationForest detection ONLY — the reported per-feature z drivers stay
+#: unweighted. Rationale (see the feature-set review): the original 7 features
+#: collapse to ~3-4 independent axes. `isoelectric_point` is near-collinear with
+#: `charge_at_pH_7`, and `molar_ext_coeff_reduced` tracks `aromaticity`, so each
+#: pair was effectively double-counting one axis; `instability_index` and
+#: `flexibility_mean` are weak sequence heuristics. Down-weighting de-biases the
+#: composite toward independent signal. Anything not listed gets weight 1.0.
+FEATURE_WEIGHTS = {
+    "isoelectric_point": 0.5,        # collinear with charge_at_pH_7
+    "molar_ext_coeff_reduced": 0.5,  # collinear with aromaticity
+    "instability_index": 0.5,        # weak (Guruprasad) heuristic
+    "flexibility_mean": 0.5,         # weak (Vihinen) heuristic
+}
+
+
+def _n_glyc_sequons(seq: str) -> int:
+    """Count N-glycosylation sequons N-X-[S/T], X != P, allowing overlaps."""
+    n = 0
+    for i in range(len(seq) - 2):
+        if seq[i] == "N" and seq[i + 1] != "P" and seq[i + 2] in ("S", "T"):
+            n += 1
+    return n
+
+
+#: The 2026 sequence-derived additions, as a named group, so the whole-protein
+#: modality (`lib.properties_outliers`) can compute the SAME features over full
+#: proteins and stay in parity with this domain stage.
+SEQUENCE_EXTRA_PROPERTIES = ["acid_charge_shift", "cys_fraction", "glyc_sequon_density"]
+
+
+def extra_sequence_features(clean_seq: str) -> dict:
+    """The added sequence-derived features for one already-cleaned sequence
+    (`SEQUENCE_EXTRA_PROPERTIES`). Shared by `compute_properties` (per domain)
+    and `properties_outliers` (per whole protein). Assumes len >= 1."""
+    pa = ProteinAnalysis(clean_seq)
+    return {
+        "acid_charge_shift": pa.charge_at_pH(3.0) - pa.charge_at_pH(7.0),
+        "cys_fraction": clean_seq.count("C") / len(clean_seq),
+        "glyc_sequon_density": _n_glyc_sequons(clean_seq) / len(clean_seq) * 100.0,
+    }
 
 _DOMAIN_FASTA_RE = re.compile(r"^(OG\d{7})_domain(\d+)\.(fasta|fa|faa)$")
 # The `^`/`$` anchors must wrap BOTH alternatives, otherwise `re.compile`
@@ -181,6 +246,10 @@ def compute_properties(seq_id: str, clean_seq: str, *, include_extras: bool = Fa
         "gravy_kyte_doolittle": pa.gravy(),
         "isoelectric_point": pa.isoelectric_point(),
         "charge_at_pH_7": pa.charge_at_pH(7.0),
+        # acid_charge_shift (acid-range titration), cys_fraction (disulfide
+        # proxy), glyc_sequon_density (N-glycosylation proxy) — see
+        # extra_sequence_features; shared with the whole-protein modality.
+        **extra_sequence_features(clean_seq),
         "helix_fraction": helix_frac,
         "sheet_fraction": sheet_frac,
         "molar_ext_coeff_reduced": eps_reduced,
@@ -241,6 +310,22 @@ def run_outlier_analysis(
         return None
 
     X_raw = df[feature_cols].values.astype(float)
+
+    # Structure-aware features (lib.structure_properties) are NaN for members
+    # whose sliced PDB was unavailable. Drop columns that are ENTIRELY NaN (e.g.
+    # an offline run with no structures → fall back to sequence features), then
+    # median-impute any remaining partial NaNs so a member missing one feature is
+    # still scored on the rest.
+    not_all_nan = ~np.isnan(X_raw).all(axis=0)
+    if not not_all_nan.all():
+        feature_cols = [c for c, k in zip(feature_cols, not_all_nan, strict=False) if k]
+        X_raw = X_raw[:, not_all_nan]
+        P = len(feature_cols)
+    if X_raw.size and np.isnan(X_raw).any():
+        col_median = np.nanmedian(X_raw, axis=0)
+        nan_idx = np.where(np.isnan(X_raw))
+        X_raw[nan_idx] = np.take(col_median, nan_idx[1])
+
     col_std = X_raw.std(axis=0)
     keep = col_std > 1e-12
     if not keep.all():
@@ -249,7 +334,15 @@ def run_outlier_analysis(
         P = len(feature_cols)
 
     scaler = StandardScaler()
-    X = scaler.fit_transform(X_raw)  # also the per-property z-matrix
+    X_scaled = scaler.fit_transform(X_raw)  # the per-property z-matrix (UNWEIGHTED)
+
+    # Decorrelation / down-weighting (FEATURE_WEIGHTS): scale each column's
+    # variance by its weight for the PCA + iForest detection ONLY. sqrt on the
+    # std-scaled matrix makes the variance contribution linear in the weight.
+    # The reported per-feature z drivers (z_df below) stay UNWEIGHTED so they
+    # still describe the true standardized shift.
+    w = np.array([FEATURE_WEIGHTS.get(c, 1.0) for c in feature_cols])
+    X = X_scaled * np.sqrt(w)
 
     n_pca = min(10, N - 1, P)
     pca = PCA(n_components=n_pca)
@@ -277,7 +370,7 @@ def run_outlier_analysis(
     iso_threshold = med + MAD_K * 1.4826 * mad
     iso_flag = iso_score > iso_threshold
 
-    z_df = pd.DataFrame(X, columns=feature_cols).add_suffix("_z")
+    z_df = pd.DataFrame(X_scaled, columns=feature_cols).add_suffix("_z")
     drivers = [_format_drivers(z_df.iloc[i], DRIVER_TOP_N, DRIVER_Z_THRESHOLD) for i in range(N)]
 
     table = pd.DataFrame(
@@ -408,6 +501,70 @@ def _read_fasta_records(uri: str) -> list[SeqIO.SeqRecord]:
     return list(SeqIO.parse(_stdlib_io.StringIO(text), "fasta"))
 
 
+def _domain_ranges_from_manifest(og: str, *, cfg: Config) -> dict[tuple[str, str], tuple[int, int]]:
+    """`{(accession, domain_label): (start, end)}` chain-residue ranges from the
+    per-OG manifest (full-chain numbering, matching the AlphaFold model). Empty
+    dict if the manifest is missing/unreadable."""
+    try:
+        uri = paths.domain_manifest(og, cfg=cfg)
+        with bio_io.open_for_read(uri, mode="r") as fh:
+            man = pd.read_csv(fh, sep="\t", comment="#")
+    except Exception:  # noqa: BLE001
+        return {}
+    needed = {"accession", "domain_label", "start", "end"}
+    if man.empty or not needed <= set(man.columns):
+        return {}
+    return {
+        (str(r["accession"]), str(r["domain_label"])): (int(r["start"]), int(r["end"]))
+        for _, r in man.iterrows()
+    }
+
+
+def _structure_features_for_domain(
+    og: str,
+    domain_num: int,
+    protein_ids: list[str],
+    *,
+    cfg: Config,
+    workdir: Path,
+) -> dict[str, dict]:
+    """Return ``{protein_id: structure_props}`` computed in **full-protein
+    context**: each member's whole-protein AlphaFold model is fetched
+    (``domain_splitting.download_pdb``), SASA is computed over the whole model,
+    and the surface features are restricted to this domain's residue range (from
+    the manifest). This avoids the interface-burial artifact of running SASA on a
+    domain sliced out in isolation. Members whose model or range is unavailable
+    are simply absent — the caller fills NaN. Best-effort: any import / S3 / parse
+    failure degrades to fewer entries (or an empty dict), never an exception.
+    """
+    try:
+        from aspergillus_bioutility.lib import domain_splitting as ds
+        from aspergillus_bioutility.lib import structure_properties as sp
+    except ImportError:  # pragma: no cover
+        return {}
+    ranges = _domain_ranges_from_manifest(og, cfg=cfg)
+    if not ranges:
+        return {}
+    domain_label = f"domain{domain_num}"
+    out: dict[str, dict] = {}
+    for pid in protein_ids:
+        acc = parse_parent_protein_id(pid)
+        rng = ranges.get((acc, domain_label))
+        if rng is None:
+            continue  # no range for this (member, domain) — can't restrict
+        dest = workdir / f"{acc}.full.pdb"  # whole-protein model, reused across domains
+        try:
+            pdb = ds.download_pdb(acc, dest, cfg=cfg)
+        except Exception:  # noqa: BLE001 - model absent / no creds
+            pdb = None
+        if pdb is None:
+            continue
+        props = sp.compute_structure_properties(str(pdb), domain_range=rng)
+        if props is not None:
+            out[pid] = props
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Per-OG orchestration
 # ---------------------------------------------------------------------------
@@ -442,6 +599,7 @@ def process_orthogroup(
     fasta_dir: str | Path | None = None,
     force: bool = False,
     include_extras: bool = False,
+    with_structure: bool = True,
 ) -> dict:
     """Run the per-OG physchem analysis end-to-end.
 
@@ -520,24 +678,51 @@ def process_orthogroup(
         filtered_records[domain_num] = kept
 
     # ---- Phase 2: compute physchem props per filtered sequence ----
+    # Structure-aware features need the sliced domain PDBs from S3. We only
+    # attempt them on real runs (no local `fasta_dir` override) so dev/test runs
+    # against local FASTAs stay fully offline; failures degrade to NaN regardless.
+    do_structure = with_structure and fasta_dir is None
+    struct_tmp = (
+        tempfile.TemporaryDirectory(prefix=f"domprop_{og}_") if do_structure else None
+    )
+    struct_workdir = Path(struct_tmp.name) if struct_tmp else None
+
     domain_tables: dict[int, pd.DataFrame] = {}
     paths_written: list[str] = []
-    for domain_num, records in sorted(filtered_records.items()):
-        rows = []
-        for pid, clean_seq, _length in records:
-            r = compute_properties(pid, clean_seq, include_extras=include_extras)
-            if r is not None:
-                rows.append(r)
-        if not rows:
-            logger.info(
-                "%s domain%d: no usable sequences after length+MIN_LENGTH filter", og, domain_num
-            )
-            continue
-        df = pd.DataFrame(rows)
-        uri = paths.domain_property_table(og, domain_num, cfg=cfg)
-        _write_tsv(df, uri)
-        paths_written.append(uri)
-        domain_tables[domain_num] = df
+    try:
+        for domain_num, records in sorted(filtered_records.items()):
+            rows = []
+            for pid, clean_seq, _length in records:
+                r = compute_properties(pid, clean_seq, include_extras=include_extras)
+                if r is not None:
+                    rows.append(r)
+            if not rows:
+                logger.info(
+                    "%s domain%d: no usable sequences after length+MIN_LENGTH filter",
+                    og, domain_num,
+                )
+                continue
+            df = pd.DataFrame(rows)
+            if do_structure:
+                feats = _structure_features_for_domain(
+                    og, domain_num, df["protein_id"].tolist(),
+                    cfg=cfg, workdir=struct_workdir,
+                )
+                for col in STRUCTURE_PROPERTIES:
+                    df[col] = df["protein_id"].map(
+                        lambda p, c=col: feats.get(p, {}).get(c, np.nan)
+                    )
+                logger.info(
+                    "%s domain%d: structure features for %d/%d members",
+                    og, domain_num, len(feats), len(df),
+                )
+            uri = paths.domain_property_table(og, domain_num, cfg=cfg)
+            _write_tsv(df, uri)
+            paths_written.append(uri)
+            domain_tables[domain_num] = df
+    finally:
+        if struct_tmp is not None:
+            struct_tmp.cleanup()
 
     # ---- Phase 3: domain presence + domain-poor tagging ----
     all_domain_nums = sorted(d for d, _ in domain_files)

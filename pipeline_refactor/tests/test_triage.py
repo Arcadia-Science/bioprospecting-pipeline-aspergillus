@@ -176,6 +176,36 @@ def test_fetch_uniprot_caches_real_misses_after_successful_batch(local_cfg, monk
     assert out["A2"]["gene_primary"] == ""
 
 
+def test_fetch_uniprot_skips_non_uniprot_ids(local_cfg, monkeypatch):
+    """Genome-style ids (taxa with no UniProt reference proteome, e.g.
+    `Aspergillus-spHF37_RMJ20628`) must NOT be sent to UniProt — a malformed
+    `accession:` term 400s the whole batch. They are cached unannotated and the
+    valid accession in the same call is still queried."""
+    fake_response = type("R", (), {})()
+    fake_response.text = (
+        "Entry\tGene Names (primary)\tGene Names\tProtein names\tOrganism\n"
+        "A1\tabc\tabc\tFound\torganism\n"
+    )
+    fake_response.raise_for_status = lambda: None
+    queries = []
+
+    def fake_get(self, *args, **kwargs):
+        queries.append(kwargs.get("params", {}).get("query", ""))
+        return fake_response
+
+    monkeypatch.setattr(lib.requests.Session, "get", fake_get)
+    out = lib.fetch_uniprot_gene_names(
+        ["A1", "Aspergillus-spHF37_RMJ20628"], cfg=local_cfg
+    )
+    # exactly one query, and the genome id never appears in it
+    assert len(queries) == 1
+    assert "spHF37" not in queries[0]
+    assert "accession:A1" in queries[0]
+    # the valid accession is annotated; the genome id is cached empty (not retried)
+    assert out["A1"]["gene_primary"] == "abc"
+    assert out["Aspergillus-spHF37_RMJ20628"]["gene_primary"] == ""
+
+
 # ---------------------------------------------------------------------------
 # Per-modality aggregation
 # ---------------------------------------------------------------------------

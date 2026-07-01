@@ -151,6 +151,86 @@ def test_run_outlier_analysis_ranks_obvious_outlier_highest():
 
 
 # ---------------------------------------------------------------------------
+# Added sequence features (acid_charge_shift, cys_fraction, glyc_sequon_density)
+# ---------------------------------------------------------------------------
+
+
+def test_compute_properties_new_sequence_features():
+    # One N-Q-S sequon at index 0; two cysteines; three histidines (so the acid
+    # charge shift is clearly positive — His protonates between pH 7 and pH 3).
+    seq = "NQSHHHAAAACCAAAAAAAAA"  # length 21
+    r = lib.compute_properties("seq", seq)
+    assert r is not None
+    assert r["cys_fraction"] == pytest.approx(2 / 21)
+    assert r["glyc_sequon_density"] == pytest.approx(1 / 21 * 100)
+    assert r["acid_charge_shift"] > 0  # more positive at acid pH
+
+
+def test_n_glyc_sequons_excludes_proline_and_counts_overlaps():
+    assert lib._n_glyc_sequons("NPS") == 0          # X = P → not a sequon
+    assert lib._n_glyc_sequons("NQTNGS") == 2       # NQT and NGS
+    assert lib._n_glyc_sequons("AAAA") == 0
+
+
+def test_run_outlier_analysis_handles_nan_structure_columns():
+    """Structure features are NaN when a member's PDB is missing. An all-NaN
+    column must be dropped; a partial-NaN column median-imputed; the obvious
+    outlier still ranks #1."""
+    rng = np.random.default_rng(0)
+    n = 20
+    base = pd.DataFrame(
+        {
+            "protein_id": [f"t{i}" for i in range(n)],
+            "length": [100] * n,
+            "feat_a": rng.normal(0, 1, n),
+            "surface_charge_at_pH7": rng.normal(0, 1, n),  # partial NaN below
+            "struct_allnan": [np.nan] * n,                 # entirely missing
+        }
+    )
+    base.loc[0, "surface_charge_at_pH7"] = np.nan  # one member missing structure
+    outlier = pd.DataFrame(
+        {
+            "protein_id": ["outlier"],
+            "length": [100],
+            "feat_a": [50.0],
+            "surface_charge_at_pH7": [0.0],
+            "struct_allnan": [np.nan],
+        }
+    )
+    df = pd.concat([base, outlier], ignore_index=True)
+    result = lib.run_outlier_analysis(df, label="nan")
+    assert result is not None
+    # all-NaN column dropped from scoring; partial-NaN column retained (imputed)
+    assert "struct_allnan" not in result["feature_cols"]
+    assert "surface_charge_at_pH7" in result["feature_cols"]
+    assert "struct_allnan_z" not in result["table"].columns
+    top = result["table"].sort_values("iso_score", ascending=False).iloc[0]
+    assert top["protein_id"] == "outlier"
+
+
+def test_driver_z_is_unweighted():
+    """FEATURE_WEIGHTS scale the PCA+iForest detection, NOT the reported
+    per-feature z drivers — so a down-weighted feature's `_z` column must stay
+    standardized (std ~ 1), not shrunk by sqrt(weight)."""
+    assert lib.FEATURE_WEIGHTS.get("instability_index", 1.0) < 1.0
+    rng = np.random.default_rng(3)
+    n = 25
+    df = pd.DataFrame(
+        {
+            "protein_id": [f"t{i}" for i in range(n)],
+            "length": [100] * n,
+            "instability_index": rng.normal(40, 8, n),  # a down-weighted feature
+            "aromaticity": rng.normal(0.1, 0.02, n),
+        }
+    )
+    result = lib.run_outlier_analysis(df, label="weights")
+    assert result is not None
+    z = result["table"]["instability_index_z"].to_numpy()
+    # population std of a standardized column is ~1; if it were weighted it'd be ~0.707
+    assert np.std(z) == pytest.approx(1.0, abs=0.05)
+
+
+# ---------------------------------------------------------------------------
 # process_orthogroup — tiny integration test on synthetic FASTAs
 # ---------------------------------------------------------------------------
 

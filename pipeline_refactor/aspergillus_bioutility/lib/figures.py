@@ -167,6 +167,15 @@ _PHYS_DRIVER_FEATURES: tuple[tuple[str, str, str], ...] = (
     ("flexibility_mean",        "flex",   "flexibility (Vihinen)"),
     ("instability_index",       "instab", "instability index"),
     ("molar_ext_coeff_reduced", "ε280",   "extinction coefficient (reduced)"),
+    # added 2026 — sequence-derived (always present)
+    ("acid_charge_shift",       "acidΔ",  "acid charge shift (charge pH3 − pH7)"),
+    ("cys_fraction",            "cys",    "cysteine fraction (disulfide proxy)"),
+    ("glyc_sequon_density",     "glyc",   "N-glycosylation sequon density"),
+    # added 2026 — structure-derived (present when the sliced PDB was available)
+    ("surface_charge_at_pH7",   "sChg",   "surface charge at pH 7 (SASA-exposed)"),
+    ("surface_gravy",           "sGRV",   "surface hydropathy (SASA-exposed)"),
+    ("frac_charged_surface",    "sChgF",  "charged fraction of surface residues"),
+    ("n_salt_bridges_per100",   "salt",   "salt bridges per 100 residues"),
 )
 #: `|z| ≥ threshold` colours the circle filled (red if z > 0, blue if z < 0).
 #: Matches `domain_properties.DRIVER_Z_THRESHOLD` so the dashboard's filled
@@ -692,6 +701,13 @@ const PHYS_DRIVER_FEATURES = [
     ["flexibility_mean",        "flex",   "flexibility (Vihinen)"],
     ["instability_index",       "instab", "instability index"],
     ["molar_ext_coeff_reduced", "ε280",   "extinction coefficient (reduced)"],
+    ["acid_charge_shift",       "acidΔ",  "acid charge shift (charge pH3 − pH7)"],
+    ["cys_fraction",            "cys",    "cysteine fraction (disulfide proxy)"],
+    ["glyc_sequon_density",     "glyc",   "N-glycosylation sequon density"],
+    ["surface_charge_at_pH7",   "sChg",   "surface charge at pH 7 (SASA-exposed)"],
+    ["surface_gravy",           "sGRV",   "surface hydropathy (SASA-exposed)"],
+    ["frac_charged_surface",    "sChgF",  "charged fraction of surface residues"],
+    ["n_salt_bridges_per100",   "salt",   "salt bridges per 100 residues"],
 ];
 const PHYS_DRIVER_Z_THRESHOLD = 2.0;
 

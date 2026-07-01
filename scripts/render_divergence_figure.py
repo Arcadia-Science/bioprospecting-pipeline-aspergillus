@@ -404,7 +404,12 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
     flag_html = ""
     for i, (pct, lab) in enumerate(flags):
         top = -44 if i % 2 == 0 else -72  # stagger to avoid overlap
-        flag_html += f"<div class='flag' style='left:{pct:.1f}%;top:{top}px'>{esc(lab)}</div>"
+        # Connector length so the line spans from the flag's bottom edge down to
+        # ~6px into the track, regardless of which staggered row the flag is on
+        # (flag box height ≈ 19px; abs(top) − 13 lands ~6px inside the track).
+        stub = abs(top) - 13
+        flag_html += (f"<div class='flag' style='left:{pct:.1f}%;top:{top}px;"
+                      f"--stub:{stub}px'>{esc(lab)}</div>")
 
     axis = ""
     if s0 is not None and s1:
@@ -606,8 +611,11 @@ TEMPLATE = """<title>{title}</title>
   .track{{position:relative;height:34px;border-radius:6px;background:var(--teal-soft);border:1px solid var(--teal-soft);margin:80px 0 8px}}
   .tick{{position:absolute;top:-7px;bottom:-7px;width:2px;background:var(--slate);transform:translateX(-1px)}}
   .tick.focus{{width:3px;background:var(--amber);z-index:3}}
-  .flag{{position:absolute;transform:translateX(-50%);font-family:var(--mono);font-size:11px;font-weight:600;color:var(--amber);white-space:nowrap;background:var(--card);padding:1px 5px;border:1px solid var(--amber-soft);border-radius:4px}}
-  .flag:after{{content:"";position:absolute;left:50%;top:100%;width:1px;height:10px;background:var(--amber)}}
+  .flag{{position:absolute;transform:translateX(-50%);font-family:var(--mono);font-size:11px;line-height:15px;font-weight:600;color:var(--amber);white-space:nowrap;background:var(--card);padding:1px 5px;border:1px solid var(--amber-soft);border-radius:4px}}
+  /* Connector runs from the flag's bottom down to (slightly into) the track.
+     --stub is set PER FLAG from its staggered top offset, so a label on the
+     higher row reaches the track instead of floating above it. */
+  .flag:after{{content:"";position:absolute;left:50%;top:100%;width:1px;height:var(--stub,10px);background:var(--amber)}}
   .axis{{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--ink-faint)}}
   .aln-scroll{{overflow-x:auto;padding-bottom:6px;margin-top:6px}}
   .aln{{display:inline-block;min-width:100%}}
@@ -638,8 +646,8 @@ TEMPLATE = """<title>{title}</title>
   .sw{{width:14px;height:14px;border-radius:3px;border:1px solid var(--line)}}
   .sw.cons{{background:#eef6f4}} .sw.diff{{background:var(--amber-soft);border-color:var(--amber)}}
   .sw.key{{background:var(--amber-soft);outline:2px solid var(--amber);outline-offset:-3px}}
-  .gradbar{{width:108px;height:14px;border-radius:3px;border:1px solid var(--line);background:linear-gradient(90deg,#fbf1e0,#8f3d0a)}}
-  .gradends{{display:flex;justify-content:space-between;width:108px;font-family:var(--mono);font-size:9.5px;color:var(--ink-faint);margin-top:2px}}
+  .gradbar{{width:210px;height:14px;border-radius:3px;border:1px solid var(--line);background:linear-gradient(90deg,#fbf1e0,#8f3d0a)}}
+  .gradends{{display:flex;justify-content:space-between;width:210px;font-family:var(--mono);font-size:10.5px;color:var(--ink-faint);margin-top:3px}}
   .metric-toggle{{display:inline-flex;align-items:center;gap:8px;margin:0 0 16px;font-family:var(--mono)}}
   .mt-label{{color:var(--ink-faint);text-transform:uppercase;letter-spacing:.11em;font-size:10.5px}}
   .mbtn{{font-family:var(--mono);font-size:12px;padding:5px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);border-radius:6px;cursor:pointer}}

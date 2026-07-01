@@ -146,6 +146,17 @@ def _domain_pdb_uris_for_og(og: str, *, cfg: Config) -> dict[str, list[tuple[str
             og, list(manifest.columns),
         )
         return out
+    # Skip structureless members (no AlphaFold model — e.g. taxa lacking a UniProt
+    # reference proteome). Since `project_to_structureless`, these are placed into
+    # the sequence modalities and so appear in the manifest with has_structure=False,
+    # but they have no sliced PDB: enumerating them here would 404 on download and
+    # then seed all-NaN rows into the TM-score matrix. The structural axis correctly
+    # leaves them NaN by simply not scoring them.
+    if "has_structure" in manifest.columns:
+        hs = manifest["has_structure"].astype(str).str.strip().str.lower()
+        manifest = manifest[~hs.isin(["false", "0", "nan", ""])]
+        if manifest.empty:
+            return out
     # One PDB per (accession, domain_label); duplicates within a manifest
     # would indicate multi-segment domains, which the slicer still writes
     # as a single per-(member, label) PDB. Deduplicate defensively.

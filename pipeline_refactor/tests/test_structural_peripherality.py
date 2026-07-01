@@ -193,3 +193,28 @@ def test_compute_for_domain_flags_length_outliers_in_pairs(local_cfg, monkeypatc
     # is 0 and _mad_z falls back to a non-trivial finite value).
     non_a9 = peri_df[peri_df["accession"] != "A9"]
     assert (~non_a9["length_filtered"].astype(bool)).all()
+
+
+def test_domain_pdb_uris_skips_structureless_members(local_cfg, monkeypatch):
+    """Members marked has_structure=False in the manifest (taxa with no AlphaFold
+    model, placed into the sequence modalities by projection) must NOT be
+    enumerated for PDB download — otherwise they 404 and seed all-NaN TM rows."""
+    import io
+    from contextlib import contextmanager
+
+    manifest = (
+        "accession\tdomain_label\tstart\tend\tlength\thas_structure\tsource\n"
+        "STRUCT1\tdomain1\t1\t100\t100\tTrue\tTED_high\n"
+        "STRUCT2\tdomain1\t1\t100\t100\tTrue\tTED_high\n"
+        "Aspergillus-spHF37_RMJ1\tdomain1\t1\t100\t100\tFalse\tTED_high_hmmproj\n"
+    )
+
+    @contextmanager
+    def fake_open(uri, mode="r"):
+        yield io.StringIO(manifest)
+
+    monkeypatch.setattr(lib.bio_io, "open_for_read", fake_open)
+    out = lib._domain_pdb_uris_for_og("OG_TEST", cfg=local_cfg)
+    accs = {acc for lst in out.values() for acc, _ in lst}
+    assert accs == {"STRUCT1", "STRUCT2"}
+    assert "Aspergillus-spHF37_RMJ1" not in accs

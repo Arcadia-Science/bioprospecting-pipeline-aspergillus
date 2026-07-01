@@ -124,3 +124,50 @@ def test_process_orthogroup_flags_obvious_outlier(cfg_with_mock_properties):
     top = out_df.iloc[0]
     assert top["id"] == "outlier"
     assert bool(top["maha_outlier"]) is True
+
+
+# ---------------------------------------------------------------------------
+# Parity: whole-protein modality gains the same new features as the domain stage
+# ---------------------------------------------------------------------------
+
+
+def test_enrich_adds_sequence_features_from_full_proteins(monkeypatch):
+    import aspergillus_bioutility.lib.domain_splitting as ds
+
+    seqs = {
+        "A0A1B2C3D4": "NQSHHHAAAACCAAAAAAAAA",  # 1 sequon, 2 Cys, 3 His
+        "P12345": "AAAAAAAAAAAAAAAAAAAA",        # no sequon, no Cys
+    }
+    monkeypatch.setattr(ds, "load_og_full_sequences", lambda og, *, cfg=None: seqs)
+    df = pd.DataFrame(
+        {
+            "protein_id": [
+                "foo_tr|A0A1B2C3D4|A0A1B2C3D4-FOOSP",
+                "bar_tr|P12345|P12345-BARSP",
+            ],
+            "novel_feat": [1.0, 2.0],
+        }
+    )
+    out = lib._enrich_with_new_features(
+        "OG0000001", df, cfg=None, with_structure=False, workdir=None
+    )
+    for col in lib.dp_lib.SEQUENCE_EXTRA_PROPERTIES:
+        assert col in out.columns
+    # structure features must NOT be added when with_structure=False
+    assert "surface_charge_at_pH7" not in out.columns
+    row = out[out["protein_id"].str.contains("A0A1B2C3D4")].iloc[0]
+    assert row["cys_fraction"] == pytest.approx(2 / 21)
+    assert row["glyc_sequon_density"] == pytest.approx(1 / 21 * 100)
+    assert row["acid_charge_shift"] > 0
+
+
+def test_enrich_missing_sequences_yields_nan(monkeypatch):
+    import aspergillus_bioutility.lib.domain_splitting as ds
+
+    monkeypatch.setattr(ds, "load_og_full_sequences", lambda og, *, cfg=None: {})
+    df = pd.DataFrame({"protein_id": ["foo_tr|A0A1B2C3D4|A0A1B2C3D4-FOOSP"], "novel_feat": [1.0]})
+    out = lib._enrich_with_new_features(
+        "OG0000001", df, cfg=None, with_structure=False, workdir=None
+    )
+    # columns present but NaN — run_outlier_analysis drops/imputes downstream
+    assert out["acid_charge_shift"].isna().all()

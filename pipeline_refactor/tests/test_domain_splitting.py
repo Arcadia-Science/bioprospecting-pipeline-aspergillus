@@ -636,3 +636,65 @@ def test_within_cluster_tm_matrix_symmetric_with_unit_diagonal(tmp_path):
     assert mat[1, 1] == 1.0
     # Off-diagonal: failed TM → NaN; the matrix should be symmetric.
     assert np.isnan(mat[0, 1]) == np.isnan(mat[1, 0])
+
+
+# ---------------------------------------------------------------------------
+# HMM projection onto structureless members (no AlphaFold model)
+# ---------------------------------------------------------------------------
+
+
+def _projection_candidates(tmp_path, monkeypatch, *, project_to_structureless):
+    """Run project_missing_members with the HMMER helpers mocked, and capture
+    which members were offered as projection candidates. Returns that set."""
+    # 3 structured reference members (direct calls on domain1) + 1 structured
+    # NON-reference member (has a PDB) + 1 structureless member (no PDB).
+    labelled = pd.DataFrame(
+        [
+            {"query_name": a, "domain_label": "domain1", "env_from": 1,
+             "env_to": 120, "target_name": "TED_high"}
+            for a in ("STRUCT1", "STRUCT2", "STRUCT3")
+        ]
+    )
+    full_seqs = {
+        "STRUCT1": "A" * 150, "STRUCT2": "A" * 150, "STRUCT3": "A" * 150,
+        "STRUCT4": "A" * 150,                       # structured, not a ref
+        "Aspergillus-spHF37_RMJ1": "A" * 150,       # structureless, not a ref
+    }
+    monkeypatch.setattr(
+        lib, "pdb_s3_key",
+        lambda acc, *, cfg=None: None if "spHF37" in acc else "some/key.pdb",
+    )
+    monkeypatch.setattr(lib, "_check_projection_tools", lambda: True)
+    fake_hmm = tmp_path / "domain1.hmm"
+    fake_hmm.write_text("LENG 100\n")
+    monkeypatch.setattr(lib, "build_domain_hmm", lambda og, label, refs, wd: fake_hmm)
+    captured: dict[str, set] = {}
+
+    def fake_search(hmm, cand_seqs, work_dir):
+        captured["cands"] = set(cand_seqs)
+        return pd.DataFrame(columns=["query_name", "env_from", "env_to", "dom_ievalue"])
+
+    monkeypatch.setattr(lib, "search_hmm_against_candidates", fake_search)
+    monkeypatch.setattr(lib, "filter_projection_hits", lambda hits, ref_lengths, hmm_length: hits)
+
+    lib.project_missing_members(
+        "OG_TEST", labelled, full_seqs, tmp_path, cfg=None,
+        project_to_structureless=project_to_structureless,
+    )
+    return captured.get("cands", set())
+
+
+def test_projection_includes_structureless_members_by_default(tmp_path, monkeypatch):
+    cands = _projection_candidates(tmp_path, monkeypatch, project_to_structureless=True)
+    # the structureless (no-PDB) member is offered as a candidate...
+    assert "Aspergillus-spHF37_RMJ1" in cands
+    # ...alongside the structured non-reference member
+    assert "STRUCT4" in cands
+
+
+def test_projection_structure_only_gate_excludes_structureless(tmp_path, monkeypatch):
+    cands = _projection_candidates(tmp_path, monkeypatch, project_to_structureless=False)
+    # with the structure-only gate, the no-PDB member is NOT a candidate...
+    assert "Aspergillus-spHF37_RMJ1" not in cands
+    # ...but the structured non-reference member still is
+    assert "STRUCT4" in cands

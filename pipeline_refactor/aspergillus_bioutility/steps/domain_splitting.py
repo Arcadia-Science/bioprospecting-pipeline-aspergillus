@@ -55,6 +55,14 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Disable HMM projection (faster, but recall drops).",
     )
     p.add_argument(
+        "--no-structureless-projection",
+        action="store_true",
+        help="Restore the structure-only gate: do NOT project domains onto "
+        "members lacking an AlphaFold model. Default is to include them so "
+        "structureless taxa flow into the sequence modalities (physchem, "
+        "patristic); structural is skipped for them regardless.",
+    )
+    p.add_argument(
         "--no-fold-grouping",
         action="store_true",
         help="Disable TM-align fold-redundancy detection.",
@@ -82,6 +90,7 @@ def _process_one(
     source: str,
     pfam_fallback: bool,
     enable_projection: bool,
+    project_to_structureless: bool,
     enable_fold_grouping: bool,
     enable_subclustering: bool,
 ) -> dict:
@@ -93,6 +102,7 @@ def _process_one(
             source=source,
             pfam_fallback=pfam_fallback,
             enable_projection=enable_projection,
+            project_to_structureless=project_to_structureless,
             enable_fold_grouping=enable_fold_grouping,
             enable_subclustering=enable_subclustering,
         )
@@ -114,6 +124,7 @@ def main(argv: list[str] | None = None) -> int:
         source=args.source,
         pfam_fallback=not args.no_pfam_fallback,
         enable_projection=not args.no_projection,
+        project_to_structureless=not args.no_structureless_projection,
         enable_fold_grouping=not args.no_fold_grouping,
         enable_subclustering=args.enable_subclustering,
     )

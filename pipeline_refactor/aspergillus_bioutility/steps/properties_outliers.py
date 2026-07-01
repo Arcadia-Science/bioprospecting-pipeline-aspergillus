@@ -31,12 +31,18 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--config", type=Path, default=None)
     p.add_argument("--parallel", type=int, default=1)
     p.add_argument("--force", action="store_true")
+    p.add_argument(
+        "--no-structure",
+        action="store_true",
+        help="Skip the full-protein structure features (surface charge/hydropathy, "
+        "salt bridges) that require fetching each protein's AlphaFold model.",
+    )
     return p
 
 
-def _process_one(og: str, *, cfg, force: bool) -> dict:
+def _process_one(og: str, *, cfg, force: bool, with_structure: bool) -> dict:
     try:
-        return lib.process_orthogroup(og, cfg=cfg, force=force)
+        return lib.process_orthogroup(og, cfg=cfg, force=force, with_structure=with_structure)
     except Exception as exc:
         logger.exception("%s: failed", og)
         return {"orthogroup": og, "error": repr(exc), "skipped": False, "paths_written": []}
@@ -52,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     ogs = orthogroups.resolve_orthogroups(args.orthogroups, cfg=cfg)
     logger.info("Resolved %d orthogroup(s); parallel=%d", len(ogs), args.parallel)
 
-    fn_args = dict(cfg=cfg, force=args.force)
+    fn_args = dict(cfg=cfg, force=args.force, with_structure=not args.no_structure)
     if args.parallel > 1:
         results = Parallel(n_jobs=args.parallel, backend="loky")(
             delayed(_process_one)(og, **fn_args) for og in ogs

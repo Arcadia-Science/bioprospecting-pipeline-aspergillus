@@ -2,10 +2,10 @@
 """Render a self-contained INTERACTIVE 3D structure viewer for a scoped outlier.
 
 A WebGL viewer (3Dmol.js, inlined) showing the protein in cartoon, the outlier
-**domain region** tinted, and the **promising residues drawn as red sticks** —
-the sequence near-invariant breaks (from analyze_domain_divergence) and, in a
-second colour, the structurally-divergent positions (from
-analyze_structural_divergence). The library and the PDB coordinates are inlined,
+**domain region** tinted, and the promising residues **highlighted on the backbone**
+(coloured cartoon, no sticks): the sequence near-invariant breaks (from
+analyze_domain_divergence) and, in a second colour, the structurally-divergent
+positions (from analyze_structural_divergence). The library and the PDB coordinates are inlined,
 so the page is fully self-contained (no external requests — works under the
 Artifact CSP) and pairs with the divergence figure / candidate brief.
 
@@ -135,6 +135,9 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail) -> str
                   det + (" · also structurally divergent" if r in both_set else ""))
                  for r, m, det in seq_hl]
     struct_items = [(r, "struct", m, det) for r, m, det in struct_hl if r not in seq_set]
+    # All highlighted residues are shown on the cartoon/backbone only (no
+    # sticks): the colour marks the position; sticks added side-chain clutter
+    # without adding information for either the sequence or structural class.
     residues_cfg = [{"resi": r, "color": COLORS[k]} for r, k, _, _ in seq_items + struct_items]
 
     chips = [f"<span class='tag'><b>{esc(acc)}</b>{' · ' + esc(organism) if organism else ''}</span>"]
@@ -164,7 +167,7 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail) -> str
     title = f"{esc(organism) or esc(acc)} {esc(protein)} — outlier domain in 3D"
     has_full = s0 is not None and s1 is not None
     lede = ("The protein in cartoon; the outlier domain tinted teal, and the promising "
-            "residues drawn as sticks — sequence near-invariant breaks in red, "
+            "residues highlighted on the backbone — sequence near-invariant breaks in red, "
             "structurally-divergent positions in amber, and positions that are both in "
             "violet. Drag to rotate; click a residue to isolate it."
             if (seq_hl or struct_hl) else
@@ -235,8 +238,8 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail) -> str
       }
       CFG.residues.forEach(function(r) {
         if (!shown[r.resi]) return;
-        viewer.addStyle({resi: r.resi}, {cartoon: {color: r.color},
-          stick: {color: r.color, radius: 0.32}});
+        // Backbone-only highlight (no sticks) for every residue class.
+        viewer.addStyle({resi: r.resi}, {cartoon: {color: r.color}});
       });
       viewer.render();
     }

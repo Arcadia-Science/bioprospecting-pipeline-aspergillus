@@ -70,6 +70,15 @@ PHYS_FEATURES = [
     ("flexibility_mean", "flexibility (Vihinen)"),
     ("instability_index", "instability index"),
     ("molar_ext_coeff_reduced", "extinction coefficient (reduced)"),
+    # added 2026 — sequence-derived
+    ("acid_charge_shift", "acid charge shift (pH3 − pH7)"),
+    ("cys_fraction", "cysteine fraction"),
+    ("glyc_sequon_density", "N-glycosylation sequon density"),
+    # added 2026 — structure-derived (present when the sliced PDB was available)
+    ("surface_charge_at_pH7", "surface charge at pH 7"),
+    ("surface_gravy", "surface hydropathy"),
+    ("frac_charged_surface", "charged surface fraction"),
+    ("n_salt_bridges_per100", "salt bridges per 100 aa"),
 ]
 
 # Human-readable meaning of each modality signature. The first two are the
@@ -121,11 +130,11 @@ def _extract_gallery_json(html_text: str) -> dict:
 
 
 #: Physchem driver feature keys, in the fixed order the pipeline emits them as
-#: `{feature}_z` columns in outlier_summary.csv. Mirrors figures._PHYS_DRIVER_FEATURES.
-_PHYS_FEATURE_KEYS = (
-    "charge_at_pH_7", "isoelectric_point", "gravy_kyte_doolittle", "aromaticity",
-    "flexibility_mean", "instability_index", "molar_ext_coeff_reduced",
-)
+#: `{feature}_z` columns in outlier_summary.csv. Derived from PHYS_FEATURES so the
+#: labelled list and the key list can't drift. Mirrors figures._PHYS_DRIVER_FEATURES;
+#: a feature missing from outlier_summary.csv (e.g. structure features on a run
+#: built without PDBs) is simply absent from each row's `phys_drivers`.
+_PHYS_FEATURE_KEYS = tuple(k for k, _label in PHYS_FEATURES)
 
 
 def _csv_float(v):

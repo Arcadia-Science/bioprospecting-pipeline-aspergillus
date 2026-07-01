@@ -119,8 +119,8 @@ CSS = """
   .lg{display:inline-flex;align-items:center;gap:7px}
   .sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--line)}
   .sw.cons{background:#eef6f4}
-  .gradbar{width:108px;height:14px;border-radius:3px;border:1px solid var(--line);background:linear-gradient(90deg,#fbf1e0,#8f3d0a)}
-  .gradends{display:flex;justify-content:space-between;width:108px;font-family:var(--mono);font-size:9.5px;color:var(--ink-faint);margin-top:2px}
+  .gradbar{width:210px;height:14px;border-radius:3px;border:1px solid var(--line);background:linear-gradient(90deg,#fbf1e0,#8f3d0a)}
+  .gradends{display:flex;justify-content:space-between;width:210px;font-family:var(--mono);font-size:10.5px;color:var(--ink-faint);margin-top:3px}
   .metric-toggle{display:inline-flex;align-items:center;gap:8px;margin:0 0 16px;font-family:var(--mono)}
   .mt-label{color:var(--ink-faint);text-transform:uppercase;letter-spacing:.11em;font-size:10.5px}
   .mbtn{font-family:var(--mono);font-size:12px;padding:5px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);border-radius:6px;cursor:pointer}
@@ -144,8 +144,8 @@ CSS = """
   ol.protocol li{counter-increment:step;position:relative;padding:14px 16px 14px 52px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:14px;color:var(--ink-soft)}
   ol.protocol li::before{content:counter(step);position:absolute;left:14px;top:13px;width:26px;height:26px;border-radius:50%;background:var(--teal);color:#fff;font-family:var(--mono);font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center}
   ol.protocol li b{color:var(--ink)}
-  ul.caveats{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
-  ul.caveats li{position:relative;padding-left:20px;font-size:13.5px;color:var(--ink-soft)}
+  ul.caveats{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+  ul.caveats li{position:relative;padding-left:18px;font-size:12px;line-height:1.45;color:var(--ink-faint)}
   ul.caveats li::before{content:"!";position:absolute;left:0;top:0;font-family:var(--mono);font-weight:700;color:var(--gap)}
   .applied-banner{font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--gap);background:var(--gap-soft);border:1px solid #e7d3a8;border-radius:6px;padding:8px 12px;margin:0 0 16px;display:inline-block}
   .applied-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
@@ -335,9 +335,12 @@ def build(brief: dict, div: dict | None, detail: dict | None,
         sv_section,   # the interactive 3D structure viewer, in context
         _mechanism(brief.get("mechanism", "")),
         _literature(brief.get("literature", [])),
+        _applied(brief.get("applied", [])),
+        # First experiment then caveats are kept at the END: the reader sees the
+        # evidence, mechanism, literature, and opportunity first; the protocol is
+        # the call to action and the (brief) caveats are the closing fine print.
         _protocol(brief.get("protocol", [])),
         _caveats(brief.get("caveats", [])),
-        _applied(brief.get("applied", [])),
     ]
     foot = brief.get("footer")
     if foot:

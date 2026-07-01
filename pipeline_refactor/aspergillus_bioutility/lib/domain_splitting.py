@@ -109,6 +109,13 @@ TANDEM_COPY_FRACTION: float = 0.5
 
 # HMM projection knobs
 HMM_PROJECTION_ENABLED: bool = True
+#: Also HMM-project domains onto members that have NO AlphaFold model
+#: (structureless taxa — e.g. a genome with no UniProt reference proteome, or one
+#: whose models aren't in the AFDB set). Projection is sequence-only, so these
+#: members can still be placed and flow into the SEQUENCE modalities (physchem,
+#: patristic); they carry no PDB so the structural axis skips them. Default ON:
+#: silently dropping whole taxa from every modality is the worse failure mode.
+PROJECT_TO_STRUCTURELESS: bool = True
 MIN_REFS_FOR_HMM: int = 3
 HMM_PROJECT_EVALUE: float = 1e-3
 HMM_PROJECT_MIN_COVERAGE: float = 0.5
@@ -260,6 +267,12 @@ def _accession_from_record(rec) -> str:
     return parts[1] if len(parts) >= 2 else rec.id
 
 
+def _species_from_header(header: str) -> str:
+    """`Aspergillus-aculeatus_tr|ACC|…` or `Aspergillus-spHF37_RMJ…` →
+    `Aspergillus-aculeatus` / `Aspergillus-spHF37` (strip the `_tr`/`_sp`/gene tag)."""
+    return header.split("|", 1)[0].rsplit("_", 1)[0]
+
+
 def msa_uri_for_orthogroup(og: str, *, cfg: Config) -> str:
     """Find the canonical NovelTree MSA URI for an OG.
 
@@ -306,6 +319,7 @@ def load_og_full_sequences(
     *,
     cfg: Config,
     write_to: Path | None = None,
+    species_out: dict[str, str] | None = None,
 ) -> dict[str, str]:
     """Stream the OG's full-sequence FASTA from S3 and return
     `{accession: full_protein_sequence}`. Sequences are the untrimmed
@@ -333,6 +347,8 @@ def load_og_full_sequences(
             acc = _accession_from_record(rec)
             seq = str(rec.seq).replace("-", "").replace(".", "")
             seqs[acc] = seq
+            if species_out is not None:
+                species_out[acc] = _species_from_header(rec.id)
             if out is not None:
                 out.write(f">{acc}\n{seq}\n")
     finally:
@@ -1275,6 +1291,7 @@ def project_missing_members(
     work_dir: Path,
     *,
     cfg: Config,
+    project_to_structureless: bool = PROJECT_TO_STRUCTURELESS,
 ) -> pd.DataFrame:
     """For each cluster, build an HMM from its direct calls and scan members
     that don't have a direct call yet. Returns rows to append to `labelled`.
@@ -1292,7 +1309,16 @@ def project_missing_members(
     if not HMM_PROJECTION_ENABLED or labelled.empty or not _check_projection_tools():
         return pd.DataFrame()
 
-    accs_with_pdb = {acc for acc in full_seqs if pdb_s3_key(acc, cfg=cfg) is not None}
+    # Members eligible to receive a sequence-projected domain. Projection is
+    # purely HMM/sequence-based, so by default this INCLUDES members with no
+    # AlphaFold model (structureless taxa): they get placed by sequence and flow
+    # into the sequence modalities (physchem, patristic). They carry no PDB, so
+    # PDB slicing skips them (`slice_pdbs_locally`: `if full is None: continue`)
+    # and the structural axis / manifest mark them has_structure=False.
+    if project_to_structureless:
+        candidate_pool = set(full_seqs)
+    else:
+        candidate_pool = {acc for acc in full_seqs if pdb_s3_key(acc, cfg=cfg) is not None}
 
     def _overlap_frac(a_start, a_end, b_start, b_end):
         a_len = a_end - a_start + 1
@@ -1305,7 +1331,7 @@ def project_missing_members(
     candidates: list[dict] = []
     for label, dom_df in labelled.groupby("domain_label"):
         ref_accs = set(dom_df["query_name"])
-        candidate_accs = accs_with_pdb - ref_accs
+        candidate_accs = candidate_pool - ref_accs
         if not candidate_accs:
             continue
         ref_subseqs: dict[str, str] = {}
@@ -2344,6 +2370,7 @@ def process_orthogroup(
     source: str = "ted",
     pfam_fallback: bool = PFAM_FALLBACK_IF_NO_TED,
     enable_projection: bool = HMM_PROJECTION_ENABLED,
+    project_to_structureless: bool = PROJECT_TO_STRUCTURELESS,
     enable_fold_grouping: bool = FOLD_GROUP_ENABLED,
     enable_subclustering: bool = True,
     log_fold_redundancy_ab: bool = True,
@@ -2407,10 +2434,16 @@ def process_orthogroup(
         # trimming, no coord-system mismatch with TED env_from/env_to.
         # We also write a local copy for hmmscan (which needs a path).
         og_fasta_local = td_path / f"{og}.full.fasta"
-        full_seqs = load_og_full_sequences(og, cfg=cfg, write_to=og_fasta_local)
+        species_by_acc: dict[str, str] = {}
+        full_seqs = load_og_full_sequences(
+            og, cfg=cfg, write_to=og_fasta_local, species_out=species_by_acc
+        )
 
-        # Membership check
-        n_with_structure = sum(1 for acc in full_seqs if pdb_s3_key(acc, cfg=cfg) is not None)
+        # Membership check. `no_structure_accs` = members with no AlphaFold model
+        # (no UniProt reference proteome, or model absent from the AFDB set); reused
+        # below to report how many are rescued into the sequence modalities vs lost.
+        no_structure_accs = {acc for acc in full_seqs if pdb_s3_key(acc, cfg=cfg) is None}
+        n_with_structure = len(full_seqs) - len(no_structure_accs)
         if n_with_structure < MIN_MEMBERS_WITH_STRUCTURE:
             logger.info("%s: only %d members have a PDB; skipping", og, n_with_structure)
             return {
@@ -2468,6 +2501,7 @@ def process_orthogroup(
             proj_dir.mkdir(parents=True, exist_ok=True)
             projected = project_missing_members(
                 og, labelled, full_seqs, proj_dir, cfg=cfg,
+                project_to_structureless=project_to_structureless,
             )
             if not projected.empty:
                 logger.info("%s: HMM projection recovered %d hit(s)", og, len(projected))
@@ -2583,10 +2617,28 @@ def process_orthogroup(
         paths_written.append(write_complete_members(og, labelled, cfg=cfg, with_pdb=with_pdb))
         paths_written.append(write_domain_manifest(og, labelled, cfg=cfg))
 
+    # Structure-coverage accounting — never let a whole taxon vanish silently.
+    placed = set(labelled["query_name"]) if not labelled.empty else set()
+    structureless_placed = no_structure_accs & placed       # rescued into seq modalities
+    structureless_dropped = no_structure_accs - placed       # no model AND no HMM placement
+    n_structureless = len(no_structure_accs)
+    dropped_taxa = sorted({species_by_acc.get(a, a) for a in structureless_dropped})
+    if n_structureless:
+        logger.info(
+            "%s: no AlphaFold model for %d/%d members — %d placed into the sequence "
+            "modalities by projection, dropped for no structure: %d members / %d taxa%s",
+            og, n_structureless, len(full_seqs), len(structureless_placed),
+            len(structureless_dropped), len(dropped_taxa),
+            (" (" + ", ".join(dropped_taxa) + ")") if dropped_taxa else "",
+        )
+
     return {
         "orthogroup": og,
         "n_members": len(full_seqs),
         "n_with_structure": n_with_structure,
+        "n_structureless": n_structureless,
+        "n_structureless_placed": len(structureless_placed),
+        "n_structureless_dropped": len(structureless_dropped),
         "n_clusters": int(labelled["domain_label"].map(base_domain).nunique()),
         "n_domain_rows": int(len(labelled)),
         "n_projected": n_projected,
