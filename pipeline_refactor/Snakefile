@@ -19,10 +19,12 @@ Usage::
 Design choices
 --------------
 * Sentinel files double as per-OG summary rows. Every per-OG rule's output is
-  ``data/summaries/<step>_fragments/<og>.csv`` — a single-row CSV containing
+  ``data/summaries/_fragments/<run_id>/<step>/<og>.csv`` — a single-row CSV containing
   whatever the step's `process_orthogroup` returned. An aggregate rule then
   concatenates all fragments into the canonical ``paths.*_local()`` CSV, so the
-  final local output is identical to a sequential `make run-full` run.
+  final local output is identical to a sequential `make run-full` run. The sentinels
+  are **scoped by run_id** so a fresh run_id never reuses another run's stale fragments
+  (they are local, not on S3, so an unscoped path would silently skip recomputation).
 
 * Snakemake only tracks the local sentinels. The actual heavy artifacts
   (FASTAs, PDBs, trees, distance matrices) live on S3 via ``paths.*`` and are
@@ -92,7 +94,13 @@ _os.replace(_lock_tmp, _LOCK)
 
 
 SUMMARY_ROOT = CFG.local_results_dir / "summaries"
-FRAGMENTS_ROOT = SUMMARY_ROOT / "_fragments"
+# Scope the per-OG sentinels by run_id. They're LOCAL files (Snakemake only tracks these,
+# not the S3 artifacts), so an unscoped path let a fresh run_id silently REUSE another run's
+# stale fragments — skipping recomputation and re-aggregating old results. Keying on run_id
+# makes a new run_id (or a config change that moves the S3 prefix) recompute from scratch, and
+# isolates concurrent runs' sentinels. `_fragment` + `_concatenate_fragments` both derive from
+# this root, so scoping here fixes both.
+FRAGMENTS_ROOT = SUMMARY_ROOT / "_fragments" / CFG.run_id
 
 
 # ---------------------------------------------------------------------------
@@ -187,11 +195,19 @@ rule domain_splitting:
         # `--config enable_subclustering=false` (or any falsey idiom) to disable.
         _raw = str(config.get("enable_subclustering", "true")).strip().lower()
         _enable_subc = _raw in {"1", "true", "yes", "y", "on"}
-        result = ds.process_orthogroup(
-            wildcards.og,
-            cfg=CFG,
-            enable_subclustering=_enable_subc,
-        )
+        # Domain-definition method. Default "per_protein" (TED). Pass
+        # `--config domain_method=foldseek_cath` for the structural fold-CATH path.
+        _method = str(config.get("domain_method", "per_protein")).strip()
+        if _method == "foldseek_cath":
+            from aspergillus_bioutility.lib import cath_domain_splitting as cath
+            _ss = str(config.get("supersplit", "false")).strip().lower() in {"1", "true", "yes", "y", "on"}
+            result = cath.process_orthogroup_cath(wildcards.og, cfg=CFG, supersplit=_ss)
+        else:
+            result = ds.process_orthogroup(
+                wildcards.og,
+                cfg=CFG,
+                enable_subclustering=_enable_subc,
+            )
         _write_fragment(output[0], result)
 
 

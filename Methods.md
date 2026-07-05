@@ -22,6 +22,70 @@ Orthogroups with fewer than **3 members backed by an AlphaFold PDB** were skippe
 
 *Justification*: TED is the highest-quality structural-domain catalogue for AlphaFold sequences, so it is the primary path. The 0.5 / 0.7 overlap-vs-containment split prevents over-merging unrelated domains while collapsing genuine nested hits. The consensus-architecture reconciliation (step 3a) addresses a different failure mode: TED parses each AlphaFold model independently and sometimes over-splits one (bilobed / discontiguous) domain into two interleaved domains in a low-confidence minority of an orthogroup's members, while the high-confidence majority keeps it as a single domain — yielding inconsistent domain counts across structurally identical members. (Empirically on OG0004809: 11 of 77 members carried a nested second domain whose segments interleave with the first's and fill its gaps; the affected members are structurally indistinguishable from the single-domain members at ≈0.99 TM, and the split correlates with TED `med` rather than `high` confidence.) Because an over-split and a genuine inserted domain are *geometrically* indistinguishable (both nested), the reconciliation is gated on all three of minority + nested + low-confidence: a real multi-domain family is not a minority, real adjacent domains are not nested, and a real inserted domain TED is confident about is not low-confidence — so each guard protects a genuine architecture while the conjunction catches the artifact. KDE clustering aligns boundary calls across paralogs that would otherwise fragment into per-member ranges. HMM projection propagates the high-confidence TED-derived labels onto members TED missed individually, rather than mixing in lower-quality Pfam hits inside an otherwise-clean orthogroup. The fold-redundancy step is **sampled, not exhaustive**: at N up to ~1000 members per cluster, all-vs-all TM-align here would dominate the per-OG runtime without adding information; 10 samples per cluster gives 100 cross-cluster comparisons (45 within-cluster) whose median is robust to a single failed alignment, and is enough to detect within-cluster bimodality via KDE, and the 0.9 TM-score threshold is the published cutoff above which two domains are considered the same fold (Xu and Zhang 2010).
 
+### Alternative: fold-CATH structural domain identification (`domain_method=foldseek_cath`)
+
+An opt-in alternative to the TED path (above), selected with `--domain-method foldseek_cath`
+(step CLI) or `--config domain_method=foldseek_cath` (Snakemake). It defines domains **purely
+by structural search against CATH**, on structured members only, and emits the **same manifest
+/ per-domain FASTA / sliced-PDB artifacts** as the TED path, so all downstream modalities are
+unchanged. Ported from a standalone proof-of-principle (`2026-aspergillus-domain-splitting`).
+
+For each orthogroup we:
+
+1. **Searched every member's AlphaFold structure against CATH50** with `foldseek easy-search`
+   (3Di structural alignment; CATH domains clustered at 50 % sequence identity, ~195k targets).
+   Each hit resolves to a CATH `C.A.T.H` superfamily code (`af_*` targets carry it in the
+   header; classic CATH domain ids map via `cath-domain-list.txt`).
+2. **Tiled hits into non-overlapping segments per protein** by greedy trim-or-reject: drop hits
+   `< 40 aa`; rank by `bits`; enforce a **target-coverage gate** (a segment must cover
+   `≥ 0.75` of its reference CATH domain, checked pre- and post-trim); on collision, **reject**
+   an overlap `> 30 aa` against any painted segment, otherwise **trim** the ends. (`min_hit_length`
+   `> max_overlap` guarantees trimming never has to split a hit.) Mean pLDDT `< 60` flags a
+   protein `low_confidence`.
+3. **Subtyped within each CATH-H** superfamily, because a broad superfamily can contain
+   structurally distinct domains: excise each segment to a mini-PDB, run `foldseek` all-vs-all,
+   build a distance matrix from `1 − max(TMᵢⱼ, TMⱼᵢ)` (foldseek `alntmscore`, **clamped to
+   `[0, 1]`** — it overshoots 1.0 by a few thousandths on near-identical hits, which would
+   otherwise inject negative distances), and cluster by **average-linkage** hierarchical
+   clustering cut at **TM ≥ 0.5**. Subtypes are labelled `H.1, H.2, …` by size.
+4. **Mapped subtypes to the pipeline's domain labels.** Each distinct `struct_subtype` becomes
+   an ordinal `domainN` ranked by total span across the orthogroup (largest = `domain1`); a
+   protein with two segments of the same subtype (tandem) gets `domainN_copyK`. The CATH `cath`
+   (H) and `struct_subtype` codes are retained as provenance columns in the manifest, with
+   `source = foldseek_cath`.
+
+**`--supersplit` (opt-in).** CATH's homologous superfamily is *fold-level*, and the structural
+subtyping can chain two genuinely-distinct-but-homologous domains into one `struct_subtype`
+(e.g. a DEAD-box helicase's two RecA-like lobes). The tell is a subtype whose segments **recur
+within a single protein**. With `--supersplit`, such a subtype is split into `k` (= max
+segments per protein) positional/structural **slots**, each becoming its own `domainN` (so the
+two lobes become `domain1`/`domain2`, not `domainN_copyK` pooled as one). Slots are seeded from
+the proteins that carry all `k` segments (ordered N→C), and **every** segment — including
+proteins with only some of the `k` — is assigned to a slot by TM-score to the slot's structural
+references (optimal one-per-protein matching), so a lone domain is placed by **structure, not
+chain position**. A segment that fails to *prefer* one slot — the gap between its best and
+second-best slot TM is below `ambig_margin` (default 0.10) — is flagged **`ambiguous`** (a
+genuine near-tie; the absolute similarity to the second slot is deliberately not used, since
+folds within a superfamily are broadly similar). Ambiguous segments are recorded in the manifest
+for visibility but **excluded from all scored artifacts** (per-domain FASTAs, sliced PDBs,
+complete-members) so they never enter any outlier baseline (median / MAD / PCA / IsolationForest).
+Over-*long* segments are handled separately by the per-domain length window (above), not this flag.
+Supersplit resolves lobe-pooling; it does *not* fix an orthogroup that lumps two families under
+one broad CATH superfamily, nor inconsistent tiling extents.
+
+**Structured-only.** Members without an AlphaFold model are *not* projected in this mode (unlike
+the TED path's `PROJECT_TO_STRUCTURELESS`); they are counted and logged, but excluded from all
+modalities. Orthogroups with `< 3` structured members are skipped.
+
+*Justification*: where the TED path decides boundaries bottom-up per protein and then
+reconciles, fold-CATH assigns a **fold-classified identity** to each domain, so the cross-member
+"same domain" grouping is structural (a CATH superfamily + structural subtype) rather than
+positional. The target-coverage and overlap gates keep segments to genuine, near-complete CATH
+domains; average-linkage resists both the chaining (single-linkage) and shattering
+(complete-linkage) failure modes on the structural continuum within a large superfamily. This
+is a proof-of-principle at the scale of hundreds of OGs — it runs one foldseek search per OG;
+a corpus-scale design would search all structures against CATH50 once and partition hits by OG.
+
 ## Per-domain outlier modalities
 
 For each `(orthogroup, domain)` we computed three independent modalities at per-`(orthogroup, domain, accession)` granularity. All three return a MAD-based z-score with the matrix diagonal excluded from row-wise means and medians, and treat peripherality as **directional** — only the upper tail (high z) is tested.
@@ -162,6 +226,6 @@ The pipeline was implemented as a Snakemake 9.23.0 DAG with one rule per step an
 
 ## Software versions
 
-Python 3.12.0. Versions below were captured at time of writing; the conda environment (`envs/dev.yml`) does not pin these libraries, so an updated environment may resolve newer compatible releases. MAFFT 7.525 (`--auto`); IQ-TREE 3.1.2 (model LG, `-fast`, no bootstrap); HMMER 3.4 (`hmmscan --cut_ga`, `hmmbuild`, `hmmpress`, `hmmsearch`); `tmtools` 0.3.0 (Python bindings for TM-align). BioPython 1.87 (`Bio.SeqUtils.ProtParam.ProteinAnalysis`, `Bio.Align.substitution_matrices.BLOSUM62`); scikit-learn 1.8.0 (`PCA`, `IsolationForest(n_estimators=200, contamination="auto", random_state=0)`, `StandardScaler`); SciPy 1.17.1 (`scipy.special.erfc` for FDR p-values, `scipy.stats.chi2.ppf` for the Mahalanobis informational reference, `scipy.stats.gaussian_kde` for KDE clustering); NumPy 2.3.5; pandas 3.0.2; ete3 3.1.3 (`robinson_foulds` for RF computation); fsspec / s3fs 2026.4.0; boto3 1.42.96; Snakemake 9.23.0.
+Python 3.12.0. Versions below were captured at time of writing; the conda environment (`envs/dev.yml`) does not pin these libraries, so an updated environment may resolve newer compatible releases. MAFFT 7.525 (`--auto`); IQ-TREE 3.1.2 (model LG, `-fast`, no bootstrap); HMMER 3.4 (`hmmscan --cut_ga`, `hmmbuild`, `hmmpress`, `hmmsearch`); `tmtools` 0.3.0 (Python bindings for TM-align); **foldseek 10.941cd33** (pinned in `envs/dev.yml`; `easy-search` vs CATH50, used only by the `foldseek_cath` domain method). BioPython 1.87 (`Bio.SeqUtils.ProtParam.ProteinAnalysis`, `Bio.Align.substitution_matrices.BLOSUM62`); scikit-learn 1.8.0 (`PCA`, `IsolationForest(n_estimators=200, contamination="auto", random_state=0)`, `StandardScaler`); SciPy 1.17.1 (`scipy.special.erfc` for FDR p-values, `scipy.stats.chi2.ppf` for the Mahalanobis informational reference, `scipy.stats.gaussian_kde` for KDE clustering); NumPy 2.3.5; pandas 3.0.2; ete3 3.1.3 (`robinson_foulds` for RF computation); fsspec / s3fs 2026.4.0; boto3 1.42.96; Snakemake 9.23.0.
 
-Reference databases: TED v1 (214M chain-segmentation release; 697,667 *Aspergillus* accessions in the lookup pickle); Pfam-A 38.0 (27,481 families; HMM index built with HMMER 3.3, run with HMMER 3.4 — backward-compatible); NovelTree run snapshot `output_2026_04_20`.
+Reference databases: TED v1 (214M chain-segmentation release; 697,667 *Aspergillus* accessions in the lookup pickle); Pfam-A 38.0 (27,481 families; HMM index built with HMMER 3.3, run with HMMER 3.4 — backward-compatible); CATH50 (foldseek `databases CATH50`, ~195k structural domain representatives; used only by the `foldseek_cath` domain method — see `data/reference/README.md`); NovelTree run snapshot `output_2026_04_20`.

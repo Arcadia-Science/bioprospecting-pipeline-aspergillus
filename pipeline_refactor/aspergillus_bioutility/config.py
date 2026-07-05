@@ -42,6 +42,11 @@ class Config:
     afdb_present_genes_dir: Path
     afdb_ted_lookup_pickle: Path
     afdb_pfam_hmm: Path
+    cath_bucket: str
+    cath_db_prefix: str
+    cath_domain_list_key: str
+    cath_db_local: Path
+    cath_domain_list_local: Path
     local_results_dir: Path
     local_cache_dir: Path
 
@@ -70,6 +75,7 @@ class Config:
             "run_id", "mode",
             "local_results_dir", "local_cache_dir",
             "afdb_present_genes_dir", "afdb_ted_lookup_pickle", "afdb_pfam_hmm",
+            "cath_db_local", "cath_domain_list_local",
         ):
             d.pop(k, None)
         for k, v in list(d.items()):
@@ -152,6 +158,7 @@ def load_config(
     s3 = raw["s3"]
     nt = raw["noveltree"]
     afdb = raw["afdb"]
+    cath = raw.get("cath", {})
     local = raw["local"]
 
     return Config(
@@ -174,6 +181,15 @@ def load_config(
         ).expanduser(),
         afdb_pfam_hmm=Path(
             afdb.get("pfam_hmm", "data/domain_splitting/pfam_db/Pfam-A.hmm")
+        ).expanduser(),
+        cath_bucket=cath.get("bucket", s3["bucket"]),
+        cath_db_prefix=cath.get("db_prefix", "aspergillus_bioutility_pipeline/reference/cath50"),
+        cath_domain_list_key=cath.get(
+            "domain_list_key", "aspergillus_bioutility_pipeline/reference/cath-domain-list.txt"
+        ),
+        cath_db_local=Path(cath.get("db_local", "data/reference/cath50")).expanduser(),
+        cath_domain_list_local=Path(
+            cath.get("domain_list_local", "data/reference/cath-domain-list.txt")
         ).expanduser(),
         local_results_dir=Path(local["results_dir"]).expanduser(),
         local_cache_dir=Path(local["cache_dir"]).expanduser(),

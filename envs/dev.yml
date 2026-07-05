@@ -24,6 +24,7 @@ dependencies:
   - mafft        # alignment for domain_rf
   - iqtree       # ML trees for domain_rf
   - hmmer        # hmmscan / hmmpress / hmmbuild / hmmsearch for domain_splitting
+  - foldseek=10.941cd33  # structural search vs CATH50 for the fold-CATH domain-splitting method
 
   # S3 / config
   - boto3

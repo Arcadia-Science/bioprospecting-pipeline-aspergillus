@@ -1,0 +1,470 @@
+"""Unit tests for the ported fold-CATH algorithm (lib/cath_domain_splitting.py).
+
+Covers the pure logic (CATH resolution, greedy tiling, clustering, MDS) and the
+alntmscore clamp, with foldseek mocked so no binary/DB is required.
+"""
+
+from __future__ import annotations
+import types
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+from aspergillus_bioutility.lib import cath_domain_splitting as cath
+
+P = cath.Params()
+
+
+# ---------------------------------------------------------------------------
+# CATH resolution
+# ---------------------------------------------------------------------------
+
+
+def test_cath_from_theader_af_suffix():
+    assert cath.cath_from_theader("af_I1J5Y9_241_478_3.40.50.720", {}) == "3.40.50.720"
+
+
+def test_cath_from_theader_classic_via_map():
+    assert cath.cath_from_theader("3itkA01", {"3itkA01": "3.40.50.720"}) == "3.40.50.720"
+
+
+def test_cath_from_theader_malformed_af_returns_none():
+    assert cath.cath_from_theader("af_SOMETHING_nocode", {}) is None
+
+
+def test_resolve_cath_raises_on_unresolved():
+    hits = pd.DataFrame({"theader": ["3itkA01", "unknownXYZ"]})
+    with pytest.raises(ValueError, match="did not resolve"):
+        cath.resolve_cath(hits, {"3itkA01": "3.40.50.720"})
+
+
+# ---------------------------------------------------------------------------
+# Tiling (assign)
+# ---------------------------------------------------------------------------
+
+
+def _hit(qs, qe, bits, ts, te, tl, theader="t", c="1.10.10.10"):
+    return {"query": "A", "qstart": qs, "qend": qe, "bits": bits,
+            "tstart": ts, "tend": te, "tlen": tl, "theader": theader, "cath": c}
+
+
+def test_tile_paints_two_nonoverlapping():
+    hits = pd.DataFrame([_hit(1, 140, 900, 1, 140, 145), _hit(160, 295, 800, 1, 136, 140)])
+    segs = cath.tile_domains(hits, length=300, params=P)
+    assert [(s.start, s.end) for s in segs] == [(1, 140), (160, 295)]
+
+
+def test_tile_rejects_large_overlap():
+    # Best hit paints 1-140; second overlaps by 91 aa (> max_overlap=30) -> rejected.
+    hits = pd.DataFrame([_hit(1, 140, 900, 1, 140, 145), _hit(50, 200, 700, 1, 151, 155)])
+    segs = cath.tile_domains(hits, length=300, params=P)
+    assert [(s.start, s.end) for s in segs] == [(1, 140)]
+
+
+def test_tile_trims_small_overlap():
+    # Best hit 1-140; second (125-280) overlaps by 16 aa (<=30) -> trimmed to 141-280.
+    hits = pd.DataFrame([_hit(1, 140, 900, 1, 140, 145), _hit(125, 280, 600, 1, 156, 160)])
+    segs = cath.tile_domains(hits, length=300, params=P)
+    trimmed = [s for s in segs if s.start != 1][0]
+    assert (trimmed.start, trimmed.end) == (141, 280)
+    assert (trimmed.raw_start, trimmed.raw_end) == (125, 280)
+
+
+def test_tile_target_coverage_gate_drops_fragment():
+    # tcov = 50/100 = 0.5 < 0.75 -> dropped, no segments.
+    hits = pd.DataFrame([_hit(1, 100, 900, 1, 50, 100)])
+    segs = cath.tile_domains(hits, length=300, params=P)
+    assert segs == []
+
+
+def test_tile_drops_hits_below_min_hit_length():
+    hits = pd.DataFrame([_hit(1, 30, 900, 1, 30, 30)])  # 30 aa < min_hit_length 40
+    assert cath.tile_domains(hits, length=300, params=P) == []
+
+
+# ---------------------------------------------------------------------------
+# Clustering + MDS
+# ---------------------------------------------------------------------------
+
+
+def test_cluster_singleton():
+    assert cath.cluster_average_linkage(np.array([[1.0]]), 0.5).tolist() == [1]
+
+
+def test_cluster_separates_two_groups():
+    # Two tight pairs (TM~0.9 within, ~0.1 between) -> 2 clusters at cut TM>=0.5.
+    tm = np.array([
+        [1.0, 0.9, 0.1, 0.1],
+        [0.9, 1.0, 0.1, 0.1],
+        [0.1, 0.1, 1.0, 0.9],
+        [0.1, 0.1, 0.9, 1.0],
+    ])
+    clusters = cath.cluster_average_linkage(tm, 0.5)
+    assert len(set(clusters.tolist())) == 2
+    assert clusters[0] == clusters[1] and clusters[2] == clusters[3]
+    assert clusters[0] != clusters[2]
+
+
+def test_classical_mds_shape_and_variance():
+    tm = np.array([[1.0, 0.9, 0.2], [0.9, 1.0, 0.2], [0.2, 0.2, 1.0]])
+    coords, var = cath.classical_mds(1.0 - tm)
+    assert coords.shape == (3, 2)
+    assert 0.0 <= var <= 1.0
+
+
+def test_match_seg_id():
+    ids = {"A__1__100", "B__5__90"}
+    assert cath.match_seg_id("A__1__100.pdb", ids) == "A__1__100"
+    assert cath.match_seg_id("A__1__100_0", ids) == "A__1__100"
+    assert cath.match_seg_id("nope", ids) is None
+
+
+def test_segment_tm_matrix_clamps_overshoot(tmp_path, monkeypatch):
+    """foldseek alntmscore > 1.0 must be clamped so 1 - TM stays non-negative
+    (the bug fixed upstream; reproduced here with foldseek mocked)."""
+    seg_dir = tmp_path / "h" / "grp"
+    seg_dir.mkdir(parents=True)
+    seg_ids = ["A__1__100", "B__5__90"]
+
+    def fake_run(cmd, check=False, capture_output=False, **kwargs):
+        aln_path = cmd[4]  # ["foldseek","easy-search",seg_dir,seg_dir,ALN,tmp,...]
+        # self-hits and a cross-pair, both overshooting 1.0
+        lines = [
+            "A__1__100\tA__1__100\t1.007",
+            "B__5__90\tB__5__90\t1.004",
+            "A__1__100\tB__5__90\t1.006",
+        ]
+        with open(aln_path, "w") as fh:
+            fh.write("\n".join(lines) + "\n")
+        class _R:  # minimal CompletedProcess stand-in
+            returncode = 0
+        return _R()
+
+    monkeypatch.setattr(cath.subprocess, "run", fake_run)
+    tm = cath.segment_tm_matrix(seg_ids, seg_dir, threads=1)
+
+    assert tm.max() <= 1.0
+    assert (1.0 - tm).min() >= 0.0
+    # clustering the clamped matrix must not raise (the original failure mode)
+    clusters = cath.cluster_average_linkage(tm, 0.5)
+    assert len(clusters) == 2
+
+
+# ---------------------------------------------------------------------------
+# Adapter: D1 label mapping + labelled schema
+# ---------------------------------------------------------------------------
+
+
+def _domains_frame():
+    # subtype .1 (H 3.40.50.720): four segments -> largest total span -> domain1
+    # subtype .1 (H 1.10.10.10): one segment (span 50) -> domain2
+    # P2 has two .1 (3.40.50.720) segments -> tandem copies
+    rows = [
+        ("P1", "3.40.50.720", "3.40.50.720.1", 1, 100),
+        ("P1", "1.10.10.10", "1.10.10.10.1", 110, 160),
+        ("P2", "3.40.50.720", "3.40.50.720.1", 1, 100),
+        ("P2", "3.40.50.720", "3.40.50.720.1", 110, 210),
+        ("P3", "3.40.50.720", "3.40.50.720.1", 1, 100),
+    ]
+    return pd.DataFrame(rows, columns=["accession", "cath", "struct_subtype", "start", "end"])
+
+
+def test_map_subtypes_ranks_by_span_and_handles_copies():
+    out = cath.map_subtypes_to_labels(_domains_frame())
+
+    def base(st):
+        sel = out.loc[out["struct_subtype"] == st, "domain_label"]
+        return sel.map(lambda s: s.split("_copy")[0]).unique().tolist()
+
+    # biggest-span subtype -> domain1; the smaller -> domain2
+    assert base("3.40.50.720.1") == ["domain1"]
+    assert base("1.10.10.10.1") == ["domain2"]
+    # P2's two same-subtype segments become tandem copies
+    p2 = set(out.loc[out["accession"] == "P2", "domain_label"])
+    assert p2 == {"domain1_copy1", "domain1_copy2"}
+    # single-segment proteins get a bare label (no _copy)
+    assert set(out.loc[out["accession"] == "P3", "domain_label"]) == {"domain1"}
+    assert set(out.loc[out["accession"] == "P1", "domain_label"]) == {"domain1", "domain2"}
+
+
+def test_to_labelled_schema():
+    labelled = cath._to_labelled(cath.map_subtypes_to_labels(_domains_frame()))
+    expected = {"query_name", "domain_label", "env_from", "env_to", "target_name",
+                "cath", "struct_subtype", "is_multi_segment", "intersegment_gap"}
+    assert expected <= set(labelled.columns)
+    assert (labelled["target_name"] == cath.SOURCE).all()
+    assert labelled["env_from"].dtype.kind == "i" and labelled["env_to"].dtype.kind == "i"
+    assert not labelled["is_multi_segment"].any()
+
+
+# ---------------------------------------------------------------------------
+# Reference-data download-on-first-use (S3 mocked)
+# ---------------------------------------------------------------------------
+
+
+def _cath_cfg(ref: Path):
+    return types.SimpleNamespace(
+        cath_db_local=str(ref / "cath50"),
+        cath_domain_list_local=str(ref / "cath-domain-list.txt"),
+        cath_bucket="b",
+        cath_db_prefix="pfx/cath50",
+        cath_domain_list_key="pfx/cath-domain-list.txt",
+    )
+
+
+def test_ensure_cath_reference_noop_when_present(tmp_path, monkeypatch):
+    ref = tmp_path / "ref"
+    ref.mkdir()
+    (ref / "cath50").write_text("db")
+    (ref / "cath-domain-list.txt").write_text("map")
+
+    def boom():
+        raise AssertionError("S3 must not be touched when the local copy exists")
+
+    monkeypatch.setattr(cath.ds, "_s3_client", boom)
+    cath.ensure_cath_reference(_cath_cfg(ref))  # must not raise
+
+
+def test_ensure_cath_reference_downloads_when_missing(tmp_path, monkeypatch):
+    ref = tmp_path / "ref"
+
+    class FakePaginator:
+        def paginate(self, Bucket, Prefix):
+            yield {"Contents": [
+                {"Key": "pfx/cath50"}, {"Key": "pfx/cath50.dbtype"},
+                {"Key": "pfx/cath50_ca"}, {"Key": "pfx/other.txt"},  # non-cath50 -> skipped
+            ]}
+
+    class FakeS3:
+        def download_file(self, bucket, key, dest):
+            Path(dest).parent.mkdir(parents=True, exist_ok=True)
+            Path(dest).write_text("x")
+
+        def get_paginator(self, name):
+            return FakePaginator()
+
+    monkeypatch.setattr(cath.ds, "_s3_client", lambda: FakeS3())
+    cath.ensure_cath_reference(_cath_cfg(ref))
+
+    assert (ref / "cath-domain-list.txt").exists()
+    assert (ref / "cath50").exists()
+    assert (ref / "cath50.dbtype").exists()
+    assert (ref / "cath50_ca").exists()
+    assert not (ref / "other.txt").exists()  # only cath50* objects are pulled
+
+
+def test_summary_from_manifest_rebuilds_full_schema(monkeypatch):
+    """The skip-if-exists path must rebuild n_clusters etc. from the manifest so the
+    aggregated domain_index.csv keeps its schema (regression: bare skip dict broke figures)."""
+    import io as _io
+    from contextlib import contextmanager
+
+    manifest = (
+        "accession\tdomain_label\tstart\tend\tlength\thas_structure\tsource\tcath\tstruct_subtype\n"
+        "A\tdomain1\t1\t100\t100\tTrue\tfoldseek_cath\t3.40.50.720\t3.40.50.720.1\n"
+        "B\tdomain1\t1\t100\t100\tTrue\tfoldseek_cath\t3.40.50.720\t3.40.50.720.1\n"
+        "A\tdomain2\t110\t200\t91\tTrue\tfoldseek_cath\t1.10.10.10\t1.10.10.10.1\n"
+    )
+
+    @contextmanager
+    def fake_open(uri, mode="r"):
+        yield _io.StringIO(manifest)
+
+    monkeypatch.setattr(cath.bio_io, "open_for_read", fake_open)
+    s = cath._summary_from_manifest("OG", "uri", cfg=None)
+    assert s["n_clusters"] == 2
+    assert s["n_with_structure"] == 2
+    assert s["n_domain_rows"] == 3
+    assert s["n_subtypes"] == 2
+    assert s["skipped"] is True and s["status"] == "exists"
+    assert s["annotation_source"] == cath.SOURCE
+
+
+# ---------------------------------------------------------------------------
+# Supersplit: slot assignment + ambiguity
+# ---------------------------------------------------------------------------
+
+
+def test_assign_slots_splits_lobes_and_flags_ambiguous():
+    """Two proteins define two slots (lobe-A / lobe-B). A lone lobe-B segment placed
+    EARLY in its protein must still go to slot B (structure beats position). A merged
+    chunk matching both slots is flagged ambiguous."""
+    # idx: 0=P1-A 1=P1-B 2=P2-A 3=P2-B 4=P3-loneB(early) 5=P4-merged
+    accs = ["P1", "P1", "P2", "P2", "P3", "P4"]
+    starts = [10, 200, 10, 200, 10, 10]  # P3's lone seg starts early (looks like slot A)
+    tm = np.array([
+        [1.00, 0.30, 0.90, 0.30, 0.30, 0.55],
+        [0.30, 1.00, 0.30, 0.90, 0.85, 0.55],
+        [0.90, 0.30, 1.00, 0.30, 0.30, 0.55],
+        [0.30, 0.90, 0.30, 1.00, 0.85, 0.55],
+        [0.30, 0.85, 0.30, 0.85, 1.00, 0.55],
+        [0.55, 0.55, 0.55, 0.55, 0.55, 1.00],
+    ])
+    slot_of, ambiguous = cath._assign_slots(accs, starts, tm, k=2, ambig_margin=0.10)
+
+    # the two complete proteins' lobes land in different slots
+    assert slot_of[0] != slot_of[1]
+    assert slot_of[2] != slot_of[3]
+    # lobe-A segments share a slot; lobe-B segments share the other
+    assert slot_of[0] == slot_of[2]
+    assert slot_of[1] == slot_of[3]
+    # lone lobe-B segment (idx 4) goes with the B slot despite starting early
+    assert slot_of[4] == slot_of[1]
+    # merged chunk matches both slots -> ambiguous; nothing else is
+    assert ambiguous[5] is True
+    assert not any(ambiguous[:5])
+
+
+def test_to_labelled_carries_ambiguous():
+    dom = _domains_frame().assign(ambiguous=[False, False, True, False, False])
+    dom = cath.map_subtypes_to_labels(dom)
+    labelled = cath._to_labelled(dom)
+    assert "ambiguous" in labelled.columns
+    assert labelled["ambiguous"].sum() == 1
+
+
+# ---------------------------------------------------------------------------
+# Integration: process_orthogroup_cath end-to-end (foldseek / S3 / PDB mocked)
+# ---------------------------------------------------------------------------
+
+
+def _toy_pdb(n_res: int, chain: str = "A", plddt: float = 90.0) -> str:
+    """A column-correct CA-only PDB so protein_features / excise_segment parse it."""
+    lines = [
+        f"ATOM  {i:>5}  CA  ALA {chain}{i:>4}    "
+        f"{0.0:8.3f}{0.0:8.3f}{0.0:8.3f}{1.0:6.2f}{plddt:6.2f}           C"
+        for i in range(1, n_res + 1)
+    ]
+    return "\n".join(lines) + "\nEND\n"
+
+
+# A 3-member OG, all hitting the same CATH-H over residues 1-150 → one domain.
+# `query` carries the `.pdb` extension on purpose, to exercise the query-name
+# normalization in assign_domains (else every match misses → no_clusters).
+_HITS_TSV = "\n".join(
+    f"{acc}.pdb\taf_REF_1_150_3.40.50.720\t1\t150\t200\t1e-30\t900\t0.9\t0.9\t1\t150\t160"
+    for acc in ("A", "B", "C")
+) + "\n"
+
+# The OG FASTA and the PDB-chain sequences deliberately DIFFER in length so the
+# test proves the per-domain FASTA is sourced from the PDB chain (fix #1), not
+# the OG FASTA.
+_CHAIN_SEQS = {"A": "A" * 200, "B": "C" * 200, "C": "D" * 200}
+_OG_SEQS = {"A": "A" * 210, "B": "C" * 210, "C": "D" * 210}
+
+
+def _wire_process_orthogroup(monkeypatch, hits_tsv: str) -> dict:
+    """Patch every external boundary of process_orthogroup_cath and return a dict
+    that captures the frames handed to the artifact writers."""
+    captured: dict = {}
+
+    monkeypatch.setattr(cath.paths, "domain_manifest", lambda og, cfg=None: f"manifest://{og}")
+    monkeypatch.setattr(
+        cath.paths, "domain_pdb",
+        lambda og, acc, label, cfg=None: f"pdb://{og}/{acc}/{label}",
+    )
+    monkeypatch.setattr(cath, "ensure_cath_reference", lambda cfg: None)
+    monkeypatch.setattr(cath, "load_cath_map", lambda p: {})
+
+    def fake_load(og, *, cfg, write_to=None, species_out=None):
+        if species_out is not None:
+            species_out.update({a: f"sp_{a}" for a in _OG_SEQS})
+        return dict(_OG_SEQS)
+
+    monkeypatch.setattr(cath.ds, "load_og_full_sequences", fake_load)
+    monkeypatch.setattr(cath.ds, "pdb_s3_key", lambda a, cfg=None: f"key/{a}")
+
+    def fake_download(acc, dest, *, cfg):
+        Path(dest).write_text(_toy_pdb(200))
+        return Path(dest)
+
+    monkeypatch.setattr(cath.ds, "download_pdb", fake_download)
+
+    def fake_search(pdb_paths, db_path, out_hits, tmp_dir, *, evalue=0.001, threads=8):
+        Path(out_hits).write_text(hits_tsv)
+        return Path(out_hits)
+
+    monkeypatch.setattr(cath, "run_foldseek_search", fake_search)
+
+    def fake_tm(seg_ids, seg_dir, threads):
+        m = np.full((len(seg_ids), len(seg_ids)), 0.9)
+        np.fill_diagonal(m, 1.0)
+        return m  # one tight cluster → one struct_subtype
+
+    monkeypatch.setattr(cath, "segment_tm_matrix", fake_tm)
+    monkeypatch.setattr(cath.ds, "chain_sequence_from_pdb", lambda p: _CHAIN_SEQS[Path(p).stem])
+
+    def fake_slice(pdb, out_path, start, end):
+        Path(out_path).write_text("ATOM stub\n")
+        return True
+
+    monkeypatch.setattr(cath.ds, "slice_pdb_local", fake_slice)
+    monkeypatch.setattr(cath.ds, "_upload_local", lambda local, uri: None)
+
+    def fake_wcf(og, df, seqs, *, cfg):
+        captured["fasta_df"] = df.copy()
+        captured["fasta_seqs"] = dict(seqs)
+        return ["fasta://x"], {}
+
+    def fake_wcm(og, df, *, cfg, with_pdb=None):
+        captured["complete_df"] = df.copy()
+        captured["with_pdb"] = with_pdb
+        return "complete://x"
+
+    def fake_wdm(og, df, *, cfg):
+        captured["manifest_df"] = df.copy()
+        return "manifest://x"
+
+    monkeypatch.setattr(cath.ds, "write_combined_domain_fastas", fake_wcf)
+    monkeypatch.setattr(cath.ds, "write_complete_members", fake_wcm)
+    monkeypatch.setattr(cath.ds, "write_domain_manifest", fake_wdm)
+    return captured
+
+
+def test_process_orthogroup_cath_end_to_end(monkeypatch):
+    """Happy path: 3 structured members, one CATH-H → one domain. Exercises the
+    orchestration glue plus fixes #1 (FASTA sourced from PDB chain) and #2
+    (query-name normalization in assign_domains)."""
+    cfg = types.SimpleNamespace(cath_db_local="db", cath_domain_list_local="dl")
+    captured = _wire_process_orthogroup(monkeypatch, _HITS_TSV)
+
+    result = cath.process_orthogroup_cath("OG_TEST", cfg=cfg, force=True, threads=1)
+
+    # fragment dict the aggregation + figures rely on
+    assert result["status"] == "ok" and result["skipped"] is False
+    assert result["n_members"] == 3
+    assert result["n_with_structure"] == 3
+    assert result["n_structureless"] == 0
+    assert result["n_clusters"] == 1          # #2: query normalization worked (else no_clusters)
+    assert result["n_domain_rows"] == 3
+    assert result["annotation_source"] == cath.SOURCE
+
+    # manifest frame: right label convention + provenance columns, all 3 members
+    man = captured["manifest_df"]
+    assert set(man["query_name"]) == {"A", "B", "C"}
+    assert set(man["domain_label"]) == {"domain1"}
+    assert (man["target_name"] == cath.SOURCE).all()
+    assert {"cath", "struct_subtype"} <= set(man.columns)
+
+    # #1: the per-domain FASTA sequences come from the PDB chains, not the OG FASTA
+    assert captured["fasta_seqs"]["A"] == _CHAIN_SEQS["A"]
+    assert captured["fasta_seqs"]["A"] != _OG_SEQS["A"]
+    assert all(len(captured["fasta_seqs"][a]) == 200 for a in ("A", "B", "C"))
+
+
+def test_process_orthogroup_cath_no_hits(monkeypatch):
+    """Empty foldseek output → the no_hits skip path writes an empty manifest and
+    returns a schema-complete skip summary (n_clusters present for the figures)."""
+    cfg = types.SimpleNamespace(cath_db_local="db", cath_domain_list_local="dl")
+    captured = _wire_process_orthogroup(monkeypatch, "")  # zero foldseek hits
+
+    result = cath.process_orthogroup_cath("OG_EMPTY", cfg=cfg, force=True, threads=1)
+
+    assert result["status"] == "no_hits"
+    assert result["skipped"] is False
+    assert result["n_clusters"] == 0
+    assert result["n_members"] == 3
+    assert result["annotation_source"] == cath.SOURCE
+    # an empty manifest is still written on the no-hits path
+    assert captured["manifest_df"].empty

@@ -218,3 +218,27 @@ def test_domain_pdb_uris_skips_structureless_members(local_cfg, monkeypatch):
     accs = {acc for lst in out.values() for acc, _ in lst}
     assert accs == {"STRUCT1", "STRUCT2"}
     assert "Aspergillus-spHF37_RMJ1" not in accs
+
+
+def test_domain_pdb_uris_skips_ambiguous_segments(local_cfg, monkeypatch):
+    """fold-CATH supersplit flags mis-tiled chunks `ambiguous=True`; the structural step
+    must not enumerate their (unwritten) PDBs — same rationale as the has_structure skip."""
+    import io
+    from contextlib import contextmanager
+
+    manifest = (
+        "accession\tdomain_label\tstart\tend\tlength\thas_structure\tsource\tambiguous\n"
+        "A\tdomain1\t1\t150\t150\tTrue\tfoldseek_cath\tFalse\n"
+        "B\tdomain1\t1\t150\t150\tTrue\tfoldseek_cath\tFalse\n"
+        "C\tdomain1\t1\t400\t400\tTrue\tfoldseek_cath\tTrue\n"  # spans 2 slots -> excluded
+    )
+
+    @contextmanager
+    def fake_open(uri, mode="r"):
+        yield io.StringIO(manifest)
+
+    monkeypatch.setattr(lib.bio_io, "open_for_read", fake_open)
+    out = lib._domain_pdb_uris_for_og("OG_TEST", cfg=local_cfg)
+    accs = {acc for lst in out.values() for acc, _ in lst}
+    assert accs == {"A", "B"}
+    assert "C" not in accs

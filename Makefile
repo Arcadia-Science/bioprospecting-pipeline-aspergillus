@@ -38,12 +38,20 @@ RUN_ID ?=
 # KDE subclustering is ON by default (best resolves the correct domains).
 # Override with `make snakemake ENABLE_SUBCLUSTERING=false` to disable.
 ENABLE_SUBCLUSTERING ?= true
+# Domain-definition method: per_protein (default/TED) | foldseek_cath (structural CATH50).
+# Override with `make snakemake DOMAIN_METHOD=foldseek_cath`.
+DOMAIN_METHOD ?=
+# foldseek_cath only: split within-protein-recurrent subtypes into separate domains
+# (e.g. two helicase lobes) instead of copy-pooling. `make snakemake DOMAIN_METHOD=foldseek_cath SUPERSPLIT=true`
+SUPERSPLIT ?=
 SNAKEFILE := pipeline_refactor/Snakefile
 
 # A single --config block consolidating every key. Used by both `snakemake`
 # and `snakemake-dry` so they stay in sync.
 _SNAKEMAKE_CONFIG = --config orthogroups=$(OG_SPEC) mode=$(SNAKE_MODE) \
     $(if $(RUN_ID),run_id=$(RUN_ID),) \
+    $(if $(DOMAIN_METHOD),domain_method=$(DOMAIN_METHOD),) \
+    $(if $(SUPERSPLIT),supersplit=$(SUPERSPLIT),) \
     $(if $(ENABLE_SUBCLUSTERING),enable_subclustering=$(ENABLE_SUBCLUSTERING),)
 
 .PHONY: snakemake snakemake-dry snakemake-clean

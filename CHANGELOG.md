@@ -2,6 +2,73 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-07-04 — fold-CATH: `--supersplit` + ambiguous-segment exclusion; skip-summary fix
+
+**`--supersplit` (opt-in, `foldseek_cath` only).** Splits a `struct_subtype` that recurs
+within a single protein into separate positional/structural **slots**, each becoming its own
+`domainN` — so e.g. a DEAD-box helicase's two RecA-like lobes become `domain1`/`domain2`
+instead of `domain1_copy1`/`_copy2` pooled as one domain. The subtyping's CATH-H superfamily
+is fold-level and its TM-clustering can chain the lobes into one subtype; supersplit resolves
+that downstream: for a subtype whose max-segments-per-protein `k ≥ 2`, seed `k` slots from the
+proteins that have all `k` (ordered N→C), build per-slot structural references, and assign
+**every** segment — including proteins with only some of the `k` — to a slot by TM to the
+references (optimal one-per-protein via `scipy.optimize.linear_sum_assignment`; lone segments by
+best match). So a lone lobe is placed by **structure, not chain position**. New helper
+`_assign_slots`; `assign_subtypes(..., supersplit=False)`.
+
+**Ambiguous segments highlighted + excluded.** A segment is flagged `ambiguous=True` when it
+fails to *prefer* one slot — the gap between its best and second-best slot TM is below
+`ambig_margin` (default **0.10**). (An earlier absolute rule — "second slot ≥ 0.5" — was wrong:
+folds within one CATH superfamily are all broadly similar, so a cleanly-assigned lobe still
+scores moderately on the other slot; on OG0000544 it flagged 291/296. The gap/discrimination
+test flags only genuine near-ties — 0/296 on OG0000544, which is correct: every RecA lobe
+prefers its own slot. Over-*long* segments are a separate concern, handled by the downstream
+length filter, not this flag.) Ambiguous segments are **recorded in the manifest**
+(visible/highlighted) but **excluded from every scored artifact** — per-domain FASTAs, sliced
+PDBs, complete-members — so they never enter any outlier baseline (median / MAD / PCA /
+IsolationForest). `structural_peripherality` `_domain_pdb_uris_for_og` skips `ambiguous=True`
+rows (mirrors the `has_structure=False` skip);
+`write_domain_manifest` gained an additive `ambiguous` passthrough (no-op for the TED path).
+
+**Skip-summary fix.** `process_orthogroup_cath`'s skip-if-exists path returned a bare dict
+(no `n_clusters` etc.), so a resumed run rebuilt `domain_index.csv` without those columns and
+`make figures` crashed (`KeyError: n_clusters`). Now it rebuilds the full summary from the
+existing manifest (`_summary_from_manifest`), mirroring the TED path.
+
+- **Toggle.** `--supersplit` (step CLI) / `SUPERSPLIT=true` (Makefile) / `supersplit=true`
+  (Snakemake `--config`) → `process_orthogroup_cath(supersplit=…)`. Default off.
+- **Quieter console.** `run_foldseek_search` now captures foldseek's (very verbose) stdout/stderr
+  (`capture_output=True`; stderr tail logged only on failure), so a `foldseek_cath` run no longer
+  floods the terminal / buries Snakemake's progress output. (The subtyping search was already quiet.)
+- **Run-id-scoped Snakemake fragments.** The per-OG sentinel/summary fragments now live at
+  `data/summaries/_fragments/<run_id>/<step>/<og>.csv` (was unscoped `.../_fragments/<step>/`).
+  They're **local** (Snakemake tracks only these, not the S3 artifacts), so the old unscoped path
+  let a fresh `run_id` silently **reuse another run's stale fragments** — skipping recomputation and
+  re-aggregating old results. This bit us twice (the `n_clusters` figures crash, and re-running
+  supersplit reusing the buggy 291-ambiguous fragments). A fresh `run_id` (or any config change that
+  moves the S3 prefix) now recomputes from scratch, and concurrent runs' sentinels are isolated.
+  `FRAGMENTS_ROOT` in the Snakefile keys on `CFG.run_id`; `_fragment` + `_concatenate_fragments`
+  derive from it, so both are fixed.
+- **Honest limit.** Supersplit fixes lobe-pooling; it does **not** fix an orthogroup that
+  lumps two families under one broad CATH superfamily (e.g. eIF4A + FAL1 both P-loop NTPase),
+  nor inconsistent tiling extents — those need finer subtyping / a tiling pass.
+- Tests: `test_assign_slots_splits_lobes_and_flags_ambiguous` (lobes split, lone segment placed
+  by structure not position, merged chunk flagged), `test_to_labelled_carries_ambiguous`,
+  `test_domain_pdb_uris_skips_ambiguous_segments`; supersplit verified a no-op on OG0000412
+  (348 segments unchanged, 0 ambiguous).
+
+## 2026-07-03 — Alternative domain-splitting method: fold-CATH (`domain_method=foldseek_cath`)
+
+**What.** Added an opt-in, structural alternative to the TED domain-splitting path, ported from a colleague's proof-of-principle (`2026-aspergillus-domain-splitting`). It defines domains by `foldseek easy-search` vs **CATH50** → greedy trim-or-reject tiling → structural subtyping within each CATH-H (foldseek all-vs-all TM + average-linkage clustering), on **structured members only**. New lib `lib/cath_domain_splitting.py` holds the ported algorithm (`load_cath_map`/`resolve_cath`, `tile_domains`/`assign_domains`, `segment_tm_matrix` **with the alntmscore→[0,1] clamp**, `cluster_average_linkage`, `assign_subtypes`) plus the pipeline adapter `process_orthogroup_cath`.
+
+**Integration (schema-identical output → downstream unchanged).** The adapter reuses the existing fetch/download/writer stack (`load_og_full_sequences`, `download_pdb`, `slice_pdb_local`, `write_combined_domain_fastas`, `write_complete_members`, `write_domain_manifest`) so it emits the same manifest / per-domain FASTAs / sliced PDBs as the TED path. **D1**: `struct_subtype` → ordinal `domainN[_copyK]` (ranked by OG span; tandem copies suffixed), with `cath`/`struct_subtype` kept as manifest provenance columns and `source=foldseek_cath`. **D2**: structureless members are skipped (not projected), counted + logged. `write_domain_manifest` gained an additive, gated `cath`/`struct_subtype` passthrough (no-op for the TED path).
+
+**Toggle.** `domain_method` dispatched in the Snakefile `domain_splitting` rule (`per_protein` default → `ds.process_orthogroup`; `foldseek_cath` → `cath.process_orthogroup_cath`); `Makefile DOMAIN_METHOD`; step CLI `--domain-method {per_protein,foldseek_cath}`. TED path byte-for-byte unchanged.
+
+**Env / reference data.** `foldseek=10.941cd33` pinned in `envs/dev.yml`. CATH50 DB + `cath-domain-list.txt` live under `data/reference/` (git-ignored; recreate steps in `data/reference/README.md`); config keys `cath.{db_local,domain_list_local,bucket,db_prefix,domain_list_key}` (`Config.cath_*`, local paths excluded from the fingerprint). Reuses the existing `get_accession_to_upid` map (the colleague's `s3_accession_upid.tsv` is not needed).
+
+**Validation.** Port reproduces the colleague's OG0000412 output exactly (348 segments → 3 subtypes, sizes 176/171/1). Full pipeline run on `ogs_test11.txt` (11 OGs, run-id `2026_07_cath_test11`): splitting 11/11 `ok`; physchem 11/11; structural 6/11 + spot-check all `ok` (outliers detected); rf/scoping consuming — every modality consumes fold-CATH domains. `test_cath_domain_splitting.py` (16 tests). Full suite 253 passed / 1 skipped / 2 pre-existing S3-integration failures (unrelated). **Deferred:** stage CATH50 to S3 for headless runs (see INTEGRATION_PLAN.md); optionally project CATH subtypes onto structureless members for TED-parity.
+
 ## 2026-06-29 — Include structureless taxa in the sequence modalities
 
 **Problem.** Members with no AlphaFold model (a whole taxon lacking a UniProt reference proteome, e.g. `Aspergillus-spHF37`; or taxa whose models aren't in the AFDB set, e.g. `melleus`, `aculeatinus`) were **silently dropped at `domain_splitting`** and never reached *any* modality — not even the sequence-only ones (physchem, patristic). Audit across the 11-OG `2026_06_functionaltest` run: **234 members / 20 taxa dropped, 12 taxa lost 100%** of their members. This also explained why `melleus` (an α-amylase pI outlier) was undetectable.

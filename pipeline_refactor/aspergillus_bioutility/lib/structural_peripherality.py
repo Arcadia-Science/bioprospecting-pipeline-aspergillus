@@ -157,6 +157,15 @@ def _domain_pdb_uris_for_og(og: str, *, cfg: Config) -> dict[str, list[tuple[str
         manifest = manifest[~hs.isin(["false", "0", "nan", ""])]
         if manifest.empty:
             return out
+    # Skip segments flagged `ambiguous` by the fold-CATH supersplit (a mis-tiled chunk
+    # spanning >1 structural slot). They're recorded in the manifest for visibility but
+    # must not enter the structural baseline; the adapter also doesn't write their sliced
+    # PDB, so enumerating them would 404 the same way.
+    if "ambiguous" in manifest.columns:
+        amb = manifest["ambiguous"].astype(str).str.strip().str.lower()
+        manifest = manifest[~amb.isin(["true", "1"])]
+        if manifest.empty:
+            return out
     # One PDB per (accession, domain_label); duplicates within a manifest
     # would indicate multi-segment domains, which the slicer still writes
     # as a single per-(member, label) PDB. Deduplicate defensively.

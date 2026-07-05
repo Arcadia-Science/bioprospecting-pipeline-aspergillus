@@ -187,6 +187,38 @@ The KDE clustering in `domain_splitting` operates on **sequence position only** 
 
 The detector logic uses the same `detect_multimodal_within_tms` function the production splitter uses, so the diagnostic numbers and the splitter decisions cannot drift apart.
 
+## Domain-splitting method dispatch (`domain_method`)
+
+Domain splitting has two interchangeable implementations, selected per run by the `domain_method`
+config key (default `per_protein`). The `domain_splitting` Snakemake rule dispatches on it:
+
+- **`per_protein`** (default) — the TED path in `lib/domain_splitting.py::process_orthogroup`
+  (TED parse → KDE cluster → HMM projection → reconcile). Includes structureless members via
+  sequence projection.
+- **`foldseek_cath`** — the structural path in
+  `lib/cath_domain_splitting.py::process_orthogroup_cath` (foldseek vs CATH50 → tiling →
+  structural subtyping). Structured members only. Requires the CATH50 DB + domain list under
+  `data/reference/` (config `cath.*`; see `data/reference/README.md`) and `foldseek` on PATH.
+  Has an opt-in **`supersplit`** sub-option (`--supersplit` / `SUPERSPLIT=true` /
+  `--config supersplit=true`): when a `struct_subtype` recurs within one protein, it is split
+  into separate positional/structural slots (each its own `domainN`, no `_copy` pooling) with
+  segments assigned by TM to slot references; a segment spanning >1 slot is flagged
+  `ambiguous` — recorded in the manifest but excluded from every scored artifact (so it never
+  enters an outlier baseline). `structural_peripherality` skips `ambiguous` rows the same way
+  it skips `has_structure=False`.
+
+The dispatch is deliberately at the *method* boundary, not inside the algorithm: `foldseek_cath`
+is a separate module that **reuses the TED path's downstream writers** (`slice_pdb_local`,
+`write_combined_domain_fastas`, `write_complete_members`, `write_domain_manifest`) to emit the
+**identical artifact schema** (manifest / per-domain FASTAs / sliced PDBs) — plus `cath` /
+`struct_subtype` provenance columns and `source=foldseek_cath`. So every downstream modality
+(physchem, structural, patristic, `domain_rf`, scoping, figures, MCP, triage) is method-agnostic
+and needs no change. The TED path is untouched by the fold-CATH addition. `annotation_source`
+in the per-OG summary records which method produced a run. Threaded through the step CLI
+(`--domain-method`) and `Makefile` (`DOMAIN_METHOD`). (This is the pattern to reuse for any
+future domain-definition method: new module + adapter to the manifest schema, dispatched here.)
+Rationale and the full port/validation record live in `INTEGRATION_PLAN.md`.
+
 ## Storage strategy (S3 vs local)
 
 Rule of thumb: anything that scales with the number of OGs (or O(N²) per OG) goes to S3. Aggregated tables (one row per OG, or per OG-pair where the joint set is bounded) and the curated figures for the report stay local.

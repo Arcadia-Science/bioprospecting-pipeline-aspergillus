@@ -985,6 +985,14 @@ def write_domain_manifest(og: str, labelled: pd.DataFrame, *, cfg: Config) -> st
     if "intersegment_gap" in df.columns:
         df["intersegment_gap"] = df["intersegment_gap"].fillna(0).astype(int)
         cols.append("intersegment_gap")
+    # Provenance columns emitted by the fold-CATH method (domain_method=foldseek_cath);
+    # absent for the TED path, so this is a no-op there. `ambiguous` flags segments that
+    # span >1 supersplit slot — recorded here but excluded from the scored artifacts.
+    if "ambiguous" in df.columns:
+        df["ambiguous"] = df["ambiguous"].fillna(False).astype(bool)
+    for extra in ("cath", "struct_subtype", "ambiguous"):
+        if extra in df.columns:
+            cols.append(extra)
     out = df[cols].rename(columns={"query_name": "accession", "target_name": "source"})
     out = out.sort_values(["accession", "start"])
     with bio_io.open_for_write(uri, mode="w") as fh:
