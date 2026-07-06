@@ -2,6 +2,44 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-07-06 — Arcadia styling (`--style arcadia`) for figures + reports; figure UX; fold-CATH review hardening
+
+**Revertible Arcadia styling, opt-in via `--style arcadia`** (default `default` is byte-for-byte
+unchanged). Applies the Arcadia Science style guide. Two independent style universes, one flag each:
+- **Matplotlib figures** (`make_figures.ipynb`): a semantic `STY` palette chosen by the
+  `FIGURE_STYLE` env var — legacy colours in `default`; `arcadia_pycolor` named colours +
+  `apc.mpl.setup()` fonts/rcParams in `arcadia`. Wired via `make figures STYLE=arcadia` and
+  `build_figures_for_run.py --style arcadia`. Degrades gracefully (warns + falls back) if
+  `arcadia_pycolor`/Atkinson fonts are missing, so figure generation never breaks. The
+  peripherality heatmap uses the reversed `apc:sunset_r` under arcadia (high peripherality = the
+  saturated end). The gallery `index.html` chrome (`lib/figures.py`) also rebrands under arcadia
+  (Arcadia `:root` vars + Atkinson font stack); default gallery unchanged.
+- **HTML candidate brief** (`scripts/render_*.py`): new shared `scripts/brief_style.py` palette
+  (default = the brief's original tokens; arcadia = Arcadia brand palette + **embedded** Atkinson
+  `@font-face`, so the report is self-contained). `--style {default,arcadia}` on
+  `build_candidate_brief.py` / `render_candidate_brief.py` / `render_divergence_figure.py` /
+  `render_structure_viewer.py`, threaded through `build()`; the divergence-figure residue ramp,
+  panel accents (incl. the dark mechanism panel), and the 3Dmol cartoon colours all follow the
+  palette. The MCP is untouched (it emits data, not HTML). `arcadia-pycolor` added to `envs/dev.yml`
+  (optional — the renderers fall back to `default` without it).
+
+**PCA panels.** Each per-`(OG, domain)` physchem-PCA panel now has a marginal length-distribution
+strip on top — black = focal/kept sequences, grey = the too-short/long sequences the physchem
+length filter excludes — with the filter bounds marked. Outlier labels sit slightly further right
+of their dots for legibility.
+
+**Candidate table (gallery).** The per-modality `patristic`/`physchem`/`structural` z-columns are
+hidden by default (de-squashes the table); three checkboxes reveal each on demand. The aggregate
+`n_mod` / `max z` / `modalities` columns stay visible.
+
+**fold-CATH review hardening** (`lib/cath_domain_splitting.py`). Per-domain FASTA slices now come
+from the PDB chain (same coordinate frame as the tiling coords — no silent row-drops when the
+OG-FASTA and AlphaFold-model chain differ); `assign_domains` normalises foldseek's `query` field
+(no silent whole-OG `no_clusters`); `theader` parsing tolerates descriptive headers;
+`assign_subtypes` fails loudly on an unmapped `struct_subtype`; `segment_tm_matrix` cleans its tmp
+dir + logs stderr + tolerates a missing alignment file; `--foldseek-threads` cap under `--parallel`.
+Added integration tests for `process_orthogroup_cath` (happy + no-hits paths).
+
 ## 2026-07-04 — fold-CATH: `--supersplit` + ambiguous-segment exclusion; skip-summary fix
 
 **`--supersplit` (opt-in, `foldseek_cath` only).** Splits a `struct_subtype` that recurs

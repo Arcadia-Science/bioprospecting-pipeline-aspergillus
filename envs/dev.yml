@@ -38,3 +38,5 @@ dependencies:
       - tmtools         # Python wrapper for TM-align (domain_splitting fold-redundancy + tm_scores)
       - snakemake       # orchestrator
       - moto[server]    # S3 mocking for tests
+      - arcadia-pycolor # Arcadia figure styling (make figures STYLE=arcadia); optional — the
+                        # figures notebook falls back to the default style if it's absent

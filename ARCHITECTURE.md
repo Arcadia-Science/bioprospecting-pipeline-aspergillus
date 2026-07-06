@@ -284,6 +284,8 @@ All three share `_color_for_labels` / `_draw_protein_row` / the outlier-suffix l
 
 This split keeps the heavy artifacts on S3 (so the local repo doesn't carry ~200 MB of PNGs per run) while still giving the researcher a single local URL to browse everything.
 
+**Figure / report styling (`STYLE` / `--style`).** Colours and fonts route through a single opt-in flag, default `default` (legacy — byte-for-byte unchanged and fully revertible). `make figures STYLE=arcadia` (or `build_figures_for_run.py --style arcadia`) sets `FIGURE_STYLE=arcadia`, which (a) the notebook's style cell reads to build a semantic `STY` palette from `arcadia_pycolor` + `apc.mpl.setup()` fonts, and (b) `lib/figures.py` reads to rebrand the gallery chrome. Both fall back to legacy with a warning if `arcadia_pycolor` / the Atkinson fonts are absent, so figure generation never breaks. The HTML candidate brief has a **parallel, independent** system — `scripts/brief_style.py` (a shared default/arcadia CSS-token palette + embedded Atkinson `@font-face` for a self-contained report) threaded through the `render_*` scripts via `--style`. Two systems because one is matplotlib rcParams and the other is HTML/CSS; the MCP is in neither path (it emits data, not figures/HTML).
+
 ### `make triage` — outlier ranking + cross-modality shortlist
 
 `aspergillus_bioutility.lib.triage` aggregates each modality's outlier scores into a ranked candidate list. The three primary modalities are per-`(OG, domain, accession)` and share a uniform `|z| ≥ 3.5` outlier threshold (`DEFAULT_{PHYSCHEM,PATRISTIC,STRUCTURAL}_Z_THRESHOLD` in `lib/triage.py`):

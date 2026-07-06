@@ -51,6 +51,7 @@ from pathlib import Path
 # Reuse the figure's design system + metric/toggle machinery (same scripts/ dir).
 import render_divergence_figure as fig
 import render_structure_viewer as sv
+import brief_style
 
 esc = fig.esc
 
@@ -69,13 +70,7 @@ _STANCE = {
 # --- shared design system: the figure's tokens + components, plus brief CSS ---
 # Literal braces (NOT .format'd) so no doubling is needed.
 CSS = """
-  :root{--paper:#f4f7f6;--card:#fff;--ink:#16202e;--ink-soft:#46586b;--ink-faint:#7d8d9c;
-    --line:#dde6e4;--teal:#1f7a6d;--teal-deep:#155c52;--teal-soft:#cfe6e1;--amber:#cc7a1f;
-    --amber-soft:#f6e6cf;--neg:#c33149;--neg-soft:#f3d6dc;--slate:#5b6b7d;--good:#2d6a4f;
-    --good-soft:#d8ece1;--gap:#b07d2b;--gap-soft:#f3e6cd;
-    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
-    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
-    --serif:Georgia,"Iowan Old Style",Cambria,"Times New Roman",serif;}
+  %%ROOT%%
   *{box-sizing:border-box}
   body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased}
   .wrap{max-width:820px;margin:0 auto;padding:48px 24px 64px}
@@ -147,7 +142,7 @@ CSS = """
   ul.caveats{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
   ul.caveats li{position:relative;padding-left:18px;font-size:12px;line-height:1.45;color:var(--ink-faint)}
   ul.caveats li::before{content:"!";position:absolute;left:0;top:0;font-family:var(--mono);font-weight:700;color:var(--gap)}
-  .applied-banner{font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--gap);background:var(--gap-soft);border:1px solid #e7d3a8;border-radius:6px;padding:8px 12px;margin:0 0 16px;display:inline-block}
+  .applied-banner{font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--applied-text);background:var(--gap-soft);border:1px solid #e7d3a8;border-radius:6px;padding:8px 12px;margin:0 0 16px;display:inline-block}
   .applied-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
   .applied-card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
   .applied-card .d{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--teal-deep);font-weight:600;margin:0 0 7px}
@@ -190,7 +185,8 @@ def _evidence(rows: list[dict]) -> str:
 
 
 def _figure_block(div: dict, detail: dict | None, highlight: float, initial: str,
-                  aln_path, slice_members, slice_pad, struct_cons, struct_div):
+                  aln_path, slice_members, slice_pad, struct_cons, struct_div,
+                  style="default"):
     """Embed the FULL divergence figure's analytical sections — single source of
     truth. Renders the standalone figure via ``render_divergence_figure.build``
     (the exact domain track, conservation+structural-RMSF alignment block, real
@@ -204,7 +200,8 @@ def _figure_block(div: dict, detail: dict | None, highlight: float, initial: str
     fig.COLOR_METRIC = initial
     full = fig.build(div, detail, highlight, aln_path=aln_path,
                      slice_members=slice_members, slice_pad=slice_pad,
-                     references=None, struct_cons=struct_cons, struct_div=struct_div)
+                     references=None, struct_cons=struct_cons, struct_div=struct_div,
+                     style=style)
     css = full.split("<style>", 1)[1].split("</style>", 1)[0]
     body = full.split('<div class="wrap">', 1)[1]
     body = body[:body.rfind("</div>")]
@@ -288,7 +285,7 @@ def _derive_provenance(brief: dict, div: dict | None, detail: dict | None) -> li
     return prov
 
 
-def _structure_block(div, struct_div, detail, highlight, pdb_text, lib_js):
+def _structure_block(div, struct_div, detail, highlight, pdb_text, lib_js, style="default"):
     """Embed the interactive 3D viewer (render_structure_viewer) — single source
     of truth. Renders the standalone viewer page and splices out its CSS, the
     viewer body (the #viewer canvas + controls + legend + residue lists), and the
@@ -298,7 +295,8 @@ def _structure_block(div, struct_div, detail, highlight, pdb_text, lib_js):
     span = [span.get("start"), span.get("end")] if isinstance(span, dict) else span
     seq_hl = sv._seq_highlights(div, highlight) if div else []
     struct_hl = sv._struct_highlights(struct_div) if struct_div else []
-    full = sv.build(pdb_text, lib_js, span=span, seq_hl=seq_hl, struct_hl=struct_hl, detail=d)
+    full = sv.build(pdb_text, lib_js, span=span, seq_hl=seq_hl, struct_hl=struct_hl,
+                    detail=d, style=style)
     css = full.split("<style>", 1)[1].split("</style>", 1)[0]
     body = '<div id="viewer">' + full.split('<div id="viewer">', 1)[1].split('<p class="foot">', 1)[0]
     scripts = "<script>" + full.split("<script>", 1)[1]
@@ -315,18 +313,19 @@ def _structure_block(div, struct_div, detail, highlight, pdb_text, lib_js):
 def build(brief: dict, div: dict | None, detail: dict | None,
           highlight: float, initial: str, *, aln_path=None, slice_members=None,
           slice_pad=8, struct_cons=None, struct_div=None,
-          pdb_text=None, lib_js=None) -> str:
+          pdb_text=None, lib_js=None, style="default") -> str:
     fig.COLOR_METRIC = initial
     prov = _derive_provenance(brief, div, detail)
     fig_css, fig_block = "", ""
     if div:
         fig_css, fig_block = _figure_block(div, detail, highlight, initial, aln_path,
-                                           slice_members, slice_pad, struct_cons, struct_div)
+                                           slice_members, slice_pad, struct_cons, struct_div,
+                                           style=style)
     # Interactive 3D viewer, embedded below the sequence/structure-vs-consensus block.
     sv_css, sv_section, sv_scripts = "", "", ""
     if pdb_text and lib_js:
         sv_css, sv_section, sv_scripts = _structure_block(
-            div, struct_div, detail, highlight, pdb_text, lib_js)
+            div, struct_div, detail, highlight, pdb_text, lib_js, style=style)
     sections = [
         _hero(brief, prov),
         _stats(brief.get("stats", [])),
@@ -349,8 +348,13 @@ def build(brief: dict, div: dict | None, detail: dict | None,
     title = esc(brief.get("title", "Candidate brief"))
     # Figure CSS + viewer CSS first (their classes + the metric toggle), then the
     # brief's own additions (stats strip, evidence table, stance pills, protocol, …).
-    style = "\n".join(s for s in (fig_css, sv_css, CSS) if s)
-    return (f"<title>{title}</title>\n<style>{style}</style>\n\n"
+    css = CSS.replace("%%ROOT%%", brief_style.root_css(style))
+    style_css = "\n".join(s for s in (fig_css, sv_css, css) if s)
+    # `<!doctype>` + charset FIRST so the browser reads the page as UTF-8 — without
+    # it, file:// opens default to Latin-1 and multibyte chars (— Å α Δ × ≥ →) mojibake
+    # into "â€”" / "Ã…". The file is written UTF-8 (see main), this just declares it.
+    return ('<!doctype html>\n<meta charset="utf-8">\n'
+            f"<title>{title}</title>\n<style>{style_css}</style>\n\n"
             f'<div class="wrap">\n  {body}\n</div>\n' + fig._toggle_script() + sv_scripts)
 
 
@@ -376,6 +380,9 @@ def main() -> int:
                     "interactive 3D viewer below the figure block")
     ap.add_argument("--lib", default="scripts/assets/3Dmol-min.js",
                     help="path to inlined 3Dmol-min.js for the viewer")
+    ap.add_argument("--style", default="default", choices=("default", "arcadia"),
+                    help="visual style: `default` (legacy) or `arcadia` (Arcadia brand "
+                         "palette + embedded Atkinson fonts).")
     args = ap.parse_args()
 
     def _load(path):
@@ -404,7 +411,7 @@ def main() -> int:
                  aln_path=args.alignment, slice_members=members, slice_pad=args.slice_pad,
                  struct_cons=_load(args.struct_conservation),
                  struct_div=_load(args.struct_divergent),
-                 pdb_text=pdb_text, lib_js=lib_js)
+                 pdb_text=pdb_text, lib_js=lib_js, style=args.style)
     Path(args.out).write_text(html, encoding="utf-8")
     print(f"wrote {args.out}  ({'residue panel + ' if div else ''}"
           f"{len(brief.get('applied', []))} applied angle(s))")

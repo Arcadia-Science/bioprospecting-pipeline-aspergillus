@@ -137,7 +137,7 @@ def _reconstruct_domain_index(cross_modality_path: Path, target_path: Path) -> N
     log.info("reconstructed domain_index.csv (%d OG(s)) -> %s", len(out), target_path)
 
 
-def _execute_notebook(cfg, *, figures_dest: str) -> int:
+def _execute_notebook(cfg, *, figures_dest: str, style: str = "default") -> int:
     """Run `jupyter nbconvert --to notebook --execute --inplace` with the
     cfg-override env vars pointed at the isolated dir.
 
@@ -150,6 +150,7 @@ def _execute_notebook(cfg, *, figures_dest: str) -> int:
         "ASPERGILLUS_OVERRIDE_RUN_ID": cfg.run_id,
         "ASPERGILLUS_OVERRIDE_LOCAL_DIR": str(cfg.local_results_dir),
         "FIGURES_DEST": figures_dest,
+        "FIGURE_STYLE": style,
     }
     cmd = [
         "conda", "run", "-n", CONDA_ENV,
@@ -170,6 +171,12 @@ def main() -> int:
         help="Where to write PNGs. `local` = under the isolated dir "
              "(default; no S3 mutations); `s3` = stream to S3 under the "
              "run's prefix and use presigned URLs in the gallery.",
+    )
+    p.add_argument(
+        "--style", default="default", choices=("default", "arcadia"),
+        help="Figure styling: `default` (legacy colours/fonts) or `arcadia` "
+             "(Arcadia Science style guide via arcadia_pycolor). Falls back to "
+             "default with a warning if arcadia_pycolor/fonts are unavailable.",
     )
     p.add_argument(
         "--skip-triage", action="store_true",
@@ -209,7 +216,7 @@ def main() -> int:
 
     # Step 3: execute the notebook with the override env vars
     log.info("executing figures notebook (figures_dest=%s)...", args.figures_dest)
-    rc = _execute_notebook(cfg, figures_dest=args.figures_dest)
+    rc = _execute_notebook(cfg, figures_dest=args.figures_dest, style=args.style)
     if rc != 0:
         log.error("notebook execution failed (rc=%d)", rc)
         return rc

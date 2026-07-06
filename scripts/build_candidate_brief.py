@@ -249,6 +249,10 @@ def main() -> int:
     ap.add_argument("--threshold", type=float, default=0.7, help="divergence conservation threshold")
     ap.add_argument("--metric", default="grantham")
     ap.add_argument("--no-structure", action="store_true", help="skip the 3D viewer")
+    ap.add_argument("--style", default="default", choices=("default", "arcadia"),
+                    help="visual style: `default` (legacy) or `arcadia` (Arcadia Science "
+                         "brand palette + embedded Atkinson fonts, matching the plotting "
+                         "style guide / arcadiascience.com).")
     args = ap.parse_args()
 
     from aspergillus_bioutility.config import load_config
@@ -305,7 +309,7 @@ def main() -> int:
     lib_js = Path(args.lib).read_text() if (full_pdb and Path(args.lib).exists()) else None
     html = rcb.build(brief, div, detail, args.highlight_threshold, args.metric,
                      aln_path=str(aln_path), slice_members=members, struct_cons=struct_cons,
-                     struct_div=struct, pdb_text=pdb_text, lib_js=lib_js)
+                     struct_div=struct, pdb_text=pdb_text, lib_js=lib_js, style=args.style)
     Path(args.out).write_text(html, encoding="utf-8")
     print(f"wrote {args.out}  ({len(div['positions'])} divergent positions, "
           f"{len((struct or {}).get('positions', []))} structural, "

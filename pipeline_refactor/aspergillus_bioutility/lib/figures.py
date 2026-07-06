@@ -31,6 +31,7 @@ import html
 import io
 import json
 import logging
+import os
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -452,6 +453,26 @@ def _resolve_fig(uri: str, *, output_dir: Path) -> dict:
 # Embedded HTML template. The `{...}` placeholders are interpolated via
 # str.format AT THE END of generate_gallery, so JS/CSS curly braces are
 # escaped as `{{ }}` throughout.
+def _gallery_arcadia_css() -> str:
+    """Arcadia-brand override for the gallery chrome, injected at the end of the
+    page <style> when FIGURE_STYLE=arcadia — overrides the :root vars + fonts so
+    the gallery PAGE (not just the plot PNGs) matches the Arcadia palette /
+    arcadiascience.com. Uses the Atkinson font-family stack rather than embedding
+    (the gallery already loads external DataTables CSS + presigned images and the
+    fonts are installed locally). Returns "" for the default style, leaving the
+    gallery unchanged (fully revertible)."""
+    return (
+        ":root{"
+        "--bg:#FFFFFF;--fg:#09090A;--muted:#8F8885;--border:#EBEDE8;"
+        "--accent:#3B9886;--accent-dark:#2B7566;"
+        "--warn-bg:#F5E4BE;--warn-border:#F7B846;"
+        "--hi-2:#FFE0D2;--hi-3:#F8C5C1;--row-hover:#F5F7F6;}"
+        "body{font-family:'Atkinson Hyperlegible Next','Atkinson Hyperlegible',"
+        "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}"
+        "code,kbd,pre{font-family:'Atkinson Hyperlegible Mono',ui-monospace,Menlo,monospace;}"
+    )
+
+
 _GALLERY_TEMPLATE = r"""<!doctype html>
 <html lang="en">
 <head>
@@ -610,6 +631,7 @@ details.og-section[open] summary::before {{ content: "▾ "; }}
 .dataTables_filter input {{ padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px; min-width: 280px; }}
 .dataTables_paginate .paginate_button {{ padding: 4px 8px !important; margin: 0 2px !important; }}
 .dataTables_info, .dataTables_length {{ font-size: 12px; color: var(--muted); }}
+{style_css}
 </style>
 </head>
 <body>
@@ -870,6 +892,10 @@ $(document).ready(function() {{
                 // put "1000–…" before "234–…".
                 {{ targets: [COL.DOMAIN_SPAN], className: 'acc', orderable: false }},
                 {{ targets: [COL.FLAGS_INDEX], visible: false, searchable: true }},
+                // Per-modality z columns hidden by default — the checkboxes above
+                // the table reveal them. Keeps the default view from squashing
+                // (the aggregate n_mod / max z / modalities columns stay visible).
+                {{ targets: [COL.PATRISTIC_Z, COL.PHYSCHEM_Z, COL.STRUCTURAL_Z], visible: false }},
             ],
             createdRow: function(row, data) {{
                 const nMod = data[COL.N_MOD], nModFdr = data[COL.N_MOD_FDR];
@@ -881,6 +907,16 @@ $(document).ready(function() {{
                 search: "Search:",
                 searchPlaceholder: "OG, accession, gene, protein name, organism, human gene...",
             }},
+        }});
+        // Per-modality column visibility: each checkbox shows/hides its z column.
+        // Columns start hidden (columnDefs visible:false), so the boxes start
+        // unchecked and checking one reveals that column.
+        [['patristic', COL.PATRISTIC_Z], ['physchem', COL.PHYSCHEM_Z],
+         ['structural', COL.STRUCTURAL_Z]].forEach(function(pair) {{
+            var cb = document.getElementById('colvis-' + pair[0]);
+            if (cb) cb.addEventListener('change', function() {{
+                dt.column(pair[1]).visible(cb.checked);
+            }});
         }});
         $('#triage-table tbody').on('click', 'tr', function() {{
             const data = dt.row(this).data();
@@ -1356,14 +1392,21 @@ def generate_gallery(
         'Red = z ≥ +2 (significantly higher than the length-matched bulk); '
         'blue = z ≤ −2 (significantly lower); hollow = not driving the outlier. '
         'Hover any circle for the exact z.</p>'
+        '<div class="colvis-controls" style="margin:6px 0 12px;font-size:13px;'
+        'display:flex;gap:16px;align-items:center;flex-wrap:wrap">'
+        '<span style="color:#667;font-weight:600">show per-modality z columns:</span>'
+        '<label style="cursor:pointer"><input type="checkbox" id="colvis-patristic"> patristic</label>'
+        '<label style="cursor:pointer"><input type="checkbox" id="colvis-physchem"> physchem</label>'
+        '<label style="cursor:pointer"><input type="checkbox" id="colvis-structural"> structural</label>'
+        '</div>'
         '<table id="triage-table" class="display compact"><thead><tr>'
         '<th>OG</th><th>domain</th><th>accession</th>'
         '<th title="domain start–end in the parent protein (residue positions)">domain span (aa)</th>'
         '<th>gene</th><th>protein name</th><th>organism</th>'
         '<th>human gene</th>'
         '<th>patristic</th><th>physchem</th><th>structural</th>'
-        '<th title="modalities flagging at z >= 3.5">n_mod</th>'
-        '<th title="modalities flagging at BH q <= 0.05">n_mod_fdr</th>'
+        '<th title="modalities flagging at z >= 3.5 (effect-size threshold)">z-sig-mod</th>'
+        '<th title="modalities flagging at BH q <= 0.05 (FDR-controlled)">fdr-sig-mod</th>'
         '<th>max z</th><th>min q</th><th>modalities</th>'
         '<th title="per-physchem-feature drivers (z ≥ ±2)">physchem drivers</th>'
         '<th class="hidden-col">flags</th>'
@@ -1406,6 +1449,7 @@ def generate_gallery(
     # Escape `</script` inside the JSON so embedded HTML strings can't break out.
     json_data = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
 
+    _fig_style = os.environ.get("FIGURE_STYLE", "default").strip().lower()
     html_out = _GALLERY_TEMPLATE.format(
         title=html.escape(title),
         meta=meta,  # already HTML-escaped above
@@ -1414,6 +1458,8 @@ def generate_gallery(
         triage_section=triage_section,
         per_og_section=per_og_section,
         json_data=json_data,
+        # Arcadia brand override for the page chrome (empty for default style).
+        style_css=(_gallery_arcadia_css() if _fig_style == "arcadia" else ""),
     )
     # Atomic write: a crash or two concurrent gallery builds must not leave a
     # truncated index.html that the next browser load sees as the canonical page.

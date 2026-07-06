@@ -30,6 +30,13 @@ import html
 import json
 from pathlib import Path
 
+import brief_style
+
+# Residue divergence-ramp endpoints (pale -> saturated). Overwritten per-style by
+# build(); metric_style() + the .gradbar legend read these so the tile shading and
+# the legend swatch stay in sync with the active style.
+RAMP_LO, RAMP_HI = "#fbf1e0", "#8f3d0a"
+
 GAP_CHARS = "-."
 
 # Side-chain properties for the auto mechanism panel. Charge at ~pH 7; His is
@@ -163,7 +170,7 @@ def metric_style(cons: str | None, tgt: str | None, metric: str) -> str:
         return ("background:repeating-linear-gradient(45deg,#efe7da 0 3px,#fff 3px 6px);"
                 "color:var(--ink-faint);border-color:var(--line)")
     f = f ** 0.75  # gamma < 1 keeps mid-range swaps visible
-    return (f"background:{_lerp_hex('#fbf1e0', '#8f3d0a', f)};"
+    return (f"background:{_lerp_hex(RAMP_LO, RAMP_HI, f)};"
             f"color:{'#fff' if f >= 0.5 else '#6b3d12'};border-color:var(--amber)")
 
 
@@ -209,6 +216,15 @@ def accession_from_header(h: str) -> str:
     return parts[1] if len(parts) >= 2 else h
 
 
+def _is_key(conservation: float, highlight: float) -> bool:
+    """Whether a column counts as near-invariant (gets outlined + pulled into the
+    slice panel). Compares the DISPLAYED, whole-percent conservation against the
+    threshold, so a 0.947 column shown as "95%" is treated as 95% — the outline
+    matches the number on the bar instead of contradicting it (e.g. label 95% but
+    unhighlighted because 0.947 < 0.95)."""
+    return round(conservation * 100) >= round(highlight * 100)
+
+
 def alignment_evidence(aln_path, positions, highlight, slice_members, pad):
     """From the real MSA: per-key-column residue counts, and a real sequence
     slice (genuine flanking residues from real homologs). Returns
@@ -230,7 +246,7 @@ def _distributions(aln, positions):
 
 
 def _slice_html(aln, positions, highlight, slice_members, pad, max_span=40):
-    key = [p for p in positions if p["conservation"] >= highlight]
+    key = [p for p in positions if _is_key(p["conservation"], highlight)]
     if not key or not slice_members:
         return ""
     allcols = sorted(p["alignment_col"] for p in key)
@@ -348,7 +364,13 @@ def _struct_cons_map(struct_cons) -> dict:
 
 def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
           slice_members=None, slice_pad=8, references=None,
-          struct_cons=None, struct_div=None) -> str:
+          struct_cons=None, struct_div=None, style="default") -> str:
+    # Point the residue-divergence ramp at the active style's endpoints. metric_style()
+    # and the .gradbar legend read these module globals. embed_fonts=False: the top-level
+    # brief embeds the fonts once; a standalone figure references them by family name.
+    global RAMP_LO, RAMP_HI
+    _pal = brief_style.palette(style)
+    RAMP_LO, RAMP_HI = _pal["ramp_lo"], _pal["ramp_hi"]
     positions = [p for p in div.get("positions", []) if p.get("kind") == "substitution"]
     positions.sort(key=lambda p: p["alignment_col"])
     span = div.get("domain_span") or [None, None]
@@ -368,7 +390,7 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
 
     net = sum(CHARGE.get(p["target_aa"], 0) - CHARGE.get(p["consensus_aa"], 0)
               for p in positions)
-    key_positions = [p for p in positions if p["conservation"] >= highlight]
+    key_positions = [p for p in positions if _is_key(p["conservation"], highlight)]
 
     # ---- real-alignment evidence (optional): residue counts + sequence slice
     dist_by_col, slice_html = {}, ""
@@ -395,7 +417,7 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
         else:
             continue
         pct = min(99.0, max(0.0, pct))
-        key = p["conservation"] >= highlight
+        key = _is_key(p["conservation"], highlight)
         ticks.append(f"<div class='tick{' focus' if key else ''}' style='left:{pct:.1f}%'></div>")
         if key:
             lab = f"{p['consensus_aa']}{cr}{p['target_aa']}"
@@ -419,7 +441,7 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
     # ---- alignment block rows
     def cols_html(render) -> str:
         return "".join(
-            f"<span class='col{' key' if p['conservation'] >= highlight else ''}'>"
+            f"<span class='col{' key' if _is_key(p['conservation'], highlight) else ''}'>"
             f"{render(p)}</span>" for p in positions)
 
     bars = cols_html(lambda p: f"<span class='cbar'><i style='height:{max(6, round(p['conservation']*46))}px'></i></span>")
@@ -432,7 +454,7 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
 
     def _tgt_tile(p):
         c, t = p["consensus_aa"], p["target_aa"]
-        key = " key" if p["conservation"] >= highlight else ""
+        key = " key" if _is_key(p["conservation"], highlight) else ""
         # Embed BOTH metrics so the page can recolour live without re-rendering.
         data = " ".join(
             f"data-style-{m}='{metric_style(c, t, m)}' "
@@ -582,18 +604,17 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
         source=esc(div.get("source", "")), acc=esc(acc),
         plddt_note=(f" The domain model is high-confidence (mean pLDDT {plddt:.1f})."
                     if plddt is not None else ""),
+        root_css=brief_style.root_css(style, embed_fonts=False),
+        ramp_lo=RAMP_LO, ramp_hi=RAMP_HI,
         metric_name=METRIC_NAMES[COLOR_METRIC],
     ) + _toggle_script()
 
 
-TEMPLATE = """<title>{title}</title>
+TEMPLATE = """<!doctype html>
+<meta charset="utf-8">
+<title>{title}</title>
 <style>
-  :root{{--paper:#f4f7f6;--card:#fff;--ink:#16202e;--ink-soft:#46586b;--ink-faint:#7d8d9c;
-    --line:#dde6e4;--teal:#1f7a6d;--teal-deep:#155c52;--teal-soft:#cfe6e1;--amber:#cc7a1f;
-    --amber-soft:#f6e6cf;--neg:#c33149;--neg-soft:#f3d6dc;--slate:#5b6b7d;
-    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
-    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
-    --serif:Georgia,"Iowan Old Style",Cambria,"Times New Roman",serif;}}
+  {root_css}
   *{{box-sizing:border-box}}
   body{{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);
     line-height:1.55;-webkit-font-smoothing:antialiased}}
@@ -630,28 +651,28 @@ TEMPLATE = """<title>{title}</title>
   .cbar i{{display:block;width:20px;background:var(--teal);border-radius:2px 2px 0 0;opacity:.85}}
   .cpct{{font-family:var(--mono);font-size:9.5px;color:var(--ink-faint);margin-bottom:4px;font-variant-numeric:tabular-nums}}
   .tile{{width:40px;height:40px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;font-size:18px;border:1px solid var(--line)}}
-  .tile.cons{{background:#eef6f4;color:var(--teal-deep)}}
-  .tile.tam.diff{{background:var(--amber-soft);color:#9a5c14;border-color:var(--amber)}}
+  .tile.cons{{background:var(--cons-bg);color:var(--teal-deep)}}
+  .tile.tam.diff{{background:var(--amber-soft);color:var(--amber-text);border-color:var(--amber)}}
   .tile.tam.diff.key{{outline:2px solid var(--amber);outline-offset:1px}}
   .colnum{{font-family:var(--mono);font-size:10.5px;color:var(--ink-faint);margin-top:6px;font-variant-numeric:tabular-nums;writing-mode:vertical-rl;transform:rotate(180deg);height:34px}}
   .srmsf{{width:40px;height:24px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;border-radius:4px;font-variant-numeric:tabular-nums;margin-top:4px}}
-  .srmsf.cons{{background:#dcefe9;color:var(--teal-deep)}}
-  .srmsf.mid{{background:var(--amber-soft);color:#9a5c14}}
-  .srmsf.hi{{background:#f3d6dc;color:var(--neg)}}
+  .srmsf.cons{{background:var(--srmsf-cons);color:var(--teal-deep)}}
+  .srmsf.mid{{background:var(--amber-soft);color:var(--amber-text)}}
+  .srmsf.hi{{background:var(--srmsf-hi);color:var(--neg)}}
   .srmsf.div{{background:var(--neg);color:#fff;font-weight:700}}
   .srmsf.none{{color:var(--ink-faint)}}
   .col.key .colnum{{color:var(--amber);font-weight:600}}
   .aln-legend{{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--ink-soft);margin-top:18px}}
   .lg{{display:inline-flex;align-items:center;gap:7px}}
   .sw{{width:14px;height:14px;border-radius:3px;border:1px solid var(--line)}}
-  .sw.cons{{background:#eef6f4}} .sw.diff{{background:var(--amber-soft);border-color:var(--amber)}}
+  .sw.cons{{background:var(--cons-bg)}} .sw.diff{{background:var(--amber-soft);border-color:var(--amber)}}
   .sw.key{{background:var(--amber-soft);outline:2px solid var(--amber);outline-offset:-3px}}
-  .gradbar{{width:210px;height:14px;border-radius:3px;border:1px solid var(--line);background:linear-gradient(90deg,#fbf1e0,#8f3d0a)}}
+  .gradbar{{width:210px;height:14px;border-radius:3px;border:1px solid var(--line);background:linear-gradient(90deg,{ramp_lo},{ramp_hi})}}
   .gradends{{display:flex;justify-content:space-between;width:210px;font-family:var(--mono);font-size:10.5px;color:var(--ink-faint);margin-top:3px}}
   .metric-toggle{{display:inline-flex;align-items:center;gap:8px;margin:0 0 16px;font-family:var(--mono)}}
   .mt-label{{color:var(--ink-faint);text-transform:uppercase;letter-spacing:.11em;font-size:10.5px}}
   .mbtn{{font-family:var(--mono);font-size:12px;padding:5px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);border-radius:6px;cursor:pointer}}
-  .mbtn[aria-pressed="true"]{{background:var(--amber-soft);border-color:var(--amber);color:#9a5c14;font-weight:600}}
+  .mbtn[aria-pressed="true"]{{background:var(--amber-soft);border-color:var(--amber);color:var(--amber-text);font-weight:600}}
   .mbtn:focus-visible{{outline:2px solid var(--teal);outline-offset:2px}}
   .tile.tam{{transition:background .16s ease,color .16s ease}}
   @media (prefers-reduced-motion:reduce){{.tile.tam{{transition:none}}}}
@@ -662,16 +683,16 @@ TEMPLATE = """<title>{title}</title>
   .coords{{font-family:var(--mono);font-size:12px;color:var(--ink-faint);margin-left:auto}}
   .role{{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;padding:3px 8px;border-radius:4px}}
   .role.charge{{background:var(--neg-soft);color:var(--neg)}}
-  .role.arom{{background:var(--amber-soft);color:#9a5c14}}
+  .role.arom{{background:var(--amber-soft);color:var(--amber-text)}}
   .cons-note{{font-size:13px;color:var(--ink-soft);margin:0}}
-  .mech{{background:#10202c;color:#e7eef0;border-radius:14px;padding:28px 26px}}
-  .mech-eyebrow{{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#79c8bb;font-weight:600;margin:0 0 18px}}
+  .mech{{background:var(--mech-bg);color:var(--mech-fg);border-radius:14px;padding:28px 26px}}
+  .mech-eyebrow{{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mech-accent);font-weight:600;margin:0 0 18px}}
   .mech-flow{{display:flex;gap:14px;flex-wrap:wrap}}
-  .mech-out{{background:linear-gradient(160deg,#1d4b41,#163b34);border:1px solid #2c6a5c;border-radius:10px;padding:18px 22px;display:flex;flex-direction:column;gap:6px}}
+  .mech-out{{background:linear-gradient(160deg,var(--mech-out-a),var(--mech-out-b));border:1px solid var(--mech-out-border);border-radius:10px;padding:18px 22px;display:flex;flex-direction:column;gap:6px}}
   .mech-out .pi{{font-family:var(--serif);font-size:24px;font-weight:600;color:#fff}}
-  .mech-out .pi.sub{{font-size:18px}} .mech-out .pi .up{{color:#7fe3c8}}
-  .mech-out .z{{font-family:var(--mono);font-size:12px;color:#9fd9cd}}
-  .mech-cap{{font-size:13px;color:#a9c2c0;margin:18px 0 0;line-height:1.5}}
+  .mech-out .pi.sub{{font-size:18px}} .mech-out .pi .up{{color:var(--mech-up)}}
+  .mech-out .z{{font-family:var(--mono);font-size:12px;color:var(--mech-z)}}
+  .mech-cap{{font-size:13px;color:var(--mech-cap);margin:18px 0 0;line-height:1.5}}
   .slice .slice-scroll{{overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.7}}
   .srow{{display:flex;align-items:center;white-space:nowrap}}
   .slab{{flex:0 0 96px;text-align:right;padding-right:12px;color:var(--ink-faint);font-size:11px}}
@@ -679,7 +700,7 @@ TEMPLATE = """<title>{title}</title>
   .srow code{{color:var(--ink-soft);letter-spacing:1px}}
   .srow code.tgt{{color:var(--ink);font-weight:600}}
   .srow code.ruler{{color:var(--amber);letter-spacing:1px}}
-  .kcol{{background:var(--amber-soft);color:#9a5c14;border-radius:3px;padding:0 1px;font-weight:700}}
+  .kcol{{background:var(--amber-soft);color:var(--amber-text);border-radius:3px;padding:0 1px;font-weight:700}}
   code.tgt .kcol{{outline:1.5px solid var(--amber)}}
   .stag{{color:var(--amber);font-size:11px;padding-left:8px}}
   .reflist{{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:12px}}
@@ -812,6 +833,8 @@ def main() -> int:
     ap.add_argument("--struct-divergent", help="this protein's structural-divergence "
                     "(analyze_structural_divergence JSON, or *_struct_divergent.csv rows) — "
                     "marks structurally-divergent columns + a Structure section")
+    ap.add_argument("--style", default="default", choices=("default", "arcadia"),
+                    help="visual style: `default` (legacy) or `arcadia` (Arcadia brand palette).")
     args = ap.parse_args()
 
     global COLOR_METRIC
@@ -836,7 +859,8 @@ def main() -> int:
     Path(args.out).write_text(build(div, detail, args.highlight_threshold,
                                     aln_path=args.alignment, slice_members=members,
                                     slice_pad=args.slice_pad, references=references,
-                                    struct_cons=struct_cons, struct_div=struct_div))
+                                    struct_cons=struct_cons, struct_div=struct_div,
+                                    style=args.style))
     n = len([p for p in div.get("positions", []) if p.get("kind") == "substitution"])
     print(f"wrote {args.out}  ({n} substitution columns; "
           f"highlight ≥{round(args.highlight_threshold*100)}%)")

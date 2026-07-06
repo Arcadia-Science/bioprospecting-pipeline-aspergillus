@@ -29,14 +29,11 @@ import html
 import json
 from pathlib import Path
 
+import brief_style
+
 # Design tokens shared with the divergence figure / brief.
 CSS = """
-  :root{--paper:#f4f7f6;--card:#fff;--ink:#16202e;--ink-soft:#46586b;--ink-faint:#7d8d9c;
-    --line:#dde6e4;--teal:#1f7a6d;--teal-deep:#155c52;--teal-soft:#cfe6e1;--amber:#cc7a1f;
-    --amber-soft:#f6e6cf;--neg:#c33149;--neg-soft:#f3d6dc;--violet:#7b3fa0;--slate:#5b6b7d;
-    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
-    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
-    --serif:Georgia,"Iowan Old Style",Cambria,"Times New Roman",serif;}
+  %%ROOT%%
   *{box-sizing:border-box}
   body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased}
   .wrap{max-width:820px;margin:0 auto;padding:48px 24px 64px}
@@ -113,7 +110,10 @@ def _struct_highlights(struct):
     return out
 
 
-def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail) -> str:
+def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style="default") -> str:
+    pal = brief_style.palette(style)
+    # residue-class marker colours (also used for the CSS chips via --neg/--amber/--violet).
+    colors = {"seq": pal["mark_seq"], "struct": pal["mark_struct"], "both": pal["mark_both"]}
     d = detail or {}
     acc = d.get("accession", "")
     organism = d.get("organism", "")
@@ -138,7 +138,7 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail) -> str
     # All highlighted residues are shown on the cartoon/backbone only (no
     # sticks): the colour marks the position; sticks added side-chain clutter
     # without adding information for either the sequence or structural class.
-    residues_cfg = [{"resi": r, "color": COLORS[k]} for r, k, _, _ in seq_items + struct_items]
+    residues_cfg = [{"resi": r, "color": colors[k]} for r, k, _, _ in seq_items + struct_items]
 
     chips = [f"<span class='tag'><b>{esc(acc)}</b>{' · ' + esc(organism) if organism else ''}</span>"]
     if og:
@@ -179,7 +179,9 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail) -> str
     }
     # Plain-string template with %%TOKEN%% markers (NOT an f-string / .format) so
     # the brace-heavy inlined library, CSS, and JS need no escaping.
-    template = """<title>%%TITLE%%</title>
+    template = """<!doctype html>
+<meta charset="utf-8">
+<title>%%TITLE%%</title>
 <style>%%CSS%%</style>
 
 <div class="wrap">
@@ -199,8 +201,8 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail) -> str
   </div>
   %%HINT%%
   <div class="legend">
-    <span class="lg"><span class="dot" style="background:#d9e2e1"></span> protein</span>
-    <span class="lg"><span class="dot" style="background:#1f7a6d"></span> outlier domain</span>
+    <span class="lg"><span class="dot" style="background:%%CARTOON_REST%%"></span> protein</span>
+    <span class="lg"><span class="dot" style="background:%%CARTOON_DOMAIN%%"></span> outlier domain</span>
     <span class="lg"><span class="dot" style="background:#c33149"></span> sequence near-invariant break</span>
     <span class="lg"><span class="dot" style="background:#cc7a1f"></span> structurally divergent</span>
     %%BOTH_LEGEND%%
@@ -231,10 +233,10 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail) -> str
     function paint(domainOnly) {
       viewer.setStyle({}, {});
       if (domainOnly && CFG.span) {
-        viewer.setStyle({resi: CFG.span[0] + "-" + CFG.span[1]}, {cartoon: {color: "#1f7a6d"}});
+        viewer.setStyle({resi: CFG.span[0] + "-" + CFG.span[1]}, {cartoon: {color: "%%CARTOON_DOMAIN%%"}});
       } else {
-        viewer.setStyle({}, {cartoon: {color: "#d9e2e1"}});
-        if (CFG.span) viewer.setStyle({resi: CFG.span[0] + "-" + CFG.span[1]}, {cartoon: {color: "#1f7a6d"}});
+        viewer.setStyle({}, {cartoon: {color: "%%CARTOON_REST%%"}});
+        if (CFG.span) viewer.setStyle({resi: CFG.span[0] + "-" + CFG.span[1]}, {cartoon: {color: "%%CARTOON_DOMAIN%%"}});
       }
       CFG.residues.forEach(function(r) {
         if (!shown[r.resi]) return;
@@ -286,8 +288,11 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail) -> str
 })();
 </script>
 """
+    _css = CSS.replace("%%ROOT%%", brief_style.root_css(style, embed_fonts=False))
     return (template
-            .replace("%%CSS%%", CSS)
+            .replace("%%CSS%%", _css)
+            .replace("%%CARTOON_DOMAIN%%", pal["cartoon_domain"])
+            .replace("%%CARTOON_REST%%", pal["cartoon_rest"])
             .replace("%%TITLE%%", title)
             .replace("%%LEDE%%", lede)
             .replace("%%CHIPS%%", "\n    ".join(chips))
@@ -317,6 +322,8 @@ def main() -> int:
     ap.add_argument("--highlight-threshold", type=float, default=0.95,
                     help="conservation cutoff for a near-invariant break to be drawn red")
     ap.add_argument("--out", default="structure_viewer.html")
+    ap.add_argument("--style", default="default", choices=("default", "arcadia"),
+                    help="visual style: `default` (legacy) or `arcadia` (Arcadia brand palette).")
     args = ap.parse_args()
 
     lib_path = Path(args.lib)
@@ -333,7 +340,7 @@ def main() -> int:
     seq_hl = _seq_highlights(div, args.highlight_threshold) if div else []
     struct_hl = _struct_highlights(struct) if struct else []
     html_out = build(pdb_text, lib_js, span=args.domain_span,
-                     seq_hl=seq_hl, struct_hl=struct_hl, detail=detail)
+                     seq_hl=seq_hl, struct_hl=struct_hl, detail=detail, style=args.style)
     Path(args.out).write_text(html_out, encoding="utf-8")
     print(f"wrote {args.out}  ({len(seq_hl)} red + {len(struct_hl)} amber residues; "
           f"{len(html_out)//1024} KB self-contained)")

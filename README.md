@@ -11,7 +11,8 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 ├── pipeline_refactor/              # The active high-throughput pipeline
 │   ├── aspergillus_bioutility/     # Installable Python package
 │   │   ├── lib/                    # Processing logic (per-OG + post-pipeline)
-│   │   │   ├── domain_splitting.py     # per-OG, in DAG
+│   │   │   ├── domain_splitting.py     # per-OG, in DAG (TED / per-protein method)
+│   │   │   ├── cath_domain_splitting.py # per-OG, in DAG (fold-CATH method, structural)
 │   │   │   ├── domain_properties.py    # per-OG, in DAG
 │   │   │   ├── domain_rf.py            # per-OG, in DAG
 │   │   │   ├── tm_scores.py            # per-OG, in DAG (full mode)
@@ -42,6 +43,7 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 │   ├── protein_structures/alphafold/pdb_accessions/   # *_present_genes.txt per proteome
 │   ├── protein_structures/alphafold/ted_lookup.pkl    # TED domain lookup
 │   ├── domain_splitting/pfam_db/                       # Pfam-A.hmm + hmmpress indices
+│   ├── reference/                                       # CATH50 foldseek DB + domain list (fold-CATH method; see reference/README.md)
 │   ├── summaries/                                       # ⬅ Pipeline writes here (aggregated CSVs)
 │   ├── figures/                                         # `make figures` — local HTML gallery
 │   └── triage/                                          # `make triage` — ranked candidates
@@ -62,7 +64,7 @@ Per orthogroup, the pipeline runs **eight** steps (which fall naturally into two
 
 | # | Step | What it does |
 |---|---|---|
-| 1 | `domain_splitting` | Annotates each member protein with domain boundaries (TED → KDE clustering → Pfam fallback → HMM projection → TM-align fold-redundancy → canonical `domainN[_copyM]` labels). Sequences sliced from the **OG FASTA** (`noveltree.og_fasta_prefixes`) — not the WITCH-aligned MSA — so TED's full-chain `env_from`/`env_to` coords land on the right residues (see `witch_bug_report.md`). Emits per-OG domain FASTAs, sliced PDBs, and a manifest. Opt-in: pass `--config enable_subclustering=true` to insert a KDE-based within-cluster split between KDE clustering and fold-redundancy (catches positionally-overlapping but structurally distinct sub-populations). |
+| 1 | `domain_splitting` | Annotates each member protein with domain boundaries and emits per-OG domain FASTAs, sliced PDBs, and a manifest. Two selectable methods (`DOMAIN_METHOD`): **`per_protein`** *(default, TED)* — TED → KDE clustering → Pfam fallback → HMM projection → TM-align fold-redundancy → canonical `domainN[_copyM]` labels. Sequences sliced from the **OG FASTA** (`noveltree.og_fasta_prefixes`) — not the WITCH-aligned MSA — so TED's full-chain `env_from`/`env_to` coords land on the right residues. Opt-in `--config enable_subclustering=true` inserts a KDE-based within-cluster split. **`foldseek_cath`** — a structural alternative (ported from `2026-aspergillus-domain-splitting`): foldseek `easy-search` of each AlphaFold structure vs the **CATH50** DB → greedy trim-or-reject tiling → structural subtyping within each CATH superfamily (all-vs-all TM + average-linkage cut). Structured members only (structureless taxa are skipped in this mode). Optional `SUPERSPLIT=true` splits a subtype that recurs within one protein (e.g. a helicase's two RecA lobes) into separate `domainN` slots instead of pooling them as `_copy`s; segments spanning >1 slot are flagged `ambiguous` and excluded from outlier detection. See "Running the fold-CATH method" below. |
 | 2 | `domain_properties` | Per-domain physicochemical analysis. Computes 10 BioPython properties per length-filtered sequence (all persisted in the per-domain property TSV for future analyses) and runs PCA + IsolationForest + Mahalanobis outlier detection on a curated 7-feature subset (excludes `molecular_weight`, `helix_fraction`, `sheet_fraction` — see `OUTLIER_FEATURE_EXCLUDE`). Rolls per-domain iForest scores up to a per-protein "physchem peripherality" z-score. |
 | 3 | `domain_rf` | For each (OG, domain): align with MAFFT → build tree with IQ-TREE → compute pairwise patristic distances → compute Robinson-Foulds distance vs the parent OG's full-protein tree. Surfaces domains whose phylogeny disagrees with the protein's. |
 | 4 | `patristic_peripherality` | Per-(OG, domain, leaf) MAD-z of mean patristic distance over the domain tree from step 3. High `|z|` = leaf sits on a long, lonely branch. Outlier flag at `|z| > 3.5` (`DEFAULT_PATRISTIC_Z_THRESHOLD`). |
@@ -82,7 +84,7 @@ These two steps aren't part of the Snakemake DAG; they read the pipeline's outpu
 
 | Step | What it does |
 |---|---|
-| `make figures` | Re-executes `pipeline_refactor/notebooks/make_figures.ipynb`. Renders 6 aggregate plots + per-OG plots: **three architecture variants** (linear `<OG>_architecture.png`, species-tree-aligned `<OG>_species_architecture.png`, gene-tree-aligned `<OG>_gene_tree_architecture.png`), RF-per-domain, outlier PCA, multi-modality domain trees with 3 dots per tip, TM-vs-sequence-divergence per `(OG, domain)`. Default destination is S3 (`s3://.../figures/`); a local HTML gallery at `data/figures/index.html` embeds 7-day presigned URLs so you can browse every figure in a browser without downloading anything. `FIGURES_DEST=local` reverts to on-disk only. |
+| `make figures` | Re-executes `pipeline_refactor/notebooks/make_figures.ipynb`. Renders 6 aggregate plots + per-OG plots: **three architecture variants** (linear `<OG>_architecture.png`, species-tree-aligned `<OG>_species_architecture.png`, gene-tree-aligned `<OG>_gene_tree_architecture.png`), RF-per-domain, outlier PCA, multi-modality domain trees with 3 dots per tip, TM-vs-sequence-divergence per `(OG, domain)`. Default destination is S3 (`s3://.../figures/`); a local HTML gallery at `data/figures/index.html` embeds 7-day presigned URLs so you can browse every figure in a browser without downloading anything. `FIGURES_DEST=local` reverts to on-disk only. **Styling:** `make figures STYLE=arcadia` applies the Arcadia Science style guide (colours + Atkinson fonts via `arcadia_pycolor`, plus the branded gallery chrome); default styling is unchanged and is used automatically if `arcadia_pycolor`/the Atkinson fonts aren't installed. |
 | `make triage` | Aggregates per-modality outlier scores into a ranked candidate list. Joins `physchem_top.csv` · `patristic_top.csv` · `structural_top.csv` (all per-`(OG, domain, accession)` at `|z| ≥ 3.5`) into `cross_modality.csv` — proteins flagged by ≥2 modalities sort to the top, three-of-three sit at the very top. `rf_top.csv` (per-`(OG, domain)` tree discordance) is kept as a side table for drill-down. UniProt gene names + species are pulled from `rest.uniprot.org` (cached locally so re-runs are free) so the shortlist isn't just opaque accessions. |
 
 An optional MCP server in `mcp/` exposes the gallery's triage data + S3 artifacts to
@@ -107,29 +109,32 @@ The S3 namespace is **shared** across modes — running `domain_only` first and 
 
 ## Installation
 
-The pipeline expects a conda environment named `aspergillus-bioutility-env` with the bioinformatics tools available:
+The pipeline expects a conda environment named `aspergillus-bioutility-env`. The shipped
+`envs/dev.yml` is self-contained — it pulls the full scientific stack **and** every external
+binary the pipeline shells out to (MAFFT, IQ-TREE, HMMER, **foldseek**), plus the pip-only
+deps (`tmtools`, `snakemake`). No separate bio-tools install is needed.
 
 ```bash
 # 1. Clone
 git clone https://github.com/Arcadia-Science/2026-aspergillus-bioutility
 cd 2026-aspergillus-bioutility
 
-# 2. Conda env (the shipped envs/dev.yml is minimal — see "Bio-tools" below for the full toolchain)
+# 2. Conda env — installs the scientific stack + all external binaries + pip deps
 mamba env create -n aspergillus-bioutility-env --file envs/dev.yml
 conda activate aspergillus-bioutility-env
 
-# 3. Bio-tools (HMMER, MAFFT, IQ-TREE, ete3, tmtools)
-mamba install -c bioconda -c conda-forge mafft iqtree hmmer ete3 biopython
-pip install tmtools
-
-# 4. Install the pipeline package (editable)
+# 3. Install the pipeline package (editable)
 pip install -e 'pipeline_refactor/[dev]'
 
-# 5. Verify
-which mafft iqtree hmmscan
+# 4. Verify — the four external binaries + the package + the test suite
+which mafft iqtree hmmscan foldseek
 python -c "import aspergillus_bioutility; print(aspergillus_bioutility.__version__)"
 pytest pipeline_refactor/tests/ -m "not s3 and not slow and not legacy_data"     # ~190 tests
 ```
+
+> **foldseek** is only exercised by the `foldseek_cath` domain-splitting method. It is pinned
+> to `foldseek=10.941cd33` in `envs/dev.yml`; the default `per_protein` (TED) method does not
+> need it. See "Running the fold-CATH method" and `data/reference/README.md`.
 
 ---
 
@@ -142,6 +147,7 @@ pytest pipeline_refactor/tests/ -m "not s3 and not slow and not legacy_data"    
 | `<UPID>_present_genes.txt` files | `data/protein_structures/alphafold/pdb_accessions/` | Reference lookup that maps accession → UPID |
 | TED domain lookup | `data/protein_structures/alphafold/ted_lookup.pkl` | Built once from the TED bulk TSV |
 | Pre-pressed Pfam-A.hmm | `data/domain_splitting/pfam_db/Pfam-A.hmm{,.h3?}` | `hmmpress` produces the four `.h3?` index files |
+| CATH50 foldseek DB + domain list | `data/reference/cath50*`, `data/reference/cath-domain-list.txt` | **Only for `DOMAIN_METHOD=foldseek_cath`.** Auto-downloaded from S3 on first use if absent (`ensure_cath_reference`), or recreate from source — see `data/reference/README.md`. |
 
 If any reference data is missing, the per-step lib functions raise a clear error with the expected path.
 
@@ -208,9 +214,9 @@ python -c "from aspergillus_bioutility import paths; from aspergillus_bioutility
 | Target | What |
 |---|---|
 | `make snakemake-dry` | Dry-run the DAG, show what would execute |
-| `make snakemake` | Execute the DAG. Override `OG_SPEC`, `CORES`, `SNAKE_MODE`, `RUN_ID`. |
+| `make snakemake` | Execute the DAG. Override `OG_SPEC`, `CORES`, `SNAKE_MODE`, `RUN_ID`, `DOMAIN_METHOD` (`per_protein`\|`foldseek_cath`), `SUPERSPLIT`. |
 | `make snakemake-clean` | Wipe Snakemake state, per-OG result fragments, atomic-write partials, S3-write sentinels, and `.incomplete` markers (forces full re-run) |
-| `make figures` | Re-execute the summary-figures notebook in place |
+| `make figures` | Re-execute the summary-figures notebook in place. `STYLE=arcadia` applies Arcadia styling (default: legacy); `FIGURES_DEST`, `MAX_PER_OG` override behaviour. |
 | `make triage` | Rank per-modality outliers, flag cross-modality candidates, annotate with UniProt gene names (`data/triage/`). Override knobs via `TOP_N`, `PHYSCHEM_Z`, `RF_THRESHOLD`, `TRIAGE_FLAGS`. |
 | `make lint` / `make format` / `make pre-commit` | Standard housekeeping |
 
@@ -221,6 +227,29 @@ make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=full
 ```
 
 Same Snakefile, same outputs already in place are reused. Only the three additional whole-protein steps (`tm_scores`, `patristic_distances`, `properties_outliers`) execute.
+
+### Running the fold-CATH method
+
+The default domain-definition method is `per_protein` (TED). To use the structural
+**fold-CATH** method instead, set `DOMAIN_METHOD=foldseek_cath`. It requires `foldseek` (in
+`envs/dev.yml`) and the CATH50 reference data (auto-downloaded from S3 on first use, or
+recreate per `data/reference/README.md`). Because it only processes members with an AlphaFold
+structure, use it under `SNAKE_MODE=domain_only`.
+
+```bash
+# fold-CATH splitting (structured members only)
+make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=domain_only DOMAIN_METHOD=foldseek_cath
+
+# ...and split within-protein-recurrent subtypes into separate domains (e.g. helicase lobes)
+# instead of pooling them as _copy1/_copy2. Segments spanning >1 slot are flagged
+# `ambiguous` and excluded from outlier detection.
+make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=domain_only DOMAIN_METHOD=foldseek_cath SUPERSPLIT=true
+```
+
+Everything downstream (per-domain FASTAs, physicochemical scoring, patristic + structural
+peripherality, figures, triage) runs unchanged — the fold-CATH method only swaps out how
+domain boundaries and labels are produced. A first run downloads the ~3 GB CATH50 DB from S3;
+subsequent runs reuse the local copy under `data/reference/`.
 
 ### Pinning the `run_id`
 
@@ -326,7 +355,7 @@ The gallery embeds a sortable DataTables-powered candidate table built from `cro
 - 🔵 blue outline — q-only (q ≤ 0.05 but z < 3.5)
 - 🟣 purple outline — both (the **gold-tier** signal)
 
-A filter chip row at the top of the page subsets rows by `n_modalities_flagging_fdr` (3-of-3 / 2-of-3 / 1-of-3 / 0). Default sort is `n_mod_fdr desc`, then `n_mod desc`, then `max_z desc`. Both `n_mod` (z-threshold) and `n_mod_fdr` (FDR-controlled) plus `min_q` are exposed as table columns.
+A filter chip row at the top of the page subsets rows by `n_modalities_flagging_fdr` (3-of-3 / 2-of-3 / 1-of-3 / 0). Default sort is `fdr-sig-mod desc`, then `z-sig-mod desc`, then `max_z desc`. Both `z-sig-mod` (count of modalities at the z ≥ 3.5 effect-size threshold) and `fdr-sig-mod` (count at BH q ≤ 0.05) plus `min_q` are exposed as table columns. These map to the `n_modalities_flagging` / `n_modalities_flagging_fdr` columns in `cross_modality.csv`.
 
 ```bash
 make figures                  # all OGs → S3 + data/figures/index.html (presigned URLs)
@@ -427,6 +456,7 @@ External binaries:
 - HMMER (`hmmscan`, `hmmpress`, `hmmbuild`, `hmmsearch`) — Pfam path + HMM projection
 - MAFFT — alignment for `domain_rf`
 - IQ-TREE — ML trees for `domain_rf`
+- foldseek (`foldseek=10.941cd33`) — structural search vs CATH50 for the `foldseek_cath` domain-splitting method
 - `tmtools` Python package — TM-align for `domain_splitting`'s fold-redundancy detection and `tm_scores`
 
 ---
