@@ -288,9 +288,29 @@ def tm_plot(og: str, *, cfg: Config | None = None) -> str:
     return _s3(cfg, "tm_scores", "plots", f"{og}_tm_vs_seqid.png")
 
 
+def og_structural_alignment(og: str, *, cfg: Config | None = None) -> str:
+    """Per-OG whole-protein superposition record (JSON): reference accession +
+    per-member 4x4 transform onto the reference frame + TM-to-reference + mean
+    pLDDT + manifest domain spans. Drives the OG structural-alignment 3D viewer."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "structural_alignment", "results", f"{og}_alignment.json")
+
+
+def og_superposed_bundle(og: str, *, cfg: Config | None = None) -> str:
+    """Per-OG tar.gz of every member's pre-superposed full PDB + a view.pml —
+    the download for inspecting all members together in PyMOL."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "structural_alignment", "bundles", f"{og}_superposed.tar.gz")
+
+
 def tm_run_summary_local(*, cfg: Config | None = None) -> Path:
     cfg = _get_cfg(cfg)
     return _local(cfg, "summaries", "tm_run_summary.csv")
+
+
+def og_structural_alignment_index_local(*, cfg: Config | None = None) -> Path:
+    cfg = _get_cfg(cfg)
+    return _local(cfg, "summaries", "og_structural_alignment_index.csv")
 
 
 # ---------------------------------------------------------------------------

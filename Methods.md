@@ -140,6 +140,18 @@ A per-domain alignment was built with MAFFT 7.525 (`--auto`) and a maximum-likel
 
 For each `(orthogroup, domain)` we also computed the **normalised Robinson–Foulds distance** between the domain tree (from § 2 above) and the parent orthogroup's full-protein NovelTree tree (preferring the `_iqt`-built reference where multiple methods existed). RF was computed on the common leaf set with `unrooted_trees=True`; `norm_rf = rf / max_rf` where `max_rf` is the maximum possible RF for that common set. RF discordance is reported as a side table (`rf_top.csv`, flagged at **`norm_rf ≥ 0.5`** by `DEFAULT_RF_THRESHOLD`) rather than joined into the per-protein cross-modality view because it is a per-domain (not per-protein) signal.
 
+## Per-OG structural alignment and the 3D domain viewer (`og_structural_alignment`)
+
+To *visualise* the cross-member domain structure — the 3D counterpart to the "same domain across proteins" grouping established at splitting — every structured member of an orthogroup is superposed into a common frame with TM-align (`tmtools`). This runs in **both** modes (it needs only structures, not the whole-protein tier) and writes two artifacts: a transforms JSON (per-member 4×4 matrices, TM-to-reference, mean pLDDT, domain spans) that drives the interactive 3D viewer, and a tar.gz of the pre-superposed PDBs plus a `view.pml` for PyMOL.
+
+Two superpositions are computed:
+
+1. **Whole-protein** — each member's full chain is fit onto the **OG medoid** (highest mean whole-protein TM from the `tm_scores` table when present; otherwise the median-length member). This is a global optimum over the entire chain, so when members differ in domain content (a single-domain protein vs a two-domain one) the fit is a rigid-body **compromise** — the domain of interest can drift and accessory domains scatter.
+
+2. **Focal-domain-centred** (fixes the scatter) — for every base domain carried by **> 3 members**, each carrier's focal-domain Cα is fit onto a **domain-specific reference** (the median-length carrier of that domain), and the resulting transform is applied to the member's **whole chain**. Because only the focal domain's coordinates drive the fit, every member's copy of that domain co-aligns regardless of what else is in the chain; the accessory domains then fan out honestly around a crisply-aligned focal domain (a member with a tandem copy contributes its longest segment). These per-domain transforms and the reference/abundance per domain are stored alongside the whole-protein transform.
+
+The candidate brief's embedded 3D viewer consumes the **focal-domain** transform for the domain being scoped whenever it is available (falling back to the whole-protein frame otherwise), with a "domain only" toggle that collapses each chain to just the focal domain for a clean overlay. This is the direct visual readout of the equivalence the fold-CATH subtyping establishes: the same domain, from many proteins, laid on top of itself.
+
 ## Cross-modality integration and FDR control (`triage_outliers`)
 
 We outer-joined the three per-`(OG, domain, accession)` modality tables (collapsing structural `domainN_copyK` rows to their base `domainN` label by `max`-aggregating z and OR-ing the flags) and computed two complementary flagging schemes:
@@ -215,6 +227,20 @@ The pipeline was implemented as a Snakemake 9.23.0 DAG with one rule per step an
 | TM-align minimum slice length | **20 residues** | fold-redundancy pair filter |
 | Length-window inclusion | `mean ± (2·SD + 5 aa)` (N ≥ 10) or `median ± (2·MAD·1.4826 + 5 aa)` (N < 10) | physchem / structural |
 | Pfam-A search | `hmmscan --cut_ga` | TED-blind OG fallback only |
+| **Domain identification — fold-CATH** (`domain_method=foldseek_cath`) | | |
+| Structural search | `foldseek easy-search` vs CATH50 | hit generation |
+| Minimum painted segment | **≥ 40 aa** (`min_hit_length`) | greedy tiling |
+| Trim-vs-reject overlap | **≤ 30 aa trim, > 30 aa reject** (`max_overlap`) | greedy tiling |
+| Target-coverage gate | **≥ 0.75** of the reference CATH domain (`min_target_coverage`) | greedy tiling |
+| Low-confidence protein flag | mean pLDDT **< 60** (`min_plddt`) | per-protein flag |
+| `alntmscore` clamp | **`[0, 1]`** | subtyping distance |
+| Structural-subtype cut | **TM ≥ 0.5**, average-linkage (`tm_threshold`) | subtyping within a CATH-H |
+| Supersplit ambiguity margin | best − 2nd slot TM **< 0.10** (`ambig_margin`) → `ambiguous`, excluded | `--supersplit` |
+| **Per-OG structural alignment** (`og_structural_alignment`) | | |
+| Whole-protein reference | OG medoid (max mean TM from `tm_scores`; else median-length member) | superposition frame |
+| Focal-domain abundance gate | **> 3 carriers** (`MIN_DOMAIN_ABUNDANCE = 4`) | per-domain fit |
+| Focal-domain reference | median-length carrier of that domain | per-domain fit frame |
+| Focal-domain minimum slice | **≥ 20 residues** (`MIN_DOMAIN_RESIDUES`) | per-domain fit |
 | **Minimum sample sizes** | | |
 | OG eligibility (PDB-having members) | **≥ 3** (`MIN_MEMBERS_WITH_STRUCTURE = 3`) | all per-OG analyses |
 | Physchem outlier detection | **≥ 10** length-filtered (`MIN_N_FOR_OUTLIER = 10`) | per-domain physchem |

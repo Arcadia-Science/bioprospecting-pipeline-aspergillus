@@ -11,6 +11,7 @@ The pipeline converts six original notebooks into a single orchestrated DAG over
 | Per-OG | `aspergillus_bioutility.steps.domain_splitting` | from `notebooks/domain/domain_splitting.ipynb` |
 | Per-OG | `aspergillus_bioutility.steps.domain_properties` | from `notebooks/domain/domain_properties.ipynb` |
 | Per-OG | `aspergillus_bioutility.steps.domain_rf` | from `notebooks/domain/domain_tree_rf_discordance.ipynb` |
+| Per-OG | `aspergillus_bioutility.steps.og_structural_alignment` | whole-protein + focal-domain superposition; drives the brief's 3D viewer |
 | Per-OG | `aspergillus_bioutility.steps.tm_scores` | from `notebooks/full_sequence/tmscore_vs_seqid.ipynb` |
 | Per-OG | `aspergillus_bioutility.steps.patristic_distances` | from `notebooks/full_sequence/patristic_distances.ipynb` |
 | Per-OG | `aspergillus_bioutility.steps.properties_outliers` | from `notebooks/full_sequence/properties_outliers.ipynb` |
@@ -219,6 +220,34 @@ in the per-OG summary records which method produced a run. Threaded through the 
 future domain-definition method: new module + adapter to the manifest schema, dispatched here.)
 Rationale and the full port/validation record live in `INTEGRATION_PLAN.md`.
 
+## Per-OG structural alignment (`og_structural_alignment`)
+
+A per-OG DAG step that superposes every structured member into a common frame, feeding the
+candidate brief's interactive 3D viewer. It runs in **both** modes (it only needs structures,
+like `structural_peripherality`) and writes two artifacts:
+
+- **Artifact A** (`paths.og_structural_alignment`, a JSON) — the machine-readable record: the
+  reference accession, and per member a 4×4 transform, TM-to-reference, mean pLDDT, and the
+  member's domain spans (from the manifest). It is the single file the viewer reads.
+- **Artifact B** (`paths.og_superposed_bundle`, a tar.gz) — the pre-superposed PDBs + a
+  `view.pml`, so the whole aligned set opens in PyMOL with no client-side maths.
+
+Two superpositions are stored. The **whole-protein** fit lands each full chain on the OG
+**medoid** (max mean whole-protein TM read from the `tm_scores` table when present; else the
+median-length member — never a length outlier). Because that is a global optimum over the whole
+chain, members with different domain content only align by compromise and the domain of interest
+drifts. So for every base domain carried by **> 3 members** the step also computes a
+**focal-domain-centred** transform: fit each carrier's focal-domain Cα onto a domain-specific
+reference (the median-length carrier) and apply the result to the whole chain, so that domain
+co-aligns across members regardless of the rest of the protein.
+
+The per-domain transforms live **inside Artifact A** (`member.domain_transforms` /
+`domain_tm`, plus a top-level `domains_precomputed`), not a separate artifact — so the brief
+reads exactly one file, old artifacts without the field degrade gracefully to the whole-protein
+frame, and the two frames stay coupled to one reference selection. The `process_orthogroup`
+existence-skip means an artifact predating this feature is **not** rewritten by a normal run;
+regenerating the per-domain transforms requires `force=True` (see the step CLI `--force`).
+
 ## Storage strategy (S3 vs local)
 
 Rule of thumb: anything that scales with the number of OGs (or O(N²) per OG) goes to S3. Aggregated tables (one row per OG, or per OG-pair where the joint set is bounded) and the curated figures for the report stay local.
@@ -228,6 +257,9 @@ Rule of thumb: anything that scales with the number of OGs (or O(N²) per OG) go
 | Domain splitting | `domain_fastas/<OG>_domain<N>.fa`, `domain_pdbs/<OG>_domain<N>.pdb` | **S3** | Tens of thousands of files at full scale. |
 | Domain splitting | `<OG>_domains.tsv` manifest, `complete_members/<OG>.tsv` | **S3** | One per OG; downstream steps need them. |
 | Domain splitting | Aggregated `domain_index.csv` (one row per (OG, domain)) | **Local** | Single small table; entry point for inspection. |
+| Structural alignment | `structural_alignment/results/<OG>_alignment.json` (Artifact A: transforms + per-domain transforms) | **S3** | One per OG; read by the brief's 3D viewer. |
+| Structural alignment | `structural_alignment/bundles/<OG>_superposed.tar.gz` (Artifact B: PyMOL bundle) | **S3** | Per-OG bundle of superposed PDBs. |
+| Structural alignment | Aggregated `og_structural_alignment_index.csv` (one row per OG) | **Local** | Small status table. |
 | TM-score | `{OG}_pairs.csv` (O(N²) per OG), `{OG}_regression.png` | **S3** | O(N²) blows up locally. |
 | TM-score | Run summary CSV (one row per OG with slope, R², n) | **Local** | Small, used for plots in the report. |
 | Patristic distances | `patristic_distances/<OG>.csv.gz`, `..._time_calibrated/<OG>.csv.gz` | **S3** | Many medium-sized files. |
@@ -335,4 +367,5 @@ Log of design decisions and when they were made, so future contributors don't ha
 | 2026-06-15 | **Figures to S3 by default; HTML gallery with presigned URLs.** `make figures` no longer caps at `MAX_PER_OG=50` and no longer drops thousands of PNGs into the repo. Default destination is S3 (`s3://.../figures/aggregate/`, `s3://.../figures/per_og/<OG>/`) and the only thing local is `data/figures/index.html` — a static HTML page that links every figure via a 7-day presigned URL with `loading="lazy"`. `FIGURES_DEST=local` falls back to the previous on-disk layout. Rationale: a corpus-scale run produces ~2,000 PNGs; keeping them on S3 mirrors the storage policy for every other per-OG artifact (alignments, trees, matrices) and still gives the user a single local entry point to browse everything. |
 | 2026-06-16 | **`run_id: auto` is sticky.** Originally the auto-derivation re-evaluated `${YYYY_MM}_${git_short_sha}` on every `load_config` call, which meant any analysis spanning multiple commits scattered its S3 outputs across one prefix per HEAD. `load_config` now checks `data/summaries/pipeline.lock` first and reuses the recorded `run_id`; the auto-derivation only fires on the very first invocation. `make snakemake-clean` removes `pipeline.lock` to explicitly start fresh. The `RUN_ID_RE` was also relaxed from `[0-9a-f]{7,40}` (git SHA only) to `[A-Za-z0-9_\-]+` so operator-pinned labels (e.g. `2026_06_consolidated`) are first-class — required for the new `scripts/consolidate_run_ids.py` recovery path. |
 | 2026-06-16 | **Snakefile `pipeline.lock` write is atomic.** Snakemake's `run:` directives re-evaluate the Snakefile in each worker process; with `--cores 8`, concurrent module-loads raced on truncate-then-write of the lock file, and one worker would observe an empty file and raise `JSONDecodeError`, killing whichever rule was scheduled at that moment. Now writes via tmp + `os.replace` with a PID + uuid suffix (same pattern as `orthogroups._write_cache`), and a corrupt-read is tolerated as "no prior lock". |
+| 2026-07-07 | **Per-OG structural alignment + focal-domain superposition (`og_structural_alignment`).** Superposes an OG's structured members into a common frame for the brief's 3D viewer. Runs in **both** modes (structures-only, like `structural_peripherality`); the standalone step CLI's earlier `domain_only` skip was removed to match the Snakefile, whose rule + target were never mode-gated. Emits **Artifact A** (transforms JSON, read by the viewer) + **Artifact B** (PyMOL bundle of pre-superposed PDBs) — both per-OG, both S3. A **whole-protein** fit onto the OG medoid (max mean TM from `tm_scores`, else median-length member) scatters members of differing domain content because a rigid global fit can only compromise; so for each base domain carried by **> 3 members** (`MIN_DOMAIN_ABUNDANCE`) a **focal-domain-centred** transform is also computed — fit the focal domain's Cα onto the domain's median-length carrier, apply to the whole chain — so that domain co-aligns across members regardless of the rest of the protein (option B: chains kept, accessory domains fan out; the viewer's "domain only" toggle collapses to the focal domain). Per-domain transforms live **inside Artifact A** (`domain_transforms`/`domain_tm` + top-level `domains_precomputed`), not a separate file: the brief reads one artifact, pre-feature artifacts degrade gracefully to the whole-protein frame, and both frames stay tied to one reference choice. Regenerating an existing artifact with the per-domain fields requires `force=True` (the `process_orthogroup` existence-skip won't rewrite it otherwise). |
 | 2026-06-25 | **Consensus-architecture reconciliation in `domain_splitting`.** TED parses each AlphaFold model independently and sometimes over-splits one bilobed/discontiguous domain into two interleaved domains in a low-confidence minority of an OG's members, while the high-confidence majority keeps it single — inconsistent domain counts across structurally identical members (OG0004809: 11/77, structurally ≈0.99 TM to the single-domain members). `reconcile_consensus_architecture` runs after clustering+projection, before slicing, and collapses a secondary cluster into the domain that contains it iff it is **minority** (`<0.5` of members) **and envelope-nested** (`≥0.8` containment in `≥0.8` of its members) **and low-confidence** (`≥0.5` TED `med`). Members with the containing domain have the nested hit dropped; mis-clustered orphans are relabelled to it. The three guards are required because an over-split and a real inserted domain are *geometrically* identical (both nested) — only the conjunction (a real family isn't a minority; real adjacent domains aren't nested; a confident real insertion isn't low-confidence) separates them. Considered and rejected a resolver-stage geometry fix (the over-split's segments interleave with — don't overlap — the host's, so segment/envelope containment can't see it) and a structural TM check (the envelope slices are nested by construction, so within-member TM is ~circular). Thresholds are module constants (`RECONCILE_*`); not in `Config.fingerprint()`, so a behavior change requires a fresh `run_id` to bypass the manifest-existence skip in `process_orthogroup` — the fingerprint only *warns* on mismatch, it does not invalidate per-OG outputs. |

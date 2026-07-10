@@ -2,6 +2,45 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-07-08 — Per-OG structural alignment step + second 3D viewer in the candidate brief
+
+**New pipeline step `og_structural_alignment`** (`lib/og_structural_alignment.py`, `steps/`,
+Snakefile rule + `aggregate_og_structural_alignment` + `TARGETS`). For each OG it TM-aligns every
+structured member's full AlphaFold chain onto the OG **medoid** (highest mean TM to the rest — read
+from `tm_scores`' pairwise table in full mode; median-length member as fallback), capturing a 4×4
+transform per member. It also computes **focal-domain-centred** transforms for every base domain
+carried by >3 members (`MIN_DOMAIN_ABUNDANCE`), fitting on that domain's Cα alone so single- and
+multi-domain members co-align on the domain instead of scattering under a whole-chain compromise.
+Emits two artifacts: **Artifact A** (`paths.og_structural_alignment`) — a compact transforms JSON
+(reference + per-member `transform`/`domain_transforms`/`domain_tm`/`tm_to_reference`/`mean_plddt`/
+manifest `domains`, plus `domains_precomputed`) that drives the in-brief viewer; and **Artifact B**
+(`paths.og_superposed_bundle`) — a PyMOL-ready `tar.gz` of pre-superposed PDBs + `view.pml`. Like
+`structural_peripherality` it needs structures, so it runs in **both** modes and skips OGs with too
+few structured members. Transform math verified numerically against `tmtools` (`member @ u.T + t`)
+and BioPython's `Structure.transform`.
+
+**Second 3D viewer in the candidate brief** (`scripts/render_og_alignment_viewer.py`, wired via
+`build_candidate_brief.py` + `render_candidate_brief._og_alignment_block`, "section 5", directly
+below the single-protein viewer). A multi-model 3Dmol.js overlay of a spread of OG members (focal +
+reference + nearest/most-divergent by TM, cap ~10), every annotated domain coloured with the shared
+`brief_style.domain_colors` map (agrees with the 2D architecture plots), focal protein opaque with
+its divergent residues highlighted, per-comparator show/hide toggles, a domain legend, and a
+"download the full superposed set for PyMOL" link. Prefers the focal-domain-centred frame when
+available; degrades gracefully (missing Artifact A, `Bio.PDB`/`tmtools` not importable, <2 members,
+`--no-structure`). No new dependencies (`tmtools`/`biopython` already present); MCP untouched.
+
+**Review hardening (this pass):**
+- `og_structural_alignment` now declares `tm_scores` as a direct Snakefile input in full mode, so the
+  scheduler can't fire it before `tm_pairs` exists and silently fall back to the median-length
+  reference — the medoid (and every stored transform) is now deterministic run-to-run.
+- The brief's "download for PyMOL" link embeds the bundle as a base64 `data:` URI (self-contained,
+  like the fonts/3Dmol/PDBs) instead of a raw `s3://` href that a browser can't fetch.
+- The step re-gates after per-member TM-align failures (`too_few_superposed`) instead of emitting a
+  degenerate 1-structure "alignment" with `status: ok`; the cache-skip now requires **both**
+  artifacts present, so a crash between the two writes is repaired on rerun rather than skipped.
+- The brief omits section 5 (with a clear warning) when the focal protein isn't among the superposed
+  members, rather than rendering a viewer whose focal emphasis and lede would be meaningless.
+
 ## 2026-07-06 — Arcadia styling (`--style arcadia`) for figures + reports; figure UX; fold-CATH review hardening
 
 **Revertible Arcadia styling, opt-in via `--style arcadia`** (default `default` is byte-for-byte

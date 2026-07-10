@@ -36,6 +36,7 @@ extend-exclude = ["notebooks/"]
 "scripts/render_divergence_figure.py" = ["E501"]
 "scripts/render_candidate_brief.py" = ["E501"]
 "scripts/render_structure_viewer.py" = ["E501"]
+"scripts/render_og_alignment_viewer.py" = ["E501"]
 # Orchestrator: dense dict-comprehension rows mapping CSV → MCP-shaped JSON.
 "scripts/build_candidate_brief.py" = ["E501"]
 

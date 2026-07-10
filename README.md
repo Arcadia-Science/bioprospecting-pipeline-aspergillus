@@ -20,7 +20,7 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 │   │   │   ├── properties_outliers.py  # per-OG, in DAG (full mode)
 │   │   │   ├── figures.py              # post-pipeline: PNG → S3 + HTML gallery
 │   │   │   └── triage.py               # post-pipeline: ranked outliers + UniProt
-│   │   ├── steps/                  # CLI drivers (eight DAG steps + triage)
+│   │   ├── steps/                  # CLI drivers (nine DAG steps + triage)
 │   │   ├── orthogroups.py          # OG resolver (`all` or a text file)
 │   │   ├── paths.py                # Canonical S3/local URI scheme
 │   │   ├── io.py                   # fsspec + atomic-write + listdir_cached
@@ -58,7 +58,7 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 
 ## What the pipeline does
 
-Per orthogroup, the pipeline runs **eight** steps (which fall naturally into two groups):
+Per orthogroup, the pipeline runs **nine** steps (which fall naturally into two groups):
 
 ### Domain steps — run in both modes
 
@@ -69,14 +69,15 @@ Per orthogroup, the pipeline runs **eight** steps (which fall naturally into two
 | 3 | `domain_rf` | For each (OG, domain): align with MAFFT → build tree with IQ-TREE → compute pairwise patristic distances → compute Robinson-Foulds distance vs the parent OG's full-protein tree. Surfaces domains whose phylogeny disagrees with the protein's. |
 | 4 | `patristic_peripherality` | Per-(OG, domain, leaf) MAD-z of mean patristic distance over the domain tree from step 3. High `|z|` = leaf sits on a long, lonely branch. Outlier flag at `|z| > 3.5` (`DEFAULT_PATRISTIC_Z_THRESHOLD`). |
 | 5 | `structural_peripherality` | Full all-vs-all TM-align over the sliced domain PDBs. Per-`(OG, domain, accession)` MAD-z of mean TM-score against the length-matched bulk of the domain family. **Length outliers** (ungapped length outside `mean ± (2·SD + 5 aa)`) are dropped from both the MAD-z baseline and from receiving a z-score, since TM-align is strongly length-sensitive; their row is preserved with `length_filtered=True` for downstream visibility. Also writes a per-pair CSV (`<OG>_domain<N>_pairs.csv`) with TM + MSA-derived sequence identity + length-outlier flags. Outlier flag at `|z| > 3.5` (`DEFAULT_STRUCTURAL_Z_THRESHOLD`). |
+| 6 | `og_structural_alignment` | Per-OG whole-protein superposition. TM-align every structured member's full AlphaFold chain onto the OG **medoid** (highest mean TM to the rest — read from `tm_scores` in full mode, median-length fallback otherwise), capturing a 4×4 transform per member. Also computes **focal-domain-centred** transforms (for each base domain carried by >3 members) so single- and multi-domain members co-align on one domain instead of scattering under a whole-chain compromise. Emits a compact transforms JSON (**Artifact A** — drives the candidate brief's second 3D viewer) and a PyMOL-ready `tar.gz` of pre-superposed PDBs + `view.pml` (**Artifact B**). Needs structures, so — like `structural_peripherality` — it runs in **both** modes but skips OGs with too few structured members. In full mode it depends on `tm_scores` so the medoid is deterministic. |
 
 ### Whole-protein steps — only in `--mode full`
 
 | # | Step | What it does |
 |---|---|---|
-| 6 | `tm_scores` | All-vs-all TM-align of every member's AlphaFold structure, joined with three sequence-similarity metrics (column identity, shorter-sequence identity, BLOSUM62-normalised) read from the MSA columns. |
-| 7 | `patristic_distances` | Per-OG pairwise patristic distances against two NovelTree tree sets (`original` sequence-divergence, `time_calibrated` reconciled) plus per-OG regression forced through the origin → per-pair residual z-scores flag rate departures. |
-| 8 | `properties_outliers` | Whole-protein PCA + IsolationForest + Mahalanobis on NovelTree's pre-computed per-OG physicochemical property tables. |
+| 7 | `tm_scores` | All-vs-all TM-align of every member's AlphaFold structure, joined with three sequence-similarity metrics (column identity, shorter-sequence identity, BLOSUM62-normalised) read from the MSA columns. |
+| 8 | `patristic_distances` | Per-OG pairwise patristic distances against two NovelTree tree sets (`original` sequence-divergence, `time_calibrated` reconciled) plus per-OG regression forced through the origin → per-pair residual z-scores flag rate departures. |
+| 9 | `properties_outliers` | Whole-protein PCA + IsolationForest + Mahalanobis on NovelTree's pre-computed per-OG physicochemical property tables. |
 
 ### Post-pipeline analysis — run after the DAG finishes
 
@@ -309,6 +310,9 @@ patristic_peripherality/
 structural_peripherality/
   OG#######_structural_peripherality.csv    # per-(OG, domain, accession) MAD-z
   OG#######_domain<N>_pairs.csv             # per-pair TM + seqid + length flags
+structural_alignment/                       # from og_structural_alignment (both modes)
+  results/OG#######_alignment.json          # Artifact A: per-member 4x4 transforms
+  bundles/OG#######_superposed.tar.gz       # Artifact B: pre-superposed PDBs + view.pml
 tm_scores/
   results/OG#######_pairs.csv
   plots/OG#######_tm_vs_seqid.png
@@ -331,6 +335,7 @@ data/summaries/
   domain_vs_og_rf.csv                    # from domain_rf
   patristic_peripherality_index.csv      # from patristic_peripherality
   structural_peripherality_index.csv     # from structural_peripherality
+  og_structural_alignment_index.csv      # from og_structural_alignment
   tm_run_summary.csv                     # from tm_scores             (full mode only)
   og_discordance_summary.csv             # from patristic_distances   (full mode only)
   properties_outlier_index.csv           # from properties_outliers   (full mode only)
@@ -457,7 +462,7 @@ External binaries:
 - MAFFT — alignment for `domain_rf`
 - IQ-TREE — ML trees for `domain_rf`
 - foldseek (`foldseek=10.941cd33`) — structural search vs CATH50 for the `foldseek_cath` domain-splitting method
-- `tmtools` Python package — TM-align for `domain_splitting`'s fold-redundancy detection and `tm_scores`
+- `tmtools` Python package — TM-align for `domain_splitting`'s fold-redundancy detection, `tm_scores`, and `og_structural_alignment` (member superposition)
 
 ---
 

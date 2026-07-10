@@ -344,6 +344,35 @@ rule structural_peripherality:
         _write_fragment(output[0], result)
 
 
+# Runs in EVERY mode, but the medoid reference is read from tm_scores' pairwise
+# table. In full mode that table exists, so declare it as a direct input —
+# otherwise the scheduler may fire this rule before tm_scores writes tm_pairs and
+# `pick_reference` silently falls back to median-length, making the reference (and
+# every stored transform) non-deterministic run-to-run (same race class as the
+# structural ↔ rf incident, CHANGELOG 2026-06-17). In domain_only mode the
+# tm_scores rule doesn't exist and the median-length fallback is expected.
+_OG_ALIGN_INPUTS = [_fragment("domain_splitting", "{og}")]
+if MODE == "full":
+    _OG_ALIGN_INPUTS.append(_fragment("tm_scores", "{og}"))
+
+
+rule og_structural_alignment:
+    """Per-OG whole-protein superposition onto the OG reference → transforms JSON
+    + PyMOL bundle. Runs in EVERY mode — it only needs structures (like
+    structural_peripherality), not the whole-protein tier. The reference medoid is
+    read from tm_scores' pairwise table when present (full mode); otherwise
+    `pick_reference` falls back to the median-length member. Depends on
+    domain_splitting for the member PDBs + the manifest domain spans overlaid in
+    the viewer, and (full mode only) on tm_scores for a deterministic medoid."""
+    input: _OG_ALIGN_INPUTS
+    output: _fragment("og_structural_alignment", "{og}")
+    threads: 2
+    run:
+        from aspergillus_bioutility.lib import og_structural_alignment as oga
+        result = oga.process_orthogroup(wildcards.og, cfg=CFG)
+        _write_fragment(output[0], result)
+
+
 # ---------------------------------------------------------------------------
 # Aggregation rules — concatenate per-OG fragments into the canonical summary
 # ---------------------------------------------------------------------------
@@ -367,6 +396,13 @@ rule aggregate_domain_rf:
     output: str(paths.domain_rf_combined_local(cfg=CFG))
     run:
         _concatenate_fragments("domain_rf", Path(output[0]))
+
+
+rule aggregate_og_structural_alignment:
+    input: expand(_fragment("og_structural_alignment", "{og}"), og=OGS)
+    output: str(paths.og_structural_alignment_index_local(cfg=CFG))
+    run:
+        _concatenate_fragments("og_structural_alignment", Path(output[0]))
 
 
 # Whole-protein aggregators — only defined when `mode == "full"`. Matches
@@ -450,6 +486,9 @@ TARGETS = [
     str(paths.structural_peripherality_index_local(cfg=CFG)),
     # Per-(OG, domain) scoping precomputes (conservation + divergent positions).
     str(paths.domain_scoping_index_local(cfg=CFG)),
+    # Per-OG whole-protein structural alignment (transforms + PyMOL bundle). Runs
+    # in every mode — only needs structures.
+    str(paths.og_structural_alignment_index_local(cfg=CFG)),
 ]
 
 # Whole-protein chain runs in `full` mode only

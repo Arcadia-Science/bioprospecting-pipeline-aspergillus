@@ -135,3 +135,6 @@ data/reference/*
 
 .brief_cache/
 scratchpad_brief_*
+*_brief_arcadia.html
+*_brief_default.html
+pipeline_refactor/data/
