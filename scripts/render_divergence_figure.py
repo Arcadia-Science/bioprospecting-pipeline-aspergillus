@@ -131,7 +131,7 @@ def driver_distance(a: str | None, b: str | None) -> float | None:
     va, vb = _DRIVER.get(a or ""), _DRIVER.get(b or "")
     if va is None or vb is None:
         return None
-    return sum((x - y) ** 2 for x, y in zip(va, vb)) ** 0.5
+    return sum((x - y) ** 2 for x, y in zip(va, vb, strict=False)) ** 0.5
 
 
 _DRIVER_MAX = max(driver_distance(a, b) for a in _DRIVER for b in _DRIVER)
@@ -142,6 +142,28 @@ METRIC_NAMES = {"grantham": "Grantham distance",
                 "driver": "charge/property divergence"}
 METRICS = tuple(METRIC_NAMES)
 COLOR_METRIC = "grantham"  # initial selection, set from --metric in main()
+
+# Never surface the raw modality-signature keys (physchem_only, all_three, …) in a
+# rendered brief. The three modalities are always named in plain text:
+# physicochemical properties, domain structural characteristics, sequence tree.
+_MODALITY_WORDS = {"physchem": "physicochemical", "structural": "structural",
+                   "patristic": "sequence-tree", "tree": "sequence-tree"}
+
+
+def signature_label(sig: str | None) -> str:
+    """Human-readable modality signature (e.g. 'all_three' -> 'all three modalities',
+    'physchem_only' -> 'physicochemical only')."""
+    if not sig:
+        return sig or ""
+    s = str(sig).strip()
+    if s == "all_three":
+        return "all three modalities"
+    if s.endswith("_only"):
+        base = s[:-len("_only")]
+        return f"{_MODALITY_WORDS.get(base, base)} only"
+    if "+" in s:
+        return " + ".join(_MODALITY_WORDS.get(p, p) for p in s.split("+"))
+    return _MODALITY_WORDS.get(s, s.replace("_", " "))
 
 
 def metric_fraction(cons: str | None, tgt: str | None, metric: str) -> float | None:
@@ -225,14 +247,16 @@ def _is_key(conservation: float, highlight: float) -> bool:
     return round(conservation * 100) >= round(highlight * 100)
 
 
-def alignment_evidence(aln_path, positions, highlight, slice_members, pad):
+def alignment_evidence(aln_path, positions, highlight, slice_members, pad,
+                       slice_species=None, slice_groups=None):
     """From the real MSA: per-key-column residue counts, and a real sequence
     slice (genuine flanking residues from real homologs). Returns
     (dist_by_col, slice_html). Empty slice_html if no key columns."""
     raw = parse_fasta(Path(aln_path).read_text())
     aln = {accession_from_header(h): s for h, s in raw.items()}
     return aln, _distributions(aln, positions), _slice_html(
-        aln, positions, highlight, slice_members, pad)
+        aln, positions, highlight, slice_members, pad,
+        slice_species=slice_species, slice_groups=slice_groups)
 
 
 def _distributions(aln, positions):
@@ -245,57 +269,88 @@ def _distributions(aln, positions):
     return dist
 
 
-def _slice_html(aln, positions, highlight, slice_members, pad, max_span=40):
+#: Similarity-band labels for the alignment-slice group brackets (focal excluded).
+_SLICE_GROUP_ORDER = (("near", "most sequence similar"),
+                      ("mid", ""),
+                      ("far", "least sequence similar"))
+
+
+def _slice_html(aln, positions, highlight, slice_members, pad, max_span=40,
+                slice_species=None, slice_groups=None):
+    """Render the FULL orthogroup MSA for the chosen members (focal + references),
+    horizontally scrollable, with EVERY near-invariant column where the outlier
+    differs highlighted across all rows (and outlined in the focal row). No
+    windowing — the whole alignment is shown, so no near-invariant break is hidden.
+
+    When ``slice_groups`` is supplied (accession -> "near"/"mid"/"far" similarity
+    band from the domain tree), the non-focal rows are bracketed into three
+    dashed boxes so the grouping stays obvious even scrolled into the middle of the
+    alignment; ``slice_species`` (accession -> species name) adds the organism under
+    each accession label. (`pad`/`max_span` are kept for signature compatibility.)"""
     key = [p for p in positions if _is_key(p["conservation"], highlight)]
     if not key or not slice_members:
         return ""
-    allcols = sorted(p["alignment_col"] for p in key)
-    # If the conserved sites are spread wider than max_span, center the slice on
-    # the densest cluster (window containing the most key columns) so we show a
-    # legible block rather than hundreds of columns.
-    n_outside = 0
-    if allcols[-1] - allcols[0] > max_span:
-        half = max_span // 2
-        best_c, best_n = allcols[0], 0
-        for c in allcols:
-            n = sum(1 for x in allcols if c - half <= x <= c + half)
-            if n > best_n:
-                best_c, best_n = c, n
-        lo = max(0, best_c - half - pad)
-        hi = best_c + half + pad + 1
-        n_outside = sum(1 for x in allcols if not (lo <= x < hi))
-    else:
-        lo = max(0, allcols[0] - pad)
-        hi = allcols[-1] + pad + 1
-    keycols = {p["alignment_col"] for p in key if lo <= p["alignment_col"] < hi}
+    keycols = {p["alignment_col"] for p in key}
+    width = max((len(s) for s in aln.values()), default=0)
+    species = slice_species or {}
 
     def resolve(acc):
         return next((k for k in aln if acc in k), None)
 
     def render_seq(seq):
         out = []
-        for c in range(lo, hi):
+        for c in range(width):
             ch = seq[c] if c < len(seq) else "-"
             out.append(f"<b class='kcol'>{esc(ch)}</b>" if c in keycols else esc(ch))
         return "".join(out)
 
-    rows = ""
-    for i, acc in enumerate(slice_members):
+    def row_html(acc, i):
         k = resolve(acc)
         if not k:
-            continue
+            return ""
         cls = "tgt" if i == 0 else "mem"
         tag = " ← outlier" if i == 0 else ""
-        rows += (f"<div class='srow'><span class='slab {cls}'>{esc(acc)}</span>"
-                 f"<code class='{cls}'>{render_seq(aln[k])}</code>"
-                 f"<span class='stag'>{tag}</span></div>")
-    ruler = "".join("↑" if c in keycols else "&nbsp;" for c in range(lo, hi))
+        sp = species.get(acc, "")
+        lab = f"<span class='sacc'>{esc(acc)}</span>"
+        if sp:
+            lab += f"<span class='ssp'>{esc(sp)}</span>"
+        return (f"<div class='srow'><span class='slab {cls}'>{lab}</span>"
+                f"<code class='{cls}'>{render_seq(aln[k])}</code>"
+                f"<span class='stag'>{tag}</span></div>")
+
+    ruler = "".join("↑" if c in keycols else "&nbsp;" for c in range(width))
+    ruler_row = (f"<div class='srow'><span class='slab'></span>"
+                 f"<code class='ruler'>{ruler}</code></div>")
+
+    def band(label, inner, cls):
+        """One row group: a fixed-width left rail (similarity label rotated 90° left,
+        one word per vertical line to stay short; empty for focal/ruler so columns
+        still align) beside the dashed box of rows."""
+        words = "<br>".join(esc(w) for w in label.split())
+        lab = f"<span class='sgroup-lab'><span class='slw'>{words}</span></span>"
+        return f"<div class='sgroup {cls}'>{lab}<div class='sgroup-box'>{inner}</div></div>"
+
+    if slice_groups:
+        # Focal + ruler as "plain" bands (empty rail, no box) so every row's
+        # sequence starts at the same x; one dashed box per similarity band between.
+        rows = band("", row_html(slice_members[0], 0), "plain")
+        for gkey, glab in _SLICE_GROUP_ORDER:
+            members_in = [(i, a) for i, a in enumerate(slice_members)
+                          if i > 0 and slice_groups.get(a) == gkey]
+            if not members_in:
+                continue
+            inner = "".join(row_html(a, i) for i, a in members_in)
+            rows += band(glab, inner, f"sg-{gkey}")
+        rows += band("", ruler_row, "plain ruler")
+    else:
+        rows = "".join(row_html(a, i) for i, a in enumerate(slice_members)) + ruler_row
+    n_key = len(keycols)
     return f"""
-  <p class="sec-label">Real alignment slice (columns {lo}–{hi - 1})</p>
-  <p class="sec-sub">Genuine residues from the orthogroup MSA — not a schematic. ↑ marks the near-invariant columns; every reference homolog holds the consensus there, the outlier alone differs.{(' ' + str(n_outside) + ' further near-invariant column(s) fall outside this window.') if n_outside else ''}</p>
+  <p class="sec-label">Full length alignment</p>
+  <p class="sec-sub">Subset of orthogroup MSA. ↑ marks all {n_key} near-invariant column(s) where the outlier differs from consensus homologs.</p>
   <div class="panel slice">
+    <p class="scroll-hint">↔ scroll horizontally to see the full alignment</p>
     <div class="slice-scroll">{rows}
-      <div class="srow"><span class="slab"></span><code class="ruler">{ruler}</code></div>
     </div>
   </div>"""
 
@@ -364,7 +419,9 @@ def _struct_cons_map(struct_cons) -> dict:
 
 def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
           slice_members=None, slice_pad=8, references=None,
-          struct_cons=None, struct_div=None, style="default") -> str:
+          struct_cons=None, struct_div=None, style="default",
+          func_sites=None, func_ref=None, protein_arch=None,
+          slice_species=None, slice_groups=None) -> str:
     # Point the residue-divergence ramp at the active style's endpoints. metric_style()
     # and the .gradbar legend read these module globals. embed_fonts=False: the top-level
     # brief embeds the fonts once; a standalone figure references them by family name.
@@ -396,7 +453,8 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
     dist_by_col, slice_html = {}, ""
     if aln_path:
         _, dist_by_col, slice_html = alignment_evidence(
-            aln_path, positions, highlight, slice_members, slice_pad)
+            aln_path, positions, highlight, slice_members, slice_pad,
+            slice_species=slice_species, slice_groups=slice_groups)
 
     # ---- provenance chips
     chips = [f"<span class='tag'><b>{esc(acc)}</b>{' · ' + esc(organism) if organism else ''}</span>",
@@ -404,7 +462,7 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
              + (f" · chain <b>{s0}–{s1}</b>" if s0 else "") + "</span>",
              f"<span class='tag'>vs <b>{esc(n_bg)}</b> homologs</span>"]
     if signature:
-        chips.append(f"<span class='tag'>signature <b>{esc(signature)}</b></span>")
+        chips.append(f"<span class='tag'>signature <b>{esc(signature_label(signature))}</b></span>")
     if plddt is not None:
         chips.append(f"<span class='tag ok'>model pLDDT <b>{plddt:.1f}</b></span>")
 
@@ -432,6 +490,12 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
         stub = abs(top) - 13
         flag_html += (f"<div class='flag' style='left:{pct:.1f}%;top:{top}px;"
                       f"--stub:{stub}px'>{esc(lab)}</div>")
+
+    # Functional sites (◆) are plotted on the FULL-protein architecture bar (built
+    # below), NOT on this domain track — most lie outside the focal domain (the
+    # catalytic machinery is elsewhere in the chain). The coloured-◆ key (func_sub,
+    # appended to the section-1 description) is built alongside the arch.
+    func_sub = ""
 
     axis = ""
     if s0 is not None and s1:
@@ -475,33 +539,90 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
     sdiv = [{**p, "alignment_col": int(float(p["alignment_col"]))}
             for p in sdiv if p.get("alignment_col") not in (None, "")]
     sdiv_cols = {p["alignment_col"] for p in sdiv}
+    sdiv_by_col = {p["alignment_col"]: p for p in sdiv}  # for the per-protein tooltip
     n_struct = max((v["n"] for v in scons.values() if v.get("n")), default=0)
-    struct_block = struct_note = struct_section = ""
+    struct_block = struct_note = struct_section = struct_legend = ""
     if scons:
+        # arcadia: the struct row is a two-state threshold marker — blue where the
+        # column crosses the structural-divergence threshold (the same `sdiv` flag
+        # listed later), a neutral teal below it — NOT a per-value heat gradient.
+        # default keeps its teal/amber/red bins (via the CSS classes, untouched).
+        _arc = style == "arcadia"
+        _sr_blue, _sr_cons_bg, _sr_cons_fg = _pal["srmsf-div"], _pal["srmsf-cons"], _pal["teal-deep"]
+
+        def _ff(v):
+            try:
+                return float(v)
+            except (TypeError, ValueError):
+                return None
+
         def _srmsf(p):
             sc = scons.get(p["alignment_col"])
             if not sc or sc["rmsf"] is None:
                 return "<span class='srmsf none'>·</span>"
             r = sc["rmsf"]
-            cls = ("div" if p["alignment_col"] in sdiv_cols
+            over = p["alignment_col"] in sdiv_cols
+            cls = ("div" if over
                    else "cons" if r <= 1.0 else "mid" if r <= 1.5 else "hi")
-            return (f"<span class='srmsf {cls}' title='RMSF {r:.2f} Å · {sc['n']} models"
-                    f" · mean pLDDT {sc['plddt']}'>{r:.1f}</span>")
-        struct_block = (f'<div class="aln-row"><span class="rowlab consv">struct RMSF Å</span>'
+            st = ""
+            if _arc:
+                st = (f" style='background:{_sr_blue};color:#fff'" if over
+                      else f" style='background:{_sr_cons_bg};color:{_sr_cons_fg}'")
+            # Tooltip spells out the TWO measures: the number is the family-wide
+            # backbone spread; the blue flag (over) is this protein's own deviation.
+            title = (f"family backbone spread {r:.2f} Å · Cα RMSF across {sc['n']} "
+                     f"models · mean pLDDT {sc['plddt']}")
+            if over:
+                sd = sdiv_by_col.get(p["alignment_col"], {})
+                dev, ratio = _ff(sd.get("target_deviation")), _ff(sd.get("deviation_ratio"))
+                bg, pl = _ff(sd.get("background_rmsf")), sd.get("target_plddt")
+                extra = "this protein Cα"
+                extra += f" {dev:.2f} Å off the group centroid" if dev is not None else " diverges from the group"
+                if ratio is not None:
+                    extra += (f" ({ratio:.1f}× the {bg:.2f} Å local spread)" if bg is not None
+                              else f" ({ratio:.1f}× the local spread)")
+                if pl not in (None, ""):
+                    extra += f" · target pLDDT {pl}"
+                title += " — " + extra
+            return f"<span class='srmsf {cls}'{st} title='{title}'>{r:.1f}</span>"
+        # A pale box ties the "family RMSF Å" row label to its legend key (arcadia).
+        _lab_cls = " srmsf-lab" if _arc else ""
+        struct_block = (f'<div class="aln-row"><span class="rowlab consv{_lab_cls}">family RMSF Å</span>'
                         f'{cols_html(_srmsf)}</div>')
         shown_div = sdiv_cols & {p["alignment_col"] for p in positions}
-        struct_note = (
-            f'<p class="sec-sub" style="margin-top:14px">Structural Cα RMSF across up to '
-            f'{n_struct} superposed models, at these columns. <b>Low (teal) where the '
-            f'sequence diverges = the fold is conserved — chemistry moved, not shape.</b> '
-            + ("Columns in red are positions where the backbone ALSO diverges here."
+        _hl = "blue" if style == "arcadia" else "red"
+        note_inner = (
+            f'Two different measures per column. '
+            f'The <b>number</b> is the <b>family</b> backbone spread — Cα RMSF across up to '
+            f'{n_struct} superposed models (low = the fold is tightly conserved there). The '
+            f'<b>{_hl} fill</b> is a separate per-protein flag, set where <em>this</em> '
+            f'protein\'s own Cα sits far from the group centroid — independent of that number, '
+            f'so a low-spread column can be flagged (it broke away where the family is rigid) '
+            f'while a floppy high-spread loop is not. '
+            + (f"Here, the {_hl} columns are sequence-divergent positions where this protein\'s "
+               f"backbone ALSO diverges. <b>Elsewhere, low spread where the sequence diverges = "
+               f"the fold is conserved: the physicochemical properties moved, not the shape.</b>"
                if shown_div else
-               "None of the sequence-divergent columns is structurally divergent — the "
-               "backbone is conserved exactly where the chemistry moved, the hallmark of a "
-               "functional-novelty (not fold-change) candidate.")
+               "None of the sequence-divergent columns is structurally divergent for this "
+               "protein — <b>the backbone is conserved exactly where the physicochemical "
+               "properties moved, the hallmark of a functional-novelty (not fold-change) "
+               "candidate.</b>")
             + ("" if not (sdiv and not shown_div) else
-               " (This protein does diverge structurally elsewhere — see below.)")
-            + "</p>")
+               " (This protein does diverge structurally elsewhere — see below.)"))
+        if _arc:
+            # arcadia: group the two struct-row legend entries in a pale box (same
+            # tint as the row label, so they read as one unit) and move the verbose
+            # explanation into a styled hover tooltip (a real element, not the native
+            # `title`, so long text + <b> render reliably), instead of a paragraph below.
+            struct_note = ""
+            struct_legend = (
+                '<span class="srmsf-key" tabindex="0">'
+                '<span class="lg"><span class="sw" style="background:var(--srmsf-cons)"></span> number = family backbone spread</span>'
+                '<span class="lg"><span class="sw" style="background:var(--srmsf-div)"></span> blue = this protein diverges from the group</span>'
+                '<span class="srmsf-info"><span class="srmsf-ibadge">i</span> details</span>'
+                f'<span class="srmsf-tip">{note_inner}</span></span>')
+        else:
+            struct_note = f'<p class="sec-sub" style="margin-top:14px">{note_inner}</p>'
     if sdiv:
         li = []
         for p in sorted(sdiv, key=lambda x: (x.get("alignment_col") is None,
@@ -517,22 +638,31 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
                 f'{esc(chain if chain is not None else "?")} (col {esc(p.get("alignment_col"))}) '
                 f'— Cα {dev:.1f} Å from the group centroid, {ratio:.1f}× the background spread'
                 f'</span><div class="ref-cite">background RMSF {bg:.2f} Å{pl_txt}</div></li>')
+        # Show the first 6 divergent chains; tuck any overflow behind a native
+        # <details> dropdown so a long list (some proteins have dozens) doesn't
+        # dominate the page. No JS — self-contained.
+        _SHOW = 6
+        head = "".join(li[:_SHOW])
+        more = ""
+        if len(li) > _SHOW:
+            more = (
+                '<details class="more-chains" style="margin-top:8px">'
+                '<summary style="cursor:pointer;font-family:var(--mono);font-size:12px;'
+                f'color:var(--teal)">Show {len(li) - _SHOW} more</summary>'
+                f'<ul class="reflist" style="margin-top:12px">{"".join(li[_SHOW:])}</ul>'
+                '</details>')
         struct_section = (
             '<p class="sec-label">Structural divergence</p>'
             '<p class="sec-sub">Columns where this protein\'s backbone sits far from the '
             "other members' superposed Cα — same column frame as the sequence view. "
             'Discount low-pLDDT hits as possible model loops.</p>'
-            f'<ul class="reflist">{"".join(li)}</ul>')
+            f'<ul class="reflist">{head}</ul>{more}')
 
     # ---- focus cards
-    cards = ""
+    card_list = []
     for p in key_positions:
         cls, lab = role_of(p["consensus_aa"], p["target_aa"])
         col = p["alignment_col"]
-        _lg = metric_label(p["consensus_aa"], p["target_aa"], "grantham")
-        _ld = metric_label(p["consensus_aa"], p["target_aa"], "driver")
-        gtxt = ((f' · <span class="gscore" data-grantham="{esc(_lg)}" data-driver="{esc(_ld)}">'
-                 f'{esc(_lg if COLOR_METRIC == "grantham" else _ld)}</span>') if _lg else "")
         # prefer the REAL residue counts from the MSA when available
         if dist_by_col.get(col):
             d = dict(dist_by_col[col])
@@ -550,15 +680,29 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
                     f"~{round(p['conservation']*(n_bg or 0))} of {esc(n_bg)} homologs; "
                     f"{esc(organism) or 'the outlier'} carries "
                     f"{AA3.get(p['target_aa'], p['target_aa'])}.")
-        cards += f"""
+        card_list.append(f"""
       <div class="card">
         <div class="card-top">
           <span class="mut"><span class="from">{esc(p['consensus_aa'])}</span><span class="pos">{esc(p.get('chain_residue') or p.get('domain_local_residue'))}</span><span class="to">{esc(p['target_aa'])}</span></span>
           <span class="role {cls}">{esc(lab)}</span>
-          <span class="coords">alignment col {col} · {round(p['conservation']*100)}% conserved · occupancy {p['occupancy']:.0%}{gtxt}</span>
+          <span class="coords">alignment col {col} · {round(p['conservation']*100)}% conserved · occupancy {p['occupancy']:.0%}</span>
         </div>
         <p class="cons-note">{note}</p>
-      </div>"""
+      </div>""")
+
+    # Show the first 6 near-invariant cards; tuck any overflow behind a native
+    # <details> dropdown (some outliers break dozens of columns). No JS —
+    # self-contained; mirrors the structural-divergence list above.
+    _CARDS_SHOW = 6
+    cards = "".join(card_list[:_CARDS_SHOW])
+    if len(card_list) > _CARDS_SHOW:
+        cards += (
+            '<details class="more-cards" style="margin-top:10px">'
+            '<summary style="cursor:pointer;font-family:var(--mono);font-size:12px;'
+            f'color:var(--teal)">Show {len(card_list) - _CARDS_SHOW} more near-invariant '
+            'position(s)</summary>'
+            f'<div style="margin-top:12px">{"".join(card_list[_CARDS_SHOW:])}</div>'
+            '</details>')
 
     # ---- charge mechanism panel (only meaningful when net charge moved)
     mech = ""
@@ -593,20 +737,240 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
                "explains the flagged isoelectric-point shift." if net != 0 else
                "The most conserved columns it breaks are outlined."))
 
+    # ---- full-protein architecture schematic, rendered INSIDE the section-1
+    # panel directly above the variable-sites track: the whole chain as a bar with
+    # every annotated domain as a coloured block, the focal domain outlined, and a
+    # funnel connector fanning from the focal block out to the full-width track
+    # below (so it reads as a zoom into that domain). Colours match the
+    # OG-alignment viewer + the 2D architecture plots.
+    arch_html = ""
+    focal_col = None  # colour of the focal block in the arch bar; outlines the zoom track
+    doms = (protein_arch or {}).get("domains") or []
+    L = (protein_arch or {}).get("length")
+    if doms and L:
+        dcolors = brief_style.domain_colors([d["label"] for d in doms], style)
+        blocks = []
+        focal_l = focal_r = focal_base = None
+        for d in sorted(doms, key=lambda x: int(x["start"])):
+            ds, de = int(d["start"]), int(d["end"])
+            left = max(0.0, min(99.0, ds / L * 100))
+            width = max(0.8, min(100 - left, (de - ds + 1) / L * 100))
+            base = brief_style.base_domain(d["label"])
+            col = dcolors.get(base, _pal["ink-faint"])
+            focal = s0 is not None and ds == s0 and de == s1
+            if focal:
+                focal_l, focal_r, focal_base = left, left + width, base
+                focal_col = col
+            blocks.append(
+                f"<div class='arch-dom{' focal' if focal else ''}' "
+                f"style='left:{left:.1f}%;width:{width:.1f}%;background:{col}' "
+                f"title='{esc(d['label'])} · {ds}–{de}'><span>{esc(base)}</span></div>")
+        # Funnel connector from the focal block (top) to the full track width
+        # (bottom). Only when we located the focal domain in the manifest.
+        connector = ""
+        if focal_l is not None:
+            connector = (
+                "<svg class=\"zoom-svg\" viewBox=\"0 0 100 20\" preserveAspectRatio=\"none\" "
+                "aria-hidden=\"true\">"
+                f"<polygon points=\"{focal_l:.1f},0 {focal_r:.1f},0 100,20 0,20\" "
+                "fill=\"#d6dbd3\"/></svg>")
+        cap_dom = f"the <b>{esc(focal_base)}</b> section" if focal_base else "the highlighted section"
+
+        # Functional sites above the full-protein bar — ONE ROW PER KIND (active /
+        # binding / disulfide), each with a left-hand category label. The bar, the
+        # funnel and every marker row are laid out as label-gutter + track, so they
+        # all share one left gutter and stay column-aligned. Disulfide-bonded
+        # cysteines are joined by a HORIZONTAL green line in the disulfide row.
+        _ROWL = {"active": "active sites", "binding": "binding sites",
+                 "disulfide": "disulfide bonds"}
+        by_kind: dict = {}
+        kinds_here, pos, ss_pairs = [], {}, []
+        for fs in (func_sites or []):
+            r = fs.get("resi") or fs.get("chain_residue")
+            if r is None or not (1 <= r <= L):
+                continue
+            kind = fs.get("kind") or "site"
+            if kind not in _ROWL:           # drop generic "site" / unknown kinds
+                continue
+            fp = max(0.0, min(100.0, (r - 0.5) / L * 100))
+            by_kind.setdefault(kind, []).append((fp, fs.get("label", "")))
+            kinds_here.append(kind)
+            pos[r] = fp
+            if kind == "disulfide" and fs.get("partner") is not None:
+                ss_pairs.append((r, fs["partner"], fp))
+
+        def _arch_row(label, inner, cls=""):
+            return (f"<div class='arch-row {cls}'><span class='arch-lbl'>{label}</span>"
+                    f"<div class='arch-track'>{inner}</div></div>")
+
+        rows_html = ""
+        for kind in ("active", "binding", "disulfide"):
+            if kind not in by_kind:
+                continue
+            col = brief_style.func_site_color(kind)
+            cells = "".join(
+                f"<div class='fsite {esc(kind)}' style='left:{fp:.2f}%;background:{col}' "
+                f"title='{esc(lab)}'></div>" for fp, lab in by_kind[kind])
+            links = ""
+            if kind == "disulfide":
+                seen_pair = set()
+                for r, partner, fp in ss_pairs:
+                    if partner in pos and tuple(sorted((r, partner))) not in seen_pair:
+                        seen_pair.add(tuple(sorted((r, partner))))
+                        x1, x2 = sorted((fp, pos[partner]))
+                        links += (f"<div class='ss-line' style='left:{x1:.2f}%;"
+                                  f"width:{max(0.3, x2 - x1):.2f}%'></div>")
+            rows_html += _arch_row(_ROWL[kind], links + cells)
+
+        # Grey box behind the ◆ rows when the sites are INFERRED (projected from a
+        # reviewed relative), not read from the focal protein's own UniProt entry.
+        inferred = bool(func_ref) and func_ref != acc
+        fs_rows = (f"<div class='fs-rows{' inferred' if inferred else ''}'>{rows_html}</div>"
+                   if rows_html else "")
+
+        bar_row = _arch_row(
+            "", f"<div class=\"arch-bar\">{''.join(blocks)}</div>", "arch-barrow")
+        funnel_row = _arch_row("", connector, "arch-funnelrow") if connector else ""
+
+        arch_html = (
+            f"<p class=\"arch-cap\">Full protein — {esc(acc)}, {L} aa "
+            f"({cap_dom} is expanded below)</p>"
+            f"<div class=\"arch-annot\">{fs_rows}{bar_row}{funnel_row}</div>")
+
+        if rows_html:
+            _link = (f'<a class="uni" href="https://www.uniprot.org/uniprotkb/{esc(func_ref)}/entry" '
+                     f'target="_blank" rel="noopener">{esc(func_ref)}</a>') if func_ref else ""
+            swatches = ", ".join(
+                f"<span style='color:{brief_style.func_site_color(k)}'>◆</span> {_ROWL[k]}"
+                for k in ("active", "binding", "disulfide") if k in set(kinds_here))
+            if func_ref and func_ref == acc:
+                func_sub = (f" Functional sites on the schematic ({swatches}) from this "
+                            f"protein's UniProt entry ({_link}).")
+            elif func_ref:
+                func_sub = (f" Functional sites on the schematic ({swatches}) — {_link}'s, "
+                            f"projected via the alignment.")
+
+    # When the outlier has NO substitutions at conserved columns (its divergence is
+    # physicochemical/structural, or only a boundary indel), sections 2-3 would be
+    # empty grids that read as broken. Suppress them and drop a single note into
+    # section 1 instead; the arch, the physchem panel, and the structural-divergence
+    # section still carry the evidence.
+    hl_pct = round(highlight * 100)
+    metric_name = METRIC_NAMES[COLOR_METRIC]
+
+    # Deletions (columns the orthogroup conserves but this domain lacks) are not
+    # substitutions, so they don't get a tick, but they still matter. Mark each
+    # contiguous deleted run with an up-triangle ▲ below the domain track.
+    del_marks, del_sub = "", ""
+    dels = sorted((p for p in div.get("positions", []) if p.get("kind") == "deletion"),
+                  key=lambda p: (p.get("alignment_col") or 0))
+    runs: list[dict] = []
+    for p in dels:
+        col, cr, aa = p.get("alignment_col"), p.get("chain_residue"), p.get("consensus_aa") or ""
+        if runs and col is not None and col == runs[-1]["last"] + 1:
+            runs[-1]["last"] = col
+            runs[-1]["n"] += 1
+            runs[-1]["seq"] += aa
+        else:
+            runs.append({"last": col, "n": 1, "seq": aa, "cr": cr})
+    if runs and s0 is not None and s1 and s1 > s0:
+        for r in runs:
+            cr = r["cr"]
+            if cr is None:
+                continue
+            fp = min(99.0, max(0.0, (cr - s0) / (s1 - s0) * 100))
+            plural = "s" if r["n"] != 1 else ""
+            del_marks += (f"<div class='del-mark' style='left:{fp:.1f}%' "
+                          f"title='{r['n']} deleted residue{plural} ({esc(r['seq'])})'>▲</div>")
+        del_sub = " ▲ marks a residue the orthogroup conserves but this domain lacks (a deletion)."
+
+    # Functional sites that fall INSIDE the focal domain are drawn on the track (the
+    # extracted-domain inset) as dashed vertical lines spanning its height, coloured
+    # per kind, so their location within the domain sits alongside the divergent ticks.
+    track_fsites = ""
+    if s0 is not None and s1 and s1 > s0:
+        for fs in (func_sites or []):
+            r = fs.get("resi") or fs.get("chain_residue")
+            kind = fs.get("kind") or "site"
+            if r is None or kind not in ("active", "binding", "disulfide") or not (s0 <= r <= s1):
+                continue
+            fp = min(100.0, max(0.0, (r - s0) / (s1 - s0) * 100))
+            col = brief_style.func_site_color(kind)
+            # line and ◆ are siblings on the track, BOTH anchored at left:fp% and
+            # self-centred there, so neither depends on the other's border geometry.
+            track_fsites += (f"<div class='track-fsite' style='left:{fp:.2f}%;"
+                             f"border-color:{col}' title='{esc(fs.get('label', ''))}'></div>"
+                             f"<span class='track-fdia' style='left:{fp:.2f}%;"
+                             f"background:{col}'></span>")
+    if track_fsites:
+        func_sub += (" Dashed lines on the track mark the sites that fall inside this domain, "
+                     "each with its coloured ◆ at the site.")
+
+    # Label the track (the zoomed focal domain) in the blank left gutter, so it reads
+    # as the same domain the architecture bar highlights — expanded.
+    _domlab = brief_style.base_domain(div.get("domain", "")) or ""
+    track_domlabel = (f'<span class="track-domlabel">{esc(_domlab)}</span>' if _domlab else "")
+    # Dotted outline on the zoom track, coloured to match the focal block in the
+    # architecture bar above, so it's obvious which domain is expanded.
+    track_style = f' style="border-color:{focal_col}"' if focal_col else ""
+
+    no_subs = len(positions) == 0
+    if no_subs:
+        seq_note = (
+            '<p class="cons-note" style="margin:14px 0 0;padding:14px 16px;background:var(--card);'
+            'border:1px solid var(--line);border-radius:10px">This outlier has <b>no substitutions '
+            'at conserved columns</b>: at every position the orthogroup conserves, it carries the '
+            'consensus residue. Its divergence is physicochemical and/or structural (see the '
+            'drivers panel above and the structural-divergence section below), not a sequence '
+            'substitution' + (' (any deletions are marked ▲ on the track above).' if runs else '.')
+            + '</p>')
+        sec2 = sec3 = ""
+    else:
+        seq_note = ""
+        sec2 = (
+            '<p class="sec-label">2 · Genus consensus vs. target</p>'
+            f'<p class="sec-sub">Bar height = fraction of homologs carrying the consensus residue. '
+            f'Columns ≥{hl_pct}% conserved are outlined. Each <b>target</b> tile is shaded by its '
+            f'<b class="metric-name">{metric_name}</b> from the consensus residue, pale for a '
+            f'conservative swap, deep amber for a physicochemically radical one (hover a tile for '
+            f'the score).</p>'
+            '<div class="metric-toggle" role="group" aria-label="Colour metric">'
+            '<span class="mt-label">colour by</span>'
+            '<button type="button" class="mbtn" data-m="grantham" aria-pressed="false">Grantham</button>'
+            '<button type="button" class="mbtn" data-m="driver" aria-pressed="false">charge-aware</button>'
+            '</div>'
+            '<div class="panel"><p class="scroll-hint">↔ scroll horizontally to see all columns</p>'
+            '<div class="aln-scroll"><div class="aln">'
+            f'<div class="aln-row"><span class="rowlab consv">conservation</span>{bars}</div>'
+            f'<div class="aln-row"><span class="rowlab consv"></span>{pcts}</div>'
+            f'<div class="aln-row cells"><span class="rowlab cons">consensus</span>{cons_row}</div>'
+            f'<div class="aln-row cells"><span class="rowlab tam">target</span>{tgt_row}</div>'
+            f'{struct_block}'
+            f'<div class="aln-row nums-row"><span class="rowlab consv">chain residue</span>{nums}</div>'
+            '</div></div>'
+            '<div class="aln-legend">'
+            '<span class="lg"><span class="sw cons"></span> genus consensus</span>'
+            '<span class="lg"><span class="sw key"></span> near-invariant column</span>'
+            '<span class="lg"><span style="display:flex;flex-direction:column"><span class="gradbar">'
+            '</span><span class="gradends"><span>conservative</span><span>radical</span></span></span> '
+            f'target, by <span class="metric-name">{metric_name}</span></span>{struct_legend}</div>'
+            f'{struct_note}</div>')
+        sec3 = ('<p class="sec-label">3 · Near-invariant positions along the domain</p>' + cards)
+
     return TEMPLATE.format(
-        title=title, lede=lede, chips="\n    ".join(chips),
-        track_ticks="".join(ticks), flags=flag_html, axis=axis,
-        bars=bars, pcts=pcts, cons_row=cons_row, tgt_row=tgt_row, nums=nums,
-        cards=cards, mech=mech, evidence=slice_html,
-        struct_block=struct_block, struct_note=struct_note, struct_section=struct_section,
-        references=_references_html(references, og), highlight=round(highlight * 100),
+        title=title, lede=lede, chips="\n    ".join(chips), protein_arch=arch_html,
+        track_ticks="".join(ticks), flags=flag_html,
+        func_sub=func_sub, del_sub=del_sub, del_marks=del_marks,
+        track_fsites=track_fsites, track_domlabel=track_domlabel, track_style=track_style, axis=axis,
+        seq_note=seq_note, sec2=sec2, sec3=sec3,
+        mech=mech, evidence=slice_html, struct_section=struct_section,
+        references=_references_html(references, og), highlight=hl_pct,
         n_bg=esc(n_bg), basis=esc(div.get("coordinate_basis", "")),
         source=esc(div.get("source", "")), acc=esc(acc),
         plddt_note=(f" The domain model is high-confidence (mean pLDDT {plddt:.1f})."
                     if plddt is not None else ""),
         root_css=brief_style.root_css(style, embed_fonts=False),
         ramp_lo=RAMP_LO, ramp_hi=RAMP_HI,
-        metric_name=METRIC_NAMES[COLOR_METRIC],
     ) + _toggle_script()
 
 
@@ -625,26 +989,81 @@ TEMPLATE = """<!doctype html>
   .provenance{{display:flex;flex-wrap:wrap;gap:8px 10px;font-family:var(--mono);font-size:12px;padding:14px 0 0;border-top:1px solid var(--line)}}
   .tag{{background:var(--card);border:1px solid var(--line);border-radius:5px;padding:4px 9px;color:var(--ink-soft);white-space:nowrap}}
   .tag b{{color:var(--ink);font-weight:600}} .tag.ok b{{color:var(--teal)}}
-  .sec-label{{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);margin:44px 0 8px;font-weight:600}}
+  .sec-label{{font-family:var(--mono);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);margin:44px 0 8px;font-weight:600}}
   .sec-sub{{font-size:14px;color:var(--ink-soft);margin:0 0 20px;max-width:64ch}}
   .panel{{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px 26px}}
-  .track-head{{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11.5px;color:var(--ink-faint);margin-bottom:8px}}
-  .track{{position:relative;height:34px;border-radius:6px;background:var(--teal-soft);border:1px solid var(--teal-soft);margin:80px 0 8px}}
-  .tick{{position:absolute;top:-7px;bottom:-7px;width:2px;background:var(--slate);transform:translateX(-1px)}}
-  .tick.focus{{width:3px;background:var(--amber);z-index:3}}
-  .flag{{position:absolute;transform:translateX(-50%);font-family:var(--mono);font-size:11px;line-height:15px;font-weight:600;color:var(--amber);white-space:nowrap;background:var(--card);padding:1px 5px;border:1px solid var(--amber-soft);border-radius:4px}}
+  /* full-protein architecture schematic — sits at the TOP of the section-1
+     panel: the chain as a light bar, each annotated domain a coloured block
+     (positioned by residue span), the focal domain outlined, then a funnel
+     connector fanning from the focal block to the full-width track below.
+     Colours match the OG-alignment viewer + 2D plots. */
+  .arch-cap{{font-family:var(--mono);font-size:11px;color:var(--ink-faint);margin:0 0 9px}}
+  .arch-cap b{{color:var(--ink-soft)}}
+  .arch-bar{{position:relative;height:28px;border-radius:6px;background:var(--line);overflow:visible}}
+  .arch-dom{{position:absolute;top:0;bottom:0;border-radius:5px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-family:var(--mono);font-size:10px}}
+  .arch-dom span{{padding:0 4px;white-space:nowrap;text-shadow:0 1px 1px rgba(0,0,0,.28)}}
+  /* focal domain: no heavy outline — the funnel connector below already marks it;
+     just keep it on top so it isn't overdrawn by a neighbour. */
+  .arch-dom.focal{{z-index:2}}
+  .zoom-svg{{display:block;width:100%;height:20px}}
+  /* N-term/domain/C-term row now sits BELOW the track. The track, its labels and
+     the axis are inset by the arch label gutter (116px + 9px gap) so the
+     domain-difference track fills the same track column and aligns with the
+     architecture bar + ◆ rows above it. */
+  .track-head{{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11.5px;color:var(--ink-faint);margin:7px 0 0 125px}}
+  /* focal-domain inset + funnel are a slightly DARKER grey than the arch-bar
+     backbone (var(--line)), so the zoomed domain stands apart from the non-domain
+     chain. Kept in sync with the funnel polygon fill below. */
+  .track{{position:relative;height:34px;border-radius:6px;background:#d6dbd3;border:2px dotted #c9cfc6;margin:80px 0 18px 125px}}
+  /* label in the blank left gutter naming the domain this track zooms into */
+  .track-domlabel{{position:absolute;left:-125px;top:0;bottom:0;width:116px;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:1px;padding-right:9px;text-align:right;font-family:var(--mono);font-size:12px;color:var(--ink-soft);line-height:1.1}}
+  /* deletion markers: an up-triangle just below the track, one per contiguous
+     deleted run (columns the orthogroup conserves but this domain lacks) */
+  .del-mark{{position:absolute;bottom:-15px;transform:translateX(-50%);color:var(--figvar);font-size:11px;line-height:1;z-index:2;cursor:default}}
+  .tick{{position:absolute;top:-7px;bottom:-7px;width:2px;background:var(--tick);transform:translateX(-1px)}}
+  .tick.focus{{width:3px;background:var(--figvar);z-index:3}}
+  .flag{{position:absolute;transform:translateX(-50%);font-family:var(--mono);font-size:11px;line-height:15px;font-weight:600;color:var(--figvar);white-space:nowrap;background:var(--card);padding:1px 5px;border:1px solid var(--figvar-soft);border-radius:4px}}
   /* Connector runs from the flag's bottom down to (slightly into) the track.
      --stub is set PER FLAG from its staggered top offset, so a label on the
      higher row reaches the track instead of floating above it. */
-  .flag:after{{content:"";position:absolute;left:50%;top:100%;width:1px;height:var(--stub,10px);background:var(--amber)}}
-  .axis{{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--ink-faint)}}
+  .flag:after{{content:"";position:absolute;left:50%;top:100%;width:1px;height:var(--stub,10px);background:var(--figvar)}}
+  .fsite{{position:absolute;width:9px;height:9px;background:var(--gap);border:1.5px solid var(--paper);transform:translateX(-50%) rotate(45deg);z-index:2}}
+  /* functional sites above the full-protein architecture bar — one labelled ROW per
+     kind (active/binding/disulfide). Every row is [label gutter | track]; the bar
+     and funnel use the same gutter so all stay column-aligned. The disulfide row
+     joins bonded cysteines with a horizontal green line. */
+  .arch-annot{{margin:0 0 4px}}
+  /* grey box behind the ◆ rows = the functional sites are INFERRED (projected from
+     a relative), not read from this protein's own UniProt record */
+  .fs-rows.inferred{{border:1px dashed rgba(120,122,128,.55);border-radius:7px;padding:3px 0}}
+  /* functional site inside the focal domain, drawn on the track as a dashed vertical
+     line spanning its height (colour set inline per kind) */
+  /* dashed line self-centred on fp% (translateX offsets the 1.5px border so its
+     centre lands on the residue position, not 0.75px to the right of it) */
+  .track-fsite{{position:absolute;top:0;bottom:0;width:0;border-left:1.5px dashed;transform:translateX(-0.75px);z-index:1}}
+  /* ◆ also self-centred on fp%, matching the architecture-bar functional-site diamonds */
+  .track-fdia{{position:absolute;top:50%;width:9px;height:9px;border:1.5px solid var(--paper);transform:translate(-50%,-50%) rotate(45deg);z-index:3}}
+  .arch-row{{display:flex;align-items:center;gap:9px;height:14px}}
+  .arch-lbl{{flex:0 0 116px;text-align:right;font-family:var(--mono);font-size:10px;color:var(--ink-soft);white-space:nowrap;line-height:1}}
+  .arch-track{{position:relative;flex:1 1 auto;height:100%}}
+  .arch-track .fsite{{bottom:3px}}
+  .ss-line{{position:absolute;bottom:6px;height:2px;background:#4F9D69;z-index:1}}
+  .arch-barrow{{height:28px;margin-top:2px}}
+  .arch-funnelrow{{height:20px}}
+  .axis{{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--ink-faint);margin-left:125px}}
   .aln-scroll{{overflow-x:auto;padding-bottom:6px;margin-top:6px}}
+  /* affordance so readers notice the alignment/slice scrolls horizontally */
+  .scroll-hint{{font-family:var(--mono);font-size:10px;letter-spacing:.04em;color:var(--ink-faint);margin:0 0 6px}}
   .aln{{display:inline-block;min-width:100%}}
   .aln-row{{display:flex;align-items:flex-end;gap:5px}}
   .aln-row.cells{{align-items:stretch}}
-  .rowlab{{flex:0 0 96px;font-family:var(--mono);font-size:12px;text-align:right;padding-right:8px;align-self:center;white-space:nowrap}}
+  /* chain-residue numbers row (now below family RMSF Å): centre the vertical numbers
+     with their label instead of bottom-aligning them */
+  .aln-row.nums-row{{align-items:center;margin-top:5px}}
+  .aln-row.nums-row .colnum{{margin-top:0}}
+  .rowlab{{flex:0 0 112px;min-width:0;font-family:var(--mono);font-size:12px;text-align:right;padding-right:8px;align-self:center;white-space:nowrap}}
   .rowlab.cons{{color:var(--teal-deep);font-weight:600}}
-  .rowlab.tam{{color:var(--amber);font-style:italic;font-weight:600}}
+  .rowlab.tam{{color:var(--figvar);font-style:italic;font-weight:600}}
   .rowlab.consv{{color:var(--ink-faint)}}
   .col{{flex:0 0 40px;display:flex;flex-direction:column;align-items:center}}
   .cbar{{width:40px;height:46px;display:flex;align-items:flex-end;justify-content:center;margin-bottom:5px}}
@@ -653,20 +1072,30 @@ TEMPLATE = """<!doctype html>
   .tile{{width:40px;height:40px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;font-size:18px;border:1px solid var(--line)}}
   .tile.cons{{background:var(--cons-bg);color:var(--teal-deep)}}
   .tile.tam.diff{{background:var(--amber-soft);color:var(--amber-text);border-color:var(--amber)}}
-  .tile.tam.diff.key{{outline:2px solid var(--amber);outline-offset:1px}}
+  .tile.tam.diff.key{{border-color:var(--figvar) !important;outline:2px solid var(--figvar);outline-offset:1px}}
   .colnum{{font-family:var(--mono);font-size:10.5px;color:var(--ink-faint);margin-top:6px;font-variant-numeric:tabular-nums;writing-mode:vertical-rl;transform:rotate(180deg);height:34px}}
   .srmsf{{width:40px;height:24px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;border-radius:4px;font-variant-numeric:tabular-nums;margin-top:4px}}
   .srmsf.cons{{background:var(--srmsf-cons);color:var(--teal-deep)}}
   .srmsf.mid{{background:var(--amber-soft);color:var(--amber-text)}}
   .srmsf.hi{{background:var(--srmsf-hi);color:var(--neg)}}
-  .srmsf.div{{background:var(--neg);color:#fff;font-weight:700}}
+  .srmsf.div{{background:var(--srmsf-div);color:#fff;font-weight:700}}
   .srmsf.none{{color:var(--ink-faint)}}
-  .col.key .colnum{{color:var(--amber);font-weight:600}}
+  .col.key .colnum{{color:var(--figvar);font-weight:600}}
   .aln-legend{{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--ink-soft);margin-top:18px}}
+  /* pale box tying the structural-RMSF row label to its legend key (same tint), with
+     the full explanation on hover instead of a paragraph below */
+  .srmsf-key{{position:relative;display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:rgba(80,136,197,.12);border:1px solid rgba(80,136,197,.30);border-radius:8px;padding:5px 11px;cursor:help}}
+  .srmsf-info{{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10px;color:var(--srmsf-div);white-space:nowrap}}
+  .srmsf-ibadge{{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border:1px solid var(--srmsf-div);border-radius:50%;font-family:var(--serif);font-style:italic;font-size:10px;line-height:1}}
+  /* hover/focus tooltip: a real element (not native title) so long text + bold render */
+  .srmsf-tip{{position:absolute;left:0;top:calc(100% + 8px);z-index:30;display:none;width:min(440px,86vw);background:var(--ink);color:var(--paper);padding:11px 13px;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.22);font-family:var(--sans);font-size:12px;font-weight:400;line-height:1.5;letter-spacing:normal;text-transform:none;white-space:normal}}
+  .srmsf-tip b{{color:#fff;font-weight:700}} .srmsf-tip em{{font-style:italic}}
+  .srmsf-key:hover .srmsf-tip,.srmsf-key:focus-within .srmsf-tip{{display:block}}
+  .rowlab.srmsf-lab{{background:rgba(80,136,197,.12);border-radius:4px;color:var(--srmsf-div)}}
   .lg{{display:inline-flex;align-items:center;gap:7px}}
   .sw{{width:14px;height:14px;border-radius:3px;border:1px solid var(--line)}}
   .sw.cons{{background:var(--cons-bg)}} .sw.diff{{background:var(--amber-soft);border-color:var(--amber)}}
-  .sw.key{{background:var(--amber-soft);outline:2px solid var(--amber);outline-offset:-3px}}
+  .sw.key{{background:var(--amber-soft);outline:2px solid var(--figvar);outline-offset:-3px}}
   .gradbar{{width:210px;height:14px;border-radius:3px;border:1px solid var(--line);background:linear-gradient(90deg,{ramp_lo},{ramp_hi})}}
   .gradends{{display:flex;justify-content:space-between;width:210px;font-family:var(--mono);font-size:10.5px;color:var(--ink-faint);margin-top:3px}}
   .metric-toggle{{display:inline-flex;align-items:center;gap:8px;margin:0 0 16px;font-family:var(--mono)}}
@@ -679,7 +1108,7 @@ TEMPLATE = """<!doctype html>
   .card{{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin-bottom:18px}}
   .card-top{{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}}
   .mut{{font-family:var(--mono);font-size:22px;font-weight:600}}
-  .mut .from{{color:var(--teal)}} .mut .to{{color:var(--amber)}} .mut .pos{{color:var(--ink)}}
+  .mut .from{{color:var(--teal)}} .mut .to{{color:var(--figvar)}} .mut .pos{{color:var(--ink)}}
   .coords{{font-family:var(--mono);font-size:12px;color:var(--ink-faint);margin-left:auto}}
   .role{{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;padding:3px 8px;border-radius:4px}}
   .role.charge{{background:var(--neg-soft);color:var(--neg)}}
@@ -695,20 +1124,36 @@ TEMPLATE = """<!doctype html>
   .mech-cap{{font-size:13px;color:var(--mech-cap);margin:18px 0 0;line-height:1.5}}
   .slice .slice-scroll{{overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.7}}
   .srow{{display:flex;align-items:center;white-space:nowrap}}
-  .slab{{flex:0 0 96px;text-align:right;padding-right:12px;color:var(--ink-faint);font-size:11px}}
-  .slab.tgt{{color:var(--amber);font-weight:600}}
+  .slab{{flex:0 0 140px;min-width:0;overflow:hidden;display:flex;flex-direction:column;align-items:flex-end;text-align:right;padding-right:12px;color:var(--ink-faint);font-size:11px;line-height:1.25}}
+  .slab .sacc{{display:block;color:var(--ink-soft);font-weight:600}}
+  .slab .ssp{{display:block;font-style:italic;font-size:9.5px;font-weight:400;color:var(--ink-faint);opacity:.85}}
+  .slab.tgt{{color:var(--figvar);font-weight:600}}
+  .slab.tgt .sacc{{color:var(--figvar)}}
+  .slab.tgt .ssp{{color:var(--figvar);opacity:.8}}
+  /* similarity-band brackets: dashed box round each group of 3, visible mid-scroll,
+     with a fixed-width left rail carrying the band label rotated 90° to the left */
+  .sgroup{{display:flex;align-items:stretch;width:max-content;min-width:100%;margin:6px 0;gap:5px}}
+  .sgroup-lab{{flex:0 0 32px;display:flex;align-items:center;justify-content:center}}
+  .sgroup-lab .slw{{writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;line-height:1.3;font-family:var(--mono);font-size:8px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint)}}
+  .sgroup-box{{flex:1 1 auto;min-width:0;border:1px dashed rgba(120,122,128,.5);border-radius:6px;padding:3px 6px 3px 0}}
+  .sgroup.plain{{margin:0}}
+  .sgroup.plain .sgroup-box{{border-color:transparent;border-radius:0;padding-top:0;padding-bottom:0}}
+  /* ruler row: pull the ↑ marks up snug under the last group's bottom border */
+  .sgroup.ruler{{margin-top:-8px}}
+  .sgroup.ruler code.ruler{{line-height:1}}
   .srow code{{color:var(--ink-soft);letter-spacing:1px}}
   .srow code.tgt{{color:var(--ink);font-weight:600}}
-  .srow code.ruler{{color:var(--amber);letter-spacing:1px}}
-  .kcol{{background:var(--amber-soft);color:var(--amber-text);border-radius:3px;padding:0 1px;font-weight:700}}
-  code.tgt .kcol{{outline:1.5px solid var(--amber)}}
-  .stag{{color:var(--amber);font-size:11px;padding-left:8px}}
+  .srow code.ruler{{color:var(--figvar);letter-spacing:1px}}
+  .kcol{{background:var(--figvar-soft);color:var(--figvar-text);border-radius:3px;padding:0;font-weight:700}}
+  code.tgt .kcol{{outline:1.5px solid var(--figvar)}}
+  .stag{{color:var(--figvar);font-size:11px;padding-left:8px}}
   .reflist{{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:12px}}
   .ref{{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}}
   .ref-sum{{font-size:14px;color:var(--ink)}}
   .ref-cite{{font-size:12.5px;color:var(--ink-faint);margin-top:7px;line-height:1.5}}
   .ref-cite a{{color:var(--teal);text-decoration:none;font-family:var(--mono);font-size:12px}}
   .ref-cite a:hover{{text-decoration:underline}}
+  .uni{{color:var(--teal);text-decoration:none}} .uni:hover{{text-decoration:underline}}
   .foot{{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-faint);line-height:1.6}}
   .foot b{{color:var(--ink-soft)}} .foot .em{{color:var(--ink-soft);font-style:italic}}
   @media (max-width:560px){{h1{{font-size:25px}}.coords{{margin-left:0;flex-basis:100%}}.rowlab{{flex-basis:64px;font-size:11px}}}}
@@ -722,44 +1167,23 @@ TEMPLATE = """<!doctype html>
     {chips}
   </div>
 
-  <p class="sec-label">1 · The domain, and where the variant sites fall</p>
-  <p class="sec-sub">Each tick is a column where the target carries a different residue than the conserved genus consensus. Near-invariant ones (≥{highlight}%) are labelled.</p>
+  <p class="sec-label">1 · Variable sites along the domain</p>
+  <p class="sec-sub">Each tick is a column where the target carries a different residue than the conserved genus consensus. Near-invariant ones (≥{highlight}%) are labelled.{del_sub}{func_sub}</p>
   <div class="panel">
-    <div class="track-head"><span>N-term</span><span>domain</span><span>C-term</span></div>
-    <div class="track">{flags}{track_ticks}</div>
+    {protein_arch}
+    <div class="track"{track_style}>{track_domlabel}{flags}{track_ticks}{track_fsites}{del_marks}</div>
     <div class="axis">{axis}</div>
+    <div class="track-head"><span>N-term</span><span>domain</span><span>C-term</span></div>
   </div>
+  {seq_note}
 
-  <p class="sec-label">2 · Genus consensus vs. target, column by column</p>
-  <p class="sec-sub">Bar height = fraction of homologs carrying the consensus residue. Columns ≥{highlight}% conserved are outlined. Each <b>target</b> tile is shaded by its <b class="metric-name">{metric_name}</b> from the consensus residue — pale for a conservative swap, deep amber for a physicochemically radical one (hover a tile for the score).</p>
-  <div class="metric-toggle" role="group" aria-label="Colour metric">
-    <span class="mt-label">colour by</span>
-    <button type="button" class="mbtn" data-m="grantham" aria-pressed="false">Grantham</button>
-    <button type="button" class="mbtn" data-m="driver" aria-pressed="false">charge-aware</button>
-  </div>
-  <div class="panel">
-    <div class="aln-scroll"><div class="aln">
-      <div class="aln-row"><span class="rowlab consv">conservation</span>{bars}</div>
-      <div class="aln-row"><span class="rowlab consv"></span>{pcts}</div>
-      <div class="aln-row cells"><span class="rowlab cons">consensus</span>{cons_row}</div>
-      <div class="aln-row cells"><span class="rowlab tam">target</span>{tgt_row}</div>
-      <div class="aln-row"><span class="rowlab consv">chain residue</span>{nums}</div>
-      {struct_block}
-    </div></div>
-    <div class="aln-legend">
-      <span class="lg"><span class="sw cons"></span> genus consensus</span>
-      <span class="lg"><span class="sw key"></span> near-invariant column</span>
-      <span class="lg"><span style="display:flex;flex-direction:column"><span class="gradbar"></span><span class="gradends"><span>conservative</span><span>radical</span></span></span> target, by <span class="metric-name">{metric_name}</span></span>
-    </div>
-    {struct_note}
-  </div>
+  {sec2}
 
   {struct_section}
 
   {evidence}
 
-  <p class="sec-label">3 · The near-invariant positions</p>
-  {cards}
+  {sec3}
   {mech}
 
   {references}
@@ -783,9 +1207,6 @@ _TOGGLE_JS = """
       var s = el.getAttribute("data-style-" + m), t = el.getAttribute("data-t-" + m);
       if (s) { el.style.cssText = s; }
       if (t) { el.setAttribute("title", t); }
-    });
-    document.querySelectorAll(".gscore").forEach(function(el){
-      el.textContent = el.getAttribute("data-" + m) || "";
     });
     document.querySelectorAll(".metric-name").forEach(function(el){ el.textContent = NAMES[m]; });
     document.querySelectorAll(".mbtn").forEach(function(b){

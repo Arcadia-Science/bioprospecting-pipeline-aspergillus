@@ -50,20 +50,22 @@ CSS = """
   .btn[aria-pressed="true"]{background:var(--teal-soft);border-color:var(--teal);color:var(--teal-deep);font-weight:600}
   .btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
   .legend{display:flex;flex-wrap:wrap;gap:18px;font-size:13px;color:var(--ink-soft);margin:16px 0 0}
+  .legend.func-legend{margin-top:12px;align-items:center}  /* functional-site colours + their show/hide toggle on their own row */
   .lg{display:inline-flex;align-items:center;gap:8px}
   .dot{width:14px;height:14px;border-radius:3px;border:1px solid var(--line)}
+  .uni{color:var(--teal);text-decoration:none} .uni:hover{text-decoration:underline}
   .hint{font-size:12.5px;color:var(--ink-faint);margin:12px 0 0}
-  .sec-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);margin:34px 0 10px;font-weight:600}
+  .sec-label{font-family:var(--mono);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);margin:34px 0 10px;font-weight:600}
   .reslist{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;list-style:none;padding:0;margin:0}
   .res{position:relative;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 13px 10px 30px;font-size:13px;cursor:pointer;user-select:none;transition:opacity .12s,border-color .12s}
   .res:hover{border-color:var(--teal)}
   .res:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
   .res::before{content:"";position:absolute;left:11px;top:13px;width:11px;height:11px;border-radius:3px;border:1px solid var(--line)}
-  .res.seq::before{background:var(--neg)} .res.struct::before{background:var(--amber)} .res.both::before{background:var(--violet)}
+  .res.seq::before{background:var(--mark_seq)} .res.struct::before{background:var(--mark_struct)} .res.both::before{background:var(--mark_both)}
   .res.off{opacity:.42;border-style:dashed}
   .res.off::before{background:transparent !important}
   .res .m{font-family:var(--mono);font-weight:600}
-  .res.seq .m{color:var(--neg)} .res.struct .m{color:var(--amber)} .res.both .m{color:var(--violet)}
+  .res.seq .m{color:var(--mark_seq)} .res.struct .m{color:var(--mark_struct)} .res.both .m{color:var(--mark_both)}
   .res .d{color:var(--ink-faint);font-size:12px;margin-top:3px}
   .foot{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-faint);line-height:1.6}
   .foot b{color:var(--ink-soft)}
@@ -110,15 +112,30 @@ def _struct_highlights(struct):
     return out
 
 
-def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style="default") -> str:
+def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style="default",
+          func_sites=None, func_ref=None) -> str:
     pal = brief_style.palette(style)
     # residue-class marker colours (also used for the CSS chips via --neg/--amber/--violet).
     colors = {"seq": pal["mark_seq"], "struct": pal["mark_struct"], "both": pal["mark_both"]}
+    # Functional sites are coloured by KIND (active=red, binding=amber, disulfide=
+    # green), distinct from the divergence marks; disulfide pairs are linked by a
+    # bond cylinder in the 3D scene.
+    func_cfg = [{"resi": int(f["resi"]), "label": f.get("label", ""),
+                 "kind": f.get("kind", "site"),
+                 "color": brief_style.func_site_color(f.get("kind", "site")),
+                 "partner": (int(f["partner"]) if f.get("partner") is not None else None)}
+                for f in (func_sites or [])]
+    func_kinds_present = [k for k in ("active", "binding", "disulfide", "site")
+                          if any(f["kind"] == k for f in func_cfg)]
     d = detail or {}
     acc = d.get("accession", "")
     organism = d.get("organism", "")
     protein = (d.get("protein_name", "") or "").split("(")[0].strip() or "protein"
     og, dom = d.get("og", ""), d.get("domain", "")
+    # Tint the outlier domain the SAME colour it carries in the OG-alignment viewer
+    # (section 5), keyed by its domain number — so the focal domain doesn't read as
+    # teal here but orange there. Falls back to the generic domain tint if unlabelled.
+    focal_color = brief_style.domain_color(dom, style) if dom else pal["cartoon_domain"]
     plddt = (d.get("structure_confidence") or {}).get("mean_plddt")
     s0, s1 = (span or [None, None])[0], (span or [None, None])[1]
 
@@ -152,12 +169,28 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
             f'<li class="res {k}" data-resi="{r}" role="button" tabindex="0" aria-pressed="true">'
             f'<span class="m">{esc(m)}</span><div class="d">{esc(det)}</div></li>'
             for r, k, m, det in items)
-    seq_html = (f'<p class="sec-label">Sequence near-invariant breaks ({len(seq_items)})</p>'
-                f'<ul class="reslist">{_reslist(seq_items)}</ul>') if seq_items else ""
-    struct_html = (f'<p class="sec-label">Structurally divergent ({len(struct_items)})</p>'
-                   f'<ul class="reslist">{_reslist(struct_items)}</ul>') if struct_items else ""
+
+    def _capped_reslist(items, show=9):
+        """First `show` cards in the grid; any overflow tucked behind a <details>
+        dropdown (mirrors the figure's 'show N more' for long lists). The hidden
+        cards stay in the DOM, so their 3D toggles/`show all`/`hide all` keep working."""
+        head = f'<ul class="reslist">{_reslist(items[:show])}</ul>'
+        if len(items) <= show:
+            return head
+        return (head +
+                '<details class="more-res" style="margin-top:10px">'
+                '<summary style="cursor:pointer;font-family:var(--mono);font-size:12px;'
+                f'color:var(--teal)">Show {len(items) - show} more</summary>'
+                f'<ul class="reslist" style="margin-top:10px">{_reslist(items[show:])}</ul>'
+                '</details>')
+    seq_html = (f'<p class="sec-label">Sequence near-invariant breaks ({len(seq_items)})'
+                ' — toggle to show/hide</p>'
+                f'{_capped_reslist(seq_items)}') if seq_items else ""
+    struct_html = (f'<p class="sec-label">Structurally divergent ({len(struct_items)})'
+                   ' — toggle to show/hide</p>'
+                   f'{_capped_reslist(struct_items)}') if struct_items else ""
     has_residues = bool(residues_cfg)
-    both_legend = ('<span class="lg"><span class="dot" style="background:#7b3fa0"></span> '
+    both_legend = ('<span class="lg"><span class="dot" style="background:var(--mark_both)"></span> '
                    'sequence + structural</span>') if both_set else ""
     toggle_ctrls = ('<button type="button" id="allon" class="btn">show all</button>'
                     '<button type="button" id="alloff" class="btn">hide all</button>') if has_residues else ""
@@ -166,17 +199,43 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
 
     title = f"{esc(organism) or esc(acc)} {esc(protein)} — outlier domain in 3D"
     has_full = s0 is not None and s1 is not None
-    lede = ("The protein in cartoon; the outlier domain tinted teal, and the promising "
-            "residues highlighted on the backbone — sequence near-invariant breaks in red, "
-            "structurally-divergent positions in amber, and positions that are both in "
-            "violet. Drag to rotate; click a residue to isolate it."
+    # Colour words track the palette so the prose matches the marks: default keeps
+    # its red/amber/violet wording (byte-identical); arcadia says purple/blue/blend.
+    seq_c, struct_c, both_c = (("pink", "blue", "a pink-blue blend")
+                               if style == "arcadia" else ("red", "amber", "violet"))
+    lede = ("The protein in cartoon; the outlier domain tinted (the same colour it carries in "
+            f"the orthogroup alignment), and the promising residues highlighted on the backbone — "
+            f"sequence near-invariant breaks in {seq_c}, "
+            f"structurally-divergent positions in {struct_c}, and positions that are both in "
+            f"{both_c}. Drag to rotate; click a residue to isolate it."
             if (seq_hl or struct_hl) else
-            "The protein in cartoon; the outlier domain tinted teal. Drag to rotate.")
+            "The protein in cartoon; the outlier domain tinted (its orthogroup-alignment colour). "
+            "Drag to rotate.")
 
     cfg = {
         "span": [s0, s1] if has_full else None,
         "residues": residues_cfg,
+        "func_sites": func_cfg,
     }
+    # Functional-site UI: one legend swatch PER KIND present (active=red, binding=
+    # amber, disulfide=green), a source link, and a show/hide button. Disulfide
+    # pairs are joined by a bond cylinder in the scene.
+    _kl = {"active": "active site", "binding": "binding site",
+           "disulfide": "disulfide bond", "site": "site"}
+    func_ref_txt = (f' <a class="uni" href="https://www.uniprot.org/uniprotkb/{esc(func_ref)}/entry" '
+                    f'target="_blank" rel="noopener">{esc(func_ref)}</a>' if func_ref else "")
+    func_btn = ('<button type="button" id="funcbtn" class="btn" aria-pressed="true">'
+                'show functional sites</button>') if func_cfg else ""
+    if func_cfg:
+        swatches = "".join(
+            f'<span class="lg"><span class="dot" style="background:{brief_style.func_site_color(k)}">'
+            f'</span> {_kl[k]}</span>' for k in func_kinds_present)
+        src = f'<span class="lg src">from{func_ref_txt}</span>' if func_ref_txt else ""
+        # own row so the functional-site colours read as a separate group; the
+        # show/hide toggle sits inline at the front, next to the colours it controls
+        func_legend = f'<div class="legend func-legend">{func_btn}{swatches}{src}</div>'
+    else:
+        func_legend = ""
     # Plain-string template with %%TOKEN%% markers (NOT an f-string / .format) so
     # the brace-heavy inlined library, CSS, and JS need no escaping.
     template = """<!doctype html>
@@ -197,23 +256,25 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
     <button type="button" id="spin" class="btn" aria-pressed="false">spin</button>
     <button type="button" id="reset" class="btn">reset view</button>
     <button type="button" id="domainonly" class="btn" aria-pressed="false">domain only</button>
+    <button type="button" id="darkdomain" class="btn" aria-pressed="false">dark mode</button>
     %%TOGGLE_CTRLS%%
   </div>
   %%HINT%%
   <div class="legend">
     <span class="lg"><span class="dot" style="background:%%CARTOON_REST%%"></span> protein</span>
     <span class="lg"><span class="dot" style="background:%%CARTOON_DOMAIN%%"></span> outlier domain</span>
-    <span class="lg"><span class="dot" style="background:#c33149"></span> sequence near-invariant break</span>
-    <span class="lg"><span class="dot" style="background:#cc7a1f"></span> structurally divergent</span>
+    <span class="lg"><span class="dot" style="background:var(--mark_seq)"></span> sequence near-invariant break</span>
+    <span class="lg"><span class="dot" style="background:var(--mark_struct)"></span> structurally divergent</span>
     %%BOTH_LEGEND%%
   </div>
+  %%FUNC_LEGEND%%
 
   %%SEQ_HTML%%
   %%STRUCT_HTML%%
 
   <p class="foot"><b>Frame:</b> residue numbers are the protein's own chain numbering
-  (%%OG%% %%DOM%%). Red = sequence-divergent at a near-invariant column; amber = backbone
-  diverges from the family centroid; violet = both at once. Structure is an AlphaFold
+  (%%OG%% %%DOM%%). %%SEQ_C_CAP%% = sequence-divergent at a near-invariant column; %%STRUCT_C%% = backbone
+  diverges from the family centroid; %%BOTH_C%% = both at once. Structure is an AlphaFold
   model; discount highlights in low-pLDDT regions. Self-contained (3Dmol.js + coordinates
   inlined).</p>
 </div>
@@ -226,23 +287,51 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
   function init() {
     if (typeof $3Dmol === "undefined") { setTimeout(init, 60); return; }
     var viewer = $3Dmol.createViewer("viewer", {backgroundColor: "white"});
-    viewer.addModel(PDB, "pdb");
+    var model = viewer.addModel(PDB, "pdb");
+    function caOf(resi) {  // the CA atom of a residue (for drawing disulfide bonds)
+      var a = model.selectedAtoms({resi: resi, atom: "CA"});
+      return (a && a.length) ? a[0] : null;
+    }
     // Per-residue visibility — all on initially, toggled by the cards/buttons.
     var shown = {};
     CFG.residues.forEach(function(r) { shown[r.resi] = true; });
+    var showFunc = true;  // functional sites — toggled by #funcbtn
+    var darkDom = false;  // recolour the outlier domain dark grey — toggled by #darkdomain
     function paint(domainOnly) {
+      // When darkDom is on, the domain goes near-black so the coloured divergent
+      // residues (drawn on top) stand out; otherwise it keeps its teal tint.
+      var domCol = darkDom ? "#33373d" : "%%CARTOON_DOMAIN%%";
       viewer.setStyle({}, {});
+      viewer.removeAllShapes();  // clear disulfide cylinders before repainting
       if (domainOnly && CFG.span) {
-        viewer.setStyle({resi: CFG.span[0] + "-" + CFG.span[1]}, {cartoon: {color: "%%CARTOON_DOMAIN%%"}});
+        viewer.setStyle({resi: CFG.span[0] + "-" + CFG.span[1]}, {cartoon: {color: domCol}});
       } else {
         viewer.setStyle({}, {cartoon: {color: "%%CARTOON_REST%%"}});
-        if (CFG.span) viewer.setStyle({resi: CFG.span[0] + "-" + CFG.span[1]}, {cartoon: {color: "%%CARTOON_DOMAIN%%"}});
+        if (CFG.span) viewer.setStyle({resi: CFG.span[0] + "-" + CFG.span[1]}, {cartoon: {color: domCol}});
       }
       CFG.residues.forEach(function(r) {
         if (!shown[r.resi]) return;
         // Backbone-only highlight (no sticks) for every residue class.
         viewer.addStyle({resi: r.resi}, {cartoon: {color: r.color}});
       });
+      // Functional sites, coloured by KIND (active=red, binding=amber, disulfide=
+      // green) on the BACKBONE only (cartoon, no sticks). Disulfide-bonded
+      // cysteines are joined by a dashed bond cylinder.
+      if (showFunc && CFG.func_sites) {
+        CFG.func_sites.forEach(function(f) {
+          viewer.addStyle({resi: f.resi}, {cartoon: {color: f.color}});
+        });
+        var drawn = {};
+        CFG.func_sites.forEach(function(f) {
+          if (f.kind !== "disulfide" || !f.partner) return;
+          var lo = Math.min(f.resi, f.partner), hi = Math.max(f.resi, f.partner);
+          if (drawn[lo + "-" + hi]) return; drawn[lo + "-" + hi] = 1;
+          var a = caOf(f.resi), b = caOf(f.partner);
+          if (a && b) viewer.addCylinder({start: {x: a.x, y: a.y, z: a.z},
+            end: {x: b.x, y: b.y, z: b.z}, radius: 0.15, dashed: true,
+            fromCap: 2, toCap: 2, color: f.color});
+        });
+      }
       viewer.render();
     }
     paint(false);
@@ -254,9 +343,16 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
       viewer.spin(spinning ? "y" : false);
     };
     document.getElementById("reset").onclick = function() { viewer.zoomTo(); viewer.render(); };
+    var funcbtn = document.getElementById("funcbtn");
+    if (funcbtn) funcbtn.onclick = function() {
+      showFunc = !showFunc; this.setAttribute("aria-pressed", showFunc); paint(donly);
+    };
     document.getElementById("domainonly").onclick = function() {
       donly = !donly; this.setAttribute("aria-pressed", donly);
       paint(donly); viewer.zoomTo(CFG.span ? {resi: CFG.span[0] + "-" + CFG.span[1]} : {}); viewer.render();
+    };
+    document.getElementById("darkdomain").onclick = function() {
+      darkDom = !darkDom; this.setAttribute("aria-pressed", darkDom); paint(donly);
     };
     // Residue toggles: click (or Enter/Space) a card to show/hide that residue.
     var cards = document.querySelectorAll(".res[data-resi]");
@@ -291,18 +387,22 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
     _css = CSS.replace("%%ROOT%%", brief_style.root_css(style, embed_fonts=False))
     return (template
             .replace("%%CSS%%", _css)
-            .replace("%%CARTOON_DOMAIN%%", pal["cartoon_domain"])
+            .replace("%%CARTOON_DOMAIN%%", focal_color)
             .replace("%%CARTOON_REST%%", pal["cartoon_rest"])
             .replace("%%TITLE%%", title)
             .replace("%%LEDE%%", lede)
             .replace("%%CHIPS%%", "\n    ".join(chips))
             .replace("%%TOGGLE_CTRLS%%", toggle_ctrls)
+            .replace("%%FUNC_LEGEND%%", func_legend)
             .replace("%%HINT%%", hint)
             .replace("%%BOTH_LEGEND%%", both_legend)
             .replace("%%SEQ_HTML%%", seq_html)
             .replace("%%STRUCT_HTML%%", struct_html)
             .replace("%%OG%%", esc(og))
             .replace("%%DOM%%", esc(dom))
+            .replace("%%SEQ_C_CAP%%", seq_c.capitalize())
+            .replace("%%STRUCT_C%%", struct_c)
+            .replace("%%BOTH_C%%", both_c)
             .replace("%%PDB_JSON%%", json.dumps(pdb_text))
             .replace("%%CFG_JSON%%", json.dumps(cfg))
             .replace("%%LIB%%", lib_js))
