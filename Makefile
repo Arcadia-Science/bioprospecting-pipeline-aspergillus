@@ -164,6 +164,12 @@ triage-clean:
 #   # 2. fill the TODOs in content.json, then render:
 #   make brief OG=OG0004809 DOMAIN=domain1 ACC=A0A3A2ZC54 BRIEF=content.json OUT=brief.html
 #
+# Visual style — set via BRIEF_FLAGS="--style <name>" (default | arcadia |
+# arcadia_accessible). `arcadia_accessible` is the Arcadia brand look re-tuned to
+# WCAG 2.1 AA (darkened text/marks, real heading structure, lang/scope/ARIA); use
+# it for any brief shared on the web. Omit for the legacy `default` look. e.g.
+#   make brief OG=… DOMAIN=… ACC=… BRIEF=content.json BRIEF_FLAGS="--style arcadia_accessible"
+#
 # RUN_ID defaults to data/figures/outlier_summary.meta.json; override if needed.
 OG ?=
 DOMAIN ?=

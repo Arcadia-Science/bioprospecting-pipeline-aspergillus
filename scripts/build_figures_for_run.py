@@ -173,7 +173,7 @@ def main() -> int:
              "run's prefix and use presigned URLs in the gallery.",
     )
     p.add_argument(
-        "--style", default="default", choices=("default", "arcadia"),
+        "--style", default="default", choices=("default", "arcadia", "arcadia_accessible"),
         help="Figure styling: `default` (legacy colours/fonts) or `arcadia` "
              "(Arcadia Science style guide via arcadia_pycolor). Falls back to "
              "default with a warning if arcadia_pycolor/fonts are unavailable.",

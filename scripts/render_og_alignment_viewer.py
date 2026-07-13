@@ -151,7 +151,7 @@ _CSS = """
   .cbx{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11.5px;cursor:pointer;color:var(--ink-soft)}
   .cbx .tm{color:var(--ink-faint)}
   .cbx.focal-cbx{font-weight:600;color:var(--ink)}
-  .cbx.focal-cbx .tm{color:var(--figvar)}
+  .cbx.focal-cbx .tm{color:var(--figvar-ink,var(--figvar))}
   .controls{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
   .btn{font-family:var(--mono);font-size:12px;padding:6px 13px;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);border-radius:6px;cursor:pointer}
   .btn:hover{border-color:var(--teal);color:var(--teal-deep)}
@@ -176,7 +176,7 @@ _TEMPLATE = """<!doctype html>
   <div class="legend">
     %%LEGEND%%
   </div>
-  <p class="sec-label">proteins — toggle to show/hide (focal first)</p>
+  <p class="sec-label sub">proteins — toggle to show/hide (focal first)</p>
   <div class="comparators">
     %%CHECKBOXES%%
   </div>
@@ -289,7 +289,7 @@ def main() -> int:
                     help="base domain the members were fit on (enables the "
                          "'show non-focal domains' toggle; e.g. domain1)")
     ap.add_argument("--lib", default="scripts/assets/3Dmol-min.js")
-    ap.add_argument("--style", default="default", choices=("default", "arcadia"))
+    ap.add_argument("--style", default="default", choices=("default", "arcadia", "arcadia_accessible"))
     ap.add_argument("--bundle-url", default=None)
     ap.add_argument("--out", default="og_alignment_viewer.html")
     args = ap.parse_args()
@@ -307,6 +307,7 @@ def main() -> int:
                      reference_accession=rec.get("reference_accession", ""),
                      style=args.style, bundle_url=args.bundle_url, og=rec.get("orthogroup", ""),
                      focal_domain=args.focal_domain)
+    html_out = brief_style.finalize_standalone(html_out, args.style)
     Path(args.out).write_text(html_out, encoding="utf-8")
     print(f"wrote {args.out} ({len(members)} models)")
     return 0

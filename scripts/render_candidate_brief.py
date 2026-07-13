@@ -105,9 +105,9 @@ CSS = """
   ul.go-list li{margin:3px 0}
   .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px 26px}
   table.ev{width:100%;border-collapse:collapse;font-size:14px}
-  table.ev td{border-top:1px solid var(--line);padding:11px 8px;vertical-align:top}
-  table.ev tr:first-child td{border-top:none}
-  table.ev td.k{font-family:var(--mono);font-size:12px;color:var(--ink-faint);white-space:nowrap;width:1%;padding-right:18px;text-transform:uppercase;letter-spacing:.05em}
+  table.ev td,table.ev th{border-top:1px solid var(--line);padding:11px 8px;vertical-align:top}
+  table.ev tr:first-child td,table.ev tr:first-child th{border-top:none}
+  table.ev td.k,table.ev th.k{font-family:var(--mono);font-size:12px;color:var(--ink-faint);white-space:nowrap;width:1%;padding-right:18px;text-transform:uppercase;letter-spacing:.05em;text-align:left;font-weight:normal}
   table.ev td.v{color:var(--ink-soft)}
   table.ev td.v b{color:var(--ink);font-weight:600}
   .aln-scroll{overflow-x:auto;padding-bottom:6px;margin-top:6px}
@@ -116,7 +116,7 @@ CSS = """
   .aln-row.cells{align-items:stretch}
   .rowlab{flex:0 0 112px;min-width:0;font-family:var(--mono);font-size:12px;text-align:right;padding-right:8px;align-self:center;white-space:nowrap}
   .rowlab.cons{color:var(--teal-deep);font-weight:600}
-  .rowlab.tam{color:var(--figvar);font-style:italic;font-weight:600}
+  .rowlab.tam{color:var(--figvar-ink,var(--figvar));font-style:italic;font-weight:600}
   .rowlab.consv{color:var(--ink-faint)}
   .col{flex:0 0 40px;display:flex;flex-direction:column;align-items:center}
   .cpct{font-family:var(--mono);font-size:9.5px;color:var(--ink-faint);margin-bottom:4px;font-variant-numeric:tabular-nums}
@@ -125,7 +125,7 @@ CSS = """
   .tile.tam{transition:background .16s ease,color .16s ease}
   .tile.tam.diff.key{outline:2px solid var(--figvar);outline-offset:1px}
   .colnum{font-family:var(--mono);font-size:10.5px;color:var(--ink-faint);margin-top:6px;font-variant-numeric:tabular-nums}
-  .col.key .colnum{color:var(--figvar);font-weight:600}
+  .col.key .colnum{color:var(--figvar-ink,var(--figvar));font-weight:600}
   .aln-legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--ink-soft);margin-top:18px}
   .lg{display:inline-flex;align-items:center;gap:7px}
   .sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--line)}
@@ -216,13 +216,20 @@ def _go_block(go_terms: dict | None) -> str:
             '<div class="go-body">' + "".join(blocks) + '</div>')
 
 
-def _phys_drivers(drivers: dict | None, go_terms: dict | None = None) -> str:
+def _phys_drivers(drivers: dict | None, go_terms: dict | None = None,
+                  pal: dict | None = None) -> str:
     """Two side-by-side columns. LEFT: every physchem property as a coloured box
     (red high / blue low / hollow within ±2 z) with a horizontal name + its z.
     RIGHT: a summary of the properties that crossed ±2 z, each label coloured
     red/blue with an ↑/↓, then the focal protein's GO terms (grouped by aspect).
     `drivers` is `detail["phys_drivers"]` — an ordered {prop: {label, tip, z}} map.
-    Empty → no section."""
+    Empty → no section. The ↑/↓ summary label colours come from the palette's
+    `phys_hi_text`/`phys_lo_text` (present only in the accessible style, which
+    darkens the low/blue tone to clear 4.5:1 as text); default/arcadia fall back
+    to the original tab10 red/blue."""
+    pal = pal or {}
+    hi_clr = pal.get("phys_hi_text", "#d62728")
+    lo_clr = pal.get("phys_lo_text", "#1f77b4")
     if not drivers:
         return ""
     items = [(v.get("label", ""), v.get("tip", ""), v.get("z")) for v in drivers.values()]
@@ -239,7 +246,7 @@ def _phys_drivers(drivers: dict | None, go_terms: dict | None = None) -> str:
         if z is None or abs(z) < _PHYS_DRIVER_Z_THRESHOLD:
             continue
         hi = z >= 0
-        clr, arrow = ("#d62728", "↑") if hi else ("#1f77b4", "↓")
+        clr, arrow = (hi_clr, "↑") if hi else (lo_clr, "↓")
         hits.append(f'<li><b style="color:{clr}">{esc(label)}</b> {esc(tip)}: '
                     f'z={z:.2f} {arrow}</li>')
     summary = (f'<ul class="pz-summary">{"".join(hits)}</ul>' if hits else
@@ -253,11 +260,15 @@ def _phys_drivers(drivers: dict | None, go_terms: dict | None = None) -> str:
             '</div>')
 
 
-def _evidence(rows: list[dict]) -> str:
+def _evidence(rows: list[dict], accessible: bool = False) -> str:
     if not rows:
         return ""
+    # In accessible mode the row label is a <th scope="row"> so screen readers
+    # announce it as the header for its value cell (WCAG 1.3.1); otherwise it stays
+    # a plain <td class="k"> (byte-identical to before). Same `.k` class either way.
+    kcell = '<th class="k" scope="row">{}</th>' if accessible else '<td class="k">{}</td>'
     body = "".join(
-        f'<tr><td class="k">{esc(r.get("check", ""))}</td>'
+        f'<tr>{kcell.format(esc(r.get("check", "")))}'
         f'<td class="v">{r.get("result", "")}</td></tr>' for r in rows)
     return ('<p class="sec-label">Evidence</p>'
             f'<div class="panel"><table class="ev"><tbody>{body}</tbody></table></div>')
@@ -383,10 +394,12 @@ def _structure_block(div, struct_div, detail, highlight, pdb_text, lib_js, style
     full = sv.build(pdb_text, lib_js, span=span, seq_hl=seq_hl, struct_hl=struct_hl,
                     detail=d, style=style, func_sites=func_sites, func_ref=func_ref)
     css = full.split("<style>", 1)[1].split("</style>", 1)[0]
-    body = '<div id="viewer">' + full.split('<div id="viewer">', 1)[1].split('<p class="foot">', 1)[0]
+    # Split on the OPENING of the viewer div only (no trailing `>`) so the marker
+    # still matches when accessible mode adds role/aria-label attributes to it.
+    body = '<div id="viewer"' + full.split('<div id="viewer"', 1)[1].split('<p class="foot">', 1)[0]
     scripts = "<script>" + full.split("<script>", 1)[1]
     seq_c, struct_c, both_c = (("pink", "blue", "a pink-blue blend")
-                               if style == "arcadia" else ("red", "amber", "violet"))
+                               if brief_style.is_arcadia(style) else ("red", "amber", "violet"))
     section = (
         '<p class="sec-label">4 · Structure — the outlier domain in context</p>'
         '<p class="sec-sub">The full protein in cartoon; the outlier domain tinted (the same '
@@ -406,6 +419,8 @@ def build(brief: dict, div: dict | None, detail: dict | None,
           protein_arch=None, go_terms=None, slice_species=None,
           slice_groups=None) -> str:
     fig.COLOR_METRIC = initial
+    _pal = brief_style.palette(style)
+    _acc = brief_style.is_accessible(style)  # gate the a11y-only markup enhancements
     prov = _derive_provenance(brief, div, detail)
     fig_css, fig_block = "", ""
     if div:
@@ -435,10 +450,10 @@ def build(brief: dict, div: dict | None, detail: dict | None,
     # mechanism is un-numbered prose bridging the structure sections to literature.
     sections = [
         _hero(brief, prov),
-        _evidence(brief.get("evidence", [])),
+        _evidence(brief.get("evidence", []), accessible=_acc),
         # Auto-derived from the run (like the figure/viewers), not authored in
         # brief.json: the per-property physchem z-scores + what made it an outlier.
-        _phys_drivers((detail or {}).get("phys_drivers"), go_terms),
+        _phys_drivers((detail or {}).get("phys_drivers"), go_terms, _pal),
         _applied(brief.get("applied", [])),  # un-numbered, directly under evidence
         fig_block,    # 1 · / 2 · / slice / 3 · — the figure's own sections, verbatim
         sv_section,   # 4 · the interactive 3D structure viewer, in context
@@ -458,17 +473,25 @@ def build(brief: dict, div: dict | None, detail: dict | None,
     title = esc(brief.get("title", "Candidate brief"))
     # Figure CSS + viewer CSS first (their classes + the metric toggle), then the
     # brief's own additions (evidence table, stance pills, protocol, …).
-    _pal = brief_style.palette(style)
     css = (CSS.replace("%%ROOT%%", brief_style.root_css(style))
               .replace("%%RAMP_LO%%", _pal["ramp_lo"]).replace("%%RAMP_HI%%", _pal["ramp_hi"]))
     style_css = "\n".join(s for s in (fig_css, sv_css, oga_css, css) if s)
     # `<!doctype>` + charset FIRST so the browser reads the page as UTF-8 — without
     # it, file:// opens default to Latin-1 and multibyte chars (— Å α Δ × ≥ →) mojibake
     # into "â€”" / "Ã…". The file is written UTF-8 (see main), this just declares it.
-    return ('<!doctype html>\n<meta charset="utf-8">\n'
-            f"<title>{title}</title>\n<style>{style_css}</style>\n\n"
+    # In accessible mode declare the document language (WCAG 3.1.1).
+    head = ('<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n'
+            if _acc else '<!doctype html>\n<meta charset="utf-8">\n')
+    html = (head + f"<title>{title}</title>\n<style>{style_css}</style>\n\n"
             f'<div class="wrap">\n  {body}\n</div>\n'
             + fig._toggle_script() + sv_scripts + oga_scripts)
+    # Promote the <p class="sec-label"> section labels to real <h2> headings so the
+    # page has a screen-reader outline (WCAG 1.3.1/2.4.6). Done LAST, after the
+    # figure/viewer bodies are spliced in (their splice markers still match <p>),
+    # and only in accessible mode so default/arcadia output is unchanged.
+    if _acc:
+        html = brief_style.promote_headings(html)
+    return html
 
 
 def _og_alignment_block(full: str) -> tuple[str, str, str]:
@@ -515,9 +538,10 @@ def main() -> int:
                     "interactive 3D viewer below the figure block")
     ap.add_argument("--lib", default="scripts/assets/3Dmol-min.js",
                     help="path to inlined 3Dmol-min.js for the viewer")
-    ap.add_argument("--style", default="default", choices=("default", "arcadia"),
-                    help="visual style: `default` (legacy) or `arcadia` (Arcadia brand "
-                         "palette + embedded Atkinson fonts).")
+    ap.add_argument("--style", default="default", choices=("default", "arcadia", "arcadia_accessible"),
+                    help="visual style: `default` (legacy), `arcadia` (Arcadia brand "
+                         "palette + embedded Atkinson fonts), or `arcadia_accessible` "
+                         "(arcadia re-tuned to WCAG 2.1 AA).")
     args = ap.parse_args()
 
     def _load(path):

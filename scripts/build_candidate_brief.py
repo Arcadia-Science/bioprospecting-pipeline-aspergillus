@@ -640,10 +640,11 @@ def main() -> int:
                          "plots. Omit to auto-pick a SwissProt-style member with "
                          "annotated sites; --func-ref none disables it.")
     ap.add_argument("--no-structure", action="store_true", help="skip the 3D viewer")
-    ap.add_argument("--style", default="default", choices=("default", "arcadia"),
-                    help="visual style: `default` (legacy) or `arcadia` (Arcadia Science "
+    ap.add_argument("--style", default="default", choices=("default", "arcadia", "arcadia_accessible"),
+                    help="visual style: `default` (legacy), `arcadia` (Arcadia Science "
                          "brand palette + embedded Atkinson fonts, matching the plotting "
-                         "style guide / arcadiascience.com).")
+                         "style guide / arcadiascience.com), or `arcadia_accessible` "
+                         "(arcadia re-tuned to WCAG 2.1 AA).")
     args = ap.parse_args()
 
     from aspergillus_bioutility.config import load_config

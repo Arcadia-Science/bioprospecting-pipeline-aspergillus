@@ -4,7 +4,7 @@ Used by ``render_candidate_brief``, ``render_divergence_figure`` and
 ``render_structure_viewer`` so the brief's look is driven by a single palette and
 switching styles is one flag (``--style``), mirroring the figures pipeline.
 
-Two styles:
+Three styles:
 
 * ``default`` — the brief's original teal/amber palette + system-font stacks.
   The token *values* are byte-identical to what the renderers hardcoded before,
@@ -14,6 +14,11 @@ Two styles:
   to match the style guide and approximate arcadiascience.com while staying
   compliant. Falls back to a non-embedded Atkinson font stack (with a warning)
   if the font files aren't installed, so a report never fails to build.
+* ``arcadia_accessible`` — ``arcadia`` re-tuned to clear WCAG 2.1 AA. Inherits
+  every arcadia token and overrides only the ones that failed as *text* (see
+  :data:`_ARCADIA_ACCESSIBLE`); the renderers additionally gate real ``<h2>``
+  headings, a ``lang`` attribute, table ``scope``, and viewer ARIA on
+  :func:`is_accessible`. ``default`` and ``arcadia`` output is unchanged.
 
 Each renderer emits its ``:root{…}`` from :func:`root_css` (which also emits the
 ``@font-face`` block for arcadia) and reads the few non-CSS colours (the residue
@@ -126,7 +131,125 @@ _ARCADIA = {
                        "#FFB883", "#BABEE0", "#F5E4BE", "#5088C5", "#73B5E3", "#F898AE"],
 }
 
-_PALETTES = {"default": _DEFAULT, "arcadia": _ARCADIA}
+# Arcadia palette re-tuned to clear WCAG 2.1 AA text contrast (4.5:1 for normal
+# text) while staying recognisably Arcadia. Inherits every arcadia token and
+# overrides ONLY the ones whose default arcadia value fails as *text on its
+# background* — verified against paper (#FDF8F2), card (#fff) and each pill tint:
+#   ink-faint / applied-text  3.3:1 -> darkened (pervasive: all secondary text)
+#   teal (eyebrow, links)     3.3-3.5 -> deepened seaweed (white-on-teal still ok)
+#   teal-deep, good           2.8-8.2 -> deepened (good pill was 2.78:1)
+#   gap + gap-soft            1.4:1  -> dark-amber text on a lighter tint (worst)
+#   neg (CONTRADICTED pill)   2.9:1  -> deepened dragon red
+#   slate (UNCLEAR pill)      -> deepened for the cool-grey pill background
+# This is a refinement base: tune the hexes here and every renderer follows via
+# --style arcadia_accessible. Beyond the text tokens above, this palette also
+# covers: the physchem driver text (phys_*_text), the residue-mark TEXT tones
+# (mark_*_text / figvar-ink, >=4.5:1), and — for WCAG 1.4.11 non-text contrast
+# (>=3:1) — the rose graphical marks themselves (figvar / mark_seq), which the
+# vivid arcadia #F898AE missed at ~2:1. The rose mark is set == the rose text tone
+# so every "sequence / target" cue (dots, flags, tile outlines, 3D, labels) is one
+# colour. The blue (mark_struct #5088C5, 3.5:1) and aster (mark_both #7A77AB,
+# 3.9:1) marks already clear 3:1, so they keep their brighter arcadia fill and are
+# left un-unified with their darker text tones.
+_ARCADIA_ACCESSIBLE = {
+    **_ARCADIA,
+    "ink-faint": "#6E6763",
+    "applied-text": "#6E6763",  # kept == ink-faint (matches section headers)
+    "teal": "#2B7566", "teal-deep": "#21584A",
+    "good": "#21584A", "good-soft": "#D6EAE4",
+    "gap": "#7A4E00", "gap-soft": "#FBEFD3",
+    "neg": "#992C2D",
+    "slate": "#556275",
+    # structurally-divergent blue, deepened so it clears 4.5:1 as legend text and
+    # keeps white-on-fill legible (used as both a tint fill and a caption colour).
+    "srmsf-div": "#3A6FA5",
+    # rose "sequence-divergent / target" GRAPHICAL marks (dots, section-1 flags +
+    # ticks, tile/kcol outlines, the flag connector line, the 3D seq-break cartoon):
+    # arcadia's vivid #F898AE sat at ~2:1 vs the page and missed WCAG 1.4.11 (3:1).
+    # Set == the rose TEXT tone (figvar-ink / mark_seq_text) so the whole rose cue is
+    # one colour; #8E2F49 gives ~7.5:1, well clear of 3:1. `figvar-text` (the .kcol
+    # label on figvar-soft) joins them so there is a single rose everywhere. No text
+    # is ever drawn ON these fills, so darkening them breaks no contrast.
+    "figvar": "#8E2F49", "mark_seq": "#8E2F49", "figvar-text": "#8E2F49",
+    # --- text-only variants of the residue-mark / physchem-driver hues -------
+    # These exist ONLY in the accessible palette. The renderers reference them via
+    # CSS `var(--mark_*_text, var(--mark_*))` and Python `pal.get(...)`, so default
+    # and arcadia (which lack them) fall back to the vivid mark/driver hue and
+    # render byte-for-byte as before. Here they are darkened to >=4.5:1 as text
+    # while the vivid `mark_*` stay on the graphical dots / 3D cartoon / swatches.
+    "mark_seq_text": "#8E2F49",     # rose, sequence-divergent label text
+    "mark_struct_text": "#3A6FA5",  # blue, structurally-divergent label text
+    "mark_both_text": "#565399",    # aster, "both" label text
+    "phys_hi_text": "#C42D22",      # physchem driver ↑ (high) summary text
+    "phys_lo_text": "#1A5C8A",      # physchem driver ↓ (low) summary text
+    # dark-rose TEXT tone for the "target / near-invariant" figvar accent wherever
+    # it's used as *text* (flags, target row/slice labels, mutation "to" residue,
+    # ruler). The vivid `figvar` rose stays on the fills/outlines/tile borders; the
+    # renderers use `var(--figvar-ink, var(--figvar))` so default/arcadia (no
+    # figvar-ink) keep the vivid tone. == mark_seq_text (same "sequence" rose hue);
+    # chosen dark enough to still clear 4.5:1 where the target species subline
+    # (`.slab.tgt .ssp`) renders it at opacity:.8 (4.79:1 over paper).
+    "figvar-ink": "#8E2F49",
+}
+
+_PALETTES = {"default": _DEFAULT, "arcadia": _ARCADIA,
+             "arcadia_accessible": _ARCADIA_ACCESSIBLE}
+
+#: Style names in the Arcadia family — share arcadia's non-palette behaviour
+#: (embedded Atkinson fonts, the pink/blue/blend residue-mark colour words, the
+#: figure's arcadia layout flag). Membership is by prefix so future arcadia_*
+#: refinements are picked up automatically.
+def is_arcadia(style: str) -> bool:
+    return str(style).startswith("arcadia")
+
+
+def is_accessible(style: str) -> bool:
+    """True for the WCAG-tuned style(s). Renderers gate their accessibility
+    enhancements (real headings, ``lang``, table scope, viewer ARIA + keyboard
+    support) on this so ``default`` and plain ``arcadia`` output is unchanged —
+    only ``arcadia_accessible`` gains the extra semantics. Substring match so any
+    future ``*accessible*`` variant is covered."""
+    return "accessible" in str(style)
+
+
+import re as _re
+
+#: One-line section labels are emitted as ``<p class="sec-label">…</p>`` for
+#: layout, but a screen reader then gets no heading outline. :func:`promote_headings`
+#: rewrites them to real headings (the ``.sec-label`` class still drives all styling,
+#: so the rendering is pixel-identical). Top-level section labels become ``<h2>``;
+#: those emitted as ``sec-label sub`` — the figure's "Full length alignment" /
+#: "Structural divergence", the viewer's residue-list headers, the OG viewer's
+#: "proteins — toggle" — become ``<h3>`` so the outline nests under the ``N ·``
+#: section they belong to instead of sitting flat. Applied as the LAST build step in
+#: accessible mode only. Non-greedy, no DOTALL: labels are single-line.
+_SECLABEL_RE = _re.compile(r'<p class="sec-label( sub)?">(.*?)</p>')
+
+
+def promote_headings(html: str) -> str:
+    """Rewrite ``<p class="sec-label">`` → ``<h2>`` and ``sec-label sub`` → ``<h3>``
+    (see above)."""
+    def _repl(m):
+        sub = m.group(1) or ""          # " sub" for sub-sections, else ""
+        tag = "h3" if sub else "h2"
+        return f'<{tag} class="sec-label{sub}">{m.group(2)}</{tag}>'
+    return _SECLABEL_RE.sub(_repl, html)
+
+
+def finalize_standalone(html: str, style: str) -> str:
+    """Last-step accessibility pass for a STANDALONE page (figure / structure /
+    OG-alignment viewer): declare the document language (WCAG 3.1.1) and promote
+    section labels to ``<h2>`` (1.3.1/2.4.6). No-op unless ``style`` is accessible.
+
+    The candidate brief does NOT use this — it runs its own promote/lang AFTER
+    splicing, so the figure/viewer bodies it embeds keep their ``<p class="sec-label">``
+    markers intact for the splice ``.find()`` calls."""
+    if not is_accessible(style):
+        return html
+    html = promote_headings(html)
+    if "<html" not in html:
+        html = html.replace("<!doctype html>", '<!doctype html>\n<html lang="en">', 1)
+    return html
 
 # Atkinson variable fonts -> (family, font-style, glob). Both the upright and
 # italic faces are embedded per family under the SAME family name (distinguished
@@ -274,6 +397,6 @@ def root_css(style: str = "default", *, embed_fonts: bool = True) -> str:
     css_tokens = {k: v for k, v in tok.items()
                   if not (k.startswith(("ramp_", "cartoon_")) or k == "domain_palette")}
     root = ":root{" + "".join(f"--{k}:{v};" for k, v in css_tokens.items()) + "}"
-    if style == "arcadia" and embed_fonts:
+    if is_arcadia(style) and embed_fonts:
         return _font_face_css() + "\n" + root
     return root

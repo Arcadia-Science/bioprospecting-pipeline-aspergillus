@@ -346,7 +346,7 @@ def _slice_html(aln, positions, highlight, slice_members, pad, max_span=40,
         rows = "".join(row_html(a, i) for i, a in enumerate(slice_members)) + ruler_row
     n_key = len(keycols)
     return f"""
-  <p class="sec-label">Full length alignment</p>
+  <p class="sec-label sub">Full length alignment</p>
   <p class="sec-sub">Subset of orthogroup MSA. ↑ marks all {n_key} near-invariant column(s) where the outlier differs from consensus homologs.</p>
   <div class="panel slice">
     <p class="scroll-hint">↔ scroll horizontally to see the full alignment</p>
@@ -547,7 +547,7 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
         # column crosses the structural-divergence threshold (the same `sdiv` flag
         # listed later), a neutral teal below it — NOT a per-value heat gradient.
         # default keeps its teal/amber/red bins (via the CSS classes, untouched).
-        _arc = style == "arcadia"
+        _arc = brief_style.is_arcadia(style)
         _sr_blue, _sr_cons_bg, _sr_cons_fg = _pal["srmsf-div"], _pal["srmsf-cons"], _pal["teal-deep"]
 
         def _ff(v):
@@ -590,7 +590,7 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
         struct_block = (f'<div class="aln-row"><span class="rowlab consv{_lab_cls}">family RMSF Å</span>'
                         f'{cols_html(_srmsf)}</div>')
         shown_div = sdiv_cols & {p["alignment_col"] for p in positions}
-        _hl = "blue" if style == "arcadia" else "red"
+        _hl = "blue" if brief_style.is_arcadia(style) else "red"
         note_inner = (
             f'Two different measures per column. '
             f'The <b>number</b> is the <b>family</b> backbone spread — Cα RMSF across up to '
@@ -652,7 +652,7 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
                 f'<ul class="reflist" style="margin-top:12px">{"".join(li[_SHOW:])}</ul>'
                 '</details>')
         struct_section = (
-            '<p class="sec-label">Structural divergence</p>'
+            '<p class="sec-label sub">Structural divergence</p>'
             '<p class="sec-sub">Columns where this protein\'s backbone sits far from the '
             "other members' superposed Cα — same column frame as the sequence view. "
             'Discount low-pLDDT hits as possible model loops.</p>'
@@ -1019,10 +1019,10 @@ TEMPLATE = """<!doctype html>
   .track-domlabel{{position:absolute;left:-125px;top:0;bottom:0;width:116px;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:1px;padding-right:9px;text-align:right;font-family:var(--mono);font-size:12px;color:var(--ink-soft);line-height:1.1}}
   /* deletion markers: an up-triangle just below the track, one per contiguous
      deleted run (columns the orthogroup conserves but this domain lacks) */
-  .del-mark{{position:absolute;bottom:-15px;transform:translateX(-50%);color:var(--figvar);font-size:11px;line-height:1;z-index:2;cursor:default}}
+  .del-mark{{position:absolute;bottom:-15px;transform:translateX(-50%);color:var(--figvar-ink,var(--figvar));font-size:11px;line-height:1;z-index:2;cursor:default}}
   .tick{{position:absolute;top:-7px;bottom:-7px;width:2px;background:var(--tick);transform:translateX(-1px)}}
   .tick.focus{{width:3px;background:var(--figvar);z-index:3}}
-  .flag{{position:absolute;transform:translateX(-50%);font-family:var(--mono);font-size:11px;line-height:15px;font-weight:600;color:var(--figvar);white-space:nowrap;background:var(--card);padding:1px 5px;border:1px solid var(--figvar-soft);border-radius:4px}}
+  .flag{{position:absolute;transform:translateX(-50%);font-family:var(--mono);font-size:11px;line-height:15px;font-weight:600;color:var(--figvar-ink,var(--figvar));white-space:nowrap;background:var(--card);padding:1px 5px;border:1px solid var(--figvar-soft);border-radius:4px}}
   /* Connector runs from the flag's bottom down to (slightly into) the track.
      --stub is set PER FLAG from its staggered top offset, so a label on the
      higher row reaches the track instead of floating above it. */
@@ -1063,7 +1063,7 @@ TEMPLATE = """<!doctype html>
   .aln-row.nums-row .colnum{{margin-top:0}}
   .rowlab{{flex:0 0 112px;min-width:0;font-family:var(--mono);font-size:12px;text-align:right;padding-right:8px;align-self:center;white-space:nowrap}}
   .rowlab.cons{{color:var(--teal-deep);font-weight:600}}
-  .rowlab.tam{{color:var(--figvar);font-style:italic;font-weight:600}}
+  .rowlab.tam{{color:var(--figvar-ink,var(--figvar));font-style:italic;font-weight:600}}
   .rowlab.consv{{color:var(--ink-faint)}}
   .col{{flex:0 0 40px;display:flex;flex-direction:column;align-items:center}}
   .cbar{{width:40px;height:46px;display:flex;align-items:flex-end;justify-content:center;margin-bottom:5px}}
@@ -1080,7 +1080,7 @@ TEMPLATE = """<!doctype html>
   .srmsf.hi{{background:var(--srmsf-hi);color:var(--neg)}}
   .srmsf.div{{background:var(--srmsf-div);color:#fff;font-weight:700}}
   .srmsf.none{{color:var(--ink-faint)}}
-  .col.key .colnum{{color:var(--figvar);font-weight:600}}
+  .col.key .colnum{{color:var(--figvar-ink,var(--figvar));font-weight:600}}
   .aln-legend{{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--ink-soft);margin-top:18px}}
   /* pale box tying the structural-RMSF row label to its legend key (same tint), with
      the full explanation on hover instead of a paragraph below */
@@ -1108,7 +1108,7 @@ TEMPLATE = """<!doctype html>
   .card{{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin-bottom:18px}}
   .card-top{{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}}
   .mut{{font-family:var(--mono);font-size:22px;font-weight:600}}
-  .mut .from{{color:var(--teal)}} .mut .to{{color:var(--figvar)}} .mut .pos{{color:var(--ink)}}
+  .mut .from{{color:var(--teal)}} .mut .to{{color:var(--figvar-ink,var(--figvar))}} .mut .pos{{color:var(--ink)}}
   .coords{{font-family:var(--mono);font-size:12px;color:var(--ink-faint);margin-left:auto}}
   .role{{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;padding:3px 8px;border-radius:4px}}
   .role.charge{{background:var(--neg-soft);color:var(--neg)}}
@@ -1127,9 +1127,9 @@ TEMPLATE = """<!doctype html>
   .slab{{flex:0 0 140px;min-width:0;overflow:hidden;display:flex;flex-direction:column;align-items:flex-end;text-align:right;padding-right:12px;color:var(--ink-faint);font-size:11px;line-height:1.25}}
   .slab .sacc{{display:block;color:var(--ink-soft);font-weight:600}}
   .slab .ssp{{display:block;font-style:italic;font-size:9.5px;font-weight:400;color:var(--ink-faint);opacity:.85}}
-  .slab.tgt{{color:var(--figvar);font-weight:600}}
-  .slab.tgt .sacc{{color:var(--figvar)}}
-  .slab.tgt .ssp{{color:var(--figvar);opacity:.8}}
+  .slab.tgt{{color:var(--figvar-ink,var(--figvar));font-weight:600}}
+  .slab.tgt .sacc{{color:var(--figvar-ink,var(--figvar))}}
+  .slab.tgt .ssp{{color:var(--figvar-ink,var(--figvar));opacity:.8}}
   /* similarity-band brackets: dashed box round each group of 3, visible mid-scroll,
      with a fixed-width left rail carrying the band label rotated 90° to the left */
   .sgroup{{display:flex;align-items:stretch;width:max-content;min-width:100%;margin:6px 0;gap:5px}}
@@ -1143,10 +1143,10 @@ TEMPLATE = """<!doctype html>
   .sgroup.ruler code.ruler{{line-height:1}}
   .srow code{{color:var(--ink-soft);letter-spacing:1px}}
   .srow code.tgt{{color:var(--ink);font-weight:600}}
-  .srow code.ruler{{color:var(--figvar);letter-spacing:1px}}
+  .srow code.ruler{{color:var(--figvar-ink,var(--figvar));letter-spacing:1px}}
   .kcol{{background:var(--figvar-soft);color:var(--figvar-text);border-radius:3px;padding:0;font-weight:700}}
   code.tgt .kcol{{outline:1.5px solid var(--figvar)}}
-  .stag{{color:var(--figvar);font-size:11px;padding-left:8px}}
+  .stag{{color:var(--figvar-ink,var(--figvar));font-size:11px;padding-left:8px}}
   .reflist{{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:12px}}
   .ref{{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}}
   .ref-sum{{font-size:14px;color:var(--ink)}}
@@ -1254,8 +1254,9 @@ def main() -> int:
     ap.add_argument("--struct-divergent", help="this protein's structural-divergence "
                     "(analyze_structural_divergence JSON, or *_struct_divergent.csv rows) — "
                     "marks structurally-divergent columns + a Structure section")
-    ap.add_argument("--style", default="default", choices=("default", "arcadia"),
-                    help="visual style: `default` (legacy) or `arcadia` (Arcadia brand palette).")
+    ap.add_argument("--style", default="default", choices=("default", "arcadia", "arcadia_accessible"),
+                    help="visual style: `default` (legacy), `arcadia` (Arcadia brand palette), "
+                         "or `arcadia_accessible` (arcadia re-tuned to WCAG 2.1 AA).")
     args = ap.parse_args()
 
     global COLOR_METRIC
@@ -1277,11 +1278,13 @@ def main() -> int:
     references = json.loads(Path(args.references).read_text()) if args.references else None
     struct_cons = _load(args.struct_conservation)
     struct_div = _load(args.struct_divergent)
-    Path(args.out).write_text(build(div, detail, args.highlight_threshold,
-                                    aln_path=args.alignment, slice_members=members,
-                                    slice_pad=args.slice_pad, references=references,
-                                    struct_cons=struct_cons, struct_div=struct_div,
-                                    style=args.style))
+    _html = build(div, detail, args.highlight_threshold,
+                  aln_path=args.alignment, slice_members=members,
+                  slice_pad=args.slice_pad, references=references,
+                  struct_cons=struct_cons, struct_div=struct_div,
+                  style=args.style)
+    _html = brief_style.finalize_standalone(_html, args.style)
+    Path(args.out).write_text(_html)
     n = len([p for p in div.get("positions", []) if p.get("kind") == "substitution"])
     print(f"wrote {args.out}  ({n} substitution columns; "
           f"highlight ≥{round(args.highlight_threshold*100)}%)")

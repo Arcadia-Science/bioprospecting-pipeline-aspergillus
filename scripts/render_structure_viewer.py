@@ -65,7 +65,10 @@ CSS = """
   .res.off{opacity:.42;border-style:dashed}
   .res.off::before{background:transparent !important}
   .res .m{font-family:var(--mono);font-weight:600}
-  .res.seq .m{color:var(--mark_seq)} .res.struct .m{color:var(--mark_struct)} .res.both .m{color:var(--mark_both)}
+  /* Card LABEL text uses the darker `*_text` tone when the palette provides it
+     (accessible style, >=4.5:1); default/arcadia fall back to the vivid mark hue
+     that the ::before dot always keeps. */
+  .res.seq .m{color:var(--mark_seq_text,var(--mark_seq))} .res.struct .m{color:var(--mark_struct_text,var(--mark_struct))} .res.both .m{color:var(--mark_both_text,var(--mark_both))}
   .res .d{color:var(--ink-faint);font-size:12px;margin-top:3px}
   .foot{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-faint);line-height:1.6}
   .foot b{color:var(--ink-soft)}
@@ -183,10 +186,10 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
                 f'color:var(--teal)">Show {len(items) - show} more</summary>'
                 f'<ul class="reslist" style="margin-top:10px">{_reslist(items[show:])}</ul>'
                 '</details>')
-    seq_html = (f'<p class="sec-label">Sequence near-invariant breaks ({len(seq_items)})'
+    seq_html = (f'<p class="sec-label sub">Sequence near-invariant breaks ({len(seq_items)})'
                 ' — toggle to show/hide</p>'
                 f'{_capped_reslist(seq_items)}') if seq_items else ""
-    struct_html = (f'<p class="sec-label">Structurally divergent ({len(struct_items)})'
+    struct_html = (f'<p class="sec-label sub">Structurally divergent ({len(struct_items)})'
                    ' — toggle to show/hide</p>'
                    f'{_capped_reslist(struct_items)}') if struct_items else ""
     has_residues = bool(residues_cfg)
@@ -202,7 +205,7 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
     # Colour words track the palette so the prose matches the marks: default keeps
     # its red/amber/violet wording (byte-identical); arcadia says purple/blue/blend.
     seq_c, struct_c, both_c = (("pink", "blue", "a pink-blue blend")
-                               if style == "arcadia" else ("red", "amber", "violet"))
+                               if brief_style.is_arcadia(style) else ("red", "amber", "violet"))
     lede = ("The protein in cartoon; the outlier domain tinted (the same colour it carries in "
             f"the orthogroup alignment), and the promising residues highlighted on the backbone — "
             f"sequence near-invariant breaks in {seq_c}, "
@@ -251,7 +254,7 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
     %%CHIPS%%
   </div>
 
-  <div id="viewer"></div>
+  <div id="viewer"%%VIEWER_ARIA%%></div>
   <div class="controls">
     <button type="button" id="spin" class="btn" aria-pressed="false">spin</button>
     <button type="button" id="reset" class="btn">reset view</button>
@@ -385,8 +388,16 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
 </script>
 """
     _css = CSS.replace("%%ROOT%%", brief_style.root_css(style, embed_fonts=False))
+    # The WebGL canvas has no intrinsic text alternative; in accessible mode give it
+    # a role + label pointing at the residue lists below, which carry the same data
+    # as text (WCAG 1.1.1). Omitted for default/arcadia (output unchanged).
+    viewer_aria = (f' role="img" aria-label="Interactive 3D cartoon model of the {esc(protein)}; '
+                   f'the outlier domain is tinted and its divergent residues are colour-marked. '
+                   f'The same residues are listed as text below."'
+                   if brief_style.is_accessible(style) else "")
     return (template
             .replace("%%CSS%%", _css)
+            .replace("%%VIEWER_ARIA%%", viewer_aria)
             .replace("%%CARTOON_DOMAIN%%", focal_color)
             .replace("%%CARTOON_REST%%", pal["cartoon_rest"])
             .replace("%%TITLE%%", title)
@@ -422,8 +433,9 @@ def main() -> int:
     ap.add_argument("--highlight-threshold", type=float, default=0.95,
                     help="conservation cutoff for a near-invariant break to be drawn red")
     ap.add_argument("--out", default="structure_viewer.html")
-    ap.add_argument("--style", default="default", choices=("default", "arcadia"),
-                    help="visual style: `default` (legacy) or `arcadia` (Arcadia brand palette).")
+    ap.add_argument("--style", default="default", choices=("default", "arcadia", "arcadia_accessible"),
+                    help="visual style: `default` (legacy), `arcadia` (Arcadia brand palette), "
+                         "or `arcadia_accessible` (arcadia re-tuned to WCAG 2.1 AA).")
     args = ap.parse_args()
 
     lib_path = Path(args.lib)
@@ -441,6 +453,7 @@ def main() -> int:
     struct_hl = _struct_highlights(struct) if struct else []
     html_out = build(pdb_text, lib_js, span=args.domain_span,
                      seq_hl=seq_hl, struct_hl=struct_hl, detail=detail, style=args.style)
+    html_out = brief_style.finalize_standalone(html_out, args.style)
     Path(args.out).write_text(html_out, encoding="utf-8")
     print(f"wrote {args.out}  ({len(seq_hl)} red + {len(struct_hl)} amber residues; "
           f"{len(html_out)//1024} KB self-contained)")
