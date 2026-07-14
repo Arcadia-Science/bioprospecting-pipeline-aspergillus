@@ -181,13 +181,63 @@ pytest pipeline_refactor/tests/ -m "not s3 and not slow and not legacy_data"    
 | What | Where | Notes |
 |---|---|---|
 | AWS credentials | `~/.aws/credentials` or env vars | Read access to `s3://arcadia-noveltree/` and read/write access to `s3://alphafold-v6-aspergillus-structures/` |
-| AlphaFold PDBs | `s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/<UPID>/<accession>.pdb` | Produced once by the (out-of-scope) `notebooks/prep/afdb_download.ipynb` |
+| AlphaFold PDBs | `s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/<UPID>/<accession>.pdb` | Produced once by the acquisition bootstrap (`make nextflow-acquire`, i.e. `acquire.nf` / `steps/acquire/acquire_structures.py`; formerly `notebooks/prep/afdb_download.ipynb`) |
 | `<UPID>_present_genes.txt` files | `data/protein_structures/alphafold/pdb_accessions/` | Reference lookup that maps accession → UPID |
 | TED domain lookup | `data/protein_structures/alphafold/ted_lookup.pkl` | Built once from the TED bulk TSV |
 | Pre-pressed Pfam-A.hmm | `data/domain_splitting/pfam_db/Pfam-A.hmm{,.h3?}` | `hmmpress` produces the four `.h3?` index files |
 | CATH50 foldseek DB + domain list | `data/reference/cath50*`, `data/reference/cath-domain-list.txt` | **Only for `DOMAIN_METHOD=foldseek_cath`.** Auto-downloaded from S3 on first use if absent (`ensure_cath_reference`), or recreate from source — see `data/reference/README.md`. |
 
 If any reference data is missing, the per-step lib functions raise a clear error with the expected path.
+
+---
+
+## Configuring inputs & outputs (running on a different NovelTree output)
+
+Every S3 location is defined in **`pipeline_refactor/pipeline.yaml`** — the single config both
+orchestrators read (Snakemake auto-loads it; Nextflow reads it via the `--config` param, default
+`pipeline_refactor/pipeline.yaml`). Nothing is hard-coded in the step code, and **no credentials
+live in the config or code** — S3 access uses the ambient AWS credential chain (`~/.aws` / env
+vars / an EC2 instance or AWS Batch task role).
+
+| Config key | Controls | Change it when… |
+|---|---|---|
+| `noveltree.{msa_prefix, tree_prefix, properties_prefix, og_fasta_prefixes, species_tree_uri}` | **Inputs** — where the NovelTree run's MSAs, trees, properties, OG FASTAs, and species tree are read from | You point at a **different NovelTree output** (swap the `output_<date>` path in all five keys) |
+| `afdb.{bucket, structures_prefix}` | **Structure inputs** — where member AlphaFold PDBs are read from (and where the acquisition bootstrap writes them) | The new species set's structures live in a different bucket/prefix |
+| `s3.{bucket, prefix}` | **Outputs** — all analysis artifacts go to `s3://<bucket>/<prefix>/`, where `prefix` is `aspergillus_bioutility_pipeline/{run_id}` | You want outputs in a different bucket/base path |
+| `run_id` | **Output scoping only** — templated into `s3.prefix` so each run has its own output namespace | Every distinct run (a new NovelTree run needs a new `run_id`) |
+| `afdb.{present_genes_dir, ted_lookup_pickle}`, `cath.*` | Reference data (local + S3 source) | `present_genes` + `ted_lookup` are **species-specific** — regenerate them for a new species set |
+
+**`run_id` scopes outputs only — it does not repoint the inputs.** To run on a different NovelTree
+output you must edit the `noveltree:` block *and* pick a new `run_id`.
+
+### Recipe: adapt to a different NovelTree output
+
+```bash
+# 1. Copy the canonical config so the shipped one stays put, then edit the copy's
+#    `noveltree:` block (swap output_<date>) and, if needed, `afdb.*` / `s3.*`.
+cp pipeline_refactor/pipeline.yaml pipeline_refactor/pipeline.mydataset.yaml
+
+# 2. Re-acquire the species-specific reference data (structures + present_genes + ted_lookup).
+#    Pfam / CATH are species-independent and can be reused.
+make nextflow-acquire SAMPLESHEET=data/noveltree_inputs/<new_sheet>.csv \
+  NFFLAGS="--config $PWD/pipeline_refactor/pipeline.mydataset.yaml"
+
+# 3. Run the analysis against the new config + a fresh run_id.
+#    Nextflow:
+nextflow run pipeline_refactor/nextflow/main.nf -profile local \
+  --config $PWD/pipeline_refactor/pipeline.mydataset.yaml \
+  --run_id 2026_09_mydataset --orthogroups all --mode full
+#    Snakemake equivalent — the Snakefile reads its YAML from the `config=` key
+#    (NOT Snakemake's --configfile), and every key must share ONE --config block:
+snakemake --snakefile pipeline_refactor/Snakefile --cores 4 --config \
+  config=pipeline_refactor/pipeline.mydataset.yaml \
+  orthogroups=ogs.txt mode=full run_id=2026_09_mydataset
+```
+
+> Pass the config to Nextflow as the **`--config`** param (double dash → `params.config`), **not**
+> `-c` (single dash, which is Nextflow's own config-file mechanism). Safety net: `config.py`
+> fingerprints the input URIs, so reusing an old `run_id`'s local summaries under a new NovelTree
+> source triggers a config-drift warning instead of silently mixing runs.
 
 ---
 

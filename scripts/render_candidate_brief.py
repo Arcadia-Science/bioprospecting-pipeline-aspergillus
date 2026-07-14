@@ -205,16 +205,17 @@ CSS = """
   .ref-cite a:hover{text-decoration:underline}
   .stance{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;font-weight:600;padding:3px 8px;border-radius:4px;white-space:nowrap}
   /* Confidence grey-scale — the chip darkens as the literature more strongly
-     corroborates the signal: contradicted = light, unclear = mid, supported = dark,
-     confirmed = darkest. Drawn from the shared neutral ramp (line / tick / ink-soft /
-     ink) so the same greys are reused across the report rather than bespoke chip
-     tones. Text flips to white on the two dark chips. NOVEL/GAP stays amber — it's
+     corroborates the signal: contradicted = light, unclear = light-mid, supported =
+     dark, confirmed = darkest. Mostly the shared neutral ramp (line / ink-soft / ink);
+     the unclear chip uses one extra light-mid neutral (#B9AFA7, Arcadia "chateau")
+     because the ramp has no step between the very-light contradicted chip and the
+     darker greys. Text flips to white on the two dark chips. NOVEL/GAP stays amber —
      the pipeline's novelty flag, off the corroboration axis, not a confidence level. */
   .stance.confirmed{background:var(--ink);color:#fff}
   .stance.supported{background:var(--ink-soft);color:#fff}
   .stance.novel{background:var(--gap-soft);color:var(--gap)}
   .stance.contra{background:var(--line);color:var(--ink)}
-  .stance.unclear{background:var(--tick);color:var(--ink)}
+  .stance.unclear{background:#B9AFA7;color:var(--ink)}
   ol.protocol{margin:0;padding:0;list-style:none;counter-reset:step;display:flex;flex-direction:column;gap:12px}
   ol.protocol li{counter-increment:step;position:relative;padding:14px 16px 14px 38px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:14px;color:var(--ink-soft)}
   /* step number as plain text in the ink colour (no coloured circle behind it) */
@@ -811,7 +812,12 @@ def _og_alignment_block(full: str) -> tuple[str, str, str]:
     """Splice a standalone render_og_alignment_viewer page into (css, section, scripts)
     for embedding as the brief's second viewer (mirrors `_structure_block`)."""
     css = full.split("<style>", 1)[1].split("</style>", 1)[0]
-    body = '<div id="ogviewer">' + full.split('<div id="ogviewer">', 1)[1].split('<p class="hint">', 1)[0]
+    # Give the WebGL canvas a text alternative (WCAG 1.1.1), like the section-6 viewer;
+    # the proteins it shows are listed as text toggles just below it.
+    body = ('<div id="ogviewer" role="img" aria-label="Interactive 3D superposition of '
+            'orthogroup members on a common frame; the focal protein is opaque with its '
+            'divergent residues highlighted. The proteins are listed as toggles below.">'
+            + full.split('<div id="ogviewer">', 1)[1].split('<p class="hint">', 1)[0])
     # The OG viewer's "proteins — toggle to show/hide" label reads as plain text
     # inside this section, not its own heading (brief-only; standalone viewer keeps
     # it as a label). Same treatment as the 3D viewer's residue-list captions.
