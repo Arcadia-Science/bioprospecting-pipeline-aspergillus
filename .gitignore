@@ -132,7 +132,8 @@ data/witch_impact/
 # fold-CATH reference data (foldseek CATH50 DB + domain list; ~1.9 GB, recreatable — see data/reference/README.md)
 data/reference/*
 !data/reference/README.md
-.claude/
+.claude/*
+!.claude/skills/
 
 .brief_cache/
 scratchpad_brief_*
