@@ -1,0 +1,53 @@
+# Reproducible conda environment for the Nextflow container image.
+#
+# Mirrors envs/dev.yml but (a) drops dev-only tooling (pre-commit, ruff, moto,
+# snakemake) and (b) pins the bio-tools to the versions recorded in Methods.md
+# for reproducibility. Keeps jupyter/nbconvert — the figures step executes the
+# notebook via nbconvert.
+#
+# Methods.md-recorded versions (pin these for exact paper reproducibility):
+#   MAFFT 7.525 · IQ-TREE 3.1.2 · HMMER 3.4 · tmtools 0.3.0 · foldseek 10.941cd33
+#   BioPython 1.87 · scikit-learn 1.8.0 · SciPy 1.17.1 · NumPy 2.3.5 · pandas 3.0.2 · ete3 3.1.3
+name: aspergillus-bioutility-container
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - python=3.12
+  - pip
+
+  # Core scientific stack (leave to solver; see Methods.md for the exact pins used).
+  - numpy
+  - pandas
+  - scipy
+  - scikit-learn
+  - matplotlib
+  - biopython
+  - ete3
+
+  # Notebook execution for the figures step.
+  - jupyter
+  - ipykernel
+  - nbconvert
+
+  # External bio-tools (subprocess-called). Pinned where a stable bioconda build exists.
+  - mafft=7.525
+  - hmmer=3.4
+  - foldseek=10.941cd33
+  # IQ-TREE: Methods.md records 3.1.2; the bioconda `iqtree` package provides the
+  # `iqtree2`/`iqtree` binary the pipeline resolves. Pin to match your target once
+  # confirmed available on your platform (left unpinned here to avoid a build break):
+  - iqtree
+
+  # S3 / config / parallelism.
+  - boto3
+  - s3fs
+  - fsspec
+  - pyyaml
+  - joblib
+  - requests
+
+  - pip:
+      - tmtools==0.3.0
+      - arcadia-pycolor  # optional Arcadia figure styling; notebook degrades gracefully if absent

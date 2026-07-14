@@ -2,6 +2,33 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-07-13 — Nextflow port (analysis + acquisition), coexists with Snakemake
+
+- **Nextflow orchestrator added** under `pipeline_refactor/nextflow/` for AWS-scale
+  per-OG parallelization. It **coexists** with the Snakefile — both call the same
+  `lib.*.process_orthogroup` layer, so outputs match. `main.nf` reproduces the
+  Snakemake DAG (dual anti-race deps, full/domain_only gating, per-rule CPU hints);
+  `acquire.nf` is a separate once-per-species-set bootstrap (structures → TED →
+  Pfam/CATH). Profiles: `local`, `conda`, `awsbatch`, `tower`. Full setup + the AWS
+  prerequisites checklist live in `pipeline_refactor/nextflow/README.md`.
+- **Shared fragment/aggregate layer extracted** to `lib/aggregate.py`
+  (`write_fragment` / `concatenate_fragments`); the Snakefile now imports these
+  (dedupe, no behaviour change) so the two orchestrators stay byte-for-byte in lockstep.
+- **New per-task CLIs:** `steps/run_step.py` (single-OG dispatcher mirroring the
+  Snakefile `run:` blocks), `steps/aggregate_step.py` (concat + cross-OG discordance),
+  `steps/make_figures.py` (flag-driven front-end that drives the figures notebook),
+  and `steps/acquire/{structures,ted,pfam,cath}.py` (the four notebook bootstrap steps,
+  now idempotent + parameterized with a `--test` smoke mode). `triage_outliers.py`
+  gained `--run-id` / `--project-root` for ephemeral tasks.
+- **Container:** `nextflow/Dockerfile` + `environment.container.yml` + `build_and_push.sh`.
+- **Makefile:** `make nextflow` / `make nextflow-acquire` convenience targets.
+- **Verified:** full-DAG `-stub-run` (full=43 / domain_only=31 tasks), a real single-OG
+  `domain_only` run (OG0000220, 255 members, status ok), 12 new unit tests, and the
+  existing 280-test suite still green.
+- **Local-first:** the `local` profile is the verified parity target (per-OG tasks
+  `chdir` to the repo so reference data resolves as under Snakemake). AWS Batch needs
+  reference-data S3 staging — documented as deferred in the nextflow README.
+
 ## 2026-07-08 — Per-OG structural alignment step + second 3D viewer in the candidate brief
 
 **New pipeline step `og_structural_alignment`** (`lib/og_structural_alignment.py`, `steps/`,

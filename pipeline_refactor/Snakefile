@@ -38,10 +38,10 @@ Design choices
 """
 
 from pathlib import Path
-import pandas as pd
 
-from aspergillus_bioutility import io as bio_io, orthogroups as og_lib, paths
+from aspergillus_bioutility import orthogroups as og_lib, paths
 from aspergillus_bioutility.config import load_config
+from aspergillus_bioutility.lib import aggregate as agg_lib
 
 # ---------------------------------------------------------------------------
 # Load config + resolve OG list once at parse time
@@ -115,63 +115,23 @@ def _fragment(step: str, og: str) -> str:
 def _write_fragment(fragment_path: str, result: dict) -> None:
     """Persist one OG's `process_orthogroup` result as a single-row CSV.
 
-    Routes through `bio_io.atomic_write_dataframe` so the partial filename
-    includes the writer's PID + uuid (matching the rest of the pipeline) —
-    concurrent rule executions never collide and a SIGKILL leaves an
-    identifiable orphan that `make snakemake-clean` sweeps.
+    Thin wrapper over `lib.aggregate.write_fragment` (the shared source of
+    truth reused by the Nextflow port) so the two orchestrators serialise
+    fragments identically.
     """
-    # Lists need to be serialised so they round-trip cleanly through CSV.
-    row = {k: (";".join(map(str, v)) if isinstance(v, list) else v)
-           for k, v in result.items()}
-    bio_io.atomic_write_dataframe(pd.DataFrame([row]), Path(fragment_path), index=False)
+    agg_lib.write_fragment(fragment_path, result)
 
 
 def _concatenate_fragments(step: str, target_path: Path) -> None:
     """Concatenate every per-OG fragment for a step into the canonical summary.
 
-    Fails loudly if zero fragments exist but OGs were requested — silently
-    writing an empty CSV would let downstream `make figures` quietly skip
-    plots and hide the fact that no per-OG jobs ran.
-
-    When some fragments exist but fewer than expected (typically because
-    `--keep-going` was used and some per-OG rules failed), still writes
-    the canonical summary so partial progress isn't lost — BUT also writes
-    a sibling `.incomplete` sentinel listing the missing OGs. Downstream
-    consumers (triage, figures) read the sentinel and flag the run as
-    partial; without it Snakemake's `rule all` would silently succeed
-    against a partial output.
+    Thin wrapper over `lib.aggregate.concatenate_fragments`: discovers the
+    per-OG fragments for `step` under this run's `FRAGMENTS_ROOT` and passes
+    them (plus the expected OG set) to the shared helper. See that function
+    for the empty/partial-run sentinel behaviour.
     """
     fragments = sorted((FRAGMENTS_ROOT / step).glob("*.csv"))
-    incomplete_sentinel = target_path.with_suffix(target_path.suffix + ".incomplete")
-    # Drop any stale sentinel from a prior run; we'll re-write below if needed.
-    incomplete_sentinel.unlink(missing_ok=True)
-    if not fragments:
-        if OGS:
-            raise RuntimeError(
-                f"aggregate_{step}: no per-OG fragments found at "
-                f"{FRAGMENTS_ROOT / step} but {len(OGS)} OG(s) were requested. "
-                "Re-run Snakemake to populate the per-OG sentinels first."
-            )
-        # No OGs requested — fine to emit an empty (headerless) sentinel.
-        bio_io.atomic_write_text(target_path, "")
-        return
-    if len(fragments) < len(OGS):
-        found_ogs = {f.stem for f in fragments}
-        missing = sorted(set(OGS) - found_ogs)
-        print(
-            f"[Snakefile] WARNING: aggregate_{step} has {len(fragments)}/"
-            f"{len(OGS)} fragments — {len(missing)} OG(s) failed or were "
-            f"not run. Writing partial summary; downstream readers will "
-            f"see {incomplete_sentinel.name} and flag the run as partial."
-        )
-        # Sentinel body: one missing OG per line. Cheap to inspect and lets
-        # operators script `xargs` re-runs of the gaps if desired.
-        bio_io.atomic_write_text(incomplete_sentinel, "\n".join(missing) + "\n")
-    df = pd.concat([pd.read_csv(f) for f in fragments], ignore_index=True)
-    # Atomic write: a SIGKILL between concat and write must not leave a
-    # half-written canonical summary that the next Snakemake run treats
-    # as the `rule all` target.
-    bio_io.atomic_write_dataframe(df, target_path, index=False)
+    agg_lib.concatenate_fragments(step, fragments, target_path, OGS)
 
 
 # ---------------------------------------------------------------------------

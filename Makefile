@@ -79,6 +79,36 @@ snakemake-clean:
 	find data/summaries data/triage data/figures ~/.cache/aspergillus-bioutility \
 	    -name '*.partial' -type f -delete 2>/dev/null || true
 
+# -----------------------------------------------------------------------------
+# Nextflow orchestrator (AWS-scale runs; coexists with Snakemake). See
+# pipeline_refactor/nextflow/README.md. Requires Nextflow + JDK 17 and (for
+# `python` inside the tasks) the aspergillus-bioutility-env on PATH.
+#
+#   make nextflow RUN_ID=2026_07_x OG_SPEC=ogs_test10.txt SNAKE_MODE=domain_only
+#   make nextflow-acquire SAMPLESHEET=data/noveltree_inputs/<sheet>.csv ACQUIRE_TEST=--test
+# -----------------------------------------------------------------------------
+NF_PROFILE ?= local
+NF_MAIN    := pipeline_refactor/nextflow/main.nf
+NF_ACQUIRE := pipeline_refactor/nextflow/acquire.nf
+SAMPLESHEET ?=
+ACQUIRE_TEST ?=
+
+.PHONY: nextflow nextflow-acquire
+nextflow:
+	@test -n "$(RUN_ID)" || (echo "ERROR: set RUN_ID (no sticky lock on Nextflow tasks)"; exit 1)
+	nextflow run $(NF_MAIN) -profile $(NF_PROFILE) \
+		--run_id $(RUN_ID) --orthogroups $(OG_SPEC) --mode $(SNAKE_MODE) \
+		$(if $(DOMAIN_METHOD),--domain_method $(DOMAIN_METHOD),) \
+		$(if $(SUPERSPLIT),--supersplit $(SUPERSPLIT),) \
+		$(if $(ENABLE_SUBCLUSTERING),--enable_subclustering $(ENABLE_SUBCLUSTERING),) \
+		$(NFFLAGS)
+
+nextflow-acquire:
+	@test -n "$(SAMPLESHEET)" || (echo "ERROR: set SAMPLESHEET=path/to/noveltree_samplesheet.csv"; exit 1)
+	nextflow run $(NF_ACQUIRE) -profile $(NF_PROFILE) \
+		--samplesheet $(SAMPLESHEET) $(ACQUIRE_TEST) $(NFFLAGS)
+
+
 # Wipe regenerated figures (aggregate + per-OG). Re-run `make figures` to rebuild.
 .PHONY: figures-clean
 figures-clean:

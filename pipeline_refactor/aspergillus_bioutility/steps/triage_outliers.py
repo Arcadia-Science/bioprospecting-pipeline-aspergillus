@@ -28,6 +28,7 @@ in automatically (pass `--skip-gene-lookup` to disable).
 from __future__ import annotations
 import argparse
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -50,6 +51,20 @@ def _build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="Path to pipeline.yaml (default: package-shipped pipeline.yaml).",
+    )
+    p.add_argument(
+        "--run-id",
+        default=None,
+        help="Explicit run_id override (REQUIRED on ephemeral/Batch tasks — the "
+             "sticky pipeline.lock does not persist across containers).",
+    )
+    p.add_argument(
+        "--project-root",
+        type=Path,
+        default=None,
+        help="chdir here before running so repo-relative summary paths "
+             "(data/summaries, data/triage) resolve as under Snakemake. Used by "
+             "the Nextflow local profile.",
     )
     p.add_argument(
         "--top-n",
@@ -118,7 +133,10 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     args = _build_parser().parse_args(argv)
-    cfg = load_config(args.config)
+    if args.project_root is not None:
+        os.chdir(args.project_root)
+        logger.info("triage: chdir -> %s", args.project_root)
+    cfg = load_config(args.config, run_id_override=args.run_id)
 
     out_paths = lib.triage(
         cfg,

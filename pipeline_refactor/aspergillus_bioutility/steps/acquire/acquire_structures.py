@@ -1,0 +1,608 @@
+"""Acquire AlphaFold v6 structures for every NovelTree proteome → S3.
+
+Ported from ``notebooks/prep/afdb_download.ipynb`` (sections 1-6). For each
+proteome (UniProt UP ID) in the NovelTree sample sheet, this resolves the
+proteome's accession list from UniProt, downloads each accession's AlphaFold v6
+PDB from the AFDB API, validates it, and uploads it to
+``s3://<bucket>/<structures_prefix>/<UPID>/<acc>.pdb``. It writes the per-proteome
+``<UPID>_present_genes.txt`` (+ ``_missing_genes.txt`` / ``_completed_accessions.txt``
+checkpoint / ``_download_log.csv``) that ``lib.domain_splitting.build_accession_to_upid``
+reads.
+
+Idempotent/resumable: an append-only per-proteome checkpoint means a re-run only
+fetches accessions that aren't already uploaded, and a proteome whose
+present/missing lists already exist is skipped entirely (unless ``--force``).
+
+Usage::
+
+    python -m aspergillus_bioutility.steps.acquire.acquire_structures \\
+        --samplesheet data/noveltree_inputs/noveltree_samplesheet_aspergillus_2026_04_20.csv \\
+        --config pipeline_refactor/pipeline.yaml
+
+    # cheap wiring check — smallest proteome only
+    python -m aspergillus_bioutility.steps.acquire.acquire_structures \\
+        --samplesheet <sheet> --test
+"""
+
+from __future__ import annotations
+import argparse
+import asyncio
+import gzip
+import io
+import logging
+import math
+import re
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+import boto3
+import httpx
+import pandas as pd
+import requests
+
+from aspergillus_bioutility.config import load_config
+
+logger = logging.getLogger(__name__)
+
+# --- Fixed upstream endpoints (correctness-critical; do not change casually) ---
+UNIPROT_API = "https://rest.uniprot.org/proteomes/{up}.json"
+UNIPROT_STREAM = "https://rest.uniprot.org/uniprotkb/stream"
+UNIPROT_FASTA = "https://rest.uniprot.org/uniprotkb/{acc}.fasta"
+PROTEOME_FIELDS = "accession,id,gene_names,gene_primary,protein_name,length"
+AFDB_API_BASE = "https://alphafold.ebi.ac.uk/api/prediction"
+
+# --- Download tuning defaults (overridable via CLI) ---
+DEFAULT_CONCURRENCY = 50
+DOWNLOAD_TIMEOUT_S = 60.0
+RETRY_MAX_ATTEMPTS = 3
+RETRY_BASE_DELAY_S = 0.5
+PDB_MIN_REASONABLE_SIZE = 5000  # bytes; smaller => suspicious
+
+# --- Default species→UP-ID overrides (sample sheet has stale/non-UP values) ---
+DEFAULT_OVERRIDES: dict[str, str] = {
+    "Aspergillus-spHF37": "UP000272442",
+}
+
+# --- Proteomes not in UniProt's stream API: UP_ID -> peptide FASTA URL ---
+DEFAULT_NON_UNIPROT_PROTEOMES: dict[str, str] = {
+    "UP000272442": (
+        "https://ftp.ebi.ac.uk/ensemblgenomes/pub/fungi/release-62/fasta/"
+        "fungi_ascomycota5_collection/aspergillus_sp_hf37_gca_003698115/pep/"
+        "Aspergillus_sp_hf37_gca_003698115.ASM369811v1.pep.all.fa.gz"
+    ),
+}
+
+_FASTA_UNIPROT_RE = re.compile(r"^>(?:tr|sp)\|([A-Z0-9]+)\|")
+
+# Shared session for sync UniProt calls.
+_session = requests.Session()
+
+
+@dataclass(frozen=True)
+class AcquireConfig:
+    """Everything the async download path needs, lifted out of notebook globals."""
+    s3_bucket: str
+    structures_prefix: str
+    sequences_prefix: str
+    present_genes_dir: Path
+    work_dir: Path
+    concurrency: int
+    overrides: dict[str, str]
+    non_uniprot: dict[str, str]
+
+    @property
+    def proteome_tables_dir(self) -> Path:
+        return self.work_dir / "proteome_tables"
+
+    @property
+    def tmp_sequences_dir(self) -> Path:
+        return self.work_dir / "tmp_sequences"
+
+
+# ---------------------------------------------------------------------------
+# Checkpoint + validation primitives (ported verbatim, dir made explicit)
+# ---------------------------------------------------------------------------
+
+class AppendOnlyCheckpoint:
+    """Per-proteome atomic append to a checkpoint file (O_APPEND fd)."""
+
+    def __init__(self, path: Path):
+        import os
+        self.path = path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+
+    def add(self, accession: str) -> None:
+        import os
+        os.write(self._fd, f"{accession}\n".encode("ascii"))
+
+    def close(self) -> None:
+        import os
+        if self._fd is not None:
+            os.close(self._fd)
+            self._fd = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+
+
+def _checkpoint_path(cfg: AcquireConfig, up_id: str) -> Path:
+    cfg.present_genes_dir.mkdir(parents=True, exist_ok=True)
+    return cfg.present_genes_dir / f"{up_id}_completed_accessions.txt"
+
+
+def _load_checkpoint(cfg: AcquireConfig, up_id: str) -> set[str]:
+    p = _checkpoint_path(cfg, up_id)
+    if not p.exists():
+        return set()
+    return {line.strip() for line in p.read_text().splitlines() if line.strip()}
+
+
+def is_valid_pdb_bytes(data: bytes, min_size: int = PDB_MIN_REASONABLE_SIZE) -> tuple[bool, str]:
+    if len(data) < min_size:
+        return False, f"too small ({len(data)} B)"
+    head = data[:8192]
+    if not head.startswith(b"HEADER") and b"\nHEADER" not in head:
+        return False, "no HEADER record in first 8 KB"
+    if b"\nATOM  " not in data[:65536]:
+        return False, "no ATOM record in first 64 KB"
+    return True, ""
+
+
+def parse_fasta_accession(header_line: str) -> str | None:
+    if not header_line.startswith(">"):
+        return None
+    m = _FASTA_UNIPROT_RE.match(header_line)
+    if m:
+        return m.group(1)
+    rest = header_line[1:].split()
+    return rest[0] if rest else None
+
+
+# ---------------------------------------------------------------------------
+# Retry wrapper (ported verbatim)
+# ---------------------------------------------------------------------------
+
+try:
+    from botocore.exceptions import ClientError as _BotoClientError
+except Exception:  # pragma: no cover
+    _BotoClientError = None
+
+_RETRYABLE_S3_CODES = {
+    "SlowDown", "RequestTimeout", "InternalError", "ServiceUnavailable", "ThrottlingException",
+}
+
+
+def _is_retryable(exc: BaseException) -> bool:
+    if isinstance(exc, httpx.TimeoutException | httpx.ConnectError | httpx.ReadError
+                  | httpx.RemoteProtocolError):
+        return True
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code >= 500 or exc.response.status_code == 429
+    if _BotoClientError is not None and isinstance(exc, _BotoClientError):
+        code = exc.response.get("Error", {}).get("Code", "")
+        return code in _RETRYABLE_S3_CODES
+    return False
+
+
+async def with_retries(fn, *, attempts: int = RETRY_MAX_ATTEMPTS,
+                       base_delay: float = RETRY_BASE_DELAY_S):
+    last_exc: BaseException | None = None
+    for i in range(attempts):
+        try:
+            return await fn()
+        except BaseException as exc:
+            if not _is_retryable(exc) or i == attempts - 1:
+                raise
+            last_exc = exc
+            await asyncio.sleep(base_delay * (2 ** i))
+    raise last_exc  # type: ignore[misc]
+
+
+# ---------------------------------------------------------------------------
+# Async fetch/upload path (ported; globals → cfg/args)
+# ---------------------------------------------------------------------------
+
+async def fetch_and_upload_one(client, accession, semaphore, s3_client, s3_bucket,
+                               s3_prefix, loop, checkpoint) -> dict:
+    """Fetch one accession from AFDB, validate, upload to S3, record checkpoint."""
+    t0 = time.monotonic()
+    meta_ms = dl_ms = ul_ms = 0.0
+    size_bytes = 0
+    status_code = -1
+    found = False
+    error = None
+
+    async with semaphore:
+        try:
+            tm0 = time.monotonic()
+
+            async def _meta():
+                resp = await client.get(f"{AFDB_API_BASE}/{accession}")
+                if resp.status_code == 404:
+                    return resp
+                resp.raise_for_status()
+                return resp
+
+            r = await with_retries(_meta)
+            meta_ms = (time.monotonic() - tm0) * 1000
+            status_code = r.status_code
+
+            body = r.json() if r.status_code == 200 else None
+            if not (isinstance(body, list) and body):
+                return {"accession": accession, "status_code": status_code,
+                        "meta_ms": round(meta_ms, 1), "dl_ms": 0.0, "ul_ms": 0.0,
+                        "size_bytes": 0, "total_ms": round((time.monotonic() - t0) * 1000, 1),
+                        "found": False, "skipped": False, "error": "not_in_afdb"}
+
+            pdb_url = body[0]["pdbUrl"]
+            s3_key = f"{s3_prefix}{accession}.pdb"
+
+            async def _download():
+                buf = io.BytesIO()
+                async with client.stream("GET", pdb_url) as resp:
+                    resp.raise_for_status()
+                    async for chunk in resp.aiter_bytes(chunk_size=65536):
+                        buf.write(chunk)
+                return buf.getvalue()
+
+            td0 = time.monotonic()
+            data = await with_retries(_download)
+            dl_ms = (time.monotonic() - td0) * 1000
+            size_bytes = len(data)
+
+            ok, why = is_valid_pdb_bytes(data)
+            if not ok:
+                return {"accession": accession, "status_code": status_code,
+                        "meta_ms": round(meta_ms, 1), "dl_ms": round(dl_ms, 1), "ul_ms": 0.0,
+                        "size_bytes": size_bytes,
+                        "total_ms": round((time.monotonic() - t0) * 1000, 1),
+                        "found": False, "skipped": False, "error": f"invalid_pdb: {why}"}
+
+            tu0 = time.monotonic()
+
+            async def _upload():
+                return await loop.run_in_executor(
+                    None,
+                    lambda: s3_client.put_object(Bucket=s3_bucket, Key=s3_key, Body=data),
+                )
+
+            await with_retries(_upload)
+            ul_ms = (time.monotonic() - tu0) * 1000
+            found = True
+            checkpoint.add(accession)
+
+        except httpx.TimeoutException:
+            error = "timeout_after_retries"
+        except httpx.HTTPStatusError as e:
+            error = f"http_{e.response.status_code}"
+        except Exception as exc:
+            error = f"{type(exc).__name__}: {exc}"
+
+    return {"accession": accession, "status_code": status_code,
+            "meta_ms": round(meta_ms, 1), "dl_ms": round(dl_ms, 1), "ul_ms": round(ul_ms, 1),
+            "size_bytes": size_bytes, "total_ms": round((time.monotonic() - t0) * 1000, 1),
+            "found": found, "skipped": False, "error": error}
+
+
+async def download_proteome(cfg: AcquireConfig, up_id: str, *,
+                            limit: int | None = None) -> pd.DataFrame:
+    """Download all structures for one proteome to S3, with resume."""
+    tsv_path = cfg.proteome_tables_dir / f"{up_id}.tsv"
+    if not tsv_path.exists():
+        raise FileNotFoundError(f"{tsv_path} not found — resolve proteome tables first.")
+
+    all_accessions = pd.read_csv(tsv_path, sep="\t", usecols=["Entry"])["Entry"].dropna().tolist()
+    if limit is not None:
+        all_accessions = all_accessions[:limit]
+    completed = _load_checkpoint(cfg, up_id)
+    pending = [a for a in all_accessions if a not in completed]
+    logger.info("[%s] %d accessions (%d done, %d pending)",
+                up_id, len(all_accessions), len(completed), len(pending))
+
+    proteome_s3_prefix = f"{cfg.structures_prefix}{up_id}/"
+    s3 = boto3.client("s3")
+    sem = asyncio.Semaphore(cfg.concurrency)
+    limits = httpx.Limits(max_connections=cfg.concurrency + 20,
+                          max_keepalive_connections=cfg.concurrency)
+    timeout = httpx.Timeout(DOWNLOAD_TIMEOUT_S)
+    loop = asyncio.get_running_loop()
+
+    wall_start = time.monotonic()
+    all_rows: list[dict] = []
+    chunk_size = cfg.concurrency * 2
+
+    if pending:
+        with AppendOnlyCheckpoint(_checkpoint_path(cfg, up_id)) as checkpoint:
+            async with httpx.AsyncClient(limits=limits, timeout=timeout, http2=True) as client:
+                for chunk_start in range(0, len(pending), chunk_size):
+                    chunk = pending[chunk_start:chunk_start + chunk_size]
+                    tasks = [asyncio.create_task(fetch_and_upload_one(
+                        client, acc, sem, s3, cfg.s3_bucket, proteome_s3_prefix, loop, checkpoint,
+                    )) for acc in chunk]
+                    all_rows.extend(await asyncio.gather(*tasks))
+                    done = chunk_start + len(chunk)
+                    found_so_far = sum(1 for r in all_rows if r["found"])
+                    logger.info("  [%s] %d/%d found=%d %.0fs", up_id, done, len(pending),
+                                found_so_far, time.monotonic() - wall_start)
+
+    for acc in completed:
+        all_rows.append({"accession": acc, "status_code": 200, "meta_ms": 0.0, "dl_ms": 0.0,
+                         "ul_ms": 0.0, "size_bytes": math.nan, "total_ms": 0.0,
+                         "found": True, "skipped": True, "error": None})
+
+    df = pd.DataFrame(all_rows)
+    df.attrs["up_id"] = up_id
+    df.attrs["elapsed_s"] = time.monotonic() - wall_start
+    return df
+
+
+async def fetch_sequences_to_s3(cfg: AcquireConfig, up_id: str,
+                                missing_accessions: list[str]) -> Path | None:
+    """Fetch UniProt FASTAs for the missing list, append to local + S3 with resume."""
+    if not missing_accessions:
+        return None
+    out_path = cfg.tmp_sequences_dir / f"{up_id}.fasta"
+    cfg.tmp_sequences_dir.mkdir(parents=True, exist_ok=True)
+
+    already_have: set[str] = set()
+    if out_path.exists():
+        for line in out_path.read_text().splitlines():
+            acc = parse_fasta_accession(line)
+            if acc:
+                already_have.add(acc)
+    pending = [a for a in missing_accessions if a not in already_have]
+    logger.info("  [%s] sequence fetch: %d total, %d cached, %d pending",
+                up_id, len(missing_accessions), len(already_have), len(pending))
+
+    if pending:
+        concurrency, timeout_s = 10, 30.0
+        sem = asyncio.Semaphore(concurrency)
+        limits = httpx.Limits(max_connections=concurrency + 5,
+                              max_keepalive_connections=concurrency)
+        timeout = httpx.Timeout(timeout_s)
+
+        async def fetch_one(client, acc):
+            url = UNIPROT_FASTA.format(acc=acc)
+            async with sem:
+                async def _get():
+                    resp = await client.get(url)
+                    if resp.status_code == 404:
+                        return resp
+                    resp.raise_for_status()
+                    return resp
+                try:
+                    r = await with_retries(_get)
+                    if r.status_code == 200 and r.text:
+                        return acc, r.text, None
+                    return acc, "", f"HTTP {r.status_code}"
+                except httpx.TimeoutException:
+                    return acc, "", "timeout_after_retries"
+                except Exception as e:
+                    return acc, "", f"{type(e).__name__}: {e}"
+
+        with out_path.open("a") as fasta_fp:
+            async with httpx.AsyncClient(limits=limits, timeout=timeout, http2=True) as client:
+                chunk_size = concurrency * 5
+                for i in range(0, len(pending), chunk_size):
+                    chunk = pending[i:i + chunk_size]
+                    tasks = [asyncio.create_task(fetch_one(client, a)) for a in chunk]
+                    for _acc, fa, err in await asyncio.gather(*tasks):
+                        if fa and not err:
+                            fasta_fp.write(fa)
+                    fasta_fp.flush()
+
+    s3 = boto3.client("s3")
+    s3_key = f"{cfg.sequences_prefix}{up_id}.fasta"
+    s3.upload_file(str(out_path), cfg.s3_bucket, s3_key)
+    logger.info("  [%s] uploaded sequences to s3://%s/%s", up_id, cfg.s3_bucket, s3_key)
+    return out_path
+
+
+def _cleanup_local(cfg: AcquireConfig, up_id: str) -> None:
+    seq_file = cfg.tmp_sequences_dir / f"{up_id}.fasta"
+    if seq_file.exists():
+        seq_file.unlink()
+
+
+async def process_proteome(cfg: AcquireConfig, up_id: str, *, force: bool = False,
+                           limit: int | None = None, cleanup: bool = True) -> dict:
+    """Full per-proteome pipeline. Short-circuits if already complete (unless force)."""
+    pres_path = cfg.present_genes_dir / f"{up_id}_present_genes.txt"
+    miss_path = cfg.present_genes_dir / f"{up_id}_missing_genes.txt"
+    if not force and pres_path.exists() and miss_path.exists():
+        present_count = len(pres_path.read_text().split())
+        missing_count = len(miss_path.read_text().split())
+        logger.info("[%s] already complete (%d present, %d missing) — skipping",
+                    up_id, present_count, missing_count)
+        return {"up_id": up_id, "present": present_count, "missing": missing_count,
+                "skipped": True}
+
+    df = await download_proteome(cfg, up_id, limit=limit)
+    present = df[df["found"]]["accession"].tolist()
+    missing = df[~df["found"]]["accession"].tolist()
+
+    cfg.present_genes_dir.mkdir(parents=True, exist_ok=True)
+    pres_path.write_text("\n".join(sorted(present)) + ("\n" if present else ""))
+    miss_path.write_text("\n".join(sorted(missing)) + ("\n" if missing else ""))
+    logger.info("[%s] present: %d  missing: %d", up_id, len(present), len(missing))
+
+    fasta_path = await fetch_sequences_to_s3(cfg, up_id, missing)
+
+    log_path = cfg.present_genes_dir / f"{up_id}_download_log.csv"
+    df.to_csv(log_path, mode="a", header=not log_path.exists(), index=False)
+    if cleanup:
+        _cleanup_local(cfg, up_id)
+    return {"up_id": up_id, "present": len(present), "missing": len(missing),
+            "bytes": int(df["size_bytes"].dropna().sum()),
+            "fasta_path": str(fasta_path) if fasta_path else None, "skipped": False}
+
+
+# ---------------------------------------------------------------------------
+# Non-UniProt proteomes (Ensembl-Fungi peptide FASTA fallback)
+# ---------------------------------------------------------------------------
+
+def _download_text_or_gzip(url: str) -> str:
+    r = requests.get(url, timeout=600)
+    r.raise_for_status()
+    raw = r.content
+    if url.endswith(".gz") or raw[:2] == b"\x1f\x8b":
+        return gzip.decompress(raw).decode("utf-8", errors="replace")
+    return raw.decode("utf-8", errors="replace")
+
+
+def process_non_uniprot_proteome(cfg: AcquireConfig, up_id: str, fasta_url: str,
+                                 *, force: bool = False) -> dict:
+    """Download a non-UniProt peptide FASTA, parse accessions, push to S3, write gene lists."""
+    pres_path = cfg.present_genes_dir / f"{up_id}_present_genes.txt"
+    miss_path = cfg.present_genes_dir / f"{up_id}_missing_genes.txt"
+    if not force and pres_path.exists() and miss_path.exists():
+        logger.info("[%s] already complete — skipping", up_id)
+        return {"up_id": up_id, "skipped": True}
+
+    logger.info("[%s] fetching peptide FASTA from %s", up_id, fasta_url)
+    fasta_text = _download_text_or_gzip(fasta_url)
+    accessions = [parse_fasta_accession(ln) for ln in fasta_text.splitlines() if ln.startswith(">")]
+    accessions = [a for a in accessions if a]
+    if not accessions:
+        raise RuntimeError(f"[{up_id}] parsed zero records — header format may have changed")
+
+    s3 = boto3.client("s3")
+    s3.put_object(Bucket=cfg.s3_bucket, Key=f"{cfg.sequences_prefix}{up_id}.fasta",
+                  Body=fasta_text.encode("utf-8"))
+    cfg.present_genes_dir.mkdir(parents=True, exist_ok=True)
+    pres_path.write_text("")  # no AFDB structures for these proteomes
+    miss_path.write_text("\n".join(sorted(set(accessions))) + "\n")
+    logger.info("[%s] wrote empty present + %d missing", up_id, len(set(accessions)))
+    return {"up_id": up_id, "present": 0, "missing": len(set(accessions)), "skipped": False}
+
+
+# ---------------------------------------------------------------------------
+# Proteome resolution (samplesheet → UP IDs → per-proteome accession TSVs)
+# ---------------------------------------------------------------------------
+
+def resolve_up_ids(samplesheet: Path, overrides: dict[str, str]) -> list[str]:
+    df = pd.read_csv(samplesheet)
+    for species, up_id in overrides.items():
+        mask = df["species"] == species
+        if mask.any():
+            df.loc[mask, "input_data"] = up_id
+    return df["input_data"].str.strip().tolist()
+
+
+def ensure_proteome_tables(cfg: AcquireConfig, up_ids: list[str]) -> None:
+    """Fetch each proteome's UniProt TSV (accession list) into proteome_tables_dir (cached)."""
+    cfg.proteome_tables_dir.mkdir(parents=True, exist_ok=True)
+    for up in up_ids:
+        out_tsv = cfg.proteome_tables_dir / f"{up}.tsv"
+        if out_tsv.exists():
+            continue
+        try:
+            r = _session.get(UNIPROT_STREAM,
+                             params={"query": f"proteome:{up}", "format": "tsv",
+                                     "fields": PROTEOME_FIELDS}, timeout=300)
+            r.raise_for_status()
+            out_tsv.write_text(r.text)
+            logger.info("[%s] fetched proteome table (%d rows)", up, max(0, r.text.count("\n") - 1))
+        except Exception as e:
+            logger.warning("[%s] proteome fetch failed: %s", up, e)
+        time.sleep(0.2)
+
+
+def _build_cfg(args, cfg) -> AcquireConfig:
+    present_genes_dir = args.present_genes_dir or cfg.afdb_present_genes_dir
+    work_dir = args.work_dir or (present_genes_dir.parent / "afdb_check_output")
+    return AcquireConfig(
+        s3_bucket=args.bucket or cfg.afdb_bucket,
+        structures_prefix=_slash(args.structures_prefix or cfg.afdb_structures_prefix),
+        sequences_prefix=_slash(args.sequences_prefix),
+        present_genes_dir=Path(present_genes_dir),
+        work_dir=Path(work_dir),
+        concurrency=args.concurrency,
+        overrides=DEFAULT_OVERRIDES,
+        non_uniprot=DEFAULT_NON_UNIPROT_PROTEOMES,
+    )
+
+
+def _slash(prefix: str) -> str:
+    return prefix if prefix.endswith("/") else prefix + "/"
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="python -m aspergillus_bioutility.steps.acquire.acquire_structures",
+        description="Download AFDB v6 structures for every NovelTree proteome to S3.",
+    )
+    p.add_argument("--samplesheet", type=Path, required=True,
+                   help="NovelTree sample sheet CSV (columns: species, input_data).")
+    p.add_argument("--config", type=Path, default=None, help="Path to pipeline.yaml.")
+    p.add_argument("--bucket", default=None,
+                   help="Override S3 output bucket (default afdb.bucket).")
+    p.add_argument("--structures-prefix", default=None,
+                   help="Override S3 structures key prefix (default afdb.structures_prefix).")
+    p.add_argument("--sequences-prefix", default="fold_api_sequences/",
+                   help="S3 key prefix for missing-accession FASTAs.")
+    p.add_argument("--present-genes-dir", type=Path, default=None,
+                   help="Where to write *_present_genes.txt (default afdb_present_genes_dir).")
+    p.add_argument("--work-dir", type=Path, default=None,
+                   help="Scratch dir for proteome tables / tmp sequences.")
+    p.add_argument("--concurrency", type=int, default=DEFAULT_CONCURRENCY)
+    p.add_argument("--force", action="store_true", help="Re-process even if lists exist.")
+    p.add_argument("--test", action="store_true",
+                   help="Smoke test: smallest proteome only, capped accessions.")
+    p.add_argument("--qc", action="store_true",
+                   help="(reserved) run optional GBIF/pLDDT QC — off the critical path.")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    args = _build_parser().parse_args(argv)
+    cfg_pipeline = load_config(args.config)
+    acfg = _build_cfg(args, cfg_pipeline)
+
+    if args.qc:
+        logger.warning("--qc: GBIF/pLDDT QC not ported to the critical path; ignoring.")
+
+    up_ids = resolve_up_ids(args.samplesheet, acfg.overrides)
+    logger.info("resolved %d UP ID(s) from %s", len(up_ids), args.samplesheet)
+    ensure_proteome_tables(acfg, up_ids)
+
+    if args.test:
+        # Smallest proteome (by TSV row count), capped to a handful of accessions.
+        def _nrows(up):
+            t = acfg.proteome_tables_dir / f"{up}.tsv"
+            return sum(1 for _ in t.open()) - 1 if t.exists() else 0
+        candidates = [u for u in up_ids if u not in acfg.non_uniprot and _nrows(u) > 0]
+        if not candidates:
+            logger.error("no proteome with accessions available for --test")
+            return 1
+        smallest = min(candidates, key=_nrows)
+        logger.info("[test] smallest proteome=%s (%d accessions); capping to 5",
+                    smallest, _nrows(smallest))
+        asyncio.run(process_proteome(acfg, smallest, force=args.force, limit=5))
+        return 0
+
+    summary = []
+    for up in up_ids:
+        if up in acfg.non_uniprot:
+            summary.append(process_non_uniprot_proteome(acfg, up, acfg.non_uniprot[up],
+                                                         force=args.force))
+            continue
+        try:
+            summary.append(asyncio.run(process_proteome(acfg, up, force=args.force)))
+        except Exception as e:
+            logger.exception("[%s] FAILED", up)
+            summary.append({"up_id": up, "error": str(e)})
+    n_fail = sum(1 for r in summary if r.get("error"))
+    logger.info("done: %d proteomes, %d failed", len(summary), n_fail)
+    return 1 if n_fail else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

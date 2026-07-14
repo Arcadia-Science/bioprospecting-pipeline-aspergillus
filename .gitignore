@@ -82,6 +82,7 @@ venv/
 # Nextflow related folders and files
 .nextflow*
 work/
+data/nextflow_reports/
 data/protein_structures/alphafold/afdb_check_output/gcs_listing.txt
 data/protein_structures/alphafold/test_download/
 data/protein_structures/alphafold/afdb_check_output/accession_ids.csv

@@ -20,7 +20,7 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 │   │   │   ├── properties_outliers.py  # per-OG, in DAG (full mode)
 │   │   │   ├── figures.py              # post-pipeline: PNG → S3 + HTML gallery
 │   │   │   └── triage.py               # post-pipeline: ranked outliers + UniProt
-│   │   ├── steps/                  # CLI drivers (nine DAG steps + triage)
+│   │   ├── steps/                  # CLI drivers (ten DAG steps + triage; run_step/aggregate_step for Nextflow)
 │   │   ├── orthogroups.py          # OG resolver (`all` or a text file)
 │   │   ├── paths.py                # Canonical S3/local URI scheme
 │   │   ├── io.py                   # fsspec + atomic-write + listdir_cached
@@ -29,7 +29,9 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 │   │   └── make_figures.ipynb      # `make figures` runs this in-place
 │   ├── pipeline.yaml               # Canonical run config (run_id, mode, S3 paths, …)
 │   ├── pyproject.toml              # `pip install -e pipeline_refactor/` to install
-│   ├── Snakefile                   # Orchestrator — fans every per-OG step out
+│   ├── Snakefile                   # Orchestrator (local) — fans every per-OG step out
+│   ├── nextflow/                   # Nextflow orchestrator (AWS-scale) — main.nf, acquire.nf,
+│   │                               # modules/, nextflow.config, Dockerfile; see its README.md
 │   └── tests/                      # ~190 offline + 2 slow integration tests
 │
 ├── notebooks/                      # Legacy single-OG notebooks (debug + reference)
@@ -58,26 +60,45 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 
 ## What the pipeline does
 
-Per orthogroup, the pipeline runs **nine** steps (which fall naturally into two groups):
+Per orthogroup, the pipeline runs **ten** steps (which fall naturally into two groups):
 
 ### Domain steps — run in both modes
 
 | # | Step | What it does |
 |---|---|---|
-| 1 | `domain_splitting` | Annotates each member protein with domain boundaries and emits per-OG domain FASTAs, sliced PDBs, and a manifest. Two selectable methods (`DOMAIN_METHOD`): **`per_protein`** *(default, TED)* — TED → KDE clustering → Pfam fallback → HMM projection → TM-align fold-redundancy → canonical `domainN[_copyM]` labels. Sequences sliced from the **OG FASTA** (`noveltree.og_fasta_prefixes`) — not the WITCH-aligned MSA — so TED's full-chain `env_from`/`env_to` coords land on the right residues. Opt-in `--config enable_subclustering=true` inserts a KDE-based within-cluster split. **`foldseek_cath`** — a structural alternative (ported from `2026-aspergillus-domain-splitting`): foldseek `easy-search` of each AlphaFold structure vs the **CATH50** DB → greedy trim-or-reject tiling → structural subtyping within each CATH superfamily (all-vs-all TM + average-linkage cut). Structured members only (structureless taxa are skipped in this mode). Optional `SUPERSPLIT=true` splits a subtype that recurs within one protein (e.g. a helicase's two RecA lobes) into separate `domainN` slots instead of pooling them as `_copy`s; segments spanning >1 slot are flagged `ambiguous` and excluded from outlier detection. See "Running the fold-CATH method" below. |
+| 1 | `domain_splitting` | Annotates each member protein with domain boundaries and emits per-OG domain FASTAs, sliced PDBs, and a manifest. Two selectable methods (`DOMAIN_METHOD`): **`per_protein`** *(default, TED)* — TED → KDE clustering → Pfam fallback → HMM projection → TM-align fold-redundancy → canonical `domainN[_copyM]` labels. Sequences sliced from the **OG FASTA** (`noveltree.og_fasta_prefixes`) — not the WITCH-aligned MSA — so TED's full-chain `env_from`/`env_to` coords land on the right residues. On by default (`ENABLE_SUBCLUSTERING=true`); pass `enable_subclustering=false` to disable the KDE-based within-cluster split. **`foldseek_cath`** — a structural alternative (ported from `2026-aspergillus-domain-splitting`): foldseek `easy-search` of each AlphaFold structure vs the **CATH50** DB → greedy trim-or-reject tiling → structural subtyping within each CATH superfamily (all-vs-all TM + average-linkage cut). Structured members only (structureless taxa are skipped in this mode). Optional `SUPERSPLIT=true` splits a subtype that recurs within one protein (e.g. a helicase's two RecA lobes) into separate `domainN` slots instead of pooling them as `_copy`s; segments spanning >1 slot are flagged `ambiguous` and excluded from outlier detection. See "Running the fold-CATH method" below. |
 | 2 | `domain_properties` | Per-domain physicochemical analysis. Computes 10 BioPython properties per length-filtered sequence (all persisted in the per-domain property TSV for future analyses) and runs PCA + IsolationForest + Mahalanobis outlier detection on a curated 7-feature subset (excludes `molecular_weight`, `helix_fraction`, `sheet_fraction` — see `OUTLIER_FEATURE_EXCLUDE`). Rolls per-domain iForest scores up to a per-protein "physchem peripherality" z-score. |
 | 3 | `domain_rf` | For each (OG, domain): align with MAFFT → build tree with IQ-TREE → compute pairwise patristic distances → compute Robinson-Foulds distance vs the parent OG's full-protein tree. Surfaces domains whose phylogeny disagrees with the protein's. |
-| 4 | `patristic_peripherality` | Per-(OG, domain, leaf) MAD-z of mean patristic distance over the domain tree from step 3. High `|z|` = leaf sits on a long, lonely branch. Outlier flag at `|z| > 3.5` (`DEFAULT_PATRISTIC_Z_THRESHOLD`). |
-| 5 | `structural_peripherality` | Full all-vs-all TM-align over the sliced domain PDBs. Per-`(OG, domain, accession)` MAD-z of mean TM-score against the length-matched bulk of the domain family. **Length outliers** (ungapped length outside `mean ± (2·SD + 5 aa)`) are dropped from both the MAD-z baseline and from receiving a z-score, since TM-align is strongly length-sensitive; their row is preserved with `length_filtered=True` for downstream visibility. Also writes a per-pair CSV (`<OG>_domain<N>_pairs.csv`) with TM + MSA-derived sequence identity + length-outlier flags. Outlier flag at `|z| > 3.5` (`DEFAULT_STRUCTURAL_Z_THRESHOLD`). |
-| 6 | `og_structural_alignment` | Per-OG whole-protein superposition. TM-align every structured member's full AlphaFold chain onto the OG **medoid** (highest mean TM to the rest — read from `tm_scores` in full mode, median-length fallback otherwise), capturing a 4×4 transform per member. Also computes **focal-domain-centred** transforms (for each base domain carried by >3 members) so single- and multi-domain members co-align on one domain instead of scattering under a whole-chain compromise. Emits a compact transforms JSON (**Artifact A** — drives the candidate brief's second 3D viewer) and a PyMOL-ready `tar.gz` of pre-superposed PDBs + `view.pml` (**Artifact B**). Needs structures, so — like `structural_peripherality` — it runs in **both** modes but skips OGs with too few structured members. In full mode it depends on `tm_scores` so the medoid is deterministic. |
+| 4 | `domain_scoping` | Per-(OG, domain) precompute: per-column sequence conservation + per-member divergent-conserved positions (and their structural equivalents). Reads the per-domain MSA from `domain_rf`, so it depends on both `domain_splitting` and `domain_rf`. Produces cheap lookup tables the MCP scoping server + the alignment-figure renderer read without re-parsing the MSA. |
+| 5 | `patristic_peripherality` | Per-(OG, domain, leaf) MAD-z of mean patristic distance over the domain tree from step 3. High `|z|` = leaf sits on a long, lonely branch. Outlier flag at `|z| > 3.5` (`DEFAULT_PATRISTIC_Z_THRESHOLD`). |
+| 6 | `structural_peripherality` | Full all-vs-all TM-align over the sliced domain PDBs. Per-`(OG, domain, accession)` MAD-z of mean TM-score against the length-matched bulk of the domain family. **Length outliers** (ungapped length outside `mean ± (2·SD + 5 aa)`) are dropped from both the MAD-z baseline and from receiving a z-score, since TM-align is strongly length-sensitive; their row is preserved with `length_filtered=True` for downstream visibility. Also writes a per-pair CSV (`<OG>_domain<N>_pairs.csv`) with TM + MSA-derived sequence identity + length-outlier flags. Outlier flag at `|z| > 3.5` (`DEFAULT_STRUCTURAL_Z_THRESHOLD`). |
+| 7 | `og_structural_alignment` | Per-OG whole-protein superposition. TM-align every structured member's full AlphaFold chain onto the OG **medoid** (highest mean TM to the rest — read from `tm_scores` in full mode, median-length fallback otherwise), capturing a 4×4 transform per member. Also computes **focal-domain-centred** transforms (for each base domain carried by >3 members) so single- and multi-domain members co-align on one domain instead of scattering under a whole-chain compromise. Emits a compact transforms JSON (**Artifact A** — drives the candidate brief's second 3D viewer) and a PyMOL-ready `tar.gz` of pre-superposed PDBs + `view.pml` (**Artifact B**). Needs structures, so — like `structural_peripherality` — it runs in **both** modes but skips OGs with too few structured members. In full mode it depends on `tm_scores` so the medoid is deterministic. |
 
 ### Whole-protein steps — only in `--mode full`
 
 | # | Step | What it does |
 |---|---|---|
-| 7 | `tm_scores` | All-vs-all TM-align of every member's AlphaFold structure, joined with three sequence-similarity metrics (column identity, shorter-sequence identity, BLOSUM62-normalised) read from the MSA columns. |
-| 8 | `patristic_distances` | Per-OG pairwise patristic distances against two NovelTree tree sets (`original` sequence-divergence, `time_calibrated` reconciled) plus per-OG regression forced through the origin → per-pair residual z-scores flag rate departures. |
-| 9 | `properties_outliers` | Whole-protein PCA + IsolationForest + Mahalanobis on NovelTree's pre-computed per-OG physicochemical property tables. |
+| 8 | `tm_scores` | All-vs-all TM-align of every member's AlphaFold structure, joined with three sequence-similarity metrics (column identity, shorter-sequence identity, BLOSUM62-normalised) read from the MSA columns. |
+| 9 | `patristic_distances` | Per-OG pairwise patristic distances against two NovelTree tree sets (`original` sequence-divergence, `time_calibrated` reconciled) plus per-OG regression forced through the origin → per-pair residual z-scores flag rate departures. |
+| 10 | `properties_outliers` | Whole-protein PCA + IsolationForest + Mahalanobis on NovelTree's pre-computed per-OG physicochemical property tables. |
+
+### Domain-splitting methods (`DOMAIN_METHOD`) — a critical choice
+
+Step 1 (`domain_splitting`) is the root gate, and **how** it defines domains is selectable.
+This choice changes every downstream per-domain result, so pick it deliberately:
+
+| `DOMAIN_METHOD` | How domains are defined | Members covered | Needs |
+|---|---|---|---|
+| **`per_protein`** *(default)* | TED chopping → KDE clustering → Pfam fallback → HMM projection → TM-align fold-redundancy → `domainN[_copyM]` labels | **All** members (structureless taxa placed via HMM projection) | TED lookup + Pfam-A |
+| **`foldseek_cath`** | foldseek `easy-search` of each AlphaFold structure vs **CATH50** → greedy trim-or-reject tiling → structural subtyping within each CATH superfamily | **Structured members only** (no AlphaFold model ⇒ skipped) | foldseek + CATH50 DB (auto-fetched) |
+
+**`SUPERSPLIT` (critical, `foldseek_cath` only).** By default, a structural subtype that
+recurs *within a single protein* (e.g. a helicase's two RecA-like lobes) is pooled into
+`_copy1` / `_copy2` slots of one domain. With `SUPERSPLIT=true` each recurrence becomes its
+**own** `domainN` slot instead — materially changing the domain inventory, the per-domain
+alignments/trees, and therefore every outlier score. Segments that span more than one slot are
+flagged `ambiguous` and excluded from outlier detection. It has **no effect** under
+`per_protein`. Run commands: see "Running the fold-CATH method" below.
 
 ### Post-pipeline analysis — run after the DAG finishes
 
@@ -97,12 +118,28 @@ stays out of the way during pipeline work).
 
 ## Run modes
 
-Two modes, selectable via `pipeline.yaml` or `--config mode=…`:
+Two modes, selectable via `pipeline.yaml` or `--config mode=…` (Snakemake) /
+`--mode` (Nextflow). **`full` is a strict superset of `domain_only`** — it runs every
+domain step and adds the three whole-protein metrics on top. `domain_splitting` is the
+mandatory root gate; everything depends on it, so you always get it.
 
-| Mode | Steps run | Typical wall-clock for 6 OGs at `CORES=4` |
-|---|---|---|
-| **`domain_only`** *(default for development)* | 1, 2, 3, 4, 5 | ~30 min |
-| **`full`** | 1, 2, 3, 4, 5, 6, 7, 8 | ~24 hours (TM-align dominates) |
+| Step | What it does | `domain_only` | `full` |
+|---|---|:---:|:---:|
+| `domain_splitting` | Annotate domain boundaries; emit per-OG domain FASTAs, sliced PDBs + manifest (**root gate** — all other steps depend on it). | ✅ | ✅ |
+| `domain_properties` | Per-domain physicochemical outlier detection (BioPython props → PCA + IsolationForest + Mahalanobis). | ✅ | ✅ |
+| `domain_rf` | Per-domain MAFFT + IQ-TREE tree, then Robinson-Foulds distance vs the parent OG's protein tree. | ✅ | ✅ |
+| `domain_scoping` | Per-(OG, domain) per-column conservation + divergent-position tables (fast lookups for scoping + figures). | ✅ | ✅ |
+| `patristic_peripherality` | Per-(domain, leaf) MAD-z of mean patristic distance — flags long, lonely branches. | ✅ | ✅ |
+| `structural_peripherality` | Per-(domain, member) all-vs-all TM-align MAD-z — structural outliers within a domain family. | ✅ | ✅ |
+| `og_structural_alignment` | Whole-protein superposition onto the OG medoid → transforms JSON + PyMOL bundle.¹ | ✅ | ✅ |
+| `tm_scores` | Whole-protein all-vs-all TM-align + sequence-similarity regression (**O(N²)** — the wall-clock driver). | ❌ | ✅ |
+| `patristic_distances` | Whole-protein patristic distances vs two NovelTree tree sets + cross-tree-set discordance. | ❌ | ✅ |
+| `properties_outliers` | Whole-protein PCA + IsolationForest on NovelTree's per-OG property tables. | ❌ | ✅ |
+
+¹ `og_structural_alignment` runs in both modes, but the reference differs: the deterministic
+`tm_scores` medoid in `full`, the median-length member in `domain_only`.
+
+**Typical wall-clock (6 OGs at `CORES=4`):** `domain_only` ~30 min · `full` ~24 h (TM-align dominates).
 
 The S3 namespace is **shared** across modes — running `domain_only` first and then `full` only re-runs the three whole-protein steps; the domain outputs are reused.
 
@@ -156,7 +193,19 @@ If any reference data is missing, the per-step lib functions raise a clear error
 
 ## Running the pipeline
 
-The canonical entry point is **Snakemake**, invoked via `make`:
+The pipeline has two orchestrators that **call the same step library**, so they
+produce identical outputs — pick by scale:
+
+- **Snakemake** (below) — the canonical entry point for local / single-machine runs.
+- **Nextflow** — for AWS-scale per-OG parallelization (AWS Batch). See
+  `pipeline_refactor/nextflow/README.md` for setup, profiles, and the AWS
+  prerequisites checklist. Quick local parity check:
+  `make nextflow RUN_ID=2026_07_x OG_SPEC=ogs_test10.txt SNAKE_MODE=domain_only`.
+  The once-per-species-set reference/structure bootstrap (previously the
+  `notebooks/prep` + `notebooks/domain` notebooks) is now the Nextflow
+  `acquire.nf` workflow: `make nextflow-acquire SAMPLESHEET=... ACQUIRE_TEST=--test`.
+
+Via `make` (Snakemake):
 
 ```bash
 # Resolve the full ~16,500-OG list once (caches under ~/.cache/aspergillus-bioutility/)

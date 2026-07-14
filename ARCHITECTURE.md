@@ -4,21 +4,24 @@ How the high-throughput pipeline is built and why. Operational instructions live
 
 ## Scope
 
-The pipeline converts six original notebooks into a single orchestrated DAG over the ~16,500-orthogroup NovelTree Aspergillus corpus, then layers two post-pipeline analysis steps on top:
+The pipeline converts the original notebooks into a single orchestrated DAG over the ~16,500-orthogroup NovelTree Aspergillus corpus — plus several derived per-OG steps that have no notebook precursor — then layers two post-pipeline analysis steps on top:
 
 | Layer | Module | Source |
 |---|---|---|
 | Per-OG | `aspergillus_bioutility.steps.domain_splitting` | from `notebooks/domain/domain_splitting.ipynb` |
 | Per-OG | `aspergillus_bioutility.steps.domain_properties` | from `notebooks/domain/domain_properties.ipynb` |
 | Per-OG | `aspergillus_bioutility.steps.domain_rf` | from `notebooks/domain/domain_tree_rf_discordance.ipynb` |
-| Per-OG | `aspergillus_bioutility.steps.og_structural_alignment` | whole-protein + focal-domain superposition; drives the brief's 3D viewer |
+| Per-OG | `aspergillus_bioutility.steps.domain_scoping` | derived — per-(OG, domain) conservation + divergent-position tables (no notebook precursor) |
+| Per-OG | `aspergillus_bioutility.steps.patristic_peripherality` | derived — per-(domain, leaf) MAD-z from the `domain_rf` trees (no notebook precursor) |
+| Per-OG | `aspergillus_bioutility.steps.structural_peripherality` | derived — per-(domain, member) all-vs-all TM MAD-z (no notebook precursor) |
+| Per-OG | `aspergillus_bioutility.steps.og_structural_alignment` | whole-protein + focal-domain superposition; drives the brief's 3D viewer (no notebook precursor) |
 | Per-OG | `aspergillus_bioutility.steps.tm_scores` | from `notebooks/full_sequence/tmscore_vs_seqid.ipynb` |
 | Per-OG | `aspergillus_bioutility.steps.patristic_distances` | from `notebooks/full_sequence/patristic_distances.ipynb` |
 | Per-OG | `aspergillus_bioutility.steps.properties_outliers` | from `notebooks/full_sequence/properties_outliers.ipynb` |
 | Post-pipeline | `pipeline_refactor/notebooks/make_figures.ipynb` (via `make figures`) | renders figures → S3 + local HTML gallery |
 | Post-pipeline | `aspergillus_bioutility.steps.triage_outliers` | aggregates per-modality outliers, flags cross-modality candidates |
 
-Explicitly out of scope: `afdb_download.ipynb` (one-off bootstrap), `recover_msa_and_pdbs.ipynb` (ad-hoc inspection), `msa_complexity.ipynb` (run once corpus-wide, not per-OG).
+Out of scope for the per-OG analysis DAG: `recover_msa_and_pdbs.ipynb` (ad-hoc inspection) and `msa_complexity.ipynb` (run once corpus-wide, not per-OG). The reference/structure acquisition notebooks (`afdb_download.ipynb`, the TED/Pfam/CATH prep) are a once-per-species-set **bootstrap**, not part of the analysis DAG — they are now ported to the Nextflow `acquire.nf` workflow (`steps/acquire/*`); see §5.
 
 ## Design goals
 
@@ -31,12 +34,14 @@ Explicitly out of scope: `afdb_download.ipynb` (one-off bootstrap), `recover_msa
 
 ## Run modes
 
-`--mode` (or `mode:` in `pipeline.yaml`) selects between two DAG shapes:
+`--mode` (or `mode:` in `pipeline.yaml`) selects between two DAG shapes. **`full` is a strict superset of `domain_only`:**
 
-| Mode | Domain splitting | Domain physchem | Domain RF | TM-score | Full-seq patristic | Whole-protein physchem PCA |
-|---|---|---|---|---|---|---|
-| `full` (default) | yes | yes | yes | yes | yes | yes |
-| `domain_only` | yes | yes | yes | **skipped** | **skipped** | **skipped** |
+| Mode | Runs |
+|---|---|
+| `full` (default) | all ten per-OG steps |
+| `domain_only` | the seven domain-tier steps (`domain_splitting`, `domain_properties`, `domain_rf`, `domain_scoping`, `patristic_peripherality`, `structural_peripherality`, `og_structural_alignment`); **skips** the three whole-protein steps `tm_scores`, `patristic_distances`, `properties_outliers` |
+
+(See the per-step checkbox table in `README.md` → "Run modes" for what each step does. Note `og_structural_alignment` runs in both modes but takes its medoid reference from `tm_scores` in `full` and the median-length member in `domain_only`.)
 
 Mode is enforced two ways: each step library exports a `MODES = {...}` set so the CLI driver can skip a step in the wrong mode, and the Snakefile's `rule all` builds its target list conditionally. Rules for skipped steps still exist in the Snakefile — Snakemake just doesn't invoke them because nothing depends on their outputs, so the DAG is pruned automatically.
 
@@ -125,7 +130,7 @@ python -m aspergillus_bioutility.steps.tm_scores \
 
 The `triage_outliers` step also accepts `--fdr-alpha` (default `0.05`, matching `lib/triage.py:DEFAULT_FDR_ALPHA`) which controls the Benjamini–Hochberg threshold for the FDR-controlled `is_*_outlier_fdr` flags.
 
-The `domain_splitting` step also accepts `--enable-subclustering` (opt-in, default OFF). When set, a KDE-based within-cluster bimodality detector runs between KDE clustering and the existing fold-redundancy step: clusters whose within-cluster TM distribution is multimodal get hierarchically split, and the existing fold-redundancy merge then naturally places any structurally-foreign sub-cluster into the correct cluster (no special-case reassignment logic). For `make snakemake` runs use the dedicated `ENABLE_SUBCLUSTERING=true` Makefile variable (NOT a second `--config` flag via `SNAKEFLAGS` — Snakemake's `--config` dict-replacement behaviour would silently drop the `orthogroups=…` and expand to the full corpus).
+The `domain_splitting` step also accepts `--enable-subclustering` (**default ON**; pass `enable_subclustering=false` / `ENABLE_SUBCLUSTERING=false` to disable). When enabled, a KDE-based within-cluster bimodality detector runs between KDE clustering and the existing fold-redundancy step: clusters whose within-cluster TM distribution is multimodal get hierarchically split, and the existing fold-redundancy merge then naturally places any structurally-foreign sub-cluster into the correct cluster (no special-case reassignment logic). For `make snakemake` runs use the dedicated `ENABLE_SUBCLUSTERING=true` Makefile variable (NOT a second `--config` flag via `SNAKEFLAGS` — Snakemake's `--config` dict-replacement behaviour would silently drop the `orthogroups=…` and expand to the full corpus).
 
 Internally:
 
@@ -160,6 +165,8 @@ Snakemake is the orchestrator because:
 
 **Error handling.** Aggregation rules fail loudly (RuntimeError) when zero fragments exist but the OG list is non-empty, and warn when some fragments are missing — silently emitting empty aggregations was a stealth-failure-mode in earlier versions.
 
+**Second orchestrator — Nextflow (AWS-scale).** `pipeline_refactor/nextflow/` reproduces the same DAG in Nextflow for AWS Batch, and **coexists** with Snakemake rather than replacing it. Both orchestrators call the identical `lib.*.process_orthogroup` layer, so outputs match. To keep them in lockstep the sentinel/aggregate logic was extracted to `lib/aggregate.py` (`write_fragment` / `concatenate_fragments`), which the Snakefile now imports; the per-OG dispatch that was inline in the Snakefile `run:` blocks is mirrored in `steps/run_step.py`. The reference/structure bootstrap (once per species set) is the separate `acquire.nf` workflow, porting the `notebooks/prep` + `notebooks/domain` acquisition steps. Snakemake stays the canonical local/dev + A-B-parity path; Nextflow is for elastic cloud runs. Design detail + the AWS prerequisites checklist live in `pipeline_refactor/nextflow/README.md`.
+
 ## Sequence-source canonicalisation (OG FASTA vs WITCH MSA)
 
 `domain_splitting` slices every per-domain FASTA, runs Pfam fallback hmmscan, and feeds the HMM-projection HMM-build + hmmsearch all from a single sequence dict: `full_seqs` from `noveltree.og_fasta_prefixes` (the OrthoFinder per-OG FASTAs — full UniProt chains, untrimmed). It does NOT use `noveltree.msa_prefix` (the WITCH MSA) for any slicing.
@@ -170,11 +177,11 @@ The WITCH MSA stays as the input to upstream NovelTree steps (tree-building, who
 
 `og_fasta_prefixes` is a list to support OrthoFinder's two parallel outputs (`species_tree_og_fas/`, `gene_tree_og_fas/`) — neither is a strict superset of the other; the resolver tries each in order and returns the first hit.
 
-## Within-cluster sub-clustering (opt-in, default OFF)
+## Within-cluster sub-clustering (default ON)
 
 The KDE clustering in `domain_splitting` operates on **sequence position only** (fractional `env_from`). Two structurally distinct folds that happen to occupy similar chain positions get pooled into the same cluster — invisible to the position KDE and invisible to the existing fold-redundancy step (which only tests *across* clusters, not within). Confirmed empirically: OG0000220's "domain3" cluster is two structurally distinct sub-populations sharing the same C-terminal position.
 
-`enable_subclustering=True` (off by default) inserts a structural refinement between KDE clustering and fold-redundancy:
+`enable_subclustering=True` (on by default) inserts a structural refinement between KDE clustering and fold-redundancy:
 
 1. **Detect**: for each cluster, sample 10 PDBs, compute the within-cluster TM matrix (45 pairs), run KDE + `scipy.signal.find_peaks` on the 1-D distribution (`detect_multimodal_within_tms` in `lib/domain_splitting.py` — shared with the AB diagnostic). Adjacent peaks must be separated by ≥ `KDE_MIN_PEAK_SEPARATION` (= 0.20 TM units) and the valley between them must dip below `(1 − KDE_MIN_VALLEY_DROP) ×` min(peak densities) (= 0.50 — i.e. valley is at most half the lower peak).
 2. **Split**: hierarchical clustering (`scipy.cluster.hierarchy.linkage`, average linkage) on the (1 − TM) distance matrix; cut at `1 − valley_tm`. Each sampled PDB lands in one sub-cluster.

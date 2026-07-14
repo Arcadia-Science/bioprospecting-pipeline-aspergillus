@@ -26,6 +26,12 @@ dependencies:
   - hmmer        # hmmscan / hmmpress / hmmbuild / hmmsearch for domain_splitting
   - foldseek=10.941cd33  # structural search vs CATH50 for the fold-CATH domain-splitting method
 
+  # Nextflow orchestrator (AWS-scale runs; coexists with Snakemake). Needs JDK 17+.
+  # If the solve is slow, install these in a separate env instead:
+  #   mamba create -n nextflow-env -c bioconda -c conda-forge 'nextflow>=24' 'openjdk>=17'
+  - nextflow
+  - openjdk>=17
+
   # S3 / config
   - boto3
   - s3fs
