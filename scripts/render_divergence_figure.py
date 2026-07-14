@@ -930,6 +930,40 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
         sec2 = sec3 = ""
     else:
         seq_note = ""
+        # Build the alignment rows once, then (arcadia) wrap them in labelled dashed
+        # bands so the data TYPES read as groups: the amino-acid rows (conservation /
+        # consensus / target) under "Amino acids", the backbone row under "Structure",
+        # and the chain-residue row as a borderless band below — every band shares the
+        # same left rail + box padding so all columns stay vertically aligned.
+        _arc_grp = brief_style.is_arcadia(style)
+        _r_cons = f'<div class="aln-row"><span class="rowlab consv">conservation</span>{bars}</div>'
+        _r_pct = f'<div class="aln-row"><span class="rowlab consv"></span>{pcts}</div>'
+        _r_consensus = f'<div class="aln-row cells"><span class="rowlab cons">consensus</span>{cons_row}</div>'
+        _r_target = f'<div class="aln-row cells"><span class="rowlab tam">target</span>{tgt_row}</div>'
+        _r_chain = f'<div class="aln-row nums-row"><span class="rowlab consv">chain residue</span>{nums}</div>'
+        if _arc_grp:
+            def _aband(label, inner, cls=""):
+                lab = (f'<span class="agroup-lab"><span>{esc(label)}</span></span>'
+                       if label else '<span class="agroup-lab"></span>')
+                return f'<div class="agroup {cls}">{lab}<div class="agroup-box">{inner}</div></div>'
+            aln_body = _aband("Amino acids", _r_cons + _r_pct + _r_consensus + _r_target)
+            if struct_block:
+                aln_body += _aband("Structure", struct_block, "struct")
+            aln_body += _aband("", _r_chain, "plain")
+        else:
+            aln_body = _r_cons + _r_pct + _r_consensus + _r_target + struct_block + _r_chain
+        # the amino-acid legend keys (consensus / near-invariant / Grantham ramp); in the
+        # grouped layout, box them in the SAME grey dashed line as the "Amino acids" band
+        # so the legend pairs visually with its section (struct keys keep the blue box).
+        _aa_legend = (
+            '<span class="lg"><span class="sw cons"></span> genus consensus</span>'
+            '<span class="lg"><span class="sw key"></span> near-invariant column</span>'
+            '<span class="lg"><span style="display:flex;flex-direction:column"><span class="gradbar">'
+            '</span><span class="gradends"><span>conservative</span><span>radical</span></span></span> '
+            f'target, by <span class="metric-name">{metric_name}</span></span>')
+        if _arc_grp:
+            _aa_legend = f'<span class="aa-legend">{_aa_legend}</span>'
+        _legend_html = f'<div class="aln-legend">{_aa_legend}{struct_legend}</div>'
         sec2 = (
             '<p class="sec-label">2 · Genus consensus vs. target</p>'
             f'<p class="sec-sub">Bar height = fraction of homologs carrying the consensus residue. '
@@ -944,20 +978,14 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
             '</div>'
             '<div class="panel"><p class="scroll-hint">↔ scroll horizontally to see all columns</p>'
             '<div class="aln-scroll"><div class="aln">'
-            f'<div class="aln-row"><span class="rowlab consv">conservation</span>{bars}</div>'
-            f'<div class="aln-row"><span class="rowlab consv"></span>{pcts}</div>'
-            f'<div class="aln-row cells"><span class="rowlab cons">consensus</span>{cons_row}</div>'
-            f'<div class="aln-row cells"><span class="rowlab tam">target</span>{tgt_row}</div>'
-            f'{struct_block}'
-            f'<div class="aln-row nums-row"><span class="rowlab consv">chain residue</span>{nums}</div>'
+            f'{aln_body}'
             '</div></div>'
-            '<div class="aln-legend">'
-            '<span class="lg"><span class="sw cons"></span> genus consensus</span>'
-            '<span class="lg"><span class="sw key"></span> near-invariant column</span>'
-            '<span class="lg"><span style="display:flex;flex-direction:column"><span class="gradbar">'
-            '</span><span class="gradends"><span>conservative</span><span>radical</span></span></span> '
-            f'target, by <span class="metric-name">{metric_name}</span></span>{struct_legend}</div>'
-            f'{struct_note}</div>')
+            # arcadia: legends sit BELOW the white panel (each boxed key gets its own
+            # white fill so the dashed/blue outline reads on the cream page); default
+            # keeps them inside the panel above the struct note.
+            + ('' if _arc_grp else _legend_html)
+            + f'{struct_note}</div>'
+            + (_legend_html if _arc_grp else ''))
         sec3 = ('<p class="sec-label">3 · Near-invariant positions along the domain</p>' + cards)
 
     return TEMPLATE.format(
@@ -1058,6 +1086,21 @@ TEMPLATE = """<!doctype html>
   /* affordance so readers notice the alignment/slice scrolls horizontally */
   .scroll-hint{{font-family:var(--mono);font-size:10px;letter-spacing:.04em;color:var(--ink-faint);margin:0 0 6px}}
   .aln{{display:inline-block;min-width:100%}}
+  /* section-3 data-type bands (arcadia): dashed box + rotated left label around a
+     group of rows, mirroring section 4's bands. Every band shares the 30px rail +
+     1px box border + 8px box padding-left, so all columns stay vertically aligned
+     (the 'plain' chain-residue band keeps them via a transparent border). */
+  .agroup{{display:flex;align-items:stretch;gap:6px;width:max-content;min-width:100%}}
+  .agroup+.agroup{{margin-top:7px}}
+  .agroup-lab{{flex:0 0 30px;display:flex;align-items:center;justify-content:center}}
+  .agroup-lab span{{writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint)}}
+  .agroup-box{{flex:1 1 auto;min-width:0;border:1px dashed rgba(120,122,128,.5);border-radius:7px;padding:8px 10px 8px 8px}}
+  /* the structural band's box is a solid BLUE line (ties the blue = family-RMSF /
+     structural-divergence colour to the whole section, not just the row label) */
+  .agroup.struct .agroup-box{{border:1.5px solid var(--srmsf-div)}}
+  .agroup.plain{{margin-top:-4px}}
+  .agroup.plain .agroup-box{{border-color:transparent;padding-top:0;padding-bottom:0}}
+  .agroup.plain .aln-row.nums-row{{margin-top:0}}
   .aln-row{{display:flex;align-items:flex-end;gap:5px}}
   .aln-row.cells{{align-items:stretch}}
   /* chain-residue numbers row (now below family RMSF Å): centre the vertical numbers
@@ -1066,7 +1109,7 @@ TEMPLATE = """<!doctype html>
   .aln-row.nums-row .colnum{{margin-top:0}}
   .rowlab{{flex:0 0 112px;min-width:0;font-family:var(--mono);font-size:12px;text-align:right;padding-right:8px;align-self:center;white-space:nowrap}}
   .rowlab.cons{{color:var(--teal-deep);font-weight:600}}
-  .rowlab.tam{{color:var(--figvar-ink,var(--figvar));font-style:italic;font-weight:600}}
+  .rowlab.tam{{color:var(--figvar-ink,var(--figvar));font-weight:600}}
   .rowlab.consv{{color:var(--ink-faint)}}
   .col{{flex:0 0 40px;display:flex;flex-direction:column;align-items:center}}
   .cbar{{width:40px;height:46px;display:flex;align-items:flex-end;justify-content:center;margin-bottom:5px}}
@@ -1085,16 +1128,19 @@ TEMPLATE = """<!doctype html>
   .srmsf.none{{color:var(--ink-faint)}}
   .col.key .colnum{{color:var(--figvar-ink,var(--figvar));font-weight:600}}
   .aln-legend{{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--ink-soft);margin-top:18px}}
+  /* amino-acid legend keys boxed in the same grey dashed line as the "Amino acids"
+     band (pairs with the blue struct-key box, which mirrors the "Structure" band) */
+  .aa-legend{{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--card);border:1px dashed rgba(120,122,128,.5);border-radius:8px;padding:5px 11px}}
   /* pale box tying the structural-RMSF row label to its legend key (same tint), with
      the full explanation on hover instead of a paragraph below */
-  .srmsf-key{{position:relative;display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:rgba(80,136,197,.12);border:1px solid rgba(80,136,197,.30);border-radius:8px;padding:5px 11px;cursor:help}}
+  .srmsf-key{{position:relative;display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--card);border:1.5px solid var(--srmsf-div);border-radius:8px;padding:5px 11px;cursor:help}}
   .srmsf-info{{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10px;color:var(--srmsf-div);white-space:nowrap}}
   .srmsf-ibadge{{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border:1px solid var(--srmsf-div);border-radius:50%;font-family:var(--serif);font-style:italic;font-size:10px;line-height:1}}
   /* hover/focus tooltip: a real element (not native title) so long text + bold render */
   .srmsf-tip{{position:absolute;left:0;top:calc(100% + 8px);z-index:30;display:none;width:min(440px,86vw);background:var(--ink);color:var(--paper);padding:11px 13px;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.22);font-family:var(--sans);font-size:12px;font-weight:400;line-height:1.5;letter-spacing:normal;text-transform:none;white-space:normal}}
   .srmsf-tip b{{color:#fff;font-weight:700}} .srmsf-tip em{{font-style:italic}}
   .srmsf-key:hover .srmsf-tip,.srmsf-key:focus-within .srmsf-tip{{display:block}}
-  .rowlab.srmsf-lab{{background:rgba(80,136,197,.12);border-radius:4px;color:var(--srmsf-div)}}
+  .rowlab.srmsf-lab{{color:var(--srmsf-div)}}
   .lg{{display:inline-flex;align-items:center;gap:7px}}
   .sw{{width:14px;height:14px;border-radius:3px;border:1px solid var(--line)}}
   .sw.cons{{background:var(--cons-bg)}} .sw.diff{{background:var(--amber-soft);border-color:var(--amber)}}
@@ -1129,7 +1175,7 @@ TEMPLATE = """<!doctype html>
   .srow{{display:flex;align-items:center;white-space:nowrap}}
   .slab{{flex:0 0 140px;min-width:0;overflow:hidden;display:flex;flex-direction:column;align-items:flex-end;text-align:right;padding-right:12px;color:var(--ink-faint);font-size:11px;line-height:1.25}}
   .slab .sacc{{display:block;color:var(--ink-soft);font-weight:600}}
-  .slab .ssp{{display:block;font-style:italic;font-size:9.5px;font-weight:400;color:var(--ink-faint);opacity:.85}}
+  .slab .ssp{{display:block;font-style:italic;font-size:9.5px;font-weight:400;color:var(--ink-faint);opacity:.85;margin-top:-3px;line-height:1.15}}
   .slab.tgt{{color:var(--figvar-ink,var(--figvar));font-weight:600}}
   .slab.tgt .sacc{{color:var(--figvar-ink,var(--figvar))}}
   .slab.tgt .ssp{{color:var(--figvar-ink,var(--figvar));opacity:.8}}

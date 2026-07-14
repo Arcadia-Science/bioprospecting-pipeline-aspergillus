@@ -87,9 +87,14 @@ def build(members: list[dict], *, lib_js: str, focal_accession: str,
             )
     checkboxes = "\n    ".join(boxes)
 
-    # domain-colour legend (matches the 2D architecture plots)
+    # domain-colour legend (matches the 2D architecture plots); tag the one the
+    # report is focused on with "(focal)" so it's clear which domain is the subject.
+    _foc = brief_style.base_domain(focal_domain) if focal_domain else ""
     legend = "\n    ".join(
-        f"<span class='lg'><span class='dot' style='background:{c}'></span>{esc(b)}</span>"
+        f"<span class='lg'><span class='dot' style='background:{c}'></span>{esc(b)}"
+        + ("<span style='margin-left:5px;font-weight:600;color:var(--ink)'>(focal)</span>"
+           if b == _foc else "")
+        + "</span>"
         for b, c in dcolors.items()
     )
     dl = (f"<a class='dl' href='{esc(bundle_url)}' download='{esc(og)}_superposed.tar.gz'>"
@@ -144,8 +149,15 @@ _CSS = """
   h1{font-family:var(--serif);font-weight:600;font-size:22px;margin:0 0 8px}
   .lede{font-size:14px;color:var(--ink-soft);margin:0 0 16px;max-width:64ch}
   #ogviewer{position:relative;width:100%;height:560px;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+  /* in-window interaction hint, top-left overlay (pointer-events off so it never
+     blocks a drag); sits over the 3Dmol canvas rather than as a caption below */
+  .viewer-wrap{position:relative}
+  .viewer-hint{position:absolute;top:10px;left:12px;z-index:5;pointer-events:none;font-family:var(--mono);font-size:11px;color:var(--ink-soft);background:rgba(255,255,255,.82);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
   .row{display:flex;flex-wrap:wrap;gap:14px;align-items:baseline;margin:14px 0 0}
   .legend,.comparators{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--ink-soft)}
+  /* the domain-colour key boxed in a grey dashed line with a white fill (mirrors
+     section 3's amino-acid legend) so it reads as one self-contained key */
+  .key-box{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--card);border:1px dashed rgba(120,122,128,.5);border-radius:8px;padding:6px 12px}
   .lg{display:inline-flex;align-items:center;gap:6px}
   .dot{width:13px;height:13px;border-radius:3px;border:1px solid var(--line)}
   .cbx{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11.5px;cursor:pointer;color:var(--ink-soft)}
@@ -170,17 +182,19 @@ _TEMPLATE = """<!doctype html>
 <div class="wrap">
   <h1>%%TITLE%%</h1>
   <p class="lede">%%LEDE%%</p>
-  <div id="ogviewer"></div>
+  <div class="viewer-wrap">
+    <div id="ogviewer"></div>
+    <div class="viewer-hint" aria-hidden="true">Drag to rotate, scroll to zoom</div>
+  </div>
   <div class="controls">%%CONTROLS%%</div>
   <div class="row"><p class="sec-label" style="margin:0">domains</p>%%DOWNLOAD%%</div>
   <div class="legend">
-    %%LEGEND%%
+    <span class="key-box">%%LEGEND%%</span>
   </div>
   <p class="sec-label sub">Proteins — toggle to show/hide (focal first)</p>
   <div class="comparators">
     %%CHECKBOXES%%
   </div>
-  <p class="hint">Drag to rotate · scroll to zoom.</p>
 </div>
 <script>%%LIB%%</script>
 <script>

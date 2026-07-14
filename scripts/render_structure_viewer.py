@@ -44,12 +44,19 @@ CSS = """
   .tag{background:var(--card);border:1px solid var(--line);border-radius:5px;padding:4px 9px;color:var(--ink-soft);white-space:nowrap}
   .tag b{color:var(--ink);font-weight:600} .tag.ok b{color:var(--teal)}
   #viewer{position:relative;width:100%;height:520px;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+  /* in-window interaction hint, top-left overlay (pointer-events off so it never
+     blocks a drag); sits over the 3Dmol canvas rather than as a caption below */
+  .viewer-wrap{position:relative}
+  .viewer-hint{position:absolute;top:10px;left:12px;z-index:5;pointer-events:none;font-family:var(--mono);font-size:11px;color:var(--ink-soft);background:rgba(255,255,255,.82);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
   .controls{display:flex;gap:8px;margin:14px 0 0}
   .btn{font-family:var(--mono);font-size:12px;padding:6px 13px;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);border-radius:6px;cursor:pointer}
   .btn:hover{border-color:var(--teal);color:var(--teal-deep)}
   .btn[aria-pressed="true"]{background:var(--teal-soft);border-color:var(--teal);color:var(--teal-deep);font-weight:600}
   .btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
   .legend{display:flex;flex-wrap:wrap;gap:18px;font-size:13px;color:var(--ink-soft);margin:16px 0 0}
+  /* the colour key boxed in a grey dashed line with a white fill (mirrors section 3's
+     amino-acid legend) so it reads as one self-contained key on the page background */
+  .key-box{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--card);border:1px dashed rgba(120,122,128,.5);border-radius:8px;padding:6px 12px}
   .legend.func-legend{margin-top:12px;align-items:center}  /* functional-site colours + their show/hide toggle on their own row */
   .lg{display:inline-flex;align-items:center;gap:8px}
   .dot{width:14px;height:14px;border-radius:3px;border:1px solid var(--line)}
@@ -70,6 +77,10 @@ CSS = """
      that the ::before dot always keeps. */
   .res.seq .m{color:var(--mark_seq_text,var(--mark_seq))} .res.struct .m{color:var(--mark_struct_text,var(--mark_struct))} .res.both .m{color:var(--mark_both_text,var(--mark_both))}
   .res .d{color:var(--ink-faint);font-size:12px;margin-top:3px}
+  /* functional-site cards: the ::before dot takes the site colour (from --fc set
+     inline per kind); the label stays ink so amber/etc. never fails text contrast */
+  .res.func::before{background:var(--fc)}
+  .res.func .m{color:var(--ink)}
   .foot{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-faint);line-height:1.6}
   .foot b{color:var(--ink-soft)}
 """
@@ -77,6 +88,21 @@ CSS = """
 
 #: 3D / chip colour per residue class (sequence break, structural, or both).
 COLORS = {"seq": "#c33149", "struct": "#cc7a1f", "both": "#7b3fa0"}
+
+
+def _paler(hexcol: str, amt: float) -> str:
+    """Blend a #rrggbb colour `amt` fraction toward white (0 = unchanged, 1 = white).
+    Used to render the focal domain as a very pale tint so the coloured divergent /
+    functional residues drawn on top of it stand out."""
+    h = (hexcol or "").lstrip("#")
+    if len(h) != 6:
+        return hexcol
+    try:
+        r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    except ValueError:
+        return hexcol
+    r, g, b = (round(c + (255 - c) * amt) for c in (r, g, b))
+    return f"#{r:02x}{g:02x}{b:02x}"
 
 
 def esc(x) -> str:
@@ -139,6 +165,9 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
     # (section 5), keyed by its domain number — so the focal domain doesn't read as
     # teal here but orange there. Falls back to the generic domain tint if unlabelled.
     focal_color = brief_style.domain_color(dom, style) if dom else pal["cartoon_domain"]
+    # render the focal domain as a pale tint of its identity colour (the rest of the
+    # protein is white) so the coloured divergent / functional residues over it pop
+    focal_pale = _paler(focal_color, 0.68)
     plddt = (d.get("structure_confidence") or {}).get("mean_plddt")
     s0, s1 = (span or [None, None])[0], (span or [None, None])[1]
 
@@ -197,8 +226,8 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
                    'sequence + structural</span>') if both_set else ""
     toggle_ctrls = ('<button type="button" id="allon" class="btn">show all</button>'
                     '<button type="button" id="alloff" class="btn">hide all</button>') if has_residues else ""
-    hint = ('<p class="hint">Drag to rotate, scroll to zoom · '
-            'click any residue below to toggle it in the structure.</p>') if has_residues else ""
+    # the drag/zoom hint now lives as an in-window overlay (.viewer-hint); no caption
+    hint = ""
 
     title = f"{esc(organism) or esc(acc)} {esc(protein)} — outlier domain in 3D"
     has_full = s0 is not None and s1 is not None
@@ -220,25 +249,34 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
         "residues": residues_cfg,
         "func_sites": func_cfg,
     }
-    # Functional-site UI: one legend swatch PER KIND present (active=red, binding=
-    # amber, disulfide=green), a source link, and a show/hide button. Disulfide
-    # pairs are joined by a bond cylinder in the scene.
+    # Functional sites → one toggleable CARD per KIND present (active / binding /
+    # disulfide), in the SAME card format as the residue lists; each card toggles all
+    # sites of that kind in the 3D scene (disulfide pairs keep their bond cylinder).
     _kl = {"active": "active site", "binding": "binding site",
            "disulfide": "disulfide bond", "site": "site"}
     func_ref_txt = (f' <a class="uni" href="https://www.uniprot.org/uniprotkb/{esc(func_ref)}/entry" '
                     f'target="_blank" rel="noopener">{esc(func_ref)}</a>' if func_ref else "")
-    func_btn = ('<button type="button" id="funcbtn" class="btn" aria-pressed="true">'
-                'show functional sites</button>') if func_cfg else ""
-    if func_cfg:
-        swatches = "".join(
-            f'<span class="lg"><span class="dot" style="background:{brief_style.func_site_color(k)}">'
-            f'</span> {_kl[k]}</span>' for k in func_kinds_present)
-        src = f'<span class="lg src">from{func_ref_txt}</span>' if func_ref_txt else ""
-        # own row so the functional-site colours read as a separate group; the
-        # show/hide toggle sits inline at the front, next to the colours it controls
-        func_legend = f'<div class="legend func-legend">{func_btn}{swatches}{src}</div>'
-    else:
-        func_legend = ""
+    func_by_kind = {}
+    for f in func_cfg:
+        func_by_kind.setdefault(f["kind"], []).append(f)
+    func_items = []  # (kind, label, detail, dot-colour) per KIND present
+    for k in func_kinds_present:
+        resis = sorted({s["resi"] for s in func_by_kind[k]})
+        n = len(resis)
+        det = f"{n} residue{'' if n == 1 else 's'} · chain " + ", ".join(str(r) for r in resis)
+        func_items.append((k, _kl[k], det, brief_style.func_site_color(k)))
+
+    def _funclist(items):
+        return "".join(
+            f'<li class="res func" data-func="{k}" style="--fc:{col}" role="button" '
+            f'tabindex="0" aria-pressed="true"><span class="m">{esc(label)}</span>'
+            f'<div class="d">{esc(det)}</div></li>'
+            for k, label, det, col in items)
+    _fref = f" · from{func_ref_txt}" if func_ref_txt else ""
+    func_html = ((f'<p class="sec-label sub">Functional sites ({len(func_items)}{_fref})'
+                  ' — toggle to show/hide</p>'
+                  + f'<ul class="reslist">{_funclist(func_items)}</ul>')
+                 if func_items else "")
     # Plain-string template with %%TOKEN%% markers (NOT an f-string / .format) so
     # the brace-heavy inlined library, CSS, and JS need no escaping.
     template = """<!doctype html>
@@ -254,7 +292,10 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
     %%CHIPS%%
   </div>
 
-  <div id="viewer"%%VIEWER_ARIA%%></div>
+  <div class="viewer-wrap">
+    <div id="viewer"%%VIEWER_ARIA%%></div>
+    <div class="viewer-hint" aria-hidden="true">Drag to rotate, scroll to zoom</div>
+  </div>
   <div class="controls">
     <button type="button" id="spin" class="btn" aria-pressed="false">spin</button>
     <button type="button" id="reset" class="btn">reset view</button>
@@ -264,14 +305,15 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
   </div>
   %%HINT%%
   <div class="legend">
+    <span class="key-box">
     <span class="lg"><span class="dot" style="background:%%CARTOON_REST%%"></span> protein</span>
     <span class="lg"><span class="dot" style="background:%%CARTOON_DOMAIN%%"></span> outlier domain</span>
     <span class="lg"><span class="dot" style="background:var(--mark_seq)"></span> sequence near-invariant break</span>
     <span class="lg"><span class="dot" style="background:var(--mark_struct)"></span> structurally divergent</span>
     %%BOTH_LEGEND%%
+    </span>
   </div>
-  %%FUNC_LEGEND%%
-
+  %%FUNC_HTML%%
   %%SEQ_HTML%%
   %%STRUCT_HTML%%
 
@@ -298,7 +340,10 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
     // Per-residue visibility — all on initially, toggled by the cards/buttons.
     var shown = {};
     CFG.residues.forEach(function(r) { shown[r.resi] = true; });
-    var showFunc = true;  // functional sites — toggled by #funcbtn
+    // functional sites — visibility per KIND (active/binding/disulfide), each toggled
+    // by its own card; all on initially.
+    var funcShown = {};
+    if (CFG.func_sites) CFG.func_sites.forEach(function(f) { funcShown[f.kind] = true; });
     var darkDom = false;  // recolour the outlier domain dark grey — toggled by #darkdomain
     function paint(domainOnly) {
       // When darkDom is on, the domain goes near-black so the coloured divergent
@@ -320,13 +365,14 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
       // Functional sites, coloured by KIND (active=red, binding=amber, disulfide=
       // green) on the BACKBONE only (cartoon, no sticks). Disulfide-bonded
       // cysteines are joined by a dashed bond cylinder.
-      if (showFunc && CFG.func_sites) {
+      if (CFG.func_sites) {
         CFG.func_sites.forEach(function(f) {
+          if (!funcShown[f.kind]) return;
           viewer.addStyle({resi: f.resi}, {cartoon: {color: f.color}});
         });
         var drawn = {};
         CFG.func_sites.forEach(function(f) {
-          if (f.kind !== "disulfide" || !f.partner) return;
+          if (f.kind !== "disulfide" || !f.partner || !funcShown[f.kind]) return;
           var lo = Math.min(f.resi, f.partner), hi = Math.max(f.resi, f.partner);
           if (drawn[lo + "-" + hi]) return; drawn[lo + "-" + hi] = 1;
           var a = caOf(f.resi), b = caOf(f.partner);
@@ -346,10 +392,6 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
       viewer.spin(spinning ? "y" : false);
     };
     document.getElementById("reset").onclick = function() { viewer.zoomTo(); viewer.render(); };
-    var funcbtn = document.getElementById("funcbtn");
-    if (funcbtn) funcbtn.onclick = function() {
-      showFunc = !showFunc; this.setAttribute("aria-pressed", showFunc); paint(donly);
-    };
     document.getElementById("domainonly").onclick = function() {
       donly = !donly; this.setAttribute("aria-pressed", donly);
       paint(donly); viewer.zoomTo(CFG.span ? {resi: CFG.span[0] + "-" + CFG.span[1]} : {}); viewer.render();
@@ -357,18 +399,26 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
     document.getElementById("darkdomain").onclick = function() {
       darkDom = !darkDom; this.setAttribute("aria-pressed", darkDom); paint(donly);
     };
-    // Residue toggles: click (or Enter/Space) a card to show/hide that residue.
-    var cards = document.querySelectorAll(".res[data-resi]");
+    // Card toggles: click (or Enter/Space) a card to show/hide it in the scene. A
+    // card is either a residue (data-resi → shown[resi]) or a functional-site KIND
+    // (data-func → funcShown[kind]); both drive the same paint().
+    var cards = document.querySelectorAll(".res");
     function setCard(el, on) { el.setAttribute("aria-pressed", on); el.classList.toggle("off", !on); }
+    function cardOn(el) {
+      return el.hasAttribute("data-resi") ? !!shown[+el.getAttribute("data-resi")]
+                                          : !!funcShown[el.getAttribute("data-func")];
+    }
     function syncCards() {
-      Array.prototype.forEach.call(cards, function(el) {
-        setCard(el, !!shown[+el.getAttribute("data-resi")]);
-      });
+      Array.prototype.forEach.call(cards, function(el) { setCard(el, cardOn(el)); });
     }
     Array.prototype.forEach.call(cards, function(el) {
       function toggle() {
-        var ri = +el.getAttribute("data-resi");
-        shown[ri] = !shown[ri]; setCard(el, shown[ri]); paint(donly);
+        if (el.hasAttribute("data-resi")) {
+          var ri = +el.getAttribute("data-resi"); shown[ri] = !shown[ri];
+        } else {
+          var k = el.getAttribute("data-func"); funcShown[k] = !funcShown[k];
+        }
+        setCard(el, cardOn(el)); paint(donly);
       }
       el.addEventListener("click", toggle);
       el.addEventListener("keydown", function(e) {
@@ -377,6 +427,7 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
     });
     function setAll(on) {
       CFG.residues.forEach(function(r) { shown[r.resi] = on; });
+      Object.keys(funcShown).forEach(function(k) { funcShown[k] = on; });
       syncCards(); paint(donly);
     }
     var allon = document.getElementById("allon"), alloff = document.getElementById("alloff");
@@ -398,13 +449,13 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
     return (template
             .replace("%%CSS%%", _css)
             .replace("%%VIEWER_ARIA%%", viewer_aria)
-            .replace("%%CARTOON_DOMAIN%%", focal_color)
-            .replace("%%CARTOON_REST%%", pal["cartoon_rest"])
+            .replace("%%CARTOON_DOMAIN%%", focal_pale)
+            .replace("%%CARTOON_REST%%", _paler(pal["cartoon_rest"], 0.5))
             .replace("%%TITLE%%", title)
             .replace("%%LEDE%%", lede)
             .replace("%%CHIPS%%", "\n    ".join(chips))
             .replace("%%TOGGLE_CTRLS%%", toggle_ctrls)
-            .replace("%%FUNC_LEGEND%%", func_legend)
+            .replace("%%FUNC_HTML%%", func_html)
             .replace("%%HINT%%", hint)
             .replace("%%BOTH_LEGEND%%", both_legend)
             .replace("%%SEQ_HTML%%", seq_html)

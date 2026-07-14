@@ -72,9 +72,9 @@ _FIG_MARKERS = [
     ("zoom-track lifted (funnel/track grey unified)", ".track{position:relative;z-index:1;height:34px"),
 ]
 _VIEWER_MARKERS = [
-    ("functional-site chip", ".legend.func-legend{background:var(--card)"),
-    ("functional-site checkbox", "#funcbtn::before"),
-    ("toggle relabelled", "show/hide functional sites:"),
+    # the one brief-only transform left in _structure_block: the viewer's residue /
+    # functional-site sub-headers are demoted from sec-label to the sec-sub caption.
+    ("viewer sub-headers demoted", 'class="sec-sub" style="margin-top:22px"'),
 ]
 _OGA_MARKERS = [
     ("OG protein cards", ".comparators{display:grid"),
@@ -145,15 +145,29 @@ CSS = """
   /* white card box around the physchem-driver content (the header sits outside,
      above it) — matches the evidence .panel look. */
   .pz-wrap{display:flex;gap:34px;flex-wrap:wrap;align-items:flex-start;margin:10px 0 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 24px}
-  .pz-left{display:flex;flex-direction:column;gap:4px;min-width:238px}
+  /* LEFT column, far-left to right: a vertical gradient legend (the colour key),
+     then rows of [z value] [continuous-colour box] [property name]. */
+  .pz-left{display:flex;gap:14px;align-items:stretch;min-width:260px}
+  .pz-legend{display:flex;flex-direction:column;align-items:center;gap:5px;flex:none;padding:2px 0}
+  .pz-gradbar{width:12px;flex:1;border-radius:3px;outline:1px solid var(--line);outline-offset:-1px;background:linear-gradient(to bottom,rgb(214,39,40) 0%,rgba(214,39,40,.10) 47%,rgba(31,119,180,.10) 53%,rgb(31,119,180) 100%)}
+  .pz-leg-cap{font-family:var(--mono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint)}
+  .pz-rows{display:flex;flex-direction:column;gap:4px;flex:1}
   .pz-item{display:flex;align-items:center;gap:9px;font-size:12px;line-height:1.25}
   .pz-box{width:15px;height:15px;border-radius:3px;outline:1.5px solid var(--line);outline-offset:-1px;flex:none}
   .pz-lbl{flex:1;font-family:var(--mono);font-size:11px;color:var(--ink-soft)}
   .pz-zval{flex:0 0 44px;text-align:right;font-family:var(--mono);font-size:11px;color:var(--ink-faint);font-variant-numeric:tabular-nums}
   .pz-right{flex:1 1 250px;min-width:250px}
   .pz-cap{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 9px}
-  ul.pz-summary{margin:0;padding-left:18px;font-size:13px;line-height:1.55}
-  ul.pz-summary li{margin:3px 0}
+  ul.pz-summary{margin:0;padding-left:0;list-style:none;font-size:13px;line-height:1.55}
+  /* the ↑/↓ direction arrow IS the bullet: a hanging marker at the left, coloured
+     to match the driver, with the text hung to its right */
+  ul.pz-summary li{position:relative;margin:3px 0;padding-left:20px}
+  .pz-arrow{position:absolute;left:0;top:0;font-weight:700;font-variant-numeric:tabular-nums}
+  /* hover/focus tooltip: the one-line scientific gloss of what the property means */
+  li.pz-hit{position:relative;cursor:help}
+  li.pz-hit:focus-visible{outline:2px solid var(--ink-faint);outline-offset:2px;border-radius:2px}
+  li.pz-hit::after{content:attr(data-desc);position:absolute;left:0;top:calc(100% + 5px);z-index:40;width:max-content;max-width:280px;background:var(--ink);color:#fff;font-size:11.5px;font-weight:400;line-height:1.45;padding:7px 10px;border-radius:7px;box-shadow:0 6px 18px rgba(0,0,0,.22);opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+  li.pz-hit:hover::after,li.pz-hit:focus-visible::after{opacity:1;visibility:visible}
   .pz-none{font-size:12.5px;color:var(--ink-soft);margin:0;max-width:42ch}
   /* focal protein's GO terms, grouped by aspect, under the outlier summary */
   .go-head{margin-top:16px}
@@ -174,7 +188,7 @@ CSS = """
   .aln-row.cells{align-items:stretch}
   .rowlab{flex:0 0 112px;min-width:0;font-family:var(--mono);font-size:12px;text-align:right;padding-right:8px;align-self:center;white-space:nowrap}
   .rowlab.cons{color:var(--teal-deep);font-weight:600}
-  .rowlab.tam{color:var(--figvar-ink,var(--figvar));font-style:italic;font-weight:600}
+  .rowlab.tam{color:var(--figvar-ink,var(--figvar));font-weight:600}
   .rowlab.consv{color:var(--ink-faint)}
   .col{flex:0 0 40px;display:flex;flex-direction:column;align-items:center}
   .cpct{font-family:var(--mono);font-size:9.5px;color:var(--ink-faint);margin-bottom:4px;font-variant-numeric:tabular-nums}
@@ -203,19 +217,17 @@ CSS = """
   .ref-cite{font-size:12.5px;color:var(--ink-faint);margin-top:5px;line-height:1.5}
   .ref-cite a{color:var(--teal);text-decoration:none;font-family:var(--mono);font-size:12px}
   .ref-cite a:hover{text-decoration:underline}
-  .stance{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;font-weight:600;padding:3px 8px;border-radius:4px;white-space:nowrap}
-  /* Confidence grey-scale — the chip darkens as the literature more strongly
-     corroborates the signal: contradicted = light, unclear = light-mid, supported =
-     dark, confirmed = darkest. Mostly the shared neutral ramp (line / ink-soft / ink);
-     the unclear chip uses one extra light-mid neutral (#B9AFA7, Arcadia "chateau")
-     because the ramp has no step between the very-light contradicted chip and the
-     darker greys. Text flips to white on the two dark chips. NOVEL/GAP stays amber —
-     the pipeline's novelty flag, off the corroboration axis, not a confidence level. */
-  .stance.confirmed{background:var(--ink);color:#fff}
-  .stance.supported{background:var(--ink-soft);color:#fff}
-  .stance.novel{background:var(--gap-soft);color:var(--gap)}
-  .stance.contra{background:var(--line);color:var(--ink)}
-  .stance.unclear{background:#B9AFA7;color:var(--ink)}
+  /* All stance chips share ONE dark scheme (no colour-coded scale); a leading
+     symbol distinguishes the category, and the text label is still present, so the
+     meaning never rests on colour or the symbol alone (WCAG 1.4.1). Symbols:
+     + supported, ++ confirmed, − contradicted, ? unclear, ○ novel/gap. */
+  .stance{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;font-weight:600;padding:3px 8px;border-radius:4px;white-space:nowrap;background:var(--ink-soft);color:#fff}
+  .stance::before{margin-right:5px;font-weight:700}
+  .stance.supported::before{content:"+"}
+  .stance.confirmed::before{content:"++"}
+  .stance.contra::before{content:"\\2212"}
+  .stance.unclear::before{content:"?"}
+  .stance.novel::before{content:"\\25cb"}
   ol.protocol{margin:0;padding:0;list-style:none;counter-reset:step;display:flex;flex-direction:column;gap:12px}
   ol.protocol li{counter-increment:step;position:relative;padding:14px 16px 14px 38px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:14px;color:var(--ink-soft)}
   /* step number as plain text in the ink colour (no coloured circle behind it) */
@@ -262,7 +274,9 @@ CSS = """
   }
   /* the heading text becomes a full-width toggle button; caret shows state */
   .sec-toggle{background:none;border:none;padding:0;margin:0;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;text-align:left;width:100%;display:inline-flex;align-items:baseline;justify-content:space-between;gap:12px}
-  .sec-toggle::after{content:"\\25be";font-size:.72em;color:var(--ink-faint);flex:none;align-self:center}
+  /* caret is a fixed size (matching the old banner arrows) rather than relative to
+     the small sub-heading text. Only sub-headings are collapsible now. */
+  .sec-toggle::after{content:"\\25be";font-size:20px;line-height:1;color:var(--ink-faint);flex:none;align-self:center}
   .sec-toggle[aria-expanded="false"]::after{content:"\\25b8"}
   .sec-toggle:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
 """
@@ -287,6 +301,7 @@ _TOC_JS = """
     function slug(t){ return (t||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/(^-|-$)/g,"").slice(0,48); }
     heads.forEach(function(h,i){ if(!h.id){ var s=slug(h.textContent); h.id="s"+i+(s?"-"+s:""); } });
     heads.forEach(function(h){
+      if(lvl(h)===1) return;  // banners (Summary / Domain details) are NOT collapsible — no toggle/arrow
       var b=document.createElement("button"); b.type="button"; b.className="sec-toggle"; b.setAttribute("aria-expanded","true");
       var sp=document.createElement("span"); while(h.firstChild) sp.appendChild(h.firstChild); b.appendChild(sp);
       h.appendChild(b);
@@ -364,14 +379,16 @@ _PHYS_Z_VMAX = 5.0  # |z| ≥ this saturates the box colour
 
 
 def _pz_box_style(z) -> str:
-    """CSS `background`/`outline-color` for one property's z-score box:
-    red for high (z>0), blue for low (z<0), hollow (grey outline) within ±thr or n/a.
-    Colour scale mirrors the gallery's `zColor`/`driverCell` (tab10 red/blue)."""
-    if z is None or abs(z) < _PHYS_DRIVER_Z_THRESHOLD:
+    """CSS for one property's z-score box, on a CONTINUOUS scale so EVERY property
+    is coloured (not just the ±thr drivers): red for high (z>0), blue for low (z<0),
+    fill opacity ramping with |z| — pale near 0, saturated at |z| >= _PHYS_Z_VMAX.
+    Every box keeps the thin grey outline. n/a (no z) = empty box. Colour hues
+    mirror the gallery's `zColor`/`driverCell` (tab10 red/blue)."""
+    if z is None:
         return "background:transparent;outline-color:var(--line)"
-    a = 0.25 + 0.75 * min(1.0, abs(z) / _PHYS_Z_VMAX)
+    a = min(1.0, 0.10 + 0.90 * min(1.0, abs(z) / _PHYS_Z_VMAX))
     rgb = "214,39,40" if z >= 0 else "31,119,180"  # red high, blue low
-    return f"background:rgba({rgb},{a:.2f});outline-color:transparent"
+    return f"background:rgba({rgb},{a:.2f});outline-color:var(--line)"
 
 
 def _go_block(go_terms: dict | None) -> str:
@@ -410,29 +427,44 @@ def _phys_drivers(drivers: dict | None, go_terms: dict | None = None,
     lo_clr = pal.get("phys_lo_text", "#1f77b4")
     if not drivers:
         return ""
-    items = [(v.get("label", ""), v.get("tip", ""), v.get("z")) for v in drivers.values()]
-    if not any(z is not None for _, _, z in items):
+    items = [(v.get("label", ""), v.get("tip", ""), v.get("z"), v.get("desc", ""))
+             for v in drivers.values()]
+    if not any(z is not None for _, _, z, _ in items):
         return ""
+    # Row, left→right = [z value] [continuous-colour box] [property name], preceded
+    # by a vertical gradient legend (the colour key) on the far left of the column.
     left = "".join(
         f'<div class="pz-item">'
         f'<span class="pz-zval">{"n/a" if z is None else format(z, "+.2f")}</span>'
         f'<span class="pz-box" style="{_pz_box_style(z)}"></span>'
-        f'<span class="pz-lbl">{esc(tip)}</span></div>'
-        for label, tip, z in items)
+        f'<span class="pz-lbl">{esc(tip)}</span>'
+        f'</div>'
+        for label, tip, z, _desc in items)
+    gradient = ('<div class="pz-legend">'
+                '<span class="pz-leg-cap">high</span>'
+                '<span class="pz-gradbar" aria-hidden="true"></span>'
+                '<span class="pz-leg-cap">low</span></div>')
     hits = []
-    for label, tip, z in items:
+    for label, tip, z, desc in items:
         if z is None or abs(z) < _PHYS_DRIVER_Z_THRESHOLD:
             continue
         hi = z >= 0
         clr, arrow = (hi_clr, "↑") if hi else (lo_clr, "↓")
-        hits.append(f'<li><b style="color:{clr}">{esc(label)}</b> {esc(tip)}: '
-                    f'z={z:.2f} {arrow}</li>')
+        # hover/focus reveals the one-line scientific gloss of what the property means
+        tip_attr = f' class="pz-hit" tabindex="0" data-desc="{esc(desc)}"' if desc else ""
+        hits.append(f'<li{tip_attr}><span class="pz-arrow" style="color:{clr}">{arrow}</span>'
+                    f'<b style="color:{clr}">{esc(label)}</b> {esc(tip)}: z={z:.2f}</li>')
     summary = (f'<ul class="pz-summary">{"".join(hits)}</ul>' if hits else
                '<p class="pz-none">No individual property crosses the ±2 z bar — '
                'the physicochemical signal is distributed rather than driven by one property.</p>')
     return ('<p class="sec-label sub">1 · Physicochemical drivers</p>'
+            '<p class="sec-sub">Each box shows how far the domain deviates from its '
+            'orthogroup along one physicochemical axis (red higher, blue lower). Specific '
+            "physicochemical properties that contribute to this domain's outlier status are "
+            'listed to the right, and below that any known gene ontology terms related to '
+            'this protein.</p>'
             '<div class="pz-wrap">'
-            f'<div class="pz-left">{left}</div>'
+            f'<div class="pz-left">{gradient}<div class="pz-rows">{left}</div></div>'
             f'<div class="pz-right"><p class="pz-cap">What made this domain an outlier</p>{summary}'
             f'{_go_block(go_terms)}</div>'
             '</div>')
@@ -569,6 +601,12 @@ def _figure_block(div: dict, detail: dict | None, highlight: float, initial: str
                        '.role.charge{background:var(--line);color:var(--ink)}')
               .replace('.role.arom{background:var(--amber-soft);color:var(--amber-text)}',
                        '.role.arom{background:var(--line);color:var(--ink)}'))
+    # Section-4 (full-length alignment), brief-only: drop the "← outlier" tag on the
+    # focal top row (the focal row is already obvious as the first/opaque one), and
+    # hide the dashed bracket around the MIDDLE similarity band (transparent border
+    # keeps every band's sequences aligned at the same x).
+    block = block.replace(" ← outlier", "")
+    css += ".sgroup.sg-mid .sgroup-box{border-color:transparent}"
     return css, block.strip()
 
 
@@ -657,35 +695,17 @@ def _structure_block(div, struct_div, detail, highlight, pdb_text, lib_js, style
     full = sv.build(pdb_text, lib_js, span=span, seq_hl=seq_hl, struct_hl=struct_hl,
                     detail=d, style=style, func_sites=func_sites, func_ref=func_ref)
     css = full.split("<style>", 1)[1].split("</style>", 1)[0]
-    # Split on the OPENING of the viewer div only (no trailing `>`) so the marker
-    # still matches when accessible mode adds role/aria-label attributes to it.
-    body = '<div id="viewer"' + full.split('<div id="viewer"', 1)[1].split('<p class="foot">', 1)[0]
+    # Splice from the viewer WRAPPER (which holds the #viewer canvas + the in-window
+    # hint overlay) so its opening tag is kept and the closing </div> stays balanced;
+    # the #viewer marker itself still carries any accessible role/aria-label attrs.
+    body = '<div class="viewer-wrap"' + full.split('<div class="viewer-wrap"', 1)[1].split('<p class="foot">', 1)[0]
     # The viewer's residue-list labels ("Sequence near-invariant breaks (N)",
     # "Structurally divergent (N)") should read as plain text inside this section,
     # not as their own headings — demote them from sec-label to the sec-sub caption
     # style (brief-only; the standalone viewer keeps them as labels).
     body = body.replace('class="sec-label sub"', 'class="sec-sub" style="margin-top:22px"')
-    # Functional-site toggle → a CHIP (brief-only): "show/hide functional sites:" as
-    # a plain text toggle (not a button matching the controls above), followed by the
-    # coloured site list and the source, all inside one bordered pill.
-    body = body.replace('>show functional sites</button>',
-                        '>show/hide functional sites:</button>')
-    css += (
-        '\n.legend.func-legend{background:var(--card);border:1px solid var(--line);'
-        'border-radius:8px;padding:7px 12px;display:inline-flex;flex-wrap:wrap;'
-        'align-items:center;gap:7px 14px;margin-top:14px}'
-        '\n#funcbtn{background:none;border:none;padding:0;margin:0;font-family:var(--mono);'
-        'font-size:12px;font-weight:600;color:var(--ink);cursor:pointer;display:inline-flex;'
-        'align-items:center}'
-        # a checkbox to the LEFT of the label; the whole button is the click target
-        # and the box reflects the on/off (aria-pressed) state.
-        '\n#funcbtn::before{content:"\\2713";display:inline-flex;align-items:center;'
-        'justify-content:center;width:14px;height:14px;border:1.5px solid var(--ink-faint);'
-        'border-radius:3px;margin-right:8px;font-size:10px;line-height:1;color:transparent}'
-        '\n#funcbtn[aria-pressed="true"]::before{background:var(--ink);border-color:var(--ink);color:#fff}'
-        '\n#funcbtn:hover::before{border-color:var(--ink)}'
-        '\n#funcbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}'
-        '\n#funcbtn[aria-pressed="false"]{color:var(--ink-faint)}')
+    # (Functional sites are now their own toggleable cards in the viewer — same card
+    # format as the residue lists — so the old single #funcbtn chip is gone.)
     scripts = "<script>" + full.split("<script>", 1)[1]
     seq_c, struct_c, both_c = (("pink", "blue", "purple")
                                if brief_style.is_arcadia(style) else ("red", "amber", "violet"))
@@ -812,12 +832,19 @@ def _og_alignment_block(full: str) -> tuple[str, str, str]:
     """Splice a standalone render_og_alignment_viewer page into (css, section, scripts)
     for embedding as the brief's second viewer (mirrors `_structure_block`)."""
     css = full.split("<style>", 1)[1].split("</style>", 1)[0]
+    # Splice from the viewer WRAPPER (holds the #ogviewer canvas + in-window hint) up
+    # to the page's own <script>, then drop the trailing page-.wrap </div> so nesting
+    # stays balanced inside the brief.
+    body = ('<div class="viewer-wrap"'
+            + full.split('<div class="viewer-wrap"', 1)[1].split("<script>", 1)[0])
+    body = body[:body.rfind("</div>")]
     # Give the WebGL canvas a text alternative (WCAG 1.1.1), like the section-6 viewer;
     # the proteins it shows are listed as text toggles just below it.
-    body = ('<div id="ogviewer" role="img" aria-label="Interactive 3D superposition of '
-            'orthogroup members on a common frame; the focal protein is opaque with its '
-            'divergent residues highlighted. The proteins are listed as toggles below.">'
-            + full.split('<div id="ogviewer">', 1)[1].split('<p class="hint">', 1)[0])
+    body = body.replace(
+        '<div id="ogviewer">',
+        '<div id="ogviewer" role="img" aria-label="Interactive 3D superposition of '
+        'orthogroup members on a common frame; the focal protein is opaque with its '
+        'divergent residues highlighted. The proteins are listed as toggles below.">')
     # The OG viewer's "proteins — toggle to show/hide" label reads as plain text
     # inside this section, not its own heading (brief-only; standalone viewer keeps
     # it as a label). Same treatment as the 3D viewer's residue-list captions.

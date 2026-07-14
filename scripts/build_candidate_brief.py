@@ -48,24 +48,40 @@ import render_candidate_brief as rcb  # noqa: E402
 
 _PIPE = ("s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/"
          "{run_id}")
-# (prop, short label, full description). Mirrors `lib/figures._PHYS_DRIVER_FEATURES`
-# (the gallery's per-outlier driver panel) — keep the two in sync. Every one of
-# these has a `{prop}_z` column in outlier_summary.csv.
+# (prop, short label, full description, what-it-indicates blurb). The first three
+# mirror `lib/figures._PHYS_DRIVER_FEATURES` (the gallery's per-outlier driver
+# panel) — keep those in sync. The 4th field is a one-line scientific gloss shown
+# on hover in the brief's driver summary (local to this script). Every one of these
+# has a `{prop}_z` column in outlier_summary.csv.
 _PHYS_DRIVER_FEATURES = (
-    ("charge_at_pH_7",          "chg",    "charge at pH 7"),
-    ("isoelectric_point",       "pI",     "isoelectric point"),
-    ("gravy_kyte_doolittle",    "GRAVY",  "GRAVY hydropathy"),
-    ("aromaticity",             "aro",    "aromaticity"),
-    ("flexibility_mean",        "flex",   "flexibility (Vihinen)"),
-    ("instability_index",       "instab", "instability index"),
-    ("molar_ext_coeff_reduced", "ε280",   "extinction coefficient (reduced)"),
-    ("acid_charge_shift",       "acidΔ",  "acid charge shift (charge pH3 − pH7)"),
-    ("cys_fraction",            "cys",    "cysteine fraction (disulfide proxy)"),
-    ("glyc_sequon_density",     "glyc",   "N-glycosylation sequon density"),
-    ("surface_charge_at_pH7",   "sChg",   "surface charge at pH 7 (SASA-exposed)"),
-    ("surface_gravy",           "sGRV",   "surface hydropathy (SASA-exposed)"),
-    ("frac_charged_surface",    "sChgF",  "charged fraction of surface residues"),
-    ("n_salt_bridges_per100",   "salt",   "salt bridges per 100 residues"),
+    ("charge_at_pH_7",          "chg",    "charge at pH 7",
+     "Net charge of the whole domain at neutral pH — sets its overall electrostatic sign."),
+    ("isoelectric_point",       "pI",     "isoelectric point",
+     "The pH at which the domain carries no net charge — its acid/base character."),
+    ("gravy_kyte_doolittle",    "GRAVY",  "GRAVY hydropathy",
+     "Average Kyte–Doolittle hydrophobicity of all residues — higher is more hydrophobic."),
+    ("aromaticity",             "aro",    "aromaticity",
+     "Fraction of aromatic residues (Phe/Trp/Tyr) — π-stacking and hydrophobic packing."),
+    ("flexibility_mean",        "flex",   "flexibility (Vihinen)",
+     "Mean Vihinen backbone flexibility — higher suggests a more mobile, less rigid chain."),
+    ("instability_index",       "instab", "instability index",
+     "Guruprasad index estimating in-vitro stability — above ~40 predicts an unstable protein."),
+    ("molar_ext_coeff_reduced", "ε280",   "extinction coefficient (reduced)",
+     "Predicted A280 molar extinction (reduced Cys) — tracks Trp/Tyr content, used for quantitation."),
+    ("acid_charge_shift",       "acidΔ",  "acid charge shift (charge pH3 − pH7)",
+     "Net charge gained from pH 7 to pH 3 — how strongly the domain re-protonates under acid."),
+    ("cys_fraction",            "cys",    "cysteine fraction (disulfide proxy)",
+     "Fraction of cysteine residues — a proxy for disulfide bonding and redox sensitivity."),
+    ("glyc_sequon_density",     "glyc",   "N-glycosylation sequon density",
+     "Density of N-X-S/T sequons — the potential N-linked glycosylation sites."),
+    ("surface_charge_at_pH7",   "sChg",   "surface charge at pH 7 (SASA-exposed)",
+     "Net charge of only the solvent-exposed residues — governs surface electrostatics and binding."),
+    ("surface_gravy",           "sGRV",   "surface hydropathy (SASA-exposed)",
+     "Hydrophobicity of the exposed surface — higher means stickier, more hydrophobic surface patches."),
+    ("frac_charged_surface",    "sChgF",  "charged fraction of surface residues",
+     "Fraction of surface residues that are charged — relates to solubility and interaction propensity."),
+    ("n_salt_bridges_per100",   "salt",   "salt bridges per 100 residues",
+     "Ion pairs per 100 residues — electrostatic contacts that often add thermostability and rigidity."),
 )
 #: SwissProt-style accessions (reviewed) sort ahead as slice references.
 _SWISSPROT = ("O", "P", "Q")
@@ -421,8 +437,9 @@ def resolve_functional_sites(og, acc, brief_n, brief_span, pipe, cache, func_ref
 # derive the MCP-shaped JSONs from the run outputs
 # --------------------------------------------------------------------------- #
 def build_detail(row, span, plddt) -> dict:
-    drivers = {prop: {"label": label, "tip": tip, "z": _fnum(row.get(f"{prop}_z"))}
-               for prop, label, tip in _PHYS_DRIVER_FEATURES
+    drivers = {prop: {"label": label, "tip": tip, "desc": desc,
+                      "z": _fnum(row.get(f"{prop}_z"))}
+               for prop, label, tip, desc in _PHYS_DRIVER_FEATURES
                if _fnum(row.get(f"{prop}_z")) is not None}
     return {
         "og": row["og"], "domain": row["domain"], "accession": row["accession"],
