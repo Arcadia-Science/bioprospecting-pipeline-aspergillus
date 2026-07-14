@@ -566,8 +566,11 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
                    else "cons" if r <= 1.0 else "mid" if r <= 1.5 else "hi")
             st = ""
             if _arc:
+                # Text colour via the CSS var (not the resolved hex) so the brief's
+                # "green text → ink" pass can retint it to match the consensus
+                # residues; standalone renders identically (var resolves to teal-deep).
                 st = (f" style='background:{_sr_blue};color:#fff'" if over
-                      else f" style='background:{_sr_cons_bg};color:{_sr_cons_fg}'")
+                      else f" style='background:{_sr_cons_bg};color:var(--teal-deep)'")
             # Tooltip spells out the TWO measures: the number is the family-wide
             # backbone spread; the blue flag (over) is this protein's own deviation.
             title = (f"family backbone spread {r:.2f} Å · Cα RMSF across {sc['n']} "
@@ -819,7 +822,7 @@ def build(div: dict, detail: dict | None, highlight: float, aln_path=None,
                         seen_pair.add(tuple(sorted((r, partner))))
                         x1, x2 = sorted((fp, pos[partner]))
                         links += (f"<div class='ss-line' style='left:{x1:.2f}%;"
-                                  f"width:{max(0.3, x2 - x1):.2f}%'></div>")
+                                  f"width:{max(0.3, x2 - x1):.2f}%;background:{col}'></div>")
             rows_html += _arch_row(_ROWL[kind], links + cells)
 
         # Grey box behind the ◆ rows when the sites are INFERRED (projected from a
@@ -1047,7 +1050,7 @@ TEMPLATE = """<!doctype html>
   .arch-lbl{{flex:0 0 116px;text-align:right;font-family:var(--mono);font-size:10px;color:var(--ink-soft);white-space:nowrap;line-height:1}}
   .arch-track{{position:relative;flex:1 1 auto;height:100%}}
   .arch-track .fsite{{bottom:3px}}
-  .ss-line{{position:absolute;bottom:6px;height:2px;background:#4F9D69;z-index:1}}
+  .ss-line{{position:absolute;bottom:6px;height:2px;z-index:1}}
   .arch-barrow{{height:28px;margin-top:2px}}
   .arch-funnelrow{{height:20px}}
   .axis{{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--ink-faint);margin-left:125px}}

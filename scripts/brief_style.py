@@ -163,6 +163,11 @@ _ARCADIA_ACCESSIBLE = {
     # structurally-divergent blue, deepened so it clears 4.5:1 as legend text and
     # keeps white-on-fill legible (used as both a tint fill and a caption colour).
     "srmsf-div": "#3A6FA5",
+    # section-3 consensus-row tiles + family-RMSF "conserved" cells: neutral light
+    # grey instead of the seaweed-green tints (green is reserved for domain colours).
+    # Their legend swatches read these same tokens, so the keys update automatically.
+    "cons-bg": "#EBEDE8",
+    "srmsf-cons": "#EBEDE8",
     # rose "sequence-divergent / target" GRAPHICAL marks (dots, section-1 flags +
     # ticks, tile/kcol outlines, the flag connector line, the 3D seq-break cartoon):
     # arcadia's vivid #F898AE sat at ~2:1 vs the page and missed WCAG 1.4.11 (3:1).
@@ -223,17 +228,34 @@ import re as _re
 #: "proteins — toggle" — become ``<h3>`` so the outline nests under the ``N ·``
 #: section they belong to instead of sitting flat. Applied as the LAST build step in
 #: accessible mode only. Non-greedy, no DOTALL: labels are single-line.
-_SECLABEL_RE = _re.compile(r'<p class="sec-label( sub)?">(.*?)</p>')
+_SECLABEL_RE = _re.compile(r'<p class="(sec-label[^"]*)">(.*?)</p>')
 
 
 def promote_headings(html: str) -> str:
-    """Rewrite ``<p class="sec-label">`` → ``<h2>`` and ``sec-label sub`` → ``<h3>``
-    (see above)."""
+    """Rewrite ``<p class="sec-label…">`` section labels to real headings, keyed by
+    the class list (the full class string is preserved, so styling is unchanged):
+    a label carrying the ``sub`` class becomes an ``<h3>`` (nested under its parent
+    section); every other ``sec-label`` — including modifier classes like
+    ``summary-head`` — becomes an ``<h2>`` (see above)."""
     def _repl(m):
-        sub = m.group(1) or ""          # " sub" for sub-sections, else ""
-        tag = "h3" if sub else "h2"
-        return f'<{tag} class="sec-label{sub}">{m.group(2)}</{tag}>'
+        cls = m.group(1)
+        tag = "h3" if "sub" in cls.split() else "h2"
+        return f'<{tag} class="{cls}">{m.group(2)}</{tag}>'
     return _SECLABEL_RE.sub(_repl, html)
+
+
+#: Green (the seaweed teal / teal-deep / good tokens) is reserved for DOMAIN
+#: colours, so nothing is rendered green as TEXT. The lookbehind skips
+#: `background-color:` / `border-color:` / `outline-color:` (preceded by `-`), so
+#: only true `color:` text declarations are rewritten — green fills/borders/rings
+#: keep their colour. `teal-deep` is listed before `teal` so the alternation is
+#: unambiguous (both require the closing `)`, so `--teal` never matches `--teal-deep`).
+_GREEN_TEXT_RE = _re.compile(r'(?<![-\w])color:\s*var\(--(?:teal-deep|teal|good)\)')
+
+
+def blacken_green_text(html: str) -> str:
+    """Rewrite every green TEXT colour to the ink text colour (see above)."""
+    return _GREEN_TEXT_RE.sub('color:var(--ink)', html)
 
 
 def finalize_standalone(html: str, style: str) -> str:
@@ -285,12 +307,12 @@ _FUNC_KIND_LABEL = {"active": "active site", "binding": "binding site",
 #: Distinct colours per functional-site kind (shared by the 2D domain track and
 #: the 3D viewer). Chosen to stand apart from the divergent-residue marks
 #: (pink/blue/purple) and the domain palette (teal/coral): active = red
-#: (catalytic), binding = amber (ligand/metal), disulfide = green (structural,
-#: drawn with the pair linked). "site" (generic) reuses the disulfide-neutral grey.
+#: (catalytic), binding = amber (ligand/metal), disulfide = dark grey (structural,
+#: drawn with the pair linked). "site" (generic) uses a lighter neutral grey.
 FUNC_SITE_COLORS = {
     "active": "#C0392B",     # red
     "binding": "#E0A526",    # amber/gold
-    "disulfide": "#4F9D69",  # green
+    "disulfide": "#43413F",  # dark grey — the shared neutral ramp's "dark" step (= ink-soft)
     "site": "#8A8D91",       # neutral grey
 }
 

@@ -43,6 +43,7 @@ brief.json schema (all keys optional except `title`):
 from __future__ import annotations
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import brief_style
@@ -52,6 +53,48 @@ import render_divergence_figure as fig
 import render_structure_viewer as sv
 
 esc = fig.esc
+
+
+# --- brief-only post-processing: drift guard -------------------------------
+# The brief embeds the figure / 3D-viewer / OG-alignment-viewer verbatim, then
+# retints and relabels their spliced HTML/CSS by matching EXACT literal strings
+# (see `_figure_block` / `_structure_block` / `_og_alignment_block`). If one of
+# those shared renderers changes its wording or CSS, the matching `.replace()`
+# here silently no-ops and the brief-only tweak just vanishes — no error. Each
+# entry below is the OUTPUT of one such tweak; :func:`_verify_brief` checks they
+# are all present in the finished page and WARNS (stderr) on any that are missing,
+# turning silent drift into a loud, actionable signal. Keep in sync with the tweaks.
+_FIG_MARKERS = [
+    ("figure sections renumbered 2–5", "2 · Variable sites along the domain"),
+    ("section-2 tick legend key", "Key:"),
+    ("conservation bars greyed", ".cbar i{display:block;width:20px;background:var(--ink-faint)"),
+    ("role chips greyed", ".role.charge{background:var(--line)"),
+    ("zoom-track lifted (funnel/track grey unified)", ".track{position:relative;z-index:1;height:34px"),
+]
+_VIEWER_MARKERS = [
+    ("functional-site chip", ".legend.func-legend{background:var(--card)"),
+    ("functional-site checkbox", "#funcbtn::before"),
+    ("toggle relabelled", "show/hide functional sites:"),
+]
+_OGA_MARKERS = [
+    ("OG protein cards", ".comparators{display:grid"),
+    ("OG card off-state", ".cbx:has(input:not(:checked))"),
+]
+
+
+def _verify_brief(html: str, *, has_fig: bool, has_viewer: bool, has_oga: bool) -> None:
+    """Warn on stderr if any brief-only post-process silently failed to apply
+    (its output marker is absent → the embedded renderer's wording/CSS drifted)."""
+    checks = ((_FIG_MARKERS if has_fig else [])
+              + (_VIEWER_MARKERS if has_viewer else [])
+              + (_OGA_MARKERS if has_oga else []))
+    missing = [name for name, marker in checks if marker not in html]
+    if missing:
+        print("[render_candidate_brief] WARNING: brief-only post-process(es) did not apply "
+              "— the embedded figure/viewer output likely drifted, so these edits were "
+              "silently skipped: " + "; ".join(missing)
+              + ". Re-check the matching literal in _figure_block/_structure_block/"
+              "_og_alignment_block against the current renderer output.", file=sys.stderr)
 
 # Stance pill styling — semantic, separate from the amber/teal accent.
 _STANCE = {
@@ -78,7 +121,20 @@ CSS = """
   .provenance{display:flex;flex-wrap:wrap;gap:8px 10px;font-family:var(--mono);font-size:12px;padding:14px 0 0;border-top:1px solid var(--line)}
   .tag{background:var(--card);border:1px solid var(--line);border-radius:5px;padding:4px 9px;color:var(--ink-soft);white-space:nowrap}
   .tag b{color:var(--ink);font-weight:600} .tag.ok b{color:var(--teal)}
+  /* hero provenance rendered as one text line (not chips): mono identifiers in
+     ink-soft, joined by a faint pipe; keeps the thin rule that delimits the hero. */
+  .prov-line{font-family:var(--mono);font-size:12px;line-height:1.7;color:var(--ink-soft);margin:14px 0 0;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center}
+  .prov-line .prov-sep{color:var(--ink-faint)}
   .sec-label{font-family:var(--mono);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);margin:44px 0 8px;font-weight:600}
+  /* "Summary" banner: a top-level grouping heading (semantically <h2> after
+     promotion, but styled like the h1 — big serif, sentence case) introducing the
+     Evidence / Applied / Literature sub-sections beneath it. Two-class selector so
+     it overrides the small mono .sec-label look without !important. */
+  .sec-label.summary-head{font-family:var(--serif);font-size:24px;font-weight:600;letter-spacing:-.01em;text-transform:none;color:var(--ink);margin:34px 0 4px}
+  /* tighten the gap between a banner (Summary / Domain details) and its first
+     sub-header — the sub-header's default 44px top margin would otherwise leave a
+     big void right under the banner. */
+  .summary-head + .sec-label{margin-top:14px}
   /* max-width:none explicitly overrides the embedded figure/viewer CSS (which
      caps .sec-sub at 64ch) so section descriptions span the full column. */
   .sec-sub{font-size:14px;color:var(--ink-soft);margin:0 0 20px;max-width:none}
@@ -86,7 +142,9 @@ CSS = """
      property as a coloured box (red=high, blue=low, hollow=within ±2 z) + a
      horizontal label + its z. RIGHT: the summary of properties that crossed the
      ±2 bar, each label coloured red/blue with an ↑/↓. */
-  .pz-wrap{display:flex;gap:34px;flex-wrap:wrap;align-items:flex-start;margin:8px 0 12px;padding-left:18px}
+  /* white card box around the physchem-driver content (the header sits outside,
+     above it) — matches the evidence .panel look. */
+  .pz-wrap{display:flex;gap:34px;flex-wrap:wrap;align-items:flex-start;margin:10px 0 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 24px}
   .pz-left{display:flex;flex-direction:column;gap:4px;min-width:238px}
   .pz-item{display:flex;align-items:center;gap:9px;font-size:12px;line-height:1.25}
   .pz-box{width:15px;height:15px;border-radius:3px;outline:1.5px solid var(--line);outline-offset:-1px;flex:none}
@@ -146,18 +204,27 @@ CSS = """
   .ref-cite a{color:var(--teal);text-decoration:none;font-family:var(--mono);font-size:12px}
   .ref-cite a:hover{text-decoration:underline}
   .stance{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;font-weight:600;padding:3px 8px;border-radius:4px;white-space:nowrap}
-  .stance.confirmed{background:var(--good-soft);color:var(--good)}
-  .stance.supported{background:var(--teal-soft);color:var(--teal-deep)}
+  /* Confidence grey-scale — the chip darkens as the literature more strongly
+     corroborates the signal: contradicted = light, unclear = mid, supported = dark,
+     confirmed = darkest. Drawn from the shared neutral ramp (line / tick / ink-soft /
+     ink) so the same greys are reused across the report rather than bespoke chip
+     tones. Text flips to white on the two dark chips. NOVEL/GAP stays amber — it's
+     the pipeline's novelty flag, off the corroboration axis, not a confidence level. */
+  .stance.confirmed{background:var(--ink);color:#fff}
+  .stance.supported{background:var(--ink-soft);color:#fff}
   .stance.novel{background:var(--gap-soft);color:var(--gap)}
-  .stance.contra{background:var(--neg-soft);color:var(--neg)}
-  .stance.unclear{background:#e7ebee;color:var(--slate)}
+  .stance.contra{background:var(--line);color:var(--ink)}
+  .stance.unclear{background:var(--tick);color:var(--ink)}
   ol.protocol{margin:0;padding:0;list-style:none;counter-reset:step;display:flex;flex-direction:column;gap:12px}
-  ol.protocol li{counter-increment:step;position:relative;padding:14px 16px 14px 52px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:14px;color:var(--ink-soft)}
-  ol.protocol li::before{content:counter(step);position:absolute;left:14px;top:13px;width:26px;height:26px;border-radius:50%;background:var(--teal);color:#fff;font-family:var(--mono);font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center}
+  ol.protocol li{counter-increment:step;position:relative;padding:14px 16px 14px 38px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:14px;color:var(--ink-soft)}
+  /* step number as plain text in the ink colour (no coloured circle behind it) */
+  ol.protocol li::before{content:counter(step) ".";position:absolute;left:15px;top:14px;font-family:var(--mono);font-size:14px;font-weight:700;color:var(--ink)}
   ol.protocol li b{color:var(--ink)}
-  ul.caveats{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
-  ul.caveats li{position:relative;padding-left:18px;font-size:12px;line-height:1.45;color:var(--ink-faint)}
-  ul.caveats li::before{content:"!";position:absolute;left:0;top:0;font-family:var(--mono);font-weight:700;color:var(--gap)}
+  /* caveats in their own white card, with body-sized text (matching the other
+     sections) rather than the old small/faint fine-print. */
+  ul.caveats{margin:10px 0 14px;padding:22px 24px;list-style:none;display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+  ul.caveats li{position:relative;padding-left:20px;font-size:14px;line-height:1.55;color:var(--ink-soft)}
+  ul.caveats li::before{content:"!";position:absolute;left:0;top:1px;font-family:var(--mono);font-weight:700;color:var(--gap)}
   .applied-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
   .applied-card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
   .applied-card .d{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--teal-deep);font-weight:600;margin:0 0 7px}
@@ -165,6 +232,113 @@ CSS = """
   .foot{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-faint);line-height:1.6}
   .foot b{color:var(--ink-soft)} .foot .em{color:var(--ink-soft);font-style:italic}
   @media (max-width:560px){h1{font-size:25px}.rowlab{flex-basis:64px;font-size:11px}}
+  /* jump-to nav + collapsible sections (built client-side by the TOC script).
+     Inline card by default; floats into the left margin as a sticky sidebar on
+     wide screens. The active section (scroll-spy) gets a teal left-accent. */
+  .toc{margin:22px 0 6px}
+  .toc-lbl{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 9px;font-weight:600}
+  /* one column per banner group (Summary | Domain details) sitting side by side;
+     each group's sub-sections are a plain vertical list. The groups wrap to stack
+     when the container is narrow (e.g. the fixed sidebar). */
+  /* flex gap does the spacing: column-gap between side-by-side groups (no vertical
+     offset, so the two headers align at the top); row-gap only applies when the
+     groups wrap/stack (narrow sidebar). Headers therefore need no top margin. */
+  .toc-groups{display:flex;flex-wrap:wrap;gap:16px 44px}
+  .toc-grp{flex:1 1 220px;min-width:0}
+  .toc ul{list-style:none;margin:1px 0 0;padding:0}
+  .toc a{display:block;border-radius:6px;color:var(--ink-soft);text-decoration:none;border-left:2px solid transparent;line-height:1.35;transition:background .12s,color .12s,border-color .12s}
+  .toc a:hover{color:var(--ink)}
+  .toc a.active{color:var(--ink);font-weight:600;border-left-color:var(--teal)}
+  .toc-grp-h{font-family:var(--serif);font-size:14.5px;font-weight:600;color:var(--ink);padding:4px 10px}
+  .toc-grp li a{font-size:12.5px;padding:3px 10px 3px 18px}
+  @media (max-width:1299px){
+    .toc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px}
+    .toc a:hover,.toc a.active{background:var(--paper)}
+  }
+  @media (min-width:1300px){
+    .toc{position:fixed;top:52px;left:max(16px,calc(50% - 632px));width:202px;max-height:calc(100vh - 90px);overflow-y:auto;margin:0}
+    .toc a:hover,.toc a.active{background:var(--card)}
+  }
+  /* the heading text becomes a full-width toggle button; caret shows state */
+  .sec-toggle{background:none;border:none;padding:0;margin:0;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;text-align:left;width:100%;display:inline-flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .sec-toggle::after{content:"\\25be";font-size:.72em;color:var(--ink-faint);flex:none;align-self:center}
+  .sec-toggle[aria-expanded="false"]::after{content:"\\25b8"}
+  .sec-toggle:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+"""
+
+
+# Client-side chrome: a "Jump to" nav (table of contents) + collapsible sections.
+# Runs LAST (after the embedded viewer init scripts) and is purely additive — it
+# reads the flat `.sec-label` headings inside `.wrap`, wraps each heading's text in
+# a toggle <button> (keeping the <h2>/<h3> heading role for the outline), and hides
+# a section's following siblings up to the next heading of the same-or-higher level
+# (so a `.summary-head` banner collapses its whole group; a `.sec-label` sub collapses
+# just itself). Sections start expanded. Jump links expand a collapsed target first.
+_TOC_JS = """
+<script>
+(function(){
+  function ready(fn){ if(document.readyState!=="loading") fn(); else document.addEventListener("DOMContentLoaded",fn); }
+  ready(function(){
+    var wrap=document.querySelector(".wrap"); if(!wrap) return;
+    var heads=[].slice.call(wrap.children).filter(function(el){ return el.classList && el.classList.contains("sec-label"); });
+    if(!heads.length) return;
+    function lvl(h){ return h.classList.contains("summary-head")?1:2; }
+    function slug(t){ return (t||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/(^-|-$)/g,"").slice(0,48); }
+    heads.forEach(function(h,i){ if(!h.id){ var s=slug(h.textContent); h.id="s"+i+(s?"-"+s:""); } });
+    heads.forEach(function(h){
+      var b=document.createElement("button"); b.type="button"; b.className="sec-toggle"; b.setAttribute("aria-expanded","true");
+      var sp=document.createElement("span"); while(h.firstChild) sp.appendChild(h.firstChild); b.appendChild(sp);
+      h.appendChild(b);
+      b.addEventListener("click", function(){ toggle(h); });
+    });
+    function range(h){ var L=lvl(h),out=[],n=h.nextElementSibling; while(n){ if(n.classList && n.classList.contains("sec-label") && lvl(n)<=L) break; out.push(n); n=n.nextElementSibling; } return out; }
+    function setC(h,c){
+      var b=h.querySelector(".sec-toggle"); if(b) b.setAttribute("aria-expanded", c?"false":"true");
+      range(h).forEach(function(el){
+        el.style.display = c?"none":"";
+        if(!c && el.classList && el.classList.contains("sec-label")){ var bb=el.querySelector(".sec-toggle"); if(bb) bb.setAttribute("aria-expanded","true"); }
+      });
+      if(!c){ try{ window.dispatchEvent(new Event("resize")); }catch(e){} }
+    }
+    function toggle(h){ var b=h.querySelector(".sec-toggle"); setC(h, !!(b && b.getAttribute("aria-expanded")==="true")); }
+    var nav=document.createElement("nav"); nav.className="toc"; nav.setAttribute("aria-label","Section navigation");
+    function txt(h){ return (h.textContent||"").trim(); }
+    // group by banner: each level-1 heading opens a column with its level-2 items
+    var parts=['<p class="toc-lbl">Jump to</p><div class="toc-groups">'], open=false;
+    heads.forEach(function(h){
+      if(lvl(h)===1){
+        if(open) parts.push("</ul></div>");
+        parts.push('<div class="toc-grp"><a class="toc-grp-h" href="#'+h.id+'">'+txt(h)+'</a><ul>');
+        open=true;
+      } else {
+        parts.push('<li><a href="#'+h.id+'">'+txt(h)+'</a></li>');
+      }
+    });
+    if(open) parts.push("</ul></div>");
+    parts.push("</div>");
+    nav.innerHTML=parts.join("");
+    var hero=wrap.querySelector(".prov-line")||wrap.querySelector(".lede")||wrap.querySelector("h1");
+    if(hero && hero.parentNode) hero.parentNode.insertBefore(nav, hero.nextSibling); else wrap.insertBefore(nav, wrap.firstChild);
+    nav.addEventListener("click", function(e){
+      var a=e.target.closest("a"); if(!a) return; e.preventDefault();
+      var t=document.getElementById(a.getAttribute("href").slice(1)); if(!t) return;
+      var p=t.previousElementSibling;
+      while(p){ if(p.classList && p.classList.contains("summary-head")){ var pb=p.querySelector(".sec-toggle"); if(pb && pb.getAttribute("aria-expanded")==="false") setC(p,false); break; } p=p.previousElementSibling; }
+      var tb=t.querySelector(".sec-toggle"); if(tb && tb.getAttribute("aria-expanded")==="false") setC(t,false);
+      t.scrollIntoView({behavior:"smooth",block:"start"});
+    });
+    // scroll-spy: mark the TOC link of the section currently at the top of the view
+    var links={}; heads.forEach(function(h){ links[h.id]=nav.querySelector('a[href="#'+h.id+'"]'); });
+    function spy(){
+      var best=null; heads.forEach(function(h){ if(h.getBoundingClientRect().top<=130) best=h; });
+      heads.forEach(function(h){ var a=links[h.id]; if(a) a.classList.toggle("active", !!best && h.id===best.id); });
+    }
+    var tick=false;
+    window.addEventListener("scroll", function(){ if(!tick){ tick=true; requestAnimationFrame(function(){ spy(); tick=false; }); } }, {passive:true});
+    spy();
+  });
+})();
+</script>
 """
 
 
@@ -172,9 +346,12 @@ def _hero(brief: dict, prov: list[str]) -> str:
     eyebrow = esc(brief.get("eyebrow", "candidate validation brief"))
     title = esc(brief.get("title", "Candidate brief"))
     thesis = esc(brief.get("thesis", ""))
-    tags = "".join(f"<span class='tag'>{esc(p)}</span>" for p in prov)
+    # Provenance as a single text line (identifiers joined by a faint pipe), not
+    # boxed chips — the items already use `·` internally, so `|` separates them.
+    sep = ' <span class="prov-sep">|</span> '
+    line = sep.join(esc(p) for p in prov)
     lede = f'<p class="lede">{thesis}</p>' if thesis else ""
-    provdiv = f'<div class="provenance">{tags}</div>' if tags else ""
+    provdiv = f'<p class="prov-line">{line}</p>' if line else ""
     return (f'<p class="eyebrow">{eyebrow}</p>\n<h1>{title}</h1>\n{lede}\n{provdiv}')
 
 
@@ -252,12 +429,25 @@ def _phys_drivers(drivers: dict | None, go_terms: dict | None = None,
     summary = (f'<ul class="pz-summary">{"".join(hits)}</ul>' if hits else
                '<p class="pz-none">No individual property crosses the ±2 z bar — '
                'the physicochemical signal is distributed rather than driven by one property.</p>')
-    return ('<p class="sec-label">Physicochemical drivers</p>'
+    return ('<p class="sec-label sub">1 · Physicochemical drivers</p>'
             '<div class="pz-wrap">'
             f'<div class="pz-left">{left}</div>'
-            f'<div class="pz-right"><p class="pz-cap">What made it an outlier</p>{summary}'
+            f'<div class="pz-right"><p class="pz-cap">What made this domain an outlier</p>{summary}'
             f'{_go_block(go_terms)}</div>'
             '</div>')
+
+
+def _summary_head() -> str:
+    """The 'Summary' banner — a big serif grouping heading (semantically <h2>) that
+    introduces the Evidence / Applied potential / Literature sub-sections beneath it."""
+    return '<p class="sec-label summary-head">Summary</p>'
+
+
+def _domain_details_head() -> str:
+    """The 'Domain details' banner — same big-serif <h2> style as `_summary_head`;
+    groups the numbered analytical sub-sections (1 · Physicochemical drivers …
+    9 · Caveats) that follow. Sentence case, matching the 'Summary' banner."""
+    return '<p class="sec-label summary-head">Domain details</p>'
 
 
 def _evidence(rows: list[dict], accessible: bool = False) -> str:
@@ -270,7 +460,7 @@ def _evidence(rows: list[dict], accessible: bool = False) -> str:
     body = "".join(
         f'<tr>{kcell.format(esc(r.get("check", "")))}'
         f'<td class="v">{r.get("result", "")}</td></tr>' for r in rows)
-    return ('<p class="sec-label">Evidence</p>'
+    return ('<p class="sec-label sub">Evidence</p>'
             f'<div class="panel"><table class="ev"><tbody>{body}</tbody></table></div>')
 
 
@@ -305,6 +495,79 @@ def _figure_block(div: dict, detail: dict | None, highlight: float, initial: str
     if end == -1:
         end = body.find('<p class="foot">')
     block = body[start:end] if start != -1 else body
+    # Brief-only re-labelling: the figure's own "1·/2·/3·" sections slot into the
+    # report's "Domain details" numbered list as <h3> sub-sections (2–5; physchem
+    # drivers is 1, added by the brief). Full-length alignment gets its number 4.
+    # The standalone figure/gallery call fig.build directly and are unaffected.
+    # These mirror the figure's exact sec-labels — keep in sync if the figure's
+    # wording changes.
+    for old, new in (
+        ('<p class="sec-label">1 · Variable sites along the domain</p>',
+         '<p class="sec-label sub">2 · Variable sites along the domain</p>'),
+        ('<p class="sec-label">2 · Genus consensus vs. target</p>',
+         '<p class="sec-label sub">3 · Genus consensus vs. target</p>'),
+        ('<p class="sec-label sub">Full length alignment</p>',
+         '<p class="sec-label sub">4 · Full length alignment</p>'),
+        ('<p class="sec-label">3 · Near-invariant positions along the domain</p>',
+         '<p class="sec-label sub">5 · Near-invariant positions along the domain</p>'),
+    ):
+        block = block.replace(old, new)
+    # Defensive: any remaining figure section label (e.g. the conditional
+    # "Structural divergence") also becomes an <h3> sub under Domain details.
+    block = block.replace('<p class="sec-label">', '<p class="sec-label sub">')
+    # Section-2 grey cleanup (brief-only): the zoom funnel triangle and the
+    # zoomed-domain track background are given the SAME grey as the full-protein
+    # architecture bar (var(--line)) instead of the slightly-darker #d6dbd3, and the
+    # focal-domain zoom outline becomes a SOLID line (the inline border-color still
+    # tints it to the focal domain). Standalone figure/gallery keep the original look.
+    line_hex = brief_style.palette(style)["line"]
+    css = (css.replace('background:#d6dbd3', 'background:var(--line)')
+              .replace('border:2px dotted #c9cfc6', 'border:2px solid #c9cfc6')
+              # Funnel triangle extends DOWN to just above the zoom track (was a short
+              # 20px stub high above it); it overflows its row so the track isn't pushed
+              # down. z-index:1 on the track lifts it — and its flags/ticks/labels — above
+              # the triangle so nothing hides behind it.
+              .replace('.zoom-svg{display:block;width:100%;height:20px}',
+                       '.zoom-svg{display:block;width:100%;height:100px;overflow:visible}')
+              .replace('.track{position:relative;height:34px',
+                       '.track{position:relative;z-index:1;height:34px'))
+    block = block.replace('fill="#d6dbd3"', f'fill="{line_hex}"')
+    # Add a small VISUAL key to the section-2 description (brief-only): little
+    # vertical-line swatches in the real tick colours instead of naming them in
+    # prose. var(--tick) (grey) = variable residue, var(--figvar) (the near-invariant
+    # accent) = near-invariant site; both resolve per style so the swatches always
+    # match the ticks (figvar is dark pink in accessible, pink in arcadia, amber in
+    # default).
+    _sw = ('<span style="display:inline-block;width:3px;height:0.95em;border-radius:1px;'
+           'vertical-align:-0.12em;margin:0 5px 0 8px;background:{c}"></span>')
+    key = (" Key: " + _sw.format(c="var(--tick)") + " variable residue,"
+           + _sw.format(c="var(--figvar)") + " near-invariant site.")
+    block = block.replace("are labelled.", "are labelled." + key, 1)
+    # When a domain has many variable sites, the near-invariant flag labels crowd and
+    # overlap; raise the hovered one to the front (its opaque card bg then covers the
+    # rest) so it can be read. Brief-only.
+    css += '\n.flag:hover{z-index:20}'
+    # Section-3 conservation bars: neutral grey instead of teal (green reserved for
+    # domain colours). Brief-only; .cbar is figure-only so this is a clean swap.
+    css = css.replace('.cbar i{display:block;width:20px;background:var(--teal)',
+                      '.cbar i{display:block;width:20px;background:var(--ink-faint)')
+    # Section-4 (full-length alignment): drop the ↑ ruler marks for near-invariant
+    # columns — they're already shown as bold coloured letters — and reword the
+    # caption. The word "Bold" is coloured with the same near-invariant tone the
+    # slice's .kcol letters use (var(--figvar-text)) so it demonstrates the cue.
+    block = block.replace(
+        "↑ marks all ",
+        '<b style="color:var(--figvar-text)">Bold</b> letters mark the ').replace("↑", "")
+    # Use a HOLLOW diamond in the "coloured ◆ at the site" phrase (filled ◆ is
+    # already overloaded for the functional-site rows/legend); brief-only.
+    block = block.replace("coloured ◆ at the site", "coloured ◇ at the site")
+    # Section-5 role chips (e.g. "SIDE-CHAIN SWAP", "+1 charge"): the new rule is a
+    # neutral light-grey chip with standard ink text, instead of the per-category
+    # red/amber fills. Both role classes (charge, arom) collapse to the same look.
+    css = (css.replace('.role.charge{background:var(--neg-soft);color:var(--neg)}',
+                       '.role.charge{background:var(--line);color:var(--ink)}')
+              .replace('.role.arom{background:var(--amber-soft);color:var(--amber-text)}',
+                       '.role.arom{background:var(--line);color:var(--ink)}'))
     return css, block.strip()
 
 
@@ -326,8 +589,7 @@ def _literature(refs: list[dict]) -> str:
             f'<li class="ref"><div class="ref-top"><span class="stance {cls}">{label}</span>'
             f'<span class="ref-sum">{esc(r.get("summary", ""))}</span></div>'
             f'<div class="ref-cite">{cite}</div></li>')
-    return ('<p class="sec-label">6 · Literature concordance</p>'
-            '<p class="sec-sub">What is already known, labelled by how well it corroborates the specific signal.</p>'
+    return ('<p class="sec-label sub">Literature concordance</p>'
             f'<ul class="reflist">{"".join(items)}</ul>')
 
 
@@ -335,7 +597,7 @@ def _protocol(steps: list[str]) -> str:
     if not steps:
         return ""
     li = "".join(f"<li>{s}</li>" for s in steps)
-    return ('<p class="sec-label">7 · First experiment</p>'
+    return ('<p class="sec-label sub">8 · First experiment</p>'
             f'<ol class="protocol">{li}</ol>')
 
 
@@ -343,7 +605,7 @@ def _caveats(items: list[str]) -> str:
     if not items:
         return ""
     li = "".join(f"<li>{c}</li>" for c in items)
-    return ('<p class="sec-label">Caveats</p>'
+    return ('<p class="sec-label sub">9 · Caveats</p>'
             f'<ul class="caveats">{li}</ul>')
 
 
@@ -353,7 +615,7 @@ def _applied(items: list[dict]) -> str:
     cards = "".join(
         f'<div class="applied-card"><p class="d">{esc(a.get("domain", ""))}</p>'
         f'<p class="n">{esc(a.get("note", ""))}</p></div>' for a in items)
-    return ('<p class="sec-label">Applied potential</p>'
+    return ('<p class="sec-label sub">Applied potential</p>'
             f'<div class="applied-grid">{cards}</div>')
 
 
@@ -370,22 +632,22 @@ def _derive_provenance(brief: dict, div: dict | None, detail: dict | None) -> li
         prov.append(f"{d['og']} · {d.get('domain', '')}{seg}")
     if (div or {}).get("n_background"):
         prov.append(f"vs {div['n_background']} homologs")
-    sig = d.get("signature")
-    if sig:
-        key = sig.split(':')[0].strip() if ':' in sig else sig
-        prov.append(f"signature {fig.signature_label(key)}")
-    sc = d.get("structure_confidence") or {}
-    if sc.get("mean_plddt") is not None:
-        prov.append(f"model pLDDT {sc['mean_plddt']}")
+    # The signature and model-pLDDT chips are intentionally NOT added here: the
+    # signature is stated in the Evidence section, and pLDDT belongs to the
+    # structure sections / provenance footer rather than a top identity chip.
     return prov
 
 
 def _structure_block(div, struct_div, detail, highlight, pdb_text, lib_js, style="default",
-                     func_sites=None, func_ref=None):
+                     func_sites=None, func_ref=None, mechanism=""):
     """Embed the interactive 3D viewer (render_structure_viewer) — single source
     of truth. Renders the standalone viewer page and splices out its CSS, the
     viewer body (the #viewer canvas + controls + legend + residue lists), and the
-    inlined-library + init <script>s. Returns (css, body_html, scripts_html)."""
+    inlined-library + init <script>s. Returns (css, body_html, scripts_html).
+
+    ``mechanism`` (the brief's mechanism prose) leads this section as its own
+    paragraph, above the viewer's how-to caption — moved up here from its old
+    standalone slot; empty string keeps just the caption."""
     d = detail or {}
     span = d.get("domain_span") or {}
     span = [span.get("start"), span.get("end")] if isinstance(span, dict) else span
@@ -397,15 +659,49 @@ def _structure_block(div, struct_div, detail, highlight, pdb_text, lib_js, style
     # Split on the OPENING of the viewer div only (no trailing `>`) so the marker
     # still matches when accessible mode adds role/aria-label attributes to it.
     body = '<div id="viewer"' + full.split('<div id="viewer"', 1)[1].split('<p class="foot">', 1)[0]
+    # The viewer's residue-list labels ("Sequence near-invariant breaks (N)",
+    # "Structurally divergent (N)") should read as plain text inside this section,
+    # not as their own headings — demote them from sec-label to the sec-sub caption
+    # style (brief-only; the standalone viewer keeps them as labels).
+    body = body.replace('class="sec-label sub"', 'class="sec-sub" style="margin-top:22px"')
+    # Functional-site toggle → a CHIP (brief-only): "show/hide functional sites:" as
+    # a plain text toggle (not a button matching the controls above), followed by the
+    # coloured site list and the source, all inside one bordered pill.
+    body = body.replace('>show functional sites</button>',
+                        '>show/hide functional sites:</button>')
+    css += (
+        '\n.legend.func-legend{background:var(--card);border:1px solid var(--line);'
+        'border-radius:8px;padding:7px 12px;display:inline-flex;flex-wrap:wrap;'
+        'align-items:center;gap:7px 14px;margin-top:14px}'
+        '\n#funcbtn{background:none;border:none;padding:0;margin:0;font-family:var(--mono);'
+        'font-size:12px;font-weight:600;color:var(--ink);cursor:pointer;display:inline-flex;'
+        'align-items:center}'
+        # a checkbox to the LEFT of the label; the whole button is the click target
+        # and the box reflects the on/off (aria-pressed) state.
+        '\n#funcbtn::before{content:"\\2713";display:inline-flex;align-items:center;'
+        'justify-content:center;width:14px;height:14px;border:1.5px solid var(--ink-faint);'
+        'border-radius:3px;margin-right:8px;font-size:10px;line-height:1;color:transparent}'
+        '\n#funcbtn[aria-pressed="true"]::before{background:var(--ink);border-color:var(--ink);color:#fff}'
+        '\n#funcbtn:hover::before{border-color:var(--ink)}'
+        '\n#funcbtn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}'
+        '\n#funcbtn[aria-pressed="false"]{color:var(--ink-faint)}')
     scripts = "<script>" + full.split("<script>", 1)[1]
-    seq_c, struct_c, both_c = (("pink", "blue", "a pink-blue blend")
+    seq_c, struct_c, both_c = (("pink", "blue", "purple")
                                if brief_style.is_arcadia(style) else ("red", "amber", "violet"))
+    mech_p = f'<p class="sec-sub">{mechanism.strip()}</p>' if mechanism.strip() else ""
+    # Colour the colour-words to the actual mark tones they name (using the readable
+    # *_text variants that the residue-card labels use, so they match and stay AA).
+    def _cw(word, tok):
+        return f'<b style="color:var(--{tok}_text,var(--{tok}))">{word}</b>'
+    seq_w, struct_w, both_w = (_cw(seq_c, "mark_seq"), _cw(struct_c, "mark_struct"),
+                               _cw(both_c, "mark_both"))
     section = (
-        '<p class="sec-label">4 · Structure — the outlier domain in context</p>'
+        '<p class="sec-label sub">6 · Structure — the outlier domain in context</p>'
+        + mech_p +
         '<p class="sec-sub">The full protein in cartoon; the outlier domain tinted (the same '
         'colour it carries in the orthogroup alignment below), and the '
         f'same divergent residues as above rendered in 3D — sequence near-invariant breaks in '
-        f'{seq_c}, structurally-divergent positions in {struct_c}, and positions that are both in {both_c}. '
+        f'{seq_w}, structurally-divergent positions in {struct_w}, and positions that are both in {both_w}. '
         'Click any residue card to toggle it, to isolate the ones you care about.</p>'
         + body)
     return css, section, scripts
@@ -431,40 +727,48 @@ def build(brief: dict, div: dict | None, detail: dict | None,
                                            style=style, func_sites=func_sites_viewer,
                                            func_ref=func_ref, protein_arch=protein_arch,
                                            slice_species=slice_species, slice_groups=slice_groups)
+    # The mechanism prose leads section 6 (the 3D structure viewer) when that viewer
+    # is present — moved up from its old standalone slot between the structure/
+    # alignment sections and the protocol; otherwise it stays standalone.
+    _mech_text = brief.get("mechanism", "")
+    mech_html = _mechanism(_mech_text)
     # Interactive 3D viewer, embedded below the sequence/structure-vs-consensus block.
     sv_css, sv_section, sv_scripts = "", "", ""
     if pdb_text and lib_js:
         sv_css, sv_section, sv_scripts = _structure_block(
             div, struct_div, detail, highlight, pdb_text, lib_js, style=style,
-            func_sites=func_sites_viewer, func_ref=func_ref)
+            func_sites=func_sites_viewer, func_ref=func_ref, mechanism=_mech_text)
+        mech_html = ""  # folded into §6
     # Second viewer: the full-protein structural alignment across the OG (a
     # standalone render_og_alignment_viewer page spliced in, below the single
     # protein). Present only when build_candidate_brief found the alignment artifact.
     oga_css, oga_section, oga_scripts = "", "", ""
     if og_align_full:
         oga_css, oga_section, oga_scripts = _og_alignment_block(og_align_full)
-    # Numbering continues the embedded figure's own 1·/2·/3· sections, so the whole
-    # page reads as one run: figure = 1·2·3·, structure = 4·, alignment = 5·,
-    # literature = 6·, first experiment = 7·. Applied angles sits directly under
-    # Evidence (un-numbered — it's speculative framing, not part of the case),
-    # mechanism is un-numbered prose bridging the structure sections to literature.
+    # Layout: two big <h2> banners group the report. "Summary" holds the three
+    # top-of-report un-numbered sub-sections (Evidence, Applied potential,
+    # Literature — each an <h3> under it in accessible mode). "Domain details"
+    # holds the numbered analytical walkthrough as <h3> items 1–9:
+    #   1 physchem drivers · 2–5 the figure (Variable / Genus / Full-length /
+    #   Near-invariant, renumbered from the figure's own 1·2·3· in _figure_block) ·
+    #   6 structure · 7 structural alignment · 8 first experiment · 9 caveats.
+    # mechanism is un-numbered prose bridging structure/alignment to the protocol.
     sections = [
         _hero(brief, prov),
-        _evidence(brief.get("evidence", []), accessible=_acc),
+        _summary_head(),          # "Summary" banner — parent of the next three
+        _evidence(brief.get("evidence", []), accessible=_acc),   # under Summary
+        _applied(brief.get("applied", [])),                      # under Summary
+        _literature(brief.get("literature", [])),                # under Summary (un-numbered)
+        _domain_details_head(),   # "Domain details" banner — parent of items 1–9 below
         # Auto-derived from the run (like the figure/viewers), not authored in
         # brief.json: the per-property physchem z-scores + what made it an outlier.
-        _phys_drivers((detail or {}).get("phys_drivers"), go_terms, _pal),
-        _applied(brief.get("applied", [])),  # un-numbered, directly under evidence
-        fig_block,    # 1 · / 2 · / slice / 3 · — the figure's own sections, verbatim
-        sv_section,   # 4 · the interactive 3D structure viewer, in context
-        oga_section,  # 5 · the OG-wide structural alignment viewer
-        _mechanism(brief.get("mechanism", "")),  # un-numbered prose
-        _literature(brief.get("literature", [])),  # 6 ·
-        # First experiment (7 ·) then caveats are kept at the END: the reader sees
-        # the evidence, mechanism, literature, and opportunity first; the protocol
-        # is the call to action and the (brief) caveats are the closing fine print.
-        _protocol(brief.get("protocol", [])),  # 7 ·
-        _caveats(brief.get("caveats", [])),
+        _phys_drivers((detail or {}).get("phys_drivers"), go_terms, _pal),  # 1 ·
+        fig_block,    # 2 · / 3 · / 4 · / 5 · — the figure's sections, renumbered
+        sv_section,   # 6 · the interactive 3D structure viewer, in context
+        oga_section,  # 7 · the OG-wide structural alignment viewer (leads with mechanism)
+        mech_html,    # mechanism prose — empty when folded into §7 above
+        _protocol(brief.get("protocol", [])),  # 8 ·
+        _caveats(brief.get("caveats", [])),    # 9 ·
     ]
     foot = brief.get("footer")
     if foot:
@@ -484,13 +788,22 @@ def build(brief: dict, div: dict | None, detail: dict | None,
             if _acc else '<!doctype html>\n<meta charset="utf-8">\n')
     html = (head + f"<title>{title}</title>\n<style>{style_css}</style>\n\n"
             f'<div class="wrap">\n  {body}\n</div>\n'
-            + fig._toggle_script() + sv_scripts + oga_scripts)
+            + fig._toggle_script() + sv_scripts + oga_scripts + _TOC_JS)
+    # Green (seaweed teal) is reserved for domain colours: rewrite any green TEXT
+    # (CSS or inline, in the brief's own styles AND the spliced figure/viewer CSS)
+    # to the ink text colour. Brief-only — the standalone figure/viewer keep their
+    # teal text. Applies to every style. Fills/borders/rings stay green.
+    html = brief_style.blacken_green_text(html)
     # Promote the <p class="sec-label"> section labels to real <h2> headings so the
     # page has a screen-reader outline (WCAG 1.3.1/2.4.6). Done LAST, after the
     # figure/viewer bodies are spliced in (their splice markers still match <p>),
     # and only in accessible mode so default/arcadia output is unchanged.
     if _acc:
         html = brief_style.promote_headings(html)
+    # Drift guard: warn (stderr) if any brief-only retint/relabel of the embedded
+    # figure/viewer output silently failed to apply (its marker is missing).
+    _verify_brief(html, has_fig=bool(fig_block), has_viewer=bool(sv_section),
+                  has_oga=bool(oga_section))
     return html
 
 
@@ -499,6 +812,35 @@ def _og_alignment_block(full: str) -> tuple[str, str, str]:
     for embedding as the brief's second viewer (mirrors `_structure_block`)."""
     css = full.split("<style>", 1)[1].split("</style>", 1)[0]
     body = '<div id="ogviewer">' + full.split('<div id="ogviewer">', 1)[1].split('<p class="hint">', 1)[0]
+    # The OG viewer's "proteins — toggle to show/hide" label reads as plain text
+    # inside this section, not its own heading (brief-only; standalone viewer keeps
+    # it as a label). Same treatment as the 3D viewer's residue-list captions.
+    body = body.replace('class="sec-label sub"', 'class="sec-sub" style="margin-top:22px"')
+    # Drop the "domains" header above the domain1/2/3 legend (the legend swatches are
+    # self-explanatory); remove the now-empty row wrapper if no download link remains.
+    body = body.replace('<p class="sec-label" style="margin:0">domains</p>', '')
+    body = body.replace('<div class="row"></div>', '')
+    # Restyle the protein show/hide toggles to match the 3D viewer's residue cards
+    # (section 6): a grid of bordered white cards that fade + go dashed when a
+    # protein is toggled off, instead of inline checkboxes. The native checkbox is
+    # kept (visible + keyboard-focusable) as the on/off indicator. Brief-only.
+    css = css.replace(
+        '.legend,.comparators{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--ink-soft)}',
+        '.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--ink-soft)}'
+        '.comparators{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));'
+        'gap:10px;font-size:12px;color:var(--ink-soft);margin-top:6px}')
+    css = css.replace(
+        '.cbx{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11.5px;cursor:pointer;color:var(--ink-soft)}',
+        '.cbx{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;'
+        'cursor:pointer;color:var(--ink-soft);background:var(--card);border:1px solid var(--line);'
+        'border-radius:8px;padding:9px 12px;transition:opacity .12s,border-color .12s}'
+        '.cbx:hover{border-color:var(--teal)}'
+        # The card itself shows on/off (faded + dashed when hidden), so the checkbox
+        # is redundant: hide it visually but keep it in the tab order + toggling, and
+        # move its focus ring onto the card.
+        '.cbx input{position:absolute;width:1px;height:1px;opacity:0;margin:0;pointer-events:none}'
+        '.cbx:has(input:focus-visible){outline:2px solid var(--teal);outline-offset:2px}'
+        '.cbx:has(input:not(:checked)){opacity:.42;border-style:dashed}')
     scripts = "<script>" + full.split("<script>", 1)[1]
     # Only mention the PyMOL download when the viewer actually rendered the link
     # (a bundle is offered only in the whole-protein frame; the domain-fit frame
@@ -507,11 +849,10 @@ def _og_alignment_block(full: str) -> tuple[str, str, str]:
     dl_sentence = (" Use the download link below to open the full superposed set in PyMOL."
                    if has_dl else "")
     section = (
-        '<p class="sec-label">5 · Structural alignment — target vs. broader orthogroup</p>'
-        '<p class="sec-sub">Every structured member superposed on a common frame; each annotated '
-        'domain coloured to match the architecture plots. The focal protein is opaque with its '
-        'divergent residues highlighted — toggle comparators on/off to compare domain '
-        'arrangements.' + dl_sentence + '</p>'
+        '<p class="sec-label sub">7 · Structural alignment — target vs. broader orthogroup</p>'
+        '<p class="sec-sub">A subset of orthogroup members superposed on a common frame. '
+        'The focal protein is opaque with its divergent residues highlighted — toggle other '
+        'orthogroup proteins on/off to compare protein structures.' + dl_sentence + '</p>'
         + body)
     return css, section, scripts
 

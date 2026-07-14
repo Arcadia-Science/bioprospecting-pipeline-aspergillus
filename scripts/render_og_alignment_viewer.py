@@ -176,7 +176,7 @@ _TEMPLATE = """<!doctype html>
   <div class="legend">
     %%LEGEND%%
   </div>
-  <p class="sec-label sub">proteins — toggle to show/hide (focal first)</p>
+  <p class="sec-label sub">Proteins — toggle to show/hide (focal first)</p>
   <div class="comparators">
     %%CHECKBOXES%%
   </div>
