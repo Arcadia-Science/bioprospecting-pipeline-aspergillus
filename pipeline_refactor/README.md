@@ -11,7 +11,8 @@ pipeline_refactor/
 ├── README.md                       # this file
 ├── pyproject.toml                  # makes `aspergillus_bioutility` installable
 ├── pipeline.yaml                   # canonical run config
-├── Snakefile                       # orchestration (per-OG fan-out, mode-aware)
+├── Snakefile                       # orchestration — local (per-OG fan-out, mode-aware)
+├── nextflow/                       # orchestration — AWS-scale (main.nf, acquire.nf, modules/, Dockerfile; see nextflow/README.md)
 ├── aspergillus_bioutility/         # the Python package
 │   ├── __init__.py
 │   ├── orthogroups.py              # OG resolver
@@ -30,19 +31,18 @@ pipeline_refactor/
 │   │   ├── properties_outliers.py  # per-OG, in DAG (full mode only)
 │   │   ├── figures.py              # post-pipeline: PNG → S3 + HTML gallery
 │   │   └── triage.py               # post-pipeline: outlier ranking + UniProt lookup
-│   └── steps/                      # CLI entry points (one per per-OG step + triage)
-│       ├── domain_splitting.py
-│       ├── domain_properties.py
-│       ├── domain_rf.py
-│       ├── patristic_peripherality.py
-│       ├── structural_peripherality.py
-│       ├── tm_scores.py
-│       ├── patristic_distances.py
-│       ├── properties_outliers.py
-│       └── triage_outliers.py      # `make triage`
+│   └── steps/                      # CLI entry points (per-OG steps, triage, Nextflow drivers)
+│       ├── domain_splitting.py … properties_outliers.py   # one joblib CLI per per-OG step
+│       ├── triage_outliers.py      # `make triage`
+│       ├── run_step.py             # single-OG dispatcher (Nextflow per-OG task)
+│       ├── aggregate_step.py       # fragment concat / discordance reduce (Nextflow)
+│       ├── make_figures.py         # figures CLI (drives make_figures.ipynb)
+│       └── acquire/                # reference/structure acquisition CLIs (acquire.nf)
 ├── notebooks/
 │   └── make_figures.ipynb          # `make figures` runs this in-place
 └── tests/                          # ~190 offline unit tests + 2 integration tests
 ```
 
 The split between `lib/` and `steps/` is deliberate: `lib/*.py` is pure-Python and importable from notebooks, scripts, or tests; `steps/*.py` is the thin argparse driver that the Snakefile (or a human) invokes. The two post-pipeline modules (`lib/figures.py`, `lib/triage.py`) follow the same pattern — the notebook / `triage_outliers` CLI is the thin caller; the heavy lifting lives in `lib/`.
+
+Two orchestrators drive the same `lib/*.process_orthogroup` layer: **Snakemake** (`Snakefile`, local) and **Nextflow** (`nextflow/`, AWS-scale). The Nextflow per-OG task is `steps/run_step.py` (a single-OG dispatcher mirroring the Snakefile `run:` blocks); both share `lib/aggregate.py` for fragment concat so outputs stay identical. See `nextflow/README.md`.

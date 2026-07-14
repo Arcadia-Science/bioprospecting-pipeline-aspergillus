@@ -24,6 +24,10 @@ process ACQUIRE_STRUCTURES {
         cd "\$WORK"
         touch structures.done
         """
+    stub:
+        """
+        touch structures.done
+        """
 }
 
 // TED bulk -> filtered by present_genes -> ted_lookup.pkl (+ optional S3 upload).
@@ -45,6 +49,10 @@ process ACQUIRE_TED {
         cd "\$WORK"
         touch ted.done
         """
+    stub:
+        """
+        touch ted.done
+        """
 }
 
 // Pfam-A.hmm download + hmmpress (species-independent).
@@ -62,6 +70,10 @@ process ACQUIRE_PFAM {
         cd "\$WORK"
         touch pfam.done
         """
+    stub:
+        """
+        touch pfam.done
+        """
 }
 
 // CATH50 foldseek DB (species-independent; only needed for domain_method=foldseek_cath).
@@ -77,6 +89,10 @@ process ACQUIRE_CATH {
         python -m aspergillus_bioutility.steps.acquire.acquire_cath \\
             --config ${params.config} ${forcef}
         cd "\$WORK"
+        touch cath.done
+        """
+    stub:
+        """
         touch cath.done
         """
 }

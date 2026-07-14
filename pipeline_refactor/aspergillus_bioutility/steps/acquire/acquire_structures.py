@@ -554,7 +554,14 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--concurrency", type=int, default=DEFAULT_CONCURRENCY)
     p.add_argument("--force", action="store_true", help="Re-process even if lists exist.")
     p.add_argument("--test", action="store_true",
-                   help="Smoke test: smallest proteome only, capped accessions.")
+                   help="Smoke test: smallest proteome only, capped accessions. "
+                        "NOTE: still downloads up to 5 structures if the smallest "
+                        "proteome isn't already complete — use --dry-run for a "
+                        "guaranteed no-download idempotency check.")
+    p.add_argument("--dry-run", action="store_true",
+                   help="Report the per-proteome skip/download plan and exit, making "
+                        "NO network calls (no UniProt, no AFDB). Use to verify "
+                        "idempotency without initiating any download.")
     p.add_argument("--qc", action="store_true",
                    help="(reserved) run optional GBIF/pLDDT QC — off the critical path.")
     return p
@@ -571,6 +578,25 @@ def main(argv: list[str] | None = None) -> int:
 
     up_ids = resolve_up_ids(args.samplesheet, acfg.overrides)
     logger.info("resolved %d UP ID(s) from %s", len(up_ids), args.samplesheet)
+
+    # Dry-run: report the skip/download plan WITHOUT any network call. Must run
+    # before ensure_proteome_tables (which would fetch UniProt TSVs).
+    if args.dry_run:
+        n_skip = n_dl = 0
+        for up in up_ids:
+            pres = acfg.present_genes_dir / f"{up}_present_genes.txt"
+            miss = acfg.present_genes_dir / f"{up}_missing_genes.txt"
+            if not args.force and pres.exists() and miss.exists():
+                logger.info("[dry-run] %s: present_genes present -> WOULD SKIP (no download)", up)
+                n_skip += 1
+            else:
+                why = "--force set" if args.force else "present_genes missing"
+                logger.info("[dry-run] %s: %s -> WOULD DOWNLOAD", up, why)
+                n_dl += 1
+        logger.info("[dry-run] %d/%d already complete (skip); %d would download. "
+                    "No network calls made.", n_skip, len(up_ids), n_dl)
+        return 0 if n_dl == 0 else 2  # exit 2 signals "a real run would download"
+
     ensure_proteome_tables(acfg, up_ids)
 
     if args.test:

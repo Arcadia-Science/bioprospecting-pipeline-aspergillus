@@ -171,7 +171,7 @@ existing manifest (`_summary_from_manifest`), mirroring the TED path.
 
 **Env / reference data.** `foldseek=10.941cd33` pinned in `envs/dev.yml`. CATH50 DB + `cath-domain-list.txt` live under `data/reference/` (git-ignored; recreate steps in `data/reference/README.md`); config keys `cath.{db_local,domain_list_local,bucket,db_prefix,domain_list_key}` (`Config.cath_*`, local paths excluded from the fingerprint). Reuses the existing `get_accession_to_upid` map (the colleague's `s3_accession_upid.tsv` is not needed).
 
-**Validation.** Port reproduces the colleague's OG0000412 output exactly (348 segments → 3 subtypes, sizes 176/171/1). Full pipeline run on `ogs_test11.txt` (11 OGs, run-id `2026_07_cath_test11`): splitting 11/11 `ok`; physchem 11/11; structural 6/11 + spot-check all `ok` (outliers detected); rf/scoping consuming — every modality consumes fold-CATH domains. `test_cath_domain_splitting.py` (16 tests). Full suite 253 passed / 1 skipped / 2 pre-existing S3-integration failures (unrelated). **Deferred:** stage CATH50 to S3 for headless runs (see INTEGRATION_PLAN.md); optionally project CATH subtypes onto structureless members for TED-parity.
+**Validation.** Port reproduces the colleague's OG0000412 output exactly (348 segments → 3 subtypes, sizes 176/171/1). Full pipeline run on `ogs_test11.txt` (11 OGs, run-id `2026_07_cath_test11`): splitting 11/11 `ok`; physchem 11/11; structural 6/11 + spot-check all `ok` (outliers detected); rf/scoping consuming — every modality consumes fold-CATH domains. `test_cath_domain_splitting.py` (16 tests). Full suite 253 passed / 1 skipped / 2 pre-existing S3-integration failures (unrelated). **Deferred:** stage CATH50 to S3 for headless runs (see data/reference/README.md); optionally project CATH subtypes onto structureless members for TED-parity.
 
 ## 2026-06-29 — Include structureless taxa in the sequence modalities
 
@@ -215,7 +215,7 @@ existing manifest (`_summary_from_manifest`), mirroring the TED path.
 
 ## 2026-06-22 — Sequence-source refactor + within-cluster sub-clustering
 
-A two-part day. **Part 1** swapped out the WITCH-trimmed MSA as the slicing sequence source (which had a fundamental coord-system mismatch with TED's full-chain `env_from`/`env_to` — see `witch_bug_report.md`). **Part 2** discovered that some "domain N" clusters in OG0000220 are actually two structurally distinct sub-populations (KDE clusters by sequence position only, so two folds at the same position get pooled), and added an opt-in detection + splitting step.
+A two-part day. **Part 1** swapped out the WITCH-trimmed MSA as the slicing sequence source (which had a fundamental coord-system mismatch with TED's full-chain `env_from`/`env_to` — see `ARCHITECTURE.md §"Sequence-source canonicalisation"`). **Part 2** discovered that some "domain N" clusters in OG0000220 are actually two structurally distinct sub-populations (KDE clusters by sequence position only, so two folds at the same position get pooled), and added an opt-in detection + splitting step.
 
 **Canonical sequence source: OG FASTA (replaces WITCH MSA)**
 

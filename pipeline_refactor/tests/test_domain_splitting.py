@@ -452,7 +452,7 @@ def test_process_orthogroup_against_real_ted(tmp_path, moto_endpoint):
 
 
 # ---------------------------------------------------------------------------
-# WITCH-vs-chain coord slicing (see witch_bug_report.md)
+# WITCH-vs-chain coord slicing (see ARCHITECTURE.md §"Sequence source for slicing")
 # ---------------------------------------------------------------------------
 
 

@@ -375,7 +375,7 @@ def degap_msa_to_fasta(msa_uri: str, out_path: Path) -> dict[str, str]:
         space and MUST NOT be used to index into the strings returned here.
         Doing so produces silently-truncated or empty domain slices for
         WITCH-trimmed proteins. Use `chain_sequence_from_pdb(...)` for any
-        slicing that needs to round-trip TED coords. See witch_bug_report.md.
+        slicing that needs to round-trip TED coords. See ARCHITECTURE.md §"Sequence source for slicing".
     """
     seqs: dict[str, str] = {}
     with bio_io.open_for_read(msa_uri, mode="r") as fh:
@@ -2199,7 +2199,7 @@ def _slice_domain_residues(
     The OG FASTA (`load_og_full_sequences`) provides the canonical full
     UniProt chain sequence — same indexing as TED's env_from / env_to.
     Slicing is therefore always correct in length and identity. No WITCH
-    fallback is needed (see witch_bug_report.md for the history).
+    fallback is needed (see ARCHITECTURE.md §"Sequence source for slicing" for the history).
 
     Returns (sub, source) where source ∈ {"full", "missing"}.
     `sub` is None when the accession is absent from the OG FASTA or the
@@ -2290,7 +2290,7 @@ def write_combined_domain_fastas(
     `load_og_full_sequences(og, cfg)`. TED's env_from/env_to coords are in
     chain space; the OG FASTA gives us those chain sequences directly, so
     slicing is always correct. Proteins not in `full_seqs` are skipped
-    (no silent fallback). See witch_bug_report.md for the legacy WITCH
+    (no silent fallback). See ARCHITECTURE.md §"Sequence source for slicing" for the legacy WITCH
     coord-system mismatch this replaced.
     """
     if df.empty:

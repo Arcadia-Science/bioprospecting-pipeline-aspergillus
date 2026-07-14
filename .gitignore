@@ -9,6 +9,12 @@ envs/src/**
 /demo/input/
 /logs
 
+# Candidate briefs are kept LOCAL, never tracked: the whole briefs/ working dir
+# (content JSONs + generated HTML), plus any brief HTML built at the repo root.
+# Root-anchored so the MCP's data/figures/index.html etc. are unaffected.
+/briefs/
+/*_brief_*.html
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]

@@ -95,12 +95,12 @@ s3:
   bucket: alphafold-v6-aspergillus-structures
   prefix: aspergillus_bioutility_pipeline/{run_id}
 noveltree:
-  msa_prefix:  s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/alignments/original/  # upstream NovelTree only; NOT used for slicing (see witch_bug_report.md)
+  msa_prefix:  s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/alignments/original/  # upstream NovelTree only; NOT used for slicing (see ARCHITECTURE.md §"Sequence source for slicing")
   tree_prefix: s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/gene_family_trees/
   properties_prefix: s3://arcadia-noveltree/.../protein_properties/.../aa-physical-properties/
   # OrthoFinder per-OG FASTAs — the canonical full (unaligned, untrimmed)
   # sequence source for domain slicing. Two parallel directories; we check
-  # both in order. See witch_bug_report.md for the legacy WITCH coord-mismatch
+  # both in order. See ARCHITECTURE.md §"Sequence source for slicing" for the legacy WITCH coord-mismatch
   # this replaces.
   og_fasta_prefixes:
     - s3://arcadia-noveltree/.../orthofinder/mcl/species_tree_og_fas/
@@ -151,9 +151,11 @@ MODES = {"full", "domain_only"}
 
 The original notebook stays as a thin wrapper that imports `aspergillus_bioutility.lib.<step>` for interactive inspection of a single OG — useful for debugging without touching the script.
 
-### 5. Orchestration — Snakemake
+### 5. Orchestration (Snakemake + Nextflow)
 
-Snakemake is the orchestrator because:
+The DAG runs under **two coexisting orchestrators that call the same `lib.*.process_orthogroup`
+layer and produce identical output** (see "Second orchestrator — Nextflow" below). Snakemake is
+the canonical local/dev path; Nextflow is for AWS-scale runs. Snakemake was chosen as the primary because:
 
 - NovelTree (the upstream) already uses it, so the team's mental model carries over.
 - Per-OG wildcards are first-class: `output: paths.tm_pairs("{og}")` and Snakemake fans out automatically.
@@ -167,13 +169,14 @@ Snakemake is the orchestrator because:
 
 **Second orchestrator — Nextflow (AWS-scale).** `pipeline_refactor/nextflow/` reproduces the same DAG in Nextflow for AWS Batch, and **coexists** with Snakemake rather than replacing it. Both orchestrators call the identical `lib.*.process_orthogroup` layer, so outputs match. To keep them in lockstep the sentinel/aggregate logic was extracted to `lib/aggregate.py` (`write_fragment` / `concatenate_fragments`), which the Snakefile now imports; the per-OG dispatch that was inline in the Snakefile `run:` blocks is mirrored in `steps/run_step.py`. The reference/structure bootstrap (once per species set) is the separate `acquire.nf` workflow, porting the `notebooks/prep` + `notebooks/domain` acquisition steps. Snakemake stays the canonical local/dev + A-B-parity path; Nextflow is for elastic cloud runs. Design detail + the AWS prerequisites checklist live in `pipeline_refactor/nextflow/README.md`.
 
-## Sequence-source canonicalisation (OG FASTA vs WITCH MSA)
+## Sequence source for slicing — OG FASTA, not the WITCH MSA
 
-`domain_splitting` slices every per-domain FASTA, runs Pfam fallback hmmscan, and feeds the HMM-projection HMM-build + hmmsearch all from a single sequence dict: `full_seqs` from `noveltree.og_fasta_prefixes` (the OrthoFinder per-OG FASTAs — full UniProt chains, untrimmed). It does NOT use `noveltree.msa_prefix` (the WITCH MSA) for any slicing.
-
-The reason is a coord-system mismatch. WITCH builds an HMM-backbone alignment and discards insertion-only columns per-sequence — its ungapped output for a protein is the conserved core only, NOT the full UniProt chain, and the residues sit at scattered original-chain positions. TED's `env_from` / `env_to` are in full-chain space. Slicing `witch_seq[start-1:end]` with TED coords silently returns truncated, wrong, or empty residue stretches for proteins WITCH trimmed — see `witch_bug_report.md` for the full diagnosis and the WITCH-impact analysis (`data/witch_impact/`) across the 473-OG corpus. The OG FASTA, by contrast, has the full UniProt chain for every member, so `full_seq[env_from-1:env_to]` is always correct.
-
-The WITCH MSA stays as the input to upstream NovelTree steps (tree-building, whole-protein peripherality), where its insertion-trimming behaviour is correct and desirable. Only `domain_splitting`'s slicing path was wrong.
+**Guardrail:** `domain_splitting` slices every per-domain FASTA (and feeds Pfam fallback + HMM
+projection) from `noveltree.og_fasta_prefixes` — the OrthoFinder per-OG FASTAs (full, untrimmed
+UniProt chains) — and **never** from `noveltree.msa_prefix` (the WITCH MSA). WITCH discards
+insertion-only columns, so its residue indices don't line up with TED's full-chain `env_from`/`env_to`;
+slicing the MSA would silently return truncated or empty domains. Keep slicing on the OG FASTA. (The
+WITCH MSA remains the correct input to the upstream NovelTree tree-building / whole-protein steps.)
 
 `og_fasta_prefixes` is a list to support OrthoFinder's two parallel outputs (`species_tree_og_fas/`, `gene_tree_og_fas/`) — neither is a strict superset of the other; the resolver tries each in order and returns the first hit.
 
@@ -225,7 +228,12 @@ and needs no change. The TED path is untouched by the fold-CATH addition. `annot
 in the per-OG summary records which method produced a run. Threaded through the step CLI
 (`--domain-method`) and `Makefile` (`DOMAIN_METHOD`). (This is the pattern to reuse for any
 future domain-definition method: new module + adapter to the manifest schema, dispatched here.)
-Rationale and the full port/validation record live in `INTEGRATION_PLAN.md`.
+The port/validation record is in `CHANGELOG.md` (2026-07-03 / 2026-07-04 / 2026-07-06).
+
+**Scaling note (future work).** fold-CATH runs one foldseek search *per OG*, reloading the
+CATH50 DB each time — fine at hundreds of OGs, but the dominant overhead at thousands. For a
+corpus-wide run, prefer a single foldseek search of all structures vs CATH50, then partition the
+hits by OG. The per-OG form is the shipped v1; the one-swoop search is the optimization to reach for.
 
 ## Per-OG structural alignment (`og_structural_alignment`)
 
@@ -298,7 +306,7 @@ Two failure modes that bite when artifacts move to S3:
 
 ## Post-pipeline analysis layer
 
-The orchestrator stops once the local summary CSVs are written. Two non-orchestrated post-pipeline steps then turn those summaries (+ per-OG S3 artifacts) into actionable views. Both read pipeline outputs, don't depend on each other, and have their own Makefile target.
+Two post-pipeline steps turn the summary CSVs (+ per-OG S3 artifacts) into actionable views. Under Snakemake they run outside the DAG (their own `make` targets); under Nextflow they are wired as reduce steps (`TRIAGE` → `FIGURES`) after the aggregates. Both read pipeline outputs and have their own Makefile target for standalone use.
 
 ### `make figures` — per-OG plots to S3 + local HTML gallery
 

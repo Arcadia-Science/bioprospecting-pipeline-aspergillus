@@ -24,7 +24,7 @@ noveltree:
   # canonical sequence source for domain_splitting — the WITCH MSA
   # (msa_prefix above) is alignment-only and trims insertion-only
   # residues, which puts its residue indices in a different coord
-  # system than TED's full-chain env_from/env_to. See witch_bug_report.md.
+  # system than TED's full-chain env_from/env_to. See ARCHITECTURE.md §"Sequence source for slicing".
   #
   # OrthoFinder writes two parallel directories (the same FASTA naming
   # `OG#######.fa`, but partially-overlapping sets of OGs — neither is
@@ -56,8 +56,8 @@ afdb:
 
 # Reference data for the fold-CATH domain-splitting method (domain_method=foldseek_cath).
 # `*_local` are used directly when present; otherwise they are downloaded from the S3
-# source below on first use. Stage the DB + domain-list to S3 once (see INTEGRATION_PLAN.md,
-# D3). The foldseek CATH50 DB is a set of `cath50*` files sharing the `db_local` basename.
+# source below on first use. Stage the DB + domain-list to S3 once (see data/reference/README.md).
+# The foldseek CATH50 DB is a set of `cath50*` files sharing the `db_local` basename.
 cath:
   db_local:           data/reference/cath50               # foldseek CATH50 DB basename
   domain_list_local:  data/reference/cath-domain-list.txt # classic CATH id -> C.A.T.H map

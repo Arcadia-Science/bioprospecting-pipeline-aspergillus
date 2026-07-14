@@ -10,12 +10,15 @@ pLDDT, and renders via `render_candidate_brief`. The ONLY hand-authored input is
 the content `brief.json` (the verdict / evidence / literature / protocol / applied
 judgment) — scaffold one with `--init-brief`.
 
+Briefs are kept in a local, gitignored `briefs/` dir (content JSON + rendered HTML);
+they are never committed, so point --init-brief / --brief / --out under `briefs/`.
+
   # 1. scaffold the judgment file (auto-fills provenance, leaves prose TODO)
   python scripts/build_candidate_brief.py --og OG0004809 --domain domain1 \
-      --accession A0A3A2ZC54 --init-brief content.json
-  # 2. fill content.json (title/thesis/evidence/literature/protocol/applied), then:
+      --accession A0A3A2ZC54 --init-brief briefs/content.json
+  # 2. fill briefs/content.json (title/thesis/evidence/literature/protocol/applied), then:
   python scripts/build_candidate_brief.py --og OG0004809 --domain domain1 \
-      --accession A0A3A2ZC54 --brief content.json --out brief.html
+      --accession A0A3A2ZC54 --brief briefs/content.json --out briefs/brief.html
 
 Runs in the pipeline env (boto3 + the aspergillus_bioutility package + the
 scripts/ renderers). Needs AWS access for the S3 / AFDB pulls.
@@ -48,41 +51,31 @@ import render_candidate_brief as rcb  # noqa: E402
 
 _PIPE = ("s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/"
          "{run_id}")
-# (prop, short label, full description, what-it-indicates blurb). The first three
-# mirror `lib/figures._PHYS_DRIVER_FEATURES` (the gallery's per-outlier driver
-# panel) — keep those in sync. The 4th field is a one-line scientific gloss shown
-# on hover in the brief's driver summary (local to this script). Every one of these
+# The core (prop, short label, full description) definitions come from ONE source â
+# the pipeline package's `lib/figures._PHYS_DRIVER_FEATURES` (the gallery's per-outlier
+# driver panel) â so the brief and the gallery can't drift. The brief-only one-line
+# hover gloss per property lives in the local `_PHYS_DRIVER_DESC` map below. Every prop
 # has a `{prop}_z` column in outlier_summary.csv.
-_PHYS_DRIVER_FEATURES = (
-    ("charge_at_pH_7",          "chg",    "charge at pH 7",
-     "Net charge of the whole domain at neutral pH — sets its overall electrostatic sign."),
-    ("isoelectric_point",       "pI",     "isoelectric point",
-     "The pH at which the domain carries no net charge — its acid/base character."),
-    ("gravy_kyte_doolittle",    "GRAVY",  "GRAVY hydropathy",
-     "Average Kyte–Doolittle hydrophobicity of all residues — higher is more hydrophobic."),
-    ("aromaticity",             "aro",    "aromaticity",
-     "Fraction of aromatic residues (Phe/Trp/Tyr) — π-stacking and hydrophobic packing."),
-    ("flexibility_mean",        "flex",   "flexibility (Vihinen)",
-     "Mean Vihinen backbone flexibility — higher suggests a more mobile, less rigid chain."),
-    ("instability_index",       "instab", "instability index",
-     "Guruprasad index estimating in-vitro stability — above ~40 predicts an unstable protein."),
-    ("molar_ext_coeff_reduced", "ε280",   "extinction coefficient (reduced)",
-     "Predicted A280 molar extinction (reduced Cys) — tracks Trp/Tyr content, used for quantitation."),
-    ("acid_charge_shift",       "acidΔ",  "acid charge shift (charge pH3 − pH7)",
-     "Net charge gained from pH 7 to pH 3 — how strongly the domain re-protonates under acid."),
-    ("cys_fraction",            "cys",    "cysteine fraction (disulfide proxy)",
-     "Fraction of cysteine residues — a proxy for disulfide bonding and redox sensitivity."),
-    ("glyc_sequon_density",     "glyc",   "N-glycosylation sequon density",
-     "Density of N-X-S/T sequons — the potential N-linked glycosylation sites."),
-    ("surface_charge_at_pH7",   "sChg",   "surface charge at pH 7 (SASA-exposed)",
-     "Net charge of only the solvent-exposed residues — governs surface electrostatics and binding."),
-    ("surface_gravy",           "sGRV",   "surface hydropathy (SASA-exposed)",
-     "Hydrophobicity of the exposed surface — higher means stickier, more hydrophobic surface patches."),
-    ("frac_charged_surface",    "sChgF",  "charged fraction of surface residues",
-     "Fraction of surface residues that are charged — relates to solubility and interaction propensity."),
-    ("n_salt_bridges_per100",   "salt",   "salt bridges per 100 residues",
-     "Ion pairs per 100 residues — electrostatic contacts that often add thermostability and rigidity."),
-)
+from aspergillus_bioutility.lib.figures import _PHYS_DRIVER_FEATURES  # (prop, label, tip)
+
+#: brief-only scientific gloss per property, keyed by `prop`; shown on hover in the
+#: "what made this domain an outlier" summary.
+_PHYS_DRIVER_DESC = {
+    "charge_at_pH_7": "Net charge of the whole domain at neutral pH — sets its overall electrostatic sign.",
+    "isoelectric_point": "The pH at which the domain carries no net charge — its acid/base character.",
+    "gravy_kyte_doolittle": "Average Kyte–Doolittle hydrophobicity of all residues — higher is more hydrophobic.",
+    "aromaticity": "Fraction of aromatic residues (Phe/Trp/Tyr) — π-stacking and hydrophobic packing.",
+    "flexibility_mean": "Mean Vihinen backbone flexibility — higher suggests a more mobile, less rigid chain.",
+    "instability_index": "Guruprasad index estimating in-vitro stability — above ~40 predicts an unstable protein.",
+    "molar_ext_coeff_reduced": "Predicted A280 molar extinction (reduced Cys) — tracks Trp/Tyr content, used for quantitation.",
+    "acid_charge_shift": "Net charge gained from pH 7 to pH 3 — how strongly the domain re-protonates under acid.",
+    "cys_fraction": "Fraction of cysteine residues — a proxy for disulfide bonding and redox sensitivity.",
+    "glyc_sequon_density": "Density of N-X-S/T sequons — the potential N-linked glycosylation sites.",
+    "surface_charge_at_pH7": "Net charge of only the solvent-exposed residues — governs surface electrostatics and binding.",
+    "surface_gravy": "Hydrophobicity of the exposed surface — higher means stickier, more hydrophobic surface patches.",
+    "frac_charged_surface": "Fraction of surface residues that are charged — relates to solubility and interaction propensity.",
+    "n_salt_bridges_per100": "Ion pairs per 100 residues — electrostatic contacts that often add thermostability and rigidity.",
+}
 #: SwissProt-style accessions (reviewed) sort ahead as slice references.
 _SWISSPROT = ("O", "P", "Q")
 
@@ -437,9 +430,10 @@ def resolve_functional_sites(og, acc, brief_n, brief_span, pipe, cache, func_ref
 # derive the MCP-shaped JSONs from the run outputs
 # --------------------------------------------------------------------------- #
 def build_detail(row, span, plddt) -> dict:
-    drivers = {prop: {"label": label, "tip": tip, "desc": desc,
+    drivers = {prop: {"label": label, "tip": tip,
+                      "desc": _PHYS_DRIVER_DESC.get(prop, ""),
                       "z": _fnum(row.get(f"{prop}_z"))}
-               for prop, label, tip, desc in _PHYS_DRIVER_FEATURES
+               for prop, label, tip in _PHYS_DRIVER_FEATURES
                if _fnum(row.get(f"{prop}_z")) is not None}
     return {
         "og": row["og"], "domain": row["domain"], "accession": row["accession"],
@@ -704,7 +698,7 @@ def main() -> int:
         _init_brief(detail, args.init_brief)
         return 0
     if not args.brief:
-        raise SystemExit("Pass --brief content.json (or --init-brief to scaffold one).")
+        raise SystemExit("Pass --brief briefs/content.json (or --init-brief to scaffold one).")
 
     div = build_divergence(_csv_rows(div_text), acc, og, dom, args.threshold, n_seqs)
     div["domain_span"] = span  # the figure places domain-track ticks within this span

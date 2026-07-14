@@ -98,9 +98,11 @@ signature lives in Evidence, pLDDT in the structure/footer.)
    row per property — **[z value] [continuous-colour box] [name]**; EVERY property is coloured on the
    continuous red↔blue z-ramp (`_pz_box_style`), not just the ±2 drivers (no cutoff lines / black box
    borders). RIGHT: the ±2-z hits, each with its **↑/↓ as the (coloured) bullet marker** and a **hover
-   tooltip** giving a one-line scientific gloss of the property (the **4th field of
-   `_PHYS_DRIVER_FEATURES`** in `build_candidate_brief.py`, carried through as
-   `phys_drivers[…]["desc"]`), then a **"Known gene ontology"** block (focal protein's UniProt GO by
+   tooltip** giving a one-line scientific gloss of the property (the **`_PHYS_DRIVER_DESC`** map in
+   `build_candidate_brief.py`, carried through as `phys_drivers[…]["desc"]`; the core
+   `(prop, label, tip)` definitions are **imported** from the pipeline package's
+   `lib/figures._PHYS_DRIVER_FEATURES` — single source, no drift), then a **"Known gene ontology"**
+   block (focal protein's UniProt GO by
    aspect). Rendered in a white card.
 2–5. **The embedded divergence figure** (verbatim from `render_divergence_figure.py`), whose own
    `1·/2·/3·` sections are **renumbered 2–5** for this list (in `_figure_block`): **2 · Variable
@@ -163,7 +165,7 @@ add or change a tweak).
 
 ## Producing `brief.json`
 
-`make brief-init OG=… DOMAIN=… ACC=… BRIEF=content.json` scaffolds a starter file with the
+`make brief-init OG=… DOMAIN=… ACC=… BRIEF=briefs/content.json` scaffolds a starter file with the
 provenance and structure fields auto-filled from the run data and the rest left as
 `TODO` placeholders — fill those from the `outlier-scoping` pass. Run that workflow first; it
 gives you everything below. Map it as:
@@ -201,9 +203,13 @@ It gathers every mechanical input from the run's S3 outputs (MSA, divergence/str
 tables, full-protein PDB), derives the JSONs, picks slice members, and renders the complete
 brief — figure block, 3D viewer, and all. You only author the content `brief.json`:
 
+Briefs are kept in a **local, gitignored `briefs/` dir** (both the content JSON and the rendered
+HTML) — they are **never committed** (they hold unpublished judgment + inlined structures; regenerate
+from the JSON). So keep `BRIEF=`/`OUT=` (and the raw `--brief`/`--out`) pointed under `briefs/`:
+
 ```bash
 make brief OG=OG0004809 DOMAIN=domain1 ACC=A0A3A2ZC54 \
-    BRIEF=content.json OUT=candidate_brief.html
+    BRIEF=briefs/content.json OUT=briefs/candidate_brief.html
 # RUN_ID defaults to data/figures/outlier_summary.meta.json; pass RUN_ID=… to override.
 # --no-structure (via BRIEF_FLAGS) skips the 3D viewer if AWS/AFDB access is unavailable.
 # Style (default | arcadia | arcadia_accessible) — pass via BRIEF_FLAGS, e.g.
@@ -234,7 +240,7 @@ ALWAYS pass the full figure inputs — and `--pdb`/`--lib` for the embedded 3D v
 brief renders complete:
 
 ```bash
-python scripts/render_candidate_brief.py brief.json \
+python scripts/render_candidate_brief.py briefs/brief.json \
     --divergence analyze_domain_divergence.json \   # save the MCP tool's JSON output
     --detail     get_domain_detail.json \
     --alignment  OG..._domain<n>.aln \               # from the run's domain_alignments/ on S3
@@ -245,7 +251,7 @@ python scripts/render_candidate_brief.py brief.json \
     --lib        scripts/assets/3Dmol-min.js \
     --metric grantham \          # initial residue-panel metric (use `driver` for charge/pI stories)
     --style default \            # default | arcadia | arcadia_accessible (WCAG 2.1 AA — use for shared briefs)
-    --out candidate_brief.html
+    --out briefs/candidate_brief.html   # briefs/ is a local, gitignored dir — briefs are never committed
 ```
 
 Pull the `.aln` from `…/domain_tree_analysis/domain_alignments/`, the two struct CSVs from
