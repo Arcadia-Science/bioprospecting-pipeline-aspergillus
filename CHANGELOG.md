@@ -14,8 +14,8 @@ Historical record of pipeline-refactor delivery, captured as the checklists that
   only the raw components (`aggregate_index` / `compute_composite` add the composite). Triage joins
   it as a **covariate** (`in_high_difficulty_alignment`, `composite_zscore ≥ 1.0`), contextualising
   outliers that sit in hypervariable/gappy alignments **without** counting toward
-  `n_modalities_flagging`. The heavier **Pythia** phylogenetic-difficulty section (needs `pypythia`
-  + `raxml-ng`) is **deferred** and still lives only in the notebook.
+  `n_modalities_flagging`. The source notebook's optional **Pythia** phylogenetic-difficulty
+  section (needs `pypythia` + `raxml-ng`) was intentionally **not** ported — out of scope.
 - **`acquire_structures --verify`** — a **read-only S3 integrity audit** (NOT offline: makes S3
   list/get calls, downloads nothing). Per completed proteome it compares UniProt-TSV accessions vs
   S3 PDBs vs S3 FASTA and writes `verification_detail/` + `v6_verification.csv`; exits non-zero on

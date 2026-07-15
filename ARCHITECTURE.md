@@ -15,14 +15,14 @@ The pipeline converts the original notebooks into a single orchestrated DAG over
 | Per-OG | `aspergillus_bioutility.steps.patristic_peripherality` | derived — per-(domain, leaf) MAD-z from the `domain_rf` trees (no notebook precursor) |
 | Per-OG | `aspergillus_bioutility.steps.structural_peripherality` | derived — per-(domain, member) all-vs-all TM MAD-z (no notebook precursor) |
 | Per-OG | `aspergillus_bioutility.steps.og_structural_alignment` | whole-protein + focal-domain superposition; drives the brief's 3D viewer (no notebook precursor) |
-| Per-OG | `aspergillus_bioutility.steps.msa_complexity` | from `notebooks/full_sequence/msa_complexity.ipynb` (Phase A metrics; Pythia section deferred) |
+| Per-OG | `aspergillus_bioutility.steps.msa_complexity` | from `notebooks/legacy/msa_complexity.ipynb` (metrics only; optional Pythia section intentionally not ported) |
 | Per-OG | `aspergillus_bioutility.steps.tm_scores` | from `notebooks/legacy/tmscore_vs_seqid.ipynb` |
 | Per-OG | `aspergillus_bioutility.steps.patristic_distances` | from `notebooks/legacy/patristic_distances.ipynb` |
 | Per-OG | `aspergillus_bioutility.steps.properties_outliers` | from `notebooks/legacy/properties_outliers.ipynb` |
 | Post-pipeline | `pipeline_refactor/notebooks/make_figures.ipynb` (via `make figures`) | renders figures → S3 + local HTML gallery |
 | Post-pipeline | `aspergillus_bioutility.steps.triage_outliers` | aggregates per-modality outliers, flags cross-modality candidates |
 
-`msa_complexity` is a per-OG step (from `msa_complexity.ipynb`), but its **composite** difficulty score is corpus-relative (min-max + z-score across the whole run) so it is computed at **aggregate** time; triage consumes it as a covariate, not a modality. Its heavy Pythia phylogenetic-difficulty section (needs `pypythia` + `raxml-ng`) is deferred (Phase B) and still lives only in the notebook. One-OG MSA+PDB recovery is now the `scripts/recover_og.py` CLI (was `notebooks/prep/recover_msa_and_pdbs.ipynb`). The reference/structure acquisition notebooks (`afdb_download.ipynb`, the TED/Pfam/CATH prep) are a once-per-species-set **bootstrap**, not part of the analysis DAG — they are now ported to the Nextflow `acquire.nf` workflow (`steps/acquire/*`); see §5.
+`msa_complexity` is a per-OG step (from `msa_complexity.ipynb`), but its **composite** difficulty score is corpus-relative (min-max + z-score across the whole run) so it is computed at **aggregate** time; triage consumes it as a covariate, not a modality. The notebook's optional Pythia phylogenetic-difficulty section (needs `pypythia` + `raxml-ng`) was intentionally **not** ported — out of scope. One-OG MSA+PDB recovery is now the `scripts/recover_og.py` CLI (was `notebooks/prep/recover_msa_and_pdbs.ipynb`). The reference/structure acquisition notebooks (`afdb_download.ipynb`, the TED/Pfam/CATH prep) are a once-per-species-set **bootstrap**, not part of the analysis DAG — they are now ported to the Nextflow `acquire.nf` workflow (`steps/acquire/*`); see §5. All of the original notebooks now live under `notebooks/legacy/` as provenance only.
 
 ## Design goals
 

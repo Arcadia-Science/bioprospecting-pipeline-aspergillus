@@ -94,7 +94,10 @@ data/protein_structures/alphafold/afdb_check_output/gcs_listing.txt
 data/protein_structures/alphafold/test_download/
 data/protein_structures/alphafold/afdb_check_output/accession_ids.csv
 data/protein_structures/alphafold/afdb_check_output/gcs_listing.txt
-data/protein_structures/alphafold/afdb_check_output/proteome_tables/UP000272442.tsv
+# Regenerable UniProt accession-list cache — written by acquire_structures
+# (ensure_proteome_tables, skip-if-exists). Only the acquisition bootstrap reads
+# these; the analysis DAG uses the present_genes rosters, not these TSVs.
+data/protein_structures/alphafold/afdb_check_output/proteome_tables/
 data/pairwise_patristic_distances/patristic_distances/*
 data/pairwise_patristic_distances/patristic_distances_all.csv.gz
 data/protein_structures/alphafold/ted_214m_per_chain_segmentation.tsv.gz

@@ -36,9 +36,7 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 │   └── tests/                      # ~280 offline + 2 slow integration tests
 │
 ├── notebooks/                      # Legacy/reference single-OG notebooks
-│   ├── legacy/                     # fully captured by lib/ — provenance only (see notebooks/legacy/README.md)
-│   ├── full_sequence/              # msa_complexity.ipynb (ported → lib/msa_complexity.py; Pythia section deferred)
-│   └── prep/                       # afdb_download (ported → acquire.nf); recovery → scripts/recover_og.py
+│   └── legacy/                     # all fully captured by lib/steps — provenance only (see notebooks/legacy/README.md)
 │
 ├── data/                           # Inputs (gitignored except for tracked indices)
 │   ├── protein_structures/alphafold/pdb_accessions/   # *_present_genes.txt per proteome
@@ -184,7 +182,7 @@ pytest pipeline_refactor/tests/ -m "not s3 and not slow and not legacy_data"    
 | What | Where | Notes |
 |---|---|---|
 | AWS credentials | `~/.aws/credentials` or env vars | Read access to `s3://arcadia-noveltree/` and read/write access to `s3://alphafold-v6-aspergillus-structures/` |
-| AlphaFold PDBs | `s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/<UPID>/<accession>.pdb` | Produced once by the acquisition bootstrap (`make nextflow-acquire`, i.e. `acquire.nf` / `steps/acquire/acquire_structures.py`; formerly `notebooks/prep/afdb_download.ipynb`) |
+| AlphaFold PDBs | `s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/<UPID>/<accession>.pdb` | Produced once by the acquisition bootstrap (`make nextflow-acquire`, i.e. `acquire.nf` / `steps/acquire/acquire_structures.py`; formerly `notebooks/legacy/afdb_download.ipynb`) |
 | `<UPID>_present_genes.txt` files | `data/protein_structures/alphafold/pdb_accessions/` | Reference lookup that maps accession → UPID |
 | TED domain lookup | `data/protein_structures/alphafold/ted_lookup.pkl` | For the `per_protein` method. Built once from the TED bulk TSV |
 | Pre-pressed Pfam-A.hmm | `data/domain_splitting/pfam_db/Pfam-A.hmm{,.h3?}` | For the `per_protein` method. `hmmpress` produces the four `.h3?` index files |
@@ -543,7 +541,7 @@ Each of the six notebook-derived steps has been validated against its legacy not
 
 The four derived steps (`domain_scoping`, `patristic_peripherality`, `structural_peripherality`, `og_structural_alignment`) have no legacy-notebook counterpart to diff against; they're covered by the unit-test suite and by the cross-orchestrator parity check below.
 
-`msa_complexity` was ported from `notebooks/full_sequence/msa_complexity.ipynb` (the Phase A alignment-difficulty metrics, cells 6/10/12/16, ported verbatim); its heavy Pythia phylogenetic-difficulty component (needs `pypythia` + `raxml-ng`) is deferred and still lives only in the notebook. It's covered by the unit-test suite.
+`msa_complexity` was ported from `notebooks/legacy/msa_complexity.ipynb` (the alignment-difficulty metrics, cells 6/10/12/16, ported verbatim). The notebook's optional Pythia phylogenetic-difficulty component (needs `pypythia` + `raxml-ng`) was evaluated and intentionally **not** ported — out of scope. It's covered by the unit-test suite.
 
 End-to-end full-mode integration smoke ran in 484 s on OG0003085 (all steps chained through the canonical `paths.*` URIs; the 484 s figure predates the `msa_complexity` step).
 
