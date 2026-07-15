@@ -2,6 +2,26 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-07-15 — `msa_complexity` per-OG step + `acquire_structures --verify`
+
+- **New per-OG step `msa_complexity`** (`lib/msa_complexity.py`, `steps/msa_complexity.py`,
+  Snakefile rule + aggregate + `TARGETS`; runs in **both** modes). Scores each OG's whole-OG
+  NovelTree MSA into per-column normalised Shannon entropy (÷ `ln 20`), gap fraction, ungapped
+  length CV, and sampled pairwise identity (cap 200 pairs, seed 0). Ported verbatim from
+  `notebooks/full_sequence/msa_complexity.ipynb` (cells 6/10/12/16). The **`composite_difficulty`**
+  score (min-max `length_cv` + weight-normalised mean, then `composite_zscore` across the run) is
+  **corpus-relative**, so it is computed at **aggregate** time, not per-OG — the per-OG step emits
+  only the raw components (`aggregate_index` / `compute_composite` add the composite). Triage joins
+  it as a **covariate** (`in_high_difficulty_alignment`, `composite_zscore ≥ 1.0`), contextualising
+  outliers that sit in hypervariable/gappy alignments **without** counting toward
+  `n_modalities_flagging`. The heavier **Pythia** phylogenetic-difficulty section (needs `pypythia`
+  + `raxml-ng`) is **deferred** and still lives only in the notebook.
+- **`acquire_structures --verify`** — a **read-only S3 integrity audit** (NOT offline: makes S3
+  list/get calls, downloads nothing). Per completed proteome it compares UniProt-TSV accessions vs
+  S3 PDBs vs S3 FASTA and writes `verification_detail/` + `v6_verification.csv`; exits non-zero on
+  genuine problems (missing structures / dups / overlap). Ported from `afdb_download.ipynb` §7.
+- Docs updated (README, ARCHITECTURE, Methods).
+
 ## 2026-07-15 — fold-CATH + supersplit are now the pipeline defaults
 
 - **`domain_method` default flipped `per_protein` → `foldseek_cath`**, and **`supersplit` default

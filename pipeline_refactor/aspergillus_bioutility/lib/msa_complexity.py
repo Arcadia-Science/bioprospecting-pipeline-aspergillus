@@ -395,7 +395,13 @@ def compute_composite(df: pd.DataFrame) -> pd.DataFrame:
     df["composite_difficulty"] = composite.to_numpy()
 
     mu, sd = np.nanmean(composite), np.nanstd(composite)
-    df["composite_zscore"] = ((composite - mu) / sd).to_numpy() if sd > 0 else 0.0
+    if sd > 0:
+        df["composite_zscore"] = ((composite - mu) / sd).to_numpy()
+    else:
+        # Degenerate (all composites equal / <=1 scored OG): z=0 where a
+        # composite exists, NaN where it doesn't (don't fabricate a 0 for
+        # too_few_seqs rows, which would read as in_high_difficulty=False).
+        df["composite_zscore"] = np.where(composite.isna().to_numpy(), np.nan, 0.0)
     return df.sort_values("composite_difficulty", ascending=False,
                           na_position="last").reset_index(drop=True)
 

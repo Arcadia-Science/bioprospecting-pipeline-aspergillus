@@ -77,7 +77,7 @@ One module returns the canonical URI for every artifact. Every script imports th
 
 ```python
 def domain_fasta(og: str, domain: int) -> str: ...
-def domain_pdb(og: str, domain: int) -> str: ...
+def domain_pdb(og: str, accession: str, domain: int | str) -> str: ...
 def tm_pairs(og: str) -> str: ...
 def patristic_csv(og: str, tree_set: str) -> str: ...
 # ...etc
@@ -162,13 +162,13 @@ the canonical local/dev path; Nextflow is for AWS-scale runs. Snakemake was chos
 - Per-OG wildcards are first-class: `output: paths.tm_pairs("{og}")` and Snakemake fans out automatically.
 - Built-in `--rerun-incomplete` and `--keep-going` give per-OG re-runnability for free.
 
-**Sentinel-file pattern.** Snakemake's idempotency depends on small local files it can stat. The heavy per-OG artifacts (alignments, PDBs, trees) live on S3 via `paths.*`. To bridge: every per-OG rule's output is `data/summaries/_fragments/<step>/<og>.csv` — a single-row CSV containing whatever the step's `process_orthogroup` returned. An aggregate rule concatenates all fragments into the canonical `paths.*_local()` summary CSV, so the final local output is identical to a sequential `make run-full` run. Fragment writes are atomic (tmp + rename) so a SIGKILL leaves the sentinel either absent or fully present — never corrupt.
+**Sentinel-file pattern.** Snakemake's idempotency depends on small local files it can stat. The heavy per-OG artifacts (alignments, PDBs, trees) live on S3 via `paths.*`. To bridge: every per-OG rule's output is `data/summaries/_fragments/<run_id>/<step>/<og>.csv` — a single-row CSV containing whatever the step's `process_orthogroup` returned. An aggregate rule concatenates all fragments into the canonical `paths.*_local()` summary CSV, so the final local output is identical to a sequential `make run-full` run. Fragment writes are atomic (tmp + rename) so a SIGKILL leaves the sentinel either absent or fully present — never corrupt.
 
 **Mode handling.** The Snakefile reads `config["mode"]` (passed in via `--config mode=domain_only` or via the YAML) and conditionally constructs the `rule all:` target list. Rules for skipped steps still exist but Snakemake won't invoke them.
 
 **Error handling.** Aggregation rules fail loudly (RuntimeError) when zero fragments exist but the OG list is non-empty, and warn when some fragments are missing — silently emitting empty aggregations was a stealth-failure-mode in earlier versions.
 
-**Second orchestrator — Nextflow (AWS-scale).** `pipeline_refactor/nextflow/` reproduces the same DAG in Nextflow for AWS Batch, and **coexists** with Snakemake rather than replacing it. Both orchestrators call the identical `lib.*.process_orthogroup` layer, so outputs match. To keep them in lockstep the sentinel/aggregate logic was extracted to `lib/aggregate.py` (`write_fragment` / `concatenate_fragments`), which the Snakefile now imports; the per-OG dispatch that was inline in the Snakefile `run:` blocks is mirrored in `steps/run_step.py`. The reference/structure bootstrap (once per species set) is the separate `acquire.nf` workflow, porting the `notebooks/prep` + `notebooks/domain` acquisition steps. Snakemake stays the canonical local/dev + A-B-parity path; Nextflow is for elastic cloud runs. Design detail + the AWS prerequisites checklist live in `pipeline_refactor/nextflow/README.md`.
+**Second orchestrator — Nextflow (AWS-scale).** `pipeline_refactor/nextflow/` reproduces the same DAG in Nextflow for AWS Batch, and **coexists** with Snakemake rather than replacing it. Both orchestrators call the identical `lib.*.process_orthogroup` layer, so outputs match. To keep them in lockstep the sentinel/aggregate logic was extracted to `lib/aggregate.py` (`write_fragment` / `concatenate_fragments`), which the Snakefile now imports; the per-OG dispatch that was inline in the Snakefile `run:` blocks is mirrored in `steps/run_step.py`. The reference/structure bootstrap (once per species set) is the separate `acquire.nf` workflow, porting the `notebooks/prep` + `notebooks/domain` acquisition steps. Its `acquire_structures` step also exposes a read-only `--verify` mode (a post-acquisition S3 integrity audit — UniProt-TSV accessions vs S3 PDBs vs S3 FASTA per proteome; makes S3 reads, downloads nothing; non-zero exit on missing structures / dups / overlap). Snakemake stays the canonical local/dev + A-B-parity path; Nextflow is for elastic cloud runs. Design detail + the AWS prerequisites checklist live in `pipeline_refactor/nextflow/README.md`.
 
 ## Sequence source for slicing — OG FASTA, not the WITCH MSA
 
@@ -278,10 +278,10 @@ Rule of thumb: anything that scales with the number of OGs (or O(N²) per OG) go
 | Structural alignment | `structural_alignment/results/<OG>_alignment.json` (Artifact A: transforms + per-domain transforms) | **S3** | One per OG; read by the brief's 3D viewer. |
 | Structural alignment | `structural_alignment/bundles/<OG>_superposed.tar.gz` (Artifact B: PyMOL bundle) | **S3** | Per-OG bundle of superposed PDBs. |
 | Structural alignment | Aggregated `og_structural_alignment_index.csv` (one row per OG) | **Local** | Small status table. |
-| TM-score | `{OG}_pairs.csv` (O(N²) per OG), `{OG}_regression.png` | **S3** | O(N²) blows up locally. |
+| TM-score | `tm_scores/results/{OG}_pairs.csv` (O(N²) per OG), `tm_scores/plots/{OG}_tm_vs_seqid.png` | **S3** | O(N²) blows up locally. |
 | TM-score | Run summary CSV (one row per OG with slope, R², n) | **Local** | Small, used for plots in the report. |
-| Patristic distances | `patristic_distances/<OG>.csv.gz`, `..._time_calibrated/<OG>.csv.gz` | **S3** | Many medium-sized files. |
-| Patristic distances | Combined `patristic_distances_all.csv.gz` (~65M rows) | **S3** | Too large for repo; rarely read interactively. |
+| Patristic distances | `patristic/original/<OG>.csv.gz`, `patristic/time_calibrated/<OG>.csv.gz` | **S3** | Many medium-sized files. |
+| Patristic distances | Combined `patristic/<tree_set>_all.csv.gz` (~65M rows) | **S3** | Too large for repo; rarely read interactively. |
 | Patristic distances | `og_discordance_summary.csv` (one row per OG) | **Local** | Small. |
 | Patristic distances | `pair_discordance.csv.gz` (per-pair) | **S3** | Pair-level table; large. |
 | Properties outliers | Per-OG outlier TSVs, per-OG PCA figures | **S3** | Per-OG. |
@@ -290,7 +290,14 @@ Rule of thumb: anything that scales with the number of OGs (or O(N²) per OG) go
 | Domain physchem | Cross-domain consensus outlier table | **Local** | Small. |
 | Domain RF | `domain_alignments/`, `domain_trees/`, `domain_matrices/`, `domain_patristic/` | **S3** | Massive — largest store by far. |
 | Domain RF | `domain_vs_og_rf.csv` (one row per (OG, domain)) | **Local** | Small. |
-| Domain RF | `domain_patristic_all.csv.gz` (concatenated long form) | **S3** | Large. |
+| Domain scoping | `domain_scoping/<OG>_domain<N>_{conservation,divergent,struct_conservation,struct_divergent}.csv` | **S3** | Per-(OG, domain) lookup tables. |
+| Domain scoping | Aggregated `domain_scoping_index.csv` (one row per OG) | **Local** | Small status table. |
+| Patristic peripherality | `patristic_peripherality/<OG>_patristic_peripherality.csv` (per-(domain, leaf)) | **S3** | Per-OG. |
+| Patristic peripherality | Aggregated `patristic_peripherality_index.csv` (one row per OG) | **Local** | Small. |
+| Structural peripherality | `structural_peripherality/<OG>_structural_peripherality.csv` (per-(domain, member)), `structural_peripherality/pairs/<OG>_domain<N>_pairs.csv` | **S3** | Per-OG + O(N²) pair CSVs. |
+| Structural peripherality | Aggregated `structural_peripherality_index.csv` (one row per OG) | **Local** | Small. |
+| MSA complexity | `msa_complexity/<OG>_msa_complexity.csv` (raw components; one row per OG) | **S3** | Per-OG. |
+| MSA complexity | Aggregated `msa_complexity_index.csv` (one row per OG + corpus-relative composite) | **Local** | Small; composite computed at aggregate time. |
 
 ### What "push to S3" actually means for compatibility
 

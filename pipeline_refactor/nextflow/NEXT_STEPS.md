@@ -34,6 +34,10 @@ clone is the right first confidence check anyway.
       embeds the run_id in S3 URIs). **Result: PARITY PASS** — every scientific column matches,
       incl. `domain_rf` `norm_rf` within the ~1% `-fast` tolerance.
 - Confirms the Nextflow port produces byte-identical science to Snakemake for this config.
+- ⚠️ **Post-dates this pass:** the `msa_complexity` per-OG step was added **after** 2026-07-14, so
+  its per-OG parity is **not yet in this byte-diff set** (only the 8 summary CSVs above were diffed;
+  `msa_complexity_index.csv` is a 9th to add). The per-OG task counts below (and in 1b) are likewise
+  pre-`msa_complexity` — the real full-mode per-OG task count is now one step higher per OG.
 
 ### 1b. Full-mode run on the 11 OGs — exercise the untested steps ✅ DONE (2026-07-14)
 - [x] Ran `--mode full` on the 11 (foldseek_cath + supersplit), run_id `2026_07_functest11_full`.

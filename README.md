@@ -15,12 +15,13 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 │   │   │   ├── cath_domain_splitting.py # per-OG, in DAG (fold-CATH method, structural)
 │   │   │   ├── domain_properties.py    # per-OG, in DAG
 │   │   │   ├── domain_rf.py            # per-OG, in DAG
+│   │   │   ├── msa_complexity.py       # per-OG, in DAG (alignment-difficulty metrics + composite)
 │   │   │   ├── tm_scores.py            # per-OG, in DAG (full mode)
 │   │   │   ├── patristic_distances.py  # per-OG, in DAG (full mode)
 │   │   │   ├── properties_outliers.py  # per-OG, in DAG (full mode)
 │   │   │   ├── figures.py              # post-pipeline: PNG → S3 + HTML gallery
 │   │   │   └── triage.py               # post-pipeline: ranked outliers + UniProt
-│   │   ├── steps/                  # CLI drivers (9 per-OG step CLIs + triage; run_step/aggregate_step/make_figures for Nextflow)
+│   │   ├── steps/                  # CLI drivers (11 per-OG step CLIs + triage; run_step/aggregate_step/make_figures for Nextflow)
 │   │   ├── orthogroups.py          # OG resolver (`all` or a text file)
 │   │   ├── paths.py                # Canonical S3/local URI scheme
 │   │   ├── io.py                   # fsspec + atomic-write + listdir_cached
@@ -59,7 +60,7 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 
 ## What the pipeline does
 
-Per orthogroup, the pipeline runs **ten** steps (which fall naturally into two groups):
+Per orthogroup, the pipeline runs **eleven** steps (which fall naturally into two groups):
 
 ### Domain steps — run in both modes
 
@@ -78,9 +79,9 @@ Per orthogroup, the pipeline runs **ten** steps (which fall naturally into two g
 
 | # | Step | What it does |
 |---|---|---|
-| 8 | `tm_scores` | All-vs-all TM-align of every member's AlphaFold structure, joined with three sequence-similarity metrics (column identity, shorter-sequence identity, BLOSUM62-normalised) read from the MSA columns. |
-| 9 | `patristic_distances` | Per-OG pairwise patristic distances against two NovelTree tree sets (`original` sequence-divergence, `time_calibrated` reconciled) plus per-OG regression forced through the origin → per-pair residual z-scores flag rate departures. |
-| 10 | `properties_outliers` | Whole-protein PCA + IsolationForest + Mahalanobis on NovelTree's pre-computed per-OG physicochemical property tables. |
+| 9 | `tm_scores` | All-vs-all TM-align of every member's AlphaFold structure, joined with three sequence-similarity metrics (column identity, shorter-sequence identity, BLOSUM62-normalised) read from the MSA columns. |
+| 10 | `patristic_distances` | Per-OG pairwise patristic distances against two NovelTree tree sets (`original` sequence-divergence, `time_calibrated` reconciled) plus per-OG regression forced through the origin → per-pair residual z-scores flag rate departures. |
+| 11 | `properties_outliers` | Whole-protein PCA + IsolationForest + Mahalanobis on NovelTree's pre-computed per-OG physicochemical property tables. |
 
 ### Domain-splitting methods (`DOMAIN_METHOD`) — a critical choice
 
@@ -261,6 +262,10 @@ produce identical outputs — pick by scale:
   The once-per-species-set reference/structure bootstrap (previously the
   `notebooks/prep` + `notebooks/domain` notebooks) is now the Nextflow
   `acquire.nf` workflow: `make nextflow-acquire SAMPLESHEET=... ACQUIRE_TEST=--acquire_test`.
+  To audit an existing acquisition, `python -m aspergillus_bioutility.steps.acquire.acquire_structures
+  --verify --samplesheet <sheet>` runs a read-only S3 integrity check (per completed proteome,
+  UniProt-TSV accessions vs S3 PDBs vs S3 FASTA → `v6_verification.csv`); it makes S3 list/get
+  calls but downloads nothing, and exits non-zero on missing structures / dups / overlap.
   **Status:** the `local` profile is validated (byte-identical to Snakemake — see "Validation
   status"); the `awsbatch` profile is **work-in-progress** (reference-data staging + profile
   provisioning still needed — see the Nextflow README's "Known limitations"). Don't plan a
@@ -406,6 +411,11 @@ domain_tree_analysis/
   domain_matrices/OG#######_domain<N>_distmat.csv
   domain_patristic/OG#######_domain<N>_patristic.csv.gz
   domain_vs_og_rf/OG#######_domain_rf_summary.csv
+domain_scoping/
+  OG#######_domain<N>_conservation.csv         # per-column sequence conservation
+  OG#######_domain<N>_divergent.csv            # per-member divergent-conserved positions
+  OG#######_domain<N>_struct_conservation.csv  # per-column structural conservation (RMSF + pLDDT)
+  OG#######_domain<N>_struct_divergent.csv     # per-member structurally-divergent positions
 patristic_peripherality/
   OG#######_patristic_peripherality.csv     # per-(OG, domain, leaf) MAD-z
 structural_peripherality/
@@ -436,6 +446,7 @@ data/summaries/
   domain_index.csv                       # from domain_splitting
   domain_consensus_outliers.csv          # from domain_properties
   domain_vs_og_rf.csv                    # from domain_rf
+  domain_scoping_index.csv               # from domain_scoping
   patristic_peripherality_index.csv      # from patristic_peripherality
   structural_peripherality_index.csv     # from structural_peripherality
   msa_complexity_index.csv               # from msa_complexity (+ corpus-relative composite)
@@ -532,7 +543,9 @@ Each of the six notebook-derived steps has been validated against its legacy not
 
 The four derived steps (`domain_scoping`, `patristic_peripherality`, `structural_peripherality`, `og_structural_alignment`) have no legacy-notebook counterpart to diff against; they're covered by the unit-test suite and by the cross-orchestrator parity check below.
 
-End-to-end full-mode integration smoke ran in 484 s on OG0003085 (all ten steps chained through the canonical `paths.*` URIs).
+`msa_complexity` was ported from `notebooks/full_sequence/msa_complexity.ipynb` (the Phase A alignment-difficulty metrics, cells 6/10/12/16, ported verbatim); its heavy Pythia phylogenetic-difficulty component (needs `pypythia` + `raxml-ng`) is deferred and still lives only in the notebook. It's covered by the unit-test suite.
+
+End-to-end full-mode integration smoke ran in 484 s on OG0003085 (all steps chained through the canonical `paths.*` URIs; the 484 s figure predates the `msa_complexity` step).
 
 **Snakemake ↔ Nextflow parity (2026-07-14):** the Nextflow port produces byte-identical scientific output to Snakemake — an independent from-scratch recompute of the 11-OG functional-test set (`domain_only`, `foldseek_cath`, `supersplit`) matched all 8 summary CSVs on every scientific column (only the run-id-bearing `paths_written` differs), including `domain_rf` `norm_rf` within the ~1 % `-fast` tolerance.
 

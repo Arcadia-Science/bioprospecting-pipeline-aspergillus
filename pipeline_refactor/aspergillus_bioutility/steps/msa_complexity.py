@@ -73,6 +73,17 @@ def main(argv: list[str] | None = None) -> int:
         results = [_process_one(og, **fn_args) for og in ogs]
 
     # Compute the corpus-relative composite across every scored OG (cell 16).
+    # The composite (min-max length_cv + z-score) is relative to the OG SET it's
+    # computed over, so a subset run yields a subset-relative composite. Warn so
+    # nobody treats a partial run's index as corpus-wide (the Snakemake/Nextflow
+    # aggregate path computes it over ALL fragments, which is the canonical one).
+    if str(args.orthogroups) != "all":
+        logger.warning(
+            "--orthogroups=%s is not the full corpus: composite_difficulty / "
+            "composite_zscore in %s will be relative to THIS %d-OG subset, not "
+            "the whole run. Use the aggregate over all OGs for the canonical composite.",
+            args.orthogroups, "msa_complexity_index.csv", len(ogs),
+        )
     summary = lib.compute_composite(pd.DataFrame(results))
     summary_path = paths.msa_complexity_index_local(cfg=cfg)
     bio_io.atomic_write_dataframe(summary, summary_path, index=False)
