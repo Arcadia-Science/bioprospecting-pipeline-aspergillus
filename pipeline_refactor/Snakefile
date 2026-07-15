@@ -284,6 +284,22 @@ rule patristic_peripherality:
         _write_fragment(output[0], result)
 
 
+rule msa_complexity:
+    """Per-OG MSA complexity/difficulty metrics from the whole-OG NovelTree MSA.
+
+    No upstream dep — it only reads the NovelTree alignment (a pipeline input),
+    so it can run in parallel with domain_splitting. Emits only the RAW metric
+    components; the corpus-relative composite is added in aggregate_msa_complexity.
+    Runs in every mode.
+    """
+    output: _fragment("msa_complexity", "{og}")
+    threads: 1
+    run:
+        from aspergillus_bioutility.lib import msa_complexity as mc
+        result = mc.process_orthogroup(wildcards.og, cfg=CFG)
+        _write_fragment(output[0], result)
+
+
 rule structural_peripherality:
     """Per-(OG, domain, member) structural peripherality (full all-vs-all
     TM-align, parallelized inside the rule via joblib). Needs:
@@ -425,6 +441,18 @@ rule aggregate_structural_peripherality:
         _concatenate_fragments("structural_peripherality", Path(output[0]))
 
 
+rule aggregate_msa_complexity:
+    """Concatenate per-OG MSA-complexity fragments AND add the corpus-relative
+    composite (min-max length_cv + z-score across the whole run). The composite
+    CANNOT be computed per-OG, so it lives here rather than in the per-OG rule."""
+    input: expand(_fragment("msa_complexity", "{og}"), og=OGS)
+    output: str(paths.msa_complexity_index_local(cfg=CFG))
+    run:
+        from aspergillus_bioutility.lib import msa_complexity as mc
+        fragments = sorted((FRAGMENTS_ROOT / "msa_complexity").glob("*.csv"))
+        mc.aggregate_index(fragments, Path(output[0]), OGS)
+
+
 rule aggregate_domain_scoping:
     input: expand(_fragment("domain_scoping", "{og}"), og=OGS)
     output: str(paths.domain_scoping_index_local(cfg=CFG))
@@ -447,6 +475,8 @@ TARGETS = [
     str(paths.structural_peripherality_index_local(cfg=CFG)),
     # Per-(OG, domain) scoping precomputes (conservation + divergent positions).
     str(paths.domain_scoping_index_local(cfg=CFG)),
+    # Per-OG MSA complexity/difficulty covariate (whole-OG alignment). Every mode.
+    str(paths.msa_complexity_index_local(cfg=CFG)),
     # Per-OG whole-protein structural alignment (transforms + PyMOL bundle). Runs
     # in every mode — only needs structures.
     str(paths.og_structural_alignment_index_local(cfg=CFG)),

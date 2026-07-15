@@ -86,6 +86,9 @@ logger = logging.getLogger(__name__)
 #: Under Gaussian-ish data at N≈30 leaves, z=3.5 corresponds to ~the top 0.05%.
 # Late imports (placed by the z-threshold constants they define, to avoid drift).
 from aspergillus_bioutility.lib.domain_splitting import base_domain, pdb_s3_key  # noqa: E402
+from aspergillus_bioutility.lib.msa_complexity import (  # noqa: E402
+    DEFAULT_HIGH_DIFFICULTY_ZSCORE,
+)
 from aspergillus_bioutility.lib.patristic_peripherality import (  # noqa: E402
     DEFAULT_PATRISTIC_Z_THRESHOLD,
 )
@@ -871,6 +874,56 @@ def annotate_with_gene_names(
     return out[front + rest]
 
 
+def _annotate_msa_difficulty(cross: pd.DataFrame, *, cfg: Config,
+                             z_threshold: float | None = None) -> pd.DataFrame:
+    """Merge the per-OG MSA-complexity covariate onto the cross-modality frame.
+
+    Adds `composite_difficulty`, `composite_zscore`, and the boolean
+    `in_high_difficulty_alignment` (`composite_zscore >= z_threshold`), joined on
+    `orthogroup`. This is a COVARIATE, NOT a modality: a call sitting in a
+    hypervariable / gappy alignment is more likely an alignment artifact, so it
+    *contextualises* calls and is deliberately NOT added to
+    `n_modalities_flagging`.
+
+    Best-effort: if the msa_complexity index is absent/empty the columns are
+    still added (NaN / False) so the cross_modality schema stays stable.
+    """
+    z_threshold = DEFAULT_HIGH_DIFFICULTY_ZSCORE if z_threshold is None else z_threshold
+
+    def _blank(df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()
+        df["composite_difficulty"] = np.nan
+        df["composite_zscore"] = np.nan
+        df["in_high_difficulty_alignment"] = False
+        return df
+
+    if cross.empty or "orthogroup" not in cross.columns:
+        return _blank(cross)
+    idx_path = paths.msa_complexity_index_local(cfg=cfg)
+    try:
+        mc = pd.read_csv(idx_path)
+    except (FileNotFoundError, pd.errors.EmptyDataError):
+        mc = pd.DataFrame()
+    if mc.empty or not {"orthogroup", "composite_zscore"} <= set(mc.columns):
+        logger.info("triage: no msa_complexity index at %s; MSA-difficulty covariate "
+                    "left blank", idx_path)
+        return _blank(cross)
+
+    keep = mc[["orthogroup", "composite_difficulty", "composite_zscore"]].copy()
+    keep["orthogroup"] = keep["orthogroup"].astype(str)
+    keep = keep.drop_duplicates("orthogroup")
+    cross = cross.copy()
+    cross["orthogroup"] = cross["orthogroup"].astype(str)
+    cross = cross.merge(keep, on="orthogroup", how="left")
+    cross["in_high_difficulty_alignment"] = (
+        cross["composite_zscore"] >= z_threshold
+    ).fillna(False)
+    logger.info("triage: %d/%d cross-modality row(s) sit in high-difficulty "
+                "alignments (composite_zscore >= %.2f)",
+                int(cross["in_high_difficulty_alignment"].sum()), len(cross), z_threshold)
+    return cross
+
+
 # ---------------------------------------------------------------------------
 # Top-level
 # ---------------------------------------------------------------------------
@@ -1013,6 +1066,10 @@ def triage(
         }
         cross["has_structure"] = cross["accession"].astype(str).map(_struct_avail)
 
+    # MSA-difficulty covariate (per-OG): contextualises calls that sit in
+    # hypervariable/gappy alignments. NOT a modality — see _annotate_msa_difficulty.
+    cross = _annotate_msa_difficulty(cross, cfg=cfg)
+
     # Annotate. Species comes from MSA headers; gene names from UniProt
     # (best-effort). `accession` is the join column for all four tables.
     if not skip_gene_lookup:
@@ -1084,6 +1141,10 @@ def triage(
              (cross.get("n_modalities_flagging_fdr", pd.Series(dtype=int)) >= 2)).sum())
         if not cross.empty else 0
     )
+    n_high_diff = (
+        int(cross.get("in_high_difficulty_alignment", pd.Series(dtype=bool)).sum())
+        if not cross.empty else 0
+    )
     lines = [
         f"Triage run summary  ({pd.Timestamp.now(tz='UTC'):%Y-%m-%d %H:%M:%S UTC})",
         "",
@@ -1104,6 +1165,10 @@ def triage(
         f"  CROSS-MODALITY FDR-controlled (n_modalities_flagging_fdr >=2): {n_cross_fdr}",
         f"  TRIPLE-FLAG    FDR-controlled (n_modalities_flagging_fdr >=3): {n_three_fdr}",
         f"  GOLD TIER (≥2 z-flagged modalities AND ≥2 FDR-flagged modalities): {n_gold}",
+        "",
+        "MSA-difficulty covariate (contextual, NOT counted as a modality):",
+        f"  cross-modality rows in high-difficulty alignments (composite z >= "
+        f"{DEFAULT_HIGH_DIFFICULTY_ZSCORE:g}): {n_high_diff}",
         "",
         f"  per-modality top-N kept:                            {n_top}",
         "",

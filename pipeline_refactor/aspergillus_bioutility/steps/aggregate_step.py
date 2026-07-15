@@ -85,6 +85,12 @@ def main(argv: list[str] | None = None) -> int:
         "aggregate: step=%s fragments=%d expected_ogs=%d -> %s",
         args.step, len(args.fragments), len(ogs), args.out,
     )
+    if args.step == "msa_complexity":
+        # Special: concat AND add the corpus-relative composite (min-max length_cv
+        # + z-score across the whole run), which can't be computed per-OG.
+        from aspergillus_bioutility.lib import msa_complexity as mc
+        mc.aggregate_index(args.fragments, args.out, ogs)
+        return 0
     agg_lib.concatenate_fragments(args.step, args.fragments, args.out, ogs)
     return 0
 

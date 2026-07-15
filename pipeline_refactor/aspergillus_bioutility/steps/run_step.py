@@ -99,6 +99,11 @@ def _run_patristic_peripherality(og, *, cfg, threads, args):
     return pp.process_orthogroup(og, cfg=cfg)
 
 
+def _run_msa_complexity(og, *, cfg, threads, args):
+    from aspergillus_bioutility.lib import msa_complexity as mc
+    return mc.process_orthogroup(og, cfg=cfg)
+
+
 def _run_structural_peripherality(og, *, cfg, threads, args):
     from aspergillus_bioutility.lib import structural_peripherality as sp
     return sp.process_orthogroup(og, cfg=cfg, threads=threads)
@@ -121,6 +126,7 @@ STEP_HANDLERS = {
     "patristic_distances": _run_patristic_distances,
     "properties_outliers": _run_properties_outliers,
     "patristic_peripherality": _run_patristic_peripherality,
+    "msa_complexity": _run_msa_complexity,
     "structural_peripherality": _run_structural_peripherality,
     "og_structural_alignment": _run_og_structural_alignment,
 }

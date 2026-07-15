@@ -783,3 +783,43 @@ def test_cross_modality_tolerates_missing_fdr_columns():
     cross = lib.cross_modality(physchem, pd.DataFrame(), pd.DataFrame())
     assert "n_modalities_flagging_fdr" in cross.columns
     assert (cross["n_modalities_flagging_fdr"] == 0).all()
+
+
+# ---------------------------------------------------------------------------
+# MSA-difficulty covariate
+# ---------------------------------------------------------------------------
+
+
+def _cross():
+    return pd.DataFrame([
+        {"orthogroup": "OG1", "domain": "domain1", "accession": "A1"},
+        {"orthogroup": "OG2", "domain": "domain1", "accession": "A2"},
+    ])
+
+
+def test_annotate_msa_difficulty_merges_and_flags(local_cfg):
+    """Covariate is merged per-OG and flags high-difficulty alignments; it is
+    NOT a modality (adds no n_modalities_flagging)."""
+    pd.DataFrame([
+        {"orthogroup": "OG1", "composite_difficulty": 0.9, "composite_zscore": 2.0},
+        {"orthogroup": "OG2", "composite_difficulty": 0.1, "composite_zscore": -1.0},
+    ]).to_csv(lib.paths.msa_complexity_index_local(cfg=local_cfg), index=False)
+
+    out = lib._annotate_msa_difficulty(_cross(), cfg=local_cfg).set_index("orthogroup")
+    assert out.loc["OG1", "in_high_difficulty_alignment"]      # z=2.0 >= 1.0
+    assert not out.loc["OG2", "in_high_difficulty_alignment"]  # z=-1.0
+    assert out.loc["OG1", "composite_difficulty"] == 0.9
+    assert "n_modalities_flagging" not in out.columns
+
+
+def test_annotate_msa_difficulty_missing_index_is_blank(local_cfg):
+    """No msa_complexity index -> columns still added (NaN / False)."""
+    out = lib._annotate_msa_difficulty(_cross(), cfg=local_cfg)
+    assert (~out["in_high_difficulty_alignment"]).all()
+    assert out["composite_zscore"].isna().all()
+
+
+def test_annotate_msa_difficulty_empty_cross_is_safe(local_cfg):
+    out = lib._annotate_msa_difficulty(pd.DataFrame(), cfg=local_cfg)
+    assert "in_high_difficulty_alignment" in out.columns
+    assert out.empty

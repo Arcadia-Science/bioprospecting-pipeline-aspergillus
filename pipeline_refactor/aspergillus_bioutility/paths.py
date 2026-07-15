@@ -186,6 +186,19 @@ def domain_consensus_outliers_local(*, cfg: Config | None = None) -> Path:
 # ---------------------------------------------------------------------------
 
 
+def msa_complexity(og: str, *, cfg: Config | None = None) -> str:
+    """Per-OG MSA-complexity metrics (raw components; one row). The composite
+    difficulty is added at aggregate time, not here — see lib/msa_complexity."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "msa_complexity", f"{og}_msa_complexity.csv")
+
+
+def msa_complexity_index_local(*, cfg: Config | None = None) -> Path:
+    """Aggregate (one row per OG) of MSA-complexity metrics + composite difficulty."""
+    cfg = _get_cfg(cfg)
+    return _local(cfg, "summaries", "msa_complexity_index.csv")
+
+
 def patristic_peripherality(og: str, *, cfg: Config | None = None) -> str:
     """Per-OG patristic peripherality z-scores. One row per (domain, leaf)."""
     cfg = _get_cfg(cfg)

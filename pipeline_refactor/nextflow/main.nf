@@ -22,6 +22,7 @@ include {
     RUN_STEP as DOMAIN_RF;
     RUN_STEP as DOMAIN_SCOPING;
     RUN_STEP as PATRISTIC_PERIPHERALITY;
+    RUN_STEP as MSA_COMPLEXITY;
     RUN_STEP as STRUCTURAL_PERIPHERALITY;
     RUN_STEP as TM_SCORES;
     RUN_STEP as PATRISTIC_DISTANCES;
@@ -58,6 +59,10 @@ workflow {
     // domain_properties, domain_rf depend on domain_splitting.
     dp = DOMAIN_PROPERTIES( ds.map { og, f -> tuple('domain_properties', og, [f]) } )
     rf = DOMAIN_RF( ds.map { og, f -> tuple('domain_rf', og, [f]) } )
+
+    // msa_complexity has NO upstream dep — it only reads the NovelTree MSA (an
+    // input), so it runs in parallel with domain_splitting. Both modes.
+    mc = MSA_COMPLEXITY( ogs.map { og -> tuple('msa_complexity', og, []) } )
 
     // Dual deps (domain_splitting + domain_rf) — the "OG0000220 incident" anti-race.
     ds_rf = ds.join(rf)  // tuple(og, ds_frag, rf_frag)
@@ -96,6 +101,7 @@ workflow {
         rf.map      { o, f -> f }.collect().map { tuple('domain_rf',                'domain_rf_combined.csv', it) },
         scoping.map { o, f -> f }.collect().map { tuple('domain_scoping',           'domain_scoping_index.csv', it) },
         pperi.map   { o, f -> f }.collect().map { tuple('patristic_peripherality',  'patristic_peripherality_index.csv', it) },
+        mc.map      { o, f -> f }.collect().map { tuple('msa_complexity',           'msa_complexity_index.csv', it) },
         speri.map   { o, f -> f }.collect().map { tuple('structural_peripherality', 'structural_peripherality_index.csv', it) },
         oga.map     { o, f -> f }.collect().map { tuple('og_structural_alignment',  'og_structural_alignment_index.csv', it) },
     )

@@ -563,8 +563,211 @@ def _build_parser() -> argparse.ArgumentParser:
                         "NO network calls (no UniProt, no AFDB). Use to verify "
                         "idempotency without initiating any download.")
     p.add_argument("--qc", action="store_true",
-                   help="(reserved) run optional GBIF/pLDDT QC — off the critical path.")
+                   help="After the run, write proteome-size QC (per-proteome summary CSV + "
+                        "size histogram) to the work dir. (GBIF/pLDDT QC from the notebook "
+                        "are intentionally not ported.)")
+    p.add_argument("--verify", action="store_true",
+                   help="Read-only S3 integrity audit (NOT offline — makes S3 list/get calls): "
+                        "per completed proteome, compare UniProt-TSV accessions vs S3 PDBs vs S3 "
+                        "FASTA and write verification_detail/ + v6_verification.csv. Exits "
+                        "non-zero on genuine problems (missing structures / dups / overlap).")
     return p
+
+
+def _write_qc_report(cfg: AcquireConfig, summary: list[dict]) -> None:
+    """Post-run proteome-size QC: a per-proteome summary CSV + a size histogram.
+
+    Ported from the notebook's proteome-size QC. (The notebook's GBIF taxonomy check
+    and pLDDT QC are intentionally NOT ported.)
+    """
+    rows = [
+        {"up_id": r.get("up_id"),
+         "present": r.get("present", 0) or 0,
+         "missing": r.get("missing", 0) or 0,
+         "total": (r.get("present", 0) or 0) + (r.get("missing", 0) or 0)}
+        for r in summary if not r.get("error")
+    ]
+    if not rows:
+        logger.warning("--qc: no successful proteomes to summarize")
+        return
+    df = pd.DataFrame(rows).sort_values("total", ascending=False)
+    cfg.work_dir.mkdir(parents=True, exist_ok=True)
+    csv_path = cfg.work_dir / "proteome_size_summary.csv"
+    df.to_csv(csv_path, index=False)
+    logger.info("--qc: wrote %s (%d proteomes)", csv_path, len(df))
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        fig, ax = plt.subplots(figsize=(7, 4))
+        ax.hist(df["total"], bins=30, color="#4C72B0", edgecolor="white")
+        ax.set_xlabel("proteome size (genes)")
+        ax.set_ylabel("number of proteomes")
+        ax.set_title("AFDB proteome sizes")
+        fig.tight_layout()
+        png_path = cfg.work_dir / "proteome_size_hist.png"
+        fig.savefig(png_path)
+        plt.close(fig)
+        logger.info("--qc: wrote %s", png_path)
+    except Exception as e:  # noqa: BLE001 - QC is best-effort; never fail the run on a plot
+        logger.warning("--qc: histogram skipped (%s)", e)
+
+
+# --------------------------------------------------------------------------- #
+# --verify: read-only S3 integrity audit (afdb_download.ipynb §7).
+# NOT offline: makes S3 LIST/GET calls. Compares three accession sources per
+# proteome -- UniProt TSV vs S3 PDBs vs S3 FASTA -- and flags divergence.
+# --------------------------------------------------------------------------- #
+_PDB_NAME_RE = re.compile(r"([A-Z0-9]+)\.pdb$")
+
+
+def _dups(seen: list[str]) -> list[str]:
+    counts: dict[str, int] = {}
+    for a in seen:
+        counts[a] = counts.get(a, 0) + 1
+    return sorted(a for a, c in counts.items() if c > 1)
+
+
+def _s3_pdb_accessions(s3, cfg: AcquireConfig, up_id: str) -> tuple[set[str], list[str]]:
+    """Unique accessions (and any duplicates) among `<structures_prefix><up_id>/<acc>.pdb`."""
+    paginator = s3.get_paginator("list_objects_v2")
+    prefix = f"{cfg.structures_prefix}{up_id}/"
+    seen: list[str] = []
+    for page in paginator.paginate(Bucket=cfg.s3_bucket, Prefix=prefix):
+        for obj in page.get("Contents", []) or []:
+            m = _PDB_NAME_RE.match(obj["Key"].rsplit("/", 1)[-1])
+            if m:
+                seen.append(m.group(1))
+    return set(seen), _dups(seen)
+
+
+def _s3_fasta_accessions(s3, cfg: AcquireConfig, up_id: str) -> tuple[set[str], list[str]]:
+    """Accessions parsed from `<sequences_prefix><up_id>.fasta` headers (unified parser)."""
+    from botocore.exceptions import ClientError
+    key = f"{cfg.sequences_prefix}{up_id}.fasta"
+    try:
+        body = s3.get_object(Bucket=cfg.s3_bucket, Key=key)["Body"].read().decode()
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") in ("NoSuchKey", "404", "NoSuchBucket"):
+            return set(), []
+        raise
+    seen = [a for a in (parse_fasta_accession(ln) for ln in body.splitlines()) if a]
+    return set(seen), _dups(seen)
+
+
+def _tsv_accessions(cfg: AcquireConfig, up_id: str) -> set[str]:
+    """UniProt `Entry` accessions from the cached proteome TSV (empty set if missing/empty)."""
+    tsv = cfg.proteome_tables_dir / f"{up_id}.tsv"
+    if not tsv.exists():
+        return set()
+    try:
+        return set(pd.read_csv(tsv, sep="\t", usecols=["Entry"])["Entry"].dropna())
+    except (ValueError, KeyError, pd.errors.EmptyDataError):
+        return set()
+
+
+def _write_verification_detail(path: Path, up: str, tsv_n: int, pdb_n: int, fasta_n: int,
+                               missing: set[str], extra: set[str], overlap: set[str],
+                               pdb_dups: list[str], fasta_dups: list[str]) -> None:
+    with path.open("w") as f:
+        f.write(f"Proteome: {up}\n")
+        f.write(f"TSV total:           {tsv_n:,}\n")
+        f.write(f"S3 PDB unique:       {pdb_n:,}\n")
+        f.write(f"S3 FASTA unique:     {fasta_n:,}\n\n")
+        for label, items in (
+            (f"{len(missing)} accession(s) MISSING (in TSV, not in S3)", sorted(missing)),
+            (f"{len(extra)} accession(s) EXTRA (in S3, not in TSV)", sorted(extra)),
+            (f"{len(overlap)} accession(s) IN BOTH PDB AND FASTA", sorted(overlap)),
+            (f"{len(pdb_dups)} accession(s) DUPLICATED in PDB folder", pdb_dups),
+            (f"{len(fasta_dups)} accession(s) DUPLICATED in FASTA file", fasta_dups),
+        ):
+            if items:
+                f.write(f"--- {label} ---\n")
+                f.write("\n".join(items) + "\n\n")
+
+
+def _write_verification_report(cfg: AcquireConfig, up_ids: list[str]) -> int:
+    """Audit every completed proteome; write detail files + v6_verification.csv.
+
+    Returns the number of proteomes with *genuine* problems (missing structures,
+    per-source duplicates, or PDB/FASTA overlap). `extra`-only rows -- expected for
+    non-UniProt proteomes whose TSV is empty -- are reported but do NOT count.
+    """
+    s3 = boto3.client("s3")
+    to_verify = [
+        up for up in up_ids
+        if (cfg.present_genes_dir / f"{up}_present_genes.txt").exists()
+        and (cfg.present_genes_dir / f"{up}_missing_genes.txt").exists()
+    ]
+    if not to_verify:
+        logger.warning("--verify: no completed proteomes found (need both "
+                       "%s/<UP>_present_genes.txt and _missing_genes.txt)", cfg.present_genes_dir)
+        return 0
+
+    detail_dir = cfg.work_dir / "verification_detail"
+    detail_dir.mkdir(parents=True, exist_ok=True)
+    logger.info("--verify: auditing %d completed proteome(s) against S3 (read-only)...",
+                len(to_verify))
+
+    rows = []
+    n_problems = 0
+    for i, up in enumerate(to_verify, 1):
+        tsv_accs = _tsv_accessions(cfg, up)
+        pdb_accs, pdb_dups = _s3_pdb_accessions(s3, cfg, up)
+        fasta_accs, fasta_dups = _s3_fasta_accessions(s3, cfg, up)
+
+        s3_accs = pdb_accs | fasta_accs
+        missing = tsv_accs - s3_accs
+        extra = s3_accs - tsv_accs
+        overlap = pdb_accs & fasta_accs
+
+        ok = not (missing or extra or overlap or pdb_dups or fasta_dups)
+        # `extra` alone (e.g. non-UniProt proteomes with empty TSV) is informational,
+        # not a download failure -- exclude it from the exit-gating problem count.
+        genuine = bool(missing or overlap or pdb_dups or fasta_dups)
+        note = ""
+        if extra and not tsv_accs and up in cfg.non_uniprot:
+            note = "non_uniprot(empty TSV; extra expected)"
+        if genuine:
+            n_problems += 1
+
+        rows.append({
+            "up_id": up, "tsv_total": len(tsv_accs),
+            "s3_pdb": len(pdb_accs), "s3_fasta": len(fasta_accs), "s3_total": len(s3_accs),
+            "missing": len(missing), "extra": len(extra), "overlap_pdb_fasta": len(overlap),
+            "pdb_duplicates": len(pdb_dups), "fasta_duplicates": len(fasta_dups),
+            "match": ok, "genuine_problem": genuine, "note": note,
+        })
+
+        # Machine-readable missing list (consumed by recovery); remove when empty.
+        struct = detail_dir / f"{up}_missing.txt"
+        if missing:
+            struct.write_text("\n".join(sorted(missing)) + "\n")
+        elif struct.exists():
+            struct.unlink()
+
+        if not ok:
+            _write_verification_detail(
+                detail_dir / f"{up}_verification.txt", up,
+                len(tsv_accs), len(pdb_accs), len(fasta_accs),
+                missing, extra, overlap, pdb_dups, fasta_dups)
+
+        flag = "OK    " if ok else ("EXTRA " if not genuine else "ISSUES")
+        logger.info("[verify] [%2d/%d] %-12s %s tsv=%6d pdb=%6d fasta=%5d "
+                    "missing=%3d extra=%3d overlap=%3d dups=%d/%d %s",
+                    i, len(to_verify), up, flag, len(tsv_accs), len(pdb_accs), len(fasta_accs),
+                    len(missing), len(extra), len(overlap), len(pdb_dups), len(fasta_dups), note)
+
+    df = pd.DataFrame(rows)
+    out_csv = cfg.work_dir / "v6_verification.csv"
+    df.to_csv(out_csv, index=False)
+    n_clean = int(df["match"].sum())
+    logger.info("--verify: %d verified, %d clean, %d with genuine problems -> %s",
+                len(df), n_clean, n_problems, out_csv)
+    if n_problems:
+        logger.warning("--verify: %d proteome(s) have missing structures / dups / overlap; "
+                       "see %s/*_verification.txt", n_problems, detail_dir)
+    return n_problems
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -572,9 +775,6 @@ def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     cfg_pipeline = load_config(args.config)
     acfg = _build_cfg(args, cfg_pipeline)
-
-    if args.qc:
-        logger.warning("--qc: GBIF/pLDDT QC not ported to the critical path; ignoring.")
 
     up_ids = resolve_up_ids(args.samplesheet, acfg.overrides)
     logger.info("resolved %d UP ID(s) from %s", len(up_ids), args.samplesheet)
@@ -598,6 +798,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if n_dl == 0 else 2  # exit 2 signals "a real run would download"
 
     ensure_proteome_tables(acfg, up_ids)
+
+    # Read-only integrity audit against S3 (standalone; runs after the TSVs exist,
+    # before any download). Exit non-zero iff genuine problems were found.
+    if args.verify:
+        n_problems = _write_verification_report(acfg, up_ids)
+        return 1 if n_problems else 0
 
     if args.test:
         # Smallest proteome (by TSV row count), capped to a handful of accessions.
@@ -627,6 +833,8 @@ def main(argv: list[str] | None = None) -> int:
             summary.append({"up_id": up, "error": str(e)})
     n_fail = sum(1 for r in summary if r.get("error"))
     logger.info("done: %d proteomes, %d failed", len(summary), n_fail)
+    if args.qc:
+        _write_qc_report(acfg, summary)
     return 1 if n_fail else 0
 
 

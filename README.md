@@ -34,12 +34,10 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 │   │                               # modules/, nextflow.config, Dockerfile; see its README.md
 │   └── tests/                      # ~280 offline + 2 slow integration tests
 │
-├── notebooks/                      # Legacy single-OG notebooks (debug + reference)
-│   ├── prep/                       # afdb_download (now ported → nextflow acquire.nf), recover_msa_and_pdbs
-│   ├── full_sequence/              # msa_complexity, patristic_distances,
-│   │                               # tmscore_vs_seqid, properties_outliers
-│   └── domain/                     # domain_splitting, domain_properties,
-│                                   # domain_tree_rf_discordance
+├── notebooks/                      # Legacy/reference single-OG notebooks
+│   ├── legacy/                     # fully captured by lib/ — provenance only (see notebooks/legacy/README.md)
+│   ├── full_sequence/              # msa_complexity.ipynb (ported → lib/msa_complexity.py; Pythia section deferred)
+│   └── prep/                       # afdb_download (ported → acquire.nf); recovery → scripts/recover_og.py
 │
 ├── data/                           # Inputs (gitignored except for tracked indices)
 │   ├── protein_structures/alphafold/pdb_accessions/   # *_present_genes.txt per proteome
@@ -74,6 +72,7 @@ Per orthogroup, the pipeline runs **ten** steps (which fall naturally into two g
 | 5 | `patristic_peripherality` | Per-(OG, domain, leaf) MAD-z of mean patristic distance over the domain tree from step 3. High `|z|` = leaf sits on a long, lonely branch. Outlier flag at `|z| > 3.5` (`DEFAULT_PATRISTIC_Z_THRESHOLD`). |
 | 6 | `structural_peripherality` | Full all-vs-all TM-align over the sliced domain PDBs → per-`(OG, domain, accession)` MAD-z of mean TM-score vs the length-matched bulk (length outliers excluded from the baseline — see `Methods.md`). Outlier flag at `z ≥ 3.5`. Also writes a per-pair TM/identity CSV. |
 | 7 | `og_structural_alignment` | Per-OG whole-protein superposition: TM-aligns every structured member onto the OG **medoid** (+ focal-domain-centred transforms), emitting a transforms JSON (drives the brief's 3D viewer) + a PyMOL bundle. Runs in both modes; details in `ARCHITECTURE.md`. |
+| 8 | `msa_complexity` | Per-OG alignment-difficulty metrics from the whole-OG NovelTree MSA (column entropy, gap fraction, length CV, sampled pairwise identity) → a **composite difficulty** score. No upstream dep (reads only the MSA, runs parallel to `domain_splitting`). The composite is **corpus-relative** (min-max + z-score across the whole run) so it is computed at aggregate time, not per-OG. Triage consumes it as a **covariate** (`in_high_difficulty_alignment`), NOT as a modality. |
 
 ### Whole-protein steps — only in `--mode full`
 
@@ -133,6 +132,7 @@ mandatory root gate; everything depends on it, so you always get it.
 | `patristic_peripherality` | Per-(domain, leaf) MAD-z of mean patristic distance — flags long, lonely branches. | ✅ | ✅ |
 | `structural_peripherality` | Per-(domain, member) all-vs-all TM-align MAD-z — structural outliers within a domain family. | ✅ | ✅ |
 | `og_structural_alignment` | Whole-protein superposition onto the OG medoid → transforms JSON + PyMOL bundle.¹ | ✅ | ✅ |
+| `msa_complexity` | Per-OG alignment-difficulty metrics + corpus-relative composite (triage **covariate**, not a modality). | ✅ | ✅ |
 | `tm_scores` | Whole-protein all-vs-all TM-align + sequence-similarity regression (**O(N²)** — the wall-clock driver). | ❌ | ✅ |
 | `patristic_distances` | Whole-protein patristic distances vs two NovelTree tree sets + cross-tree-set discordance. | ❌ | ✅ |
 | `properties_outliers` | Whole-protein PCA + IsolationForest on NovelTree's per-OG property tables. | ❌ | ✅ |
@@ -378,15 +378,6 @@ To pin permanently, edit `pipeline_refactor/pipeline.yaml`:
 run_id: 2026_06_my_run     # any string matching ^[0-9]{4}_[0-9]{2}_[A-Za-z0-9_\-]+$
 ```
 
-If you ever end up with outputs scattered across multiple run-id prefixes (e.g. you ran the pipeline before sticky-`auto` was added), use the consolidation script to copy everything into one canonical prefix server-side:
-
-```bash
-python scripts/consolidate_run_ids.py \
-    --target 2026_06_consolidated \
-    --source 2026_06_old_id_1 2026_06_old_id_2 \
-    --dry-run        # remove --dry-run to actually copy
-```
-
 ---
 
 ## Outputs
@@ -420,6 +411,8 @@ patristic_peripherality/
 structural_peripherality/
   OG#######_structural_peripherality.csv    # per-(OG, domain, accession) MAD-z
   OG#######_domain<N>_pairs.csv             # per-pair TM + seqid + length flags
+msa_complexity/
+  OG#######_msa_complexity.csv              # per-OG raw difficulty metrics (composite added at aggregate)
 structural_alignment/                       # from og_structural_alignment (both modes)
   results/OG#######_alignment.json          # Artifact A: per-member 4x4 transforms
   bundles/OG#######_superposed.tar.gz       # Artifact B: pre-superposed PDBs + view.pml
@@ -445,6 +438,7 @@ data/summaries/
   domain_vs_og_rf.csv                    # from domain_rf
   patristic_peripherality_index.csv      # from patristic_peripherality
   structural_peripherality_index.csv     # from structural_peripherality
+  msa_complexity_index.csv               # from msa_complexity (+ corpus-relative composite)
   og_structural_alignment_index.csv      # from og_structural_alignment
   tm_run_summary.csv                     # from tm_scores             (full mode only)
   og_discordance_summary.csv             # from patristic_distances   (full mode only)
@@ -550,12 +544,12 @@ The notebooks under `notebooks/` are kept for **interactive single-OG inspection
 
 | Notebook | Equivalent Snakemake step |
 |---|---|
-| `notebooks/domain/domain_splitting.ipynb` | `aspergillus_bioutility.lib.domain_splitting.process_orthogroup` |
-| `notebooks/domain/domain_properties.ipynb` | `aspergillus_bioutility.lib.domain_properties.process_orthogroup` |
-| `notebooks/domain/domain_tree_rf_discordance.ipynb` | `aspergillus_bioutility.lib.domain_rf.process_orthogroup` |
-| `notebooks/full_sequence/tmscore_vs_seqid.ipynb` | `aspergillus_bioutility.lib.tm_scores.process_orthogroup` |
-| `notebooks/full_sequence/patristic_distances.ipynb` | `aspergillus_bioutility.lib.patristic_distances.process_orthogroup` |
-| `notebooks/full_sequence/properties_outliers.ipynb` | `aspergillus_bioutility.lib.properties_outliers.process_orthogroup` |
+| `notebooks/legacy/domain_splitting.ipynb` | `aspergillus_bioutility.lib.domain_splitting.process_orthogroup` |
+| `notebooks/legacy/domain_properties.ipynb` | `aspergillus_bioutility.lib.domain_properties.process_orthogroup` |
+| `notebooks/legacy/domain_tree_rf_discordance.ipynb` | `aspergillus_bioutility.lib.domain_rf.process_orthogroup` |
+| `notebooks/legacy/tmscore_vs_seqid.ipynb` | `aspergillus_bioutility.lib.tm_scores.process_orthogroup` |
+| `notebooks/legacy/patristic_distances.ipynb` | `aspergillus_bioutility.lib.patristic_distances.process_orthogroup` |
+| `notebooks/legacy/properties_outliers.ipynb` | `aspergillus_bioutility.lib.properties_outliers.process_orthogroup` |
 
 The orchestrator and CLI are the **canonical** entry points; the notebooks are reference / debug-only.
 

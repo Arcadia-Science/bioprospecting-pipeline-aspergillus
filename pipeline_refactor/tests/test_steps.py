@@ -1,4 +1,4 @@
-"""Smoke tests for the six step-driver CLIs.
+"""Smoke tests for the per-OG step-driver CLIs.
 
 These tests cover the seam between `python -m aspergillus_bioutility.steps.<X>`
 and the underlying `lib.process_orthogroup`. We don't reach into the libs
@@ -29,13 +29,28 @@ from aspergillus_bioutility.steps import (
     domain_rf as step_drf,
 )
 from aspergillus_bioutility.steps import (
+    domain_scoping as step_dsc,
+)
+from aspergillus_bioutility.steps import (
     domain_splitting as step_ds,
+)
+from aspergillus_bioutility.steps import (
+    msa_complexity as step_mc,
+)
+from aspergillus_bioutility.steps import (
+    og_structural_alignment as step_oga,
 )
 from aspergillus_bioutility.steps import (
     patristic_distances as step_pd,
 )
 from aspergillus_bioutility.steps import (
+    patristic_peripherality as step_pp,
+)
+from aspergillus_bioutility.steps import (
     properties_outliers as step_po,
+)
+from aspergillus_bioutility.steps import (
+    structural_peripherality as step_sp,
 )
 from aspergillus_bioutility.steps import (
     tm_scores as step_tm,
@@ -45,6 +60,11 @@ ALL_STEPS = [
     ("domain_splitting", step_ds, {"full", "domain_only"}),
     ("domain_properties", step_dp, {"full", "domain_only"}),
     ("domain_rf", step_drf, {"full", "domain_only"}),
+    ("domain_scoping", step_dsc, {"full", "domain_only"}),
+    ("patristic_peripherality", step_pp, {"full", "domain_only"}),
+    ("msa_complexity", step_mc, {"full", "domain_only"}),
+    ("structural_peripherality", step_sp, {"full", "domain_only"}),
+    ("og_structural_alignment", step_oga, {"full", "domain_only"}),
     ("tm_scores", step_tm, {"full"}),
     ("patristic_distances", step_pd, {"full"}),
     ("properties_outliers", step_po, {"full"}),
@@ -163,13 +183,21 @@ def _mock_result(error: bool = False):
 @pytest.mark.parametrize(
     "module,extra_args",
     [
-        (step_ds, []),
+        # per_protein: exercises the mocked lib.process_orthogroup (default is now foldseek_cath).
+        (step_ds, ["--domain-method", "per_protein"]),
         (step_dp, []),
         (step_drf, ["--threads", "1"]),
+        (step_dsc, ["--threads", "1"]),
+        (step_pp, []),
+        (step_mc, []),
+        (step_sp, ["--threads", "1"]),
+        (step_oga, []),
         (step_tm, ["--threads", "1"]),
         (step_po, []),
     ],
-    ids=["domain_splitting", "domain_properties", "domain_rf", "tm_scores", "properties_outliers"],
+    ids=["domain_splitting", "domain_properties", "domain_rf", "domain_scoping",
+         "patristic_peripherality", "msa_complexity", "structural_peripherality",
+         "og_structural_alignment", "tm_scores", "properties_outliers"],
 )
 def test_driver_writes_summary_and_returns_zero_on_success(
     module, extra_args, local_cfg_path, og_file, monkeypatch
@@ -203,7 +231,11 @@ def test_driver_returns_nonzero_when_any_og_fails(local_cfg_path, og_file, monke
     monkeypatch.setattr(
         step_ds.orthogroups, "resolve_orthogroups", lambda *a, **k: ["OG0000001", "OG0000002"]
     )
-    rc = step_ds.main(["--orthogroups", str(og_file), "--config", str(local_cfg_path)])
+    # per_protein: the injected failure is on lib.process_orthogroup (default is now foldseek_cath).
+    rc = step_ds.main(
+        ["--orthogroups", str(og_file), "--config", str(local_cfg_path),
+         "--domain-method", "per_protein"]
+    )
     assert rc == 1
 
 
