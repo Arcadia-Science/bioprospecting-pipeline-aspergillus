@@ -13,14 +13,13 @@ Owner legend: **[C]** = Claude (code + local runs), **[U]** = you (creds / AWS /
 
 ---
 
-## Phase 0 — Nail down the baseline (blocking, 5 min) [U]
+## Phase 0 — Baseline (fresh clone: nothing to do here) [U]
 
-- [ ] Confirm which orchestrator produced the current `data/summaries/` (the 11-OG
-      domain_only run): `make nextflow …` or `make snakemake …`? `pipeline.lock` says
-      `run_id=2026_07_cath_test_funpymol2`, but that file is Snakefile-written and may be
-      stale. This decides which half of the parity check (Phase 1a) is already done.
-- [ ] Record the exact config used (mode, `DOMAIN_METHOD`, `SUPERSPLIT`, run_id) so the
-      counterpart run matches it.
+`data/summaries/`, `data/figures/`, and `pipeline.lock` are gitignored, so a fresh clone has
+no prior run to reconcile — **start at Phase 1**. (This phase only mattered for the original
+owner, who had a working tree with a completed 11-OG run to identify.) Parity (Phase 1a) was
+already established on the owner's machine — see its ✅ entry — but re-running it from a clean
+clone is the right first confidence check anyway.
 
 ---
 

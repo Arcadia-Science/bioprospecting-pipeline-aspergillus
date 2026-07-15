@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
-"""Render the interactive HTML gallery for ANY run_id, reading figures from S3
+"""Standalone helper — read-only gallery from existing S3 figures.
+
+(For a full re-render — re-run triage + re-execute the figures notebook — use
+`build_figures_for_run.py` instead. This script does NOT regenerate figures.)
+
+Render the interactive HTML gallery for ANY run_id, reading figures from S3
 without touching the local `data/` state — useful when a different run_id is
-currently active (e.g. you want to inspect `2026_06_test10`'s results while a
+currently active (e.g. you want to inspect an older run's results while a
 new `2026_06_full473` snakemake is still grinding).
 
 Writes the standalone gallery to `--out` (default `/tmp/<run_id>_gallery.html`).

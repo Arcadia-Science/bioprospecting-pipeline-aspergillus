@@ -84,16 +84,17 @@ logger = logging.getLogger(__name__)
 #: gets its own alias here because the source per-OG CSV stores raw z only;
 #: patristic + structural import from their respective libs to avoid drift.
 #: Under Gaussian-ish data at N≈30 leaves, z=3.5 corresponds to ~the top 0.05%.
-from aspergillus_bioutility.lib.peripherality_common import (
-    DEFAULT_PERIPHERALITY_Z_THRESHOLD as _CANONICAL_Z,
-)
-from aspergillus_bioutility.lib.patristic_peripherality import (
+# Late imports (placed by the z-threshold constants they define, to avoid drift).
+from aspergillus_bioutility.lib.domain_splitting import base_domain, pdb_s3_key  # noqa: E402
+from aspergillus_bioutility.lib.patristic_peripherality import (  # noqa: E402
     DEFAULT_PATRISTIC_Z_THRESHOLD,
 )
-from aspergillus_bioutility.lib.structural_peripherality import (
+from aspergillus_bioutility.lib.peripherality_common import (  # noqa: E402
+    DEFAULT_PERIPHERALITY_Z_THRESHOLD as _CANONICAL_Z,
+)
+from aspergillus_bioutility.lib.structural_peripherality import (  # noqa: E402
     DEFAULT_STRUCTURAL_Z_THRESHOLD,
 )
-from aspergillus_bioutility.lib.domain_splitting import base_domain, pdb_s3_key
 
 DEFAULT_PHYSCHEM_Z_THRESHOLD = _CANONICAL_Z
 

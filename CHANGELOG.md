@@ -232,7 +232,7 @@ existing manifest (`_summary_from_manifest`), mirroring the TED path.
 
 ## 2026-06-22 — Sequence-source refactor + within-cluster sub-clustering
 
-A two-part day. **Part 1** swapped out the WITCH-trimmed MSA as the slicing sequence source (which had a fundamental coord-system mismatch with TED's full-chain `env_from`/`env_to` — see `ARCHITECTURE.md §"Sequence-source canonicalisation"`). **Part 2** discovered that some "domain N" clusters in OG0000220 are actually two structurally distinct sub-populations (KDE clusters by sequence position only, so two folds at the same position get pooled), and added an opt-in detection + splitting step.
+A two-part day. **Part 1** swapped out the WITCH-trimmed MSA as the slicing sequence source (which had a fundamental coord-system mismatch with TED's full-chain `env_from`/`env_to` — see `ARCHITECTURE.md §"Sequence source for slicing"`). **Part 2** discovered that some "domain N" clusters in OG0000220 are actually two structurally distinct sub-populations (KDE clusters by sequence position only, so two folds at the same position get pooled), and added an opt-in detection + splitting step.
 
 **Canonical sequence source: OG FASTA (replaces WITCH MSA)**
 

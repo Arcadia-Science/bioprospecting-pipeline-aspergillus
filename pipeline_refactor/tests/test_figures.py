@@ -145,7 +145,8 @@ def test_generate_gallery_produces_well_formed_html(tmp_path, cfg_with_bucket):
     assert "datatables.net" in html.lower()
     # Per-OG figures rendered client-side via JS — assert they're in the JSON
     # blob the JS will read on page load.
-    import re, json
+    import json
+    import re
     m = re.search(r'<script id="gallery-data" type="application/json">(.*?)</script>',
                   html, re.DOTALL)
     assert m, "embedded JSON data block missing"
@@ -179,7 +180,8 @@ def test_generate_gallery_with_local_uris_uses_relative_paths(tmp_path, cfg_with
     # Aggregate <figure> rendered server-side with a relative path.
     assert 'src="01.png"' in html
     # Per-OG figures live inside the embedded JSON data block (JS-rendered).
-    import re, json
+    import json
+    import re
     m = re.search(r'<script id="gallery-data" type="application/json">(.*?)</script>',
                   html, re.DOTALL)
     data = json.loads(m.group(1).replace("<\\/", "</"))
@@ -203,7 +205,8 @@ def test_generate_gallery_handles_no_figures(tmp_path, cfg_with_bucket):
     # with the empty JSON blob. The triage section is removed by JS at runtime
     # if the triage table is empty.
     assert "Per-OG figures (0 orthogroup" in html
-    import re, json
+    import json
+    import re
     m = re.search(r'<script id="gallery-data" type="application/json">(.*?)</script>',
                   html, re.DOTALL)
     data = json.loads(m.group(1).replace("<\\/", "</"))

@@ -44,6 +44,8 @@ from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import Config, load_config
 from aspergillus_bioutility.lib.peripherality_common import (
     DEFAULT_PERIPHERALITY_Z_THRESHOLD as _CANONICAL_THRESHOLD,
+)
+from aspergillus_bioutility.lib.peripherality_common import (
     _mad_z,
 )
 

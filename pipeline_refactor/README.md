@@ -20,8 +20,12 @@ pipeline_refactor/
 │   ├── io.py                       # fsspec + atomic-write helpers + listdir_cached
 │   ├── config.py                   # pipeline.yaml loader + fingerprint
 │   ├── lib/                        # importable processing functions
+│   │   ├── aggregate.py            # shared fragment write/concat (Snakemake + Nextflow)
 │   │   ├── peripherality_common.py # shared MAD-z helper + 3.5 threshold constant
-│   │   ├── domain_splitting.py     # per-OG, in DAG
+│   │   ├── domain_splitting.py         # per-OG, in DAG (per_protein / TED method)
+│   │   ├── cath_domain_splitting.py    # per-OG, in DAG (foldseek_cath method — the DEFAULT)
+│   │   ├── domain_scoping.py       # per-OG, in DAG (conservation + divergent positions)
+│   │   ├── og_structural_alignment.py  # per-OG, in DAG (whole-protein superposition)
 │   │   ├── domain_properties.py    # per-OG, in DAG  (physchem peripherality)
 │   │   ├── domain_rf.py            # per-OG, in DAG
 │   │   ├── patristic_peripherality.py  # per-OG, in DAG  (tree peripherality)
@@ -40,7 +44,7 @@ pipeline_refactor/
 │       └── acquire/                # reference/structure acquisition CLIs (acquire.nf)
 ├── notebooks/
 │   └── make_figures.ipynb          # `make figures` runs this in-place
-└── tests/                          # ~190 offline unit tests + 2 integration tests
+└── tests/                          # ~280 offline unit tests + 2 integration tests
 ```
 
 The split between `lib/` and `steps/` is deliberate: `lib/*.py` is pure-Python and importable from notebooks, scripts, or tests; `steps/*.py` is the thin argparse driver that the Snakefile (or a human) invokes. The two post-pipeline modules (`lib/figures.py`, `lib/triage.py`) follow the same pattern — the notebook / `triage_outliers` CLI is the thin caller; the heavy lifting lives in `lib/`.

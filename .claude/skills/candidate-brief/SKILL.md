@@ -188,9 +188,8 @@ gives you everything below. Map it as:
 ## Run it
 
 **Run it in the pipeline conda env, not system python.** Build with the
-`aspergillus-bioutility-env` interpreter
-(`/Users/rdk_arcadia/miniconda3/envs/aspergillus-bioutility-env/bin/python`, or
-`conda run -n aspergillus-bioutility-env python …`, or `make brief`, which uses it). That env
+`aspergillus-bioutility-env` interpreter (`conda run -n aspergillus-bioutility-env python …`,
+or `make brief`, which uses it). That env
 has **Biopython (`Bio.PDB`) + `tmtools` + `boto3`**. If you build with a bare `python3` that
 lacks Biopython/tmtools, the whole-chain download and the single-domain 3D viewer still work,
 but the **OG-wide structural-alignment second viewer (section 7) silently drops every member**

@@ -628,7 +628,8 @@ def test_within_cluster_tm_matrix_symmetric_with_unit_diagonal(tmp_path):
     # Three "PDB" paths that don't exist — every _pairwise_tm call should
     # return None and the matrix should be filled with NaN off-diagonal.
     p1, p2 = tmp_path / "a.pdb", tmp_path / "b.pdb"
-    p1.write_text(""); p2.write_text("")
+    p1.write_text("")
+    p2.write_text("")
     mat = lib._within_cluster_tm_matrix([p1, p2])
     assert mat.shape == (2, 2)
     # Diagonal is always exactly 1.0 (set by np.eye in the helper).

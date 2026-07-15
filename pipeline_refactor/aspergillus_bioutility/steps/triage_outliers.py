@@ -1,9 +1,18 @@
 """CLI driver for the post-pipeline triage step.
 
-Runs AFTER the per-modality pipeline finishes (typically AFTER `make figures`).
-Reads only local summary CSVs + per-OG S3 artifacts; no bioinformatics tools
+Runs AFTER the per-modality pipeline finishes. The figures step consumes triage's
+`cross_modality.csv` (for the FDR-flag overlays), so run triage BEFORE `make figures` —
+the Nextflow port wires it that way (TRIAGE -> FIGURES); figures degrade gracefully if
+triage output is absent. Reads only local summary CSVs + per-OG S3 artifacts; no bioinformatics tools
 needed. Writes a small set of CSVs under `cfg.local_results_dir / "triage"`
 that a human can open in Excel / pandas to pick candidate proteins.
+
+Also emits `figures/outlier_summary.csv` (+ `.meta.json`) — the structured data
+handoff the MCP server reads — via `lib.figures.export_outlier_summary`. Producing
+it HERE (not only in the figures step) decouples the MCP's data from the optional,
+expensive per-OG figure rendering: at scale you triage all OGs but plot only the
+shortlist, and the MCP still sees every domain. The figures step re-emits the same
+file (idempotent) so a standalone `make figures` stays self-sufficient.
 
 Usage::
 
@@ -150,6 +159,17 @@ def main(argv: list[str] | None = None) -> int:
         skip_uniprot=args.skip_uniprot,
         refresh_genes=args.refresh_genes,
     )
+
+    # Emit the structured `outlier_summary.csv` (+ `.meta.json`) the MCP server
+    # reads. Produced HERE (not only in the figures step) so the MCP has every
+    # domain's data even when per-OG figures are skipped — the scale case where
+    # you triage all OGs but plot only the shortlist. Lazy import keeps the heavy
+    # figures deps off the triage CLI's fast paths.
+    from aspergillus_bioutility.lib import figures as fig
+
+    summary_csv = fig.export_outlier_summary(cfg=cfg)
+    if summary_csv is not None:
+        out_paths["outlier_summary"] = summary_csv
 
     print("\nTriage outputs:")
     for name, path in out_paths.items():

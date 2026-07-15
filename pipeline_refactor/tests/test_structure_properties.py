@@ -8,7 +8,6 @@ which (Asp1 carboxylate, Lys2 amine) sit within the salt-bridge cutoff.
 from __future__ import annotations
 
 import pytest
-
 from aspergillus_bioutility.lib import structure_properties as sp
 
 

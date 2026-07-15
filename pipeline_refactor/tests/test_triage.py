@@ -703,8 +703,8 @@ def test_bh_qvalues_matches_scipy_on_known_input():
     (older env), skip — the hand-rolled implementation is what runs in
     production anyway."""
     pytest.importorskip("scipy")
-    from scipy.stats import false_discovery_control as scipy_bh
     import numpy as np
+    from scipy.stats import false_discovery_control as scipy_bh
 
     p = np.array([0.001, 0.008, 0.039, 0.041, 0.042, 0.06, 0.074, 0.205, 0.212, 0.216])
     assert np.allclose(lib._bh_qvalues(p), scipy_bh(p, method="bh"))

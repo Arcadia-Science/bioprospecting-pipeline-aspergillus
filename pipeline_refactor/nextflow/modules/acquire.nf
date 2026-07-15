@@ -39,13 +39,15 @@ process ACQUIRE_TED {
     output:
         path 'ted.done'
     script:
-        def testf  = params.acquire_test  ? '--test'  : ''
-        def forcef = params.acquire_force ? '--force' : ''
+        def testf   = params.acquire_test  ? '--test'   : ''
+        def forcef  = params.acquire_force ? '--force'  : ''
+        // Don't push to S3 during a --acquire_test smoke run.
+        def uploadf = params.acquire_test  ? ''         : '--upload'
         """
         WORK=\$PWD
         cd ${params.repo_root}
         python -m aspergillus_bioutility.steps.acquire.acquire_ted \\
-            --config ${params.config} --upload ${testf} ${forcef}
+            --config ${params.config} ${uploadf} ${testf} ${forcef}
         cd "\$WORK"
         touch ted.done
         """
@@ -61,12 +63,14 @@ process ACQUIRE_PFAM {
     output:
         path 'pfam.done'
     script:
-        def forcef = params.acquire_force ? '--force' : ''
+        def forcef  = params.acquire_force ? '--force' : ''
+        // Don't push to S3 during a --acquire_test smoke run.
+        def uploadf = params.acquire_test  ? ''        : '--upload'
         """
         WORK=\$PWD
         cd ${params.repo_root}
         python -m aspergillus_bioutility.steps.acquire.acquire_pfam \\
-            --config ${params.config} --upload ${forcef}
+            --config ${params.config} ${uploadf} ${forcef}
         cd "\$WORK"
         touch pfam.done
         """
@@ -76,18 +80,22 @@ process ACQUIRE_PFAM {
         """
 }
 
-// CATH50 foldseek DB (species-independent; only needed for domain_method=foldseek_cath).
+// CATH50 foldseek DB (species-independent; needed for the default domain_method=foldseek_cath).
+// Default action pulls a staged DB from S3; --cath_rebuild builds it from source
+// (`foldseek databases CATH50` + curl of the domain list) and uploads it — needed for a
+// first-ever bootstrap where nothing is staged on S3 yet.
 process ACQUIRE_CATH {
     tag 'cath'
     output:
         path 'cath.done'
     script:
         def forcef = params.acquire_force ? '--force' : ''
+        def rebuildf = params.cath_rebuild ? '--rebuild --upload' : ''
         """
         WORK=\$PWD
         cd ${params.repo_root}
         python -m aspergillus_bioutility.steps.acquire.acquire_cath \\
-            --config ${params.config} ${forcef}
+            --config ${params.config} ${rebuildf} ${forcef}
         cd "\$WORK"
         touch cath.done
         """

@@ -52,7 +52,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from typing import Any, Optional
+from typing import Any
 
 from fastmcp import FastMCP
 
@@ -402,7 +402,7 @@ def _domain_pdb_uri(og: str, accession: str, domain: str, run_id: str) -> str:
 
 def _fetch_structure_confidence(
     accession: str, og: str, domain: str
-) -> Optional[dict]:
+) -> dict | None:
     """Return model-confidence stats for a domain's predicted structure, or None
     if S3/boto3 is unavailable or the slice isn't found.
 
@@ -470,7 +470,7 @@ def _accession_from_header(header: str) -> str:
     return parts[1] if len(parts) >= 2 else header
 
 
-def _fetch_og_alignment(og: str, domain: Optional[str] = None) -> Optional[dict]:
+def _fetch_og_alignment(og: str, domain: str | None = None) -> dict | None:
     """Fetch the OG's sequences from S3 as {accession: sequence}. These are FULL
     UNTRIMMED CHAINS (same coordinate system as the TED env_from/env_to that
     domain_start/domain_end use) — i.e. NOT a gapped MSA. `analyze_domain_
@@ -535,14 +535,14 @@ def _parse_fasta(text: str) -> dict:
     return out
 
 
-def _domain_number(domain: str) -> Optional[str]:
+def _domain_number(domain: str) -> str | None:
     # Anchor on the `domain` token so a composite label can't pick a stray digit
     # run; fall back to any digit run for bare numeric inputs.
     m = re.search(r"domain(\d+)", domain or "") or re.search(r"(\d+)", domain or "")
     return m.group(1) if m else None
 
 
-def _domain_alignment_uri(og: str, domain: str, run_id: str) -> Optional[str]:
+def _domain_alignment_uri(og: str, domain: str, run_id: str) -> str | None:
     """Pre-aligned per-domain MSA. Override the template with
     OUTLIER_DOMAIN_ALN_URI_TEMPLATE (placeholders {run_id} {og} {n})."""
     n = _domain_number(domain)
@@ -560,7 +560,7 @@ def _domain_alignment_uri(og: str, domain: str, run_id: str) -> Optional[str]:
     return tmpl.format(run_id=run_id, og=og, n=n)
 
 
-def _fetch_domain_alignment(og: str, domain: str) -> Optional[dict]:
+def _fetch_domain_alignment(og: str, domain: str) -> dict | None:
     """Fetch the pre-aligned per-domain MSA as {accession: gapped_seq}, or None.
     Preferred over full-chain+FAMSA: it is the alignment the trees were built
     from, at the outlier's own granularity. Tier-2 (lazy)."""
@@ -587,7 +587,7 @@ def _fetch_domain_alignment(og: str, domain: str) -> Optional[dict]:
 
 def _map_ungapped_to_chain(
     ungapped: str, full_chain: str, start_hint: int = 1
-) -> Optional[list[int]]:
+) -> list[int] | None:
     """Map each residue of `ungapped` (a domain's residues, in order) to its
     1-based position in `full_chain`, by greedy in-order matching from
     start_hint. Robust to insertion-trimming in the domain alignment (residues
@@ -664,7 +664,7 @@ _CHG = {"D": -1.0, "E": -1.0, "K": 1.0, "R": 1.0, "H": 0.1}
 _AROM = set("FWY")
 
 
-def _grantham(a: Optional[str], b: Optional[str]) -> Optional[float]:
+def _grantham(a: str | None, b: str | None) -> float | None:
     pa, pb = _GRANTHAM_PROPS.get(a or ""), _GRANTHAM_PROPS.get(b or "")
     if pa is None or pb is None:
         return None
@@ -689,7 +689,7 @@ def _driver_vectors() -> dict[str, list[float]]:
 _DRIVER_VEC = _driver_vectors()
 
 
-def _driver_raw(a: Optional[str], b: Optional[str]) -> Optional[float]:
+def _driver_raw(a: str | None, b: str | None) -> float | None:
     va, vb = _DRIVER_VEC.get(a or ""), _DRIVER_VEC.get(b or "")
     if va is None or vb is None:
         return None
@@ -699,7 +699,7 @@ def _driver_raw(a: Optional[str], b: Optional[str]) -> Optional[float]:
 _DRIVER_MAX = max(_driver_raw(a, b) for a in _DRIVER_VEC for b in _DRIVER_VEC)
 
 
-def _physchem_divergence(cons: Optional[str], tgt: Optional[str]) -> dict:
+def _physchem_divergence(cons: str | None, tgt: str | None) -> dict:
     """`grantham` (0..215) and `driver_divergence` (0..100) for a consensus->
     target swap. Both None for a gap/indel or non-standard residue."""
     g = _grantham(cons, tgt)
@@ -714,7 +714,7 @@ def _divergent_conserved_positions(
     alignment: dict,
     target_id: str,
     conservation_threshold: float = 0.9,
-    domain_span: Optional[tuple[int, int]] = None,
+    domain_span: tuple[int, int] | None = None,
     gap_chars: str = "-.",
 ) -> dict:
     """Where does `target_id` break otherwise-conserved columns of its OG MSA?
@@ -810,11 +810,11 @@ def get_outlier_summary() -> dict:
 
 @mcp.tool
 def query_outlier_domains(
-    signature: Optional[str] = None,
-    og: Optional[str] = None,
-    organism: Optional[str] = None,
-    min_max_z: Optional[float] = None,
-    has_human_ortholog: Optional[bool] = None,
+    signature: str | None = None,
+    og: str | None = None,
+    organism: str | None = None,
+    min_max_z: float | None = None,
+    has_human_ortholog: bool | None = None,
     fdr: bool = True,
     limit: int = 40,
     offset: int = 0,
@@ -885,7 +885,7 @@ def list_functional_novelty_candidates(
 
 @mcp.tool
 def get_domain_detail(
-    accession: str, og: Optional[str] = None, domain: Optional[str] = None
+    accession: str, og: str | None = None, domain: str | None = None
 ) -> dict:
     """Full evidence for ONE domain: all three z-scores AND their q-values, the
     modality signature with interpretation, the full per-feature physicochemical
@@ -1008,7 +1008,7 @@ def _parse_uniprot_features(rec: dict) -> list[dict]:
 
 @mcp.tool
 def get_uniprot_features(
-    accession: str, types: Optional[list[str]] = None
+    accession: str, types: list[str] | None = None
 ) -> dict:
     """CONFIRMATION tool. Fetch curated functional annotations for a UniProt
     accession — works for your fungal accessions AND their human orthologs:
@@ -1140,7 +1140,7 @@ def _cache_dir() -> str:
     return d
 
 
-def _ensure_orthogroups_local() -> Optional[str]:
+def _ensure_orthogroups_local() -> str | None:
     """Local path to the OrthoFinder master, downloaded from S3 once and cached
     (atomic write via a .tmp rename). None if the source is S3 but boto3/S3 is
     unavailable, or a local override doesn't exist."""
@@ -1172,7 +1172,7 @@ _EC_RE = re.compile(r"\d+\.\d+\.\d+\.(\d+|-)")
 
 
 def _uniprot_search_accessions(
-    query: str, organism_scope: Optional[str], reviewed_only: bool, size: int,
+    query: str, organism_scope: str | None, reviewed_only: bool, size: int,
 ) -> tuple[str, dict[str, dict]]:
     """Resolve a function query to seed accessions. Returns (uniprot_query,
     {accession: {protein_name, organism}}). An EC number queries the `ec` field;
@@ -1218,7 +1218,7 @@ def _species_of(token: str) -> str:
 @mcp.tool
 def find_orthogroups_by_function(
     query: str,
-    organism_scope: Optional[str] = "Aspergillus",
+    organism_scope: str | None = "Aspergillus",
     reviewed_only: bool = False,
     seed_size: int = 300,
     limit: int = 10,
@@ -1322,7 +1322,7 @@ def find_orthogroups_by_function(
     }
 
 
-def _domain_scoping_uri(kind: str, og: str, domain: str, run_id: str) -> Optional[str]:
+def _domain_scoping_uri(kind: str, og: str, domain: str, run_id: str) -> str | None:
     """Precomputed per-(OG, domain) scoping table written by lib/domain_scoping.
     `kind` is 'divergent' or 'conservation'. Override with
     OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE (placeholders {run_id} {og} {n} {kind})."""
@@ -1338,7 +1338,7 @@ def _domain_scoping_uri(kind: str, og: str, domain: str, run_id: str) -> Optiona
     return tmpl.format(run_id=run_id, og=og, n=n, kind=kind)
 
 
-def _read_csv_rows(uri: str) -> Optional[list[dict]]:
+def _read_csv_rows(uri: str) -> list[dict] | None:
     """Read a CSV (S3 or local) into a list of dict rows, or None if absent."""
     import csv as _csv
     import io as _io
@@ -1363,7 +1363,7 @@ def _read_csv_rows(uri: str) -> Optional[list[dict]]:
 
 def _fetch_precomputed_divergence(
     og: str, domain: str, accession: str, threshold: float,
-) -> Optional[dict]:
+) -> dict | None:
     """analyze_domain_divergence-shaped result from the precomputed
     domain_scoping divergent table, or None to fall back to the on-the-fly MSA
     scan.
@@ -1456,7 +1456,7 @@ def _fetch_precomputed_divergence(
 def analyze_domain_divergence(
     accession: str,
     og: str,
-    domain: Optional[str] = None,
+    domain: str | None = None,
     conservation_threshold: float = 0.9,
     max_positions: int = 60,
 ) -> dict:
@@ -1575,7 +1575,7 @@ def analyze_domain_divergence(
 
 def _fetch_precomputed_struct_divergence(
     og: str, domain: str, accession: str, min_deviation: float, max_positions: int,
-) -> Optional[dict]:
+) -> dict | None:
     """Per-member structural-divergent positions from the precomputed
     domain_scoping/{og}_domain{n}_struct_divergent.csv, or None to signal the
     table (or the accession's rows) is absent."""
@@ -1638,7 +1638,7 @@ def _fetch_precomputed_struct_divergence(
 def analyze_structural_divergence(
     accession: str,
     og: str,
-    domain: Optional[str] = None,
+    domain: str | None = None,
     min_deviation: float = 2.0,
     max_positions: int = 60,
 ) -> dict:
@@ -1684,8 +1684,8 @@ def analyze_structural_divergence(
 
 @mcp.tool
 def get_literature(
-    og: Optional[str] = None,
-    accession: Optional[str] = None,
+    og: str | None = None,
+    accession: str | None = None,
 ) -> dict:
     """Publications relevant to the run's findings — the source for a report's
     references section. Each entry ties a paper to an OG (and optionally a

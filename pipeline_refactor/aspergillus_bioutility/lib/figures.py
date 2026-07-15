@@ -1234,6 +1234,81 @@ def write_outlier_summary_csv(
     return csv_path
 
 
+def _infer_effective_mode(cfg: Config) -> str:
+    """`full` if the whole-protein-only summaries exist, else `domain_only` —
+    the same "inferred from which summary CSVs exist" rule the figures notebook
+    uses to label the run, so the CSV's `.meta.json` mode matches either way."""
+    full_markers = (
+        paths.properties_outlier_index_local(cfg=cfg),
+        paths.tm_run_summary_local(cfg=cfg),
+    )
+    return "full" if any(p.exists() for p in full_markers) else "domain_only"
+
+
+def _assemble_triage_rows(
+    cfg: Config,
+    *,
+    triage_csv_path: Path | None = None,
+    human_orthologs_tsv: Path | None = None,
+) -> tuple[list[dict], dict[str, list[dict]]]:
+    """Load `cross_modality.csv`, enrich each row with its physchem-driver
+    z-vector + parent-protein domain span, and load the {og: human-ortholog
+    hits} map. Shared by :func:`generate_gallery` (HTML blob + CSV) and
+    :func:`export_outlier_summary` (the triage step) so the two can't drift."""
+    if triage_csv_path is None:
+        candidate = paths.triage_cross_modality_local(cfg=cfg)
+        triage_csv_path = candidate if candidate.exists() else None
+    rows = _load_triage_rows(triage_csv_path)
+    if rows:
+        drivers_by_key = _load_phys_drivers(rows, cfg)
+        spans_by_key = _load_domain_spans(rows, cfg)
+        for r in rows:
+            key = (r.get("og", ""), str(r.get("domain", "")), r.get("accession", ""))
+            r["phys_drivers"] = drivers_by_key.get(key, {})
+            span = spans_by_key.get(key)
+            r["domain_start"] = span[0] if span else None
+            r["domain_end"] = span[1] if span else None
+    if human_orthologs_tsv is None and _DEFAULT_HUMAN_ORTHOLOG_TSV.exists():
+        human_orthologs_tsv = _DEFAULT_HUMAN_ORTHOLOG_TSV
+    return rows, _load_human_orthologs(human_orthologs_tsv)
+
+
+def export_outlier_summary(
+    *,
+    cfg: Config,
+    effective_mode: str | None = None,
+    csv_path: Path | None = None,
+    triage_csv_path: Path | None = None,
+    human_orthologs_tsv: Path | None = None,
+) -> Path | None:
+    """Assemble the enriched triage rows + human orthologs and write
+    `outlier_summary.csv` (+ `.meta.json`) — the structured data handoff the MCP
+    server reads.
+
+    Extracted so the **triage step** can produce it directly, which decouples the
+    MCP's data source from the (optional, expensive) figures/gallery step: a run
+    can skip per-OG figures entirely and the MCP still has every domain's data.
+    `generate_gallery` builds the same rows for its HTML blob via the shared
+    :func:`_assemble_triage_rows`, so the two outputs can't drift.
+
+    Writes to ``<local_results_dir>/figures/outlier_summary.csv`` by default (the
+    sibling of the gallery index the MCP auto-detects). `effective_mode` defaults
+    to the summary-presence inference. Returns the CSV path, or None if there are
+    no triage rows (nothing to export)."""
+    rows, human_orthologs = _assemble_triage_rows(
+        cfg, triage_csv_path=triage_csv_path, human_orthologs_tsv=human_orthologs_tsv)
+    if not rows:
+        logger.warning("export_outlier_summary: no triage rows found — nothing written "
+                       "(has triage run and written cross_modality.csv?)")
+        return None
+    if csv_path is None:
+        csv_path = cfg.local_results_dir / "figures" / OUTLIER_SUMMARY_BASENAME
+    if effective_mode is None:
+        effective_mode = _infer_effective_mode(cfg)
+    return write_outlier_summary_csv(
+        rows, human_orthologs, csv_path, cfg=cfg, effective_mode=effective_mode)
+
+
 def generate_gallery(
     *,
     cfg: Config,
@@ -1288,43 +1363,17 @@ def generate_gallery(
         for og, uris in per_og_uris.items()
     }
 
-    # Load the triage table — default to cfg.triage_cross_modality_local, allow opt-out.
+    # Load + enrich the triage rows (physchem z-vector per row, parent-protein
+    # domain span) and the human-ortholog map. Shared with the triage step's
+    # `export_outlier_summary` via `_assemble_triage_rows` so the gallery's HTML
+    # blob and the MCP's CSV can't drift. `disable_triage_table` (snapshot build)
+    # keeps both empty so it never clobbers a real run's CSV.
     if disable_triage_table:
         triage_rows: list[dict] = []
+        human_orthologs: dict[str, list[dict]] = {}
     else:
-        if triage_csv_path is None:
-            candidate = paths.triage_cross_modality_local(cfg=cfg)
-            if candidate.exists():
-                triage_csv_path = candidate
-        triage_rows = _load_triage_rows(triage_csv_path)
-
-    # Enrich each triage row with its per-property physchem z-vector, drawn
-    # from `paths.domain_outlier_table(og, N)`. The dashboard's "physchem
-    # drivers" column renders one circle per property: red filled if z is
-    # significantly above the bulk, blue if significantly below, hollow if
-    # not driving the outlier. Empty / unavailable per-domain TSVs leave the
-    # row's `phys_drivers` dict empty so circles render all-hollow.
-    #
-    # Also pull the per-domain residue span (start, end in the parent
-    # protein) from `paths.domain_manifest(og)` so the dashboard can show
-    # where in the protein the flagged domain sits.
-    if triage_rows:
-        drivers_by_key = _load_phys_drivers(triage_rows, cfg)
-        spans_by_key = _load_domain_spans(triage_rows, cfg)
-        for r in triage_rows:
-            key = (r.get("og", ""), str(r.get("domain", "")), r.get("accession", ""))
-            r["phys_drivers"] = drivers_by_key.get(key, {})
-            span = spans_by_key.get(key)
-            r["domain_start"] = span[0] if span else None
-            r["domain_end"] = span[1] if span else None
-
-    # Load human-ortholog annotation (optional). Default to the repo-root-relative
-    # path produced by the AFDB ortholog search; pass `human_orthologs_tsv=None`
-    # explicitly to suppress, or pass a custom Path to override.
-    if human_orthologs_tsv is None:
-        if _DEFAULT_HUMAN_ORTHOLOG_TSV.exists():
-            human_orthologs_tsv = _DEFAULT_HUMAN_ORTHOLOG_TSV
-    human_orthologs = _load_human_orthologs(human_orthologs_tsv)
+        triage_rows, human_orthologs = _assemble_triage_rows(
+            cfg, triage_csv_path=triage_csv_path, human_orthologs_tsv=human_orthologs_tsv)
 
     # Header metadata strip
     meta_parts = [

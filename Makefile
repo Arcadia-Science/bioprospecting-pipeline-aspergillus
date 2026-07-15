@@ -85,7 +85,7 @@ snakemake-clean:
 # `python` inside the tasks) the aspergillus-bioutility-env on PATH.
 #
 #   make nextflow RUN_ID=2026_07_x OG_SPEC=ogs_functionaltest.txt SNAKE_MODE=domain_only
-#   make nextflow-acquire SAMPLESHEET=data/noveltree_inputs/<sheet>.csv ACQUIRE_TEST=--test
+#   make nextflow-acquire SAMPLESHEET=data/noveltree_inputs/<sheet>.csv ACQUIRE_TEST=--acquire_test
 # -----------------------------------------------------------------------------
 NF_PROFILE ?= local
 NF_MAIN    := pipeline_refactor/nextflow/main.nf

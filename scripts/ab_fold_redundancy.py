@@ -29,14 +29,13 @@ import argparse
 import sys
 from pathlib import Path
 
+# Headless matplotlib so this runs in CI / over SSH without a display.
+import matplotlib
 import numpy as np
 import pandas as pd
 
-# Headless matplotlib so this runs in CI / over SSH without a display.
-import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-
 
 # ---------------------------------------------------------------------------
 # Union-find replay (identical algorithm to lib/domain_splitting)
@@ -311,8 +310,6 @@ def _detect_contamination(
         accs_a = row["sample_a_accs"].split(";")
         accs_b = row["sample_b_accs"].split(";")
         cross_tms = _parse_floats(row["cross_tms"])
-        within_a_tms = _parse_floats(row["within_a_tms"])
-        within_b_tms = _parse_floats(row["within_b_tms"])
         n_a, n_b = len(accs_a), len(accs_b)
         if not cross_tms or len(cross_tms) != n_a * n_b:
             continue  # malformed log; skip rather than guess the grid shape

@@ -25,7 +25,6 @@ Each renderer emits its ``:root{…}`` from :func:`root_css` (which also emits t
 divergence ramp, the 3Dmol cartoon colours) from :func:`palette`.
 """
 from __future__ import annotations
-
 import base64
 import glob
 import os
@@ -217,7 +216,7 @@ def is_accessible(style: str) -> bool:
     return "accessible" in str(style)
 
 
-import re as _re
+import re as _re  # noqa: E402
 
 #: One-line section labels are emitted as ``<p class="sec-label">…</p>`` for
 #: layout, but a screen reader then gets no heading outline. :func:`promote_headings`

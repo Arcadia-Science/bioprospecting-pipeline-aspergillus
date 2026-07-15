@@ -29,7 +29,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Iterable
 from pathlib import Path
 
 import boto3
@@ -2061,7 +2060,6 @@ def _split_heterogeneous_clusters(
 
         # Propagation: every NON-sampled member of the cluster TM-aligns to
         # each representative. Assign to the sub-cluster with highest TM.
-        sampled_accs = {acc for acc, _ in sample}
         assignments: dict[str, int] = {}  # acc -> sub_id
         for k, (acc, _) in enumerate(sample):
             assignments[acc] = int(sample_subs[k])
@@ -2086,7 +2084,7 @@ def _split_heterogeneous_clusters(
         # putdomN slots. Tie-break by smallest sub_id so the assignment is
         # deterministic.
         sub_counts = {sub_id: 0 for sub_id in unique_subs}
-        for acc, sub_id in assignments.items():
+        for _acc, sub_id in assignments.items():
             sub_counts[sub_id] += 1
         # Sort sub_ids by (count desc, sub_id asc) — largest first.
         sub_ids_ranked = sorted(

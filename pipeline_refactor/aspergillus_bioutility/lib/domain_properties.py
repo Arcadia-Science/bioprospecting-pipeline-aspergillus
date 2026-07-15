@@ -710,7 +710,7 @@ def process_orthogroup(
                 )
                 for col in STRUCTURE_PROPERTIES:
                     df[col] = df["protein_id"].map(
-                        lambda p, c=col: feats.get(p, {}).get(c, np.nan)
+                        lambda p, c=col, f=feats: f.get(p, {}).get(c, np.nan)
                     )
                 logger.info(
                     "%s domain%d: structure features for %d/%d members",

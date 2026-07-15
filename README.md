@@ -20,7 +20,7 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 │   │   │   ├── properties_outliers.py  # per-OG, in DAG (full mode)
 │   │   │   ├── figures.py              # post-pipeline: PNG → S3 + HTML gallery
 │   │   │   └── triage.py               # post-pipeline: ranked outliers + UniProt
-│   │   ├── steps/                  # CLI drivers (ten DAG steps + triage; run_step/aggregate_step for Nextflow)
+│   │   ├── steps/                  # CLI drivers (9 per-OG step CLIs + triage; run_step/aggregate_step/make_figures for Nextflow)
 │   │   ├── orthogroups.py          # OG resolver (`all` or a text file)
 │   │   ├── paths.py                # Canonical S3/local URI scheme
 │   │   ├── io.py                   # fsspec + atomic-write + listdir_cached
@@ -32,7 +32,7 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 │   ├── Snakefile                   # Orchestrator (local) — fans every per-OG step out
 │   ├── nextflow/                   # Nextflow orchestrator (AWS-scale) — main.nf, acquire.nf,
 │   │                               # modules/, nextflow.config, Dockerfile; see its README.md
-│   └── tests/                      # ~190 offline + 2 slow integration tests
+│   └── tests/                      # ~280 offline + 2 slow integration tests
 │
 ├── notebooks/                      # Legacy single-OG notebooks (debug + reference)
 │   ├── prep/                       # afdb_download (now ported → nextflow acquire.nf), recover_msa_and_pdbs
@@ -168,7 +168,7 @@ pip install -e 'pipeline_refactor/[dev]'
 # 4. Verify — the four external binaries + the package + the test suite
 which mafft iqtree hmmscan foldseek
 python -c "import aspergillus_bioutility; print(aspergillus_bioutility.__version__)"
-pytest pipeline_refactor/tests/ -m "not s3 and not slow and not legacy_data"     # ~190 tests
+pytest pipeline_refactor/tests/ -m "not s3 and not slow and not legacy_data"     # ~280 tests
 ```
 
 > **foldseek** is exercised by the **default** `foldseek_cath` domain-splitting method (pinned
@@ -211,6 +211,11 @@ vars / an EC2 instance or AWS Batch task role).
 
 **`run_id` scopes outputs only — it does not repoint the inputs.** To run on a different NovelTree
 output you must edit the `noveltree:` block *and* pick a new `run_id`.
+
+> **Note:** `domain_method` and `supersplit` are **not** `pipeline.yaml` keys — they're read only
+> from the CLI/env (`DOMAIN_METHOD=` / `SUPERSPLIT=` for Snakemake+Make, `--domain_method` /
+> `--supersplit` for Nextflow). Their defaults (foldseek_cath / true) live in the orchestrator
+> layers; setting them in `pipeline.yaml` has no effect.
 
 ### Recipe: adapt to a different NovelTree output
 
@@ -255,7 +260,7 @@ produce identical outputs — pick by scale:
   `make nextflow RUN_ID=2026_07_x OG_SPEC=ogs_functionaltest.txt SNAKE_MODE=domain_only`.
   The once-per-species-set reference/structure bootstrap (previously the
   `notebooks/prep` + `notebooks/domain` notebooks) is now the Nextflow
-  `acquire.nf` workflow: `make nextflow-acquire SAMPLESHEET=... ACQUIRE_TEST=--test`.
+  `acquire.nf` workflow: `make nextflow-acquire SAMPLESHEET=... ACQUIRE_TEST=--acquire_test`.
   **Status:** the `local` profile is validated (byte-identical to Snakemake — see "Validation
   status"); the `awsbatch` profile is **work-in-progress** (reference-data staging + profile
   provisioning still needed — see the Nextflow README's "Known limitations"). Don't plan a

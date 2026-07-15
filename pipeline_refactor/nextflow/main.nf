@@ -9,7 +9,7 @@
 //
 // Usage:
 //   nextflow run pipeline_refactor/nextflow/main.nf -profile local \
-//     --run_id 2026_07_parity01 --orthogroups ogs_test10.txt --mode domain_only
+//     --run_id 2026_07_parity01 --orthogroups ogs_functionaltest.txt --mode domain_only
 //
 // The acquisition bootstrap is a SEPARATE entry — see acquire.nf.
 

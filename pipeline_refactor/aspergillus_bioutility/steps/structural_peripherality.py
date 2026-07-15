@@ -19,7 +19,8 @@ from pathlib import Path
 import pandas as pd
 from joblib import Parallel, delayed
 
-from aspergillus_bioutility import io as bio_io, orthogroups, paths
+from aspergillus_bioutility import io as bio_io
+from aspergillus_bioutility import orthogroups, paths
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import structural_peripherality as lib
 

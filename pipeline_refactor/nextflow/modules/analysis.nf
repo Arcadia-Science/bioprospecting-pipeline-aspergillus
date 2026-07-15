@@ -160,7 +160,7 @@ process FIGURES {
         def cap = params.max_per_og ? "--max-per-og ${params.max_per_og}" : ''
         """
         python -m aspergillus_bioutility.steps.make_figures \\
-            --run-id ${params.run_id} \\
+            --run-id ${params.run_id} --project-root ${params.repo_root} \\
             --figures-dest ${params.figures_dest} --style ${params.figure_style} ${cap}
         touch figures.done
         """

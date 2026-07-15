@@ -4,14 +4,19 @@ An MCP server that exposes your domain-level comparative-proteomics outlier tria
 to an agent (Claude Code), so it can scope candidate study areas by combining the
 outlier signal with literature/knowledge lookups.
 
-It reads the **exported HTML index first** (Tier 1: cheap, local, no credentials — the
-triage table, summary, human-ortholog map, and figure references all live in that file's
-embedded JSON) and reaches into **S3 only on demand** (Tier 2: structures, MSAs, trees,
-figure images), so the agent never pulls the whole table into its context.
+It reads a **local structured export first** (Tier 1: cheap, no credentials) and reaches
+into **S3 only on demand** (Tier 2: structures, MSAs, trees, figure images), so the agent
+never pulls the whole table into its context. The Tier-1 load order is: an explicit
+`OUTLIER_JSON_PATH`, then **`data/figures/outlier_summary.csv`** (+ `.meta.json`) — the
+flat handoff produced by the **triage step** (`lib.figures.export_outlier_summary`) — and
+only as a last resort the `data/figures/index.html` gallery's embedded JSON. Because the
+CSV is produced by triage (not the figures renderer), the MCP has every domain's data even
+when per-OG figures are skipped — the corpus-scale case where you triage all OGs but plot
+only the shortlist.
 
 ## Files
 
-- `server.py` — the FastMCP stdio server (6 tools).
+- `server.py` — the FastMCP stdio server (13 tools).
 - `requirements.txt` — Python deps for the server's own conda env.
 - `../.mcp.json` — project-scoped Claude Code registration (this server + PubMed + bioRxiv).
 - `../.claude/skills/outlier-scoping/SKILL.md` — the methodology, loaded on demand as
@@ -71,11 +76,18 @@ you're working on the pipeline.
 - `get_uniprot_features(accession, types?)` — curated active/binding sites, regions,
   modified residues, and variants (with residue positions) for any UniProt accession —
   works on OG members, not just human. Powers the literature-**confirmation** pass.
+- `analyze_structural_divergence(accession, og, domain?, min_deviation, max_positions)` —
+  the structural counterpart to `analyze_domain_divergence`: per-residue Cα deviation of the
+  outlier vs the domain consensus (superposed), surfacing where the fold moves.
+- `find_orthogroups_by_function(query, organism_scope?, reviewed_only?, seed_size?, limit?)` —
+  seed a functional keyword against UniProt, then find OGs enriched for it (functional entry point).
+- `get_literature(og?, accession?)` — literature pointers for a candidate OG / accession.
+- `reload()` — re-read the `outlier_summary` export without restarting the server.
 
 ## Scaling from this test run to the full sweep
 
-The server reads the same `gallery-data` schema your HTML embeds, so it scales from the
-`test10` subset to the full 90-proteome run with no code change — just point it at the
+The server reads the same `gallery-data` schema your HTML embeds, so it scales from a
+functional-test subset to the full 90-proteome run with no code change — just point it at the
 larger export. Things to wire when you're ready:
 
 1. **S3 Tier-2: structures.** Set `OUTLIER_S3_URI` and implement

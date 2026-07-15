@@ -56,7 +56,8 @@ _PIPE = ("s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeli
 # driver panel) â so the brief and the gallery can't drift. The brief-only one-line
 # hover gloss per property lives in the local `_PHYS_DRIVER_DESC` map below. Every prop
 # has a `{prop}_z` column in outlier_summary.csv.
-from aspergillus_bioutility.lib.figures import _PHYS_DRIVER_FEATURES  # (prop, label, tip)
+# _PHYS_DRIVER_FEATURES is (prop, short label, full description); imported late, by its docs above.
+from aspergillus_bioutility.lib.figures import _PHYS_DRIVER_FEATURES  # noqa: E402, I001
 
 #: brief-only scientific gloss per property, keyed by `prop`; shown on hover in the
 #: "what made this domain an outlier" summary.
@@ -514,7 +515,7 @@ def _load_domain_distmat(pipe: str, og: str, n: int) -> dict[str, dict[str, floa
     mat: dict[str, dict[str, float]] = {}
     for ln in lines[1:]:
         cells = ln.split(",")
-        row = {lab: f for lab, v in zip(labels, cells[1:]) if (f := _fnum(v)) is not None}
+        row = {lab: f for lab, v in zip(labels, cells[1:], strict=False) if (f := _fnum(v)) is not None}
         mat[cells[0]] = row
     return mat
 

@@ -1,9 +1,13 @@
 """Figures CLI — a flag-driven front-end to the figures notebook.
 
-The figures step renders the aggregate + per-OG plots, writes the browsable
-gallery (`data/figures/index.html`), and — critically — emits
-`data/figures/outlier_summary.csv` + `.meta.json`, the handoff artifact the
-outlier-scope MCP server and `build_candidate_brief.py` consume.
+The figures step renders the aggregate + per-OG plots and writes the browsable
+gallery (`data/figures/index.html`). It also re-emits `data/figures/outlier_summary.csv`
++ `.meta.json` (the handoff artifact the outlier-scope MCP server and
+`build_candidate_brief.py` consume), but that CSV is now produced primarily by the
+**triage step** (`lib.figures.export_outlier_summary`) so the MCP's data no longer
+depends on running figures — skip per-OG plots for most OGs and the MCP still has
+every domain. The re-emit here (identical, idempotent) just keeps a standalone
+`make figures` self-sufficient.
 
 Why this wraps the notebook rather than re-implementing it: the plotting logic
 lives *in the notebook cells* (cells 19-35 are thousands of lines of inline
@@ -64,12 +68,20 @@ def execute_figures_notebook(
     style: str,
     max_per_og: int | None,
     local_dir: Path | None = None,
+    project_root: Path | None = None,
 ) -> int:
     """Execute the figures notebook with the given parameters as override env vars.
 
     The notebook reads `ASPERGILLUS_OVERRIDE_RUN_ID` / `ASPERGILLUS_OVERRIDE_LOCAL_DIR`
     (cfg override), `FIGURES_DEST`, `FIGURE_STYLE`, and `MAX_PER_OG`. We set only
     the ones the caller specified so an unset flag keeps the notebook's own default.
+
+    `project_root` runs nbconvert with that CWD so the notebook's repo-relative `data/`
+    paths resolve as under Snakemake — REQUIRED when the caller's CWD isn't the repo
+    (e.g. a Nextflow task whose work dir is elsewhere). Without it the notebook's
+    upward-walk chdir heuristic silently fails and every summary reads as "missing",
+    producing an empty gallery + no `outlier_summary.csv`.
+
     Returns the nbconvert exit code.
     """
     env = {**os.environ, "FIGURES_DEST": figures_dest, "FIGURE_STYLE": style}
@@ -82,10 +94,12 @@ def execute_figures_notebook(
 
     cmd = _nbconvert_cmd(NOTEBOOK)
     logger.info(
-        "executing figures notebook: run_id=%s dest=%s style=%s max_per_og=%s",
-        run_id, figures_dest, style, max_per_og,
+        "executing figures notebook: run_id=%s dest=%s style=%s max_per_og=%s cwd=%s",
+        run_id, figures_dest, style, max_per_og, project_root or "(caller cwd)",
     )
-    return subprocess.run(cmd, env=env).returncode
+    return subprocess.run(
+        cmd, env=env, cwd=str(project_root) if project_root else None
+    ).returncode
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -106,6 +120,10 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="Figure styling.")
     p.add_argument("--max-per-og", type=int, default=None,
                    help="Cap per-OG plots for a quick spot-check (default: all OGs).")
+    p.add_argument("--project-root", type=Path, default=None,
+                   help="Run the notebook with this CWD so its repo-relative data/ paths "
+                        "resolve as under Snakemake. Required when the caller's CWD isn't the "
+                        "repo (e.g. a Nextflow task with a non-nested/S3 work dir).")
     return p
 
 
@@ -118,6 +136,7 @@ def main(argv: list[str] | None = None) -> int:
         style=args.style,
         max_per_og=args.max_per_og,
         local_dir=args.local_dir,
+        project_root=args.project_root,
     )
     if rc != 0:
         logger.error("figures notebook execution failed (rc=%d)", rc)

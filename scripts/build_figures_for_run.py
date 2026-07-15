@@ -3,11 +3,11 @@
 fully isolated from `data/` — safe to run concurrently with an active
 snakemake job.
 
-Mirrors `build_gallery_with_isolated_triage.py` but goes one step further:
-also re-executes the figures notebook against the isolated cfg, so the
-output figures reflect the LATEST notebook code (new tree-ring scheme,
-TM-vs-seq modality coloring, architecture o-o-o suffix, etc.) — not the
-PNGs that happen to already be on S3 from a prior run.
+Re-runs triage (isolated) AND re-executes the figures notebook against the
+isolated cfg, so the output figures reflect the LATEST notebook code (tree-ring
+scheme, TM-vs-seq modality coloring, architecture o-o-o suffix, etc.) — not the
+PNGs that happen to already be on S3 from a prior run. For a read-only gallery
+from existing S3 figures (no re-execution), see `build_gallery_for_run.py`.
 
 How it works:
   1. Ensure isolated triage outputs exist at /tmp/<run_id>_isolated/triage/.
@@ -37,7 +37,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline_refactor"))
 
 import pandas as pd
-
 from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import triage as triage_lib
