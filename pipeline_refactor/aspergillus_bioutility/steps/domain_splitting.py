@@ -1,7 +1,8 @@
-"""CLI driver for the per-OG domain-splitting step.
+"""CLI driver for the per-OG domain-splitting step (standalone joblib fan-out).
 
-Phase 2.3a — TED-only path. HMM projection, Pfam fallback, and fold-redundancy
-detection land in later increments.
+Defaults MATCH the orchestrators (Snakefile / run_step / Makefile): `foldseek_cath`
+with `--supersplit` and `--enable-subclustering` ON. Pass `--domain-method per_protein`
+(and/or `--no-supersplit`) to opt out.
 
 Usage::
 
@@ -34,7 +35,7 @@ MODES: set[str] = {"full", "domain_only"}
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="python -m aspergillus_bioutility.steps.domain_splitting",
-        description="Per-OG TED domain splitting (Phase 2.3a — TED only).",
+        description="Per-OG domain splitting (default foldseek_cath; per_protein optional).",
     )
     p.add_argument("--orthogroups", default="all")
     p.add_argument("--config", type=Path, default=None)
@@ -49,12 +50,13 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--domain-method",
         choices=["per_protein", "foldseek_cath"],
-        default="per_protein",
+        default="foldseek_cath",
         help=(
-            "Domain-definition method. 'per_protein' (default): TED parse + KDE cluster "
-            "+ HMM project + reconcile. 'foldseek_cath': structural search vs CATH50 + "
-            "greedy tiling + structural subtyping (structured members only). "
-            "The TED-specific flags below are ignored under 'foldseek_cath'."
+            "Domain-definition method (default 'foldseek_cath', matching the orchestrators): "
+            "structural search vs CATH50 + greedy tiling + structural subtyping (structured "
+            "members only). 'per_protein': TED parse + KDE cluster + HMM project + reconcile "
+            "(covers structureless members). The TED-specific flags below are ignored under "
+            "'foldseek_cath'."
         ),
     )
     p.add_argument(
@@ -71,12 +73,13 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--supersplit",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help=(
-            "foldseek_cath only: split a struct_subtype that recurs within one protein "
-            "into separate positional/structural slots (own domainN each, no _copy pooling) "
-            "— e.g. a helicase's two RecA lobes become domain1/domain2. Segments spanning "
-            ">1 slot are flagged ambiguous and excluded from outlier detection."
+            "foldseek_cath only (default ON; --no-supersplit to disable): split a struct_subtype "
+            "that recurs within one protein into separate positional/structural slots (own domainN "
+            "each, no _copy pooling) — e.g. a helicase's two RecA lobes become domain1/domain2. "
+            "Segments spanning >1 slot are flagged ambiguous and excluded from outlier detection."
         ),
     )
     p.add_argument(
@@ -104,14 +107,14 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--enable-subclustering",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help=(
-            "Opt-in: split structurally heterogeneous clusters before "
-            "fold-redundancy detection. Uses KDE + peak finding on each "
-            "cluster's within-cluster TM-score distribution; bimodal "
-            "clusters get hierarchically split. The standard "
-            "fold-redundancy step then naturally merges any sub-cluster "
-            "whose structure matches an existing cluster."
+            "per_protein only (default ON; --no-enable-subclustering to disable): split "
+            "structurally heterogeneous clusters before fold-redundancy detection. Uses KDE "
+            "+ peak finding on each cluster's within-cluster TM-score distribution; bimodal "
+            "clusters get hierarchically split. The standard fold-redundancy step then "
+            "naturally merges any sub-cluster whose structure matches an existing cluster."
         ),
     )
     return p

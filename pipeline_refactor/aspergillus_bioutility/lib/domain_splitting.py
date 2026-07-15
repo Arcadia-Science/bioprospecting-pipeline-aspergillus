@@ -239,15 +239,17 @@ def get_accession_to_upid(cfg: Config) -> dict[str, str]:
 
 def get_ted_lookup(cfg: Config) -> dict[str, list[dict]]:
     """Load the `{accession: [{segments, consensus, start, end, length, chain_length}]}`
-    lookup from the configured pickle. Building from the bulk TSV is deferred to 2.3b."""
+    lookup from the configured pickle. Build it with the acquisition bootstrap
+    (`python -m aspergillus_bioutility.steps.acquire.acquire_ted`), which filters the
+    TED bulk TSV by the present-genes accessions and pickles the result."""
     global _ted_lookup_cache
     if _ted_lookup_cache is None:
         path = cfg.afdb_ted_lookup_pickle
         if not path.exists():
             raise FileNotFoundError(
-                f"TED lookup pickle not found at {path}. "
-                "Run domain_splitting once with the legacy notebook to build it, "
-                "or wait for the auto-builder in 2.3b."
+                f"TED lookup pickle not found at {path}. Build it with the acquisition "
+                "bootstrap: `python -m aspergillus_bioutility.steps.acquire.acquire_ted` "
+                "(or `make nextflow-acquire`)."
             )
         with open(path, "rb") as fh:
             _ted_lookup_cache = pickle.load(fh)

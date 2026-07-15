@@ -828,11 +828,14 @@ def process_orthogroup_cath(
         species_by_acc.get(a, a) for a in full_seqs if ds.pdb_s3_key(a, cfg=cfg) is None
     })
     if n_structureless:
-        logger.info(
-            "%s: fold-CATH ran on %d structured members; %d structureless members / "
-            "%d taxa skipped (no AlphaFold model)%s",
-            og, len(structured), n_structureless, len(dropped_taxa),
-            (" (" + ", ".join(dropped_taxa) + ")") if dropped_taxa else "",
+        pct = 100.0 * n_structureless / max(1, len(full_seqs))
+        logger.warning(
+            "%s: fold-CATH DROPPED %d/%d members (%.0f%%) with no AlphaFold model "
+            "from ALL modalities (%d taxa)%s. This is the foldseek_cath default "
+            "(structured-only, no projection); use DOMAIN_METHOD=per_protein to cover "
+            "structureless members via HMM projection.",
+            og, n_structureless, len(full_seqs), pct, len(dropped_taxa),
+            (" [" + ", ".join(dropped_taxa) + "]") if dropped_taxa else "",
         )
 
     n_domains = int(labelled["domain_label"].map(ds.base_domain).nunique())

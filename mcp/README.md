@@ -90,9 +90,11 @@ The server reads the same `gallery-data` schema your HTML embeds, so it scales f
 functional-test subset to the full 90-proteome run with no code change — just point it at the
 larger export. Things to wire when you're ready:
 
-1. **S3 Tier-2: structures.** Set `OUTLIER_S3_URI` and implement
-   `_fetch_structure_confidence()` against your bucket layout. Lights up the artifact check
-   (mean pLDDT / coverage next to the TM-score) — high value, since the `structural_only`
+1. **S3 Tier-2: structures.** `_fetch_structure_confidence()` is already implemented (reads the
+   sliced domain PDB, summarizes Cα-B-factor pLDDT + coverage) but is **unverified against a real
+   bucket** — it returns `None` unless `OUTLIER_S3_URI` is set and S3 is reachable. To light up the
+   artifact check (mean pLDDT / coverage next to the TM-score): set `OUTLIER_S3_URI` to your bucket
+   layout, confirm the key template matches, and add a test. High value — the `structural_only`
    bucket is large and the most artifact-prone.
 2. **S3 Tier-2: orthogroup sequences — wired, two sources.** `analyze_domain_divergence`
    prefers the **pre-aligned per-domain MSA** (`_fetch_domain_alignment`, the `.aln` your
