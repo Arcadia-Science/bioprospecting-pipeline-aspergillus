@@ -201,22 +201,24 @@ The detector logic uses the same `detect_multimodal_within_tms` function the pro
 ## Domain-splitting method dispatch (`domain_method`)
 
 Domain splitting has two interchangeable implementations, selected per run by the `domain_method`
-config key (default `per_protein`). The `domain_splitting` Snakemake rule dispatches on it:
+config key (**default `foldseek_cath`**). The `domain_splitting` Snakemake rule dispatches on it:
 
-- **`per_protein`** (default) — the TED path in `lib/domain_splitting.py::process_orthogroup`
-  (TED parse → KDE cluster → HMM projection → reconcile). Includes structureless members via
-  sequence projection.
-- **`foldseek_cath`** — the structural path in
+- **`foldseek_cath`** (default) — the structural path in
   `lib/cath_domain_splitting.py::process_orthogroup_cath` (foldseek vs CATH50 → tiling →
   structural subtyping). Structured members only. Requires the CATH50 DB + domain list under
   `data/reference/` (config `cath.*`; see `data/reference/README.md`) and `foldseek` on PATH.
-  Has an opt-in **`supersplit`** sub-option (`--supersplit` / `SUPERSPLIT=true` /
-  `--config supersplit=true`): when a `struct_subtype` recurs within one protein, it is split
+  Its **`supersplit`** sub-option is **ON by default** (`SUPERSPLIT=false` /
+  `--config supersplit=false` to disable; `--supersplit false` for the Nextflow/run_step CLIs):
+  when a `struct_subtype` recurs within one protein, it is split
   into separate positional/structural slots (each its own `domainN`, no `_copy` pooling) with
   segments assigned by TM to slot references; a segment spanning >1 slot is flagged
   `ambiguous` — recorded in the manifest but excluded from every scored artifact (so it never
   enters an outlier baseline). `structural_peripherality` skips `ambiguous` rows the same way
   it skips `has_structure=False`.
+- **`per_protein`** (opt-in, `DOMAIN_METHOD=per_protein`) — the TED path in
+  `lib/domain_splitting.py::process_orthogroup` (TED parse → KDE cluster → HMM projection →
+  reconcile). Covers structureless members via sequence projection, so use it when you need taxa
+  without an AlphaFold model.
 
 The dispatch is deliberately at the *method* boundary, not inside the algorithm: `foldseek_cath`
 is a separate module that **reuses the TED path's downstream writers** (`slice_pdb_local`,

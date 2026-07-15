@@ -38,12 +38,12 @@ RUN_ID ?=
 # KDE subclustering is ON by default (best resolves the correct domains).
 # Override with `make snakemake ENABLE_SUBCLUSTERING=false` to disable.
 ENABLE_SUBCLUSTERING ?= true
-# Domain-definition method: per_protein (default/TED) | foldseek_cath (structural CATH50).
-# Override with `make snakemake DOMAIN_METHOD=foldseek_cath`.
-DOMAIN_METHOD ?=
+# Domain-definition method: foldseek_cath (default, structural CATH50) | per_protein (TED).
+# Override with `make snakemake DOMAIN_METHOD=per_protein`.
+DOMAIN_METHOD ?= foldseek_cath
 # foldseek_cath only: split within-protein-recurrent subtypes into separate domains
-# (e.g. two helicase lobes) instead of copy-pooling. `make snakemake DOMAIN_METHOD=foldseek_cath SUPERSPLIT=true`
-SUPERSPLIT ?=
+# (e.g. two helicase lobes) instead of copy-pooling. ON by default; disable with SUPERSPLIT=false.
+SUPERSPLIT ?= true
 SNAKEFILE := pipeline_refactor/Snakefile
 
 # A single --config block consolidating every key. Used by both `snakemake`
@@ -84,7 +84,7 @@ snakemake-clean:
 # pipeline_refactor/nextflow/README.md. Requires Nextflow + JDK 17 and (for
 # `python` inside the tasks) the aspergillus-bioutility-env on PATH.
 #
-#   make nextflow RUN_ID=2026_07_x OG_SPEC=ogs_test10.txt SNAKE_MODE=domain_only
+#   make nextflow RUN_ID=2026_07_x OG_SPEC=ogs_functionaltest.txt SNAKE_MODE=domain_only
 #   make nextflow-acquire SAMPLESHEET=data/noveltree_inputs/<sheet>.csv ACQUIRE_TEST=--test
 # -----------------------------------------------------------------------------
 NF_PROFILE ?= local

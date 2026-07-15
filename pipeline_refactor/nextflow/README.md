@@ -58,19 +58,19 @@ Requires the `aspergillus-bioutility-env` conda env active (or use `-profile con
 plus Nextflow with JDK 17+.
 
 ```bash
-# domain_only, 10-OG test set, pinned run_id
+# domain_only, 11-OG functional-test set, pinned run_id
 nextflow run pipeline_refactor/nextflow/main.nf -profile local \
-  --run_id 2026_07_parity01 --orthogroups ogs_test10.txt --mode domain_only
+  --run_id 2026_07_parity01 --orthogroups ogs_functionaltest.txt --mode domain_only
 
 # full mode
 nextflow run pipeline_refactor/nextflow/main.nf -profile local \
-  --run_id 2026_07_parity01 --orthogroups ogs_test10.txt --mode full
+  --run_id 2026_07_parity01 --orthogroups ogs_functionaltest.txt --mode full
 ```
 
 Then compare against the Snakemake outputs for the same OGs + run_id:
 
 ```bash
-make snakemake OG_SPEC=ogs_test10.txt SNAKE_MODE=domain_only RUN_ID=2026_07_snake01
+make snakemake OG_SPEC=ogs_functionaltest.txt SNAKE_MODE=domain_only RUN_ID=2026_07_snake01
 # diff data/summaries/*.csv between the two run_ids
 ```
 
@@ -99,9 +99,10 @@ make nextflow \
   NFFLAGS="--figure_style arcadia"
 ```
 
-`foldseek_cath` auto-fetches the CATH50 foldseek DB on first use (`ensure_cath_reference`);
-`--supersplit` only applies to `foldseek_cath`; `--figure_style arcadia` needs
-`arcadia-pycolor` (in `envs/dev.yml`) and falls back to the default style if absent.
+`foldseek_cath` and `--supersplit true` are now the **defaults** (shown explicitly above for
+clarity — you can omit them). `foldseek_cath` auto-fetches the CATH50 foldseek DB on first use
+(`ensure_cath_reference`); `--supersplit` only applies to `foldseek_cath`; `--figure_style
+arcadia` needs `arcadia-pycolor` (in `envs/dev.yml`) and falls back to the default style if absent.
 
 Key params (see `nextflow.config` for all): `--run_id` (**required**), `--orthogroups`
 (`all` or a file), `--mode`, `--domain_method`, `--enable_subclustering`,

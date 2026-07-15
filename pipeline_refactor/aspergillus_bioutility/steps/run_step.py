@@ -154,13 +154,14 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="Run mode. Defaults to the config's mode; used to reject "
                         "full-only steps in domain_only mode.")
     # domain_splitting knobs (mirror the Snakefile --config toggles + defaults).
-    p.add_argument("--domain-method", default="per_protein",
+    p.add_argument("--domain-method", default="foldseek_cath",
                    choices=["per_protein", "foldseek_cath"],
-                   help="Domain-definition method (domain_splitting only).")
+                   help="Domain-definition method (domain_splitting only; default foldseek_cath).")
     p.add_argument("--enable-subclustering", type=_parse_bool, default=True,
-                   help="KDE subclustering in domain_splitting (default true).")
-    p.add_argument("--supersplit", type=_parse_bool, default=False,
-                   help="foldseek_cath only: split within-protein-recurrent subtypes.")
+                   help="KDE subclustering in the per_protein method (default true).")
+    p.add_argument("--supersplit", type=_parse_bool, default=True,
+                   help="foldseek_cath only: split within-protein-recurrent subtypes "
+                        "into separate domains (default true).")
     return p
 
 

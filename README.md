@@ -67,7 +67,7 @@ Per orthogroup, the pipeline runs **ten** steps (which fall naturally into two g
 
 | # | Step | What it does |
 |---|---|---|
-| 1 | `domain_splitting` | Annotates each member with domain boundaries; emits per-OG domain FASTAs, sliced PDBs, and a manifest — the **root gate** every other step depends on. Two selectable methods (`per_protein` default / `foldseek_cath`) plus the `SUPERSPLIT` modifier — see **Domain-splitting methods** below. |
+| 1 | `domain_splitting` | Annotates each member with domain boundaries; emits per-OG domain FASTAs, sliced PDBs, and a manifest — the **root gate** every other step depends on. Two selectable methods (`foldseek_cath` default / `per_protein`) plus the `SUPERSPLIT` modifier — see **Domain-splitting methods** below. |
 | 2 | `domain_properties` | Per-domain physicochemical analysis. Computes 10 BioPython properties per length-filtered sequence (all persisted in the per-domain property TSV for future analyses) and runs PCA + IsolationForest + Mahalanobis outlier detection on a curated 7-feature subset (excludes `molecular_weight`, `helix_fraction`, `sheet_fraction` — see `OUTLIER_FEATURE_EXCLUDE`). Rolls per-domain iForest scores up to a per-protein "physchem peripherality" z-score. |
 | 3 | `domain_rf` | For each (OG, domain): align with MAFFT → build tree with IQ-TREE → compute pairwise patristic distances → compute Robinson-Foulds distance vs the parent OG's full-protein tree. Surfaces domains whose phylogeny disagrees with the protein's. |
 | 4 | `domain_scoping` | Per-(OG, domain) precompute: per-column sequence conservation + per-member divergent-conserved positions (and their structural equivalents). Reads the per-domain MSA from `domain_rf`, so it depends on both `domain_splitting` and `domain_rf`. Produces cheap lookup tables the MCP scoping server + the alignment-figure renderer read without re-parsing the MSA. |
@@ -90,15 +90,15 @@ This choice changes every downstream per-domain result, so pick it deliberately:
 
 | `DOMAIN_METHOD` | How domains are defined | Members covered | Needs |
 |---|---|---|---|
-| **`per_protein`** *(default)* | TED chopping → KDE clustering → Pfam fallback → HMM projection → TM-align fold-redundancy → `domainN[_copyM]` labels | **All** members (structureless taxa placed via HMM projection) | TED lookup + Pfam-A |
-| **`foldseek_cath`** | foldseek `easy-search` of each AlphaFold structure vs **CATH50** → greedy trim-or-reject tiling → structural subtyping within each CATH superfamily | **Structured members only** (no AlphaFold model ⇒ skipped) | foldseek + CATH50 DB (auto-fetched) |
+| **`foldseek_cath`** *(default)* | foldseek `easy-search` of each AlphaFold structure vs **CATH50** → greedy trim-or-reject tiling → structural subtyping within each CATH superfamily | **Structured members only** (no AlphaFold model ⇒ skipped) | foldseek + CATH50 DB (auto-fetched) |
+| **`per_protein`** | TED chopping → KDE clustering → Pfam fallback → HMM projection → TM-align fold-redundancy → `domainN[_copyM]` labels | **All** members (structureless taxa placed via HMM projection) | TED lookup + Pfam-A |
 
-**`SUPERSPLIT` (critical, `foldseek_cath` only).** By default, a structural subtype that
-recurs *within a single protein* (e.g. a helicase's two RecA-like lobes) is pooled into
-`_copy1` / `_copy2` slots of one domain. With `SUPERSPLIT=true` each recurrence becomes its
-**own** `domainN` slot instead — materially changing the domain inventory, the per-domain
-alignments/trees, and therefore every outlier score. Segments that span more than one slot are
-flagged `ambiguous` and excluded from outlier detection. It has **no effect** under
+**`SUPERSPLIT` (critical, `foldseek_cath` only — ON by default).** A structural subtype that
+recurs *within a single protein* (e.g. a helicase's two RecA-like lobes) gets its **own**
+`domainN` slot rather than being pooled into `_copy1` / `_copy2` slots of one domain — which
+shapes the domain inventory, the per-domain alignments/trees, and therefore every outlier score.
+Segments that span more than one slot are flagged `ambiguous` and excluded from outlier
+detection. To pool copies into one domain instead, set `SUPERSPLIT=false`. It has **no effect** under
 `per_protein`. Run commands: see "Running the fold-CATH method" below.
 
 ### Post-pipeline analysis — run after the DAG finishes
@@ -171,9 +171,10 @@ python -c "import aspergillus_bioutility; print(aspergillus_bioutility.__version
 pytest pipeline_refactor/tests/ -m "not s3 and not slow and not legacy_data"     # ~190 tests
 ```
 
-> **foldseek** is only exercised by the `foldseek_cath` domain-splitting method. It is pinned
-> to `foldseek=10.941cd33` in `envs/dev.yml`; the default `per_protein` (TED) method does not
-> need it. See "Running the fold-CATH method" and `data/reference/README.md`.
+> **foldseek** is exercised by the **default** `foldseek_cath` domain-splitting method (pinned
+> `foldseek=10.941cd33` in `envs/dev.yml`) and needs the CATH50 reference data. Only the opt-in
+> `per_protein` (TED) method skips foldseek/CATH50. See "Domain-splitting method" and
+> `data/reference/README.md`.
 
 ---
 
@@ -184,9 +185,9 @@ pytest pipeline_refactor/tests/ -m "not s3 and not slow and not legacy_data"    
 | AWS credentials | `~/.aws/credentials` or env vars | Read access to `s3://arcadia-noveltree/` and read/write access to `s3://alphafold-v6-aspergillus-structures/` |
 | AlphaFold PDBs | `s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/<UPID>/<accession>.pdb` | Produced once by the acquisition bootstrap (`make nextflow-acquire`, i.e. `acquire.nf` / `steps/acquire/acquire_structures.py`; formerly `notebooks/prep/afdb_download.ipynb`) |
 | `<UPID>_present_genes.txt` files | `data/protein_structures/alphafold/pdb_accessions/` | Reference lookup that maps accession → UPID |
-| TED domain lookup | `data/protein_structures/alphafold/ted_lookup.pkl` | Built once from the TED bulk TSV |
-| Pre-pressed Pfam-A.hmm | `data/domain_splitting/pfam_db/Pfam-A.hmm{,.h3?}` | `hmmpress` produces the four `.h3?` index files |
-| CATH50 foldseek DB + domain list | `data/reference/cath50*`, `data/reference/cath-domain-list.txt` | **Only for `DOMAIN_METHOD=foldseek_cath`.** Auto-downloaded from S3 on first use if absent (`ensure_cath_reference`), or recreate from source — see `data/reference/README.md`. |
+| TED domain lookup | `data/protein_structures/alphafold/ted_lookup.pkl` | For the `per_protein` method. Built once from the TED bulk TSV |
+| Pre-pressed Pfam-A.hmm | `data/domain_splitting/pfam_db/Pfam-A.hmm{,.h3?}` | For the `per_protein` method. `hmmpress` produces the four `.h3?` index files |
+| CATH50 foldseek DB + domain list | `data/reference/cath50*`, `data/reference/cath-domain-list.txt` | **Required for the default `foldseek_cath` method.** Auto-downloaded from S3 on first use if absent (`ensure_cath_reference`), or recreate from source — see `data/reference/README.md`. |
 
 If any reference data is missing, the per-step lib functions raise a clear error with the expected path.
 
@@ -251,7 +252,7 @@ produce identical outputs — pick by scale:
 - **Nextflow** — for AWS-scale per-OG parallelization. Needs Nextflow + JDK 17+. See
   `pipeline_refactor/nextflow/README.md` for setup, profiles, and the AWS
   prerequisites checklist. Quick local parity check:
-  `make nextflow RUN_ID=2026_07_x OG_SPEC=ogs_test10.txt SNAKE_MODE=domain_only`.
+  `make nextflow RUN_ID=2026_07_x OG_SPEC=ogs_functionaltest.txt SNAKE_MODE=domain_only`.
   The once-per-species-set reference/structure bootstrap (previously the
   `notebooks/prep` + `notebooks/domain` notebooks) is now the Nextflow
   `acquire.nf` workflow: `make nextflow-acquire SAMPLESHEET=... ACQUIRE_TEST=--test`.
@@ -333,28 +334,28 @@ make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=full
 
 Same Snakefile, same outputs already in place are reused. Only the three additional whole-protein steps (`tm_scores`, `patristic_distances`, `properties_outliers`) execute.
 
-### Running the fold-CATH method
+### Domain-splitting method (fold-CATH is the default)
 
-The default domain-definition method is `per_protein` (TED). To use the structural
-**fold-CATH** method instead, set `DOMAIN_METHOD=foldseek_cath`. It requires `foldseek` (in
-`envs/dev.yml`) and the CATH50 reference data (auto-downloaded from S3 on first use, or
-recreate per `data/reference/README.md`). Because it only processes members with an AlphaFold
-structure, use it under `SNAKE_MODE=domain_only`.
+`foldseek_cath` with `SUPERSPLIT` is the **default** — `make snakemake` needs no extra flags:
 
 ```bash
-# fold-CATH splitting (structured members only)
-make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=domain_only DOMAIN_METHOD=foldseek_cath
+# default: fold-CATH splitting + supersplit (structured members only)
+make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=domain_only
 
-# ...and split within-protein-recurrent subtypes into separate domains (e.g. helicase lobes)
-# instead of pooling them as _copy1/_copy2. Segments spanning >1 slot are flagged
-# `ambiguous` and excluded from outlier detection.
-make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=domain_only DOMAIN_METHOD=foldseek_cath SUPERSPLIT=true
+# opt out of supersplit (pool within-protein-recurrent subtypes as _copy1/_copy2)
+make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=domain_only SUPERSPLIT=false
+
+# use the TED `per_protein` method instead (covers structureless taxa too)
+make snakemake OG_SPEC=ogs.txt CORES=4 DOMAIN_METHOD=per_protein
 ```
 
-Everything downstream (per-domain FASTAs, physicochemical scoring, patristic + structural
-peripherality, figures, triage) runs unchanged — the fold-CATH method only swaps out how
-domain boundaries and labels are produced. A first run downloads the ~3 GB CATH50 DB from S3;
-subsequent runs reuse the local copy under `data/reference/`.
+fold-CATH requires `foldseek` (in `envs/dev.yml`) and the CATH50 reference data (auto-downloaded
+from S3 on first use, or recreate per `data/reference/README.md`). It processes **only members
+with an AlphaFold structure**, so structureless taxa are dropped — use `DOMAIN_METHOD=per_protein`
+if you need them covered (via HMM projection). Everything downstream (per-domain FASTAs,
+physicochemical scoring, peripherality, figures, triage) is method-agnostic — the method only
+swaps out how domain boundaries and labels are produced. A first run downloads the ~3 GB CATH50
+DB from S3; subsequent runs reuse the local copy under `data/reference/`.
 
 ### Pinning the `run_id`
 

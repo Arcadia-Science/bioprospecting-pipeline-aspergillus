@@ -2,6 +2,23 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-07-15 — fold-CATH + supersplit are now the pipeline defaults
+
+- **`domain_method` default flipped `per_protein` → `foldseek_cath`**, and **`supersplit` default
+  `false` → `true`**. `make snakemake` / `make nextflow` / `run_step` now use structural fold-CATH
+  domain splitting with within-protein subtype supersplitting out of the box. Opt out with
+  `DOMAIN_METHOD=per_protein` and/or `SUPERSPLIT=false` (Snakemake/Make) or `--domain_method` /
+  `--supersplit false` (Nextflow/run_step).
+- Changed the defaults in every orchestrator layer: `Snakefile` dispatch, `steps/run_step.py`
+  CLI, `nextflow/nextflow.config`, and the `Makefile` variables. The `cath_domain_splitting`
+  library-function default stays `supersplit=False` (internal API; orchestrators pass explicitly).
+- **Behavioural implications now on by default:** foldseek + the CATH50 reference are required
+  (auto-fetched), and structureless taxa are dropped (fold-CATH is structured-members-only) —
+  use `DOMAIN_METHOD=per_protein` if you need them covered via HMM projection.
+- Docs updated throughout (README, ARCHITECTURE, Methods, Makefile, nextflow README) + a new
+  `run_step` unit test asserting the foldseek_cath/supersplit default dispatch. Verified: 281
+  tests pass, snakemake dry-run + nextflow config parse clean.
+
 ## 2026-07-13 — Nextflow port (analysis + acquisition), coexists with Snakemake
 
 - **Nextflow orchestrator added** under `pipeline_refactor/nextflow/` for AWS-scale

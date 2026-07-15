@@ -97,7 +97,7 @@ def test_threads_not_forwarded_to_domain_properties(monkeypatch, tmp_path):
 # domain_splitting method branching (per_protein vs foldseek_cath).
 # ---------------------------------------------------------------------------
 
-def test_domain_splitting_default_method(monkeypatch, tmp_path):
+def test_domain_splitting_per_protein_method(monkeypatch, tmp_path):
     captured = {}
     from aspergillus_bioutility.lib import domain_splitting as ds
 
@@ -105,12 +105,26 @@ def test_domain_splitting_default_method(monkeypatch, tmp_path):
         captured["enable_subclustering"] = enable_subclustering
         return {"orthogroup": og}
     monkeypatch.setattr(ds, "process_orthogroup", fake)
-    _run(["--step", "domain_splitting", "--og", "OG5", "--enable-subclustering", "false"],
+    _run(["--step", "domain_splitting", "--og", "OG5",
+          "--domain-method", "per_protein", "--enable-subclustering", "false"],
          tmp_path / "OG5.csv")
     assert captured["enable_subclustering"] is False
 
 
-def test_domain_splitting_foldseek_cath(monkeypatch, tmp_path):
+def test_domain_splitting_default_is_foldseek_cath_supersplit(monkeypatch, tmp_path):
+    """The shipped default is foldseek_cath with supersplit ON — no flags passed."""
+    captured = {}
+    from aspergillus_bioutility.lib import cath_domain_splitting as cath
+
+    def fake(og, *, cfg, supersplit):
+        captured["supersplit"] = supersplit
+        return {"orthogroup": og}
+    monkeypatch.setattr(cath, "process_orthogroup_cath", fake)
+    _run(["--step", "domain_splitting", "--og", "OG6"], tmp_path / "OG6.csv")
+    assert captured["supersplit"] is True  # default method + default supersplit
+
+
+def test_domain_splitting_foldseek_cath_supersplit_off(monkeypatch, tmp_path):
     captured = {}
     from aspergillus_bioutility.lib import cath_domain_splitting as cath
 
@@ -119,9 +133,9 @@ def test_domain_splitting_foldseek_cath(monkeypatch, tmp_path):
         return {"orthogroup": og}
     monkeypatch.setattr(cath, "process_orthogroup_cath", fake)
     _run(["--step", "domain_splitting", "--og", "OG6",
-          "--domain-method", "foldseek_cath", "--supersplit", "true"],
+          "--domain-method", "foldseek_cath", "--supersplit", "false"],
          tmp_path / "OG6.csv")
-    assert captured["supersplit"] is True
+    assert captured["supersplit"] is False
 
 
 # ---------------------------------------------------------------------------

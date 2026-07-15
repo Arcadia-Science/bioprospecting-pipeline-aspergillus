@@ -155,12 +155,13 @@ rule domain_splitting:
         # `--config enable_subclustering=false` (or any falsey idiom) to disable.
         _raw = str(config.get("enable_subclustering", "true")).strip().lower()
         _enable_subc = _raw in {"1", "true", "yes", "y", "on"}
-        # Domain-definition method. Default "per_protein" (TED). Pass
-        # `--config domain_method=foldseek_cath` for the structural fold-CATH path.
-        _method = str(config.get("domain_method", "per_protein")).strip()
+        # Domain-definition method. Default "foldseek_cath" (structural CATH50).
+        # Pass `--config domain_method=per_protein` for the TED path.
+        _method = str(config.get("domain_method", "foldseek_cath")).strip()
         if _method == "foldseek_cath":
             from aspergillus_bioutility.lib import cath_domain_splitting as cath
-            _ss = str(config.get("supersplit", "false")).strip().lower() in {"1", "true", "yes", "y", "on"}
+            # supersplit ON by default; pass `--config supersplit=false` to disable.
+            _ss = str(config.get("supersplit", "true")).strip().lower() in {"1", "true", "yes", "y", "on"}
             result = cath.process_orthogroup_cath(wildcards.og, cfg=CFG, supersplit=_ss)
         else:
             result = ds.process_orthogroup(

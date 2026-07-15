@@ -22,10 +22,10 @@ Orthogroups with fewer than **3 members backed by an AlphaFold PDB** were skippe
 
 *Justification*: TED is the highest-quality structural-domain catalogue for AlphaFold sequences, so it is the primary path. The 0.5 / 0.7 overlap-vs-containment split prevents over-merging unrelated domains while collapsing genuine nested hits. The consensus-architecture reconciliation (step 3a) addresses a different failure mode: TED parses each AlphaFold model independently and sometimes over-splits one (bilobed / discontiguous) domain into two interleaved domains in a low-confidence minority of an orthogroup's members, while the high-confidence majority keeps it as a single domain — yielding inconsistent domain counts across structurally identical members. (Empirically on OG0004809: 11 of 77 members carried a nested second domain whose segments interleave with the first's and fill its gaps; the affected members are structurally indistinguishable from the single-domain members at ≈0.99 TM, and the split correlates with TED `med` rather than `high` confidence.) Because an over-split and a genuine inserted domain are *geometrically* indistinguishable (both nested), the reconciliation is gated on all three of minority + nested + low-confidence: a real multi-domain family is not a minority, real adjacent domains are not nested, and a real inserted domain TED is confident about is not low-confidence — so each guard protects a genuine architecture while the conjunction catches the artifact. KDE clustering aligns boundary calls across paralogs that would otherwise fragment into per-member ranges. HMM projection propagates the high-confidence TED-derived labels onto members TED missed individually, rather than mixing in lower-quality Pfam hits inside an otherwise-clean orthogroup. The fold-redundancy step is **sampled, not exhaustive**: at N up to ~1000 members per cluster, all-vs-all TM-align here would dominate the per-OG runtime without adding information; 10 samples per cluster gives 100 cross-cluster comparisons (45 within-cluster) whose median is robust to a single failed alignment, and is enough to detect within-cluster bimodality via KDE, and the 0.9 TM-score threshold is the published cutoff above which two domains are considered the same fold (Xu and Zhang 2010).
 
-### Alternative: fold-CATH structural domain identification (`domain_method=foldseek_cath`)
+### Default: fold-CATH structural domain identification (`domain_method=foldseek_cath`)
 
-An opt-in alternative to the TED path (above), selected with `--domain-method foldseek_cath`
-(step CLI) or `--config domain_method=foldseek_cath` (Snakemake). It defines domains **purely
+The **default** domain-definition method (the TED path above is now the opt-in alternative,
+`--domain-method per_protein` / `--config domain_method=per_protein`). It defines domains **purely
 by structural search against CATH**, on structured members only, and emits the **same manifest
 / per-domain FASTA / sliced-PDB artifacts** as the TED path, so all downstream modalities are
 unchanged. Ported from a standalone proof-of-principle (`2026-aspergillus-domain-splitting`).
@@ -54,7 +54,7 @@ For each orthogroup we:
    (H) and `struct_subtype` codes are retained as provenance columns in the manifest, with
    `source = foldseek_cath`.
 
-**`--supersplit` (opt-in).** CATH's homologous superfamily is *fold-level*, and the structural
+**`--supersplit` (ON by default).** CATH's homologous superfamily is *fold-level*, and the structural
 subtyping can chain two genuinely-distinct-but-homologous domains into one `struct_subtype`
 (e.g. a DEAD-box helicase's two RecA-like lobes). The tell is a subtype whose segments **recur
 within a single protein**. With `--supersplit`, such a subtype is split into `k` (= max
