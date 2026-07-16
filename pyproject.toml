@@ -1,6 +1,6 @@
 [project]
 name = "aspergillus-bioutility-repo"
-description = "High-throughput Aspergillus bio-utility pipeline (umbrella project; installable package lives in pipeline_refactor/)."
+description = "High-throughput Aspergillus bio-utility pipeline (umbrella project; installable package lives in pipeline/)."
 version = "0.0.0"
 readme = "README.md"
 requires-python = ">=3.12"

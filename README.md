@@ -8,7 +8,7 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 
 ```
 .
-├── pipeline_refactor/              # The active high-throughput pipeline
+├── pipeline/              # The active high-throughput pipeline
 │   ├── aspergillus_bioutility/     # Installable Python package
 │   │   ├── lib/                    # Processing logic (per-OG + post-pipeline)
 │   │   │   ├── domain_splitting.py     # per-OG, in DAG (TED / per-protein method)
@@ -29,7 +29,7 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 │   ├── notebooks/
 │   │   └── make_figures.ipynb      # `make figures` runs this in-place
 │   ├── pipeline.yaml               # Canonical run config (run_id, mode, S3 paths, …)
-│   ├── pyproject.toml              # `pip install -e pipeline_refactor/` to install
+│   ├── pyproject.toml              # `pip install -e pipeline/` to install
 │   ├── Snakefile                   # Orchestrator (local) — fans every per-OG step out
 │   ├── nextflow/                   # Nextflow orchestrator (AWS-scale) — main.nf, acquire.nf,
 │   │                               # modules/, nextflow.config, Dockerfile; see its README.md
@@ -105,7 +105,7 @@ Under Snakemake these two steps run outside the DAG (their own `make` targets); 
 
 | Step | What it does |
 |---|---|
-| `make figures` | Re-executes `pipeline_refactor/notebooks/make_figures.ipynb`. Renders 6 aggregate plots + per-OG plots: **three architecture variants** (linear `<OG>_architecture.png`, species-tree-aligned `<OG>_species_architecture.png`, gene-tree-aligned `<OG>_gene_tree_architecture.png`), RF-per-domain, outlier PCA, multi-modality domain trees with 3 dots per tip, TM-vs-sequence-divergence per `(OG, domain)`. Default destination is S3 (`s3://.../figures/`); a local HTML gallery at `data/figures/index.html` embeds 7-day presigned URLs so you can browse every figure in a browser without downloading anything. `FIGURES_DEST=local` reverts to on-disk only. **Styling:** `make figures STYLE=arcadia` applies the Arcadia Science style guide (colours + Atkinson fonts via `arcadia_pycolor`, plus the branded gallery chrome); default styling is unchanged and is used automatically if `arcadia_pycolor`/the Atkinson fonts aren't installed. |
+| `make figures` | Re-executes `pipeline/notebooks/make_figures.ipynb`. Renders 6 aggregate plots + per-OG plots: **three architecture variants** (linear `<OG>_architecture.png`, species-tree-aligned `<OG>_species_architecture.png`, gene-tree-aligned `<OG>_gene_tree_architecture.png`), RF-per-domain, outlier PCA, multi-modality domain trees with 3 dots per tip, TM-vs-sequence-divergence per `(OG, domain)`. Default destination is S3 (`s3://.../figures/`); a local HTML gallery at `data/figures/index.html` embeds 7-day presigned URLs so you can browse every figure in a browser without downloading anything. `FIGURES_DEST=local` reverts to on-disk only. **Styling:** `make figures STYLE=arcadia` applies the Arcadia Science style guide (colours + Atkinson fonts via `arcadia_pycolor`, plus the branded gallery chrome); default styling is unchanged and is used automatically if `arcadia_pycolor`/the Atkinson fonts aren't installed. |
 | `make triage` | Aggregates per-modality outlier scores into a ranked candidate list. Joins `physchem_top.csv` · `patristic_top.csv` · `structural_top.csv` (all per-`(OG, domain, accession)` at `|z| ≥ 3.5`) into `cross_modality.csv` — proteins flagged by ≥2 modalities sort to the top, three-of-three sit at the very top. `rf_top.csv` (per-`(OG, domain)` tree discordance) is kept as a side table for drill-down. UniProt gene names + species are pulled from `rest.uniprot.org` (cached locally so re-runs are free) so the shortlist isn't just opaque accessions. |
 
 An optional MCP server in `mcp/` exposes the gallery's triage data + S3 artifacts to
@@ -162,12 +162,12 @@ mamba env create -n aspergillus-bioutility-env --file envs/dev.yml
 conda activate aspergillus-bioutility-env
 
 # 3. Install the pipeline package (editable)
-pip install -e 'pipeline_refactor/[dev]'
+pip install -e 'pipeline/[dev]'
 
 # 4. Verify — the four external binaries + the package + the test suite
 which mafft iqtree hmmscan foldseek
 python -c "import aspergillus_bioutility; print(aspergillus_bioutility.__version__)"
-pytest pipeline_refactor/tests/ -m "not s3 and not slow and not legacy_data"     # ~280 tests
+pytest pipeline/tests/ -m "not s3 and not slow and not legacy_data"     # ~280 tests
 ```
 
 > **foldseek** is exercised by the **default** `foldseek_cath` domain-splitting method (pinned
@@ -194,9 +194,9 @@ If any reference data is missing, the per-step lib functions raise a clear error
 
 ## Configuring inputs & outputs (running on a different NovelTree output)
 
-Every S3 location is defined in **`pipeline_refactor/pipeline.yaml`** — the single config both
+Every S3 location is defined in **`pipeline/pipeline.yaml`** — the single config both
 orchestrators read (Snakemake auto-loads it; Nextflow reads it via the `--config` param, default
-`pipeline_refactor/pipeline.yaml`). Nothing is hard-coded in the step code, and **no credentials
+`pipeline/pipeline.yaml`). Nothing is hard-coded in the step code, and **no credentials
 live in the config or code** — S3 access uses the ambient AWS credential chain (`~/.aws` / env
 vars / an EC2 instance or AWS Batch task role).
 
@@ -221,22 +221,22 @@ output you must edit the `noveltree:` block *and* pick a new `run_id`.
 ```bash
 # 1. Copy the canonical config so the shipped one stays put, then edit the copy's
 #    `noveltree:` block (swap output_<date>) and, if needed, `afdb.*` / `s3.*`.
-cp pipeline_refactor/pipeline.yaml pipeline_refactor/pipeline.mydataset.yaml
+cp pipeline/pipeline.yaml pipeline/pipeline.mydataset.yaml
 
 # 2. Re-acquire the species-specific reference data (structures + present_genes + ted_lookup).
 #    Pfam / CATH are species-independent and can be reused.
 make nextflow-acquire SAMPLESHEET=data/noveltree_inputs/<new_sheet>.csv \
-  NFFLAGS="--config $PWD/pipeline_refactor/pipeline.mydataset.yaml"
+  NFFLAGS="--config $PWD/pipeline/pipeline.mydataset.yaml"
 
 # 3. Run the analysis against the new config + a fresh run_id.
 #    Nextflow:
-nextflow run pipeline_refactor/nextflow/main.nf -profile local \
-  --config $PWD/pipeline_refactor/pipeline.mydataset.yaml \
+nextflow run pipeline/nextflow/main.nf -profile local \
+  --config $PWD/pipeline/pipeline.mydataset.yaml \
   --run_id 2026_09_mydataset --orthogroups all --mode full
 #    Snakemake equivalent — the Snakefile reads its YAML from the `config=` key
 #    (NOT Snakemake's --configfile), and every key must share ONE --config block:
-snakemake --snakefile pipeline_refactor/Snakefile --cores 4 --config \
-  config=pipeline_refactor/pipeline.mydataset.yaml \
+snakemake --snakefile pipeline/Snakefile --cores 4 --config \
+  config=pipeline/pipeline.mydataset.yaml \
   orthogroups=ogs.txt mode=full run_id=2026_09_mydataset
 ```
 
@@ -254,7 +254,7 @@ produce identical outputs — pick by scale:
 
 - **Snakemake** (below) — the canonical entry point for local / single-machine runs.
 - **Nextflow** — for AWS-scale per-OG parallelization. Needs Nextflow + JDK 17+. See
-  `pipeline_refactor/nextflow/README.md` for setup, profiles, and the AWS
+  `pipeline/nextflow/README.md` for setup, profiles, and the AWS
   prerequisites checklist. Quick local parity check:
   `make nextflow RUN_ID=2026_07_x OG_SPEC=ogs_functionaltest.txt SNAKE_MODE=domain_only`.
   The once-per-species-set reference/structure bootstrap (previously the
@@ -375,7 +375,7 @@ To pin a deliberate label for a single invocation, pass `RUN_ID` on the command 
 make snakemake OG_SPEC=ogs.txt CORES=8 SNAKE_MODE=domain_only RUN_ID=2026_06_full473
 ```
 
-To pin permanently, edit `pipeline_refactor/pipeline.yaml`:
+To pin permanently, edit `pipeline/pipeline.yaml`:
 
 ```yaml
 run_id: 2026_06_my_run     # any string matching ^[0-9]{4}_[0-9]{2}_[A-Za-z0-9_\-]+$
@@ -589,4 +589,4 @@ External binaries:
 
 See how we recognize [feedback and contributions to our code](https://github.com/Arcadia-Science/arcadia-software-handbook/blob/main/guides-and-standards/guide--credit-for-contributions.md).
 
-Design rationale lives in `ARCHITECTURE.md` (how the pipeline is built, storage strategy, decisions log), the scientific methods + tool/version provenance in `Methods.md`, the delivery history in `CHANGELOG.md`, and the Nextflow (AWS-scale) orchestrator in `pipeline_refactor/nextflow/README.md`. When changing a knob or path, update the corresponding entry in the "Decisions" table at the bottom of `ARCHITECTURE.md` so future contributors don't have to re-derive the answer.
+Design rationale lives in `ARCHITECTURE.md` (how the pipeline is built, storage strategy, decisions log), the scientific methods + tool/version provenance in `Methods.md`, the delivery history in `CHANGELOG.md`, and the Nextflow (AWS-scale) orchestrator in `pipeline/nextflow/README.md`. When changing a knob or path, update the corresponding entry in the "Decisions" table at the bottom of `ARCHITECTURE.md` so future contributors don't have to re-derive the answer.

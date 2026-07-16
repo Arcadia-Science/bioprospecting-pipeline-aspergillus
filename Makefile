@@ -44,7 +44,7 @@ DOMAIN_METHOD ?= foldseek_cath
 # foldseek_cath only: split within-protein-recurrent subtypes into separate domains
 # (e.g. two helicase lobes) instead of copy-pooling. ON by default; disable with SUPERSPLIT=false.
 SUPERSPLIT ?= true
-SNAKEFILE := pipeline_refactor/Snakefile
+SNAKEFILE := pipeline/Snakefile
 
 # A single --config block consolidating every key. Used by both `snakemake`
 # and `snakemake-dry` so they stay in sync.
@@ -81,15 +81,15 @@ snakemake-clean:
 
 # -----------------------------------------------------------------------------
 # Nextflow orchestrator (AWS-scale runs; coexists with Snakemake). See
-# pipeline_refactor/nextflow/README.md. Requires Nextflow + JDK 17 and (for
+# pipeline/nextflow/README.md. Requires Nextflow + JDK 17 and (for
 # `python` inside the tasks) the aspergillus-bioutility-env on PATH.
 #
 #   make nextflow RUN_ID=2026_07_x OG_SPEC=ogs_functionaltest.txt SNAKE_MODE=domain_only
 #   make nextflow-acquire SAMPLESHEET=data/noveltree_inputs/<sheet>.csv ACQUIRE_TEST=--acquire_test
 # -----------------------------------------------------------------------------
 NF_PROFILE ?= local
-NF_MAIN    := pipeline_refactor/nextflow/main.nf
-NF_ACQUIRE := pipeline_refactor/nextflow/acquire.nf
+NF_MAIN    := pipeline/nextflow/main.nf
+NF_ACQUIRE := pipeline/nextflow/acquire.nf
 SAMPLESHEET ?=
 ACQUIRE_TEST ?=
 
@@ -142,7 +142,7 @@ figures:
 	FIGURES_DEST=$(FIGURES_DEST) MAX_PER_OG=$(MAX_PER_OG) FIGURE_STYLE=$(STYLE) \
 		conda run -n $(CONDA_ENV) jupyter nbconvert \
 		--to notebook --execute --inplace \
-		pipeline_refactor/notebooks/make_figures.ipynb
+		pipeline/notebooks/make_figures.ipynb
 	@echo ""
 	@echo "  Open this in a browser:"
 	@echo "    open data/figures/index.html"

@@ -34,7 +34,7 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline_refactor"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
 
 import pandas as pd
 from aspergillus_bioutility import paths
@@ -62,7 +62,7 @@ def _override_candidate_ogs(ogs: list[str]):
         triage_lib._candidate_ogs_for_tree_modalities = orig_tree
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-NOTEBOOK = REPO_ROOT / "pipeline_refactor" / "notebooks" / "make_figures.ipynb"
+NOTEBOOK = REPO_ROOT / "pipeline" / "notebooks" / "make_figures.ipynb"
 CONDA_ENV = os.environ.get("CONDA_ENV", "aspergillus-bioutility-env")
 
 

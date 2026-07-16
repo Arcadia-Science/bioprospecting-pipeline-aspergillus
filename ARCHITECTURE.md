@@ -19,7 +19,7 @@ The pipeline converts the original notebooks into a single orchestrated DAG over
 | Per-OG | `aspergillus_bioutility.steps.tm_scores` | from `notebooks/legacy/tmscore_vs_seqid.ipynb` |
 | Per-OG | `aspergillus_bioutility.steps.patristic_distances` | from `notebooks/legacy/patristic_distances.ipynb` |
 | Per-OG | `aspergillus_bioutility.steps.properties_outliers` | from `notebooks/legacy/properties_outliers.ipynb` |
-| Post-pipeline | `pipeline_refactor/notebooks/make_figures.ipynb` (via `make figures`) | renders figures → S3 + local HTML gallery |
+| Post-pipeline | `pipeline/notebooks/make_figures.ipynb` (via `make figures`) | renders figures → S3 + local HTML gallery |
 | Post-pipeline | `aspergillus_bioutility.steps.triage_outliers` | aggregates per-modality outliers, flags cross-modality candidates |
 
 `msa_complexity` is a per-OG step (from `msa_complexity.ipynb`), but its **composite** difficulty score is corpus-relative (min-max + z-score across the whole run) so it is computed at **aggregate** time; triage consumes it as a covariate, not a modality. The notebook's optional Pythia phylogenetic-difficulty section (needs `pypythia` + `raxml-ng`) was intentionally **not** ported — out of scope. One-OG MSA+PDB recovery is now the `scripts/recover_og.py` CLI (was `notebooks/prep/recover_msa_and_pdbs.ipynb`). The reference/structure acquisition notebooks (`afdb_download.ipynb`, the TED/Pfam/CATH prep) are a once-per-species-set **bootstrap**, not part of the analysis DAG — they are now ported to the Nextflow `acquire.nf` workflow (`steps/acquire/*`); see §5. All of the original notebooks now live under `notebooks/legacy/` as provenance only.
@@ -52,7 +52,7 @@ Mode is enforced two ways: each step library exports a `MODES = {...}` set so th
 
 ### Project layout
 
-All refactor code lives under `pipeline_refactor/` — a sibling of the legacy `notebooks/` and `data/`. The importable Python package is `aspergillus_bioutility/` (underscore, Python identifier rules). The conda environment, S3 bucket prefix, and `~/.cache/` dir all use `aspergillus-bioutility` (hyphen, distribution / shell convention). Both refer to the same project.
+All refactor code lives under `pipeline/` — a sibling of the legacy `notebooks/` and `data/`. The importable Python package is `aspergillus_bioutility/` (underscore, Python identifier rules). The conda environment, S3 bucket prefix, and `~/.cache/` dir all use `aspergillus-bioutility` (hyphen, distribution / shell convention). Both refer to the same project.
 
 ### 1. Orthogroup resolver — `aspergillus_bioutility/orthogroups.py`
 
@@ -168,7 +168,7 @@ the canonical local/dev path; Nextflow is for AWS-scale runs. Snakemake was chos
 
 **Error handling.** Aggregation rules fail loudly (RuntimeError) when zero fragments exist but the OG list is non-empty, and warn when some fragments are missing — silently emitting empty aggregations was a stealth-failure-mode in earlier versions.
 
-**Second orchestrator — Nextflow (AWS-scale).** `pipeline_refactor/nextflow/` reproduces the same DAG in Nextflow for AWS Batch, and **coexists** with Snakemake rather than replacing it. Both orchestrators call the identical `lib.*.process_orthogroup` layer, so outputs match. To keep them in lockstep the sentinel/aggregate logic was extracted to `lib/aggregate.py` (`write_fragment` / `concatenate_fragments`), which the Snakefile now imports; the per-OG dispatch that was inline in the Snakefile `run:` blocks is mirrored in `steps/run_step.py`. The reference/structure bootstrap (once per species set) is the separate `acquire.nf` workflow, porting the `notebooks/prep` + `notebooks/domain` acquisition steps. Its `acquire_structures` step also exposes a read-only `--verify` mode (a post-acquisition S3 integrity audit — UniProt-TSV accessions vs S3 PDBs vs S3 FASTA per proteome; makes S3 reads, downloads nothing; non-zero exit on missing structures / dups / overlap). Snakemake stays the canonical local/dev + A-B-parity path; Nextflow is for elastic cloud runs. Design detail + the AWS prerequisites checklist live in `pipeline_refactor/nextflow/README.md`.
+**Second orchestrator — Nextflow (AWS-scale).** `pipeline/nextflow/` reproduces the same DAG in Nextflow for AWS Batch, and **coexists** with Snakemake rather than replacing it. Both orchestrators call the identical `lib.*.process_orthogroup` layer, so outputs match. To keep them in lockstep the sentinel/aggregate logic was extracted to `lib/aggregate.py` (`write_fragment` / `concatenate_fragments`), which the Snakefile now imports; the per-OG dispatch that was inline in the Snakefile `run:` blocks is mirrored in `steps/run_step.py`. The reference/structure bootstrap (once per species set) is the separate `acquire.nf` workflow, porting the `notebooks/prep` + `notebooks/domain` acquisition steps. Its `acquire_structures` step also exposes a read-only `--verify` mode (a post-acquisition S3 integrity audit — UniProt-TSV accessions vs S3 PDBs vs S3 FASTA per proteome; makes S3 reads, downloads nothing; non-zero exit on missing structures / dups / overlap). Snakemake stays the canonical local/dev + A-B-parity path; Nextflow is for elastic cloud runs. Design detail + the AWS prerequisites checklist live in `pipeline/nextflow/README.md`.
 
 ## Sequence source for slicing — OG FASTA, not the WITCH MSA
 
@@ -320,7 +320,7 @@ Two post-pipeline steps turn the summary CSVs (+ per-OG S3 artifacts) into actio
 
 ### `make figures` — per-OG plots to S3 + local HTML gallery
 
-`pipeline_refactor/notebooks/make_figures.ipynb` reads the local summary CSVs and per-OG artifacts on S3, renders matplotlib figures, and dispatches them via `aspergillus_bioutility.lib.figures.upload_pyplot_figure(uri)` to one of two destinations:
+`pipeline/notebooks/make_figures.ipynb` reads the local summary CSVs and per-OG artifacts on S3, renders matplotlib figures, and dispatches them via `aspergillus_bioutility.lib.figures.upload_pyplot_figure(uri)` to one of two destinations:
 
 | `FIGURES_DEST` (env var) | Aggregate figures | Per-OG figures | Gallery URLs |
 |---|---|---|---|
@@ -380,7 +380,7 @@ Log of design decisions and when they were made, so future contributors don't ha
 | 2026-06-11 | **S3 location.** All pipeline outputs live under `s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/{run_id}/`. Co-exists with the existing AlphaFold PDB artifacts in the same bucket; the `aspergillus_bioutility_pipeline/` prefix scopes everything this pipeline writes. |
 | 2026-06-11 | **Run-id convention.** Default is `${YYYY_MM}_${git_short_sha}` (e.g. `2026_06_abc1234`), auto-generated by the CLI when `--run-id` is not supplied. Date readability + code provenance + alpha-sortable. |
 | 2026-06-11 | **Mode and the S3 prefix.** Shared namespace: `mode` is *not* in the path. Both `full` and `domain_only` write domain-step outputs to identical keys, so a `domain_only` run followed by `full` only pays for the whole-protein steps the second time. The orchestrator gates *which* rules run based on `mode`; the path scheme is mode-agnostic. |
-| 2026-06-11 | **Project layout.** All refactor work lives under `pipeline_refactor/` — a sibling of the legacy `data/` and `notebooks/`. The legacy setup stays untouched so the two can be compared side-by-side during development. |
+| 2026-06-11 | **Project layout.** All refactor work lives under `pipeline/` — a sibling of the legacy `data/` and `notebooks/`. The legacy setup stays untouched so the two can be compared side-by-side during development. |
 | 2026-06-11 | **Compute target.** Local for now. Snakemake will be invoked as `snakemake --cores N` against a developer box. Revisit when we hit a wall-clock ceiling we can't tolerate. |
 | 2026-06-11 | **Existing `data/` outputs — promote or regenerate?** Regenerate. The first canonical pipeline run will produce every output from scratch through the orchestrator. Trades hours/days of compute for guaranteed reproducibility — every byte in the canonical S3 namespace will have been produced by the canonical code path at a known git SHA. The existing `data/` outputs stay in place as a reference for cross-checking the orchestrator's results during validation, but they are *not* promoted to S3. |
 | 2026-06-11 | **Domain RF granularity.** Per-OG fan-out (Option A): each Snakemake job processes one orthogroup and loops through its domains internally. Matches the existing notebook's per-OG aggregation (`domain_vs_og_rf/<OG>_domain_rf_summary.csv` is already one file per OG, not per domain), avoids re-architecting the aggregation step, and keeps the DAG to ~16k jobs instead of ~48k. Acceptable trade-off given we're on local compute; revisit if we move to a cluster where the variance in per-OG wall-clock causes load-balancing problems. |

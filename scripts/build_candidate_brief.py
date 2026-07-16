@@ -44,7 +44,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, "scripts")
-sys.path.insert(0, "pipeline_refactor")
+sys.path.insert(0, "pipeline")
 
 import boto3  # noqa: E402
 import render_candidate_brief as rcb  # noqa: E402

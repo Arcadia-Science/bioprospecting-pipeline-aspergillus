@@ -31,4 +31,4 @@ the genuine remaining backlog. Provenance for the cleanup itself lives in git hi
   Snakefile + joblib CLIs onto a shared `dispatch()` in `lib/` would remove the drift surface.
   Medium refactor.
 - **AWS Batch / distributed Nextflow** — the forward handoff work; tracked separately in
-  `pipeline_refactor/nextflow/NEXT_STEPS.md` (Phase 3), gated on AWS-infra decisions.
+  `pipeline/nextflow/NEXT_STEPS.md` (Phase 3), gated on AWS-infra decisions.

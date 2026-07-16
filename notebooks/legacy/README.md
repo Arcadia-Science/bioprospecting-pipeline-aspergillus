@@ -1,7 +1,7 @@
 # notebooks/legacy — reference / provenance only
 
 These are the original single-OG Jupyter notebooks that the production pipeline was refactored
-from. **Their logic is fully captured** in `pipeline_refactor/aspergillus_bioutility/lib/` — they
+from. **Their logic is fully captured** in `pipeline/aspergillus_bioutility/lib/` — they
 are kept only as (a) provenance (the "Source" column in `ARCHITECTURE.md`'s Scope table maps each
 step back to its notebook) and (b) an occasional single-OG interactive-debugging aid.
 
@@ -19,5 +19,5 @@ outputs stripped. Do not add pipeline logic here — change the corresponding `l
 | `msa_complexity.ipynb` | `lib/msa_complexity.py` (+ `steps/msa_complexity.py`) — metrics only; the notebook's optional Pythia section was intentionally not ported |
 | `afdb_download.ipynb` | `steps/acquire/acquire_structures.py` (incl. the §7 integrity audit → `acquire_structures --verify`) |
 
-Notebooks that are **not** here (and why): `make_figures.ipynb` is live (under `pipeline_refactor/`);
+Notebooks that are **not** here (and why): `make_figures.ipynb` is live (under `pipeline/`);
 one-OG MSA+PDB recovery is now the `scripts/recover_og.py` CLI.

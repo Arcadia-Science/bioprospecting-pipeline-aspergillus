@@ -205,7 +205,7 @@ def _detect_subclusters(
     # identical decisions. Import here (not at module top) to keep the
     # ab_fold_redundancy.py script's import surface light.
     import sys as _sys
-    _sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline_refactor"))
+    _sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
     from aspergillus_bioutility.lib.domain_splitting import detect_multimodal_within_tms
 
     # De-dupe within-cluster TM vectors: each cluster appears in multiple

@@ -41,13 +41,13 @@ Historical record of pipeline-refactor delivery, captured as the checklists that
 
 ## 2026-07-13 — Nextflow port (analysis + acquisition), coexists with Snakemake
 
-- **Nextflow orchestrator added** under `pipeline_refactor/nextflow/` for AWS-scale
+- **Nextflow orchestrator added** under `pipeline/nextflow/` for AWS-scale
   per-OG parallelization. It **coexists** with the Snakefile — both call the same
   `lib.*.process_orthogroup` layer, so outputs match. `main.nf` reproduces the
   Snakemake DAG (dual anti-race deps, full/domain_only gating, per-rule CPU hints);
   `acquire.nf` is a separate once-per-species-set bootstrap (structures → TED →
   Pfam/CATH). Profiles: `local`, `conda`, `awsbatch`, `tower`. Full setup + the AWS
-  prerequisites checklist live in `pipeline_refactor/nextflow/README.md`.
+  prerequisites checklist live in `pipeline/nextflow/README.md`.
 - **Shared fragment/aggregate layer extracted** to `lib/aggregate.py`
   (`write_fragment` / `concatenate_fragments`); the Snakefile now imports these
   (dedupe, no behaviour change) so the two orchestrators stay byte-for-byte in lockstep.
@@ -338,7 +338,7 @@ Tests: 2 new in `test_config.py` covering the `run_id_override` keyword and the 
 
 ## 2026-06-18 — Figures notebook overhaul
 
-- `pipeline_refactor/notebooks/make_figures.ipynb` re-organized into a deterministic load-then-render structure: every aggregate plot is a pure function of the local summary CSVs, every per-OG plot a pure function of per-OG S3 artifacts. The notebook now executes cleanly even when a summary CSV is missing (cells skip individually rather than crashing the run).
+- `pipeline/notebooks/make_figures.ipynb` re-organized into a deterministic load-then-render structure: every aggregate plot is a pure function of the local summary CSVs, every per-OG plot a pure function of per-OG S3 artifacts. The notebook now executes cleanly even when a summary CSV is missing (cells skip individually rather than crashing the run).
 - Multi-modality domain trees (cell 22) render three coloured dots per tip — patristic / physchem / structural — with red rings at `|z| > 3.5`. Single-tree-per-(OG, domain) layout replaces the prior two-tree pair.
 - TM-vs-sequence-divergence per `(OG, domain)` figure ported from the legacy `domain_splitting` notebook.
 
@@ -403,13 +403,13 @@ Tests: 3 new in `test_config.py` covering sticky-from-lock, fallback-to-auto, an
 
 ## 2026-06-12 — Phase 5: Final report assembly
 
-- `pipeline_refactor/notebooks/make_figures.ipynb` reads only the local summary CSVs (`paths.*_local()`) and renders six summary figures (pipeline status, domains/OG, outlier rate, patristic r², property outliers, TM-score success rate) plus per-OG plots (domain architecture, RF-per-domain, outlier PCA, domain trees).
+- `pipeline/notebooks/make_figures.ipynb` reads only the local summary CSVs (`paths.*_local()`) and renders six summary figures (pipeline status, domains/OG, outlier rate, patristic r², property outliers, TM-score success rate) plus per-OG plots (domain architecture, RF-per-domain, outlier PCA, domain trees).
 - Mode-aware — the three whole-protein figures skip gracefully when run from a `domain_only` output set. Cells skip individually when their required summary CSV is missing, so the notebook executes cleanly even before a pipeline run.
 - New `make figures` target executes the notebook in place via `conda run -n aspergillus-bioutility-env jupyter nbconvert`. `MAX_PER_OG` env var caps how many OGs get per-OG figures (default 50).
 
 ## 2026-06-12 — Phase 4: Orchestration (Snakemake)
 
-- `pipeline_refactor/Snakefile` ships per-OG fan-out rules for all six steps + six aggregation rules that concatenate per-OG result fragments into the canonical `paths.*_local()` summary CSVs.
+- `pipeline/Snakefile` ships per-OG fan-out rules for all six steps + six aggregation rules that concatenate per-OG result fragments into the canonical `paths.*_local()` summary CSVs.
 - Mode-aware target list in `rule all` prunes the whole-protein chain when `mode=domain_only`.
 - Sentinel-files-are-summary-fragments pattern keeps Snakemake's DAG tracking on small local files while heavy artifacts continue flowing through `paths.*` to S3.
 - New `make snakemake`, `make snakemake-dry`, `make snakemake-clean` targets.
@@ -472,9 +472,9 @@ Tests: 3 new in `test_config.py` covering sticky-from-lock, fallback-to-auto, an
 
 ### 1.1 — Package bootstrap
 
-- `pipeline_refactor/pyproject.toml` (hatchling, `aspergillus-bioutility` v0.1.0, Python ≥3.12, deps: `boto3 s3fs fsspec pyyaml pandas joblib`; dev: `pytest moto[server] snakemake`).
+- `pipeline/pyproject.toml` (hatchling, `aspergillus-bioutility` v0.1.0, Python ≥3.12, deps: `boto3 s3fs fsspec pyyaml pandas joblib`; dev: `pytest moto[server] snakemake`).
 - `aspergillus_bioutility/__init__.py`, `lib/__init__.py`, `steps/__init__.py`, `tests/__init__.py`.
-- `pip install -e pipeline_refactor/` succeeds.
+- `pip install -e pipeline/` succeeds.
 
 ### 1.2 — Config
 
@@ -511,7 +511,7 @@ Tests: 3 new in `test_config.py` covering sticky-from-lock, fallback-to-auto, an
 | 2026-06-11 | S3 location: `s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/{run_id}/`. |
 | 2026-06-11 | Run-id: `${YYYY_MM}_${git_short_sha}` (e.g. `2026_06_abc1234`). |
 | 2026-06-11 | Mode is *not* in the S3 prefix — `full` and `domain_only` share keys for shared steps. |
-| 2026-06-11 | Project layout: refactor under `pipeline_refactor/`; legacy `notebooks/` + `data/` untouched. |
+| 2026-06-11 | Project layout: refactor under `pipeline/`; legacy `notebooks/` + `data/` untouched. |
 | 2026-06-11 | Compute target: local for now (Snakemake against a developer box). |
 | 2026-06-11 | Existing `data/` outputs: regenerate, do not promote. |
 | 2026-06-11 | Domain-RF granularity: per-OG fan-out (Option A) — matches notebook aggregation, ~16k jobs instead of ~48k. |

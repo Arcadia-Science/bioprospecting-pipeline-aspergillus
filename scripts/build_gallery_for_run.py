@@ -26,7 +26,7 @@ from pathlib import Path
 
 import boto3  # noqa: F401  # imported for fsspec credential discovery
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline_refactor"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
 
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility.config import load_config

@@ -28,10 +28,10 @@ jobs:
           pip install numpy pandas scipy scikit-learn matplotlib biopython ete3 \
                       boto3 s3fs fsspec pyyaml joblib \
                       pytest "moto[server]" snakemake tmtools
-          pip install -e pipeline_refactor/
+          pip install -e pipeline/
 
       - name: Pytest (offline subset)
         run: |
-          pytest pipeline_refactor/tests/ \
+          pytest pipeline/tests/ \
               -m "not slow and not legacy_data and not s3" \
               --tb=short --color=yes

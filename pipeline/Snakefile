@@ -1,0 +1,496 @@
+"""Aspergillus bioutility pipeline orchestrator.
+
+Per-OG fan-out for every step, with mode-aware DAG pruning so the same Snakefile
+runs `--mode full` and `--mode domain_only` without code changes.
+
+Usage::
+
+    # Resolve OG list once (caches under ~/.cache/aspergillus-bioutility/), then run.
+    snakemake --snakefile pipeline/Snakefile \\
+        --cores 8 --config orthogroups=og_list.txt
+
+    # Dry-run to see the DAG without executing
+    snakemake --snakefile pipeline/Snakefile -n --config orthogroups=og_list.txt
+
+    # Mode override
+    snakemake --snakefile pipeline/Snakefile \\
+        --cores 8 --config orthogroups=og_list.txt mode=domain_only
+
+Design choices
+--------------
+* Sentinel files double as per-OG summary rows. Every per-OG rule's output is
+  ``data/summaries/_fragments/<run_id>/<step>/<og>.csv`` — a single-row CSV containing
+  whatever the step's `process_orthogroup` returned. An aggregate rule then
+  concatenates all fragments into the canonical ``paths.*_local()`` CSV, so the
+  final local output is identical to a sequential `make run-full` run. The sentinels
+  are **scoped by run_id** so a fresh run_id never reuses another run's stale fragments
+  (they are local, not on S3, so an unscoped path would silently skip recomputation).
+
+* Snakemake only tracks the local sentinels. The actual heavy artifacts
+  (FASTAs, PDBs, trees, distance matrices) live on S3 via ``paths.*`` and are
+  read back through ``aspergillus_bioutility.io`` — Snakemake doesn't need to
+  know about them.
+
+* `mode` is pulled from `pipeline.yaml` (or overridden via `--config mode=...`).
+  The `rule all` target list is built conditionally; mode-skipped rules
+  remain defined but Snakemake won't invoke them because nothing depends on
+  their outputs.
+"""
+
+from pathlib import Path
+
+from aspergillus_bioutility import orthogroups as og_lib, paths
+from aspergillus_bioutility.config import load_config
+from aspergillus_bioutility.lib import aggregate as agg_lib
+
+# ---------------------------------------------------------------------------
+# Load config + resolve OG list once at parse time
+# ---------------------------------------------------------------------------
+
+CFG = load_config(config.get("config"), run_id_override=config.get("run_id"))
+MODE = config.get("mode", CFG.mode)
+if MODE not in {"full", "domain_only"}:
+    raise ValueError(f"mode must be 'full' or 'domain_only' (got {MODE!r})")
+
+# `orthogroups` can be "all" or a path to a file; resolve once.
+OG_SPEC = config.get("orthogroups", "all")
+OGS = og_lib.resolve_orthogroups(OG_SPEC, cfg=CFG)
+CFG_FP = CFG.fingerprint()
+print(f"[Snakefile] mode={MODE}; {len(OGS)} orthogroup(s); config_hash={CFG_FP}; run_id={CFG.run_id}")
+
+# Persist a small lock file so future runs (and `make figures`) can detect
+# that the summary CSVs on disk came from a different effective config.
+#
+# Snakemake's worker processes re-evaluate the Snakefile at module load, so
+# this code runs once per worker. With `--cores 8`, 8 workers can hit this
+# concurrently — naive `write_text` truncates-then-writes, opening a race
+# window where another worker reads the file as empty and raises
+# JSONDecodeError. We mitigate two ways:
+#   1. Tolerate a corrupt/empty read (treat as "no prior lock").
+#   2. Write atomically: write to a unique `.partial`, then `os.replace`.
+import json as _json
+import os as _os
+import uuid as _uuid
+_LOCK = CFG.local_results_dir / "summaries" / "pipeline.lock"
+_LOCK.parent.mkdir(parents=True, exist_ok=True)
+if _LOCK.exists():
+    try:
+        prior = _json.loads(_LOCK.read_text())
+    except _json.JSONDecodeError:
+        prior = {}  # mid-write by another worker; skip the drift check
+    if prior.get("config_hash") and prior["config_hash"] != CFG_FP:
+        print(
+            f"[Snakefile] WARNING: existing summaries were produced under "
+            f"config_hash={prior['config_hash']!r} (run_id={prior.get('run_id')!r}); "
+            f"current config_hash={CFG_FP!r}. Outputs may mix. Consider "
+            f"`make snakemake-clean` if you want a fresh start."
+        )
+_lock_tmp = _LOCK.with_suffix(f"{_LOCK.suffix}.{_os.getpid()}.{_uuid.uuid4().hex[:8]}.partial")
+_lock_tmp.write_text(_json.dumps(
+    {"run_id": CFG.run_id, "mode": MODE, "config_hash": CFG_FP},
+    indent=2,
+))
+_os.replace(_lock_tmp, _LOCK)
+
+
+SUMMARY_ROOT = CFG.local_results_dir / "summaries"
+# Scope the per-OG sentinels by run_id. They're LOCAL files (Snakemake only tracks these,
+# not the S3 artifacts), so an unscoped path let a fresh run_id silently REUSE another run's
+# stale fragments — skipping recomputation and re-aggregating old results. Keying on run_id
+# makes a new run_id (or a config change that moves the S3 prefix) recompute from scratch, and
+# isolates concurrent runs' sentinels. `_fragment` + `_concatenate_fragments` both derive from
+# this root, so scoping here fixes both.
+FRAGMENTS_ROOT = SUMMARY_ROOT / "_fragments" / CFG.run_id
+
+
+# ---------------------------------------------------------------------------
+# Helpers shared across rules
+# ---------------------------------------------------------------------------
+
+def _fragment(step: str, og: str) -> str:
+    """Per-OG sentinel-cum-summary-row path."""
+    return str(FRAGMENTS_ROOT / step / f"{og}.csv")
+
+
+def _write_fragment(fragment_path: str, result: dict) -> None:
+    """Persist one OG's `process_orthogroup` result as a single-row CSV.
+
+    Thin wrapper over `lib.aggregate.write_fragment` (the shared source of
+    truth reused by the Nextflow port) so the two orchestrators serialise
+    fragments identically.
+    """
+    agg_lib.write_fragment(fragment_path, result)
+
+
+def _concatenate_fragments(step: str, target_path: Path) -> None:
+    """Concatenate every per-OG fragment for a step into the canonical summary.
+
+    Thin wrapper over `lib.aggregate.concatenate_fragments`: discovers the
+    per-OG fragments for `step` under this run's `FRAGMENTS_ROOT` and passes
+    them (plus the expected OG set) to the shared helper. See that function
+    for the empty/partial-run sentinel behaviour.
+    """
+    fragments = sorted((FRAGMENTS_ROOT / step).glob("*.csv"))
+    agg_lib.concatenate_fragments(step, fragments, target_path, OGS)
+
+
+# ---------------------------------------------------------------------------
+# Per-OG rules — one per step
+# ---------------------------------------------------------------------------
+
+rule domain_splitting:
+    """Run domain annotation + clustering + fold-redundancy for one OG.
+
+    `enable_subclustering` is ON by default — it splits heterogeneous
+    within-cluster TM distributions via KDE + hierarchical clustering BEFORE
+    the standard fold-redundancy step, which resolves the correct domains more
+    faithfully. To turn it OFF for a run, pass `--config enable_subclustering=false`
+    to snakemake (or `make snakemake ENABLE_SUBCLUSTERING=false`).
+    """
+    output: _fragment("domain_splitting", "{og}")
+    threads: 1
+    run:
+        from aspergillus_bioutility.lib import domain_splitting as ds
+        # Default ON; accept the standard "true/yes/1/on" idioms. Pass
+        # `--config enable_subclustering=false` (or any falsey idiom) to disable.
+        _raw = str(config.get("enable_subclustering", "true")).strip().lower()
+        _enable_subc = _raw in {"1", "true", "yes", "y", "on"}
+        # Domain-definition method. Default "foldseek_cath" (structural CATH50).
+        # Pass `--config domain_method=per_protein` for the TED path.
+        _method = str(config.get("domain_method", "foldseek_cath")).strip()
+        if _method == "foldseek_cath":
+            from aspergillus_bioutility.lib import cath_domain_splitting as cath
+            # supersplit ON by default; pass `--config supersplit=false` to disable.
+            _ss = str(config.get("supersplit", "true")).strip().lower() in {"1", "true", "yes", "y", "on"}
+            result = cath.process_orthogroup_cath(wildcards.og, cfg=CFG, supersplit=_ss)
+        else:
+            result = ds.process_orthogroup(
+                wildcards.og,
+                cfg=CFG,
+                enable_subclustering=_enable_subc,
+            )
+        _write_fragment(output[0], result)
+
+
+rule domain_properties:
+    """Physicochemical outliers per domain. Needs domain_splitting outputs."""
+    input: _fragment("domain_splitting", "{og}")
+    output: _fragment("domain_properties", "{og}")
+    threads: 1
+    run:
+        from aspergillus_bioutility.lib import domain_properties as dp
+        result = dp.process_orthogroup(wildcards.og, cfg=CFG)
+        _write_fragment(output[0], result)
+
+
+rule domain_rf:
+    """MAFFT + IQ-TREE + RF vs parent OG tree, per OG. Needs domain_splitting."""
+    input: _fragment("domain_splitting", "{og}")
+    output: _fragment("domain_rf", "{og}")
+    threads: 4
+    run:
+        from aspergillus_bioutility.lib import domain_rf as drf
+        result = drf.process_orthogroup(wildcards.og, cfg=CFG, threads=threads)
+        _write_fragment(output[0], result)
+
+
+rule domain_scoping:
+    """Per-(OG, domain) scoping precomputes: per-column sequence conservation +
+    per-member divergent-conserved positions. Reads the per-domain MSA written
+    by domain_rf, so it depends on both domain_splitting and domain_rf. Runs in
+    every mode. Output tables are cheap lookups for the MCP scoping server and
+    the alignment-figure renderer (no MSA re-parse)."""
+    input:
+        _fragment("domain_splitting", "{og}"),
+        _fragment("domain_rf", "{og}"),
+    output: _fragment("domain_scoping", "{og}")
+    threads: 1
+    run:
+        from aspergillus_bioutility.lib import domain_scoping as dsc
+        result = dsc.process_orthogroup(wildcards.og, cfg=CFG, threads=threads)
+        _write_fragment(output[0], result)
+
+
+# Whole-protein steps — only defined when `mode == "full"`. In domain_only
+# mode these rules don't exist at all, so manual `snakemake tm_scores` or
+# similar fails immediately with "no rule" instead of silently firing the
+# whole-protein O(N²) compute. Matches the `MODES = {"full"}` declarations
+# in each step's CLI driver.
+if MODE == "full":
+
+    rule tm_scores:
+        """Whole-protein TM-align all-vs-all + sequence-similarity regression.
+
+        Depends on domain_splitting because `tm_scores.process_orthogroup` calls
+        `ds.get_accession_to_upid(cfg)` (the TED accession→UPID lookup that
+        domain_splitting builds on first use) and uses the per-OG sliced PDB
+        listing. Without this explicit dep, tm_scores could race ahead of
+        domain_splitting on a partial fragment listing (same race class that
+        bit OG0000220 between structural ↔ rf).
+        """
+        input: _fragment("domain_splitting", "{og}")
+        output: _fragment("tm_scores", "{og}")
+        threads: 4
+        run:
+            from aspergillus_bioutility.lib import tm_scores as tm
+            result = tm.process_orthogroup(wildcards.og, cfg=CFG, threads=threads)
+            _write_fragment(output[0], result)
+
+
+    rule patristic_distances_per_og:
+        """Per-OG patristic distances for both NovelTree tree sets."""
+        output: _fragment("patristic_distances", "{og}")
+        threads: 1
+        run:
+            from aspergillus_bioutility.lib import patristic_distances as pd_lib
+            result = pd_lib.process_orthogroup(wildcards.og, cfg=CFG)
+            _write_fragment(output[0], result)
+
+
+    rule properties_outliers:
+        """Whole-protein PCA + IsolationForest outlier detection.
+
+        Depends on domain_splitting because `properties_outliers.process_orthogroup`
+        reads `complete_members` produced by domain_splitting. Without the explicit
+        dep, properties_outliers could race ahead of splitting.
+        """
+        input: _fragment("domain_splitting", "{og}")
+        output: _fragment("properties_outliers", "{og}")
+        threads: 1
+        run:
+            from aspergillus_bioutility.lib import properties_outliers as po
+            result = po.process_orthogroup(wildcards.og, cfg=CFG)
+            _write_fragment(output[0], result)
+
+
+rule patristic_peripherality:
+    """Per-(OG, domain, leaf) patristic peripherality (MAD-z of mean tree
+    distance). Needs domain_rf to have written the patristic matrices.
+
+    The `domain_splitting` dep is explicit here too — `domain_rf` already
+    depends on it transitively, but declaring it as a direct input means a
+    future change that lets `domain_rf` skip `domain_splitting` (or run them
+    in parallel) doesn't silently let this rule start before its true
+    upstream. Mirrors the dual dep on `structural_peripherality` below.
+    """
+    input:
+        _fragment("domain_splitting", "{og}"),
+        _fragment("domain_rf", "{og}"),
+    output: _fragment("patristic_peripherality", "{og}")
+    threads: 1
+    run:
+        from aspergillus_bioutility.lib import patristic_peripherality as pp
+        result = pp.process_orthogroup(wildcards.og, cfg=CFG)
+        _write_fragment(output[0], result)
+
+
+rule msa_complexity:
+    """Per-OG MSA complexity/difficulty metrics from the whole-OG NovelTree MSA.
+
+    No upstream dep — it only reads the NovelTree alignment (a pipeline input),
+    so it can run in parallel with domain_splitting. Emits only the RAW metric
+    components; the corpus-relative composite is added in aggregate_msa_complexity.
+    Runs in every mode.
+    """
+    output: _fragment("msa_complexity", "{og}")
+    threads: 1
+    run:
+        from aspergillus_bioutility.lib import msa_complexity as mc
+        result = mc.process_orthogroup(wildcards.og, cfg=CFG)
+        _write_fragment(output[0], result)
+
+
+rule structural_peripherality:
+    """Per-(OG, domain, member) structural peripherality (full all-vs-all
+    TM-align, parallelized inside the rule via joblib). Needs:
+      * domain_splitting — sliced PDBs (the structural input)
+      * domain_rf        — MAFFT alignment per domain (read to compute the
+                           sequence-identity columns of the pair CSV)
+    Without the explicit domain_rf dependency the two rules race; if structural
+    fires first, the pair CSV gets NaN for column_identity/shorter_identity
+    and the resulting TM-vs-seq plot is empty for that OG (see CHANGELOG
+    2026-06-17 for the OG0000220 incident)."""
+    input:
+        _fragment("domain_splitting", "{og}"),
+        _fragment("domain_rf", "{og}"),
+    output: _fragment("structural_peripherality", "{og}")
+    threads: 4
+    run:
+        from aspergillus_bioutility.lib import structural_peripherality as sp
+        result = sp.process_orthogroup(wildcards.og, cfg=CFG, threads=threads)
+        _write_fragment(output[0], result)
+
+
+# Runs in EVERY mode, but the medoid reference is read from tm_scores' pairwise
+# table. In full mode that table exists, so declare it as a direct input —
+# otherwise the scheduler may fire this rule before tm_scores writes tm_pairs and
+# `pick_reference` silently falls back to median-length, making the reference (and
+# every stored transform) non-deterministic run-to-run (same race class as the
+# structural ↔ rf incident, CHANGELOG 2026-06-17). In domain_only mode the
+# tm_scores rule doesn't exist and the median-length fallback is expected.
+_OG_ALIGN_INPUTS = [_fragment("domain_splitting", "{og}")]
+if MODE == "full":
+    _OG_ALIGN_INPUTS.append(_fragment("tm_scores", "{og}"))
+
+
+rule og_structural_alignment:
+    """Per-OG whole-protein superposition onto the OG reference → transforms JSON
+    + PyMOL bundle. Runs in EVERY mode — it only needs structures (like
+    structural_peripherality), not the whole-protein tier. The reference medoid is
+    read from tm_scores' pairwise table when present (full mode); otherwise
+    `pick_reference` falls back to the median-length member. Depends on
+    domain_splitting for the member PDBs + the manifest domain spans overlaid in
+    the viewer, and (full mode only) on tm_scores for a deterministic medoid."""
+    input: _OG_ALIGN_INPUTS
+    output: _fragment("og_structural_alignment", "{og}")
+    threads: 2
+    run:
+        from aspergillus_bioutility.lib import og_structural_alignment as oga
+        result = oga.process_orthogroup(wildcards.og, cfg=CFG)
+        _write_fragment(output[0], result)
+
+
+# ---------------------------------------------------------------------------
+# Aggregation rules — concatenate per-OG fragments into the canonical summary
+# ---------------------------------------------------------------------------
+
+rule aggregate_domain_splitting:
+    input: expand(_fragment("domain_splitting", "{og}"), og=OGS)
+    output: str(paths.domain_index_local(cfg=CFG))
+    run:
+        _concatenate_fragments("domain_splitting", Path(output[0]))
+
+
+rule aggregate_domain_properties:
+    input: expand(_fragment("domain_properties", "{og}"), og=OGS)
+    output: str(paths.domain_consensus_outliers_local(cfg=CFG))
+    run:
+        _concatenate_fragments("domain_properties", Path(output[0]))
+
+
+rule aggregate_domain_rf:
+    input: expand(_fragment("domain_rf", "{og}"), og=OGS)
+    output: str(paths.domain_rf_combined_local(cfg=CFG))
+    run:
+        _concatenate_fragments("domain_rf", Path(output[0]))
+
+
+rule aggregate_og_structural_alignment:
+    input: expand(_fragment("og_structural_alignment", "{og}"), og=OGS)
+    output: str(paths.og_structural_alignment_index_local(cfg=CFG))
+    run:
+        _concatenate_fragments("og_structural_alignment", Path(output[0]))
+
+
+# Whole-protein aggregators — only defined when `mode == "full"`. Matches
+# the per-OG full-only rule gating above so manual invocation fails fast in
+# domain_only mode.
+if MODE == "full":
+
+    rule aggregate_tm_scores:
+        input: expand(_fragment("tm_scores", "{og}"), og=OGS)
+        output: str(paths.tm_run_summary_local(cfg=CFG))
+        run:
+            _concatenate_fragments("tm_scores", Path(output[0]))
+
+
+    rule aggregate_properties_outliers:
+        input: expand(_fragment("properties_outliers", "{og}"), og=OGS)
+        output: str(paths.properties_outlier_index_local(cfg=CFG))
+        run:
+            _concatenate_fragments("properties_outliers", Path(output[0]))
+
+
+    rule aggregate_patristic_discordance:
+        """Cross-tree-set discordance: depends on every per-OG patristic fragment.
+
+        `aggregate_discordance` writes the local per-OG summary CSV AND a per-pair
+        CSV on S3. Snakemake treats outputs as local filesystem paths and cannot
+        track an `s3://...` URI directly. To keep the two-file write coupled, the
+        function writes the S3 pair file FIRST and the local summary LAST: a
+        partial failure leaves the local summary absent and Snakemake re-runs
+        cleanly.
+
+        Operational caveat: deleting the S3 pair file independently of the local
+        summary will NOT trigger a re-run on its own. To force re-aggregation,
+        also delete the local summary CSV (or touch a `.s3_pair.ok` sibling
+        sentinel — written after the S3 upload as a local output Snakemake CAN
+        track).
+        """
+        input: expand(_fragment("patristic_distances", "{og}"), og=OGS)
+        output:
+            summary=str(paths.og_discordance_summary_local(cfg=CFG)),
+            s3_pair_ok=str(paths.og_discordance_summary_local(cfg=CFG)) + ".s3_pair.ok",
+        run:
+            from aspergillus_bioutility.lib import patristic_distances as pd_lib
+            pd_lib.aggregate_discordance(OGS, cfg=CFG)
+            Path(output.s3_pair_ok).touch()
+
+
+rule aggregate_patristic_peripherality:
+    input: expand(_fragment("patristic_peripherality", "{og}"), og=OGS)
+    output: str(paths.patristic_peripherality_index_local(cfg=CFG))
+    run:
+        _concatenate_fragments("patristic_peripherality", Path(output[0]))
+
+
+rule aggregate_structural_peripherality:
+    input: expand(_fragment("structural_peripherality", "{og}"), og=OGS)
+    output: str(paths.structural_peripherality_index_local(cfg=CFG))
+    run:
+        _concatenate_fragments("structural_peripherality", Path(output[0]))
+
+
+rule aggregate_msa_complexity:
+    """Concatenate per-OG MSA-complexity fragments AND add the corpus-relative
+    composite (min-max length_cv + z-score across the whole run). The composite
+    CANNOT be computed per-OG, so it lives here rather than in the per-OG rule."""
+    input: expand(_fragment("msa_complexity", "{og}"), og=OGS)
+    output: str(paths.msa_complexity_index_local(cfg=CFG))
+    run:
+        from aspergillus_bioutility.lib import msa_complexity as mc
+        fragments = sorted((FRAGMENTS_ROOT / "msa_complexity").glob("*.csv"))
+        mc.aggregate_index(fragments, Path(output[0]), OGS)
+
+
+rule aggregate_domain_scoping:
+    input: expand(_fragment("domain_scoping", "{og}"), og=OGS)
+    output: str(paths.domain_scoping_index_local(cfg=CFG))
+    run:
+        _concatenate_fragments("domain_scoping", Path(output[0]))
+
+
+# ---------------------------------------------------------------------------
+# rule all — mode-aware target list
+# ---------------------------------------------------------------------------
+
+# Domain-only chain runs in both modes
+TARGETS = [
+    str(paths.domain_index_local(cfg=CFG)),
+    str(paths.domain_consensus_outliers_local(cfg=CFG)),
+    str(paths.domain_rf_combined_local(cfg=CFG)),
+    # Per-(OG, domain, member) peripherality modalities — both run in every
+    # mode (their inputs come from domain_rf and domain_splitting).
+    str(paths.patristic_peripherality_index_local(cfg=CFG)),
+    str(paths.structural_peripherality_index_local(cfg=CFG)),
+    # Per-(OG, domain) scoping precomputes (conservation + divergent positions).
+    str(paths.domain_scoping_index_local(cfg=CFG)),
+    # Per-OG MSA complexity/difficulty covariate (whole-OG alignment). Every mode.
+    str(paths.msa_complexity_index_local(cfg=CFG)),
+    # Per-OG whole-protein structural alignment (transforms + PyMOL bundle). Runs
+    # in every mode — only needs structures.
+    str(paths.og_structural_alignment_index_local(cfg=CFG)),
+]
+
+# Whole-protein chain runs in `full` mode only
+if MODE == "full":
+    TARGETS += [
+        str(paths.tm_run_summary_local(cfg=CFG)),
+        str(paths.og_discordance_summary_local(cfg=CFG)),
+        str(paths.properties_outlier_index_local(cfg=CFG)),
+    ]
+
+
+rule all:
+    input: TARGETS
+    default_target: True

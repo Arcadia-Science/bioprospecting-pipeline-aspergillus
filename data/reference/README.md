@@ -8,7 +8,7 @@ These are large binary reference files (~1.9 GB) and are **git-ignored** (only t
 tracked). Recreate them in this directory with the steps below. This mirrors the upstream
 setup in `2026-aspergillus-domain-splitting` (the repo the method was ported from).
 
-Config keys that point here (`pipeline_refactor/pipeline.yaml` → `cath:`):
+Config keys that point here (`pipeline/pipeline.yaml` → `cath:`):
 
 - `db_local`          — default `data/reference/cath50` (foldseek DB basename; the `cath50*`
                         files sit alongside it)
