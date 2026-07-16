@@ -150,25 +150,17 @@ rule domain_splitting:
     output: _fragment("domain_splitting", "{og}")
     threads: 1
     run:
-        from aspergillus_bioutility.lib import domain_splitting as ds
-        # Default ON; accept the standard "true/yes/1/on" idioms. Pass
-        # `--config enable_subclustering=false` (or any falsey idiom) to disable.
-        _raw = str(config.get("enable_subclustering", "true")).strip().lower()
-        _enable_subc = _raw in {"1", "true", "yes", "y", "on"}
-        # Domain-definition method. Default "foldseek_cath" (structural CATH50).
-        # Pass `--config domain_method=per_protein` for the TED path.
+        from aspergillus_bioutility.lib import dispatch
+        # Knobs default ON; accept the standard "true/yes/1/on" idioms. Override with
+        # e.g. `--config domain_method=per_protein supersplit=false`.
+        _truthy = {"1", "true", "yes", "y", "on"}
         _method = str(config.get("domain_method", "foldseek_cath")).strip()
-        if _method == "foldseek_cath":
-            from aspergillus_bioutility.lib import cath_domain_splitting as cath
-            # supersplit ON by default; pass `--config supersplit=false` to disable.
-            _ss = str(config.get("supersplit", "true")).strip().lower() in {"1", "true", "yes", "y", "on"}
-            result = cath.process_orthogroup_cath(wildcards.og, cfg=CFG, supersplit=_ss)
-        else:
-            result = ds.process_orthogroup(
-                wildcards.og,
-                cfg=CFG,
-                enable_subclustering=_enable_subc,
-            )
+        _ss = str(config.get("supersplit", "true")).strip().lower() in _truthy
+        _enable_subc = str(config.get("enable_subclustering", "true")).strip().lower() in _truthy
+        result = dispatch.process_step(
+            "domain_splitting", wildcards.og, cfg=CFG, threads=threads,
+            domain_method=_method, supersplit=_ss, enable_subclustering=_enable_subc,
+        )
         _write_fragment(output[0], result)
 
 
@@ -178,8 +170,8 @@ rule domain_properties:
     output: _fragment("domain_properties", "{og}")
     threads: 1
     run:
-        from aspergillus_bioutility.lib import domain_properties as dp
-        result = dp.process_orthogroup(wildcards.og, cfg=CFG)
+        from aspergillus_bioutility.lib import dispatch
+        result = dispatch.process_step("domain_properties", wildcards.og, cfg=CFG, threads=threads)
         _write_fragment(output[0], result)
 
 
@@ -189,8 +181,8 @@ rule domain_rf:
     output: _fragment("domain_rf", "{og}")
     threads: 4
     run:
-        from aspergillus_bioutility.lib import domain_rf as drf
-        result = drf.process_orthogroup(wildcards.og, cfg=CFG, threads=threads)
+        from aspergillus_bioutility.lib import dispatch
+        result = dispatch.process_step("domain_rf", wildcards.og, cfg=CFG, threads=threads)
         _write_fragment(output[0], result)
 
 
@@ -206,8 +198,8 @@ rule domain_scoping:
     output: _fragment("domain_scoping", "{og}")
     threads: 1
     run:
-        from aspergillus_bioutility.lib import domain_scoping as dsc
-        result = dsc.process_orthogroup(wildcards.og, cfg=CFG, threads=threads)
+        from aspergillus_bioutility.lib import dispatch
+        result = dispatch.process_step("domain_scoping", wildcards.og, cfg=CFG, threads=threads)
         _write_fragment(output[0], result)
 
 
@@ -232,8 +224,8 @@ if MODE == "full":
         output: _fragment("tm_scores", "{og}")
         threads: 4
         run:
-            from aspergillus_bioutility.lib import tm_scores as tm
-            result = tm.process_orthogroup(wildcards.og, cfg=CFG, threads=threads)
+            from aspergillus_bioutility.lib import dispatch
+            result = dispatch.process_step("tm_scores", wildcards.og, cfg=CFG, threads=threads)
             _write_fragment(output[0], result)
 
 
@@ -242,8 +234,8 @@ if MODE == "full":
         output: _fragment("patristic_distances", "{og}")
         threads: 1
         run:
-            from aspergillus_bioutility.lib import patristic_distances as pd_lib
-            result = pd_lib.process_orthogroup(wildcards.og, cfg=CFG)
+            from aspergillus_bioutility.lib import dispatch
+            result = dispatch.process_step("patristic_distances", wildcards.og, cfg=CFG, threads=threads)
             _write_fragment(output[0], result)
 
 
@@ -258,8 +250,8 @@ if MODE == "full":
         output: _fragment("properties_outliers", "{og}")
         threads: 1
         run:
-            from aspergillus_bioutility.lib import properties_outliers as po
-            result = po.process_orthogroup(wildcards.og, cfg=CFG)
+            from aspergillus_bioutility.lib import dispatch
+            result = dispatch.process_step("properties_outliers", wildcards.og, cfg=CFG, threads=threads)
             _write_fragment(output[0], result)
 
 
@@ -279,8 +271,8 @@ rule patristic_peripherality:
     output: _fragment("patristic_peripherality", "{og}")
     threads: 1
     run:
-        from aspergillus_bioutility.lib import patristic_peripherality as pp
-        result = pp.process_orthogroup(wildcards.og, cfg=CFG)
+        from aspergillus_bioutility.lib import dispatch
+        result = dispatch.process_step("patristic_peripherality", wildcards.og, cfg=CFG, threads=threads)
         _write_fragment(output[0], result)
 
 
@@ -295,8 +287,8 @@ rule msa_complexity:
     output: _fragment("msa_complexity", "{og}")
     threads: 1
     run:
-        from aspergillus_bioutility.lib import msa_complexity as mc
-        result = mc.process_orthogroup(wildcards.og, cfg=CFG)
+        from aspergillus_bioutility.lib import dispatch
+        result = dispatch.process_step("msa_complexity", wildcards.og, cfg=CFG, threads=threads)
         _write_fragment(output[0], result)
 
 
@@ -316,8 +308,8 @@ rule structural_peripherality:
     output: _fragment("structural_peripherality", "{og}")
     threads: 4
     run:
-        from aspergillus_bioutility.lib import structural_peripherality as sp
-        result = sp.process_orthogroup(wildcards.og, cfg=CFG, threads=threads)
+        from aspergillus_bioutility.lib import dispatch
+        result = dispatch.process_step("structural_peripherality", wildcards.og, cfg=CFG, threads=threads)
         _write_fragment(output[0], result)
 
 
@@ -345,8 +337,8 @@ rule og_structural_alignment:
     output: _fragment("og_structural_alignment", "{og}")
     threads: 2
     run:
-        from aspergillus_bioutility.lib import og_structural_alignment as oga
-        result = oga.process_orthogroup(wildcards.og, cfg=CFG)
+        from aspergillus_bioutility.lib import dispatch
+        result = dispatch.process_step("og_structural_alignment", wildcards.og, cfg=CFG, threads=threads)
         _write_fragment(output[0], result)
 
 

@@ -32,6 +32,7 @@ from pathlib import Path
 
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import aggregate as agg_lib
+from aspergillus_bioutility.lib import dispatch
 
 logger = logging.getLogger(__name__)
 
@@ -49,87 +50,10 @@ def _parse_bool(value: str) -> bool:
     return str(value).strip().lower() in _TRUTHY
 
 
-# ---------------------------------------------------------------------------
-# Per-step handlers — one per Snakefile rule. Each returns the summary dict.
-# The lib import lives inside the handler (as in the Snakefile run: blocks) so a
-# single-step task only imports what it needs.
-# ---------------------------------------------------------------------------
-
-def _run_domain_splitting(og, *, cfg, threads, args):
-    # Mirrors Snakefile rule domain_splitting (lines 192-211).
-    if args.domain_method == "foldseek_cath":
-        from aspergillus_bioutility.lib import cath_domain_splitting as cath
-        return cath.process_orthogroup_cath(og, cfg=cfg, supersplit=args.supersplit)
-    from aspergillus_bioutility.lib import domain_splitting as ds
-    return ds.process_orthogroup(og, cfg=cfg, enable_subclustering=args.enable_subclustering)
-
-
-def _run_domain_properties(og, *, cfg, threads, args):
-    from aspergillus_bioutility.lib import domain_properties as dp
-    return dp.process_orthogroup(og, cfg=cfg)
-
-
-def _run_domain_rf(og, *, cfg, threads, args):
-    from aspergillus_bioutility.lib import domain_rf as drf
-    return drf.process_orthogroup(og, cfg=cfg, threads=threads)
-
-
-def _run_domain_scoping(og, *, cfg, threads, args):
-    from aspergillus_bioutility.lib import domain_scoping as dsc
-    return dsc.process_orthogroup(og, cfg=cfg, threads=threads)
-
-
-def _run_tm_scores(og, *, cfg, threads, args):
-    from aspergillus_bioutility.lib import tm_scores as tm
-    return tm.process_orthogroup(og, cfg=cfg, threads=threads)
-
-
-def _run_patristic_distances(og, *, cfg, threads, args):
-    from aspergillus_bioutility.lib import patristic_distances as pd_lib
-    return pd_lib.process_orthogroup(og, cfg=cfg)
-
-
-def _run_properties_outliers(og, *, cfg, threads, args):
-    from aspergillus_bioutility.lib import properties_outliers as po
-    return po.process_orthogroup(og, cfg=cfg)
-
-
-def _run_patristic_peripherality(og, *, cfg, threads, args):
-    from aspergillus_bioutility.lib import patristic_peripherality as pp
-    return pp.process_orthogroup(og, cfg=cfg)
-
-
-def _run_msa_complexity(og, *, cfg, threads, args):
-    from aspergillus_bioutility.lib import msa_complexity as mc
-    return mc.process_orthogroup(og, cfg=cfg)
-
-
-def _run_structural_peripherality(og, *, cfg, threads, args):
-    from aspergillus_bioutility.lib import structural_peripherality as sp
-    return sp.process_orthogroup(og, cfg=cfg, threads=threads)
-
-
-def _run_og_structural_alignment(og, *, cfg, threads, args):
-    # Snakefile rule og_structural_alignment does NOT pass threads (line 372),
-    # so neither do we — keep the internal single-threaded default for parity.
-    from aspergillus_bioutility.lib import og_structural_alignment as oga
-    return oga.process_orthogroup(og, cfg=cfg)
-
-
-#: step name -> handler. Keys are exactly the Snakefile rule / fragment names.
-STEP_HANDLERS = {
-    "domain_splitting": _run_domain_splitting,
-    "domain_properties": _run_domain_properties,
-    "domain_rf": _run_domain_rf,
-    "domain_scoping": _run_domain_scoping,
-    "tm_scores": _run_tm_scores,
-    "patristic_distances": _run_patristic_distances,
-    "properties_outliers": _run_properties_outliers,
-    "patristic_peripherality": _run_patristic_peripherality,
-    "msa_complexity": _run_msa_complexity,
-    "structural_peripherality": _run_structural_peripherality,
-    "og_structural_alignment": _run_og_structural_alignment,
-}
+# Per-step dispatch (which lib.process_orthogroup + args) lives in
+# ``lib/dispatch.py`` — the single source of truth shared with the Snakefile
+# ``run:`` blocks, so the two orchestrators can't drift. This module owns only
+# the CLI, the mode gating, and the fragment write.
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -137,7 +61,7 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="python -m aspergillus_bioutility.steps.run_step",
         description="Run one pipeline step for one orthogroup; write its fragment CSV.",
     )
-    p.add_argument("--step", required=True, choices=sorted(STEP_HANDLERS),
+    p.add_argument("--step", required=True, choices=sorted(dispatch.STEP_NAMES),
                    help="Which per-OG step to run.")
     p.add_argument("--og", required=True, help="Orthogroup ID, e.g. OG0004809.")
     p.add_argument("--out", required=True, type=Path,
@@ -194,8 +118,11 @@ def main(argv: list[str] | None = None) -> int:
         "run_step: step=%s og=%s run_id=%s mode=%s threads=%d method=%s",
         args.step, args.og, cfg.run_id, mode, args.threads, args.domain_method,
     )
-    handler = STEP_HANDLERS[args.step]
-    result = handler(args.og, cfg=cfg, threads=args.threads, args=args)
+    result = dispatch.process_step(
+        args.step, args.og, cfg=cfg, threads=args.threads,
+        domain_method=args.domain_method, supersplit=args.supersplit,
+        enable_subclustering=args.enable_subclustering,
+    )
     agg_lib.write_fragment(out_path, result)
     logger.info("run_step: wrote fragment -> %s", out_path)
     return 0
