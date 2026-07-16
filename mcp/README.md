@@ -17,6 +17,10 @@ only the shortlist.
 ## Files
 
 - `server.py` — the FastMCP stdio server (14 tools).
+- `test_server.py` — unit tests for the server helpers (run in this server's env, which
+  has `fastmcp` + `boto3`; also needs `pytest`): `python -m pytest mcp/test_server.py -q`.
+  Covers the structure-confidence artifact path (must match the pipeline's `paths.domain_pdb`)
+  and pLDDT parsing.
 - `requirements.txt` — Python deps for the server's own conda env.
 - `../.mcp.json` — project-scoped Claude Code registration (this server + PubMed + bioRxiv).
 - `../.claude/skills/outlier-scoping/SKILL.md` — the methodology, loaded on demand as
