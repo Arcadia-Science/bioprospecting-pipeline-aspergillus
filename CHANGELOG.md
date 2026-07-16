@@ -8,7 +8,7 @@ Historical record of pipeline-refactor delivery, captured as the checklists that
   Snakefile rule + aggregate + `TARGETS`; runs in **both** modes). Scores each OG's whole-OG
   NovelTree MSA into per-column normalised Shannon entropy (÷ `ln 20`), gap fraction, ungapped
   length CV, and sampled pairwise identity (cap 200 pairs, seed 0). Ported verbatim from
-  `notebooks/full_sequence/msa_complexity.ipynb` (cells 6/10/12/16). The **`composite_difficulty`**
+  `msa_complexity.ipynb` (cells 6/10/12/16; now quarantined to `notebooks/legacy/`). The **`composite_difficulty`**
   score (min-max `length_cv` + weight-normalised mean, then `composite_zscore` across the run) is
   **corpus-relative**, so it is computed at **aggregate** time, not per-OG — the per-OG step emits
   only the raw components (`aggregate_index` / `compute_composite` add the composite). Triage joins

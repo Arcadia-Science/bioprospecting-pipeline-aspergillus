@@ -293,21 +293,39 @@ def _read_literature(path: str) -> list[dict]:
     return data if isinstance(data, list) else data.get("references", [])
 
 
+def _literature_path() -> str | None:
+    """Resolve the literature.json target used for BOTH read and write:
+    OUTLIER_LITERATURE_PATH if set, else a `literature.json` sibling of the
+    JSON/CSV/HTML source. Returns the path even when the file does not yet exist
+    (so save_literature can create it); None only if no source base is known."""
+    path = os.environ.get("OUTLIER_LITERATURE_PATH")
+    if path:
+        return path
+    base = (os.environ.get("OUTLIER_CSV_PATH")
+            or os.environ.get("OUTLIER_JSON_PATH")
+            or os.environ.get("OUTLIER_HTML_PATH", "index.html"))
+    return os.path.join(os.path.dirname(base), "literature.json")
+
+
 def _load_literature() -> list[dict]:
     """Curated literature references (a JSON list), each tying a paper to a
     finding with a brief `summary` + citation. Read from OUTLIER_LITERATURE_PATH,
     else a `literature.json` sibling of the CSV/HTML source; empty if none.
-    Human/agent-curated (NOT auto-derived). Re-read on file change like the
-    triage data."""
-    path = os.environ.get("OUTLIER_LITERATURE_PATH")
-    if not path:
-        base = (os.environ.get("OUTLIER_CSV_PATH")
-                or os.environ.get("OUTLIER_HTML_PATH", "index.html"))
-        cand = os.path.join(os.path.dirname(base), "literature.json")
-        path = cand if os.path.exists(cand) else None
+    Agent-curated by the concordance pass (via save_literature) or by hand;
+    re-read on file change like the triage data."""
+    path = _literature_path()
     if not path or not os.path.exists(path):
         return []
     return _load_cached(path, _read_literature)
+
+
+def _current_run_id() -> str | None:
+    """The run_id of the currently-loaded triage source; None if unavailable.
+    Used to run-scope the literature cache."""
+    try:
+        return _load_data().get("metadata", {}).get("run_id")
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _signature(row: dict, fdr: bool = True) -> str:
@@ -1692,13 +1710,24 @@ def get_literature(
     domain/accession) with a brief `summary` and a citation (title, authors,
     year, journal, pmid/doi/url). Filter by `og` and/or `accession`.
 
-    These are human/agent-curated (e.g. from the PubMed / bioRxiv concordance
-    pass), kept in a `literature.json` sidecar — NOT auto-derived from the data.
-    An entry with no `og` is treated as run-global and always returned. (Entries
-    may carry a `stance`; it is not used or surfaced for now.)"""
+    These are agent-curated (from the PubMed / bioRxiv concordance pass, saved
+    via `save_literature`) or hand-written, kept in a `literature.json` sidecar
+    — NOT auto-derived from the data. An entry with no `og` is treated as
+    run-global and always returned. (Entries may carry a `stance`:
+    CONFIRMED/SUPPORTED/NOVEL_GAP/CONTRADICTED/UNCLEAR.)
+
+    Serves as the concordance-pass CACHE: re-building the same brief reuses these
+    instead of re-scraping PubMed/bioRxiv. The cache is run-scoped — an entry
+    stamped with a `run_id` is returned only when it matches the currently-loaded
+    run, so a genuinely fresh run misses the cache and re-scrapes. Entries with no
+    `run_id` (hand-written / global) are always returned."""
     refs = _load_literature()
+    run_id = _current_run_id()
     out = []
     for r in refs:
+        rid = r.get("run_id")
+        if run_id and rid and rid != run_id:
+            continue  # cached under a different run — stale, force a re-scrape
         if og and r.get("og") and r["og"] != og:
             continue
         if accession and r.get("accession") and r["accession"] != accession:
@@ -1708,9 +1737,79 @@ def get_literature(
         "n": len(out),
         "references": out,
         "note": None if refs else (
-            "No literature.json found. Set OUTLIER_LITERATURE_PATH or place "
-            "literature.json beside the CSV/HTML source."),
+            "No literature.json found (nothing cached yet). Run the concordance "
+            "pass and persist it with save_literature."),
     }
+
+
+@mcp.tool
+def save_literature(entries: list[dict], replace_scope: bool = False) -> dict:
+    """Persist literature-concordance results into the `literature.json` sidecar
+    so a later `get_literature` (e.g. re-building the same brief on the same run)
+    reuses them instead of re-scraping PubMed/bioRxiv. Call this ONCE after the
+    concordance pass for a candidate, with the same entries you put in the brief's
+    `literature` field.
+
+    Each entry ties a paper to a finding: `og` (and optionally `accession`,
+    `domain`), a `stance` (CONFIRMED/SUPPORTED/NOVEL_GAP/CONTRADICTED/UNCLEAR), a
+    one-line `summary`, a `cite`, and a `url` (DOI/PMID). Entries with no `og` are
+    run-global. Each is stamped with the current `run_id` and merged into the
+    sidecar keyed by (run_id, og, accession, url|cite) — re-saving the same
+    candidate updates entries in place rather than duplicating.
+
+    Set `replace_scope=True` to first drop all cached entries for the
+    (og, accession) scopes in this batch under the current run — use when redoing
+    a candidate's pass from scratch so removed papers don't linger."""
+    path = _literature_path()
+    if not path:
+        return {"saved": 0, "error": "No source base; set OUTLIER_LITERATURE_PATH."}
+    run_id = _current_run_id()
+
+    def _key(r: dict):
+        return (r.get("run_id"), r.get("og"), r.get("accession"),
+                r.get("url") or r.get("cite"))
+
+    incoming = []
+    for e in entries:
+        e = dict(e)
+        e.setdefault("run_id", run_id)
+        incoming.append(e)
+
+    if os.path.exists(path):
+        # Read strictly here (NOT via _read_literature, which swallows parse
+        # errors and returns []): merging onto [] and os.replace-ing would
+        # atomically destroy a present-but-corrupt sidecar's curated entries.
+        try:
+            with open(path, encoding="utf-8") as fh:
+                _loaded = json.load(fh)
+            existing = _loaded if isinstance(_loaded, list) else _loaded.get("references", [])
+        except Exception as exc:  # noqa: BLE001
+            return {"saved": 0,
+                    "error": f"Existing literature at {path} is present but unreadable "
+                             f"({type(exc).__name__}: {exc}); refusing to overwrite it. "
+                             "Fix or remove the file, then retry."}
+    else:
+        existing = []
+    if replace_scope:
+        scopes = {(e.get("run_id"), e.get("og"), e.get("accession"))
+                  for e in incoming}
+        existing = [r for r in existing
+                    if (r.get("run_id"), r.get("og"), r.get("accession"))
+                    not in scopes]
+
+    merged: dict = {_key(r): r for r in existing}
+    for e in incoming:
+        merged[_key(e)] = e
+    out = list(merged.values())
+
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(out, fh, indent=2, ensure_ascii=False)
+    os.replace(tmp, path)
+    _FILE_CACHE.pop(path, None)  # force get_literature to re-read on next call
+    return {"saved": len(incoming), "total": len(out),
+            "path": path, "run_id": run_id}
 
 
 @mcp.tool

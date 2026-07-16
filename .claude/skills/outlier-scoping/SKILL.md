@@ -100,6 +100,13 @@ structural (all-pairwise TM-score) — each flagged at |z|>=3.5 and at BH q<=0.0
       than a within-group confirmation. Do not let it become the anchor.
 
 7. **Literature concordance pass — build queries from the family, not the identifier.**
+   **Check the cache first.** Call `get_literature(og=…, accession=…)` before touching
+   `pubmed`/`biorxiv`. If it returns entries, a prior pass on *this run* already scraped and
+   judged this candidate — reuse those entries (they carry `stance` + `summary` + `cite` +
+   `url`) and skip the web search entirely. The cache is run-scoped, so a genuinely fresh run
+   returns nothing here and you scrape as normal. Only when it comes back empty (or you are
+   deliberately redoing the pass) do the searches below.
+
    Search `pubmed` / `biorxiv` for the family's known function and which lineages it has
    actually been studied in. Construct each query from the most specific *recognizable*
    terms — not from identifiers a database won't index. Run several complementary queries,
@@ -142,6 +149,15 @@ structural (all-pairwise TM-score) — each flagged at |z|>=3.5 and at BH q<=0.0
    State the reference frame and level achieved (residue / family / via-human). A CONFIRMED
    finding is a credibility anchor and validation lead; a NOVEL/GAP finding is a
    new-question lead. Report both — they are equally useful outputs.
+
+   **Persist the results** so the pass is not repeated. When you scraped (i.e. it was not a
+   cache hit), call `save_literature(entries=[…])` once with the concordance results — the
+   same entries you will put in the brief's `literature` field, each with `og` (and
+   `accession`/`domain` where specific), `stance`, a one-line `summary`, `cite`, and `url`
+   (DOI/PMID). They are stamped with the current run and merged into the sidecar keyed by
+   paper, so re-running the brief on this run reuses them instead of re-scraping. (Pass
+   `replace_scope=True` only when redoing a candidate from scratch, to drop papers you
+   dropped.)
 
 8. **Write each candidate study area** as: the outlier evidence (signature, axes, drivers,
    recurrence, divergent-conserved positions), what is already known (from the reference

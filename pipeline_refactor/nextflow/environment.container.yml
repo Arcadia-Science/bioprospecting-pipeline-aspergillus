@@ -35,10 +35,10 @@ dependencies:
   - mafft=7.525
   - hmmer=3.4
   - foldseek=10.941cd33
-  # IQ-TREE: Methods.md records 3.1.2; the bioconda `iqtree` package provides the
-  # `iqtree2`/`iqtree` binary the pipeline resolves. Pin to match your target once
-  # confirmed available on your platform (left unpinned here to avoid a build break):
-  - iqtree
+  # IQ-TREE: Methods.md records 3.1.2 (available on bioconda linux-64 as build
+  # h8471819_0). This is the same version pinned in envs/dev.yml and proven to work
+  # with the pipeline's `iqtree2`/`iqtree` binary resolution (lib/domain_rf.py).
+  - iqtree=3.1.2
 
   # S3 / config / parallelism.
   - boto3

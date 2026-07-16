@@ -16,7 +16,7 @@ only the shortlist.
 
 ## Files
 
-- `server.py` — the FastMCP stdio server (13 tools).
+- `server.py` — the FastMCP stdio server (14 tools).
 - `requirements.txt` — Python deps for the server's own conda env.
 - `../.mcp.json` — project-scoped Claude Code registration (this server + PubMed + bioRxiv).
 - `../.claude/skills/outlier-scoping/SKILL.md` — the methodology, loaded on demand as
@@ -81,7 +81,8 @@ you're working on the pipeline.
   outlier vs the domain consensus (superposed), surfacing where the fold moves.
 - `find_orthogroups_by_function(query, organism_scope?, reviewed_only?, seed_size?, limit?)` —
   seed a functional keyword against UniProt, then find OGs enriched for it (functional entry point).
-- `get_literature(og?, accession?)` — literature pointers for a candidate OG / accession.
+- `get_literature(og?, accession?)` — literature pointers for a candidate OG / accession (reads the run's `literature.json` sidecar).
+- `save_literature(entries, replace_scope?)` — persist agent-curated literature into the run's `literature.json` sidecar so a later `get_literature` (e.g. re-building the same brief on the same run) reuses it instead of re-scraping.
 - `reload()` — re-read the `outlier_summary` export without restarting the server.
 
 ## Scaling from this test run to the full sweep

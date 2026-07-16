@@ -182,7 +182,7 @@ pytest pipeline_refactor/tests/ -m "not s3 and not slow and not legacy_data"    
 | What | Where | Notes |
 |---|---|---|
 | AWS credentials | `~/.aws/credentials` or env vars | Read access to `s3://arcadia-noveltree/` and read/write access to `s3://alphafold-v6-aspergillus-structures/` |
-| AlphaFold PDBs | `s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/<UPID>/<accession>.pdb` | Produced once by the acquisition bootstrap (`make nextflow-acquire`, i.e. `acquire.nf` / `steps/acquire/acquire_structures.py`; formerly `notebooks/legacy/afdb_download.ipynb`) |
+| AlphaFold PDBs | `s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/<UPID>/<accession>.pdb` | Produced once by the acquisition bootstrap (`make nextflow-acquire`, i.e. `acquire.nf` / `steps/acquire/acquire_structures.py`; original notebook kept as reference at `notebooks/legacy/afdb_download.ipynb`) |
 | `<UPID>_present_genes.txt` files | `data/protein_structures/alphafold/pdb_accessions/` | Reference lookup that maps accession → UPID |
 | TED domain lookup | `data/protein_structures/alphafold/ted_lookup.pkl` | For the `per_protein` method. Built once from the TED bulk TSV |
 | Pre-pressed Pfam-A.hmm | `data/domain_splitting/pfam_db/Pfam-A.hmm{,.h3?}` | For the `per_protein` method. `hmmpress` produces the four `.h3?` index files |
@@ -551,7 +551,7 @@ End-to-end full-mode integration smoke ran in 484 s on OG0003085 (all steps chai
 
 ## Single-OG debugging — the legacy notebooks
 
-The notebooks under `notebooks/` are kept for **interactive single-OG inspection**. They have the same algorithms as the Snakemake steps but with full plot output and exploratory cells. Use them when you need to look at one OG in depth.
+The notebooks under `notebooks/legacy/` are kept for **interactive single-OG inspection**. They have the same algorithms as the Snakemake steps but with full plot output and exploratory cells. Use them when you need to look at one OG in depth.
 
 | Notebook | Equivalent Snakemake step |
 |---|---|

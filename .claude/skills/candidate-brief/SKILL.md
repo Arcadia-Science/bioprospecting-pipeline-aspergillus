@@ -176,7 +176,11 @@ gives you everything below. Map it as:
   divergent-conserved positions, reference-frame location, recurrence).
 - `literature` — one entry per concordance result (scoping step 7), each with its `stance`,
   a one-line `summary`, a `cite`, and a `url` (DOI/PMID). **Cite PubMed and include DOI
-  links** per that server's terms.
+  links** per that server's terms. Scoping step 7 checks `get_literature` first and, on a
+  scrape, persists via `save_literature` — so **re-building this brief on the same run reuses
+  the cached concordance instead of re-scraping**. If you skipped scoping and are filling
+  `brief.json` directly, call `get_literature(og=…, accession=…)` yourself to pull any cached
+  entries before hitting PubMed/bioRxiv.
 - `protocol` — the concrete first experiment, including a decisive reciprocal-mutant test.
 - `caveats` — the confidence/artifact notes you would otherwise bury. **Keep them brief**
   (each ~one line); they render as compact, de-emphasised closing fine print at the very
