@@ -4,7 +4,8 @@ Ported from the standalone ``aspdomains`` package
 (``2026-aspergillus-domain-splitting``, colleague's proof-of-principle). This module
 holds the *algorithm only*; wiring into the pipeline (fetch structures, emit the
 manifest / per-domain FASTAs / sliced PDBs, the ``domain_method`` toggle) lives in the
-adapter (``cath_domain_splitting`` adapter + step) — see ``ARCHITECTURE.md`` §"Domain-splitting method dispatch".
+adapter (``cath_domain_splitting`` adapter + step) — see ``ARCHITECTURE.md``
+§"Domain-splitting method dispatch".
 
 Pipeline, per orthogroup, on AlphaFold structures only (structureless members are
 ignored in this mode — a deliberate design choice, D2 in the plan):

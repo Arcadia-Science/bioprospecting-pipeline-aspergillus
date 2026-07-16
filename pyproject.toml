@@ -24,12 +24,14 @@ extend-exclude = ["notebooks/"]
 [tool.ruff.lint.per-file-ignores]
 # ignore star and unused imports
 "__init__.py" = ["F403", "F405"]
-# Notebooks intermix imports with markdown cells and may legitimately exceed
-# the strict line-length for prose lines.
-# E402: module-level imports not at top of cell (markdown precedes them).
-# E501: long lines in prose cells.
-# F811: cells may re-execute and shadow earlier names harmlessly.
-"*.ipynb" = ["E402", "E501", "F811"]
+# Notebooks intermix imports with markdown cells and use exploratory idioms;
+# they're linted leniently (the production code paths live in lib/ + steps/, not
+# in notebooks). E402: imports after markdown cells. E501: long prose/HTML lines.
+# F811: cells re-execute and shadow. B023: closures over loop vars in plotting
+# loops (invoked immediately, so the late-binding warning is a false positive).
+# B007: unused loop control vars. F841: throwaway locals in quick cells. E741:
+# short names like `l`.
+"**/*.ipynb" = ["E402", "E501", "F811", "B023", "B007", "F841", "E741"]
 # The divergence-figure and candidate-brief renderers emit self-contained HTML
 # pages; their inline CSS/HTML template f-strings are legitimately longer than
 # the code line limit.
@@ -37,8 +39,14 @@ extend-exclude = ["notebooks/"]
 "scripts/render_candidate_brief.py" = ["E501"]
 "scripts/render_structure_viewer.py" = ["E501"]
 "scripts/render_og_alignment_viewer.py" = ["E501"]
+# Arcadia colour palette + brief style tokens; annotated dict rows (colour → rationale).
+"scripts/brief_style.py" = ["E501"]
 # Orchestrator: dense dict-comprehension rows mapping CSV → MCP-shaped JSON.
 "scripts/build_candidate_brief.py" = ["E501"]
+# Builds a self-contained HTML gallery; its inline CSS/HTML/JS template literals
+# (inside triple-quoted f-strings) are legitimately longer than the code limit —
+# wrapping them would inject newlines into the rendered output.
+"pipeline/aspergillus_bioutility/lib/figures.py" = ["E501"]
 
 [tool.ruff.lint]
 select = [

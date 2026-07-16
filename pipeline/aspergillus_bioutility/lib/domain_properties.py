@@ -169,7 +169,10 @@ _DOMAIN_FASTA_RE = re.compile(r"^(OG\d{7})_domain(\d+)\.(fasta|fa|faa)$")
 # The `^`/`$` anchors must wrap BOTH alternatives, otherwise `re.compile`
 # parses them as `(^A)|(B$)` and the prefix branch matches anywhere in the
 # string (no end anchor) while the suffix branch matches anywhere it ends.
-_UNIPROT_RE = re.compile(r"^([OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2})$")
+_UNIPROT_RE = re.compile(
+    r"^([OPQ][0-9][A-Z0-9]{3}[0-9]|"
+    r"[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2})$"
+)
 
 
 # ---------------------------------------------------------------------------

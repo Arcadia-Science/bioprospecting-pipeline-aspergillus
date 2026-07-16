@@ -3,8 +3,8 @@
 Runs AFTER the per-modality pipeline finishes. The figures step consumes triage's
 `cross_modality.csv` (for the FDR-flag overlays), so run triage BEFORE `make figures` —
 the Nextflow port wires it that way (TRIAGE -> FIGURES); figures degrade gracefully if
-triage output is absent. Reads only local summary CSVs + per-OG S3 artifacts; no bioinformatics tools
-needed. Writes a small set of CSVs under `cfg.local_results_dir / "triage"`
+triage output is absent. Reads only local summary CSVs + per-OG S3 artifacts;
+no bioinformatics tools needed. Writes a small set of CSVs under `cfg.local_results_dir / "triage"`
 that a human can open in Excel / pandas to pick candidate proteins.
 
 Also emits `figures/outlier_summary.csv` (+ `.meta.json`) — the structured data

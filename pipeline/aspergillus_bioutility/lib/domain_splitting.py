@@ -376,7 +376,8 @@ def degap_msa_to_fasta(msa_uri: str, out_path: Path) -> dict[str, str]:
         space and MUST NOT be used to index into the strings returned here.
         Doing so produces silently-truncated or empty domain slices for
         WITCH-trimmed proteins. Use `chain_sequence_from_pdb(...)` for any
-        slicing that needs to round-trip TED coords. See ARCHITECTURE.md §"Sequence source for slicing".
+        slicing that needs to round-trip TED coords. See ARCHITECTURE.md
+        §"Sequence source for slicing".
     """
     seqs: dict[str, str] = {}
     with bio_io.open_for_read(msa_uri, mode="r") as fh:
