@@ -557,7 +557,8 @@ def compute_for_domain(
                 "domain": domain_label,
                 "accession": acc,
                 "n_members": n,
-                "n_valid_members": n_valid_members,  # baseline N for MAD-z (excludes length outliers)
+                # baseline N for MAD-z (excludes length outliers)
+                "n_valid_members": n_valid_members,
                 "mean_tm": float(mean_tms[i]) if not np.isnan(mean_tms[i]) else float("nan"),
                 "median_tm": float(median_tms[i]) if not np.isnan(median_tms[i]) else float("nan"),
                 "structural_peripherality_z": float(zs[i]) if not np.isnan(zs[i]) else float("nan"),

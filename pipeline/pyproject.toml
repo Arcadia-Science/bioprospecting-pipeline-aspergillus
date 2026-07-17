@@ -20,6 +20,9 @@ dependencies = [
     # of boto3/moto, but listed explicitly so importing aspergillus_bioutility
     # never depends on transitive resolution.
     "requests",
+    # async structure downloads in steps/acquire/acquire_structures.py. The
+    # [http2] extra pulls in h2, required because the client uses http2=True.
+    "httpx[http2]",
 ]
 
 [project.optional-dependencies]
