@@ -95,35 +95,59 @@ def execute_figures_notebook(
     cmd = _nbconvert_cmd(NOTEBOOK)
     logger.info(
         "executing figures notebook: run_id=%s dest=%s style=%s max_per_og=%s cwd=%s",
-        run_id, figures_dest, style, max_per_og, project_root or "(caller cwd)",
+        run_id,
+        figures_dest,
+        style,
+        max_per_og,
+        project_root or "(caller cwd)",
     )
-    return subprocess.run(
-        cmd, env=env, cwd=str(project_root) if project_root else None
-    ).returncode
+    return subprocess.run(cmd, env=env, cwd=str(project_root) if project_root else None).returncode
 
 
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="python -m aspergillus_bioutility.steps.make_figures",
         description="Render pipeline figures + gallery + outlier_summary.csv "
-                    "by executing the figures notebook with the given parameters.",
+        "by executing the figures notebook with the given parameters.",
     )
-    p.add_argument("--run-id", default=None,
-                   help="Explicit run_id override (REQUIRED on ephemeral/Batch tasks).")
-    p.add_argument("--local-dir", type=Path, default=None,
-                   help="Override local_results_dir (isolated renders); "
-                        "defaults to the config's results_dir.")
-    p.add_argument("--figures-dest", default="s3", choices=["s3", "local"],
-                   help="Where to write PNGs (default s3, matching `make figures`).")
-    p.add_argument("--style", default="default",
-                   choices=["default", "arcadia", "arcadia_accessible"],
-                   help="Figure styling.")
-    p.add_argument("--max-per-og", type=int, default=None,
-                   help="Cap per-OG plots for a quick spot-check (default: all OGs).")
-    p.add_argument("--project-root", type=Path, default=None,
-                   help="Run the notebook with this CWD so its repo-relative data/ paths "
-                        "resolve as under Snakemake. Required when the caller's CWD isn't the "
-                        "repo (e.g. a Nextflow task with a non-nested/S3 work dir).")
+    p.add_argument(
+        "--run-id",
+        default=None,
+        help="Explicit run_id override (REQUIRED on ephemeral/Batch tasks).",
+    )
+    p.add_argument(
+        "--local-dir",
+        type=Path,
+        default=None,
+        help="Override local_results_dir (isolated renders); "
+        "defaults to the config's results_dir.",
+    )
+    p.add_argument(
+        "--figures-dest",
+        default="s3",
+        choices=["s3", "local"],
+        help="Where to write PNGs (default s3, matching `make figures`).",
+    )
+    p.add_argument(
+        "--style",
+        default="default",
+        choices=["default", "arcadia", "arcadia_accessible"],
+        help="Figure styling.",
+    )
+    p.add_argument(
+        "--max-per-og",
+        type=int,
+        default=None,
+        help="Cap per-OG plots for a quick spot-check (default: all OGs).",
+    )
+    p.add_argument(
+        "--project-root",
+        type=Path,
+        default=None,
+        help="Run the notebook with this CWD so its repo-relative data/ paths "
+        "resolve as under Snakemake. Required when the caller's CWD isn't the "
+        "repo (e.g. a Nextflow task with a non-nested/S3 work dir).",
+    )
     return p
 
 

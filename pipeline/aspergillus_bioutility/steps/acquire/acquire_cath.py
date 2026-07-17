@@ -47,8 +47,9 @@ def rebuild_cath(cfg, *, force: bool = False) -> None:
 
     if force or not db.exists():
         if shutil.which("foldseek") is None:
-            raise RuntimeError("foldseek not on PATH — needed for --rebuild "
-                               "(provided by envs/dev.yml).")
+            raise RuntimeError(
+                "foldseek not on PATH — needed for --rebuild " "(provided by envs/dev.yml)."
+            )
         tmp = db.parent / "tmp_foldseek_dl"
         logger.info("building CATH50 foldseek DB at %s (foldseek databases CATH50)", db)
         subprocess.run(["foldseek", "databases", "CATH50", str(db), str(tmp)], check=True)
@@ -90,11 +91,17 @@ def _build_parser() -> argparse.ArgumentParser:
         description="Acquire the CATH50 foldseek DB + domain list (S3 pull or foldseek rebuild).",
     )
     p.add_argument("--config", type=Path, default=None, help="Path to pipeline.yaml.")
-    p.add_argument("--rebuild", action="store_true",
-                   help="Rebuild from source (foldseek databases CATH50 + curl) "
-                        "instead of pulling from S3.")
-    p.add_argument("--upload", action="store_true",
-                   help="After --rebuild, upload the DB + domain list to the S3 reference prefix.")
+    p.add_argument(
+        "--rebuild",
+        action="store_true",
+        help="Rebuild from source (foldseek databases CATH50 + curl) "
+        "instead of pulling from S3.",
+    )
+    p.add_argument(
+        "--upload",
+        action="store_true",
+        help="After --rebuild, upload the DB + domain list to the S3 reference prefix.",
+    )
     p.add_argument("--force", action="store_true", help="Rebuild/re-pull even if files exist.")
     return p
 
@@ -114,8 +121,11 @@ def main(argv: list[str] | None = None) -> int:
             Path(cfg.cath_db_local).unlink(missing_ok=True)
             Path(cfg.cath_domain_list_local).unlink(missing_ok=True)
         ensure_cath_reference(cfg)
-        logger.info("CATH50 reference ready (db=%s, domain_list=%s)",
-                    cfg.cath_db_local, cfg.cath_domain_list_local)
+        logger.info(
+            "CATH50 reference ready (db=%s, domain_list=%s)",
+            cfg.cath_db_local,
+            cfg.cath_domain_list_local,
+        )
         if args.upload:
             logger.warning("--upload is only meaningful with --rebuild; ignoring.")
     return 0

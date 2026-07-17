@@ -110,9 +110,7 @@ SIGNATURE_NOTES = {
         "Diverged in sequence and chemistry but fold conserved: selection on "
         "surface properties is plausible."
     ),
-    "patristic+structural": (
-        "Diverged in sequence and fold but chemistry conserved."
-    ),
+    "patristic+structural": ("Diverged in sequence and fold but chemistry conserved."),
     "none": "No modality flagged.",
 }
 
@@ -121,9 +119,7 @@ SIGNATURE_NOTES = {
 # Data loading — Tier 1 (cheap, local)
 # ----------------------------------------------------------------------------
 def _extract_gallery_json(html_text: str) -> dict:
-    m = re.search(
-        r'<script id="gallery-data"[^>]*>(.*?)</script>', html_text, re.S
-    )
+    m = re.search(r'<script id="gallery-data"[^>]*>(.*?)</script>', html_text, re.S)
     if not m:
         raise ValueError("Could not find <script id='gallery-data'> in HTML.")
     return json.loads(m.group(1))
@@ -180,46 +176,50 @@ def _load_from_csv(csv_path: str) -> dict:
                 for k in _PHYS_FEATURE_KEYS
                 if _csv_float(r.get(f"{k}_z")) is not None
             }
-            triage.append({
-                "og": og,
-                "domain": r.get("domain", ""),
-                "accession": r.get("accession", ""),
-                "gene": r.get("gene", "") or "",
-                "protein_name": r.get("protein_name", "") or "",
-                "organism": r.get("organism", "") or "",
-                "physchem_z": _csv_float(r.get("physchem_z")),
-                "patristic_z": _csv_float(r.get("patristic_z")),
-                "structural_z": _csv_float(r.get("structural_z")),
-                "physchem_q": _csv_float(r.get("physchem_q")),
-                "patristic_q": _csv_float(r.get("patristic_q")),
-                "structural_q": _csv_float(r.get("structural_q")),
-                "is_physchem_outlier": _csv_bool(r.get("is_physchem_outlier")),
-                "is_patristic_outlier": _csv_bool(r.get("is_patristic_outlier")),
-                "is_structural_outlier": _csv_bool(r.get("is_structural_outlier")),
-                "is_physchem_outlier_fdr": _csv_bool(r.get("is_physchem_outlier_fdr")),
-                "is_patristic_outlier_fdr": _csv_bool(r.get("is_patristic_outlier_fdr")),
-                "is_structural_outlier_fdr": _csv_bool(r.get("is_structural_outlier_fdr")),
-                # Coerce the modality counts to 0 (never None) — a blank cell
-                # must not crash the `> 0` comparisons in the summary/context tools.
-                "n_mod": _csv_int(r.get("n_mod")) or 0,
-                "n_mod_fdr": _csv_int(r.get("n_mod_fdr")) or 0,
-                "max_z": _csv_float(r.get("max_z")),
-                "min_q": _csv_float(r.get("min_q")),
-                "phys_drivers": drivers,
-                "domain_start": _csv_int(r.get("domain_start")),
-                "domain_end": _csv_int(r.get("domain_end")),
-            })
+            triage.append(
+                {
+                    "og": og,
+                    "domain": r.get("domain", ""),
+                    "accession": r.get("accession", ""),
+                    "gene": r.get("gene", "") or "",
+                    "protein_name": r.get("protein_name", "") or "",
+                    "organism": r.get("organism", "") or "",
+                    "physchem_z": _csv_float(r.get("physchem_z")),
+                    "patristic_z": _csv_float(r.get("patristic_z")),
+                    "structural_z": _csv_float(r.get("structural_z")),
+                    "physchem_q": _csv_float(r.get("physchem_q")),
+                    "patristic_q": _csv_float(r.get("patristic_q")),
+                    "structural_q": _csv_float(r.get("structural_q")),
+                    "is_physchem_outlier": _csv_bool(r.get("is_physchem_outlier")),
+                    "is_patristic_outlier": _csv_bool(r.get("is_patristic_outlier")),
+                    "is_structural_outlier": _csv_bool(r.get("is_structural_outlier")),
+                    "is_physchem_outlier_fdr": _csv_bool(r.get("is_physchem_outlier_fdr")),
+                    "is_patristic_outlier_fdr": _csv_bool(r.get("is_patristic_outlier_fdr")),
+                    "is_structural_outlier_fdr": _csv_bool(r.get("is_structural_outlier_fdr")),
+                    # Coerce the modality counts to 0 (never None) — a blank cell
+                    # must not crash the `> 0` comparisons in the summary/context tools.
+                    "n_mod": _csv_int(r.get("n_mod")) or 0,
+                    "n_mod_fdr": _csv_int(r.get("n_mod_fdr")) or 0,
+                    "max_z": _csv_float(r.get("max_z")),
+                    "min_q": _csv_float(r.get("min_q")),
+                    "phys_drivers": drivers,
+                    "domain_start": _csv_int(r.get("domain_start")),
+                    "domain_end": _csv_int(r.get("domain_end")),
+                }
+            )
             if og not in human_orthologs and _csv_bool(r.get("has_human_ortholog")):
-                human_orthologs[og] = [{
-                    "human_acc": r.get("human_acc", "") or "",
-                    "gene": r.get("human_gene", "") or "",
-                    "all_genes": r.get("human_all_genes", "") or "",
-                    "protein_name": r.get("human_protein_name", "") or "",
-                    "pident": _csv_float(r.get("human_pident")),
-                    "qcov": _csv_float(r.get("human_qcov")),
-                    "tcov": _csv_float(r.get("human_tcov")),
-                    "confidence": r.get("human_confidence", "") or "",
-                }]
+                human_orthologs[og] = [
+                    {
+                        "human_acc": r.get("human_acc", "") or "",
+                        "gene": r.get("human_gene", "") or "",
+                        "all_genes": r.get("human_all_genes", "") or "",
+                        "protein_name": r.get("human_protein_name", "") or "",
+                        "pident": _csv_float(r.get("human_pident")),
+                        "qcov": _csv_float(r.get("human_qcov")),
+                        "tcov": _csv_float(r.get("human_tcov")),
+                        "confidence": r.get("human_confidence", "") or "",
+                    }
+                ]
     return {
         "metadata": metadata,
         "aggregate_figures": [],
@@ -301,9 +301,11 @@ def _literature_path() -> str | None:
     path = os.environ.get("OUTLIER_LITERATURE_PATH")
     if path:
         return path
-    base = (os.environ.get("OUTLIER_CSV_PATH")
-            or os.environ.get("OUTLIER_JSON_PATH")
-            or os.environ.get("OUTLIER_HTML_PATH", "index.html"))
+    base = (
+        os.environ.get("OUTLIER_CSV_PATH")
+        or os.environ.get("OUTLIER_JSON_PATH")
+        or os.environ.get("OUTLIER_HTML_PATH", "index.html")
+    )
     return os.path.join(os.path.dirname(base), "literature.json")
 
 
@@ -418,9 +420,7 @@ def _domain_pdb_uri(og: str, accession: str, domain: str, run_id: str) -> str:
     return tmpl.format(run_id=run_id, og=og, accession=accession, label=domain)
 
 
-def _fetch_structure_confidence(
-    accession: str, og: str, domain: str
-) -> dict | None:
+def _fetch_structure_confidence(accession: str, og: str, domain: str) -> dict | None:
     """Return model-confidence stats for a domain's predicted structure, or None
     if S3/boto3 is unavailable or the slice isn't found.
 
@@ -440,9 +440,7 @@ def _fetch_structure_confidence(
     uri = _domain_pdb_uri(og, accession, domain, run_id)
     bucket, _, key = uri.removeprefix("s3://").partition("/")
     try:
-        body = boto3.client("s3").get_object(
-            Bucket=bucket, Key=key
-        )["Body"].read().decode()
+        body = boto3.client("s3").get_object(Bucket=bucket, Key=key)["Body"].read().decode()
     except Exception:
         return None
 
@@ -473,8 +471,7 @@ def _og_fasta_prefixes() -> list[str]:
     env = os.environ.get("OUTLIER_OG_FASTA_PREFIXES")
     if env:
         return [p.strip() for p in env.split(",") if p.strip()]
-    base = ("s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/"
-            "orthofinder/mcl")
+    base = "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/" "orthofinder/mcl"
     return [
         f"{base}/species_tree_og_fas/{{og}}.fa",
         f"{base}/gene_tree_og_fas/{{og}}.fa",
@@ -530,8 +527,7 @@ def _ensure_aligned(seqs: dict) -> tuple[dict, bool]:
     from pyfamsa import Aligner, Sequence  # lazy; only when alignment is needed
 
     cleaned = [
-        Sequence(k.encode(), v.replace("-", "").replace(".", "").encode())
-        for k, v in seqs.items()
+        Sequence(k.encode(), v.replace("-", "").replace(".", "").encode()) for k, v in seqs.items()
     ]
     aln = Aligner(threads=1).align(cleaned)
     return {s.id.decode(): s.sequence.decode() for s in aln}, True
@@ -594,18 +590,14 @@ def _fetch_domain_alignment(og: str, domain: str) -> dict | None:
         return None
     bucket, _, key = uri.removeprefix("s3://").partition("/")
     try:
-        body = boto3.client("s3").get_object(
-            Bucket=bucket, Key=key
-        )["Body"].read().decode()
+        body = boto3.client("s3").get_object(Bucket=bucket, Key=key)["Body"].read().decode()
     except Exception:
         return None
     raw = _parse_fasta(body)
     return {_accession_from_header(h): seq for h, seq in raw.items()} or None
 
 
-def _map_ungapped_to_chain(
-    ungapped: str, full_chain: str, start_hint: int = 1
-) -> list[int] | None:
+def _map_ungapped_to_chain(ungapped: str, full_chain: str, start_hint: int = 1) -> list[int] | None:
     """Map each residue of `ungapped` (a domain's residues, in order) to its
     1-based position in `full_chain`, by greedy in-order matching from
     start_hint. Robust to insertion-trimming in the domain alignment (residues
@@ -637,18 +629,19 @@ def _conservation_profile(alignment: dict, gap_chars: str = "-.") -> list[dict]:
     for c in range(ncol):
         col = [s[c] for s in seqs if c < len(s) and s[c] not in gap_chars]
         if not col:
-            profile.append({"consensus": None, "conservation": 0.0,
-                            "occupancy": 0.0})
+            profile.append({"consensus": None, "conservation": 0.0, "occupancy": 0.0})
             continue
         counts: dict[str, int] = {}
         for aa in col:
             counts[aa] = counts.get(aa, 0) + 1
         consensus = max(counts, key=counts.get)
-        profile.append({
-            "consensus": consensus,
-            "conservation": counts[consensus] / n_total,   # gaps count against
-            "occupancy": len(col) / n_total,
-        })
+        profile.append(
+            {
+                "consensus": consensus,
+                "conservation": counts[consensus] / n_total,  # gaps count against
+                "occupancy": len(col) / n_total,
+            }
+        )
     return profile
 
 
@@ -665,19 +658,50 @@ def _conservation_profile(alignment: dict, gap_chars: str = "-.") -> list[dict]:
 # Self-contained (the server is deployed without the pipeline/scripts on path).
 # ---------------------------------------------------------------------------
 _GRANTHAM_PROPS = {
-    "S": (1.42, 9.2, 32.0),  "R": (0.65, 10.5, 124.0), "L": (0.0, 4.9, 111.0),
-    "P": (0.39, 8.0, 32.5),  "T": (0.71, 8.6, 61.0),   "A": (0.0, 8.1, 31.0),
-    "V": (0.0, 5.9, 84.0),   "G": (0.74, 9.0, 3.0),    "I": (0.0, 5.2, 111.0),
-    "F": (0.0, 5.2, 132.0),  "Y": (0.20, 6.2, 136.0),  "C": (2.75, 5.5, 55.0),
-    "H": (0.58, 10.4, 96.0), "Q": (0.89, 10.5, 85.0),  "N": (1.33, 11.6, 56.0),
-    "K": (0.33, 11.3, 119.0),"D": (1.38, 13.0, 54.0),  "E": (0.92, 12.3, 83.0),
-    "M": (0.0, 5.7, 105.0),  "W": (0.13, 5.4, 170.0),
+    "S": (1.42, 9.2, 32.0),
+    "R": (0.65, 10.5, 124.0),
+    "L": (0.0, 4.9, 111.0),
+    "P": (0.39, 8.0, 32.5),
+    "T": (0.71, 8.6, 61.0),
+    "A": (0.0, 8.1, 31.0),
+    "V": (0.0, 5.9, 84.0),
+    "G": (0.74, 9.0, 3.0),
+    "I": (0.0, 5.2, 111.0),
+    "F": (0.0, 5.2, 132.0),
+    "Y": (0.20, 6.2, 136.0),
+    "C": (2.75, 5.5, 55.0),
+    "H": (0.58, 10.4, 96.0),
+    "Q": (0.89, 10.5, 85.0),
+    "N": (1.33, 11.6, 56.0),
+    "K": (0.33, 11.3, 119.0),
+    "D": (1.38, 13.0, 54.0),
+    "E": (0.92, 12.3, 83.0),
+    "M": (0.0, 5.7, 105.0),
+    "W": (0.13, 5.4, 170.0),
 }
 _G_ALPHA, _G_BETA, _G_GAMMA, _G_SCALE = 1.833, 0.1018, 0.000399, 50.723
-_KD_HYDRO = {"A": 1.8, "R": -4.5, "N": -3.5, "D": -3.5, "C": 2.5, "E": -3.5,
-             "Q": -3.5, "G": -0.4, "H": -3.2, "I": 4.5, "L": 3.8, "K": -3.9,
-             "M": 1.9, "F": 2.8, "P": -1.6, "S": -0.8, "T": -0.7, "W": -0.9,
-             "Y": -1.3, "V": 4.2}
+_KD_HYDRO = {
+    "A": 1.8,
+    "R": -4.5,
+    "N": -3.5,
+    "D": -3.5,
+    "C": 2.5,
+    "E": -3.5,
+    "Q": -3.5,
+    "G": -0.4,
+    "H": -3.2,
+    "I": 4.5,
+    "L": 3.8,
+    "K": -3.9,
+    "M": 1.9,
+    "F": 2.8,
+    "P": -1.6,
+    "S": -0.8,
+    "T": -0.7,
+    "W": -0.9,
+    "Y": -1.3,
+    "V": 4.2,
+}
 _CHG = {"D": -1.0, "E": -1.0, "K": 1.0, "R": 1.0, "H": 0.1}
 _AROM = set("FWY")
 
@@ -692,6 +716,7 @@ def _grantham(a: str | None, b: str | None) -> float | None:
 
 def _driver_vectors() -> dict[str, list[float]]:
     import statistics as _st
+
     aas = list(_GRANTHAM_PROPS)
     cols = {
         "charge": [_CHG.get(a, 0.0) for a in aas],
@@ -699,8 +724,10 @@ def _driver_vectors() -> dict[str, list[float]]:
         "aromaticity": [1.0 if a in _AROM else 0.0 for a in aas],
         "volume": [_GRANTHAM_PROPS[a][2] for a in aas],
     }
-    z = {n: [(v - _st.fmean(vals)) / (_st.pstdev(vals) or 1.0) for v in vals]
-         for n, vals in cols.items()}
+    z = {
+        n: [(v - _st.fmean(vals)) / (_st.pstdev(vals) or 1.0) for v in vals]
+        for n, vals in cols.items()
+    }
     return {a: [z[n][i] for n in cols] for i, a in enumerate(aas)}
 
 
@@ -773,17 +800,19 @@ def _divergent_conserved_positions(
             pos = res_no if (not is_gap or res_no > 0) else 1
             if domain_span and not (domain_span[0] <= pos <= domain_span[1]):
                 continue
-            hits.append({
-                "alignment_col": c,                       # universal frame
-                "target_residue": None if is_gap else res_no,
-                "near_residue": pos if is_gap else None,  # flank for deletions
-                "kind": kind,
-                "consensus_aa": col["consensus"],
-                "target_aa": None if is_gap else ch,
-                "conservation": round(col["conservation"], 3),
-                "occupancy": round(col["occupancy"], 3),
-                **_physchem_divergence(col["consensus"], None if is_gap else ch),
-            })
+            hits.append(
+                {
+                    "alignment_col": c,  # universal frame
+                    "target_residue": None if is_gap else res_no,
+                    "near_residue": pos if is_gap else None,  # flank for deletions
+                    "kind": kind,
+                    "consensus_aa": col["consensus"],
+                    "target_aa": None if is_gap else ch,
+                    "conservation": round(col["conservation"], 3),
+                    "occupancy": round(col["occupancy"], 3),
+                    **_physchem_divergence(col["consensus"], None if is_gap else ch),
+                }
+            )
     return {
         "n_columns": len(profile),
         "n_sequences": len(alignment),
@@ -816,12 +845,8 @@ def get_outlier_summary() -> dict:
         "n_domains": len(triage),
         "n_orthogroups": len({r["og"] for r in triage}),
         "n_with_human_ortholog_map": len(data.get("human_orthologs", {})),
-        "signature_counts_fdr": dict(
-            sorted(by_sig_fdr.items(), key=lambda kv: -kv[1])
-        ),
-        "flagged_domains_per_og_fdr": dict(
-            sorted(by_og.items(), key=lambda kv: -kv[1])
-        ),
+        "signature_counts_fdr": dict(sorted(by_sig_fdr.items(), key=lambda kv: -kv[1])),
+        "flagged_domains_per_og_fdr": dict(sorted(by_og.items(), key=lambda kv: -kv[1])),
         "signature_notes": SIGNATURE_NOTES,
     }
 
@@ -875,9 +900,7 @@ def query_outlier_domains(
 
 
 @mcp.tool
-def list_functional_novelty_candidates(
-    fdr: bool = True, limit: int = 40, offset: int = 0
-) -> dict:
+def list_functional_novelty_candidates(fdr: bool = True, limit: int = 40, offset: int = 0) -> dict:
     """Convenience: the priority class. physchem-outlier domains that are NOT
     patristic or structural outliers — conserved fold + expected tree position +
     shifted biochemistry => candidate functional novelty. Each row includes the
@@ -902,9 +925,7 @@ def list_functional_novelty_candidates(
 
 
 @mcp.tool
-def get_domain_detail(
-    accession: str, og: str | None = None, domain: str | None = None
-) -> dict:
+def get_domain_detail(accession: str, og: str | None = None, domain: str | None = None) -> dict:
     """Full evidence for ONE domain: all three z-scores AND their q-values, the
     modality signature with interpretation, the full per-feature physicochemical
     driver breakdown, the human ortholog (if any), and structure confidence
@@ -920,14 +941,13 @@ def get_domain_detail(
         and (domain is None or r["domain"] == domain)
     ]
     if not matches:
-        return {"error": f"No domain found for accession={accession} "
-                         f"(og={og}, domain={domain})."}
+        return {
+            "error": f"No domain found for accession={accession} " f"(og={og}, domain={domain})."
+        }
     if len(matches) > 1:
         return {
             "error": "Ambiguous; pass og and domain to disambiguate.",
-            "candidates": [
-                {"og": r["og"], "domain": r["domain"]} for r in matches
-            ],
+            "candidates": [{"og": r["og"], "domain": r["domain"]} for r in matches],
         }
     r = matches[0]
     sig = _signature(r, fdr=True)
@@ -943,23 +963,28 @@ def get_domain_detail(
         "signature": sig,
         "interpretation": SIGNATURE_NOTES.get(sig, ""),
         "axes": {
-            "patristic": {"z": r["patristic_z"], "q": r["patristic_q"],
-                          "outlier_z": r["is_patristic_outlier"],
-                          "outlier_fdr": r["is_patristic_outlier_fdr"]},
-            "physchem": {"z": r["physchem_z"], "q": r["physchem_q"],
-                         "outlier_z": r["is_physchem_outlier"],
-                         "outlier_fdr": r["is_physchem_outlier_fdr"]},
-            "structural": {"z": r["structural_z"], "q": r["structural_q"],
-                           "outlier_z": r["is_structural_outlier"],
-                           "outlier_fdr": r["is_structural_outlier_fdr"]},
+            "patristic": {
+                "z": r["patristic_z"],
+                "q": r["patristic_q"],
+                "outlier_z": r["is_patristic_outlier"],
+                "outlier_fdr": r["is_patristic_outlier_fdr"],
+            },
+            "physchem": {
+                "z": r["physchem_z"],
+                "q": r["physchem_q"],
+                "outlier_z": r["is_physchem_outlier"],
+                "outlier_fdr": r["is_physchem_outlier_fdr"],
+            },
+            "structural": {
+                "z": r["structural_z"],
+                "q": r["structural_q"],
+                "outlier_z": r["is_structural_outlier"],
+                "outlier_fdr": r["is_structural_outlier_fdr"],
+            },
         },
-        "phys_drivers": {
-            f: {"label": lbl, "z": drivers.get(f)} for f, lbl in PHYS_FEATURES
-        },
+        "phys_drivers": {f: {"label": lbl, "z": drivers.get(f)} for f, lbl in PHYS_FEATURES},
         "human_ortholog": data.get("human_orthologs", {}).get(r["og"]),
-        "structure_confidence": _fetch_structure_confidence(
-            r["accession"], r["og"], r["domain"]
-        ),
+        "structure_confidence": _fetch_structure_confidence(r["accession"], r["og"], r["domain"]),
     }
 
 
@@ -1015,19 +1040,19 @@ def _parse_uniprot_features(rec: dict) -> list[dict]:
         loc = f.get("location", {}) or {}
         start = (loc.get("start") or {}).get("value")
         end = (loc.get("end") or {}).get("value")
-        feats.append({
-            "type": f.get("type"),
-            "start": start,
-            "end": end,
-            "description": f.get("description", "") or "",
-        })
+        feats.append(
+            {
+                "type": f.get("type"),
+                "start": start,
+                "end": end,
+                "description": f.get("description", "") or "",
+            }
+        )
     return feats
 
 
 @mcp.tool
-def get_uniprot_features(
-    accession: str, types: list[str] | None = None
-) -> dict:
+def get_uniprot_features(accession: str, types: list[str] | None = None) -> dict:
     """CONFIRMATION tool. Fetch curated functional annotations for a UniProt
     accession — works for your fungal accessions AND their human orthologs:
     active sites, binding sites, domains, regions, modified residues, natural
@@ -1072,8 +1097,11 @@ def get_human_ortholog(og: str) -> dict:
     data = _load_data()
     hit = data.get("human_orthologs", {}).get(og)
     if hit is None:
-        return {"og": og, "human_ortholog": None,
-                "note": "No human ortholog mapped for this orthogroup."}
+        return {
+            "og": og,
+            "human_ortholog": None,
+            "note": "No human ortholog mapped for this orthogroup.",
+        }
     return {"og": og, "human_ortholog": hit}
 
 
@@ -1109,10 +1137,13 @@ def list_orthogroup_members(
         m = by_acc.get(r["accession"])
         if m is None:
             by_acc[r["accession"]] = {
-                "accession": r["accession"], "organism": r["organism"],
-                "protein_name": r["protein_name"], "n_domains": 1,
+                "accession": r["accession"],
+                "organism": r["organism"],
+                "protein_name": r["protein_name"],
+                "n_domains": 1,
                 "is_outlier_fdr": r["n_mod_fdr"] > 0,
-                "likely_reviewed": likely_reviewed(r["accession"])}
+                "likely_reviewed": likely_reviewed(r["accession"]),
+            }
         else:
             m["n_domains"] += 1
             m["is_outlier_fdr"] = m["is_outlier_fdr"] or r["n_mod_fdr"] > 0
@@ -1127,9 +1158,9 @@ def list_orthogroup_members(
         "limit": limit,
         "returned": len(page),
         "note": "Prefer a non-outlier, characterized member of THIS OG as the "
-                "annotation reference. get_uniprot_features works on any of these "
-                "accessions; the OG MSA maps their feature positions onto the "
-                "outlier via analyze_domain_divergence.",
+        "annotation reference. get_uniprot_features works on any of these "
+        "accessions; the OG MSA maps their feature positions onto the "
+        "outlier via analyze_domain_divergence.",
         "members": page,
     }
 
@@ -1152,8 +1183,7 @@ def _orthogroups_uri() -> str:
 
 
 def _cache_dir() -> str:
-    d = os.path.expanduser(
-        os.environ.get("OUTLIER_CACHE_DIR", "~/.cache/aspergillus-bioutility"))
+    d = os.path.expanduser(os.environ.get("OUTLIER_CACHE_DIR", "~/.cache/aspergillus-bioutility"))
     os.makedirs(d, exist_ok=True)
     return d
 
@@ -1190,7 +1220,10 @@ _EC_RE = re.compile(r"\d+\.\d+\.\d+\.(\d+|-)")
 
 
 def _uniprot_search_accessions(
-    query: str, organism_scope: str | None, reviewed_only: bool, size: int,
+    query: str,
+    organism_scope: str | None,
+    reviewed_only: bool,
+    size: int,
 ) -> tuple[str, dict[str, dict]]:
     """Resolve a function query to seed accessions. Returns (uniprot_query,
     {accession: {protein_name, organism}}). An EC number queries the `ec` field;
@@ -1205,12 +1238,14 @@ def _uniprot_search_accessions(
         term += f' AND (taxonomy_name:"{organism_scope}")'
     if reviewed_only:
         term += " AND (reviewed:true)"
-    params = urllib.parse.urlencode({
-        "query": term,
-        "fields": "accession,protein_name,organism_name",
-        "format": "tsv",
-        "size": min(max(size, 1), 500),
-    })
+    params = urllib.parse.urlencode(
+        {
+            "query": term,
+            "fields": "accession,protein_name,organism_name",
+            "format": "tsv",
+            "size": min(max(size, 1), 500),
+        }
+    )
     url = f"https://rest.uniprot.org/uniprotkb/search?{params}"
     out: dict[str, dict] = {}
     try:
@@ -1265,24 +1300,29 @@ def find_orthogroups_by_function(
     entries (cleaner, fewer). `is_in_run=false` means you'd add the OG to a run
     to triage it."""
     interp = "EC number" if _EC_RE.fullmatch(query.strip()) else "protein-name keyword"
-    term, seeds = _uniprot_search_accessions(
-        query, organism_scope, reviewed_only, seed_size)
+    term, seeds = _uniprot_search_accessions(query, organism_scope, reviewed_only, seed_size)
     if not seeds:
         return {
-            "query": query, "interpreted_as": interp, "uniprot_query": term,
-            "n_seed_accessions": 0, "orthogroups": [],
+            "query": query,
+            "interpreted_as": interp,
+            "uniprot_query": term,
+            "n_seed_accessions": 0,
+            "orthogroups": [],
             "note": "No UniProt seed accessions (no hits, or UniProt "
-                    "unreachable). Try a different keyword/EC, widen "
-                    "organism_scope, or check connectivity.",
+            "unreachable). Try a different keyword/EC, widen "
+            "organism_scope, or check connectivity.",
         }
     path = _ensure_orthogroups_local()
     if path is None:
         return {
-            "query": query, "interpreted_as": interp, "uniprot_query": term,
-            "n_seed_accessions": len(seeds), "orthogroups": [],
+            "query": query,
+            "interpreted_as": interp,
+            "uniprot_query": term,
+            "n_seed_accessions": len(seeds),
+            "orthogroups": [],
             "note": "Found seed accessions but the OrthoFinder master "
-                    "(Orthogroups.txt) is unavailable (S3/boto3). Point "
-                    "OUTLIER_ORTHOGROUPS_URI at a reachable copy.",
+            "(Orthogroups.txt) is unavailable (S3/boto3). Point "
+            "OUTLIER_ORTHOGROUPS_URI at a reachable copy.",
         }
 
     seed_set = set(seeds)
@@ -1293,8 +1333,7 @@ def find_orthogroups_by_function(
             if not sep or not rest.strip():
                 continue
             tokens = rest.split()
-            hits = [t.split("|")[1] for t in tokens
-                    if "|" in t and t.split("|")[1] in seed_set]
+            hits = [t.split("|")[1] for t in tokens if "|" in t and t.split("|")[1] in seed_set]
             if not hits:
                 continue
             matches[head.strip()] = {
@@ -1312,16 +1351,13 @@ def find_orthogroups_by_function(
     except Exception:
         run_ogs, run_id = set(), None
 
-    ranked = sorted(matches.values(),
-                    key=lambda m: (-m["n_seed_matches"], -m["n_members"]))
+    ranked = sorted(matches.values(), key=lambda m: (-m["n_seed_matches"], -m["n_members"]))
     page = ranked[:limit]
     for m in page:
         hits = m.pop("_hits")
         m["n_species"] = len(m["species"])
         m["is_in_run"] = m["og"] in run_ogs
-        m["example_matches"] = [
-            {"accession": a, **seeds.get(a, {})} for a in hits[:3]
-        ]
+        m["example_matches"] = [{"accession": a, **seeds.get(a, {})} for a in hits[:3]]
     return {
         "query": query,
         "interpreted_as": interp,
@@ -1332,11 +1368,11 @@ def find_orthogroups_by_function(
         "returned": len(page),
         "orthogroups": page,
         "note": "Ranked by seed-accession matches, then OG size. Partial "
-                "overlap is expected (dataset uses specific proteome versions) — "
-                "a low count or a miss is NOT proof of absence. Families often "
-                "split across OGs (paralogs / distinct CAZy families); confirm "
-                "the top hit before scoping. is_in_run=false => add it to a run "
-                "to triage it.",
+        "overlap is expected (dataset uses specific proteome versions) — "
+        "a low count or a miss is NOT proof of absence. Families often "
+        "split across OGs (paralogs / distinct CAZy families); confirm "
+        "the top hit before scoping. is_in_run=false => add it to a run "
+        "to triage it.",
     }
 
 
@@ -1360,6 +1396,7 @@ def _read_csv_rows(uri: str) -> list[dict] | None:
     """Read a CSV (S3 or local) into a list of dict rows, or None if absent."""
     import csv as _csv
     import io as _io
+
     if uri.startswith("s3://"):
         try:
             import boto3
@@ -1367,9 +1404,7 @@ def _read_csv_rows(uri: str) -> list[dict] | None:
             return None
         bucket, _, key = uri.removeprefix("s3://").partition("/")
         try:
-            body = boto3.client("s3").get_object(
-                Bucket=bucket, Key=key
-            )["Body"].read().decode()
+            body = boto3.client("s3").get_object(Bucket=bucket, Key=key)["Body"].read().decode()
         except Exception:
             return None
         return list(_csv.DictReader(_io.StringIO(body)))
@@ -1380,7 +1415,10 @@ def _read_csv_rows(uri: str) -> list[dict] | None:
 
 
 def _fetch_precomputed_divergence(
-    og: str, domain: str, accession: str, threshold: float,
+    og: str,
+    domain: str,
+    accession: str,
+    threshold: float,
 ) -> dict | None:
     """analyze_domain_divergence-shaped result from the precomputed
     domain_scoping divergent table, or None to fall back to the on-the-fly MSA
@@ -1432,19 +1470,21 @@ def _fetch_precomputed_divergence(
         is_del = r.get("kind") == "deletion"
         cons_aa = r.get("consensus_aa") or None
         tgt_aa = None if is_del else (r.get("target_aa") or None)
-        positions.append({
-            "alignment_col": col,
-            "target_residue": None if is_del else local,
-            "near_residue": local if is_del else None,
-            "kind": r.get("kind"),
-            "consensus_aa": cons_aa,
-            "target_aa": tgt_aa,
-            "conservation": round(cons, 3),
-            "occupancy": round(fnum(r.get("occupancy")) or 0.0, 3),
-            "chain_residue": chain,
-            "domain_local_residue": local,
-            **_physchem_divergence(cons_aa, tgt_aa),
-        })
+        positions.append(
+            {
+                "alignment_col": col,
+                "target_residue": None if is_del else local,
+                "near_residue": local if is_del else None,
+                "kind": r.get("kind"),
+                "consensus_aa": cons_aa,
+                "target_aa": tgt_aa,
+                "conservation": round(cons, 3),
+                "occupancy": round(fnum(r.get("occupancy")) or 0.0, 3),
+                "chain_residue": chain,
+                "domain_local_residue": local,
+                **_physchem_divergence(cons_aa, tgt_aa),
+            }
+        )
         if r.get("coordinate_basis"):
             bases.append(r["coordinate_basis"])
     positions.sort(key=lambda p: p["alignment_col"])
@@ -1500,9 +1540,13 @@ def analyze_domain_divergence(
     barely registers a charge change such as Asp->Asn). Both are null for a
     gap/indel."""
     row = next(
-        (r for r in _load_data()["triage"]
-         if r["accession"] == accession and r["og"] == og
-         and (domain is None or r["domain"] == domain)),
+        (
+            r
+            for r in _load_data()["triage"]
+            if r["accession"] == accession
+            and r["og"] == og
+            and (domain is None or r["domain"] == domain)
+        ),
         None,
     )
     dom = domain or (row["domain"] if row else None)
@@ -1520,9 +1564,15 @@ def analyze_domain_divergence(
             if len(pre["positions"]) > max_positions:
                 pre["truncated_to"] = max_positions
                 pre["positions"] = pre["positions"][:max_positions]
-            pre.update({"og": og, "accession": accession, "domain": dom,
-                        "aligned_on_the_fly": False,
-                        "domain_span": list(span) if span else None})
+            pre.update(
+                {
+                    "og": og,
+                    "accession": accession,
+                    "domain": dom,
+                    "aligned_on_the_fly": False,
+                    "domain_span": list(span) if span else None,
+                }
+            )
             return pre
 
     # --- Source 1 (preferred): pre-aligned per-domain MSA -------------------
@@ -1538,18 +1588,26 @@ def analyze_domain_divergence(
         source = "full_chain_famsa"
         domain_span_for_filter = span  # restrict full-chain analysis to the domain
     else:
-        return {"og": og, "accession": accession, "positions": [],
-                "note": "No domain alignment and no OG chains available — needs "
-                        "boto3 + S3 access."}
+        return {
+            "og": og,
+            "accession": accession,
+            "positions": [],
+            "note": "No domain alignment and no OG chains available — needs " "boto3 + S3 access.",
+        }
 
     target_id = (
-        accession if accession in alignment
+        accession
+        if accession in alignment
         else next((sid for sid in alignment if accession in sid), None)
     )
     if target_id is None:
-        return {"og": og, "accession": accession, "positions": [],
-                "error": "Accession not found among alignment sequence ids.",
-                "source": source}
+        return {
+            "og": og,
+            "accession": accession,
+            "positions": [],
+            "error": "Accession not found among alignment sequence ids.",
+            "source": source,
+        }
 
     result = _divergent_conserved_positions(
         alignment, target_id, conservation_threshold, domain_span_for_filter
@@ -1573,8 +1631,7 @@ def analyze_domain_divergence(
         for p in result.get("positions", []):
             local = p["target_residue"] or p.get("near_residue")
             p["chain_residue"] = (
-                chain_map[local - 1] if (chain_map and local and local <= len(chain_map))
-                else None
+                chain_map[local - 1] if (chain_map and local and local <= len(chain_map)) else None
             )
             p["domain_local_residue"] = local
     else:
@@ -1584,15 +1641,26 @@ def analyze_domain_divergence(
     if len(result.get("positions", [])) > max_positions:
         result["truncated_to"] = max_positions
         result["positions"] = result["positions"][:max_positions]
-    result.update({"og": og, "accession": accession, "domain": dom,
-                   "source": source, "aligned_on_the_fly": did_align,
-                   "domain_span": list(span) if span else None,  # match the fast path's shape
-                   "coordinate_basis": coordinate_basis})
+    result.update(
+        {
+            "og": og,
+            "accession": accession,
+            "domain": dom,
+            "source": source,
+            "aligned_on_the_fly": did_align,
+            "domain_span": list(span) if span else None,  # match the fast path's shape
+            "coordinate_basis": coordinate_basis,
+        }
+    )
     return result
 
 
 def _fetch_precomputed_struct_divergence(
-    og: str, domain: str, accession: str, min_deviation: float, max_positions: int,
+    og: str,
+    domain: str,
+    accession: str,
+    min_deviation: float,
+    max_positions: int,
 ) -> dict | None:
     """Per-member structural-divergent positions from the precomputed
     domain_scoping/{og}_domain{n}_struct_divergent.csv, or None to signal the
@@ -1627,17 +1695,19 @@ def _fetch_precomputed_struct_divergence(
         dev = fnum(r.get("target_deviation"))
         if dev is None or dev < min_deviation:
             continue
-        positions.append({
-            "alignment_col": fint(r.get("alignment_col")),
-            "chain_residue": fint(r.get("chain_residue")),
-            "domain_local_residue": fint(r.get("domain_local_residue")),
-            "kind": "structural",
-            "target_deviation": round(dev, 3),
-            "background_rmsf": fnum(r.get("background_rmsf")),
-            "deviation_ratio": fnum(r.get("deviation_ratio")),
-            "n_background": fint(r.get("n_background")),
-            "target_plddt": fnum(r.get("target_plddt")),
-        })
+        positions.append(
+            {
+                "alignment_col": fint(r.get("alignment_col")),
+                "chain_residue": fint(r.get("chain_residue")),
+                "domain_local_residue": fint(r.get("domain_local_residue")),
+                "kind": "structural",
+                "target_deviation": round(dev, 3),
+                "background_rmsf": fnum(r.get("background_rmsf")),
+                "deviation_ratio": fnum(r.get("deviation_ratio")),
+                "n_background": fint(r.get("n_background")),
+                "target_plddt": fnum(r.get("target_plddt")),
+            }
+        )
     # `... or 0` so two null alignment_cols never trigger `None < None`.
     positions.sort(key=lambda p: (p["alignment_col"] is None, p["alignment_col"] or 0))
     result = {
@@ -1677,9 +1747,13 @@ def analyze_structural_divergence(
     Precomputed lookup (domain_scoping). Returns a `note` if the table or the
     domain's sliced PDBs are unavailable — run the pipeline to populate it."""
     row = next(
-        (r for r in _load_data()["triage"]
-         if r["accession"] == accession and r["og"] == og
-         and (domain is None or r["domain"] == domain)),
+        (
+            r
+            for r in _load_data()["triage"]
+            if r["accession"] == accession
+            and r["og"] == og
+            and (domain is None or r["domain"] == domain)
+        ),
         None,
     )
     dom = domain or (row["domain"] if row else None)
@@ -1687,16 +1761,31 @@ def analyze_structural_divergence(
     if row and row.get("domain_start") is not None and row.get("domain_end") is not None:
         span = (row["domain_start"], row["domain_end"])
     if not dom:
-        return {"og": og, "accession": accession, "positions": [],
-                "error": "Could not resolve a domain for this accession."}
+        return {
+            "og": og,
+            "accession": accession,
+            "positions": [],
+            "error": "Could not resolve a domain for this accession.",
+        }
     res = _fetch_precomputed_struct_divergence(og, dom, accession, min_deviation, max_positions)
     if res is None:
-        return {"og": og, "accession": accession, "domain": dom, "positions": [],
-                "note": "No precomputed structural-divergence table for this domain "
-                        "(or its sliced PDBs were unavailable). Run the domain_scoping "
-                        "pipeline stage to populate domain_scoping/*_struct_divergent.csv."}
-    res.update({"og": og, "accession": accession, "domain": dom,
-                "domain_span": list(span) if span else None})
+        return {
+            "og": og,
+            "accession": accession,
+            "domain": dom,
+            "positions": [],
+            "note": "No precomputed structural-divergence table for this domain "
+            "(or its sliced PDBs were unavailable). Run the domain_scoping "
+            "pipeline stage to populate domain_scoping/*_struct_divergent.csv.",
+        }
+    res.update(
+        {
+            "og": og,
+            "accession": accession,
+            "domain": dom,
+            "domain_span": list(span) if span else None,
+        }
+    )
     return res
 
 
@@ -1736,9 +1825,12 @@ def get_literature(
     return {
         "n": len(out),
         "references": out,
-        "note": None if refs else (
+        "note": None
+        if refs
+        else (
             "No literature.json found (nothing cached yet). Run the concordance "
-            "pass and persist it with save_literature."),
+            "pass and persist it with save_literature."
+        ),
     }
 
 
@@ -1766,8 +1858,7 @@ def save_literature(entries: list[dict], replace_scope: bool = False) -> dict:
     run_id = _current_run_id()
 
     def _key(r: dict):
-        return (r.get("run_id"), r.get("og"), r.get("accession"),
-                r.get("url") or r.get("cite"))
+        return (r.get("run_id"), r.get("og"), r.get("accession"), r.get("url") or r.get("cite"))
 
     incoming = []
     for e in entries:
@@ -1784,18 +1875,19 @@ def save_literature(entries: list[dict], replace_scope: bool = False) -> dict:
                 _loaded = json.load(fh)
             existing = _loaded if isinstance(_loaded, list) else _loaded.get("references", [])
         except Exception as exc:  # noqa: BLE001
-            return {"saved": 0,
-                    "error": f"Existing literature at {path} is present but unreadable "
-                             f"({type(exc).__name__}: {exc}); refusing to overwrite it. "
-                             "Fix or remove the file, then retry."}
+            return {
+                "saved": 0,
+                "error": f"Existing literature at {path} is present but unreadable "
+                f"({type(exc).__name__}: {exc}); refusing to overwrite it. "
+                "Fix or remove the file, then retry.",
+            }
     else:
         existing = []
     if replace_scope:
-        scopes = {(e.get("run_id"), e.get("og"), e.get("accession"))
-                  for e in incoming}
-        existing = [r for r in existing
-                    if (r.get("run_id"), r.get("og"), r.get("accession"))
-                    not in scopes]
+        scopes = {(e.get("run_id"), e.get("og"), e.get("accession")) for e in incoming}
+        existing = [
+            r for r in existing if (r.get("run_id"), r.get("og"), r.get("accession")) not in scopes
+        ]
 
     merged: dict = {_key(r): r for r in existing}
     for e in incoming:
@@ -1808,8 +1900,7 @@ def save_literature(entries: list[dict], replace_scope: bool = False) -> dict:
         json.dump(out, fh, indent=2, ensure_ascii=False)
     os.replace(tmp, path)
     _FILE_CACHE.pop(path, None)  # force get_literature to re-read on next call
-    return {"saved": len(incoming), "total": len(out),
-            "path": path, "run_id": run_id}
+    return {"saved": len(incoming), "total": len(out), "path": path, "run_id": run_id}
 
 
 @mcp.tool
@@ -1820,8 +1911,11 @@ def reload() -> dict:
     the same mtime, or to confirm which run is loaded."""
     _FILE_CACHE.clear()
     meta = _load_data().get("metadata", {})
-    return {"reloaded": True, "run_id": meta.get("run_id"),
-            "n_domains": len(_load_data().get("triage", []))}
+    return {
+        "reloaded": True,
+        "run_id": meta.get("run_id"),
+        "n_domains": len(_load_data().get("triage", [])),
+    }
 
 
 if __name__ == "__main__":
@@ -1834,27 +1928,34 @@ if __name__ == "__main__":
         print("n_domains:", s["n_domains"], "n_ogs:", s["n_orthogroups"])
         print("signature_counts_fdr:", json.dumps(s["signature_counts_fdr"]))
         fn = list_functional_novelty_candidates(limit=5)
-        print(f"\nfunctional-novelty candidates (physchem_only): "
-              f"{fn['total_matched']} total; top {fn['returned']}:")
+        print(
+            f"\nfunctional-novelty candidates (physchem_only): "
+            f"{fn['total_matched']} total; top {fn['returned']}:"
+        )
         for d in fn["domains"]:
-            drv = ", ".join(f"{x['label']}({x['z']:+.1f})"
-                            for x in d["top_phys_drivers"])
-            print(f"  {d['og']} {d['domain']:8} {d['accession']:11} "
-                  f"physchem_z={d['physchem_z']:5.1f}  drivers=[{drv}]  "
-                  f"{d['protein_name'][:42]}")
+            drv = ", ".join(f"{x['label']}({x['z']:+.1f})" for x in d["top_phys_drivers"])
+            print(
+                f"  {d['og']} {d['domain']:8} {d['accession']:11} "
+                f"physchem_z={d['physchem_z']:5.1f}  drivers=[{drv}]  "
+                f"{d['protein_name'][:42]}"
+            )
     elif "--findtest" in sys.argv:
         # Live test of find_orthogroups_by_function (needs network + S3).
         i = sys.argv.index("--findtest")
         q = sys.argv[i + 1] if len(sys.argv) > i + 1 else "glucoamylase"
         res = find_orthogroups_by_function(q, limit=5)
-        print(f"query={q!r} interpreted_as={res.get('interpreted_as')} "
-              f"seeds={res.get('n_seed_accessions')} "
-              f"matched_ogs={res.get('total_orthogroups_matched')}")
+        print(
+            f"query={q!r} interpreted_as={res.get('interpreted_as')} "
+            f"seeds={res.get('n_seed_accessions')} "
+            f"matched_ogs={res.get('total_orthogroups_matched')}"
+        )
         for m in res.get("orthogroups", []):
             ex = m["example_matches"][0] if m.get("example_matches") else {}
-            print(f"  {m['og']}  seed_matches={m['n_seed_matches']:3d}  "
-                  f"members={m['n_members']:3d}  species={m['n_species']:3d}  "
-                  f"in_run={m['is_in_run']}  e.g. {ex.get('protein_name','')[:48]}")
+            print(
+                f"  {m['og']}  seed_matches={m['n_seed_matches']:3d}  "
+                f"members={m['n_members']:3d}  species={m['n_species']:3d}  "
+                f"in_run={m['is_in_run']}  e.g. {ex.get('protein_name','')[:48]}"
+            )
         if res.get("note"):
             print("note:", res["note"][:120])
     else:

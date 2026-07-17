@@ -72,10 +72,15 @@ class Config:
         # Convert to dict, drop volatile + local fields, stringify Paths.
         d = asdict(self)
         for k in (
-            "run_id", "mode",
-            "local_results_dir", "local_cache_dir",
-            "afdb_present_genes_dir", "afdb_ted_lookup_pickle", "afdb_pfam_hmm",
-            "cath_db_local", "cath_domain_list_local",
+            "run_id",
+            "mode",
+            "local_results_dir",
+            "local_cache_dir",
+            "afdb_present_genes_dir",
+            "afdb_ted_lookup_pickle",
+            "afdb_pfam_hmm",
+            "cath_db_local",
+            "cath_domain_list_local",
         ):
             d.pop(k, None)
         for k, v in list(d.items()):

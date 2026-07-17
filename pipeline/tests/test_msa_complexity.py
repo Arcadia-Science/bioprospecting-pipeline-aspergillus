@@ -15,12 +15,7 @@ from aspergillus_bioutility.lib import domain_splitting as ds
 from aspergillus_bioutility.lib import msa_complexity as mc
 
 # A tiny, well-formed aligned FASTA: 4 seqs x 6 cols, one gap, one variable col.
-_MSA = (
-    ">a\nMKVLAG\n"
-    ">b\nMKVLAG\n"
-    ">c\nMK-LAG\n"
-    ">d\nMKVLAC\n"
-)
+_MSA = ">a\nMKVLAG\n" ">b\nMKVLAG\n" ">c\nMK-LAG\n" ">d\nMKVLAC\n"
 
 
 def _write_msa(tmp_path, text=_MSA, name="OG0000001_famsa.fa"):
@@ -92,12 +87,18 @@ def test_process_orthogroup_too_few_seqs(tmp_path, monkeypatch):
 def test_compute_composite_corpus_relative():
     # Two OGs: one clearly harder (high entropy/gap/length_cv, low identity).
     easy = {
-        "orthogroup": "OG_easy", "mean_entropy_norm": 0.1, "overall_gap_fraction": 0.05,
-        "length_cv": 0.1, "mean_pairwise_identity": 0.9,
+        "orthogroup": "OG_easy",
+        "mean_entropy_norm": 0.1,
+        "overall_gap_fraction": 0.05,
+        "length_cv": 0.1,
+        "mean_pairwise_identity": 0.9,
     }
     hard = {
-        "orthogroup": "OG_hard", "mean_entropy_norm": 0.9, "overall_gap_fraction": 0.5,
-        "length_cv": 0.8, "mean_pairwise_identity": 0.2,
+        "orthogroup": "OG_hard",
+        "mean_entropy_norm": 0.9,
+        "overall_gap_fraction": 0.5,
+        "length_cv": 0.8,
+        "mean_pairwise_identity": 0.2,
     }
     out = mc.compute_composite(pd.DataFrame([easy, hard])).set_index("orthogroup")
     assert out.loc["OG_hard", "composite_difficulty"] > out.loc["OG_easy", "composite_difficulty"]
@@ -110,10 +111,20 @@ def test_compute_composite_renormalizes_over_present_components():
     # A row with NaN pairwise identity should still get a composite from the
     # other 3 components (weights renormalized) — not NaN.
     rows = [
-        {"orthogroup": "OG1", "mean_entropy_norm": 0.4, "overall_gap_fraction": 0.2,
-         "length_cv": 0.3, "mean_pairwise_identity": np.nan},
-        {"orthogroup": "OG2", "mean_entropy_norm": 0.6, "overall_gap_fraction": 0.3,
-         "length_cv": 0.5, "mean_pairwise_identity": 0.4},
+        {
+            "orthogroup": "OG1",
+            "mean_entropy_norm": 0.4,
+            "overall_gap_fraction": 0.2,
+            "length_cv": 0.3,
+            "mean_pairwise_identity": np.nan,
+        },
+        {
+            "orthogroup": "OG2",
+            "mean_entropy_norm": 0.6,
+            "overall_gap_fraction": 0.3,
+            "length_cv": 0.5,
+            "mean_pairwise_identity": 0.4,
+        },
     ]
     out = mc.compute_composite(pd.DataFrame(rows)).set_index("orthogroup")
     assert np.isfinite(out.loc["OG1", "composite_difficulty"])
@@ -122,15 +133,20 @@ def test_compute_composite_renormalizes_over_present_components():
 def test_aggregate_index_concats_and_adds_composite(tmp_path):
     # Two per-OG fragments (full metric rows, as written by process_orthogroup).
     def _frag(og, ent, gap, cv, pid):
-        row = {"orthogroup": og, "status": "ok", "n_seqs": 10,
-               "mean_entropy_norm": ent, "overall_gap_fraction": gap,
-               "length_cv": cv, "mean_pairwise_identity": pid}
+        row = {
+            "orthogroup": og,
+            "status": "ok",
+            "n_seqs": 10,
+            "mean_entropy_norm": ent,
+            "overall_gap_fraction": gap,
+            "length_cv": cv,
+            "mean_pairwise_identity": pid,
+        }
         p = tmp_path / f"{og}.csv"
         pd.DataFrame([row]).to_csv(p, index=False)
         return p
 
-    frags = [_frag("OG0000001", 0.2, 0.1, 0.2, 0.8),
-             _frag("OG0000002", 0.8, 0.4, 0.7, 0.3)]
+    frags = [_frag("OG0000001", 0.2, 0.1, 0.2, 0.8), _frag("OG0000002", 0.8, 0.4, 0.7, 0.3)]
     target = tmp_path / "msa_complexity_index.csv"
     mc.aggregate_index(frags, target, ["OG0000001", "OG0000002"])
 

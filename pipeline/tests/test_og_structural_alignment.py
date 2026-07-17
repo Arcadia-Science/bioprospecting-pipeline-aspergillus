@@ -5,6 +5,7 @@ no tmtools binary / structure is needed).
 These cover the machinery that fixes the whole-protein-scatter problem: fitting on
 the focal domain's Cα alone so single- and multi-domain members co-align on it.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -16,12 +17,15 @@ from aspergillus_bioutility.lib import og_structural_alignment as oga
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("label,expected", [
-    ("domain2_copy3", "domain2"),
-    ("domain1", "domain1"),
-    ("domain10_copy1", "domain10"),
-    ("putdom1", "putdom1"),
-])
+@pytest.mark.parametrize(
+    "label,expected",
+    [
+        ("domain2_copy3", "domain2"),
+        ("domain1", "domain1"),
+        ("domain10_copy1", "domain10"),
+        ("putdom1", "putdom1"),
+    ],
+)
 def test_base_domain(label, expected):
     assert oga._base_domain(label) == expected
 
@@ -96,8 +100,13 @@ def test_compute_domain_transforms_prefers_longest_copy(monkeypatch):
     ca_by = {a: np.random.RandomState(1).rand(120, 3) for a in accs}
     seq_by = {a: "A" * 120 for a in accs}
     # tandem copies of domain1: a short one (1-30) and a long one (40-110)
-    domains = {a: [{"label": "domain1_copy1", "start": 1, "end": 30},
-                   {"label": "domain1_copy2", "start": 40, "end": 110}] for a in accs}
+    domains = {
+        a: [
+            {"label": "domain1_copy1", "start": 1, "end": 30},
+            {"label": "domain1_copy2", "start": 40, "end": 110},
+        ]
+        for a in accs
+    }
     per_member, meta = oga._compute_domain_transforms(accs, ca_by, seq_by, domains, "OGX")
     # both copies collapse to base "domain1"; the longest segment is the one used
     assert set(meta) == {"domain1"}

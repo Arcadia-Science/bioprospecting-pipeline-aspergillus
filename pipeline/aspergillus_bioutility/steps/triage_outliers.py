@@ -65,15 +65,15 @@ def _build_parser() -> argparse.ArgumentParser:
         "--run-id",
         default=None,
         help="Explicit run_id override (REQUIRED on ephemeral/Batch tasks — the "
-             "sticky pipeline.lock does not persist across containers).",
+        "sticky pipeline.lock does not persist across containers).",
     )
     p.add_argument(
         "--project-root",
         type=Path,
         default=None,
         help="chdir here before running so repo-relative summary paths "
-             "(data/summaries, data/triage) resolve as under Snakemake. Used by "
-             "the Nextflow local profile.",
+        "(data/summaries, data/triage) resolve as under Snakemake. Used by "
+        "the Nextflow local profile.",
     )
     p.add_argument(
         "--top-n",

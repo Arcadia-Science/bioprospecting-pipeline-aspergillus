@@ -40,6 +40,7 @@ brief.json schema (all keys optional except `title`):
       "footer":    "<frame / provenance note>"
     }
 """
+
 from __future__ import annotations
 import argparse
 import json
@@ -69,7 +70,10 @@ _FIG_MARKERS = [
     ("section-2 tick legend key", "Key:"),
     ("conservation bars greyed", ".cbar i{display:block;width:20px;background:var(--ink-faint)"),
     ("role chips greyed", ".role.charge{background:var(--line)"),
-    ("zoom-track lifted (funnel/track grey unified)", ".track{position:relative;z-index:1;height:34px"),
+    (
+        "zoom-track lifted (funnel/track grey unified)",
+        ".track{position:relative;z-index:1;height:34px",
+    ),
 ]
 _VIEWER_MARKERS = [
     # the one brief-only transform left in _structure_block: the viewer's residue /
@@ -85,16 +89,23 @@ _OGA_MARKERS = [
 def _verify_brief(html: str, *, has_fig: bool, has_viewer: bool, has_oga: bool) -> None:
     """Warn on stderr if any brief-only post-process silently failed to apply
     (its output marker is absent → the embedded renderer's wording/CSS drifted)."""
-    checks = ((_FIG_MARKERS if has_fig else [])
-              + (_VIEWER_MARKERS if has_viewer else [])
-              + (_OGA_MARKERS if has_oga else []))
+    checks = (
+        (_FIG_MARKERS if has_fig else [])
+        + (_VIEWER_MARKERS if has_viewer else [])
+        + (_OGA_MARKERS if has_oga else [])
+    )
     missing = [name for name, marker in checks if marker not in html]
     if missing:
-        print("[render_candidate_brief] WARNING: brief-only post-process(es) did not apply "
-              "— the embedded figure/viewer output likely drifted, so these edits were "
-              "silently skipped: " + "; ".join(missing)
-              + ". Re-check the matching literal in _figure_block/_structure_block/"
-              "_og_alignment_block against the current renderer output.", file=sys.stderr)
+        print(
+            "[render_candidate_brief] WARNING: brief-only post-process(es) did not apply "
+            "— the embedded figure/viewer output likely drifted, so these edits were "
+            "silently skipped: "
+            + "; ".join(missing)
+            + ". Re-check the matching literal in _figure_block/_structure_block/"
+            "_og_alignment_block against the current renderer output.",
+            file=sys.stderr,
+        )
+
 
 # Stance pill styling — semantic, separate from the amber/teal accent.
 _STANCE = {
@@ -368,7 +379,7 @@ def _hero(brief: dict, prov: list[str]) -> str:
     line = sep.join(esc(p) for p in prov)
     lede = f'<p class="lede">{thesis}</p>' if thesis else ""
     provdiv = f'<p class="prov-line">{line}</p>' if line else ""
-    return (f'<p class="eyebrow">{eyebrow}</p>\n<h1>{title}</h1>\n{lede}\n{provdiv}')
+    return f'<p class="eyebrow">{eyebrow}</p>\n<h1>{title}</h1>\n{lede}\n{provdiv}'
 
 
 #: A per-property z-score box is filled (red high / blue low) once |z| crosses
@@ -407,12 +418,15 @@ def _go_block(go_terms: dict | None) -> str:
         blocks.append(f'<p class="go-asp">{aspects[asp]}</p><ul class="go-list">{lis}</ul>')
     if not blocks:
         return ""
-    return ('<p class="pz-cap go-head">Known gene ontology</p>'
-            '<div class="go-body">' + "".join(blocks) + '</div>')
+    return (
+        '<p class="pz-cap go-head">Known gene ontology</p>'
+        '<div class="go-body">' + "".join(blocks) + "</div>"
+    )
 
 
-def _phys_drivers(drivers: dict | None, go_terms: dict | None = None,
-                  pal: dict | None = None) -> str:
+def _phys_drivers(
+    drivers: dict | None, go_terms: dict | None = None, pal: dict | None = None
+) -> str:
     """Two side-by-side columns. LEFT: every physchem property as a coloured box
     (red high / blue low / hollow within ±2 z) with a horizontal name + its z.
     RIGHT: a summary of the properties that crossed ±2 z, each label coloured
@@ -427,8 +441,10 @@ def _phys_drivers(drivers: dict | None, go_terms: dict | None = None,
     lo_clr = pal.get("phys_lo_text", "#1f77b4")
     if not drivers:
         return ""
-    items = [(v.get("label", ""), v.get("tip", ""), v.get("z"), v.get("desc", ""))
-             for v in drivers.values()]
+    items = [
+        (v.get("label", ""), v.get("tip", ""), v.get("z"), v.get("desc", ""))
+        for v in drivers.values()
+    ]
     if not any(z is not None for _, _, z, _ in items):
         return ""
     # Row, left→right = [z value] [continuous-colour box] [property name], preceded
@@ -439,11 +455,14 @@ def _phys_drivers(drivers: dict | None, go_terms: dict | None = None,
         f'<span class="pz-box" style="{_pz_box_style(z)}"></span>'
         f'<span class="pz-lbl">{esc(tip)}</span>'
         f'</div>'
-        for label, tip, z, _desc in items)
-    gradient = ('<div class="pz-legend">'
-                '<span class="pz-leg-cap">high</span>'
-                '<span class="pz-gradbar" aria-hidden="true"></span>'
-                '<span class="pz-leg-cap">low</span></div>')
+        for label, tip, z, _desc in items
+    )
+    gradient = (
+        '<div class="pz-legend">'
+        '<span class="pz-leg-cap">high</span>'
+        '<span class="pz-gradbar" aria-hidden="true"></span>'
+        '<span class="pz-leg-cap">low</span></div>'
+    )
     hits = []
     for label, tip, z, desc in items:
         if z is None or abs(z) < _PHYS_DRIVER_Z_THRESHOLD:
@@ -452,22 +471,29 @@ def _phys_drivers(drivers: dict | None, go_terms: dict | None = None,
         clr, arrow = (hi_clr, "↑") if hi else (lo_clr, "↓")
         # hover/focus reveals the one-line scientific gloss of what the property means
         tip_attr = f' class="pz-hit" tabindex="0" data-desc="{esc(desc)}"' if desc else ""
-        hits.append(f'<li{tip_attr}><span class="pz-arrow" style="color:{clr}">{arrow}</span>'
-                    f'<b style="color:{clr}">{esc(label)}</b> {esc(tip)}: z={z:.2f}</li>')
-    summary = (f'<ul class="pz-summary">{"".join(hits)}</ul>' if hits else
-               '<p class="pz-none">No individual property crosses the ±2 z bar — '
-               'the physicochemical signal is distributed rather than driven by one property.</p>')
-    return ('<p class="sec-label sub">1 · Physicochemical drivers</p>'
-            '<p class="sec-sub">Each box shows how far the domain deviates from its '
-            'orthogroup along one physicochemical axis (red higher, blue lower). Specific '
-            "physicochemical properties that contribute to this domain's outlier status are "
-            'listed to the right, and below that any known gene ontology terms related to '
-            'this protein.</p>'
-            '<div class="pz-wrap">'
-            f'<div class="pz-left">{gradient}<div class="pz-rows">{left}</div></div>'
-            f'<div class="pz-right"><p class="pz-cap">What made this domain an outlier</p>{summary}'
-            f'{_go_block(go_terms)}</div>'
-            '</div>')
+        hits.append(
+            f'<li{tip_attr}><span class="pz-arrow" style="color:{clr}">{arrow}</span>'
+            f'<b style="color:{clr}">{esc(label)}</b> {esc(tip)}: z={z:.2f}</li>'
+        )
+    summary = (
+        f'<ul class="pz-summary">{"".join(hits)}</ul>'
+        if hits
+        else '<p class="pz-none">No individual property crosses the ±2 z bar — '
+        "the physicochemical signal is distributed rather than driven by one property.</p>"
+    )
+    return (
+        '<p class="sec-label sub">1 · Physicochemical drivers</p>'
+        '<p class="sec-sub">Each box shows how far the domain deviates from its '
+        "orthogroup along one physicochemical axis (red higher, blue lower). Specific "
+        "physicochemical properties that contribute to this domain's outlier status are "
+        "listed to the right, and below that any known gene ontology terms related to "
+        "this protein.</p>"
+        '<div class="pz-wrap">'
+        f'<div class="pz-left">{gradient}<div class="pz-rows">{left}</div></div>'
+        f'<div class="pz-right"><p class="pz-cap">What made this domain an outlier</p>{summary}'
+        f"{_go_block(go_terms)}</div>"
+        "</div>"
+    )
 
 
 def _summary_head() -> str:
@@ -492,15 +518,32 @@ def _evidence(rows: list[dict], accessible: bool = False) -> str:
     kcell = '<th class="k" scope="row">{}</th>' if accessible else '<td class="k">{}</td>'
     body = "".join(
         f'<tr>{kcell.format(esc(r.get("check", "")))}'
-        f'<td class="v">{r.get("result", "")}</td></tr>' for r in rows)
-    return ('<p class="sec-label sub">Evidence</p>'
-            f'<div class="panel"><table class="ev"><tbody>{body}</tbody></table></div>')
+        f'<td class="v">{r.get("result", "")}</td></tr>'
+        for r in rows
+    )
+    return (
+        '<p class="sec-label sub">Evidence</p>'
+        f'<div class="panel"><table class="ev"><tbody>{body}</tbody></table></div>'
+    )
 
 
-def _figure_block(div: dict, detail: dict | None, highlight: float, initial: str,
-                  aln_path, slice_members, slice_pad, struct_cons, struct_div,
-                  style="default", func_sites=None, func_ref=None, protein_arch=None,
-                  slice_species=None, slice_groups=None):
+def _figure_block(
+    div: dict,
+    detail: dict | None,
+    highlight: float,
+    initial: str,
+    aln_path,
+    slice_members,
+    slice_pad,
+    struct_cons,
+    struct_div,
+    style="default",
+    func_sites=None,
+    func_ref=None,
+    protein_arch=None,
+    slice_species=None,
+    slice_groups=None,
+):
     """Embed the FULL divergence figure's analytical sections — single source of
     truth. Renders the standalone figure via ``render_divergence_figure.build``
     (the exact domain track, conservation+structural-RMSF alignment block, real
@@ -512,15 +555,26 @@ def _figure_block(div: dict, detail: dict | None, highlight: float, initial: str
     Returns ``(figure_css, sections_html)`` so the brief can reuse the figure's
     CSS verbatim (every figure class, the metric toggle, the struct-RMSF row)."""
     fig.COLOR_METRIC = initial
-    full = fig.build(div, detail, highlight, aln_path=aln_path,
-                     slice_members=slice_members, slice_pad=slice_pad,
-                     references=None, struct_cons=struct_cons, struct_div=struct_div,
-                     style=style, func_sites=func_sites, func_ref=func_ref,
-                     protein_arch=protein_arch, slice_species=slice_species,
-                     slice_groups=slice_groups)
+    full = fig.build(
+        div,
+        detail,
+        highlight,
+        aln_path=aln_path,
+        slice_members=slice_members,
+        slice_pad=slice_pad,
+        references=None,
+        struct_cons=struct_cons,
+        struct_div=struct_div,
+        style=style,
+        func_sites=func_sites,
+        func_ref=func_ref,
+        protein_arch=protein_arch,
+        slice_species=slice_species,
+        slice_groups=slice_groups,
+    )
     css = full.split("<style>", 1)[1].split("</style>", 1)[0]
     body = full.split('<div class="wrap">', 1)[1]
-    body = body[:body.rfind("</div>")]
+    body = body[: body.rfind("</div>")]
     # The full-protein schematic now lives INSIDE the "1 ·" panel, so starting at
     # the "1 ·" sec-label captures it along with the rest of the figure body.
     start = body.find('<p class="sec-label">1 · ')
@@ -535,14 +589,22 @@ def _figure_block(div: dict, detail: dict | None, highlight: float, initial: str
     # These mirror the figure's exact sec-labels — keep in sync if the figure's
     # wording changes.
     for old, new in (
-        ('<p class="sec-label">1 · Variable sites along the domain</p>',
-         '<p class="sec-label sub">2 · Variable sites along the domain</p>'),
-        ('<p class="sec-label">2 · Genus consensus vs. target</p>',
-         '<p class="sec-label sub">3 · Genus consensus vs. target</p>'),
-        ('<p class="sec-label sub">Full length alignment</p>',
-         '<p class="sec-label sub">4 · Full length alignment</p>'),
-        ('<p class="sec-label">3 · Near-invariant positions along the domain</p>',
-         '<p class="sec-label sub">5 · Near-invariant positions along the domain</p>'),
+        (
+            '<p class="sec-label">1 · Variable sites along the domain</p>',
+            '<p class="sec-label sub">2 · Variable sites along the domain</p>',
+        ),
+        (
+            '<p class="sec-label">2 · Genus consensus vs. target</p>',
+            '<p class="sec-label sub">3 · Genus consensus vs. target</p>',
+        ),
+        (
+            '<p class="sec-label sub">Full length alignment</p>',
+            '<p class="sec-label sub">4 · Full length alignment</p>',
+        ),
+        (
+            '<p class="sec-label">3 · Near-invariant positions along the domain</p>',
+            '<p class="sec-label sub">5 · Near-invariant positions along the domain</p>',
+        ),
     ):
         block = block.replace(old, new)
     # Defensive: any remaining figure section label (e.g. the conditional
@@ -554,16 +616,21 @@ def _figure_block(div: dict, detail: dict | None, highlight: float, initial: str
     # focal-domain zoom outline becomes a SOLID line (the inline border-color still
     # tints it to the focal domain). Standalone figure/gallery keep the original look.
     line_hex = brief_style.palette(style)["line"]
-    css = (css.replace('background:#d6dbd3', 'background:var(--line)')
-              .replace('border:2px dotted #c9cfc6', 'border:2px solid #c9cfc6')
-              # Funnel triangle extends DOWN to just above the zoom track (was a short
-              # 20px stub high above it); it overflows its row so the track isn't pushed
-              # down. z-index:1 on the track lifts it — and its flags/ticks/labels — above
-              # the triangle so nothing hides behind it.
-              .replace('.zoom-svg{display:block;width:100%;height:20px}',
-                       '.zoom-svg{display:block;width:100%;height:100px;overflow:visible}')
-              .replace('.track{position:relative;height:34px',
-                       '.track{position:relative;z-index:1;height:34px'))
+    css = (
+        css.replace("background:#d6dbd3", "background:var(--line)")
+        .replace("border:2px dotted #c9cfc6", "border:2px solid #c9cfc6")
+        # Funnel triangle extends DOWN to just above the zoom track (was a short
+        # 20px stub high above it); it overflows its row so the track isn't pushed
+        # down. z-index:1 on the track lifts it — and its flags/ticks/labels — above
+        # the triangle so nothing hides behind it.
+        .replace(
+            ".zoom-svg{display:block;width:100%;height:20px}",
+            ".zoom-svg{display:block;width:100%;height:100px;overflow:visible}",
+        )
+        .replace(
+            ".track{position:relative;height:34px", ".track{position:relative;z-index:1;height:34px"
+        )
+    )
     block = block.replace('fill="#d6dbd3"', f'fill="{line_hex}"')
     # Add a small VISUAL key to the section-2 description (brief-only): little
     # vertical-line swatches in the real tick colours instead of naming them in
@@ -571,36 +638,48 @@ def _figure_block(div: dict, detail: dict | None, highlight: float, initial: str
     # accent) = near-invariant site; both resolve per style so the swatches always
     # match the ticks (figvar is dark pink in accessible, pink in arcadia, amber in
     # default).
-    _sw = ('<span style="display:inline-block;width:3px;height:0.95em;border-radius:1px;'
-           'vertical-align:-0.12em;margin:0 5px 0 8px;background:{c}"></span>')
-    key = (" Key: " + _sw.format(c="var(--tick)") + " variable residue,"
-           + _sw.format(c="var(--figvar)") + " near-invariant site.")
+    _sw = (
+        '<span style="display:inline-block;width:3px;height:0.95em;border-radius:1px;'
+        'vertical-align:-0.12em;margin:0 5px 0 8px;background:{c}"></span>'
+    )
+    key = (
+        " Key: "
+        + _sw.format(c="var(--tick)")
+        + " variable residue,"
+        + _sw.format(c="var(--figvar)")
+        + " near-invariant site."
+    )
     block = block.replace("are labelled.", "are labelled." + key, 1)
     # When a domain has many variable sites, the near-invariant flag labels crowd and
     # overlap; raise the hovered one to the front (its opaque card bg then covers the
     # rest) so it can be read. Brief-only.
-    css += '\n.flag:hover{z-index:20}'
+    css += "\n.flag:hover{z-index:20}"
     # Section-3 conservation bars: neutral grey instead of teal (green reserved for
     # domain colours). Brief-only; .cbar is figure-only so this is a clean swap.
-    css = css.replace('.cbar i{display:block;width:20px;background:var(--teal)',
-                      '.cbar i{display:block;width:20px;background:var(--ink-faint)')
+    css = css.replace(
+        ".cbar i{display:block;width:20px;background:var(--teal)",
+        ".cbar i{display:block;width:20px;background:var(--ink-faint)",
+    )
     # Section-4 (full-length alignment): drop the ↑ ruler marks for near-invariant
     # columns — they're already shown as bold coloured letters — and reword the
     # caption. The word "Bold" is coloured with the same near-invariant tone the
     # slice's .kcol letters use (var(--figvar-text)) so it demonstrates the cue.
     block = block.replace(
-        "↑ marks all ",
-        '<b style="color:var(--figvar-text)">Bold</b> letters mark the ').replace("↑", "")
+        "↑ marks all ", '<b style="color:var(--figvar-text)">Bold</b> letters mark the '
+    ).replace("↑", "")
     # Use a HOLLOW diamond in the "coloured ◆ at the site" phrase (filled ◆ is
     # already overloaded for the functional-site rows/legend); brief-only.
     block = block.replace("coloured ◆ at the site", "coloured ◇ at the site")
     # Section-5 role chips (e.g. "SIDE-CHAIN SWAP", "+1 charge"): the new rule is a
     # neutral light-grey chip with standard ink text, instead of the per-category
     # red/amber fills. Both role classes (charge, arom) collapse to the same look.
-    css = (css.replace('.role.charge{background:var(--neg-soft);color:var(--neg)}',
-                       '.role.charge{background:var(--line);color:var(--ink)}')
-              .replace('.role.arom{background:var(--amber-soft);color:var(--amber-text)}',
-                       '.role.arom{background:var(--line);color:var(--ink)}'))
+    css = css.replace(
+        ".role.charge{background:var(--neg-soft);color:var(--neg)}",
+        ".role.charge{background:var(--line);color:var(--ink)}",
+    ).replace(
+        ".role.arom{background:var(--amber-soft);color:var(--amber-text)}",
+        ".role.arom{background:var(--line);color:var(--ink)}",
+    )
     # Section-4 (full-length alignment), brief-only: drop the "← outlier" tag on the
     # focal top row (the focal row is already obvious as the first/opaque one), and
     # hide the dashed bracket around the MIDDLE similarity band (transparent border
@@ -622,30 +701,33 @@ def _literature(refs: list[dict]) -> str:
         cls, label = _STANCE.get((r.get("stance") or "").upper(), ("unclear", "UNCLEAR"))
         cite = esc(r.get("cite", ""))
         if r.get("url"):
-            cite += (f' · <a href="{esc(r["url"])}" target="_blank" rel="noopener">'
-                     f'{esc(r.get("url_label", "link"))}</a>')
+            cite += (
+                f' · <a href="{esc(r["url"])}" target="_blank" rel="noopener">'
+                f'{esc(r.get("url_label", "link"))}</a>'
+            )
         items.append(
             f'<li class="ref"><div class="ref-top"><span class="stance {cls}">{label}</span>'
             f'<span class="ref-sum">{esc(r.get("summary", ""))}</span></div>'
-            f'<div class="ref-cite">{cite}</div></li>')
-    return ('<p class="sec-label sub">Literature concordance</p>'
-            f'<ul class="reflist">{"".join(items)}</ul>')
+            f'<div class="ref-cite">{cite}</div></li>'
+        )
+    return (
+        '<p class="sec-label sub">Literature concordance</p>'
+        f'<ul class="reflist">{"".join(items)}</ul>'
+    )
 
 
 def _protocol(steps: list[str]) -> str:
     if not steps:
         return ""
     li = "".join(f"<li>{s}</li>" for s in steps)
-    return ('<p class="sec-label sub">8 · First experiment</p>'
-            f'<ol class="protocol">{li}</ol>')
+    return '<p class="sec-label sub">8 · First experiment</p>' f'<ol class="protocol">{li}</ol>'
 
 
 def _caveats(items: list[str]) -> str:
     if not items:
         return ""
     li = "".join(f"<li>{c}</li>" for c in items)
-    return ('<p class="sec-label sub">9 · Caveats</p>'
-            f'<ul class="caveats">{li}</ul>')
+    return '<p class="sec-label sub">9 · Caveats</p>' f'<ul class="caveats">{li}</ul>'
 
 
 def _applied(items: list[dict]) -> str:
@@ -653,9 +735,12 @@ def _applied(items: list[dict]) -> str:
         return ""
     cards = "".join(
         f'<div class="applied-card"><p class="d">{esc(a.get("domain", ""))}</p>'
-        f'<p class="n">{esc(a.get("note", ""))}</p></div>' for a in items)
-    return ('<p class="sec-label sub">Applied potential</p>'
-            f'<div class="applied-grid">{cards}</div>')
+        f'<p class="n">{esc(a.get("note", ""))}</p></div>'
+        for a in items
+    )
+    return (
+        '<p class="sec-label sub">Applied potential</p>' f'<div class="applied-grid">{cards}</div>'
+    )
 
 
 def _derive_provenance(brief: dict, div: dict | None, detail: dict | None) -> list[str]:
@@ -677,8 +762,18 @@ def _derive_provenance(brief: dict, div: dict | None, detail: dict | None) -> li
     return prov
 
 
-def _structure_block(div, struct_div, detail, highlight, pdb_text, lib_js, style="default",
-                     func_sites=None, func_ref=None, mechanism=""):
+def _structure_block(
+    div,
+    struct_div,
+    detail,
+    highlight,
+    pdb_text,
+    lib_js,
+    style="default",
+    func_sites=None,
+    func_ref=None,
+    mechanism="",
+):
     """Embed the interactive 3D viewer (render_structure_viewer) — single source
     of truth. Renders the standalone viewer page and splices out its CSS, the
     viewer body (the #viewer canvas + controls + legend + residue lists), and the
@@ -692,13 +787,25 @@ def _structure_block(div, struct_div, detail, highlight, pdb_text, lib_js, style
     span = [span.get("start"), span.get("end")] if isinstance(span, dict) else span
     seq_hl = sv._seq_highlights(div, highlight) if div else []
     struct_hl = sv._struct_highlights(struct_div) if struct_div else []
-    full = sv.build(pdb_text, lib_js, span=span, seq_hl=seq_hl, struct_hl=struct_hl,
-                    detail=d, style=style, func_sites=func_sites, func_ref=func_ref)
+    full = sv.build(
+        pdb_text,
+        lib_js,
+        span=span,
+        seq_hl=seq_hl,
+        struct_hl=struct_hl,
+        detail=d,
+        style=style,
+        func_sites=func_sites,
+        func_ref=func_ref,
+    )
     css = full.split("<style>", 1)[1].split("</style>", 1)[0]
     # Splice from the viewer WRAPPER (which holds the #viewer canvas + the in-window
     # hint overlay) so its opening tag is kept and the closing </div> stays balanced;
     # the #viewer marker itself still carries any accessible role/aria-label attrs.
-    body = '<div class="viewer-wrap"' + full.split('<div class="viewer-wrap"', 1)[1].split('<p class="foot">', 1)[0]
+    body = (
+        '<div class="viewer-wrap"'
+        + full.split('<div class="viewer-wrap"', 1)[1].split('<p class="foot">', 1)[0]
+    )
     # The viewer's residue-list labels ("Sequence near-invariant breaks (N)",
     # "Structurally divergent (N)") should read as plain text inside this section,
     # not as their own headings — demote them from sec-label to the sec-sub caption
@@ -707,34 +814,57 @@ def _structure_block(div, struct_div, detail, highlight, pdb_text, lib_js, style
     # (Functional sites are now their own toggleable cards in the viewer — same card
     # format as the residue lists — so the old single #funcbtn chip is gone.)
     scripts = "<script>" + full.split("<script>", 1)[1]
-    seq_c, struct_c, both_c = (("pink", "blue", "purple")
-                               if brief_style.is_arcadia(style) else ("red", "amber", "violet"))
+    seq_c, struct_c, both_c = (
+        ("pink", "blue", "purple") if brief_style.is_arcadia(style) else ("red", "amber", "violet")
+    )
     mech_p = f'<p class="sec-sub">{mechanism.strip()}</p>' if mechanism.strip() else ""
+
     # Colour the colour-words to the actual mark tones they name (using the readable
     # *_text variants that the residue-card labels use, so they match and stay AA).
     def _cw(word, tok):
         return f'<b style="color:var(--{tok}_text,var(--{tok}))">{word}</b>'
-    seq_w, struct_w, both_w = (_cw(seq_c, "mark_seq"), _cw(struct_c, "mark_struct"),
-                               _cw(both_c, "mark_both"))
+
+    seq_w, struct_w, both_w = (
+        _cw(seq_c, "mark_seq"),
+        _cw(struct_c, "mark_struct"),
+        _cw(both_c, "mark_both"),
+    )
     section = (
         '<p class="sec-label sub">6 · Structure — the outlier domain in context</p>'
-        + mech_p +
-        '<p class="sec-sub">The full protein in cartoon; the outlier domain tinted (the same '
-        'colour it carries in the orthogroup alignment below), and the '
-        f'same divergent residues as above rendered in 3D — sequence near-invariant breaks in '
-        f'{seq_w}, structurally-divergent positions in {struct_w}, and positions that are both in {both_w}. '
-        'Click any residue card to toggle it, to isolate the ones you care about.</p>'
-        + body)
+        + mech_p
+        + '<p class="sec-sub">The full protein in cartoon; the outlier domain tinted (the same '
+        "colour it carries in the orthogroup alignment below), and the "
+        f"same divergent residues as above rendered in 3D — sequence near-invariant breaks in "
+        f"{seq_w}, structurally-divergent positions in {struct_w}, and positions that are both in {both_w}. "
+        "Click any residue card to toggle it, to isolate the ones you care about.</p>" + body
+    )
     return css, section, scripts
 
 
-def build(brief: dict, div: dict | None, detail: dict | None,
-          highlight: float, initial: str, *, aln_path=None, slice_members=None,
-          slice_pad=8, struct_cons=None, struct_div=None,
-          pdb_text=None, lib_js=None, style="default", og_align_full=None,
-          func_sites_track=None, func_sites_viewer=None, func_ref=None,
-          protein_arch=None, go_terms=None, slice_species=None,
-          slice_groups=None) -> str:
+def build(
+    brief: dict,
+    div: dict | None,
+    detail: dict | None,
+    highlight: float,
+    initial: str,
+    *,
+    aln_path=None,
+    slice_members=None,
+    slice_pad=8,
+    struct_cons=None,
+    struct_div=None,
+    pdb_text=None,
+    lib_js=None,
+    style="default",
+    og_align_full=None,
+    func_sites_track=None,
+    func_sites_viewer=None,
+    func_ref=None,
+    protein_arch=None,
+    go_terms=None,
+    slice_species=None,
+    slice_groups=None,
+) -> str:
     fig.COLOR_METRIC = initial
     _pal = brief_style.palette(style)
     _acc = brief_style.is_accessible(style)  # gate the a11y-only markup enhancements
@@ -743,11 +873,23 @@ def build(brief: dict, div: dict | None, detail: dict | None,
     if div:
         # Pass the FULL site set (all chain) — they're plotted on the full-protein
         # architecture bar, not the domain-only track.
-        fig_css, fig_block = _figure_block(div, detail, highlight, initial, aln_path,
-                                           slice_members, slice_pad, struct_cons, struct_div,
-                                           style=style, func_sites=func_sites_viewer,
-                                           func_ref=func_ref, protein_arch=protein_arch,
-                                           slice_species=slice_species, slice_groups=slice_groups)
+        fig_css, fig_block = _figure_block(
+            div,
+            detail,
+            highlight,
+            initial,
+            aln_path,
+            slice_members,
+            slice_pad,
+            struct_cons,
+            struct_div,
+            style=style,
+            func_sites=func_sites_viewer,
+            func_ref=func_ref,
+            protein_arch=protein_arch,
+            slice_species=slice_species,
+            slice_groups=slice_groups,
+        )
     # The mechanism prose leads section 6 (the 3D structure viewer) when that viewer
     # is present — moved up from its old standalone slot between the structure/
     # alignment sections and the protocol; otherwise it stays standalone.
@@ -757,8 +899,17 @@ def build(brief: dict, div: dict | None, detail: dict | None,
     sv_css, sv_section, sv_scripts = "", "", ""
     if pdb_text and lib_js:
         sv_css, sv_section, sv_scripts = _structure_block(
-            div, struct_div, detail, highlight, pdb_text, lib_js, style=style,
-            func_sites=func_sites_viewer, func_ref=func_ref, mechanism=_mech_text)
+            div,
+            struct_div,
+            detail,
+            highlight,
+            pdb_text,
+            lib_js,
+            style=style,
+            func_sites=func_sites_viewer,
+            func_ref=func_ref,
+            mechanism=_mech_text,
+        )
         mech_html = ""  # folded into §6
     # Second viewer: the full-protein structural alignment across the OG (a
     # standalone render_og_alignment_viewer page spliced in, below the single
@@ -776,20 +927,20 @@ def build(brief: dict, div: dict | None, detail: dict | None,
     # mechanism is un-numbered prose bridging structure/alignment to the protocol.
     sections = [
         _hero(brief, prov),
-        _summary_head(),          # "Summary" banner — parent of the next three
-        _evidence(brief.get("evidence", []), accessible=_acc),   # under Summary
-        _applied(brief.get("applied", [])),                      # under Summary
-        _literature(brief.get("literature", [])),                # under Summary (un-numbered)
-        _domain_details_head(),   # "Domain details" banner — parent of items 1–9 below
+        _summary_head(),  # "Summary" banner — parent of the next three
+        _evidence(brief.get("evidence", []), accessible=_acc),  # under Summary
+        _applied(brief.get("applied", [])),  # under Summary
+        _literature(brief.get("literature", [])),  # under Summary (un-numbered)
+        _domain_details_head(),  # "Domain details" banner — parent of items 1–9 below
         # Auto-derived from the run (like the figure/viewers), not authored in
         # brief.json: the per-property physchem z-scores + what made it an outlier.
         _phys_drivers((detail or {}).get("phys_drivers"), go_terms, _pal),  # 1 ·
-        fig_block,    # 2 · / 3 · / 4 · / 5 · — the figure's sections, renumbered
-        sv_section,   # 6 · the interactive 3D structure viewer, in context
+        fig_block,  # 2 · / 3 · / 4 · / 5 · — the figure's sections, renumbered
+        sv_section,  # 6 · the interactive 3D structure viewer, in context
         oga_section,  # 7 · the OG-wide structural alignment viewer (leads with mechanism)
-        mech_html,    # mechanism prose — empty when folded into §7 above
+        mech_html,  # mechanism prose — empty when folded into §7 above
         _protocol(brief.get("protocol", [])),  # 8 ·
-        _caveats(brief.get("caveats", [])),    # 9 ·
+        _caveats(brief.get("caveats", [])),  # 9 ·
     ]
     foot = brief.get("footer")
     if foot:
@@ -798,18 +949,29 @@ def build(brief: dict, div: dict | None, detail: dict | None,
     title = esc(brief.get("title", "Candidate brief"))
     # Figure CSS + viewer CSS first (their classes + the metric toggle), then the
     # brief's own additions (evidence table, stance pills, protocol, …).
-    css = (CSS.replace("%%ROOT%%", brief_style.root_css(style))
-              .replace("%%RAMP_LO%%", _pal["ramp_lo"]).replace("%%RAMP_HI%%", _pal["ramp_hi"]))
+    css = (
+        CSS.replace("%%ROOT%%", brief_style.root_css(style))
+        .replace("%%RAMP_LO%%", _pal["ramp_lo"])
+        .replace("%%RAMP_HI%%", _pal["ramp_hi"])
+    )
     style_css = "\n".join(s for s in (fig_css, sv_css, oga_css, css) if s)
     # `<!doctype>` + charset FIRST so the browser reads the page as UTF-8 — without
     # it, file:// opens default to Latin-1 and multibyte chars (— Å α Δ × ≥ →) mojibake
     # into "â€”" / "Ã…". The file is written UTF-8 (see main), this just declares it.
     # In accessible mode declare the document language (WCAG 3.1.1).
-    head = ('<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n'
-            if _acc else '<!doctype html>\n<meta charset="utf-8">\n')
-    html = (head + f"<title>{title}</title>\n<style>{style_css}</style>\n\n"
-            f'<div class="wrap">\n  {body}\n</div>\n'
-            + fig._toggle_script() + sv_scripts + oga_scripts + _TOC_JS)
+    head = (
+        '<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n'
+        if _acc
+        else '<!doctype html>\n<meta charset="utf-8">\n'
+    )
+    html = (
+        head + f"<title>{title}</title>\n<style>{style_css}</style>\n\n"
+        f'<div class="wrap">\n  {body}\n</div>\n'
+        + fig._toggle_script()
+        + sv_scripts
+        + oga_scripts
+        + _TOC_JS
+    )
     # Green (seaweed teal) is reserved for domain colours: rewrite any green TEXT
     # (CSS or inline, in the brief's own styles AND the spliced figure/viewer CSS)
     # to the ink text colour. Brief-only — the standalone figure/viewer keep their
@@ -823,8 +985,9 @@ def build(brief: dict, div: dict | None, detail: dict | None,
         html = brief_style.promote_headings(html)
     # Drift guard: warn (stderr) if any brief-only retint/relabel of the embedded
     # figure/viewer output silently failed to apply (its marker is missing).
-    _verify_brief(html, has_fig=bool(fig_block), has_viewer=bool(sv_section),
-                  has_oga=bool(oga_section))
+    _verify_brief(
+        html, has_fig=bool(fig_block), has_viewer=bool(sv_section), has_oga=bool(oga_section)
+    )
     return html
 
 
@@ -835,87 +998,117 @@ def _og_alignment_block(full: str) -> tuple[str, str, str]:
     # Splice from the viewer WRAPPER (holds the #ogviewer canvas + in-window hint) up
     # to the page's own <script>, then drop the trailing page-.wrap </div> so nesting
     # stays balanced inside the brief.
-    body = ('<div class="viewer-wrap"'
-            + full.split('<div class="viewer-wrap"', 1)[1].split("<script>", 1)[0])
-    body = body[:body.rfind("</div>")]
+    body = (
+        '<div class="viewer-wrap"'
+        + full.split('<div class="viewer-wrap"', 1)[1].split("<script>", 1)[0]
+    )
+    body = body[: body.rfind("</div>")]
     # Give the WebGL canvas a text alternative (WCAG 1.1.1), like the section-6 viewer;
     # the proteins it shows are listed as text toggles just below it.
     body = body.replace(
         '<div id="ogviewer">',
         '<div id="ogviewer" role="img" aria-label="Interactive 3D superposition of '
-        'orthogroup members on a common frame; the focal protein is opaque with its '
-        'divergent residues highlighted. The proteins are listed as toggles below.">')
+        "orthogroup members on a common frame; the focal protein is opaque with its "
+        'divergent residues highlighted. The proteins are listed as toggles below.">',
+    )
     # The OG viewer's "proteins — toggle to show/hide" label reads as plain text
     # inside this section, not its own heading (brief-only; standalone viewer keeps
     # it as a label). Same treatment as the 3D viewer's residue-list captions.
     body = body.replace('class="sec-label sub"', 'class="sec-sub" style="margin-top:22px"')
     # Drop the "domains" header above the domain1/2/3 legend (the legend swatches are
     # self-explanatory); remove the now-empty row wrapper if no download link remains.
-    body = body.replace('<p class="sec-label" style="margin:0">domains</p>', '')
-    body = body.replace('<div class="row"></div>', '')
+    body = body.replace('<p class="sec-label" style="margin:0">domains</p>', "")
+    body = body.replace('<div class="row"></div>', "")
     # Restyle the protein show/hide toggles to match the 3D viewer's residue cards
     # (section 6): a grid of bordered white cards that fade + go dashed when a
     # protein is toggled off, instead of inline checkboxes. The native checkbox is
     # kept (visible + keyboard-focusable) as the on/off indicator. Brief-only.
     css = css.replace(
-        '.legend,.comparators{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--ink-soft)}',
-        '.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--ink-soft)}'
-        '.comparators{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));'
-        'gap:10px;font-size:12px;color:var(--ink-soft);margin-top:6px}')
+        ".legend,.comparators{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--ink-soft)}",
+        ".legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--ink-soft)}"
+        ".comparators{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));"
+        "gap:10px;font-size:12px;color:var(--ink-soft);margin-top:6px}",
+    )
     css = css.replace(
-        '.cbx{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11.5px;cursor:pointer;color:var(--ink-soft)}',
-        '.cbx{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;'
-        'cursor:pointer;color:var(--ink-soft);background:var(--card);border:1px solid var(--line);'
-        'border-radius:8px;padding:9px 12px;transition:opacity .12s,border-color .12s}'
-        '.cbx:hover{border-color:var(--teal)}'
+        ".cbx{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11.5px;cursor:pointer;color:var(--ink-soft)}",
+        ".cbx{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;"
+        "cursor:pointer;color:var(--ink-soft);background:var(--card);border:1px solid var(--line);"
+        "border-radius:8px;padding:9px 12px;transition:opacity .12s,border-color .12s}"
+        ".cbx:hover{border-color:var(--teal)}"
         # The card itself shows on/off (faded + dashed when hidden), so the checkbox
         # is redundant: hide it visually but keep it in the tab order + toggling, and
         # move its focus ring onto the card.
-        '.cbx input{position:absolute;width:1px;height:1px;opacity:0;margin:0;pointer-events:none}'
-        '.cbx:has(input:focus-visible){outline:2px solid var(--teal);outline-offset:2px}'
-        '.cbx:has(input:not(:checked)){opacity:.42;border-style:dashed}')
+        ".cbx input{position:absolute;width:1px;height:1px;opacity:0;margin:0;pointer-events:none}"
+        ".cbx:has(input:focus-visible){outline:2px solid var(--teal);outline-offset:2px}"
+        ".cbx:has(input:not(:checked)){opacity:.42;border-style:dashed}",
+    )
     scripts = "<script>" + full.split("<script>", 1)[1]
     # Only mention the PyMOL download when the viewer actually rendered the link
     # (a bundle is offered only in the whole-protein frame; the domain-fit frame
     # differs from the S3 bundle, so no link — don't promise a missing download).
     has_dl = "class='dl'" in full or 'class="dl"' in full
-    dl_sentence = (" Use the download link below to open the full superposed set in PyMOL."
-                   if has_dl else "")
+    dl_sentence = (
+        " Use the download link below to open the full superposed set in PyMOL." if has_dl else ""
+    )
     section = (
         '<p class="sec-label sub">7 · Structural alignment — target vs. broader orthogroup</p>'
         '<p class="sec-sub">A subset of orthogroup members superposed on a common frame. '
-        'The focal protein is opaque with its divergent residues highlighted — toggle other '
-        'orthogroup proteins on/off to compare protein structures.' + dl_sentence + '</p>'
-        + body)
+        "The focal protein is opaque with its divergent residues highlighted — toggle other "
+        "orthogroup proteins on/off to compare protein structures." + dl_sentence + "</p>" + body
+    )
     return css, section, scripts
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("brief_json", help="brief content model (schema in module docstring)")
     ap.add_argument("--divergence", help="analyze_domain_divergence JSON (residue panel)")
     ap.add_argument("--detail", help="get_domain_detail JSON (auto provenance/drivers)")
     ap.add_argument("--out", default="candidate_brief.html")
-    ap.add_argument("--highlight-threshold", type=float, default=0.95,
-                    help="conservation cutoff to outline a residue column (default 0.95)")
-    ap.add_argument("--metric", choices=list(fig.METRIC_NAMES), default="grantham",
-                    help="initial residue-panel colour metric; the page still toggles live")
+    ap.add_argument(
+        "--highlight-threshold",
+        type=float,
+        default=0.95,
+        help="conservation cutoff to outline a residue column (default 0.95)",
+    )
+    ap.add_argument(
+        "--metric",
+        choices=list(fig.METRIC_NAMES),
+        default="grantham",
+        help="initial residue-panel colour metric; the page still toggles live",
+    )
     ap.add_argument("--alignment", help="per-domain .aln — enables the real sequence slice")
-    ap.add_argument("--slice-members", help="comma-separated accessions for the slice "
-                    "(first = the outlier/target)")
+    ap.add_argument(
+        "--slice-members",
+        help="comma-separated accessions for the slice " "(first = the outlier/target)",
+    )
     ap.add_argument("--slice-pad", type=int, default=8)
-    ap.add_argument("--struct-conservation", help="domain_scoping *_struct_conservation.csv "
-                    "— adds the per-column structural-RMSF row")
+    ap.add_argument(
+        "--struct-conservation",
+        help="domain_scoping *_struct_conservation.csv "
+        "— adds the per-column structural-RMSF row",
+    )
     ap.add_argument("--struct-divergent", help="structural-divergence CSV/JSON for this protein")
-    ap.add_argument("--pdb", help="protein PDB (full-protein or sliced domain) — embeds the "
-                    "interactive 3D viewer below the figure block")
-    ap.add_argument("--lib", default="scripts/assets/3Dmol-min.js",
-                    help="path to inlined 3Dmol-min.js for the viewer")
-    ap.add_argument("--style", default="default", choices=("default", "arcadia", "arcadia_accessible"),
-                    help="visual style: `default` (legacy), `arcadia` (Arcadia brand "
-                         "palette + embedded Atkinson fonts), or `arcadia_accessible` "
-                         "(arcadia re-tuned to WCAG 2.1 AA).")
+    ap.add_argument(
+        "--pdb",
+        help="protein PDB (full-protein or sliced domain) — embeds the "
+        "interactive 3D viewer below the figure block",
+    )
+    ap.add_argument(
+        "--lib",
+        default="scripts/assets/3Dmol-min.js",
+        help="path to inlined 3Dmol-min.js for the viewer",
+    )
+    ap.add_argument(
+        "--style",
+        default="default",
+        choices=("default", "arcadia", "arcadia_accessible"),
+        help="visual style: `default` (legacy), `arcadia` (Arcadia brand "
+        "palette + embedded Atkinson fonts), or `arcadia_accessible` "
+        "(arcadia re-tuned to WCAG 2.1 AA).",
+    )
     args = ap.parse_args()
 
     def _load(path):
@@ -925,6 +1118,7 @@ def main() -> int:
         if path.endswith(".csv"):
             import csv as _csv
             import io as _io
+
             return list(_csv.DictReader(_io.StringIO(text)))
         return json.loads(text)
 
@@ -936,18 +1130,32 @@ def main() -> int:
     lib_js = None
     if args.pdb:
         if not Path(args.lib).exists():
-            raise SystemExit(f"--pdb given but 3Dmol lib not found at {args.lib} "
-                             "(curl -sL https://3dmol.org/build/3Dmol-min.js -o scripts/assets/3Dmol-min.js)")
+            raise SystemExit(
+                f"--pdb given but 3Dmol lib not found at {args.lib} "
+                "(curl -sL https://3dmol.org/build/3Dmol-min.js -o scripts/assets/3Dmol-min.js)"
+            )
         lib_js = Path(args.lib).read_text()
 
-    html = build(brief, div, detail, args.highlight_threshold, args.metric,
-                 aln_path=args.alignment, slice_members=members, slice_pad=args.slice_pad,
-                 struct_cons=_load(args.struct_conservation),
-                 struct_div=_load(args.struct_divergent),
-                 pdb_text=pdb_text, lib_js=lib_js, style=args.style)
+    html = build(
+        brief,
+        div,
+        detail,
+        args.highlight_threshold,
+        args.metric,
+        aln_path=args.alignment,
+        slice_members=members,
+        slice_pad=args.slice_pad,
+        struct_cons=_load(args.struct_conservation),
+        struct_div=_load(args.struct_divergent),
+        pdb_text=pdb_text,
+        lib_js=lib_js,
+        style=args.style,
+    )
     Path(args.out).write_text(html, encoding="utf-8")
-    print(f"wrote {args.out}  ({'residue panel + ' if div else ''}"
-          f"{len(brief.get('applied', []))} applied angle(s))")
+    print(
+        f"wrote {args.out}  ({'residue panel + ' if div else ''}"
+        f"{len(brief.get('applied', []))} applied angle(s))"
+    )
     print("Open it, or publish via the Artifact flow for a shareable link.")
     return 0
 

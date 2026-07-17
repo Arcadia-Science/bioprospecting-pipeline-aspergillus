@@ -33,6 +33,7 @@ falls back to ``PDBParser = None`` at import, so ``superpose_from_matrix`` raise
 once fewer than two members survive. If that viewer is missing, check the
 interpreter before assuming the alignment artifact is absent on S3.
 """
+
 from __future__ import annotations
 import argparse
 import csv as _csv
@@ -49,8 +50,7 @@ sys.path.insert(0, "pipeline")
 import boto3  # noqa: E402
 import render_candidate_brief as rcb  # noqa: E402
 
-_PIPE = ("s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/"
-         "{run_id}")
+_PIPE = "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/" "{run_id}"
 # The core (prop, short label, full description) definitions come from ONE source â
 # the pipeline package's `lib/figures._PHYS_DRIVER_FEATURES` (the gallery's per-outlier
 # driver panel) â so the brief and the gallery can't drift. The brief-only one-line
@@ -196,9 +196,12 @@ def _plddt_over_span(pdb_text: str, s0: int, s1: int) -> dict | None:
                 continue
     if not plddts:
         return None
-    return {"mean_plddt": round(sum(plddts) / len(plddts), 1),
-            "min_plddt": round(min(plddts), 1), "n_residues_modeled": len(plddts),
-            "source": "full_protein_pdb"}
+    return {
+        "mean_plddt": round(sum(plddts) / len(plddts), 1),
+        "min_plddt": round(min(plddts), 1),
+        "n_residues_modeled": len(plddts),
+        "source": "full_protein_pdb",
+    }
 
 
 # --------------------------------------------------------------------------- #
@@ -212,8 +215,7 @@ def _plddt_over_span(pdb_text: str, s0: int, s1: int) -> dict | None:
 # --------------------------------------------------------------------------- #
 #: UniProt feature type -> our kind. The generic "site" is intentionally excluded
 #: (too vague to be informative); we keep active/binding/disulfide only.
-_FUNC_TYPES = {"active site": "active", "binding site": "binding",
-               "disulfide bond": "disulfide"}
+_FUNC_TYPES = {"active site": "active", "binding site": "binding", "disulfide bond": "disulfide"}
 _GAP = set("-.")
 
 
@@ -222,9 +224,11 @@ def _uniprot_go(acc: str) -> dict:
     {'F': [...molecular function...], 'P': [...biological process...],
     'C': [...cellular component...]}. Empty aspects are dropped. {} on any miss."""
     import urllib.request
+
     try:
-        with urllib.request.urlopen(f"https://rest.uniprot.org/uniprotkb/{acc}.json",
-                                    timeout=20) as resp:
+        with urllib.request.urlopen(
+            f"https://rest.uniprot.org/uniprotkb/{acc}.json", timeout=20
+        ) as resp:
             rec = json.load(resp)
     except Exception as exc:  # noqa: BLE001 — degrade, don't crash the brief
         print(f"  (GO: UniProt miss for {acc}: {exc})", file=sys.stderr)
@@ -233,8 +237,9 @@ def _uniprot_go(acc: str) -> dict:
     for x in rec.get("uniProtKBCrossReferences", []):
         if x.get("database") != "GO":
             continue
-        term = next((p.get("value", "") for p in x.get("properties", [])
-                     if p.get("key") == "GoTerm"), "")
+        term = next(
+            (p.get("value", "") for p in x.get("properties", []) if p.get("key") == "GoTerm"), ""
+        )
         if len(term) > 2 and term[1] == ":" and term[0] in out and term[2:] not in out[term[0]]:
             out[term[0]].append(term[2:])
     return {k: v for k, v in out.items() if v}
@@ -247,6 +252,7 @@ def _uniprot_func_features(acc: str) -> tuple[list[tuple[str, int, int | None]],
     drawn. `partner` is None for non-disulfide residues. The canonical sequence is
     returned so callers can label a site with its residue letter. ([], "") on miss."""
     import urllib.request
+
     url = f"https://rest.uniprot.org/uniprotkb/{acc}.json"
     try:
         with urllib.request.urlopen(url, timeout=20) as resp:
@@ -264,7 +270,7 @@ def _uniprot_func_features(acc: str) -> tuple[list[tuple[str, int, int | None]],
         e = (loc.get("end") or {}).get("value")
         if s is None:
             continue
-        if kind == "disulfide":            # two bonded cysteines, linked by `partner`
+        if kind == "disulfide":  # two bonded cysteines, linked by `partner`
             s, e = int(s), (int(e) if e is not None else None)
             if e is not None and e != s:
                 out.append((kind, s, e))
@@ -280,8 +286,11 @@ def _uniprot_func_features(acc: str) -> tuple[list[tuple[str, int, int | None]],
 def _aln_rows(pipe: str, og: str, n: int, cache) -> dict:
     """{accession: aligned_seq} for a domain's MSA (cached from S3)."""
     p = cache / f"{og}_domain{n}.aln"
-    text = p.read_text() if p.exists() else _s3_text(
-        f"{pipe}/domain_tree_analysis/domain_alignments/{og}_domain{n}.aln")
+    text = (
+        p.read_text()
+        if p.exists()
+        else _s3_text(f"{pipe}/domain_tree_analysis/domain_alignments/{og}_domain{n}.aln")
+    )
     if not text:
         return {}
     rows, acc = {}, None
@@ -356,8 +365,13 @@ def resolve_functional_sites(og, acc, brief_n, brief_span, pipe, cache, func_ref
                     continue
                 seen.add((r, kind))
                 aa = own_seq[r - 1] if own_seq and 0 < r <= len(own_seq) else "?"
-                mark = {"resi": r, "chain_residue": r, "kind": kind,
-                        "label": _label(aa, r, kind), "partner": partner}
+                mark = {
+                    "resi": r,
+                    "chain_residue": r,
+                    "kind": kind,
+                    "label": _label(aa, r, kind),
+                    "partner": partner,
+                }
                 viewer.append(mark)
                 if s0 is not None and s1 is not None and s0 <= r <= s1:
                     track.append(mark)
@@ -390,12 +404,13 @@ def resolve_functional_sites(og, acc, brief_n, brief_span, pipe, cache, func_ref
     def res_at(row, col):
         if col is None or col >= len(row) or row[col] in _GAP:
             return None, None
-        return row[col], sum(1 for ch in row[:col + 1] if ch not in _GAP)
+        return row[col], sum(1 for ch in row[: col + 1] if ch not in _GAP)
 
     def project(ref_res):
         """Reference chain residue -> (outlier resi, outlier aa, domain n), or Nones."""
-        ndom = next((n for n, m in spans.items()
-                     if ref in m and m[ref][0] <= ref_res <= m[ref][1]), None)
+        ndom = next(
+            (n for n, m in spans.items() if ref in m and m[ref][0] <= ref_res <= m[ref][1]), None
+        )
         if ndom is None:
             return None, None, None
         rows = rows_for(ndom)
@@ -419,8 +434,13 @@ def resolve_functional_sites(og, acc, brief_n, brief_span, pipe, cache, func_ref
             continue
         seen.add(key)
         part_resi = project(partner)[0] if (kind == "disulfide" and partner is not None) else None
-        mark = {"resi": resi, "chain_residue": resi, "kind": kind,
-                "label": _label(outc, resi, kind), "partner": part_resi}
+        mark = {
+            "resi": resi,
+            "chain_residue": resi,
+            "kind": kind,
+            "label": _label(outc, resi, kind),
+            "partner": part_resi,
+        }
         viewer.append(mark)
         if ndom == brief_n:
             track.append(mark)
@@ -431,23 +451,40 @@ def resolve_functional_sites(og, acc, brief_n, brief_span, pipe, cache, func_ref
 # derive the MCP-shaped JSONs from the run outputs
 # --------------------------------------------------------------------------- #
 def build_detail(row, span, plddt) -> dict:
-    drivers = {prop: {"label": label, "tip": tip,
-                      "desc": _PHYS_DRIVER_DESC.get(prop, ""),
-                      "z": _fnum(row.get(f"{prop}_z"))}
-               for prop, label, tip in _PHYS_DRIVER_FEATURES
-               if _fnum(row.get(f"{prop}_z")) is not None}
+    drivers = {
+        prop: {
+            "label": label,
+            "tip": tip,
+            "desc": _PHYS_DRIVER_DESC.get(prop, ""),
+            "z": _fnum(row.get(f"{prop}_z")),
+        }
+        for prop, label, tip in _PHYS_DRIVER_FEATURES
+        if _fnum(row.get(f"{prop}_z")) is not None
+    }
     return {
-        "og": row["og"], "domain": row["domain"], "accession": row["accession"],
-        "protein_name": row.get("protein_name", ""), "organism": row.get("organism", ""),
+        "og": row["og"],
+        "domain": row["domain"],
+        "accession": row["accession"],
+        "protein_name": row.get("protein_name", ""),
+        "organism": row.get("organism", ""),
         "domain_span": {"start": span[0], "end": span[1]},
         "signature": row.get("signature", ""),
-        "axes": {ax: {"z": _fnum(row.get(f"{ax}_z")), "q": _fnum(row.get(f"{ax}_q"))}
-                 for ax in ("patristic", "physchem", "structural")},
+        "axes": {
+            ax: {"z": _fnum(row.get(f"{ax}_z")), "q": _fnum(row.get(f"{ax}_q"))}
+            for ax in ("patristic", "physchem", "structural")
+        },
         "phys_drivers": drivers,
-        "human_ortholog": ([{"human_acc": row.get("human_acc", ""),
-                             "gene": row.get("human_gene", ""),
-                             "pident": _fnum(row.get("human_pident"))}]
-                           if str(row.get("has_human_ortholog", "")).lower() in {"true", "1"} else None),
+        "human_ortholog": (
+            [
+                {
+                    "human_acc": row.get("human_acc", ""),
+                    "gene": row.get("human_gene", ""),
+                    "pident": _fnum(row.get("human_pident")),
+                }
+            ]
+            if str(row.get("has_human_ortholog", "")).lower() in {"true", "1"}
+            else None
+        ),
         "structure_confidence": plddt,
     }
 
@@ -465,24 +502,32 @@ def build_divergence(div_rows, accession, og, domain, threshold, n_seqs) -> dict
         seen.add(col)
         is_del = r.get("kind") == "deletion"
         local = _fint(r.get("domain_local_residue"))
-        positions.append({
-            "alignment_col": col,
-            "kind": r.get("kind"),
-            "consensus_aa": r.get("consensus_aa") or None,
-            "target_aa": None if is_del else (r.get("target_aa") or None),
-            "conservation": round(cons, 3),
-            "occupancy": round(_fnum(r.get("occupancy")) or 0.0, 3),
-            "target_residue": None if is_del else local,
-            "near_residue": local if is_del else None,
-            "domain_local_residue": local,
-            "chain_residue": _fint(r.get("chain_residue")),
-        })
+        positions.append(
+            {
+                "alignment_col": col,
+                "kind": r.get("kind"),
+                "consensus_aa": r.get("consensus_aa") or None,
+                "target_aa": None if is_del else (r.get("target_aa") or None),
+                "conservation": round(cons, 3),
+                "occupancy": round(_fnum(r.get("occupancy")) or 0.0, 3),
+                "target_residue": None if is_del else local,
+                "near_residue": local if is_del else None,
+                "domain_local_residue": local,
+                "chain_residue": _fint(r.get("chain_residue")),
+            }
+        )
     positions.sort(key=lambda p: (p["alignment_col"] is None, p["alignment_col"] or 0))
-    return {"og": og, "accession": accession, "domain": domain,
-            "n_background": (n_seqs - 1) if n_seqs else None,
-            "n_sequences": n_seqs, "conservation_threshold": threshold,
-            "coordinate_basis": "offset_validated", "positions": positions,
-            "source": "precomputed_domain_scoping"}
+    return {
+        "og": og,
+        "accession": accession,
+        "domain": domain,
+        "n_background": (n_seqs - 1) if n_seqs else None,
+        "n_sequences": n_seqs,
+        "conservation_threshold": threshold,
+        "coordinate_basis": "offset_validated",
+        "positions": positions,
+        "source": "precomputed_domain_scoping",
+    }
 
 
 def build_struct(struct_rows, accession, og, domain) -> dict:
@@ -490,16 +535,25 @@ def build_struct(struct_rows, accession, og, domain) -> dict:
     for r in struct_rows:
         if r.get("accession") != accession:
             continue
-        pos.append({"alignment_col": _fint(r.get("alignment_col")),
-                    "chain_residue": _fint(r.get("chain_residue")),
-                    "domain_local_residue": _fint(r.get("domain_local_residue")),
-                    "kind": "structural",
-                    "target_deviation": _fnum(r.get("target_deviation")),
-                    "background_rmsf": _fnum(r.get("background_rmsf")),
-                    "deviation_ratio": _fnum(r.get("deviation_ratio")),
-                    "target_plddt": _fnum(r.get("target_plddt"))})
-    return {"og": og, "accession": accession, "domain": domain, "positions": pos,
-            "source": "precomputed_domain_scoping"}
+        pos.append(
+            {
+                "alignment_col": _fint(r.get("alignment_col")),
+                "chain_residue": _fint(r.get("chain_residue")),
+                "domain_local_residue": _fint(r.get("domain_local_residue")),
+                "kind": "structural",
+                "target_deviation": _fnum(r.get("target_deviation")),
+                "background_rmsf": _fnum(r.get("background_rmsf")),
+                "deviation_ratio": _fnum(r.get("deviation_ratio")),
+                "target_plddt": _fnum(r.get("target_plddt")),
+            }
+        )
+    return {
+        "og": og,
+        "accession": accession,
+        "domain": domain,
+        "positions": pos,
+        "source": "precomputed_domain_scoping",
+    }
 
 
 def _load_domain_distmat(pipe: str, og: str, n: int) -> dict[str, dict[str, float]] | None:
@@ -515,7 +569,9 @@ def _load_domain_distmat(pipe: str, og: str, n: int) -> dict[str, dict[str, floa
     mat: dict[str, dict[str, float]] = {}
     for ln in lines[1:]:
         cells = ln.split(",")
-        row = {lab: f for lab, v in zip(labels, cells[1:], strict=False) if (f := _fnum(v)) is not None}
+        row = {
+            lab: f for lab, v in zip(labels, cells[1:], strict=False) if (f := _fnum(v)) is not None
+        }
         mat[cells[0]] = row
     return mat
 
@@ -529,6 +585,7 @@ def _species_for_members(og: str, members, cfg) -> dict[str, str]:
     resolve species from the OG-level MSA. Best-effort: returns what it can."""
     from aspergillus_bioutility import io as bio_io
     from aspergillus_bioutility.lib import domain_splitting as ds
+
     want, out = set(members), {}
     try:
         uri = ds.msa_uri_for_orthogroup(og, cfg=cfg)
@@ -551,9 +608,15 @@ def _species_for_members(og: str, members, cfg) -> dict[str, str]:
     return out
 
 
-def pick_slice_members(aln_text: str, accession: str, *, og: str | None = None,
-                       n: int | None = None, pipe: str | None = None,
-                       k_each: int = 3) -> tuple[list[str], dict[str, str]]:
+def pick_slice_members(
+    aln_text: str,
+    accession: str,
+    *,
+    og: str | None = None,
+    n: int | None = None,
+    pipe: str | None = None,
+    k_each: int = 3,
+) -> tuple[list[str], dict[str, str]]:
     """Choose the example rows shown in the alignment slice (focal always first).
 
     When the per-domain patristic tree is available, pick a spread relative to the
@@ -581,13 +644,16 @@ def pick_slice_members(aln_text: str, accession: str, *, og: str | None = None,
             seed = int(hashlib.sha256(accession.encode()).hexdigest()[:8], 16)
             mid = random.Random(seed).sample(middle, k_each)
             chosen = sorted(set(nearest + mid + farthest), key=lambda a: focal_row[a])
-            groups = {a: ("near" if a in nearest else "far" if a in farthest else "mid")
-                      for a in chosen}
+            groups = {
+                a: ("near" if a in nearest else "far" if a in farthest else "mid") for a in chosen
+            }
             return [accession] + chosen, groups
         if ranked:  # small orthogroup: show every member, split into thirds by distance
             third = max(1, (len(ranked) + 2) // 3)
-            groups = {a: ("near" if i < third else "far" if i >= 2 * third else "mid")
-                      for i, a in enumerate(ranked)}
+            groups = {
+                a: ("near" if i < third else "far" if i >= 2 * third else "mid")
+                for i, a in enumerate(ranked)
+            }
             return [accession] + ranked, groups
 
     # Fallback: prefer SwissProt-style (reviewed) accessions, then fill.
@@ -603,15 +669,23 @@ def _init_brief(detail, out_path):
         "eyebrow": f"{detail['og']} · candidate validation brief",
         "title": "TODO — verdict headline",
         "thesis": "TODO — one-line case for/against pulling this into the lab.",
-        "evidence": [{"check": "Signature", "result": f"TODO — {detail.get('signature', '')}"},
-                     {"check": "Drivers", "result": "TODO"},
-                     {"check": "Not an artifact", "result": f"mean pLDDT {pl}"},
-                     {"check": "Mechanism", "result": "TODO"},
-                     {"check": "Recurrence", "result": "TODO"}],
+        "evidence": [
+            {"check": "Signature", "result": f"TODO — {detail.get('signature', '')}"},
+            {"check": "Drivers", "result": "TODO"},
+            {"check": "Not an artifact", "result": f"mean pLDDT {pl}"},
+            {"check": "Mechanism", "result": "TODO"},
+            {"check": "Recurrence", "result": "TODO"},
+        ],
         "mechanism": "TODO — tie the residues to the driver.",
         "literature": [{"stance": "SUPPORTED", "summary": "TODO", "cite": "TODO", "url": ""}],
-        "protocol": ["TODO — express ...", "TODO — assay ...", "TODO — decisive reciprocal-mutant test"],
-        "caveats": ["The signature is run-relative (BH over the run's OG set); z-scores are intrinsic."],
+        "protocol": [
+            "TODO — express ...",
+            "TODO — assay ...",
+            "TODO — decisive reciprocal-mutant test",
+        ],
+        "caveats": [
+            "The signature is run-relative (BH over the run's OG set); z-scores are intrinsic."
+        ],
         "applied": [{"domain": "TODO", "note": "TODO — tie to the family's established role"}],
         "footer": f"Frame: {detail['og']} {detail['domain']}, accession {detail['accession']}.",
     }
@@ -628,35 +702,48 @@ def _og_deps_ok() -> bool:
     so every `superpose_from_matrix` would otherwise raise a cryptic
     `'NoneType' object is not callable` per member and the viewer would just vanish."""
     from aspergillus_bioutility.lib import og_structural_alignment as oga
+
     return oga.PDBParser is not None and oga.tm_align is not None
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--og", required=True)
     ap.add_argument("--domain", required=True, help="e.g. domain1")
     ap.add_argument("--accession", required=True)
     ap.add_argument("--run-id", help="default: from data/figures/outlier_summary.meta.json")
     ap.add_argument("--brief", help="content brief.json (the judgment); omit with --init-brief")
-    ap.add_argument("--init-brief", metavar="PATH", help="scaffold a starter content brief.json and exit")
+    ap.add_argument(
+        "--init-brief", metavar="PATH", help="scaffold a starter content brief.json and exit"
+    )
     ap.add_argument("--out", default="candidate_brief.html")
     ap.add_argument("--lib", default="scripts/assets/3Dmol-min.js")
     ap.add_argument("--cache-dir", default=".brief_cache")
     ap.add_argument("--highlight-threshold", type=float, default=0.95)
-    ap.add_argument("--threshold", type=float, default=0.7, help="divergence conservation threshold")
+    ap.add_argument(
+        "--threshold", type=float, default=0.7, help="divergence conservation threshold"
+    )
     ap.add_argument("--metric", default="grantham")
-    ap.add_argument("--func-ref", default=None,
-                    help="reviewed OG member (UniProt accession) whose active/binding "
-                         "sites are projected onto this outlier and highlighted in the "
-                         "plots. Omit to auto-pick a SwissProt-style member with "
-                         "annotated sites; --func-ref none disables it.")
+    ap.add_argument(
+        "--func-ref",
+        default=None,
+        help="reviewed OG member (UniProt accession) whose active/binding "
+        "sites are projected onto this outlier and highlighted in the "
+        "plots. Omit to auto-pick a SwissProt-style member with "
+        "annotated sites; --func-ref none disables it.",
+    )
     ap.add_argument("--no-structure", action="store_true", help="skip the 3D viewer")
-    ap.add_argument("--style", default="default", choices=("default", "arcadia", "arcadia_accessible"),
-                    help="visual style: `default` (legacy), `arcadia` (Arcadia Science "
-                         "brand palette + embedded Atkinson fonts, matching the plotting "
-                         "style guide / arcadiascience.com), or `arcadia_accessible` "
-                         "(arcadia re-tuned to WCAG 2.1 AA).")
+    ap.add_argument(
+        "--style",
+        default="default",
+        choices=("default", "arcadia", "arcadia_accessible"),
+        help="visual style: `default` (legacy), `arcadia` (Arcadia Science "
+        "brand palette + embedded Atkinson fonts, matching the plotting "
+        "style guide / arcadiascience.com), or `arcadia_accessible` "
+        "(arcadia re-tuned to WCAG 2.1 AA).",
+    )
     args = ap.parse_args()
 
     from aspergillus_bioutility.config import load_config
@@ -690,7 +777,9 @@ def main() -> int:
     if not args.no_structure:
         full_pdb = ds.download_pdb(acc, pdb_path, cfg=cfg)
         if full_pdb is None:
-            print("  (full-protein PDB unavailable — brief will omit the 3D viewer)", file=sys.stderr)
+            print(
+                "  (full-protein PDB unavailable — brief will omit the 3D viewer)", file=sys.stderr
+            )
 
     # --- derive the MCP-shaped JSONs -------------------------------------------
     plddt = _plddt_over_span(pdb_path.read_text(), span[0], span[1]) if full_pdb else None
@@ -722,16 +811,20 @@ def main() -> int:
     if lib_js and not args.no_structure:
         align_text = _s3_text(f"{pipe}/structural_alignment/results/{og}_alignment.json")
         if align_text and not _og_deps_ok():
-            print("  [WARN] OG structural-alignment viewer (section 5) SKIPPED — Biopython "
-                  "(Bio.PDB) / tmtools are not importable in this interpreter, so member "
-                  "structures cannot be superposed. The artifact IS present on S3; this is an "
-                  "environment problem. Rebuild with the aspergillus-bioutility-env conda env "
-                  "(e.g. `conda run -n aspergillus-bioutility-env python scripts/build_candidate_brief.py …`, "
-                  "or `make brief`).", file=sys.stderr)
+            print(
+                "  [WARN] OG structural-alignment viewer (section 5) SKIPPED — Biopython "
+                "(Bio.PDB) / tmtools are not importable in this interpreter, so member "
+                "structures cannot be superposed. The artifact IS present on S3; this is an "
+                "environment problem. Rebuild with the aspergillus-bioutility-env conda env "
+                "(e.g. `conda run -n aspergillus-bioutility-env python scripts/build_candidate_brief.py …`, "
+                "or `make brief`).",
+                file=sys.stderr,
+            )
         elif align_text:
             import render_og_alignment_viewer as ov  # noqa: E402
             import render_structure_viewer as sv  # noqa: E402
             from aspergillus_bioutility.lib import og_structural_alignment as oga  # noqa: E402
+
             rec = json.loads(align_text)
             reference = rec.get("reference_accession", "")
             meta = rec.get("members", [])  # artifact is sorted by TM desc
@@ -743,8 +836,10 @@ def main() -> int:
             # accession to carry that domain; otherwise fall back to whole-protein.
             precomp = rec.get("domains_precomputed", {})
             base_dom = oga._base_domain(dom)
-            focal_carries = any(m["accession"] == acc and base_dom in (m.get("domain_transforms") or {})
-                                for m in meta)
+            focal_carries = any(
+                m["accession"] == acc and base_dom in (m.get("domain_transforms") or {})
+                for m in meta
+            )
             use_domain = base_dom in precomp and focal_carries
             if use_domain:
                 viewer_ref = precomp[base_dom].get("reference", "")
@@ -759,17 +854,20 @@ def main() -> int:
                 _tf = lambda m: m.get("transform")  # noqa: E731
                 focal_domain_arg = ""
                 if base_dom not in precomp:
-                    print(f"  (OG align: no per-domain fit for {base_dom} — whole-protein "
-                          "frame; rerun og_structural_alignment for the domain-centred viewer)",
-                          file=sys.stderr)
+                    print(
+                        f"  (OG align: no per-domain fit for {base_dom} — whole-protein "
+                        "frame; rerun og_structural_alignment for the domain-centred viewer)",
+                        file=sys.stderr,
+                    )
 
             ordered = sorted(pool, key=lambda m: -_tm(m))
             others = [m for m in ordered if m["accession"] not in (acc, viewer_ref)]
             picked = {acc, viewer_ref} | {m["accession"] for m in others[:4] + others[-4:]}
             seq_hl = sv._seq_highlights(div, args.highlight_threshold) if div else []
             struct_hl = sv._struct_highlights(struct) if struct else []
-            hl = ([{"resi": r, "cls": "seq"} for r, _, _ in seq_hl]
-                  + [{"resi": r, "cls": "struct"} for r, _, _ in struct_hl])
+            hl = [{"resi": r, "cls": "seq"} for r, _, _ in seq_hl] + [
+                {"resi": r, "cls": "struct"} for r, _, _ in struct_hl
+            ]
             sup_dir = cache / f"{og}_superposed"
             sup_dir.mkdir(exist_ok=True)
             oga_members = []
@@ -787,11 +885,16 @@ def main() -> int:
                 except Exception as exc:  # noqa: BLE001
                     print(f"  [WARN] OG align: skipping {a}: {exc}", file=sys.stderr)
                     continue
-                oga_members.append({
-                    "accession": a, "pdb_text": supp.read_text(),
-                    "tm_to_reference": _tm(m), "mean_plddt": m.get("mean_plddt"),
-                    "domains": m.get("domains", []), "highlights": hl if a == acc else [],
-                })
+                oga_members.append(
+                    {
+                        "accession": a,
+                        "pdb_text": supp.read_text(),
+                        "tm_to_reference": _tm(m),
+                        "mean_plddt": m.get("mean_plddt"),
+                        "domains": m.get("domains", []),
+                        "highlights": hl if a == acc else [],
+                    }
+                )
             focal_present = any(mm["accession"] == acc for mm in oga_members)
             if len(oga_members) >= 2 and focal_present:
                 # No PyMOL download for now. The only bundle on S3 is the WHOLE-CHAIN
@@ -801,64 +904,100 @@ def main() -> int:
                 # to a shareable brief. Deferred until the pipeline emits a domain-fit
                 # bundle we can serve from a hosted link. (Viewer omits the link when
                 # bundle_url is None.)
-                og_align_full = ov.build(oga_members, lib_js=lib_js, focal_accession=acc,
-                                         reference_accession=viewer_ref, style=args.style,
-                                         bundle_url=None, og=og, domain=dom,
-                                         focal_domain=focal_domain_arg)
+                og_align_full = ov.build(
+                    oga_members,
+                    lib_js=lib_js,
+                    focal_accession=acc,
+                    reference_accession=viewer_ref,
+                    style=args.style,
+                    bundle_url=None,
+                    og=og,
+                    domain=dom,
+                    focal_domain=focal_domain_arg,
+                )
             elif len(oga_members) >= 2:
                 # Enough comparators, but the FOCAL protein isn't among them (absent
                 # from the artifact, or its download/superposition failed). The viewer
                 # centres its emphasis + residue highlights on the focal, and the lede
                 # asserts "Focal <acc> is opaque…", so a focal-less viewer would lie.
-                print(f"  [WARN] OG structural-alignment viewer (section 5) OMITTED — the "
-                      f"focal protein {acc} is not among the {len(oga_members)} superposed "
-                      "members; the viewer's focal emphasis would be meaningless.",
-                      file=sys.stderr)
+                print(
+                    f"  [WARN] OG structural-alignment viewer (section 5) OMITTED — the "
+                    f"focal protein {acc} is not among the {len(oga_members)} superposed "
+                    "members; the viewer's focal emphasis would be meaningless.",
+                    file=sys.stderr,
+                )
             else:
-                print(f"  [WARN] OG structural-alignment viewer (section 5) OMITTED — only "
-                      f"{len(oga_members)} of {len(picked)} selected members superposed "
-                      f"(need >=2); see the per-member skip reasons above.", file=sys.stderr)
+                print(
+                    f"  [WARN] OG structural-alignment viewer (section 5) OMITTED — only "
+                    f"{len(oga_members)} of {len(picked)} selected members superposed "
+                    f"(need >=2); see the per-member skip reasons above.",
+                    file=sys.stderr,
+                )
         else:
-            print("  (no OG structural-alignment artifact on S3 — second viewer omitted; "
-                  "run the og_structural_alignment pipeline stage for this run to populate it)",
-                  file=sys.stderr)
+            print(
+                "  (no OG structural-alignment artifact on S3 — second viewer omitted; "
+                "run the og_structural_alignment pipeline stage for this run to populate it)",
+                file=sys.stderr,
+            )
 
     # Functional-site projection: map a reviewed member's UniProt active/binding
     # sites onto this outlier and hand them to the plots (2D domain track + 3D viewer).
     fsites_track, fsites_viewer, fref = [], [], None
     if (args.func_ref or "").lower() != "none":
         fsites_track, fsites_viewer, fref = resolve_functional_sites(
-            og, acc, int(n) if n else 0, span, pipe, cache, args.func_ref)
+            og, acc, int(n) if n else 0, span, pipe, cache, args.func_ref
+        )
         if fref:
-            print(f"  func-sites: {len(fsites_viewer)} site(s) from {fref} "
-                  f"({len(fsites_track)} inside {dom})", file=sys.stderr)
+            print(
+                f"  func-sites: {len(fsites_viewer)} site(s) from {fref} "
+                f"({len(fsites_track)} inside {dom})",
+                file=sys.stderr,
+            )
 
     # Full-protein domain schematic for section 1 (this domain in context of the
     # whole chain + any other domains found). Auto-derived from the manifest + PDB.
     protein_arch = resolve_protein_arch(og, acc, pipe, pdb_text)
     if protein_arch:
-        print(f"  protein-arch: {len(protein_arch['domains'])} domain(s) over "
-              f"{protein_arch['length']} aa", file=sys.stderr)
+        print(
+            f"  protein-arch: {len(protein_arch['domains'])} domain(s) over "
+            f"{protein_arch['length']} aa",
+            file=sys.stderr,
+        )
 
     # GO terms for the focal protein's OWN UniProt entry (exact match), shown in the
     # physchem panel's right column grouped by aspect.
     go_terms = _uniprot_go(acc)
     if go_terms:
-        print(f"  GO: {sum(len(v) for v in go_terms.values())} term(s) for {acc}",
-              file=sys.stderr)
+        print(f"  GO: {sum(len(v) for v in go_terms.values())} term(s) for {acc}", file=sys.stderr)
 
-    html = rcb.build(brief, div, detail, args.highlight_threshold, args.metric,
-                     aln_path=str(aln_path), slice_members=members,
-                     slice_species=slice_species, slice_groups=slice_groups,
-                     struct_cons=struct_cons,
-                     struct_div=struct, pdb_text=pdb_text, lib_js=lib_js, style=args.style,
-                     og_align_full=og_align_full,
-                     func_sites_track=fsites_track, func_sites_viewer=fsites_viewer,
-                     func_ref=fref, protein_arch=protein_arch, go_terms=go_terms)
+    html = rcb.build(
+        brief,
+        div,
+        detail,
+        args.highlight_threshold,
+        args.metric,
+        aln_path=str(aln_path),
+        slice_members=members,
+        slice_species=slice_species,
+        slice_groups=slice_groups,
+        struct_cons=struct_cons,
+        struct_div=struct,
+        pdb_text=pdb_text,
+        lib_js=lib_js,
+        style=args.style,
+        og_align_full=og_align_full,
+        func_sites_track=fsites_track,
+        func_sites_viewer=fsites_viewer,
+        func_ref=fref,
+        protein_arch=protein_arch,
+        go_terms=go_terms,
+    )
     Path(args.out).write_text(html, encoding="utf-8")
-    print(f"wrote {args.out}  ({len(div['positions'])} divergent positions, "
-          f"{len((struct or {}).get('positions', []))} structural, "
-          f"{'3D viewer' if pdb_text else 'no viewer'}, {len(html)//1024} KB)")
+    print(
+        f"wrote {args.out}  ({len(div['positions'])} divergent positions, "
+        f"{len((struct or {}).get('positions', []))} structural, "
+        f"{'3D viewer' if pdb_text else 'no viewer'}, {len(html)//1024} KB)"
+    )
     print("Publish via the Artifact flow for a shareable link.")
     return 0
 

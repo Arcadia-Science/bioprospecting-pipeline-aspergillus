@@ -143,9 +143,9 @@ def _domain_pdb_uris_for_og(og: str, *, cfg: Config) -> dict[str, list[tuple[str
         return out
     if "accession" not in manifest.columns or "domain_label" not in manifest.columns:
         logger.warning(
-            "structural %s: manifest missing accession/domain_label columns; "
-            "got %s — skipping",
-            og, list(manifest.columns),
+            "structural %s: manifest missing accession/domain_label columns; " "got %s — skipping",
+            og,
+            list(manifest.columns),
         )
         return out
     # Skip structureless members (no AlphaFold model — e.g. taxa lacking a UniProt
@@ -192,7 +192,7 @@ def _download_pdb_to(uri: str, dest: Path, *, cfg: Config) -> Path | None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     # Strip the `s3://bucket/` prefix to get just the key
     bucket = cfg.s3_bucket
-    key = uri[len(f"s3://{bucket}/"):]
+    key = uri[len(f"s3://{bucket}/") :]
     try:
         ds._s3_client().download_file(bucket, key, str(dest))
         return dest
@@ -225,7 +225,8 @@ def _ungapped_length(seq: str) -> int:
 
 
 def _pair_tm_detailed(
-    i: int, j: int,
+    i: int,
+    j: int,
     accs: list[str],
     pdb_paths: list[Path | None],
     aligned: dict[str, str] | None,
@@ -248,6 +249,7 @@ def _pair_tm_detailed(
     # probe — `domain_splitting` never defined that symbol so the branch was
     # always False; removed for clarity.
     from aspergillus_bioutility.lib.tm_scores import pairwise_tm_detailed
+
     tm = pairwise_tm_detailed(pa, pb)
     if tm is None:
         return None
@@ -267,8 +269,10 @@ def _pair_tm_detailed(
     length_std = float(length_stats[1]) if length_stats else float("nan")
 
     return {
-        "i": i, "j": j,
-        "acc_a": acc_a, "acc_b": acc_b,
+        "i": i,
+        "j": j,
+        "acc_a": acc_a,
+        "acc_b": acc_b,
         "tm_norm_chain1": tm.get("tm_norm_chain1", float("nan")),
         "tm_norm_chain2": tm.get("tm_norm_chain2", float("nan")),
         "tm_avg": tm.get("tm_avg", float("nan")),
@@ -309,8 +313,11 @@ def _load_domain_alignment(og: str, domain_label: str, *, cfg: Config) -> dict[s
         if isinstance(text, bytes):
             text = text.decode("utf-8")
     except Exception as exc:  # noqa: BLE001
-        logger.warning("structural: couldn't read alignment %s (%s); seq-identity skipped",
-                       uri, type(exc).__name__)
+        logger.warning(
+            "structural: couldn't read alignment %s (%s); seq-identity skipped",
+            uri,
+            type(exc).__name__,
+        )
         return None
     out: dict[str, str] = {}
     for rec in SeqIO.parse(_stdlib_io.StringIO(text), "fasta"):
@@ -356,22 +363,28 @@ def compute_for_domain(
         # protein from cross_modality entirely.
         logger.info(
             "structural %s %s: only %d member(s); writing NaN rows (need >= %d for MAD-z)",
-            og, domain_label, n, MIN_MEMBERS,
+            og,
+            domain_label,
+            n,
+            MIN_MEMBERS,
         )
-        nan_rows = [{
-            "orthogroup": og,
-            "domain": domain_label,
-            "accession": acc,
-            "n_members": n,
-            "n_valid_members": 0,
-            "mean_tm": float("nan"),
-            "median_tm": float("nan"),
-            "structural_peripherality_z": float("nan"),
-            "is_structural_outlier": False,
-            # No length filter applied — population is below MAD-z threshold,
-            # so a length window from <MIN_MEMBERS sequences isn't meaningful.
-            "length_filtered": False,
-        } for acc, _ in members]
+        nan_rows = [
+            {
+                "orthogroup": og,
+                "domain": domain_label,
+                "accession": acc,
+                "n_members": n,
+                "n_valid_members": 0,
+                "mean_tm": float("nan"),
+                "median_tm": float("nan"),
+                "structural_peripherality_z": float("nan"),
+                "is_structural_outlier": False,
+                # No length filter applied — population is below MAD-z threshold,
+                # so a length window from <MIN_MEMBERS sequences isn't meaningful.
+                "length_filtered": False,
+            }
+            for acc, _ in members
+        ]
         return pd.DataFrame(nan_rows), pd.DataFrame()
 
     # Stage every member's PDB into the workdir (each one is needed: N²-pair
@@ -397,10 +410,7 @@ def compute_for_domain(
         if len(ungapped) >= 2:
             mean_len, std_len, low, high = _length_window(list(ungapped.values()))
             length_stats = (mean_len, std_len)
-            length_outliers = {
-                acc for acc, n_aa in ungapped.items()
-                if n_aa < low or n_aa > high
-            }
+            length_outliers = {acc for acc, n_aa in ungapped.items() if n_aa < low or n_aa > high}
             # Manifest accessions that have a PDB but are missing from the
             # MAFFT alignment (e.g. domain_rf dropped them as length filter
             # casualties or they failed alignment) would otherwise sneak
@@ -411,10 +421,11 @@ def compute_for_domain(
                 logger.info(
                     "structural %s %s: %d member(s) absent from MAFFT alignment "
                     "(treating as length outliers): %s",
-                    og, domain_label, len(missing_from_alignment),
-                    sorted(missing_from_alignment)[:5] + (
-                        ["..."] if len(missing_from_alignment) > 5 else []
-                    ),
+                    og,
+                    domain_label,
+                    len(missing_from_alignment),
+                    sorted(missing_from_alignment)[:5]
+                    + (["..."] if len(missing_from_alignment) > 5 else []),
                 )
                 length_outliers |= missing_from_alignment
 
@@ -423,7 +434,12 @@ def compute_for_domain(
     logger.info(
         "structural %s %s: %d members (%d PDBs present), %d unique pairs, "
         "threads=%d, seq-identity=%s, length-outliers=%d",
-        og, domain_label, n, n_present, n_pairs, threads,
+        og,
+        domain_label,
+        n,
+        n_present,
+        n_pairs,
+        threads,
         "yes" if aligned is not None else "NO (no MAFFT alignment)",
         len(length_outliers),
     )
@@ -435,14 +451,26 @@ def compute_for_domain(
         # loky spawns fresh worker processes; everything we pass is pickled.
         pair_rows = Parallel(n_jobs=threads, backend="loky")(
             delayed(_pair_tm_detailed)(
-                i, j, accs, pdb_paths, aligned, length_outliers, length_stats,
+                i,
+                j,
+                accs,
+                pdb_paths,
+                aligned,
+                length_outliers,
+                length_stats,
             )
             for i, j in pair_indices
         )
     else:
         pair_rows = [
             _pair_tm_detailed(
-                i, j, accs, pdb_paths, aligned, length_outliers, length_stats,
+                i,
+                j,
+                accs,
+                pdb_paths,
+                aligned,
+                length_outliers,
+                length_stats,
             )
             for i, j in pair_indices
         ]
@@ -480,7 +508,8 @@ def compute_for_domain(
     # don't receive a z-score and `length_filtered=True`. The all-vs-all
     # pair CSV is unchanged so per-pair analyses still see every pair.
     length_outlier_mask = np.array(
-        [accs[i] in length_outliers for i in range(n)], dtype=bool,
+        [accs[i] in length_outliers for i in range(n)],
+        dtype=bool,
     )
     # NaN-out columns of length outliers so nanmean only averages over kept
     # neighbours. The diagonal is already NaN (self-pair never written), and
@@ -508,7 +537,10 @@ def compute_for_domain(
         logger.warning(
             "structural %s %s: only %d members had ≥1 successful pair AND "
             "passed the length filter (excluded %d length outliers); skipping z-score",
-            og, domain_label, n_valid_members, int(length_outlier_mask.sum()),
+            og,
+            domain_label,
+            n_valid_members,
+            int(length_outlier_mask.sum()),
         )
         zs = np.full(n, np.nan)
     else:
@@ -519,20 +551,22 @@ def compute_for_domain(
     rows = []
     for i in range(n):
         acc, _ = members[i]
-        rows.append({
-            "orthogroup": og,
-            "domain": domain_label,
-            "accession": acc,
-            "n_members": n,
-            "n_valid_members": n_valid_members,  # baseline N for MAD-z (excludes length outliers)
-            "mean_tm": float(mean_tms[i]) if not np.isnan(mean_tms[i]) else float("nan"),
-            "median_tm": float(median_tms[i]) if not np.isnan(median_tms[i]) else float("nan"),
-            "structural_peripherality_z": float(zs[i]) if not np.isnan(zs[i]) else float("nan"),
-            "is_structural_outlier": bool(
-                not np.isnan(zs[i]) and zs[i] >= DEFAULT_STRUCTURAL_Z_THRESHOLD
-            ),
-            "length_filtered": bool(length_outlier_mask[i]),
-        })
+        rows.append(
+            {
+                "orthogroup": og,
+                "domain": domain_label,
+                "accession": acc,
+                "n_members": n,
+                "n_valid_members": n_valid_members,  # baseline N for MAD-z (excludes length outliers)
+                "mean_tm": float(mean_tms[i]) if not np.isnan(mean_tms[i]) else float("nan"),
+                "median_tm": float(median_tms[i]) if not np.isnan(median_tms[i]) else float("nan"),
+                "structural_peripherality_z": float(zs[i]) if not np.isnan(zs[i]) else float("nan"),
+                "is_structural_outlier": bool(
+                    not np.isnan(zs[i]) and zs[i] >= DEFAULT_STRUCTURAL_Z_THRESHOLD
+                ),
+                "length_filtered": bool(length_outlier_mask[i]),
+            }
+        )
     return pd.DataFrame(rows), pairs_df
 
 
@@ -562,7 +596,9 @@ def process_orthogroup(
     if not force and bio_io.exists(out_uri):
         logger.info("%s: structural peripherality already exists; skipping", og)
         return {
-            "orthogroup": og, "skipped": True, "status": "already_done",
+            "orthogroup": og,
+            "skipped": True,
+            "status": "already_done",
             "paths_written": [],
         }
 
@@ -570,8 +606,12 @@ def process_orthogroup(
     if not by_domain:
         logger.info("%s: no sliced PDBs found for any domain; nothing to score", og)
         return {
-            "orthogroup": og, "n_domains": 0, "n_members_total": 0,
-            "n_outliers": 0, "skipped": False, "status": "no_pdbs",
+            "orthogroup": og,
+            "n_domains": 0,
+            "n_members_total": 0,
+            "n_outliers": 0,
+            "skipped": False,
+            "status": "no_pdbs",
             "paths_written": [],
         }
 
@@ -581,8 +621,12 @@ def process_orthogroup(
         td_path = Path(td)
         for domain_label, members in sorted(by_domain.items()):
             peri_df, pairs_df = compute_for_domain(
-                og, domain_label, members, td_path,
-                cfg=cfg, threads=threads,
+                og,
+                domain_label,
+                members,
+                td_path,
+                cfg=cfg,
+                threads=threads,
             )
             if not peri_df.empty:
                 all_rows.append(peri_df)
@@ -601,8 +645,12 @@ def process_orthogroup(
     if not all_rows:
         logger.info("%s: every domain too small for structural peripherality", og)
         return {
-            "orthogroup": og, "n_domains": len(by_domain), "n_members_total": 0,
-            "n_outliers": 0, "skipped": False, "status": "all_too_small",
+            "orthogroup": og,
+            "n_domains": len(by_domain),
+            "n_members_total": 0,
+            "n_outliers": 0,
+            "skipped": False,
+            "status": "all_too_small",
             "paths_written": paths_written,
         }
 

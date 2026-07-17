@@ -37,10 +37,13 @@ def test_domain_pdb_uri_matches_pipeline_layout(monkeypatch):
 
 
 def test_domain_pdb_uri_honours_override(monkeypatch):
-    monkeypatch.setenv("OUTLIER_DOMAIN_PDB_URI_TEMPLATE",
-                       "s3://b/{run_id}/{og}/{accession}/{label}.pdb")
-    assert server._domain_pdb_uri("OG1", "ACC1", "domain3_copy1", "R") == \
-        "s3://b/R/OG1/ACC1/domain3_copy1.pdb"
+    monkeypatch.setenv(
+        "OUTLIER_DOMAIN_PDB_URI_TEMPLATE", "s3://b/{run_id}/{og}/{accession}/{label}.pdb"
+    )
+    assert (
+        server._domain_pdb_uri("OG1", "ACC1", "domain3_copy1", "R")
+        == "s3://b/R/OG1/ACC1/domain3_copy1.pdb"
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -49,42 +52,49 @@ def test_domain_pdb_uri_honours_override(monkeypatch):
 def _atom(serial: int, resnum: int, plddt: float, atom: str = "CA") -> str:
     # Fixed-width PDB ATOM record so column slices land: name[12:16],
     # resSeq[22:26], tempFactor(pLDDT)[60:66].
-    return (f"ATOM  {serial:>5} {atom:<4} MET A{resnum:>4}    "
-            f"{0.0:8.3f}{0.0:8.3f}{0.0:8.3f}{1.0:6.2f}{plddt:6.2f}           C")
+    return (
+        f"ATOM  {serial:>5} {atom:<4} MET A{resnum:>4}    "
+        f"{0.0:8.3f}{0.0:8.3f}{0.0:8.3f}{1.0:6.2f}{plddt:6.2f}           C"
+    )
 
 
 def _fake_boto3_client(body: bytes | None):
     """Return a stand-in boto3 client. body=None -> get_object raises (missing key)."""
+
     class _Client:
         def get_object(self, Bucket, Key):  # noqa: N803 (boto3 kwarg names)
             if body is None:
                 raise RuntimeError("NoSuchKey")
             return {"Body": io.BytesIO(body)}
+
     return lambda service: _Client()
 
 
 @pytest.fixture
 def _run_loaded(monkeypatch):
     """Pretend a run with a run_id is loaded (what _load_data would return)."""
-    monkeypatch.setattr(server, "_load_data",
-                        lambda: {"metadata": {"run_id": "testrun"}})
+    monkeypatch.setattr(server, "_load_data", lambda: {"metadata": {"run_id": "testrun"}})
 
 
 def test_fetch_parses_plddt_and_coverage(monkeypatch, _run_loaded):
     # Residues 1,2,3,5 (gap at 4) -> span 5, modeled 4, coverage 0.8.
-    pdb = "\n".join([
-        _atom(1, 1, 90.0), _atom(2, 2, 80.0),
-        _atom(3, 3, 70.0), _atom(4, 5, 60.0),
-        # a non-CA atom + a HETATM must be ignored:
-        _atom(5, 1, 10.0, atom="CB"),
-    ]).encode()
+    pdb = "\n".join(
+        [
+            _atom(1, 1, 90.0),
+            _atom(2, 2, 80.0),
+            _atom(3, 3, 70.0),
+            _atom(4, 5, 60.0),
+            # a non-CA atom + a HETATM must be ignored:
+            _atom(5, 1, 10.0, atom="CB"),
+        ]
+    ).encode()
     monkeypatch.setattr(boto3, "client", _fake_boto3_client(pdb))
     out = server._fetch_structure_confidence("ACC1", "OG1", "domain2")
     assert out is not None
     assert out["mean_plddt"] == 75.0
     assert out["min_plddt"] == 60.0
-    assert out["n_residues_modeled"] == 4       # CB ignored
-    assert out["coverage"] == 0.8               # 4 modeled / span 5
+    assert out["n_residues_modeled"] == 4  # CB ignored
+    assert out["coverage"] == 0.8  # 4 modeled / span 5
     assert out["source"] == "domain_sliced_pdb"
 
 

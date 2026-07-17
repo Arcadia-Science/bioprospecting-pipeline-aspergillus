@@ -136,7 +136,7 @@ def test_enrich_adds_sequence_features_from_full_proteins(monkeypatch):
 
     seqs = {
         "A0A1B2C3D4": "NQSHHHAAAACCAAAAAAAAA",  # 1 sequon, 2 Cys, 3 His
-        "P12345": "AAAAAAAAAAAAAAAAAAAA",        # no sequon, no Cys
+        "P12345": "AAAAAAAAAAAAAAAAAAAA",  # no sequon, no Cys
     }
     monkeypatch.setattr(ds, "load_og_full_sequences", lambda og, *, cfg=None: seqs)
     df = pd.DataFrame(

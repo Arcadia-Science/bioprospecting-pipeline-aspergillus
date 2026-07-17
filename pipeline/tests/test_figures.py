@@ -147,8 +147,10 @@ def test_generate_gallery_produces_well_formed_html(tmp_path, cfg_with_bucket):
     # blob the JS will read on page load.
     import json
     import re
-    m = re.search(r'<script id="gallery-data" type="application/json">(.*?)</script>',
-                  html, re.DOTALL)
+
+    m = re.search(
+        r'<script id="gallery-data" type="application/json">(.*?)</script>', html, re.DOTALL
+    )
     assert m, "embedded JSON data block missing"
     data = json.loads(m.group(1).replace("<\\/", "</"))
     assert set(data["per_og_figures"]) == {"OG0000001", "OG0000002"}
@@ -182,8 +184,10 @@ def test_generate_gallery_with_local_uris_uses_relative_paths(tmp_path, cfg_with
     # Per-OG figures live inside the embedded JSON data block (JS-rendered).
     import json
     import re
-    m = re.search(r'<script id="gallery-data" type="application/json">(.*?)</script>',
-                  html, re.DOTALL)
+
+    m = re.search(
+        r'<script id="gallery-data" type="application/json">(.*?)</script>', html, re.DOTALL
+    )
     data = json.loads(m.group(1).replace("<\\/", "</"))
     per_og_url = data["per_og_figures"]["OG0000001"][0]["url"]
     assert "per_og/OG0000001/OG0000001_pca.png" in per_og_url
@@ -207,8 +211,10 @@ def test_generate_gallery_handles_no_figures(tmp_path, cfg_with_bucket):
     assert "Per-OG figures (0 orthogroup" in html
     import json
     import re
-    m = re.search(r'<script id="gallery-data" type="application/json">(.*?)</script>',
-                  html, re.DOTALL)
+
+    m = re.search(
+        r'<script id="gallery-data" type="application/json">(.*?)</script>', html, re.DOTALL
+    )
     data = json.loads(m.group(1).replace("<\\/", "</"))
     assert data["aggregate_figures"] == []
     assert data["per_og_figures"] == {}

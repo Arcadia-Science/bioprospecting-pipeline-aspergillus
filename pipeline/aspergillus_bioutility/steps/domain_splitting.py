@@ -138,7 +138,11 @@ def _process_one(
     try:
         if domain_method == "foldseek_cath":
             return cath_lib.process_orthogroup_cath(
-                og, cfg=cfg, force=force, supersplit=supersplit, threads=foldseek_threads,
+                og,
+                cfg=cfg,
+                force=force,
+                supersplit=supersplit,
+                threads=foldseek_threads,
             )
         return lib.process_orthogroup(
             og,
@@ -170,7 +174,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.domain_method == "foldseek_cath" and args.parallel > 1:
         logger.info(
             "foldseek_cath: %d parallel worker(s) × %d foldseek thread(s) each",
-            args.parallel, foldseek_threads,
+            args.parallel,
+            foldseek_threads,
         )
 
     fn_args = dict(

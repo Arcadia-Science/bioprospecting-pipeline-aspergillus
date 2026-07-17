@@ -59,8 +59,10 @@ def test_compute_for_domain_flags_low_tm_member(local_cfg, monkeypatch, tmp_path
         is_outlier = outlier_acc in str(pdb_a) or outlier_acc in str(pdb_b)
         score = 0.4 if is_outlier else 0.9
         return {
-            "tm_norm_chain1": score, "tm_norm_chain2": score,
-            "tm_avg": score, "rmsd": 1.5,
+            "tm_norm_chain1": score,
+            "tm_norm_chain2": score,
+            "tm_avg": score,
+            "rmsd": 1.5,
         }
 
     monkeypatch.setattr(
@@ -75,7 +77,12 @@ def test_compute_for_domain_flags_low_tm_member(local_cfg, monkeypatch, tmp_path
     workdir = tmp_path / "workdir"
     workdir.mkdir()
     peri_df, pairs_df = lib.compute_for_domain(
-        "OG0000001", "domain1", members, workdir, cfg=local_cfg, threads=1,
+        "OG0000001",
+        "domain1",
+        members,
+        workdir,
+        cfg=local_cfg,
+        threads=1,
     )
     assert not peri_df.empty
     assert len(peri_df) == n_members
@@ -89,8 +96,16 @@ def test_compute_for_domain_flags_low_tm_member(local_cfg, monkeypatch, tmp_path
     assert (rest["mean_tm"] > 0.8).all()
     # Per-pair CSV: N choose 2
     assert len(pairs_df) == n_members * (n_members - 1) // 2
-    assert {"orthogroup", "domain_label", "acc_a", "acc_b",
-            "tm_norm_chain1", "tm_norm_chain2", "tm_avg", "rmsd"} <= set(pairs_df.columns)
+    assert {
+        "orthogroup",
+        "domain_label",
+        "acc_a",
+        "acc_b",
+        "tm_norm_chain1",
+        "tm_norm_chain2",
+        "tm_avg",
+        "rmsd",
+    } <= set(pairs_df.columns)
 
 
 def test_compute_for_domain_emits_nan_rows_when_too_few_members(local_cfg, tmp_path):
@@ -100,7 +115,11 @@ def test_compute_for_domain_emits_nan_rows_when_too_few_members(local_cfg, tmp_p
     convention). The pairs CSV is still empty — no TM-align with <MIN."""
     members = [("A", "s3://fake/A.pdb"), ("B", "s3://fake/B.pdb")]  # only 2
     peri_df, pairs_df = lib.compute_for_domain(
-        "OG0000001", "domain1", members, tmp_path, cfg=local_cfg,
+        "OG0000001",
+        "domain1",
+        members,
+        tmp_path,
+        cfg=local_cfg,
     )
     assert len(peri_df) == 2
     assert peri_df["structural_peripherality_z"].isna().all()
@@ -138,9 +157,15 @@ def test_compute_for_domain_flags_length_outliers_in_pairs(local_cfg, monkeypatc
     # Alignment lengths: A0..A8 ~ 100 aa, A9 = 500 aa. With 9 tight members
     # + 1 extreme outlier the SD-based window cleanly excludes the outlier.
     fake_align = {
-        "A0": "A" * 100, "A1": "A" * 100, "A2": "A" * 101,
-        "A3": "A" * 99, "A4": "A" * 100, "A5": "A" * 100,
-        "A6": "A" * 101, "A7": "A" * 99, "A8": "A" * 100,
+        "A0": "A" * 100,
+        "A1": "A" * 100,
+        "A2": "A" * 101,
+        "A3": "A" * 99,
+        "A4": "A" * 100,
+        "A5": "A" * 100,
+        "A6": "A" * 101,
+        "A7": "A" * 99,
+        "A8": "A" * 100,
         "A9": "A" * 500,
     }
     # Pad to the same MSA width so pairwise_similarity can compute columns.
@@ -152,11 +177,12 @@ def test_compute_for_domain_flags_length_outliers_in_pairs(local_cfg, monkeypatc
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.touch()
         return dest
+
     monkeypatch.setattr(lib, "_download_pdb_to", fake_download)
 
     def fake_tm_detailed(pdb_a, pdb_b):
-        return {"tm_norm_chain1": 0.8, "tm_norm_chain2": 0.8,
-                "tm_avg": 0.8, "rmsd": 1.0}
+        return {"tm_norm_chain1": 0.8, "tm_norm_chain2": 0.8, "tm_avg": 0.8, "rmsd": 1.0}
+
     monkeypatch.setattr(
         "aspergillus_bioutility.lib.tm_scores.pairwise_tm_detailed", fake_tm_detailed
     )
@@ -164,11 +190,15 @@ def test_compute_for_domain_flags_length_outliers_in_pairs(local_cfg, monkeypatc
     workdir = tmp_path / "workdir"
     workdir.mkdir()
     peri_df, pairs_df = lib.compute_for_domain(
-        "OG0000001", "domain1", members, workdir, cfg=local_cfg, threads=1,
+        "OG0000001",
+        "domain1",
+        members,
+        workdir,
+        cfg=local_cfg,
+        threads=1,
     )
     assert not pairs_df.empty
-    expected_cols = {"outlier_a", "outlier_b", "outlier_pair",
-                     "length_mean", "length_std"}
+    expected_cols = {"outlier_a", "outlier_b", "outlier_pair", "length_mean", "length_std"}
     assert expected_cols <= set(pairs_df.columns)
     # A9 (length 500) must be flagged in every pair it participates in.
     a9_pairs = pairs_df[(pairs_df["acc_a"] == "A9") | (pairs_df["acc_b"] == "A9")]

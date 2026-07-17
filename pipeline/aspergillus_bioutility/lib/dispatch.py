@@ -69,50 +69,62 @@ def process_step(
     if step == "domain_splitting":
         if domain_method == "foldseek_cath":
             from aspergillus_bioutility.lib import cath_domain_splitting as cath
+
             return cath.process_orthogroup_cath(og, cfg=cfg, supersplit=supersplit)
         from aspergillus_bioutility.lib import domain_splitting as ds
+
         return ds.process_orthogroup(og, cfg=cfg, enable_subclustering=enable_subclustering)
 
     if step == "domain_properties":
         from aspergillus_bioutility.lib import domain_properties as dp
+
         return dp.process_orthogroup(og, cfg=cfg)
 
     if step == "domain_rf":
         from aspergillus_bioutility.lib import domain_rf as drf
+
         return drf.process_orthogroup(og, cfg=cfg, threads=threads)
 
     if step == "domain_scoping":
         from aspergillus_bioutility.lib import domain_scoping as dsc
+
         return dsc.process_orthogroup(og, cfg=cfg, threads=threads)
 
     if step == "patristic_peripherality":
         from aspergillus_bioutility.lib import patristic_peripherality as pp
+
         return pp.process_orthogroup(og, cfg=cfg)
 
     if step == "msa_complexity":
         from aspergillus_bioutility.lib import msa_complexity as mc
+
         return mc.process_orthogroup(og, cfg=cfg)
 
     if step == "structural_peripherality":
         from aspergillus_bioutility.lib import structural_peripherality as sp
+
         return sp.process_orthogroup(og, cfg=cfg, threads=threads)
 
     if step == "og_structural_alignment":
         # No threads: the Snakefile rule does not pass threads (keeps the
         # internal single-threaded default for parity).
         from aspergillus_bioutility.lib import og_structural_alignment as oga
+
         return oga.process_orthogroup(og, cfg=cfg)
 
     if step == "tm_scores":
         from aspergillus_bioutility.lib import tm_scores as tm
+
         return tm.process_orthogroup(og, cfg=cfg, threads=threads)
 
     if step == "patristic_distances":
         from aspergillus_bioutility.lib import patristic_distances as pd_lib
+
         return pd_lib.process_orthogroup(og, cfg=cfg)
 
     if step == "properties_outliers":
         from aspergillus_bioutility.lib import properties_outliers as po
+
         return po.process_orthogroup(og, cfg=cfg)
 
     raise ValueError(f"unknown step: {step!r} (expected one of {', '.join(STEP_NAMES)})")

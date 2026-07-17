@@ -114,8 +114,9 @@ def _mean_ca_plddt(pdb_path: Path) -> float | None:
 # ---------------------------------------------------------------------------
 
 
-def pick_reference(accs: list[str], ca_by_acc: dict[str, np.ndarray], *,
-                   cfg: Config, og: str) -> str:
+def pick_reference(
+    accs: list[str], ca_by_acc: dict[str, np.ndarray], *, cfg: Config, og: str
+) -> str:
     """Medoid = member with the highest mean TM to the rest, read from the
     `tm_scores` pairwise table. Falls back to the median-chain-length member when
     that table is absent (tm_scores not run for this OG)."""
@@ -125,10 +126,12 @@ def pick_reference(accs: list[str], ca_by_acc: dict[str, np.ndarray], *,
             with bio_io.open_for_read(tm_uri, mode="rb") as fh:
                 pairs = pd.read_csv(_stdlib_io.BytesIO(fh.read()))
             if {"acc_a", "acc_b", "tm_avg"} <= set(pairs.columns) and not pairs.empty:
-                long = pd.concat([
-                    pairs.rename(columns={"acc_a": "acc", "acc_b": "other"})[["acc", "tm_avg"]],
-                    pairs.rename(columns={"acc_b": "acc", "acc_a": "other"})[["acc", "tm_avg"]],
-                ])
+                long = pd.concat(
+                    [
+                        pairs.rename(columns={"acc_a": "acc", "acc_b": "other"})[["acc", "tm_avg"]],
+                        pairs.rename(columns={"acc_b": "acc", "acc_a": "other"})[["acc", "tm_avg"]],
+                    ]
+                )
                 mean_tm = long[long["acc"].isin(accs)].groupby("acc")["tm_avg"].mean()
                 if not mean_tm.empty:
                     return str(mean_tm.idxmax())
@@ -271,13 +274,18 @@ def _write_superposed_pdb(pdb_path: Path, u: np.ndarray, t: np.ndarray, out_path
 # ---------------------------------------------------------------------------
 
 
-def process_orthogroup(og: str, *, cfg: Config | None = None, force: bool = False,
-                       threads: int = 1) -> dict:
+def process_orthogroup(
+    og: str, *, cfg: Config | None = None, force: bool = False, threads: int = 1
+) -> dict:
     """Superpose all structured members onto the OG medoid; write Artifacts A + B."""
     cfg = cfg if cfg is not None else load_config()
     if tm_align is None:
-        return {"orthogroup": og, "skipped": False,
-                "status": "tmtools_unavailable", "paths_written": []}
+        return {
+            "orthogroup": og,
+            "skipped": False,
+            "status": "tmtools_unavailable",
+            "paths_written": [],
+        }
 
     out_json = paths.og_structural_alignment(og, cfg=cfg)
     bundle = paths.og_superposed_bundle(og, cfg=cfg)
@@ -291,9 +299,14 @@ def process_orthogroup(og: str, *, cfg: Config | None = None, force: bool = Fals
     structured = [a for a in full_seqs if ds.pdb_s3_key(a, cfg=cfg) is not None]
     if len(structured) < MIN_MEMBERS_WITH_STRUCTURE:
         logger.info("%s: only %d structured members; skipping", og, len(structured))
-        return {"orthogroup": og, "n_members": len(full_seqs),
-                "n_with_structure": len(structured),
-                "skipped": False, "status": "too_few_structures", "paths_written": []}
+        return {
+            "orthogroup": og,
+            "n_members": len(full_seqs),
+            "n_with_structure": len(structured),
+            "skipped": False,
+            "status": "too_few_structures",
+            "paths_written": [],
+        }
 
     with tempfile.TemporaryDirectory(prefix=f"og_align_{og}_") as td:
         td_path = Path(td)
@@ -311,10 +324,15 @@ def process_orthogroup(og: str, *, cfg: Config | None = None, force: bool = Fals
             ca_by_acc[acc], seq_by_acc[acc] = cs
         accs = sorted(pdb_by_acc)
         if len(accs) < MIN_MEMBERS_WITH_STRUCTURE:
-            return {"orthogroup": og, "n_members": len(full_seqs),
-                    "n_with_structure": len(structured),
-                    "n_superposed": len(accs), "skipped": False, "status": "too_few_pdbs",
-                    "paths_written": []}
+            return {
+                "orthogroup": og,
+                "n_members": len(full_seqs),
+                "n_with_structure": len(structured),
+                "n_superposed": len(accs),
+                "skipped": False,
+                "status": "too_few_pdbs",
+                "paths_written": [],
+            }
 
         reference = pick_reference(accs, ca_by_acc, cfg=cfg, og=og)
         ref_ca, ref_seq = ca_by_acc[reference], seq_by_acc[reference]
@@ -336,24 +354,33 @@ def process_orthogroup(og: str, *, cfg: Config | None = None, force: bool = Fals
                 t = np.asarray(res.t, dtype=float)
                 tm_to_ref = 0.5 * (float(res.tm_norm_chain1) + float(res.tm_norm_chain2))
             _write_superposed_pdb(pdb_by_acc[acc], u, t, superposed_dir / f"{acc}.pdb")
-            members.append({
-                "accession": acc,
-                "is_reference": acc == reference,
-                "transform": _transform_4x4(u, t),
-                "tm_to_reference": round(tm_to_ref, 4),
-                "mean_plddt": _mean_ca_plddt(pdb_by_acc[acc]),
-                "domains": domains.get(acc, []),
-            })
+            members.append(
+                {
+                    "accession": acc,
+                    "is_reference": acc == reference,
+                    "transform": _transform_4x4(u, t),
+                    "tm_to_reference": round(tm_to_ref, 4),
+                    "mean_plddt": _mean_ca_plddt(pdb_by_acc[acc]),
+                    "domains": domains.get(acc, []),
+                }
+            )
 
         # Re-gate: TM-align can fail per member (bad geometry, RuntimeError), and
         # those are `continue`d above. If too few survived, skip rather than emit a
         # degenerate 1- or 2-structure "alignment" claiming status ok.
         if len(members) < MIN_MEMBERS_WITH_STRUCTURE:
-            logger.warning("%s: only %d members superposed after TM-align; skipping",
-                           og, len(members))
-            return {"orthogroup": og, "n_members": len(full_seqs),
-                    "n_with_structure": len(structured), "n_superposed": len(members),
-                    "skipped": False, "status": "too_few_superposed", "paths_written": []}
+            logger.warning(
+                "%s: only %d members superposed after TM-align; skipping", og, len(members)
+            )
+            return {
+                "orthogroup": og,
+                "n_members": len(full_seqs),
+                "n_with_structure": len(structured),
+                "n_superposed": len(members),
+                "skipped": False,
+                "status": "too_few_superposed",
+                "paths_written": [],
+            }
 
         # ---- Focal-domain-centred transforms (superset of the whole-protein one) ----
         # For each base domain with > 3 carriers, a transform that co-aligns that
@@ -361,7 +388,8 @@ def process_orthogroup(og: str, *, cfg: Config | None = None, force: bool = Fals
         # 3D viewer uses the focal domain's transform so single- and multi-domain
         # members don't scatter (a whole-protein fit can only compromise between them).
         per_dom_tf, precomp_meta = _compute_domain_transforms(
-            accs, ca_by_acc, seq_by_acc, domains, og)
+            accs, ca_by_acc, seq_by_acc, domains, og
+        )
         for m in members:
             dt = per_dom_tf.get(m["accession"])
             if dt:

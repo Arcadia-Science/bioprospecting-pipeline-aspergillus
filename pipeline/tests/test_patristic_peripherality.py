@@ -37,7 +37,7 @@ def test_mad_z_obvious_outlier_gets_high_z():
     identical input + one outlier)."""
     v = np.array([1.0, 1.0, 1.0, 1.0, 1.0, 10.0])
     z = lib._mad_z(v)
-    assert abs(z[-1]) > 2.0   # SD fallback gives ~2.7
+    assert abs(z[-1]) > 2.0  # SD fallback gives ~2.7
     assert all(abs(z[:-1]) < 1.0)
 
 
@@ -62,7 +62,8 @@ def test_compute_for_og_aggregates_domains(local_cfg, monkeypatch):
     leaves2 = ["L1", "L2", "L3", "L6"]
     m2 = pd.DataFrame(
         np.eye(4) * 0 + 0.2 - np.eye(4) * 0.2,
-        index=leaves2, columns=leaves2,
+        index=leaves2,
+        columns=leaves2,
     )
 
     # Mock domain discovery + matrix loading. compute_for_og now lists the

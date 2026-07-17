@@ -65,7 +65,10 @@ def main(argv: list[str] | None = None) -> int:
     ogs = orthogroups.resolve_orthogroups(args.orthogroups, cfg=cfg)
     logger.info(
         "Resolved %d orthogroup(s); mode=%s parallel=%d threads=%d",
-        len(ogs), cfg.mode, args.parallel, args.threads,
+        len(ogs),
+        cfg.mode,
+        args.parallel,
+        args.threads,
     )
 
     fn_args = dict(cfg=cfg, force=args.force, threads=args.threads)

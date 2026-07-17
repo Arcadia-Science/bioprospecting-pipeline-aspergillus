@@ -39,6 +39,7 @@ Examples
     python scripts/verify_divergence.py --og OG0000554 --domain domain2 \
         --accession A0A5N6UAI6 --emit-json computed.json
 """
+
 from __future__ import annotations
 import argparse
 import json
@@ -138,8 +139,7 @@ def load_full_chains(args) -> dict[str, str]:
         body = read_s3(tmpl.format(og=args.og))
         if body:
             return by_accession(parse_fasta(body))
-    print("WARNING: no OG full-chain FASTA found; chain_residue will be null.",
-          file=sys.stderr)
+    print("WARNING: no OG full-chain FASTA found; chain_residue will be null.", file=sys.stderr)
     return {}
 
 
@@ -179,11 +179,13 @@ def conservation_profile(alignment: dict[str, str]) -> list[dict]:
         for aa in col:
             counts[aa] = counts.get(aa, 0) + 1
         cons = max(counts, key=counts.get)
-        profile.append({
-            "consensus": cons,
-            "conservation": counts[cons] / n_total,  # gaps count against
-            "occupancy": len(col) / n_total,
-        })
+        profile.append(
+            {
+                "consensus": cons,
+                "conservation": counts[cons] / n_total,  # gaps count against
+                "occupancy": len(col) / n_total,
+            }
+        )
     return profile
 
 
@@ -214,16 +216,18 @@ def divergent_conserved(alignment, target_id, threshold) -> dict:
         if col["consensus"] is None or col["conservation"] < threshold:
             continue
         if is_gap or ch != col["consensus"]:
-            hits.append({
-                "alignment_col": c,
-                "target_residue": None if is_gap else res_no,
-                "near_residue": (res_no if res_no > 0 else 1) if is_gap else None,
-                "kind": "deletion" if is_gap else "substitution",
-                "consensus_aa": col["consensus"],
-                "target_aa": None if is_gap else ch,
-                "conservation": round(col["conservation"], 3),
-                "occupancy": round(col["occupancy"], 3),
-            })
+            hits.append(
+                {
+                    "alignment_col": c,
+                    "target_residue": None if is_gap else res_no,
+                    "near_residue": (res_no if res_no > 0 else 1) if is_gap else None,
+                    "kind": "deletion" if is_gap else "substitution",
+                    "consensus_aa": col["consensus"],
+                    "target_aa": None if is_gap else ch,
+                    "conservation": round(col["conservation"], 3),
+                    "occupancy": round(col["occupancy"], 3),
+                }
+            )
     return {
         "n_columns": len(profile),
         "n_sequences": len(alignment),
@@ -238,8 +242,7 @@ def anchor_chain_residues(result, alignment, target_id, full_chains, span) -> st
     ungapped = "".join(c for c in alignment[target_id] if c not in GAP_CHARS)
     chain_map, basis = None, "domain_local"
     if full_chains and target_id in full_chains:
-        chain_map = map_ungapped_to_chain(ungapped, full_chains[target_id],
-                                          span[0] if span else 1)
+        chain_map = map_ungapped_to_chain(ungapped, full_chains[target_id], span[0] if span else 1)
         basis = "chain_matched" if chain_map else "domain_local"
     if chain_map is None and span and len(ungapped) == span[1] - span[0] + 1:
         chain_map = [span[0] + i for i in range(len(ungapped))]
@@ -257,15 +260,19 @@ def anchor_chain_residues(result, alignment, target_id, full_chains, span) -> st
 # reporting
 # --------------------------------------------------------------------------- #
 def print_table(result: dict) -> None:
-    hdr = f"{'aln_col':>7} {'dom_loc':>7} {'chain':>6}  {'cons':^4} {'tgt':^4} " \
-          f"{'kind':<12} {'conserv':>7} {'occup':>6}"
+    hdr = (
+        f"{'aln_col':>7} {'dom_loc':>7} {'chain':>6}  {'cons':^4} {'tgt':^4} "
+        f"{'kind':<12} {'conserv':>7} {'occup':>6}"
+    )
     print(hdr)
     print("-" * len(hdr))
     for p in result["positions"]:
-        print(f"{p['alignment_col']:>7} {str(p['domain_local_residue']):>7} "
-              f"{str(p['chain_residue']):>6}  {str(p['consensus_aa']):^4} "
-              f"{str(p['target_aa']):^4} {p['kind']:<12} "
-              f"{p['conservation']:>7.3f} {p['occupancy']:>6.3f}")
+        print(
+            f"{p['alignment_col']:>7} {str(p['domain_local_residue']):>7} "
+            f"{str(p['chain_residue']):>6}  {str(p['consensus_aa']):^4} "
+            f"{str(p['target_aa']):^4} {p['kind']:<12} "
+            f"{p['conservation']:>7.3f} {p['occupancy']:>6.3f}"
+        )
 
 
 def diff_against(result: dict, expect: dict) -> int:
@@ -297,14 +304,18 @@ def diff_against(result: dict, expect: dict) -> int:
             print(f"  FAIL col {col}: " + "; ".join(bad))
             fails += 1
         else:
-            print(f"  PASS col {col}  ({got[col]['consensus_aa']}->{got[col]['target_aa']} "
-                  f"@ chain {got[col]['chain_residue']})")
+            print(
+                f"  PASS col {col}  ({got[col]['consensus_aa']}->{got[col]['target_aa']} "
+                f"@ chain {got[col]['chain_residue']})"
+            )
     n_exp, n_got = len(exp), len(got)
     if n_exp != n_got:
         print(f"  FAIL count: recomputed {n_got} positions, MCP reported {n_exp}")
         fails += 1
-    print(f"\n{'ALL PASS' if fails == 0 else f'{fails} FAILURE(S)'} "
-          f"({n_got} recomputed / {n_exp} expected)")
+    print(
+        f"\n{'ALL PASS' if fails == 0 else f'{fails} FAILURE(S)'} "
+        f"({n_got} recomputed / {n_exp} expected)"
+    )
     return fails
 
 
@@ -319,18 +330,25 @@ def default_run_id() -> str:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--og", required=True)
     ap.add_argument("--domain", required=True, help="e.g. domain2")
     ap.add_argument("--accession", required=True)
-    ap.add_argument("--threshold", type=float, default=0.9,
-                    help="conservation threshold (server default 0.9)")
+    ap.add_argument(
+        "--threshold", type=float, default=0.9, help="conservation threshold (server default 0.9)"
+    )
     ap.add_argument("--run-id", default=None)
     ap.add_argument("--aln", help="local .aln (skip S3 fetch)")
     ap.add_argument("--chains", help="local OG full-chain .fa (skip S3 fetch)")
-    ap.add_argument("--span", type=int, nargs=2, metavar=("START", "END"),
-                    help="domain_start domain_end (else from --expect / manifest)")
+    ap.add_argument(
+        "--span",
+        type=int,
+        nargs=2,
+        metavar=("START", "END"),
+        help="domain_start domain_end (else from --expect / manifest)",
+    )
     ap.add_argument("--expect", help="analyze_domain_divergence JSON to diff against")
     ap.add_argument("--emit-json", help="write the recomputed result here")
     args = ap.parse_args()
@@ -342,21 +360,33 @@ def main() -> int:
     full_chains = load_full_chains(args)
     span = resolve_span(args, run_id, expect)
 
-    target_id = (args.accession if args.accession in alignment
-                 else next((k for k in alignment if args.accession in k), None))
+    target_id = (
+        args.accession
+        if args.accession in alignment
+        else next((k for k in alignment if args.accession in k), None)
+    )
     if target_id is None:
         sys.exit(f"{args.accession} not found among {len(alignment)} alignment ids.")
 
     result = divergent_conserved(alignment, target_id, args.threshold)
     basis = anchor_chain_residues(result, alignment, target_id, full_chains, span)
-    result.update({"og": args.og, "accession": args.accession, "domain": args.domain,
-                   "domain_span": list(span) if span else None,
-                   "source": "domain_alignment", "coordinate_basis": basis})
+    result.update(
+        {
+            "og": args.og,
+            "accession": args.accession,
+            "domain": args.domain,
+            "domain_span": list(span) if span else None,
+            "source": "domain_alignment",
+            "coordinate_basis": basis,
+        }
+    )
 
     print(f"# {args.og} / {args.domain} / {args.accession}")
-    print(f"# MSA: {result['n_sequences']} seqs, {result['n_columns']} cols, "
-          f"{result['n_background']} background; span={span}; basis={basis}; "
-          f"threshold={args.threshold}")
+    print(
+        f"# MSA: {result['n_sequences']} seqs, {result['n_columns']} cols, "
+        f"{result['n_background']} background; span={span}; basis={basis}; "
+        f"threshold={args.threshold}"
+    )
     print(f"# {result['n_divergent_conserved']} divergent-conserved position(s)\n")
     print_table(result)
 

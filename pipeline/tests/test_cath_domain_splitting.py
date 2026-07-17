@@ -45,8 +45,17 @@ def test_resolve_cath_raises_on_unresolved():
 
 
 def _hit(qs, qe, bits, ts, te, tl, theader="t", c="1.10.10.10"):
-    return {"query": "A", "qstart": qs, "qend": qe, "bits": bits,
-            "tstart": ts, "tend": te, "tlen": tl, "theader": theader, "cath": c}
+    return {
+        "query": "A",
+        "qstart": qs,
+        "qend": qe,
+        "bits": bits,
+        "tstart": ts,
+        "tend": te,
+        "tlen": tl,
+        "theader": theader,
+        "cath": c,
+    }
 
 
 def test_tile_paints_two_nonoverlapping():
@@ -94,12 +103,14 @@ def test_cluster_singleton():
 
 def test_cluster_separates_two_groups():
     # Two tight pairs (TM~0.9 within, ~0.1 between) -> 2 clusters at cut TM>=0.5.
-    tm = np.array([
-        [1.0, 0.9, 0.1, 0.1],
-        [0.9, 1.0, 0.1, 0.1],
-        [0.1, 0.1, 1.0, 0.9],
-        [0.1, 0.1, 0.9, 1.0],
-    ])
+    tm = np.array(
+        [
+            [1.0, 0.9, 0.1, 0.1],
+            [0.9, 1.0, 0.1, 0.1],
+            [0.1, 0.1, 1.0, 0.9],
+            [0.1, 0.1, 0.9, 1.0],
+        ]
+    )
     clusters = cath.cluster_average_linkage(tm, 0.5)
     assert len(set(clusters.tolist())) == 2
     assert clusters[0] == clusters[1] and clusters[2] == clusters[3]
@@ -137,8 +148,10 @@ def test_segment_tm_matrix_clamps_overshoot(tmp_path, monkeypatch):
         ]
         with open(aln_path, "w") as fh:
             fh.write("\n".join(lines) + "\n")
+
         class _R:  # minimal CompletedProcess stand-in
             returncode = 0
+
         return _R()
 
     monkeypatch.setattr(cath.subprocess, "run", fake_run)
@@ -190,8 +203,17 @@ def test_map_subtypes_ranks_by_span_and_handles_copies():
 
 def test_to_labelled_schema():
     labelled = cath._to_labelled(cath.map_subtypes_to_labels(_domains_frame()))
-    expected = {"query_name", "domain_label", "env_from", "env_to", "target_name",
-                "cath", "struct_subtype", "is_multi_segment", "intersegment_gap"}
+    expected = {
+        "query_name",
+        "domain_label",
+        "env_from",
+        "env_to",
+        "target_name",
+        "cath",
+        "struct_subtype",
+        "is_multi_segment",
+        "intersegment_gap",
+    }
     assert expected <= set(labelled.columns)
     assert (labelled["target_name"] == cath.SOURCE).all()
     assert labelled["env_from"].dtype.kind == "i" and labelled["env_to"].dtype.kind == "i"
@@ -231,10 +253,14 @@ def test_ensure_cath_reference_downloads_when_missing(tmp_path, monkeypatch):
 
     class FakePaginator:
         def paginate(self, Bucket, Prefix):
-            yield {"Contents": [
-                {"Key": "pfx/cath50"}, {"Key": "pfx/cath50.dbtype"},
-                {"Key": "pfx/cath50_ca"}, {"Key": "pfx/other.txt"},  # non-cath50 -> skipped
-            ]}
+            yield {
+                "Contents": [
+                    {"Key": "pfx/cath50"},
+                    {"Key": "pfx/cath50.dbtype"},
+                    {"Key": "pfx/cath50_ca"},
+                    {"Key": "pfx/other.txt"},  # non-cath50 -> skipped
+                ]
+            }
 
     class FakeS3:
         def download_file(self, bucket, key, dest):
@@ -293,14 +319,16 @@ def test_assign_slots_splits_lobes_and_flags_ambiguous():
     # idx: 0=P1-A 1=P1-B 2=P2-A 3=P2-B 4=P3-loneB(early) 5=P4-merged
     accs = ["P1", "P1", "P2", "P2", "P3", "P4"]
     starts = [10, 200, 10, 200, 10, 10]  # P3's lone seg starts early (looks like slot A)
-    tm = np.array([
-        [1.00, 0.30, 0.90, 0.30, 0.30, 0.55],
-        [0.30, 1.00, 0.30, 0.90, 0.85, 0.55],
-        [0.90, 0.30, 1.00, 0.30, 0.30, 0.55],
-        [0.30, 0.90, 0.30, 1.00, 0.85, 0.55],
-        [0.30, 0.85, 0.30, 0.85, 1.00, 0.55],
-        [0.55, 0.55, 0.55, 0.55, 0.55, 1.00],
-    ])
+    tm = np.array(
+        [
+            [1.00, 0.30, 0.90, 0.30, 0.30, 0.55],
+            [0.30, 1.00, 0.30, 0.90, 0.85, 0.55],
+            [0.90, 0.30, 1.00, 0.30, 0.30, 0.55],
+            [0.30, 0.90, 0.30, 1.00, 0.85, 0.55],
+            [0.30, 0.85, 0.30, 0.85, 1.00, 0.55],
+            [0.55, 0.55, 0.55, 0.55, 0.55, 1.00],
+        ]
+    )
     slot_of, ambiguous = cath._assign_slots(accs, starts, tm, k=2, ambig_margin=0.10)
 
     # the two complete proteins' lobes land in different slots
@@ -342,10 +370,13 @@ def _toy_pdb(n_res: int, chain: str = "A", plddt: float = 90.0) -> str:
 # A 3-member OG, all hitting the same CATH-H over residues 1-150 → one domain.
 # `query` carries the `.pdb` extension on purpose, to exercise the query-name
 # normalization in assign_domains (else every match misses → no_clusters).
-_HITS_TSV = "\n".join(
-    f"{acc}.pdb\taf_REF_1_150_3.40.50.720\t1\t150\t200\t1e-30\t900\t0.9\t0.9\t1\t150\t160"
-    for acc in ("A", "B", "C")
-) + "\n"
+_HITS_TSV = (
+    "\n".join(
+        f"{acc}.pdb\taf_REF_1_150_3.40.50.720\t1\t150\t200\t1e-30\t900\t0.9\t0.9\t1\t150\t160"
+        for acc in ("A", "B", "C")
+    )
+    + "\n"
+)
 
 # The OG FASTA and the PDB-chain sequences deliberately DIFFER in length so the
 # test proves the per-domain FASTA is sourced from the PDB chain (fix #1), not
@@ -361,7 +392,8 @@ def _wire_process_orthogroup(monkeypatch, hits_tsv: str) -> dict:
 
     monkeypatch.setattr(cath.paths, "domain_manifest", lambda og, cfg=None: f"manifest://{og}")
     monkeypatch.setattr(
-        cath.paths, "domain_pdb",
+        cath.paths,
+        "domain_pdb",
         lambda og, acc, label, cfg=None: f"pdb://{og}/{acc}/{label}",
     )
     monkeypatch.setattr(cath, "ensure_cath_reference", lambda cfg: None)
@@ -436,7 +468,7 @@ def test_process_orthogroup_cath_end_to_end(monkeypatch):
     assert result["n_members"] == 3
     assert result["n_with_structure"] == 3
     assert result["n_structureless"] == 0
-    assert result["n_clusters"] == 1          # #2: query normalization worked (else no_clusters)
+    assert result["n_clusters"] == 1  # #2: query normalization worked (else no_clusters)
     assert result["n_domain_rows"] == 3
     assert result["annotation_source"] == cath.SOURCE
 

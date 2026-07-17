@@ -44,10 +44,7 @@ from aspergillus_bioutility.lib.domain_splitting import (
 
 logger = logging.getLogger(__name__)
 
-TED_BULK_URL = (
-    "https://zenodo.org/records/13369203/files/"
-    "ted_214m_per_chain_segmentation.tsv.gz"
-)
+TED_BULK_URL = "https://zenodo.org/records/13369203/files/" "ted_214m_per_chain_segmentation.tsv.gz"
 AFDB_ID_PAT = re.compile(r"^AF-([A-Z0-9]+)-F\d+-model_v\d+$")
 
 
@@ -81,8 +78,7 @@ def download_ted_bulk(url: str, dest: Path, *, force: bool = False) -> None:
                 now = time.monotonic()
                 if now - last_print >= 5:
                     pct = 100 * downloaded / total_size if total_size else 0
-                    logger.info("  %.2f/%.2f GB (%.1f%%)", downloaded / 1e9,
-                                total_size / 1e9, pct)
+                    logger.info("  %.2f/%.2f GB (%.1f%%)", downloaded / 1e9, total_size / 1e9, pct)
                     last_print = now
     final = dest.stat().st_size
     logger.info("download complete: %.2f GB", final / 1e9)
@@ -104,15 +100,17 @@ def target_accessions(present_genes_dir: Path, *, skip_ups: set[str] | None = No
     return accs
 
 
-def filter_ted_bulk(bulk_path: Path, cache_path: Path, target_accs: set[str],
-                    *, force: bool = False) -> pd.DataFrame:
+def filter_ted_bulk(
+    bulk_path: Path, cache_path: Path, target_accs: set[str], *, force: bool = False
+) -> pd.DataFrame:
     """Stream the bulk TSV, keep rows whose accession is in target_accs. Cached (TSV.gz)."""
     if not force and cache_path.exists():
         df = pd.read_csv(cache_path, sep="\t")
         logger.info("loaded cached filtered TED slice: %d rows from %s", len(df), cache_path)
         return df
-    logger.info("filtering %s against %d target accessions (~10-20 min)…",
-                bulk_path, len(target_accs))
+    logger.info(
+        "filtering %s against %d target accessions (~10-20 min)…", bulk_path, len(target_accs)
+    )
     rows = []
     n_scanned = 0
     t0 = time.monotonic()
@@ -120,8 +118,9 @@ def filter_ted_bulk(bulk_path: Path, cache_path: Path, target_accs: set[str],
         for line in fh:
             n_scanned += 1
             if n_scanned % 2_000_000 == 0:
-                logger.info("  scanned %d kept %d %.0fs", n_scanned, len(rows),
-                            time.monotonic() - t0)
+                logger.info(
+                    "  scanned %d kept %d %.0fs", n_scanned, len(rows), time.monotonic() - t0
+                )
             tab1 = line.find("\t")
             if tab1 < 0:
                 continue
@@ -137,12 +136,19 @@ def filter_ted_bulk(bulk_path: Path, cache_path: Path, target_accs: set[str],
             # Schema: AFDB_id, md5, nres, n_high, n_med, n_low,
             #         high_consensus, med_consensus, low_consensus, proteome_id
             try:
-                rows.append({
-                    "accession": acc, "length": int(cols[2]),
-                    "n_high": int(cols[3]), "n_med": int(cols[4]), "n_low": int(cols[5]),
-                    "high_consensus": cols[6], "med_consensus": cols[7],
-                    "low_consensus": cols[8], "proteome_id": cols[9],
-                })
+                rows.append(
+                    {
+                        "accession": acc,
+                        "length": int(cols[2]),
+                        "n_high": int(cols[3]),
+                        "n_med": int(cols[4]),
+                        "n_low": int(cols[5]),
+                        "high_consensus": cols[6],
+                        "med_consensus": cols[7],
+                        "low_consensus": cols[8],
+                        "proteome_id": cols[9],
+                    }
+                )
             except ValueError:
                 continue
     df = pd.DataFrame(rows)
@@ -178,8 +184,7 @@ def build_ted_lookup(ted_df: pd.DataFrame) -> dict[str, list[dict]]:
     accessions = ted_df["accession"].to_numpy()
     lengths = ted_df["length"].to_numpy()
     consensus_cols = {
-        level: ted_df[f"{level}_consensus"].to_numpy(dtype=object)
-        for level in TED_CONSENSUS_LEVELS
+        level: ted_df[f"{level}_consensus"].to_numpy(dtype=object) for level in TED_CONSENSUS_LEVELS
     }
     for i in range(len(ted_df)):
         chosen = chosen_level = None
@@ -195,9 +200,17 @@ def build_ted_lookup(ted_df: pd.DataFrame) -> dict[str, list[dict]]:
         for idx, segments in enumerate(chosen):
             start = min(s for s, _ in segments)
             end = max(e for _, e in segments)
-            records.append({"index": idx, "segments": segments, "consensus": chosen_level,
-                            "start": start, "end": end, "length": end - start + 1,
-                            "chain_length": chain_length})
+            records.append(
+                {
+                    "index": idx,
+                    "segments": segments,
+                    "consensus": chosen_level,
+                    "start": start,
+                    "end": end,
+                    "length": end - start + 1,
+                    "chain_length": chain_length,
+                }
+            )
         lookup[accessions[i]] = records
     return lookup
 
@@ -216,16 +229,27 @@ def _build_parser() -> argparse.ArgumentParser:
         description="Download + filter TED bulk segmentation → build ted_lookup.pkl.",
     )
     p.add_argument("--config", type=Path, default=None, help="Path to pipeline.yaml.")
-    p.add_argument("--present-genes-dir", type=Path, default=None,
-                   help="Dir of *_present_genes.txt (default afdb_present_genes_dir).")
+    p.add_argument(
+        "--present-genes-dir",
+        type=Path,
+        default=None,
+        help="Dir of *_present_genes.txt (default afdb_present_genes_dir).",
+    )
     p.add_argument("--zenodo-url", default=TED_BULK_URL, help="TED bulk TSV URL.")
-    p.add_argument("--skip-ups", nargs="*", default=[],
-                   help="UP IDs whose present-genes to ignore (e.g. non-UniProt proteomes).")
+    p.add_argument(
+        "--skip-ups",
+        nargs="*",
+        default=[],
+        help="UP IDs whose present-genes to ignore (e.g. non-UniProt proteomes).",
+    )
     p.add_argument("--upload", action="store_true", help="Upload the pickle to S3.")
     p.add_argument("--force", action="store_true", help="Rebuild even if outputs exist.")
-    p.add_argument("--test", action="store_true",
-                   help="Skip the download; only (re)build the pickle from an existing "
-                        "filtered cache — cheap wiring check.")
+    p.add_argument(
+        "--test",
+        action="store_true",
+        help="Skip the download; only (re)build the pickle from an existing "
+        "filtered cache — cheap wiring check.",
+    )
     return p
 
 
@@ -249,15 +273,19 @@ def main(argv: list[str] | None = None) -> int:
     if not args.test:
         download_ted_bulk(args.zenodo_url, bulk_path, force=args.force)
     elif not cache_path.exists() and not bulk_path.exists():
-        logger.error("--test needs an existing filtered cache (%s) or bulk TSV (%s)",
-                     cache_path, bulk_path)
+        logger.error(
+            "--test needs an existing filtered cache (%s) or bulk TSV (%s)", cache_path, bulk_path
+        )
         return 1
 
     accs = target_accessions(present_dir, skip_ups=set(args.skip_ups))
     logger.info("target accessions across proteomes: %d", len(accs))
     if not accs and not cache_path.exists():
-        logger.error("no target accessions found in %s and no cache — run acquire_structures "
-                     "first to produce *_present_genes.txt", present_dir)
+        logger.error(
+            "no target accessions found in %s and no cache — run acquire_structures "
+            "first to produce *_present_genes.txt",
+            present_dir,
+        )
         return 1
 
     ted_df = filter_ted_bulk(bulk_path, cache_path, accs, force=args.force)

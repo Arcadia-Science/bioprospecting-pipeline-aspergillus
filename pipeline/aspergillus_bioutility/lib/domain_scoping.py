@@ -26,6 +26,7 @@ PDBs, on the same column index as the sequence profile). It is best-effort: it
 needs the sliced PDBs + numpy, and is skipped silently if they are unavailable,
 so it never blocks the sequence artifacts.
 """
+
 from __future__ import annotations
 import json
 import logging
@@ -81,22 +82,25 @@ def _conservation_profile(seqs: list[str]) -> list[dict]:
     for c in range(ncol):
         col = [s[c] for s in seqs if c < len(s) and s[c] not in GAP_CHARS]
         if not col:
-            profile.append({"consensus": None, "conservation": 0.0,
-                            "occupancy": 0.0, "counts": {}})
+            profile.append({"consensus": None, "conservation": 0.0, "occupancy": 0.0, "counts": {}})
             continue
         counts = Counter(col)
         cons = max(counts, key=counts.get)
-        profile.append({
-            "consensus": cons,
-            "conservation": counts[cons] / n_total,
-            "occupancy": len(col) / n_total,
-            "counts": dict(counts),
-        })
+        profile.append(
+            {
+                "consensus": cons,
+                "conservation": counts[cons] / n_total,
+                "occupancy": len(col) / n_total,
+                "counts": dict(counts),
+            }
+        )
     return profile
 
 
 def _divergent_for_target(
-    alignment: dict[str, str], target_id: str, threshold: float,
+    alignment: dict[str, str],
+    target_id: str,
+    threshold: float,
 ) -> list[dict]:
     """Columns where `target_id` breaks an otherwise-conserved column.
     Conservation is measured over the background (all members except target)."""
@@ -114,15 +118,17 @@ def _divergent_for_target(
         if col["consensus"] is None or col["conservation"] < threshold:
             continue
         if is_gap or ch != col["consensus"]:
-            hits.append({
-                "alignment_col": c,
-                "kind": "deletion" if is_gap else "substitution",
-                "consensus_aa": col["consensus"],
-                "target_aa": None if is_gap else ch,
-                "conservation": round(col["conservation"], 3),
-                "occupancy": round(col["occupancy"], 3),
-                "domain_local_residue": (res_no if res_no > 0 else 1) if is_gap else res_no,
-            })
+            hits.append(
+                {
+                    "alignment_col": c,
+                    "kind": "deletion" if is_gap else "substitution",
+                    "consensus_aa": col["consensus"],
+                    "target_aa": None if is_gap else ch,
+                    "conservation": round(col["conservation"], 3),
+                    "occupancy": round(col["occupancy"], 3),
+                    "domain_local_residue": (res_no if res_no > 0 else 1) if is_gap else res_no,
+                }
+            )
     return hits
 
 
@@ -133,8 +139,10 @@ def _manifest_spans(og: str, domain_num: int, cfg: Config) -> dict[str, tuple[in
     try:
         from aspergillus_bioutility.lib.domain_splitting import base_domain
     except Exception:  # noqa: BLE001
+
         def base_domain(label: str) -> str:  # type: ignore
             return str(label).split("_")[0]
+
     base = f"domain{domain_num}"
     out: dict[str, tuple[int, int]] = {}
     try:
@@ -143,8 +151,9 @@ def _manifest_spans(og: str, domain_num: int, cfg: Config) -> dict[str, tuple[in
     except FileNotFoundError:
         return out
     except Exception as exc:  # noqa: BLE001
-        logger.warning("%s: manifest unreadable (%s); chain residues omitted",
-                       og, type(exc).__name__)
+        logger.warning(
+            "%s: manifest unreadable (%s); chain residues omitted", og, type(exc).__name__
+        )
         return out
     for _, r in df.iterrows():
         if base_domain(str(r.get("domain_label", ""))) != base:
@@ -162,6 +171,7 @@ def _manifest_spans(og: str, domain_num: int, cfg: Config) -> dict[str, tuple[in
 def _parse_pdb_ca(text: str) -> tuple[list, list]:
     """Ordered Cα coordinates and pLDDT (B-factor) from a PDB string."""
     import numpy as np
+
     coords, plddt = [], []
     for line in text.splitlines():
         if line.startswith(("ATOM", "HETATM")) and line[12:16].strip() == "CA":
@@ -177,6 +187,7 @@ def _superpose(mob, ref):
     """Kabsch fit of `mob` (Nx3) onto `ref` (Nx3). Returns (R, ref_centroid,
     mob_centroid); apply to any coords X by `(X - mob_centroid) @ R.T + ref_centroid`."""
     import numpy as np
+
     mc, rc = mob.mean(0), ref.mean(0)
     h = (mob - mc).T @ (ref - rc)
     u, _s, vt = np.linalg.svd(h)
@@ -198,7 +209,10 @@ def _col_to_ca_index(gapped: str) -> dict[int, int]:
 
 
 def _structural_conservation(
-    og: str, domain_num: int, alignment: dict[str, str], cfg: Config,
+    og: str,
+    domain_num: int,
+    alignment: dict[str, str],
+    cfg: Config,
 ) -> tuple[list[dict], list[dict]]:
     """Structural conservation + per-member structural-divergent positions, on
     the same alignment-column index as the sequence profile. Returns
@@ -220,9 +234,11 @@ def _structural_conservation(
     ungapped row are skipped; columns with <2 structures are omitted.
     """
     import numpy as np
+
     try:
         from aspergillus_bioutility.lib.domain_splitting import base_domain
     except Exception:  # noqa: BLE001
+
         def base_domain(label: str) -> str:  # type: ignore
             return str(label).split("_")[0]
 
@@ -296,11 +312,17 @@ def _structural_conservation(
             continue
         rmsf = float(np.sqrt(((pts - pts.mean(0)) ** 2).sum(1).mean()))
         pls = [plddt_by_member[a][c] for a in placed_by_member if c in plddt_by_member[a]]
-        cons_rows.append({
-            "orthogroup": og, "domain": f"domain{domain_num}", "alignment_col": c,
-            "n_structures": len(pts), "struct_rmsf": round(rmsf, 3),
-            "mean_plddt": round(sum(pls) / len(pls), 1), "min_plddt": round(min(pls), 1),
-        })
+        cons_rows.append(
+            {
+                "orthogroup": og,
+                "domain": f"domain{domain_num}",
+                "alignment_col": c,
+                "n_structures": len(pts),
+                "struct_rmsf": round(rmsf, 3),
+                "mean_plddt": round(sum(pls) / len(pls), 1),
+                "min_plddt": round(min(pls), 1),
+            }
+        )
 
     # divergent_rows: per member, columns where the OTHERS are structurally tight
     # (background RMSF <= STRUCT_BG_RMSF_MAX) but this member's Cα is far from
@@ -313,8 +335,7 @@ def _structural_conservation(
         span = spans.get(acc)
         offset_ok = span is not None and len(col2idx) == span[1] - span[0] + 1
         for c, coord in placed_by_member[acc].items():
-            others = np.array([m[c] for a, m in placed_by_member.items()
-                               if a != acc and c in m])
+            others = np.array([m[c] for a, m in placed_by_member.items() if a != acc and c in m])
             if len(others) < 3:
                 continue
             centroid = others.mean(0)
@@ -323,23 +344,29 @@ def _structural_conservation(
             if bg_rmsf > STRUCT_BG_RMSF_MAX or dev < STRUCT_DEV_MIN:
                 continue
             local = col2idx[c] + 1
-            div_rows.append({
-                "orthogroup": og, "domain": f"domain{domain_num}", "accession": acc,
-                "alignment_col": c,
-                "domain_local_residue": local,
-                "chain_residue": (span[0] + local - 1) if offset_ok else None,
-                "coordinate_basis": "offset_validated" if offset_ok else None,
-                "target_deviation": round(dev, 3),
-                "background_rmsf": round(bg_rmsf, 3),
-                "deviation_ratio": round(dev / max(bg_rmsf, 0.1), 2),
-                "n_background": len(others),
-                "target_plddt": round(plddt_by_member[acc][c], 1),
-            })
+            div_rows.append(
+                {
+                    "orthogroup": og,
+                    "domain": f"domain{domain_num}",
+                    "accession": acc,
+                    "alignment_col": c,
+                    "domain_local_residue": local,
+                    "chain_residue": (span[0] + local - 1) if offset_ok else None,
+                    "coordinate_basis": "offset_validated" if offset_ok else None,
+                    "target_deviation": round(dev, 3),
+                    "background_rmsf": round(bg_rmsf, 3),
+                    "deviation_ratio": round(dev / max(bg_rmsf, 0.1), 2),
+                    "n_background": len(others),
+                    "target_plddt": round(plddt_by_member[acc][c], 1),
+                }
+            )
     return cons_rows, div_rows
 
 
 def _process_one_domain(
-    og: str, domain_num: int, cfg: Config,
+    og: str,
+    domain_num: int,
+    cfg: Config,
 ) -> tuple[list[dict], list[dict], list[dict], list[dict]]:
     """Return (conservation_rows, divergent_rows, struct_rows, struct_div_rows)
     for one domain, or ([],[],[],[]) if the domain MSA is missing. Structural
@@ -362,9 +389,13 @@ def _process_one_domain(
     profile = _conservation_profile(list(alignment.values()))
     cons_rows = [
         {
-            "orthogroup": og, "domain": dom, "alignment_col": c,
-            "consensus_aa": p["consensus"], "conservation": round(p["conservation"], 4),
-            "occupancy": round(p["occupancy"], 4), "n_seqs": n_seqs,
+            "orthogroup": og,
+            "domain": dom,
+            "alignment_col": c,
+            "consensus_aa": p["consensus"],
+            "conservation": round(p["conservation"], 4),
+            "occupancy": round(p["occupancy"], 4),
+            "n_seqs": n_seqs,
             "residue_counts": json.dumps(p["counts"], separators=(",", ":")),
         }
         for c, p in enumerate(profile)
@@ -388,11 +419,17 @@ def _process_one_domain(
                 if offset_ok:
                     chain = span[0] + local - 1
                     basis = "offset_validated"
-                div_rows.append({
-                    "orthogroup": og, "domain": dom, "accession": acc,
-                    "threshold": thr, **p,
-                    "chain_residue": chain, "coordinate_basis": basis,
-                })
+                div_rows.append(
+                    {
+                        "orthogroup": og,
+                        "domain": dom,
+                        "accession": acc,
+                        "threshold": thr,
+                        **p,
+                        "chain_residue": chain,
+                        "coordinate_basis": basis,
+                    }
+                )
 
     # A3 — per-column structural conservation + per-member structural-divergent
     # positions (best-effort; never blocks A1/A2).
@@ -406,7 +443,11 @@ def _process_one_domain(
 
 
 def process_orthogroup(
-    og: str, *, cfg: Config | None = None, threads: int = 1, force: bool = False,
+    og: str,
+    *,
+    cfg: Config | None = None,
+    threads: int = 1,
+    force: bool = False,
 ) -> dict:
     """Precompute conservation + divergent-position tables for every domain of
     one OG. Returns the per-OG fragment summary dict."""
@@ -414,8 +455,13 @@ def process_orthogroup(
     domain_files = find_domain_fastas(og, cfg=cfg)
     if not domain_files:
         logger.info("%s: no domain FASTAs; skipping", og)
-        return {"orthogroup": og, "n_domains": 0, "skipped": True,
-                "status": "no_domains", "paths_written": []}
+        return {
+            "orthogroup": og,
+            "n_domains": 0,
+            "skipped": True,
+            "status": "no_domains",
+            "paths_written": [],
+        }
 
     written: list[str] = []
     n_ok = 0
@@ -440,11 +486,24 @@ def process_orthogroup(
             pd.DataFrame(cons_rows).to_csv(fh, index=False)
         with bio_io.open_for_write(div_uri, mode="w") as fh:
             # Stable column order even when a domain has zero divergent positions.
-            pd.DataFrame(div_rows, columns=[
-                "orthogroup", "domain", "accession", "threshold", "alignment_col",
-                "kind", "consensus_aa", "target_aa", "conservation", "occupancy",
-                "domain_local_residue", "chain_residue", "coordinate_basis",
-            ]).to_csv(fh, index=False)
+            pd.DataFrame(
+                div_rows,
+                columns=[
+                    "orthogroup",
+                    "domain",
+                    "accession",
+                    "threshold",
+                    "alignment_col",
+                    "kind",
+                    "consensus_aa",
+                    "target_aa",
+                    "conservation",
+                    "occupancy",
+                    "domain_local_residue",
+                    "chain_residue",
+                    "coordinate_basis",
+                ],
+            ).to_csv(fh, index=False)
         written += [cons_uri, div_uri]
         if struct_rows:
             with bio_io.open_for_write(struct_uri, mode="w") as fh:
@@ -457,6 +516,10 @@ def process_orthogroup(
         n_ok += 1
 
     return {
-        "orthogroup": og, "n_domains": len(domain_files), "n_domains_ok": n_ok,
-        "skipped": False, "status": "ok", "paths_written": written,
+        "orthogroup": og,
+        "n_domains": len(domain_files),
+        "n_domains_ok": n_ok,
+        "skipped": False,
+        "status": "ok",
+        "paths_written": written,
     }

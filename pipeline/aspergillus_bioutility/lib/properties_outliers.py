@@ -175,7 +175,9 @@ def _enrich_with_new_features(
                     struct_feats[acc] = props
         logger.info(
             "%s: full-protein structure features for %d/%d proteins",
-            og, len(struct_feats), len(set(accs)),
+            og,
+            len(struct_feats),
+            len(set(accs)),
         )
         for col in dp_lib.STRUCTURE_PROPERTIES:
             df[col] = [struct_feats.get(a, {}).get(col, np.nan) for a in accs]
@@ -237,12 +239,13 @@ def process_orthogroup(
             "paths_written": [],
         }
 
-    struct_tmp = (
-        tempfile.TemporaryDirectory(prefix=f"wpprop_{og}_") if with_structure else None
-    )
+    struct_tmp = tempfile.TemporaryDirectory(prefix=f"wpprop_{og}_") if with_structure else None
     try:
         df = _enrich_with_new_features(
-            og, df, cfg=cfg, with_structure=with_structure,
+            og,
+            df,
+            cfg=cfg,
+            with_structure=with_structure,
             workdir=Path(struct_tmp.name) if struct_tmp else None,
         )
         all_table = _outlier_table_with_consensus(df)

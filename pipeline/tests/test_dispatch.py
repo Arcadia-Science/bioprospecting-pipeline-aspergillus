@@ -67,22 +67,32 @@ def test_dispatch_routes_step(step, modname, fname, threaded, monkeypatch):
 
 def test_domain_splitting_foldseek_cath_branch(monkeypatch):
     from aspergillus_bioutility.lib import cath_domain_splitting as cath
+
     seen: dict = {}
-    monkeypatch.setattr(cath, "process_orthogroup_cath",
-                        lambda og, **kw: (seen.update(kw), {"orthogroup": og})[1])
-    dispatch.process_step("domain_splitting", "OG1", cfg=object(),
-                          domain_method="foldseek_cath", supersplit=False)
+    monkeypatch.setattr(
+        cath, "process_orthogroup_cath", lambda og, **kw: (seen.update(kw), {"orthogroup": og})[1]
+    )
+    dispatch.process_step(
+        "domain_splitting", "OG1", cfg=object(), domain_method="foldseek_cath", supersplit=False
+    )
     assert seen["supersplit"] is False
     assert "threads" not in seen  # cath call is not thread-parameterised in dispatch
 
 
 def test_domain_splitting_per_protein_branch(monkeypatch):
     from aspergillus_bioutility.lib import domain_splitting as ds
+
     seen: dict = {}
-    monkeypatch.setattr(ds, "process_orthogroup",
-                        lambda og, **kw: (seen.update(kw), {"orthogroup": og})[1])
-    dispatch.process_step("domain_splitting", "OG1", cfg=object(),
-                          domain_method="per_protein", enable_subclustering=False)
+    monkeypatch.setattr(
+        ds, "process_orthogroup", lambda og, **kw: (seen.update(kw), {"orthogroup": og})[1]
+    )
+    dispatch.process_step(
+        "domain_splitting",
+        "OG1",
+        cfg=object(),
+        domain_method="per_protein",
+        enable_subclustering=False,
+    )
     assert seen["enable_subclustering"] is False
 
 

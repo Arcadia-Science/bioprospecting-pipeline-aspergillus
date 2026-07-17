@@ -44,27 +44,76 @@ logger = logging.getLogger(__name__)
 
 # Kyte-Doolittle hydropathy.
 _KD = {
-    "A": 1.8, "R": -4.5, "N": -3.5, "D": -3.5, "C": 2.5, "Q": -3.5, "E": -3.5,
-    "G": -0.4, "H": -3.2, "I": 4.5, "L": 3.8, "K": -3.9, "M": 1.9, "F": 2.8,
-    "P": -1.6, "S": -0.8, "T": -0.7, "W": -0.9, "Y": -1.3, "V": 4.2,
+    "A": 1.8,
+    "R": -4.5,
+    "N": -3.5,
+    "D": -3.5,
+    "C": 2.5,
+    "Q": -3.5,
+    "E": -3.5,
+    "G": -0.4,
+    "H": -3.2,
+    "I": 4.5,
+    "L": 3.8,
+    "K": -3.9,
+    "M": 1.9,
+    "F": 2.8,
+    "P": -1.6,
+    "S": -0.8,
+    "T": -0.7,
+    "W": -0.9,
+    "Y": -1.3,
+    "V": 4.2,
 }
 
 # Charge at pH 7 per residue type (His ~10% protonated at pH 7, pKa ~6).
 _CHARGE_PH7 = {"D": -1.0, "E": -1.0, "K": 1.0, "R": 1.0, "H": 0.1}
 _CHARGED = frozenset("DEKRH")
 _THREE_TO_ONE = {
-    "ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C", "GLN": "Q",
-    "GLU": "E", "GLY": "G", "HIS": "H", "ILE": "I", "LEU": "L", "LYS": "K",
-    "MET": "M", "PHE": "F", "PRO": "P", "SER": "S", "THR": "T", "TRP": "W",
-    "TYR": "Y", "VAL": "V",
+    "ALA": "A",
+    "ARG": "R",
+    "ASN": "N",
+    "ASP": "D",
+    "CYS": "C",
+    "GLN": "Q",
+    "GLU": "E",
+    "GLY": "G",
+    "HIS": "H",
+    "ILE": "I",
+    "LEU": "L",
+    "LYS": "K",
+    "MET": "M",
+    "PHE": "F",
+    "PRO": "P",
+    "SER": "S",
+    "THR": "T",
+    "TRP": "W",
+    "TYR": "Y",
+    "VAL": "V",
 }
 
 # Tien et al. 2013 theoretical maximum SASA (A^2) per residue, for relative SASA.
 _MAX_SASA = {
-    "A": 129.0, "R": 274.0, "N": 195.0, "D": 193.0, "C": 167.0, "E": 223.0,
-    "Q": 225.0, "G": 104.0, "H": 224.0, "I": 197.0, "L": 201.0, "K": 236.0,
-    "M": 224.0, "F": 240.0, "P": 159.0, "S": 155.0, "T": 172.0, "W": 285.0,
-    "Y": 263.0, "V": 174.0,
+    "A": 129.0,
+    "R": 274.0,
+    "N": 195.0,
+    "D": 193.0,
+    "C": 167.0,
+    "E": 223.0,
+    "Q": 225.0,
+    "G": 104.0,
+    "H": 224.0,
+    "I": 197.0,
+    "L": 201.0,
+    "K": 236.0,
+    "M": 224.0,
+    "F": 240.0,
+    "P": 159.0,
+    "S": 155.0,
+    "T": 172.0,
+    "W": 285.0,
+    "Y": 263.0,
+    "V": 174.0,
 }
 
 SURFACE_REL_SASA = 0.25  # residue is "exposed" above this relative SASA
@@ -182,7 +231,7 @@ def _count_salt_bridges(residues, unit) -> int:
             atoms = [a for a in res if a.name in _BASIC_ATOMS]
             if atoms:
                 basic.append((atoms, in_unit))
-    cutoff_sq = SALT_BRIDGE_CUTOFF ** 2
+    cutoff_sq = SALT_BRIDGE_CUTOFF**2
     n = 0
     for a_atoms, a_in in acidic:
         for b_atoms, b_in in basic:

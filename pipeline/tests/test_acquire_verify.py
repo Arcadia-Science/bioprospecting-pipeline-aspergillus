@@ -36,7 +36,8 @@ def _mark_complete(cfg, up):
 def _write_tsv(cfg, up, entries):
     cfg.proteome_tables_dir.mkdir(parents=True, exist_ok=True)
     pd.DataFrame({"Entry": entries}).to_csv(
-        cfg.proteome_tables_dir / f"{up}.tsv", sep="\t", index=False)
+        cfg.proteome_tables_dir / f"{up}.tsv", sep="\t", index=False
+    )
 
 
 def _put_pdbs(s3, up, accs):

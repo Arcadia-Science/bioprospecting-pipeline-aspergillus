@@ -52,13 +52,13 @@ HIT_COLUMNS = FORMAT_OUTPUT.split(",")
 class Params:
     """Tunable knobs (defaults match the upstream ``aspdomains`` proof-of-principle)."""
 
-    max_overlap: int = 30            # largest neighbour overlap (aa) that is trimmed not rejected
-    min_hit_length: int = 40         # floor on any painted segment (must be > max_overlap)
+    max_overlap: int = 30  # largest neighbour overlap (aa) that is trimmed not rejected
+    min_hit_length: int = 40  # floor on any painted segment (must be > max_overlap)
     min_target_coverage: float = 0.75  # min frac of the reference CATH domain a segment must cover
-    min_plddt: float = 60.0          # proteins below this mean pLDDT are flagged low_confidence
+    min_plddt: float = 60.0  # proteins below this mean pLDDT are flagged low_confidence
     subtype_method: str = "average"  # linkage method for structural subtyping
-    tm_threshold: float = 0.5        # TM-score cut for merging segments into one subtype
-    ambig_margin: float = 0.10       # supersplit: flag ambiguous if best−2nd slot TM gap < this
+    tm_threshold: float = 0.5  # TM-score cut for merging segments into one subtype
+    ambig_margin: float = 0.10  # supersplit: flag ambiguous if best−2nd slot TM gap < this
 
 
 @dataclass
@@ -176,16 +176,23 @@ def ensure_cath_reference(cfg: Config) -> None:
     """
     dl = Path(cfg.cath_domain_list_local)
     if not dl.exists():
-        logger.info("CATH domain list absent; downloading from s3://%s/%s",
-                    cfg.cath_bucket, cfg.cath_domain_list_key)
+        logger.info(
+            "CATH domain list absent; downloading from s3://%s/%s",
+            cfg.cath_bucket,
+            cfg.cath_domain_list_key,
+        )
         dl.parent.mkdir(parents=True, exist_ok=True)
         ds._s3_client().download_file(cfg.cath_bucket, cfg.cath_domain_list_key, str(dl))
 
     db = Path(cfg.cath_db_local)
     if not db.exists():
         base = cfg.cath_db_prefix.rsplit("/", 1)[-1]  # "cath50"
-        logger.info("CATH50 DB absent; downloading %s* from s3://%s/%s",
-                    base, cfg.cath_bucket, cfg.cath_db_prefix)
+        logger.info(
+            "CATH50 DB absent; downloading %s* from s3://%s/%s",
+            base,
+            cfg.cath_bucket,
+            cfg.cath_db_prefix,
+        )
         db.parent.mkdir(parents=True, exist_ok=True)
         s3 = ds._s3_client()
         n = 0
@@ -225,15 +232,28 @@ def run_foldseek_search(
     try:
         subprocess.run(
             [
-                "foldseek", "easy-search", *pdbs, str(db_path), str(out_hits), str(tmp_dir),
-                "--format-output", FORMAT_OUTPUT, "-e", str(evalue), "--threads", str(threads),
+                "foldseek",
+                "easy-search",
+                *pdbs,
+                str(db_path),
+                str(out_hits),
+                str(tmp_dir),
+                "--format-output",
+                FORMAT_OUTPUT,
+                "-e",
+                str(evalue),
+                "--threads",
+                str(threads),
             ],
-            check=True, capture_output=True, text=True,
+            check=True,
+            capture_output=True,
+            text=True,
         )
     except subprocess.CalledProcessError as exc:
         logger.error(
             "foldseek easy-search failed (exit %s); stderr tail:\n%s",
-            exc.returncode, (exc.stderr or "")[-2000:],
+            exc.returncode,
+            (exc.stderr or "")[-2000:],
         )
         raise
     finally:
@@ -263,10 +283,7 @@ def tile_domains(hits: pd.DataFrame, length: int, params: Params) -> list[Segmen
         if target_coverage < params.min_target_coverage:
             continue
         raw_start, raw_end = int(hit["qstart"]), min(int(hit["qend"]), length)
-        overlaps = [
-            (seg, min(raw_end, seg.end) - max(raw_start, seg.start) + 1)
-            for seg in painted
-        ]
+        overlaps = [(seg, min(raw_end, seg.end) - max(raw_start, seg.start) + 1) for seg in painted]
         overlaps = [(seg, ov) for seg, ov in overlaps if ov > 0]
         if any(ov > params.max_overlap for _, ov in overlaps):
             continue
@@ -279,8 +296,13 @@ def tile_domains(hits: pd.DataFrame, length: int, params: Params) -> list[Segmen
             continue
         painted.append(
             Segment(
-                accession, str(hit["theader"]), str(hit["cath"]),
-                start, end, raw_start, raw_end,
+                accession,
+                str(hit["theader"]),
+                str(hit["cath"]),
+                start,
+                end,
+                raw_start,
+                raw_end,
             )
         )
 
@@ -316,8 +338,14 @@ def assign_domains(
         protein_segments = tile_domains(protein_hits, length, params) if len(protein_hits) else []
         segments.extend(protein_segments)
         protein_rows.append(
-            (accession, length, round(plddt, 2), bool(plddt < params.min_plddt),
-             int(hit_counts.get(accession, 0)), len(protein_segments))
+            (
+                accession,
+                length,
+                round(plddt, 2),
+                bool(plddt < params.min_plddt),
+                int(hit_counts.get(accession, 0)),
+                len(protein_segments),
+            )
         )
 
     domains = pd.DataFrame(
@@ -369,10 +397,22 @@ def segment_tm_matrix(seg_ids: list[str], seg_dir: Path, threads: int) -> np.nda
     try:
         subprocess.run(
             [
-                "foldseek", "easy-search", str(seg_dir), str(seg_dir), str(aln),
+                "foldseek",
+                "easy-search",
+                str(seg_dir),
+                str(seg_dir),
+                str(aln),
                 str(tmp),
-                "-s", "9.5", "--max-seqs", "100000", "-e", "1000",
-                "--format-output", "query,target,alntmscore", "--threads", str(threads),
+                "-s",
+                "9.5",
+                "--max-seqs",
+                "100000",
+                "-e",
+                "1000",
+                "--format-output",
+                "query,target,alntmscore",
+                "--threads",
+                str(threads),
             ],
             check=True,
             capture_output=True,
@@ -381,7 +421,9 @@ def segment_tm_matrix(seg_ids: list[str], seg_dir: Path, threads: int) -> np.nda
     except subprocess.CalledProcessError as exc:
         logger.error(
             "foldseek all-vs-all (subtyping) failed for %s (exit %s); stderr tail:\n%s",
-            seg_dir.name, exc.returncode, (exc.stderr or "")[-2000:],
+            seg_dir.name,
+            exc.returncode,
+            (exc.stderr or "")[-2000:],
         )
         raise
     finally:
@@ -481,7 +523,11 @@ def _assign_slots(
 
 
 def assign_subtypes(
-    domains: pd.DataFrame, structures: Path, params: Params, workroot: Path, threads: int,
+    domains: pd.DataFrame,
+    structures: Path,
+    params: Params,
+    workroot: Path,
+    threads: int,
     supersplit: bool = False,
 ) -> tuple[pd.DataFrame, list[MdsPanel]]:
     """Add ``struct_subtype`` by clustering each CATH-H group's segments by structure.
@@ -523,7 +569,9 @@ def assign_subtypes(
                     Path(structures, f"{row.accession}.pdb").read_text().splitlines(keepends=True)
                 )
             excise_segment(
-                pdb_cache[row.accession], int(row.start), int(row.end),
+                pdb_cache[row.accession],
+                int(row.start),
+                int(row.end),
                 hdir / f"{row.seg_id}.pdb",
             )
             seg_ids.append(row.seg_id)
@@ -599,11 +647,9 @@ def map_subtypes_to_labels(domains: pd.DataFrame) -> pd.DataFrame:
     ordered by position. ``cath`` / ``struct_subtype`` are preserved as provenance columns.
     """
     df = domains.copy()
-    span = (df["end"] - df["start"] + 1)
+    span = df["end"] - df["start"] + 1
     rank = (
-        df.assign(_span=span)
-        .groupby("struct_subtype")["_span"].sum()
-        .sort_values(ascending=False)
+        df.assign(_span=span).groupby("struct_subtype")["_span"].sum().sort_values(ascending=False)
     )
     subtype_to_domain = {st: f"domain{i + 1}" for i, st in enumerate(rank.index)}
     df["_base"] = df["struct_subtype"].map(subtype_to_domain)
@@ -626,7 +672,7 @@ def _to_labelled(domains: pd.DataFrame) -> pd.DataFrame:
             "domain_label": domains["domain_label"].astype(str),
             "env_from": domains["start"].astype(int),
             "env_to": domains["end"].astype(int),
-            "target_name": SOURCE,          # -> manifest `source` column
+            "target_name": SOURCE,  # -> manifest `source` column
             "cath": domains["cath"].astype(str),
             "struct_subtype": domains["struct_subtype"].astype(str),
             "ambiguous": (
@@ -652,27 +698,47 @@ def _summary_from_manifest(og: str, manifest_uri: str, cfg: Config) -> dict:
         m = pd.DataFrame()
     if m.empty or "domain_label" not in m.columns:
         return {
-            "orthogroup": og, "n_members": 0, "n_with_structure": 0, "n_structureless": 0,
-            "n_clusters": 0, "n_domain_rows": 0, "n_subtypes": 0,
-            "annotation_source": SOURCE, "skipped": True, "status": "exists", "paths_written": [],
+            "orthogroup": og,
+            "n_members": 0,
+            "n_with_structure": 0,
+            "n_structureless": 0,
+            "n_clusters": 0,
+            "n_domain_rows": 0,
+            "n_subtypes": 0,
+            "annotation_source": SOURCE,
+            "skipped": True,
+            "status": "exists",
+            "paths_written": [],
         }
     acc_col = "accession" if "accession" in m.columns else "query_name"
     n_struct = int(m[acc_col].nunique())
     n_clusters = int(m["domain_label"].map(ds.base_domain).nunique())
     n_sub = int(m["struct_subtype"].nunique()) if "struct_subtype" in m.columns else n_clusters
     return {
-        "orthogroup": og, "n_members": n_struct, "n_with_structure": n_struct,
-        "n_structureless": 0, "n_clusters": n_clusters, "n_domain_rows": int(len(m)),
-        "n_subtypes": n_sub, "annotation_source": SOURCE, "skipped": True,
-        "status": "exists", "paths_written": [],
+        "orthogroup": og,
+        "n_members": n_struct,
+        "n_with_structure": n_struct,
+        "n_structureless": 0,
+        "n_clusters": n_clusters,
+        "n_domain_rows": int(len(m)),
+        "n_subtypes": n_sub,
+        "annotation_source": SOURCE,
+        "skipped": True,
+        "status": "exists",
+        "paths_written": [],
     }
 
 
 def _skip_summary(og: str, n_members: int, status: str) -> dict:
     return {
-        "orthogroup": og, "n_members": n_members, "n_with_structure": 0,
-        "n_clusters": 0, "skipped": False, "status": status,
-        "annotation_source": SOURCE, "paths_written": [],
+        "orthogroup": og,
+        "n_members": n_members,
+        "n_with_structure": 0,
+        "n_clusters": 0,
+        "skipped": False,
+        "status": status,
+        "annotation_source": SOURCE,
+        "paths_written": [],
     }
 
 
@@ -730,8 +796,11 @@ def process_orthogroup_cath(
 
         # search -> assign -> subtype
         hits_path = run_foldseek_search(
-            pdb_paths, Path(cfg.cath_db_local), td_path / "cath50_hits.tsv",
-            td_path / "search_tmp", threads=threads,
+            pdb_paths,
+            Path(cfg.cath_db_local),
+            td_path / "cath50_hits.tsv",
+            td_path / "search_tmp",
+            threads=threads,
         )
         hits = pd.read_csv(hits_path, sep="\t", names=HIT_COLUMNS)
         if hits.empty:
@@ -747,7 +816,11 @@ def process_orthogroup_cath(
             return _skip_summary(og, len(full_seqs), "no_clusters")
 
         domains, _panels = assign_subtypes(
-            domains_raw, struct_dir, params, td_path / "segments", threads,
+            domains_raw,
+            struct_dir,
+            params,
+            td_path / "segments",
+            threads,
             supersplit=supersplit,
         )
 
@@ -802,7 +875,11 @@ def process_orthogroup_cath(
                 logger.warning(
                     "%s %s: OG FASTA length (%d) != AlphaFold chain length (%d); "
                     "using the PDB chain sequence so domain FASTA slices match the "
-                    "sliced PDBs", og, acc, len(og_seq), len(chain_seq),
+                    "sliced PDBs",
+                    og,
+                    acc,
+                    len(og_seq),
+                    len(chain_seq),
                 )
             seq_source[acc] = chain_seq
 
@@ -821,13 +898,15 @@ def process_orthogroup_cath(
         if n_ambiguous:
             logger.info(
                 "%s: %d segment(s) flagged ambiguous (span >1 slot) — recorded in the "
-                "manifest but excluded from outlier detection", og, n_ambiguous,
+                "manifest but excluded from outlier detection",
+                og,
+                n_ambiguous,
             )
 
     # Coverage accounting (structureless are skipped in this mode — D2).
-    dropped_taxa = sorted({
-        species_by_acc.get(a, a) for a in full_seqs if ds.pdb_s3_key(a, cfg=cfg) is None
-    })
+    dropped_taxa = sorted(
+        {species_by_acc.get(a, a) for a in full_seqs if ds.pdb_s3_key(a, cfg=cfg) is None}
+    )
     if n_structureless:
         pct = 100.0 * n_structureless / max(1, len(full_seqs))
         logger.warning(
@@ -835,7 +914,11 @@ def process_orthogroup_cath(
             "from ALL modalities (%d taxa)%s. This is the foldseek_cath default "
             "(structured-only, no projection); use DOMAIN_METHOD=per_protein to cover "
             "structureless members via HMM projection.",
-            og, n_structureless, len(full_seqs), pct, len(dropped_taxa),
+            og,
+            n_structureless,
+            len(full_seqs),
+            pct,
+            len(dropped_taxa),
             (" [" + ", ".join(dropped_taxa) + "]") if dropped_taxa else "",
         )
 

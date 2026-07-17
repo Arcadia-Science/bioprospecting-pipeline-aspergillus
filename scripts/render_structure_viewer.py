@@ -23,6 +23,7 @@ Example
         --divergence div.json --structure struct.json --detail detail.json \
         --highlight-threshold 0.95 --out viewer.html
 """
+
 from __future__ import annotations
 import argparse
 import html
@@ -98,7 +99,7 @@ def _paler(hexcol: str, amt: float) -> str:
     if len(h) != 6:
         return hexcol
     try:
-        r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+        r, g, b = (int(h[i : i + 2], 16) for i in (0, 2, 4))
     except ValueError:
         return hexcol
     r, g, b = (round(c + (255 - c) * amt) for c in (r, g, b))
@@ -119,7 +120,9 @@ def _seq_highlights(div, highlight):
             continue
         cr = int(p["chain_residue"])
         mut = f"{p.get('consensus_aa', '')}{cr}{p.get('target_aa', '')}"
-        det = f"col {p.get('alignment_col')} · {round((p.get('conservation') or 0) * 100)}% conserved"
+        det = (
+            f"col {p.get('alignment_col')} · {round((p.get('conservation') or 0) * 100)}% conserved"
+        )
         out.append((cr, mut, det))
     return out
 
@@ -135,27 +138,48 @@ def _struct_highlights(struct):
         cr = int(cr)
         dev = p.get("target_deviation")
         pl = p.get("target_plddt")
-        det = (f"Cα {float(dev):.1f} Å off-centroid"
-               f"{f' · pLDDT {pl}' if pl is not None else ''}") if dev is not None else "structurally divergent"
+        det = (
+            (f"Cα {float(dev):.1f} Å off-centroid" f"{f' · pLDDT {pl}' if pl is not None else ''}")
+            if dev is not None
+            else "structurally divergent"
+        )
         out.append((cr, f"chain {cr}", det))
     return out
 
 
-def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style="default",
-          func_sites=None, func_ref=None) -> str:
+def build(
+    pdb_text: str,
+    lib_js: str,
+    *,
+    span,
+    seq_hl,
+    struct_hl,
+    detail,
+    style="default",
+    func_sites=None,
+    func_ref=None,
+) -> str:
     pal = brief_style.palette(style)
     # residue-class marker colours (also used for the CSS chips via --neg/--amber/--violet).
     colors = {"seq": pal["mark_seq"], "struct": pal["mark_struct"], "both": pal["mark_both"]}
     # Functional sites are coloured by KIND (active=red, binding=amber, disulfide=
     # green), distinct from the divergence marks; disulfide pairs are linked by a
     # bond cylinder in the 3D scene.
-    func_cfg = [{"resi": int(f["resi"]), "label": f.get("label", ""),
-                 "kind": f.get("kind", "site"),
-                 "color": brief_style.func_site_color(f.get("kind", "site")),
-                 "partner": (int(f["partner"]) if f.get("partner") is not None else None)}
-                for f in (func_sites or [])]
-    func_kinds_present = [k for k in ("active", "binding", "disulfide", "site")
-                          if any(f["kind"] == k for f in func_cfg)]
+    func_cfg = [
+        {
+            "resi": int(f["resi"]),
+            "label": f.get("label", ""),
+            "kind": f.get("kind", "site"),
+            "color": brief_style.func_site_color(f.get("kind", "site")),
+            "partner": (int(f["partner"]) if f.get("partner") is not None else None),
+        }
+        for f in (func_sites or [])
+    ]
+    func_kinds_present = [
+        k
+        for k in ("active", "binding", "disulfide", "site")
+        if any(f["kind"] == k for f in func_cfg)
+    ]
     d = detail or {}
     acc = d.get("accession", "")
     organism = d.get("organism", "")
@@ -181,19 +205,30 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
     # Sequence section carries every seq break (tagging overlaps as "both");
     # the structural section carries only struct-ONLY residues, so each residue
     # appears exactly once and drives exactly one toggle.
-    seq_items = [(r, "both" if r in both_set else "seq", m,
-                  det + (" · also structurally divergent" if r in both_set else ""))
-                 for r, m, det in seq_hl]
+    seq_items = [
+        (
+            r,
+            "both" if r in both_set else "seq",
+            m,
+            det + (" · also structurally divergent" if r in both_set else ""),
+        )
+        for r, m, det in seq_hl
+    ]
     struct_items = [(r, "struct", m, det) for r, m, det in struct_hl if r not in seq_set]
     # All highlighted residues are shown on the cartoon/backbone only (no
     # sticks): the colour marks the position; sticks added side-chain clutter
     # without adding information for either the sequence or structural class.
     residues_cfg = [{"resi": r, "color": colors[k]} for r, k, _, _ in seq_items + struct_items]
 
-    chips = [f"<span class='tag'><b>{esc(acc)}</b>{' · ' + esc(organism) if organism else ''}</span>"]
+    chips = [
+        f"<span class='tag'><b>{esc(acc)}</b>{' · ' + esc(organism) if organism else ''}</span>"
+    ]
     if og:
-        chips.append(f"<span class='tag'>{esc(og)} · {esc(dom)}"
-                     + (f" · domain chain <b>{s0}–{s1}</b>" if s0 else "") + "</span>")
+        chips.append(
+            f"<span class='tag'>{esc(og)} · {esc(dom)}"
+            + (f" · domain chain <b>{s0}–{s1}</b>" if s0 else "")
+            + "</span>"
+        )
     if plddt is not None:
         chips.append(f"<span class='tag ok'>model pLDDT <b>{plddt:.1f}</b></span>")
 
@@ -201,7 +236,8 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
         return "".join(
             f'<li class="res {k}" data-resi="{r}" role="button" tabindex="0" aria-pressed="true">'
             f'<span class="m">{esc(m)}</span><div class="d">{esc(det)}</div></li>'
-            for r, k, m, det in items)
+            for r, k, m, det in items
+        )
 
     def _capped_reslist(items, show=9):
         """First `show` cards in the grid; any overflow tucked behind a <details>
@@ -210,21 +246,41 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
         head = f'<ul class="reslist">{_reslist(items[:show])}</ul>'
         if len(items) <= show:
             return head
-        return (head +
-                '<details class="more-res" style="margin-top:10px">'
-                '<summary style="cursor:pointer;font-family:var(--mono);font-size:12px;'
-                f'color:var(--teal)">Show {len(items) - show} more</summary>'
-                f'<ul class="reslist" style="margin-top:10px">{_reslist(items[show:])}</ul>'
-                '</details>')
-    seq_html = (f'<p class="sec-label sub">Sequence near-invariant breaks ({len(seq_items)})'
-                ' — toggle to show/hide</p>'
-                f'{_capped_reslist(seq_items)}') if seq_items else ""
-    struct_html = (f'<p class="sec-label sub">Structurally divergent ({len(struct_items)})'
-                   ' — toggle to show/hide</p>'
-                   f'{_capped_reslist(struct_items)}') if struct_items else ""
+        return (
+            head + '<details class="more-res" style="margin-top:10px">'
+            '<summary style="cursor:pointer;font-family:var(--mono);font-size:12px;'
+            f'color:var(--teal)">Show {len(items) - show} more</summary>'
+            f'<ul class="reslist" style="margin-top:10px">{_reslist(items[show:])}</ul>'
+            "</details>"
+        )
+
+    seq_html = (
+        (
+            f'<p class="sec-label sub">Sequence near-invariant breaks ({len(seq_items)})'
+            " — toggle to show/hide</p>"
+            f"{_capped_reslist(seq_items)}"
+        )
+        if seq_items
+        else ""
+    )
+    struct_html = (
+        (
+            f'<p class="sec-label sub">Structurally divergent ({len(struct_items)})'
+            " — toggle to show/hide</p>"
+            f"{_capped_reslist(struct_items)}"
+        )
+        if struct_items
+        else ""
+    )
     has_residues = bool(residues_cfg)
-    toggle_ctrls = ('<button type="button" id="allon" class="btn">show all</button>'
-                    '<button type="button" id="alloff" class="btn">hide all</button>') if has_residues else ""
+    toggle_ctrls = (
+        (
+            '<button type="button" id="allon" class="btn">show all</button>'
+            '<button type="button" id="alloff" class="btn">hide all</button>'
+        )
+        if has_residues
+        else ""
+    )
     # the drag/zoom hint now lives as an in-window overlay (.viewer-hint); no caption
     hint = ""
 
@@ -232,16 +288,21 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
     has_full = s0 is not None and s1 is not None
     # Colour words track the palette so the prose matches the marks: default keeps
     # its red/amber/violet wording (byte-identical); arcadia says purple/blue/blend.
-    seq_c, struct_c, both_c = (("pink", "blue", "a pink-blue blend")
-                               if brief_style.is_arcadia(style) else ("red", "amber", "violet"))
-    lede = ("The protein in cartoon; the outlier domain tinted (the same colour it carries in "
-            f"the orthogroup alignment), and the promising residues highlighted on the backbone — "
-            f"sequence near-invariant breaks in {seq_c}, "
-            f"structurally-divergent positions in {struct_c}, and positions that are both in "
-            f"{both_c}. Drag to rotate; click a residue to isolate it."
-            if (seq_hl or struct_hl) else
-            "The protein in cartoon; the outlier domain tinted (its orthogroup-alignment colour). "
-            "Drag to rotate.")
+    seq_c, struct_c, both_c = (
+        ("pink", "blue", "a pink-blue blend")
+        if brief_style.is_arcadia(style)
+        else ("red", "amber", "violet")
+    )
+    lede = (
+        "The protein in cartoon; the outlier domain tinted (the same colour it carries in "
+        f"the orthogroup alignment), and the promising residues highlighted on the backbone — "
+        f"sequence near-invariant breaks in {seq_c}, "
+        f"structurally-divergent positions in {struct_c}, and positions that are both in "
+        f"{both_c}. Drag to rotate; click a residue to isolate it."
+        if (seq_hl or struct_hl)
+        else "The protein in cartoon; the outlier domain tinted (its orthogroup-alignment colour). "
+        "Drag to rotate."
+    )
 
     cfg = {
         "span": [s0, s1] if has_full else None,
@@ -251,10 +312,18 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
     # Functional sites → one toggleable CARD per KIND present (active / binding /
     # disulfide), in the SAME card format as the residue lists; each card toggles all
     # sites of that kind in the 3D scene (disulfide pairs keep their bond cylinder).
-    _kl = {"active": "active site", "binding": "binding site",
-           "disulfide": "disulfide bond", "site": "site"}
-    func_ref_txt = (f' <a class="uni" href="https://www.uniprot.org/uniprotkb/{esc(func_ref)}/entry" '
-                    f'target="_blank" rel="noopener">{esc(func_ref)}</a>' if func_ref else "")
+    _kl = {
+        "active": "active site",
+        "binding": "binding site",
+        "disulfide": "disulfide bond",
+        "site": "site",
+    }
+    func_ref_txt = (
+        f' <a class="uni" href="https://www.uniprot.org/uniprotkb/{esc(func_ref)}/entry" '
+        f'target="_blank" rel="noopener">{esc(func_ref)}</a>'
+        if func_ref
+        else ""
+    )
     func_by_kind = {}
     for f in func_cfg:
         func_by_kind.setdefault(f["kind"], []).append(f)
@@ -270,23 +339,31 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
             f'<li class="res func" data-func="{k}" style="--fc:{col}" role="button" '
             f'tabindex="0" aria-pressed="true"><span class="m">{esc(label)}</span>'
             f'<div class="d">{esc(det)}</div></li>'
-            for k, label, det, col in items)
+            for k, label, det, col in items
+        )
+
     _fref = f" · from{func_ref_txt}" if func_ref_txt else ""
-    func_html = ((f'<p class="sec-label sub">Functional sites ({len(func_items)}{_fref})'
-                  ' — toggle to show/hide</p>'
-                  + f'<ul class="reslist">{_funclist(func_items)}</ul>')
-                 if func_items else "")
+    func_html = (
+        (
+            f'<p class="sec-label sub">Functional sites ({len(func_items)}{_fref})'
+            " — toggle to show/hide</p>" + f'<ul class="reslist">{_funclist(func_items)}</ul>'
+        )
+        if func_items
+        else ""
+    )
     # single toggle CARD for the outlier domain: OFF by default (protein starts
     # uniformly pale), pressing it paints the domain its full-saturation identity
     # colour UNDER the residue/functional colours.
     dom_html = ""
     if has_full:
         _dspan = f"residues {s0}–{s1}" if (s0 and s1) else "the outlier domain"
-        dom_html = ('<p class="sec-label sub">Outlier domain — toggle to show/hide</p>'
-                    f'<ul class="reslist"><li class="res dom" data-dom="1" '
-                    f'style="--fc:{focal_color}" role="button" tabindex="0" aria-pressed="true">'
-                    f'<span class="m">outlier domain</span>'
-                    f'<div class="d">{esc(_dspan)}</div></li></ul>')
+        dom_html = (
+            '<p class="sec-label sub">Outlier domain — toggle to show/hide</p>'
+            f'<ul class="reslist"><li class="res dom" data-dom="1" '
+            f'style="--fc:{focal_color}" role="button" tabindex="0" aria-pressed="true">'
+            f'<span class="m">outlier domain</span>'
+            f'<div class="d">{esc(_dspan)}</div></li></ul>'
+        )
     # Plain-string template with %%TOKEN%% markers (NOT an f-string / .format) so
     # the brace-heavy inlined library, CSS, and JS need no escaping.
     template = """<!doctype html>
@@ -450,58 +527,80 @@ def build(pdb_text: str, lib_js: str, *, span, seq_hl, struct_hl, detail, style=
     # The WebGL canvas has no intrinsic text alternative; in accessible mode give it
     # a role + label pointing at the residue lists below, which carry the same data
     # as text (WCAG 1.1.1). Omitted for default/arcadia (output unchanged).
-    viewer_aria = (f' role="img" aria-label="Interactive 3D cartoon model of the {esc(protein)}; '
-                   f'the outlier domain is tinted and its divergent residues are colour-marked. '
-                   f'The same residues are listed as text below."'
-                   if brief_style.is_accessible(style) else "")
-    return (template
-            .replace("%%CSS%%", _css)
-            .replace("%%VIEWER_ARIA%%", viewer_aria)
-            .replace("%%CARTOON_DOMAIN%%", focal_color)
-            .replace("%%CARTOON_REST%%", rest_pale)
-            .replace("%%TITLE%%", title)
-            .replace("%%LEDE%%", lede)
-            .replace("%%CHIPS%%", "\n    ".join(chips))
-            .replace("%%TOGGLE_CTRLS%%", toggle_ctrls)
-            .replace("%%DOM_HTML%%", dom_html)
-            .replace("%%FUNC_HTML%%", func_html)
-            .replace("%%HINT%%", hint)
-            .replace("%%SEQ_HTML%%", seq_html)
-            .replace("%%STRUCT_HTML%%", struct_html)
-            .replace("%%OG%%", esc(og))
-            .replace("%%DOM%%", esc(dom))
-            .replace("%%SEQ_C_CAP%%", seq_c.capitalize())
-            .replace("%%STRUCT_C%%", struct_c)
-            .replace("%%BOTH_C%%", both_c)
-            .replace("%%PDB_JSON%%", json.dumps(pdb_text))
-            .replace("%%CFG_JSON%%", json.dumps(cfg))
-            .replace("%%LIB%%", lib_js))
+    viewer_aria = (
+        f' role="img" aria-label="Interactive 3D cartoon model of the {esc(protein)}; '
+        f"the outlier domain is tinted and its divergent residues are colour-marked. "
+        f'The same residues are listed as text below."'
+        if brief_style.is_accessible(style)
+        else ""
+    )
+    return (
+        template.replace("%%CSS%%", _css)
+        .replace("%%VIEWER_ARIA%%", viewer_aria)
+        .replace("%%CARTOON_DOMAIN%%", focal_color)
+        .replace("%%CARTOON_REST%%", rest_pale)
+        .replace("%%TITLE%%", title)
+        .replace("%%LEDE%%", lede)
+        .replace("%%CHIPS%%", "\n    ".join(chips))
+        .replace("%%TOGGLE_CTRLS%%", toggle_ctrls)
+        .replace("%%DOM_HTML%%", dom_html)
+        .replace("%%FUNC_HTML%%", func_html)
+        .replace("%%HINT%%", hint)
+        .replace("%%SEQ_HTML%%", seq_html)
+        .replace("%%STRUCT_HTML%%", struct_html)
+        .replace("%%OG%%", esc(og))
+        .replace("%%DOM%%", esc(dom))
+        .replace("%%SEQ_C_CAP%%", seq_c.capitalize())
+        .replace("%%STRUCT_C%%", struct_c)
+        .replace("%%BOTH_C%%", both_c)
+        .replace("%%PDB_JSON%%", json.dumps(pdb_text))
+        .replace("%%CFG_JSON%%", json.dumps(cfg))
+        .replace("%%LIB%%", lib_js)
+    )
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--pdb", required=True, help="PDB file (full-protein or sliced domain)")
-    ap.add_argument("--lib", default="scripts/assets/3Dmol-min.js",
-                    help="path to an inlined 3Dmol-min.js (download once from 3dmol.org/build/)")
-    ap.add_argument("--domain-span", type=int, nargs=2, metavar=("START", "END"),
-                    help="chain residue range of the outlier domain (tinted teal)")
+    ap.add_argument(
+        "--lib",
+        default="scripts/assets/3Dmol-min.js",
+        help="path to an inlined 3Dmol-min.js (download once from 3dmol.org/build/)",
+    )
+    ap.add_argument(
+        "--domain-span",
+        type=int,
+        nargs=2,
+        metavar=("START", "END"),
+        help="chain residue range of the outlier domain (tinted teal)",
+    )
     ap.add_argument("--divergence", help="analyze_domain_divergence JSON (red residues)")
     ap.add_argument("--structure", help="analyze_structural_divergence JSON (amber residues)")
     ap.add_argument("--detail", help="get_domain_detail JSON (title / provenance)")
-    ap.add_argument("--highlight-threshold", type=float, default=0.95,
-                    help="conservation cutoff for a near-invariant break to be drawn red")
+    ap.add_argument(
+        "--highlight-threshold",
+        type=float,
+        default=0.95,
+        help="conservation cutoff for a near-invariant break to be drawn red",
+    )
     ap.add_argument("--out", default="structure_viewer.html")
-    ap.add_argument("--style", default="default", choices=("default", "arcadia", "arcadia_accessible"),
-                    help="visual style: `default` (legacy), `arcadia` (Arcadia brand palette), "
-                         "or `arcadia_accessible` (arcadia re-tuned to WCAG 2.1 AA).")
+    ap.add_argument(
+        "--style",
+        default="default",
+        choices=("default", "arcadia", "arcadia_accessible"),
+        help="visual style: `default` (legacy), `arcadia` (Arcadia brand palette), "
+        "or `arcadia_accessible` (arcadia re-tuned to WCAG 2.1 AA).",
+    )
     args = ap.parse_args()
 
     lib_path = Path(args.lib)
     if not lib_path.exists():
         raise SystemExit(
             f"3Dmol library not found at {lib_path}. Download it once with:\n"
-            "  curl -sL https://3dmol.org/build/3Dmol-min.js -o scripts/assets/3Dmol-min.js")
+            "  curl -sL https://3dmol.org/build/3Dmol-min.js -o scripts/assets/3Dmol-min.js"
+        )
     pdb_text = Path(args.pdb).read_text()
     lib_js = lib_path.read_text()
     div = json.loads(Path(args.divergence).read_text()) if args.divergence else None
@@ -510,12 +609,21 @@ def main() -> int:
 
     seq_hl = _seq_highlights(div, args.highlight_threshold) if div else []
     struct_hl = _struct_highlights(struct) if struct else []
-    html_out = build(pdb_text, lib_js, span=args.domain_span,
-                     seq_hl=seq_hl, struct_hl=struct_hl, detail=detail, style=args.style)
+    html_out = build(
+        pdb_text,
+        lib_js,
+        span=args.domain_span,
+        seq_hl=seq_hl,
+        struct_hl=struct_hl,
+        detail=detail,
+        style=args.style,
+    )
     html_out = brief_style.finalize_standalone(html_out, args.style)
     Path(args.out).write_text(html_out, encoding="utf-8")
-    print(f"wrote {args.out}  ({len(seq_hl)} red + {len(struct_hl)} amber residues; "
-          f"{len(html_out)//1024} KB self-contained)")
+    print(
+        f"wrote {args.out}  ({len(seq_hl)} red + {len(struct_hl)} amber residues; "
+        f"{len(html_out)//1024} KB self-contained)"
+    )
     print("Publish via the Artifact flow for a shareable interactive viewer.")
     return 0
 

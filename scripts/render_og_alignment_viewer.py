@@ -13,6 +13,7 @@ Inputs are pre-superposed PDB text per member, so the JS just `addModel`s each �
 no matrix maths client-side. Pairs with the candidate brief (embedded as a
 second viewer) and the divergence figure.
 """
+
 from __future__ import annotations
 import argparse
 import html
@@ -24,10 +25,18 @@ import brief_style
 esc = lambda x: html.escape(str(x))  # noqa: E731
 
 
-def build(members: list[dict], *, lib_js: str, focal_accession: str,
-          reference_accession: str = "", style: str = "default",
-          bundle_url: str | None = None, og: str = "", domain: str = "",
-          focal_domain: str = "") -> str:
+def build(
+    members: list[dict],
+    *,
+    lib_js: str,
+    focal_accession: str,
+    reference_accession: str = "",
+    style: str = "default",
+    bundle_url: str | None = None,
+    og: str = "",
+    domain: str = "",
+    focal_domain: str = "",
+) -> str:
     """`members`: list of dicts, each
         {accession, pdb_text (PRE-superposed), tm_to_reference, mean_plddt,
          domains: [{label, start, end}], highlights: [{resi, cls}]}
@@ -44,28 +53,41 @@ def build(members: list[dict], *, lib_js: str, focal_accession: str,
     # focal first, then comparators by descending TM to the reference
     def _order(m):
         return (0 if m["accession"] == focal_accession else 1, -m.get("tm_to_reference", 0))
+
     members = sorted(members, key=_order)
 
     pdbs, cfg_models = [], []
     for m in members:
         pdbs.append(m["pdb_text"])
         is_focal = m["accession"] == focal_accession
-        cfg_models.append({
-            "accession": m["accession"],
-            "is_focal": is_focal,
-            "is_reference": m["accession"] == reference_accession,
-            "tm": round(float(m.get("tm_to_reference", 0)), 3),
-            "domains": [
-                {"start": int(d["start"]), "end": int(d["end"]),
-                 "label": brief_style.base_domain(d["label"]),
-                 "color": dcolors.get(brief_style.base_domain(d["label"]), pal["ink-faint"])}
-                for d in m.get("domains", [])
-            ],
-            "highlights": [{"resi": int(h["resi"]), "cls": h["cls"]}
-                           for h in (m.get("highlights", []) if is_focal else [])],
-        })
-    cfg = {"models": cfg_models, "mark": mark, "focal_domain": focal_domain,
-           "comparator_color": pal["ink-faint"], "focal_base": pal["slate"]}
+        cfg_models.append(
+            {
+                "accession": m["accession"],
+                "is_focal": is_focal,
+                "is_reference": m["accession"] == reference_accession,
+                "tm": round(float(m.get("tm_to_reference", 0)), 3),
+                "domains": [
+                    {
+                        "start": int(d["start"]),
+                        "end": int(d["end"]),
+                        "label": brief_style.base_domain(d["label"]),
+                        "color": dcolors.get(brief_style.base_domain(d["label"]), pal["ink-faint"]),
+                    }
+                    for d in m.get("domains", [])
+                ],
+                "highlights": [
+                    {"resi": int(h["resi"]), "cls": h["cls"]}
+                    for h in (m.get("highlights", []) if is_focal else [])
+                ],
+            }
+        )
+    cfg = {
+        "models": cfg_models,
+        "mark": mark,
+        "focal_domain": focal_domain,
+        "comparator_color": pal["ink-faint"],
+        "focal_base": pal["slate"],
+    }
 
     # per-model checkboxes (all shown by default). The focal protein is listed too
     # so it can be toggled on/off, but marked `data-focal` so "show/hide all"
@@ -92,55 +114,75 @@ def build(members: list[dict], *, lib_js: str, focal_accession: str,
     _foc = brief_style.base_domain(focal_domain) if focal_domain else ""
     legend = "\n    ".join(
         f"<span class='lg'><span class='dot' style='background:{c}'></span>{esc(b)}"
-        + ("<span style='margin-left:5px;font-weight:600;color:var(--ink)'>(focal)</span>"
-           if b == _foc else "")
+        + (
+            "<span style='margin-left:5px;font-weight:600;color:var(--ink)'>(focal)</span>"
+            if b == _foc
+            else ""
+        )
         + "</span>"
         for b, c in dcolors.items()
     )
-    dl = (f"<a class='dl' href='{esc(bundle_url)}' download='{esc(og)}_superposed.tar.gz'>"
-          f"↓ all {len(members)} superposed structures (PyMOL)</a>") if bundle_url else ""
+    dl = (
+        (
+            f"<a class='dl' href='{esc(bundle_url)}' download='{esc(og)}_superposed.tar.gz'>"
+            f"↓ all {len(members)} superposed structures (PyMOL)</a>"
+        )
+        if bundle_url
+        else ""
+    )
 
     if focal_domain:
         title = f"{esc(og)} {esc(focal_domain)} — structural alignment (fit on {esc(focal_domain)})"
-        lede = (f"All {len(members)} members that carry <b>{esc(focal_domain)}</b>, superposed "
-                f"<b>on that domain</b> so its copies co-align regardless of the rest of the chain. "
-                f"Focal <b>{esc(focal_accession)}</b> is opaque with its divergent residues "
-                f"highlighted; comparators are translucent. Toggle any protein on/off — the "
-                f"focal is listed first, tagged “focal”; “show/hide all” acts on the comparators. "
-                f"Spin, reset, or hit “domain only” to collapse every chain to just {esc(focal_domain)}.")
+        lede = (
+            f"All {len(members)} members that carry <b>{esc(focal_domain)}</b>, superposed "
+            f"<b>on that domain</b> so its copies co-align regardless of the rest of the chain. "
+            f"Focal <b>{esc(focal_accession)}</b> is opaque with its divergent residues "
+            f"highlighted; comparators are translucent. Toggle any protein on/off — the "
+            f"focal is listed first, tagged “focal”; “show/hide all” acts on the comparators. "
+            f"Spin, reset, or hit “domain only” to collapse every chain to just {esc(focal_domain)}."
+        )
     else:
         title = f"{esc(og)} {esc(domain)} — full-protein structural alignment"
-        lede = (f"All {len(members)} structured members superposed on a common frame. "
-                f"Focal <b>{esc(focal_accession)}</b> is opaque with its divergent residues "
-                "highlighted; comparators are translucent. Toggle any protein on/off — the "
-                "focal is listed first, tagged “focal”; “show/hide all” acts on the comparators. "
-                "Spin or reset the view. Every annotated domain is coloured to match the architecture plots.")
+        lede = (
+            f"All {len(members)} structured members superposed on a common frame. "
+            f"Focal <b>{esc(focal_accession)}</b> is opaque with its divergent residues "
+            "highlighted; comparators are translucent. Toggle any protein on/off — the "
+            "focal is listed first, tagged “focal”; “show/hide all” acts on the comparators. "
+            "Spin or reset the view. Every annotated domain is coloured to match the architecture plots."
+        )
     # Toolbar mirroring the single-protein viewer (section 4). IDs are prefixed `og-`
     # because the brief embeds BOTH viewers on one page — bare `spin`/`reset`/`domainonly`
     # would collide with section 4's buttons. "domain only" only applies when members were
     # fit on a focal domain. show/hide all act on the COMPARATOR proteins, not residues.
-    domain_only_btn = ('<button type="button" id="og-domainonly" class="btn" aria-pressed="false">'
-                       'domain only</button>' if focal_domain else "")
-    controls = ('<button type="button" id="og-spin" class="btn" aria-pressed="false">spin</button>'
-                '<button type="button" id="og-reset" class="btn">reset view</button>'
-                + domain_only_btn +
-                '<button type="button" id="og-darkdomain" class="btn" aria-pressed="false">'
-                'dark mode</button>'
-                '<button type="button" id="og-show-all" class="btn">show all</button>'
-                '<button type="button" id="og-hide-all" class="btn">hide all</button>')
+    domain_only_btn = (
+        '<button type="button" id="og-domainonly" class="btn" aria-pressed="false">'
+        "domain only</button>"
+        if focal_domain
+        else ""
+    )
+    controls = (
+        '<button type="button" id="og-spin" class="btn" aria-pressed="false">spin</button>'
+        '<button type="button" id="og-reset" class="btn">reset view</button>'
+        + domain_only_btn
+        + '<button type="button" id="og-darkdomain" class="btn" aria-pressed="false">'
+        "dark mode</button>"
+        '<button type="button" id="og-show-all" class="btn">show all</button>'
+        '<button type="button" id="og-hide-all" class="btn">hide all</button>'
+    )
 
     css = brief_style.root_css(style, embed_fonts=False) + _CSS
-    return (_TEMPLATE
-            .replace("%%CSS%%", css)
-            .replace("%%TITLE%%", title)
-            .replace("%%LEDE%%", lede)
-            .replace("%%CONTROLS%%", controls)
-            .replace("%%CHECKBOXES%%", checkboxes)
-            .replace("%%LEGEND%%", legend)
-            .replace("%%DOWNLOAD%%", dl)
-            .replace("%%CFG_JSON%%", json.dumps(cfg))
-            .replace("%%PDBS_JSON%%", json.dumps(pdbs))
-            .replace("%%LIB%%", lib_js))
+    return (
+        _TEMPLATE.replace("%%CSS%%", css)
+        .replace("%%TITLE%%", title)
+        .replace("%%LEDE%%", lede)
+        .replace("%%CONTROLS%%", controls)
+        .replace("%%CHECKBOXES%%", checkboxes)
+        .replace("%%LEGEND%%", legend)
+        .replace("%%DOWNLOAD%%", dl)
+        .replace("%%CFG_JSON%%", json.dumps(cfg))
+        .replace("%%PDBS_JSON%%", json.dumps(pdbs))
+        .replace("%%LIB%%", lib_js)
+    )
 
 
 _CSS = """
@@ -293,17 +335,26 @@ _TEMPLATE = """<!doctype html>
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("alignment_json", help="Artifact A (paths.og_structural_alignment) JSON")
-    ap.add_argument("--superposed-dir", required=True,
-                    help="dir of pre-superposed {accession}.pdb (from the bundle)")
+    ap.add_argument(
+        "--superposed-dir",
+        required=True,
+        help="dir of pre-superposed {accession}.pdb (from the bundle)",
+    )
     ap.add_argument("--focal", required=True, help="focal accession")
-    ap.add_argument("--focal-domain", default="",
-                    help="base domain the members were fit on (enables the "
-                         "'show non-focal domains' toggle; e.g. domain1)")
+    ap.add_argument(
+        "--focal-domain",
+        default="",
+        help="base domain the members were fit on (enables the "
+        "'show non-focal domains' toggle; e.g. domain1)",
+    )
     ap.add_argument("--lib", default="scripts/assets/3Dmol-min.js")
-    ap.add_argument("--style", default="default", choices=("default", "arcadia", "arcadia_accessible"))
+    ap.add_argument(
+        "--style", default="default", choices=("default", "arcadia", "arcadia_accessible")
+    )
     ap.add_argument("--bundle-url", default=None)
     ap.add_argument("--out", default="og_alignment_viewer.html")
     args = ap.parse_args()
@@ -316,11 +367,16 @@ def main() -> int:
         if not pdb.exists():
             continue
         members.append({**m, "pdb_text": pdb.read_text(), "highlights": m.get("highlights", [])})
-    html_out = build(members, lib_js=Path(args.lib).read_text(),
-                     focal_accession=args.focal,
-                     reference_accession=rec.get("reference_accession", ""),
-                     style=args.style, bundle_url=args.bundle_url, og=rec.get("orthogroup", ""),
-                     focal_domain=args.focal_domain)
+    html_out = build(
+        members,
+        lib_js=Path(args.lib).read_text(),
+        focal_accession=args.focal,
+        reference_accession=rec.get("reference_accession", ""),
+        style=args.style,
+        bundle_url=args.bundle_url,
+        og=rec.get("orthogroup", ""),
+        focal_domain=args.focal_domain,
+    )
     html_out = brief_style.finalize_standalone(html_out, args.style)
     Path(args.out).write_text(html_out, encoding="utf-8")
     print(f"wrote {args.out} ({len(members)} models)")

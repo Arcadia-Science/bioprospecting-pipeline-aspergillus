@@ -89,10 +89,10 @@ _TED_CONFIDENCE_RANK = {"TED_high": 0, "TED_med": 1, "TED_low": 2}
 # adjacent domains are side-by-side (not nested); genuine inserted domains that
 # TED is sure about are high-confidence.
 RECONCILE_ARCHITECTURE: bool = True
-RECONCILE_NESTING_THRESHOLD: float = 0.8        # envelope containment to call "nested"
+RECONCILE_NESTING_THRESHOLD: float = 0.8  # envelope containment to call "nested"
 RECONCILE_NESTING_MEMBER_FRACTION: float = 0.8  # frac of the cluster's members nested
-RECONCILE_MINORITY_FRACTION: float = 0.5        # collapse only if present in < this frac of OG
-RECONCILE_LOW_CONF_FRACTION: float = 0.5        # >= this frac of cluster hits low-confidence
+RECONCILE_MINORITY_FRACTION: float = 0.5  # collapse only if present in < this frac of OG
+RECONCILE_LOW_CONF_FRACTION: float = 0.5  # >= this frac of cluster hits low-confidence
 
 _PRESENT_GENES_GLOB = "*_present_genes.txt"
 
@@ -310,8 +310,7 @@ def og_fasta_uri_for_orthogroup(og: str, *, cfg: Config) -> str:
         if bio_io.exists(uri):
             return uri
     raise FileNotFoundError(
-        f"No OG FASTA found for {og} in any configured prefix:\n  "
-        + "\n  ".join(candidates)
+        f"No OG FASTA found for {og} in any configured prefix:\n  " + "\n  ".join(candidates)
     )
 
 
@@ -715,7 +714,9 @@ def chain_sequence_from_pdb(pdb_path: Path) -> str | None:
     except (StopIteration, FileNotFoundError, OSError, ValueError) as exc:
         logger.warning(
             "chain_sequence_from_pdb(%s): %s: %s",
-            pdb_path, type(exc).__name__, exc,
+            pdb_path,
+            type(exc).__name__,
+            exc,
         )
         return None
 
@@ -973,13 +974,17 @@ def write_domain_manifest(og: str, labelled: pd.DataFrame, *, cfg: Config) -> st
     # but no structure" a first-class, queryable fact. `pdb_s3_key` is a cached
     # dict lookup, so one call per unique accession is cheap.
     _struct_by_acc = {
-        acc: pdb_s3_key(acc, cfg=cfg) is not None
-        for acc in df["query_name"].astype(str).unique()
+        acc: pdb_s3_key(acc, cfg=cfg) is not None for acc in df["query_name"].astype(str).unique()
     }
     df["has_structure"] = df["query_name"].astype(str).map(_struct_by_acc)
     cols = [
-        "query_name", "domain_label", "start", "end", "length",
-        "has_structure", "target_name",
+        "query_name",
+        "domain_label",
+        "start",
+        "end",
+        "length",
+        "has_structure",
+        "target_name",
     ]
     if "is_multi_segment" in df.columns:
         df["is_multi_segment"] = df["is_multi_segment"].fillna(False).astype(bool)
@@ -1374,7 +1379,8 @@ def project_missing_members(
             # cluster rather than projecting against a malformed HMM.
             logger.warning(
                 "%s %s: built HMM has no LENG line (length=0); skipping projection",
-                og, label,
+                og,
+                label,
             )
             continue
         # Full-chain candidate sequences so projected env_from/env_to come
@@ -1488,9 +1494,7 @@ def reconcile_consensus_architecture(
     # per (member, base) envelope = (min start, max end) across its segments/rows
     env_by_member: dict[str, dict[str, tuple[int, int]]] = {}
     for (mem, base), g in df.groupby(["query_name", "_base"]):
-        env_by_member.setdefault(mem, {})[base] = (
-            int(g["env_from"].min()), int(g["env_to"].max())
-        )
+        env_by_member.setdefault(mem, {})[base] = (int(g["env_from"].min()), int(g["env_to"].max()))
 
     drop_idx: list = []
     relabel_idx: list = []
@@ -1526,9 +1530,9 @@ def reconcile_consensus_architecture(
         for idx, row in sub.iterrows():
             mem = row["query_name"]
             if primary in env_by_member.get(mem, {}):
-                drop_idx.append(idx)          # member already carries the full domain
+                drop_idx.append(idx)  # member already carries the full domain
             else:
-                relabel_idx.append(idx)        # orphan: same fold, mis-clustered
+                relabel_idx.append(idx)  # orphan: same fold, mis-clustered
             dropped.append((mem, str(row["domain_label"])))
 
     if relabel_idx:
@@ -1630,7 +1634,7 @@ def detect_multimodal_within_tms(
         (xp1, yp1), (xp2, yp2) = peaks[k], peaks[k + 1]
         if xp2 - xp1 < min_peak_separation:
             continue
-        valley_slice = ys[peak_idx[k]:peak_idx[k + 1] + 1]
+        valley_slice = ys[peak_idx[k] : peak_idx[k + 1] + 1]
         if len(valley_slice) == 0:
             continue
         v_local = int(valley_slice.argmin())
@@ -1795,63 +1799,56 @@ def compute_cluster_fold_groups(
 
             if ab_log_path is not None:
                 cross_med = medians[(a, b)]
-                merge_under_median = bool(
-                    not np.isnan(cross_med) and cross_med >= tm_threshold
-                )
+                merge_under_median = bool(not np.isnan(cross_med) and cross_med >= tm_threshold)
                 pooled_within = [
-                    t for t in (within_tms.get(a, []) + within_tms.get(b, []))
-                    if t == t
+                    t for t in (within_tms.get(a, []) + within_tms.get(b, [])) if t == t
                 ]
                 merge_under_mwu, mwu_p, mwu_effect = _mwu_decision(
                     finite_tms, pooled_within, alpha=mwu_alpha
                 )
-                ab_rows.append({
-                    "orthogroup": og,
-                    "cluster_a": a,
-                    "cluster_b": b,
-                    "n_a_sampled": len(samples[a]),
-                    "n_b_sampled": len(samples[b]),
-                    "n_a_total": int(
-                        (labelled["domain_label"] == a).sum()
-                    ),
-                    "n_b_total": int(
-                        (labelled["domain_label"] == b).sum()
-                    ),
-                    # Raw counts (incl. NaN slots so the grid stays
-                    # reconstructible) and counts of finite values.
-                    "cross_n": len(tms),
-                    "cross_n_finite": len(finite_tms),
-                    "within_a_n": len(within_tms.get(a, [])),
-                    "within_b_n": len(within_tms.get(b, [])),
-                    "cross_median": cross_med,
-                    "within_a_median": (
-                        float(np.nanmedian(within_tms[a]))
-                        if within_tms.get(a) else float("nan")
-                    ),
-                    "within_b_median": (
-                        float(np.nanmedian(within_tms[b]))
-                        if within_tms.get(b) else float("nan")
-                    ),
-                    # Accession lists — parallel to the sample order. Combined
-                    # with cross_tms (row-major a-by-b) and within_<x>_tms
-                    # (upper-triangular i<j), these let the AB analysis recover
-                    # which protein contributed each score.
-                    "sample_a_accs": ";".join(acc for acc, _ in samples[a]),
-                    "sample_b_accs": ";".join(acc for acc, _ in samples[b]),
-                    "cross_tms": ";".join(f"{t:.4f}" for t in tms),
-                    "within_a_tms": ";".join(
-                        f"{t:.4f}" for t in within_tms.get(a, [])
-                    ),
-                    "within_b_tms": ";".join(
-                        f"{t:.4f}" for t in within_tms.get(b, [])
-                    ),
-                    "merge_under_median": merge_under_median,
-                    "merge_under_mwu": merge_under_mwu,
-                    "mwu_p": mwu_p,
-                    "mwu_effect": mwu_effect,
-                    "tm_threshold": tm_threshold,
-                    "mwu_alpha": mwu_alpha,
-                })
+                ab_rows.append(
+                    {
+                        "orthogroup": og,
+                        "cluster_a": a,
+                        "cluster_b": b,
+                        "n_a_sampled": len(samples[a]),
+                        "n_b_sampled": len(samples[b]),
+                        "n_a_total": int((labelled["domain_label"] == a).sum()),
+                        "n_b_total": int((labelled["domain_label"] == b).sum()),
+                        # Raw counts (incl. NaN slots so the grid stays
+                        # reconstructible) and counts of finite values.
+                        "cross_n": len(tms),
+                        "cross_n_finite": len(finite_tms),
+                        "within_a_n": len(within_tms.get(a, [])),
+                        "within_b_n": len(within_tms.get(b, [])),
+                        "cross_median": cross_med,
+                        "within_a_median": (
+                            float(np.nanmedian(within_tms[a]))
+                            if within_tms.get(a)
+                            else float("nan")
+                        ),
+                        "within_b_median": (
+                            float(np.nanmedian(within_tms[b]))
+                            if within_tms.get(b)
+                            else float("nan")
+                        ),
+                        # Accession lists — parallel to the sample order. Combined
+                        # with cross_tms (row-major a-by-b) and within_<x>_tms
+                        # (upper-triangular i<j), these let the AB analysis recover
+                        # which protein contributed each score.
+                        "sample_a_accs": ";".join(acc for acc, _ in samples[a]),
+                        "sample_b_accs": ";".join(acc for acc, _ in samples[b]),
+                        "cross_tms": ";".join(f"{t:.4f}" for t in tms),
+                        "within_a_tms": ";".join(f"{t:.4f}" for t in within_tms.get(a, [])),
+                        "within_b_tms": ";".join(f"{t:.4f}" for t in within_tms.get(b, [])),
+                        "merge_under_median": merge_under_median,
+                        "merge_under_mwu": merge_under_mwu,
+                        "mwu_p": mwu_p,
+                        "mwu_effect": mwu_effect,
+                        "tm_threshold": tm_threshold,
+                        "mwu_alpha": mwu_alpha,
+                    }
+                )
 
     # Union-find on labels with median TM ≥ threshold (production rule).
     parent = {lab: lab for lab in labels}
@@ -1905,8 +1902,7 @@ def compute_cluster_fold_groups(
     # + promotion steps.
     if ab_log_path is not None and ab_rows:
         final_for = {
-            putdom: _promote_findom_to_domain(findom)
-            for putdom, findom in relabel.items()
+            putdom: _promote_findom_to_domain(findom) for putdom, findom in relabel.items()
         }
         for row in ab_rows:
             row["cluster_a_final"] = final_for.get(row["cluster_a"], row["cluster_a"])
@@ -1921,9 +1917,7 @@ def compute_cluster_fold_groups(
         # `(cluster_b, cluster_b_final)` then read naturally side-by-side.
         col_order.insert(col_order.index("cluster_a") + 1, "cluster_a_final")
         col_order.insert(col_order.index("cluster_b") + 1, "cluster_b_final")
-        bio_io.atomic_write_dataframe(
-            df_ab[col_order], Path(ab_log_path), index=False
-        )
+        bio_io.atomic_write_dataframe(df_ab[col_order], Path(ab_log_path), index=False)
 
     return relabel
 
@@ -1989,12 +1983,17 @@ def _split_heterogeneous_clusters(
     split_map: dict[str, list[str]] = {}
     next_putdom = (
         max(
-            (int(m.group(1)) for m in (
-                re.match(r"^putdom(\d+)$", str(lab))
-                for lab in labelled["domain_label"].unique()
-            ) if m),
+            (
+                int(m.group(1))
+                for m in (
+                    re.match(r"^putdom(\d+)$", str(lab))
+                    for lab in labelled["domain_label"].unique()
+                )
+                if m
+            ),
             default=0,
-        ) + 1
+        )
+        + 1
     )
 
     # Build a {label: [(acc, path), …]} index over the existing local slices.
@@ -2035,6 +2034,7 @@ def _split_heterogeneous_clusters(
         # vector. Cut height = (1 - valley_tm) so the cut separates
         # exactly the modes the KDE found.
         from scipy.cluster.hierarchy import fcluster, linkage
+
         condensed = D[np.triu_indices_from(D, k=1)]
         try:
             Z = linkage(condensed, method="average")
@@ -2090,9 +2090,7 @@ def _split_heterogeneous_clusters(
         for _acc, sub_id in assignments.items():
             sub_counts[sub_id] += 1
         # Sort sub_ids by (count desc, sub_id asc) — largest first.
-        sub_ids_ranked = sorted(
-            sub_counts, key=lambda s: (-sub_counts[s], s)
-        )
+        sub_ids_ranked = sorted(sub_counts, key=lambda s: (-sub_counts[s], s))
         sub_to_label: dict[int, str] = {}
         for k, sub_id in enumerate(sub_ids_ranked):
             if k == 0:
@@ -2113,7 +2111,9 @@ def _split_heterogeneous_clusters(
             split_map[lab] = new_labels
             logger.info(
                 "%s: split %s into %s (counts: %s); valley_tm=%.3f",
-                og, lab, new_labels,
+                og,
+                lab,
+                new_labels,
                 {sub_to_label[s]: sub_counts[s] for s in unique_subs},
                 valley_tm,
             )
@@ -2190,8 +2190,11 @@ def resolve_within_member_base_domain_overlaps(
 
 def _slice_domain_residues(
     *,
-    og: str, acc: str, label: str,
-    start: int, end: int,
+    og: str,
+    acc: str,
+    label: str,
+    start: int,
+    end: int,
     full_seqs: dict[str, str],
 ) -> tuple[str | None, str]:
     """Slice residues [start..end] (inclusive, 1-indexed) for one (acc, domain)
@@ -2214,7 +2217,12 @@ def _slice_domain_residues(
         logger.warning(
             "%s %s %s: slice [%d:%d] of %d-aa full sequence is empty; "
             "TED coords out of range — domain skipped",
-            og, label, acc, start, end, len(seq),
+            og,
+            label,
+            acc,
+            start,
+            end,
+            len(seq),
         )
         return None, "full"
     return sub, "full"
@@ -2261,7 +2269,10 @@ def _coverage_sanity_check(
             logger.warning(
                 "%s coverage: %s has %d residues in domain intervals "
                 "extending past chain_length=%d (TED coord drift?)",
-                og, acc, out_of_range, chain_len,
+                og,
+                acc,
+                out_of_range,
+                chain_len,
             )
         covered_in_chain = covered - out_of_range
         uncovered = chain_len - covered_in_chain
@@ -2269,7 +2280,11 @@ def _coverage_sanity_check(
             logger.warning(
                 "%s coverage: %s arithmetic mismatch — covered_in_chain=%d, "
                 "uncovered=%d, chain_length=%d (sum=%d)",
-                og, acc, covered_in_chain, uncovered, chain_len,
+                og,
+                acc,
+                covered_in_chain,
+                uncovered,
+                chain_len,
                 covered_in_chain + uncovered,
             )
 
@@ -2328,8 +2343,11 @@ def write_combined_domain_fastas(
             expected_len = end - start + 1
             copy_label = str(row["_domain_label"])
             sub, _src = _slice_domain_residues(
-                og=og, acc=acc, label=copy_label,
-                start=start, end=end,
+                og=og,
+                acc=acc,
+                label=copy_label,
+                start=start,
+                end=end,
                 full_seqs=full_seqs,
             )
             if sub is None:
@@ -2346,7 +2364,13 @@ def write_combined_domain_fastas(
                 logger.warning(
                     "%s %s %s: wrong sliced length — got %d aa, expected %d "
                     "(env=%d-%d); SKIPPING.",
-                    og, copy_label, acc, len(sub), expected_len, start, end,
+                    og,
+                    copy_label,
+                    acc,
+                    len(sub),
+                    expected_len,
+                    start,
+                    end,
                 )
                 continue
             target = str(row["target_name"])
@@ -2356,8 +2380,9 @@ def write_combined_domain_fastas(
             written.append(uri)
     if n_skipped_wrong_length:
         logger.warning(
-            "%s: skipped %d domain entries with wrong sliced length across "
-            "all domain FASTAs", og, n_skipped_wrong_length,
+            "%s: skipped %d domain entries with wrong sliced length across " "all domain FASTAs",
+            og,
+            n_skipped_wrong_length,
         )
 
     # End-of-step audit: log domain coverage vs chain length per protein.
@@ -2417,9 +2442,7 @@ def process_orthogroup(
         # `write_domain_manifest` renames `query_name` -> `accession`; tolerate
         # either so this still works on manifests written by older code paths.
         member_col = "accession" if "accession" in manifest.columns else "query_name"
-        n_members = (
-            int(manifest[member_col].nunique()) if member_col in manifest.columns else 0
-        )
+        n_members = int(manifest[member_col].nunique()) if member_col in manifest.columns else 0
         n_domain_rows = int(len(manifest))
         if "domain_label" in manifest.columns and not manifest.empty:
             n_clusters = int(manifest["domain_label"].astype(str).map(base_domain).nunique())
@@ -2509,7 +2532,11 @@ def process_orthogroup(
             proj_dir = td_path / "hmm_projection"
             proj_dir.mkdir(parents=True, exist_ok=True)
             projected = project_missing_members(
-                og, labelled, full_seqs, proj_dir, cfg=cfg,
+                og,
+                labelled,
+                full_seqs,
+                proj_dir,
+                cfg=cfg,
                 project_to_structureless=project_to_structureless,
             )
             if not projected.empty:
@@ -2546,7 +2573,9 @@ def process_orthogroup(
             if n_reconciled:
                 logger.info(
                     "%s: reconciled %d over-split domain hit(s) into the consensus "
-                    "single domain", og, n_reconciled,
+                    "single domain",
+                    og,
+                    n_reconciled,
                 )
 
         # Slice PDBs locally (don't upload yet — labels may change after
@@ -2563,24 +2592,32 @@ def process_orthogroup(
         n_sub_split = 0
         if enable_subclustering and tm_align is not None:
             labelled, local_slices, split_map = _split_heterogeneous_clusters(
-                og, labelled, local_slices, td_path, cfg=cfg,
+                og,
+                labelled,
+                local_slices,
+                td_path,
+                cfg=cfg,
             )
             n_sub_split = len(split_map)
             if n_sub_split:
                 logger.info(
                     "%s: split %d cluster(s) into sub-clusters: %s",
-                    og, n_sub_split, split_map,
+                    og,
+                    n_sub_split,
+                    split_map,
                 )
 
         # Fold-redundancy detection: TM-align across cluster representatives
         n_merged_groups = 0
         if enable_fold_grouping and labelled["domain_label"].nunique() > 1 and tm_align is not None:
             ab_path = (
-                paths.fold_redundancy_ab_local(og, cfg=cfg)
-                if log_fold_redundancy_ab else None
+                paths.fold_redundancy_ab_local(og, cfg=cfg) if log_fold_redundancy_ab else None
             )
             relabel = compute_cluster_fold_groups(
-                og, labelled, local_slices, ab_log_path=ab_path,
+                og,
+                labelled,
+                local_slices,
+                ab_log_path=ab_path,
             )
             if any(old != new for old, new in relabel.items()):
                 n_merged_groups = sum(1 for v in set(relabel.values()) if "_copy" in v)
@@ -2608,7 +2645,10 @@ def process_orthogroup(
         # ---- Write final outputs to S3 ----
         paths_written: list[str] = []
         combined_uris, _ = write_combined_domain_fastas(
-            og, labelled, full_seqs, cfg=cfg,
+            og,
+            labelled,
+            full_seqs,
+            cfg=cfg,
         )
         paths_written += combined_uris
 
@@ -2628,16 +2668,20 @@ def process_orthogroup(
 
     # Structure-coverage accounting — never let a whole taxon vanish silently.
     placed = set(labelled["query_name"]) if not labelled.empty else set()
-    structureless_placed = no_structure_accs & placed       # rescued into seq modalities
-    structureless_dropped = no_structure_accs - placed       # no model AND no HMM placement
+    structureless_placed = no_structure_accs & placed  # rescued into seq modalities
+    structureless_dropped = no_structure_accs - placed  # no model AND no HMM placement
     n_structureless = len(no_structure_accs)
     dropped_taxa = sorted({species_by_acc.get(a, a) for a in structureless_dropped})
     if n_structureless:
         logger.info(
             "%s: no AlphaFold model for %d/%d members — %d placed into the sequence "
             "modalities by projection, dropped for no structure: %d members / %d taxa%s",
-            og, n_structureless, len(full_seqs), len(structureless_placed),
-            len(structureless_dropped), len(dropped_taxa),
+            og,
+            n_structureless,
+            len(full_seqs),
+            len(structureless_placed),
+            len(structureless_dropped),
+            len(dropped_taxa),
             (" (" + ", ".join(dropped_taxa) + ")") if dropped_taxa else "",
         )
 

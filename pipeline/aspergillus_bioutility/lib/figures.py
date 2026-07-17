@@ -161,22 +161,22 @@ def _safe_int(v, default: int = 0) -> int:
 #: label, tooltip)`. The order is fixed so a reader who learns "first dot =
 #: charge" can read every row at a glance.
 _PHYS_DRIVER_FEATURES: tuple[tuple[str, str, str], ...] = (
-    ("charge_at_pH_7",          "chg",    "charge at pH 7"),
-    ("isoelectric_point",       "pI",     "isoelectric point"),
-    ("gravy_kyte_doolittle",    "GRAVY",  "GRAVY hydropathy"),
-    ("aromaticity",             "aro",    "aromaticity"),
-    ("flexibility_mean",        "flex",   "flexibility (Vihinen)"),
-    ("instability_index",       "instab", "instability index"),
-    ("molar_ext_coeff_reduced", "ε280",   "extinction coefficient (reduced)"),
+    ("charge_at_pH_7", "chg", "charge at pH 7"),
+    ("isoelectric_point", "pI", "isoelectric point"),
+    ("gravy_kyte_doolittle", "GRAVY", "GRAVY hydropathy"),
+    ("aromaticity", "aro", "aromaticity"),
+    ("flexibility_mean", "flex", "flexibility (Vihinen)"),
+    ("instability_index", "instab", "instability index"),
+    ("molar_ext_coeff_reduced", "ε280", "extinction coefficient (reduced)"),
     # added 2026 — sequence-derived (always present)
-    ("acid_charge_shift",       "acidΔ",  "acid charge shift (charge pH3 − pH7)"),
-    ("cys_fraction",            "cys",    "cysteine fraction (disulfide proxy)"),
-    ("glyc_sequon_density",     "glyc",   "N-glycosylation sequon density"),
+    ("acid_charge_shift", "acidΔ", "acid charge shift (charge pH3 − pH7)"),
+    ("cys_fraction", "cys", "cysteine fraction (disulfide proxy)"),
+    ("glyc_sequon_density", "glyc", "N-glycosylation sequon density"),
     # added 2026 — structure-derived (present when the sliced PDB was available)
-    ("surface_charge_at_pH7",   "sChg",   "surface charge at pH 7 (SASA-exposed)"),
-    ("surface_gravy",           "sGRV",   "surface hydropathy (SASA-exposed)"),
-    ("frac_charged_surface",    "sChgF",  "charged fraction of surface residues"),
-    ("n_salt_bridges_per100",   "salt",   "salt bridges per 100 residues"),
+    ("surface_charge_at_pH7", "sChg", "surface charge at pH 7 (SASA-exposed)"),
+    ("surface_gravy", "sGRV", "surface hydropathy (SASA-exposed)"),
+    ("frac_charged_surface", "sChgF", "charged fraction of surface residues"),
+    ("n_salt_bridges_per100", "salt", "salt bridges per 100 residues"),
 )
 #: `|z| ≥ threshold` colours the circle filled (red if z > 0, blue if z < 0).
 #: Matches `domain_properties.DRIVER_Z_THRESHOLD` so the dashboard's filled
@@ -208,8 +208,12 @@ def _load_human_orthologs(tsv_path: Path | None) -> dict[str, list[dict]]:
     try:
         df = pd.read_csv(tsv_path, sep="\t")
     except Exception as exc:  # noqa: BLE001
-        logger.warning("human ortholog TSV unreadable at %s (%s); skipping",
-                       tsv_path, type(exc).__name__, exc_info=True)
+        logger.warning(
+            "human ortholog TSV unreadable at %s (%s); skipping",
+            tsv_path,
+            type(exc).__name__,
+            exc_info=True,
+        )
         return {}
     out: dict[str, list[dict]] = {}
     for _, r in df.iterrows():
@@ -222,23 +226,30 @@ def _load_human_orthologs(tsv_path: Path | None) -> dict[str, list[dict]]:
         # UniProt `Gene Names` is space-separated; the FIRST symbol is the
         # primary name. Keep the rest in `all_genes` for the detail panel.
         primary_gene = gene_field.split()[0] if gene_field else ""
-        out.setdefault(og, []).append({
-            "human_acc": str(r.get("human", "")) if pd.notna(r.get("human")) else "",
-            "gene": primary_gene,
-            "all_genes": gene_field,
-            "protein_name": (str(r.get("Protein names", "")) if pd.notna(r.get("Protein names")) else ""),
-            "pident": _safe_float(r.get("top_pident")),
-            "qcov": _safe_float(r.get("top_qcov")),
-            "tcov": _safe_float(r.get("top_tcov")),
-            "confidence": (str(r.get("confidence", "")) if pd.notna(r.get("confidence")) else ""),
-        })
+        out.setdefault(og, []).append(
+            {
+                "human_acc": str(r.get("human", "")) if pd.notna(r.get("human")) else "",
+                "gene": primary_gene,
+                "all_genes": gene_field,
+                "protein_name": (
+                    str(r.get("Protein names", "")) if pd.notna(r.get("Protein names")) else ""
+                ),
+                "pident": _safe_float(r.get("top_pident")),
+                "qcov": _safe_float(r.get("top_qcov")),
+                "tcov": _safe_float(r.get("top_tcov")),
+                "confidence": (
+                    str(r.get("confidence", "")) if pd.notna(r.get("confidence")) else ""
+                ),
+            }
+        )
     for hits in out.values():
         hits.sort(key=lambda h: -(h["pident"] or 0))
     return out
 
 
 def _load_domain_spans(
-    triage_rows: list[dict], cfg,
+    triage_rows: list[dict],
+    cfg,
 ) -> dict[tuple[str, str, str], tuple[int, int]]:
     """Per-(OG, base_domain, accession) `(start, end)` residue positions in
     the parent protein, looked up from each OG's `paths.domain_manifest`
@@ -273,7 +284,8 @@ def _load_domain_spans(
         except Exception as exc:  # noqa: BLE001
             logger.warning(
                 "domain manifest unreadable for %s (%s); spans omitted",
-                og, type(exc).__name__,
+                og,
+                type(exc).__name__,
             )
             continue
         if df.empty or not {"accession", "domain_label", "start", "end"} <= set(df.columns):
@@ -296,7 +308,8 @@ def _load_domain_spans(
 
 
 def _load_phys_drivers(
-    triage_rows: list[dict], cfg,
+    triage_rows: list[dict],
+    cfg,
 ) -> dict[tuple[str, str, str], dict[str, float]]:
     """Per-(OG, base_domain, accession) physchem property z-vector, lazy-loaded
     from the per-domain outlier-analysis TSVs that `domain_properties` writes
@@ -340,7 +353,10 @@ def _load_phys_drivers(
         except Exception as exc:  # noqa: BLE001
             logger.warning(
                 "physchem outlier TSV unreadable for %s domain%d (%s); "
-                "drivers omitted for these rows", og, d, type(exc).__name__,
+                "drivers omitted for these rows",
+                og,
+                d,
+                type(exc).__name__,
             )
             continue
         if df.empty or "protein_id" not in df.columns:
@@ -350,7 +366,9 @@ def _load_phys_drivers(
             acc = parse_parent_protein_id(str(row["protein_id"]))
             vec: dict[str, float] = {}
             for prop, zc in zip(
-                [p for p, _, _ in _PHYS_DRIVER_FEATURES], z_cols, strict=True,
+                [p for p, _, _ in _PHYS_DRIVER_FEATURES],
+                z_cols,
+                strict=True,
             ):
                 if zc in df.columns:
                     v = row[zc]
@@ -372,9 +390,14 @@ def _load_triage_rows(triage_csv_path: Path | None) -> list[dict]:
     try:
         df = pd.read_csv(triage_csv_path)
     except Exception as exc:  # noqa: BLE001
-        logger.warning("triage CSV unreadable at %s (%s); table will be empty",
-                       triage_csv_path, type(exc).__name__, exc_info=True)
+        logger.warning(
+            "triage CSV unreadable at %s (%s); table will be empty",
+            triage_csv_path,
+            type(exc).__name__,
+            exc_info=True,
+        )
         return []
+
     def _safe_str(val) -> str:
         # `str(NaN)` returns "nan" (truthy), so `str(val) or ""` doesn't
         # catch NaN-valued IDs. Use pd.isna so missing IDs render as "".
@@ -382,33 +405,41 @@ def _load_triage_rows(triage_csv_path: Path | None) -> list[dict]:
 
     rows: list[dict] = []
     for _, r in df.iterrows():
-        rows.append({
-            "og": _safe_str(r.get("orthogroup")),
-            "domain": _safe_str(r.get("domain")),
-            "accession": _safe_str(r.get("accession")),
-            "gene": (str(r.get("gene_primary", "")) or "") if pd.notna(r.get("gene_primary")) else "",
-            "protein_name": (str(r.get("protein_name", "")) or "") if pd.notna(r.get("protein_name")) else "",
-            "organism": (str(r.get("organism", "")) or "") if pd.notna(r.get("organism")) else "",
-            "physchem_z": _safe_float(r.get("physchem_z")),
-            "patristic_z": _safe_float(r.get("patristic_z")),
-            "structural_z": _safe_float(r.get("structural_z")),
-            "is_physchem_outlier": _safe_bool(r.get("is_physchem_outlier", False)),
-            "is_patristic_outlier": _safe_bool(r.get("is_patristic_outlier", False)),
-            "is_structural_outlier": _safe_bool(r.get("is_structural_outlier", False)),
-            # FDR-controlled flags + q-values (BH across the whole modality).
-            # `_safe_bool` returns False for NaN; backward-compat with
-            # cross_modality CSVs from before the FDR machinery was added.
-            "is_physchem_outlier_fdr": _safe_bool(r.get("is_physchem_outlier_fdr", False)),
-            "is_patristic_outlier_fdr": _safe_bool(r.get("is_patristic_outlier_fdr", False)),
-            "is_structural_outlier_fdr": _safe_bool(r.get("is_structural_outlier_fdr", False)),
-            "physchem_q": _safe_float(r.get("physchem_q")),
-            "patristic_q": _safe_float(r.get("patristic_q")),
-            "structural_q": _safe_float(r.get("structural_q")),
-            "n_mod": _safe_int(r.get("n_modalities_flagging")),
-            "n_mod_fdr": _safe_int(r.get("n_modalities_flagging_fdr")),
-            "max_z": _safe_float(r.get("max_z")),
-            "min_q": _safe_float(r.get("min_q")),
-        })
+        rows.append(
+            {
+                "og": _safe_str(r.get("orthogroup")),
+                "domain": _safe_str(r.get("domain")),
+                "accession": _safe_str(r.get("accession")),
+                "gene": (str(r.get("gene_primary", "")) or "")
+                if pd.notna(r.get("gene_primary"))
+                else "",
+                "protein_name": (str(r.get("protein_name", "")) or "")
+                if pd.notna(r.get("protein_name"))
+                else "",
+                "organism": (str(r.get("organism", "")) or "")
+                if pd.notna(r.get("organism"))
+                else "",
+                "physchem_z": _safe_float(r.get("physchem_z")),
+                "patristic_z": _safe_float(r.get("patristic_z")),
+                "structural_z": _safe_float(r.get("structural_z")),
+                "is_physchem_outlier": _safe_bool(r.get("is_physchem_outlier", False)),
+                "is_patristic_outlier": _safe_bool(r.get("is_patristic_outlier", False)),
+                "is_structural_outlier": _safe_bool(r.get("is_structural_outlier", False)),
+                # FDR-controlled flags + q-values (BH across the whole modality).
+                # `_safe_bool` returns False for NaN; backward-compat with
+                # cross_modality CSVs from before the FDR machinery was added.
+                "is_physchem_outlier_fdr": _safe_bool(r.get("is_physchem_outlier_fdr", False)),
+                "is_patristic_outlier_fdr": _safe_bool(r.get("is_patristic_outlier_fdr", False)),
+                "is_structural_outlier_fdr": _safe_bool(r.get("is_structural_outlier_fdr", False)),
+                "physchem_q": _safe_float(r.get("physchem_q")),
+                "patristic_q": _safe_float(r.get("patristic_q")),
+                "structural_q": _safe_float(r.get("structural_q")),
+                "n_mod": _safe_int(r.get("n_modalities_flagging")),
+                "n_mod_fdr": _safe_int(r.get("n_modalities_flagging_fdr")),
+                "max_z": _safe_float(r.get("max_z")),
+                "min_q": _safe_float(r.get("min_q")),
+            }
+        )
     return rows
 
 
@@ -1227,9 +1258,7 @@ def write_outlier_summary_csv(
         "n_rows": len(records),
         "schema_version": 1,
     }
-    bio_io.atomic_write_text(
-        csv_path.with_suffix(".meta.json"), json.dumps(meta, indent=2)
-    )
+    bio_io.atomic_write_text(csv_path.with_suffix(".meta.json"), json.dumps(meta, indent=2))
     logger.info("wrote outlier summary CSV: %s (%d rows)", csv_path, len(records))
     return csv_path
 
@@ -1296,17 +1325,21 @@ def export_outlier_summary(
     to the summary-presence inference. Returns the CSV path, or None if there are
     no triage rows (nothing to export)."""
     rows, human_orthologs = _assemble_triage_rows(
-        cfg, triage_csv_path=triage_csv_path, human_orthologs_tsv=human_orthologs_tsv)
+        cfg, triage_csv_path=triage_csv_path, human_orthologs_tsv=human_orthologs_tsv
+    )
     if not rows:
-        logger.warning("export_outlier_summary: no triage rows found — nothing written "
-                       "(has triage run and written cross_modality.csv?)")
+        logger.warning(
+            "export_outlier_summary: no triage rows found — nothing written "
+            "(has triage run and written cross_modality.csv?)"
+        )
         return None
     if csv_path is None:
         csv_path = cfg.local_results_dir / "figures" / OUTLIER_SUMMARY_BASENAME
     if effective_mode is None:
         effective_mode = _infer_effective_mode(cfg)
     return write_outlier_summary_csv(
-        rows, human_orthologs, csv_path, cfg=cfg, effective_mode=effective_mode)
+        rows, human_orthologs, csv_path, cfg=cfg, effective_mode=effective_mode
+    )
 
 
 def generate_gallery(
@@ -1373,26 +1406,27 @@ def generate_gallery(
         human_orthologs: dict[str, list[dict]] = {}
     else:
         triage_rows, human_orthologs = _assemble_triage_rows(
-            cfg, triage_csv_path=triage_csv_path, human_orthologs_tsv=human_orthologs_tsv)
+            cfg, triage_csv_path=triage_csv_path, human_orthologs_tsv=human_orthologs_tsv
+        )
 
     # Header metadata strip
     meta_parts = [
         f"<code>run_id={html.escape(cfg.run_id)}</code>",
         f"<code>mode={html.escape(effective_mode)}</code>" if effective_mode else "",
         f"<code>config_hash={html.escape(cfg.fingerprint())}</code>",
-        *(f"<code>{html.escape(k)}={html.escape(str(v))}</code>"
-          for k, v in extra_metadata.items()),
+        *(
+            f"<code>{html.escape(k)}={html.escape(str(v))}</code>"
+            for k, v in extra_metadata.items()
+        ),
         f"generated {datetime.now(UTC):%Y-%m-%d %H:%M UTC}",
         f"{len(triage_rows)} triage row(s) · {len(per_og_figs)} OG(s) · "
         f"{sum(len(v) for v in per_og_figs.values())} per-OG figures",
-        (f"{len(human_orthologs)} OG(s) with human ortholog annotation"
-         if human_orthologs else ""),
+        (f"{len(human_orthologs)} OG(s) with human ortholog annotation" if human_orthologs else ""),
     ]
     meta = " · ".join(m for m in meta_parts if m)
 
-    using_s3 = (
-        any(uri.startswith("s3://") for uri in aggregate_uris)
-        or any(any(u.startswith("s3://") for u in v) for v in per_og_uris.values())
+    using_s3 = any(uri.startswith("s3://") for uri in aggregate_uris) or any(
+        any(u.startswith("s3://") for u in v) for v in per_og_uris.values()
     )
     # Expiry shown to the user = (start-of-gallery-build) + TTL. Each `<img>`
     # URL was signed inside `_resolve_fig` with its own `now() + TTL`; the
@@ -1405,7 +1439,8 @@ def generate_gallery(
         f'<p class="note">Image URLs are presigned and expire <strong>{expiry_str}</strong> '
         f"(in {PRESIGNED_TTL_SECONDS // 86400} days). "
         "Re-run <code>make figures</code> to refresh.</p>"
-        if using_s3 else ""
+        if using_s3
+        else ""
     )
 
     # Aggregate (summary) section
@@ -1417,55 +1452,53 @@ def generate_gallery(
             for f in aggregate_figs
         )
         summary_section = (
-            f'<section><h2>Summary plots ({len(aggregate_figs)})</h2>'
+            f"<section><h2>Summary plots ({len(aggregate_figs)})</h2>"
             f'<div class="aggregate-grid">{summary_items}</div></section>'
         )
     else:
         summary_section = ""
 
     # Triage table section (always emit container; JS removes if empty)
-    driver_legend = ", ".join(
-        f"{label} = {tip}" for _, label, tip in _PHYS_DRIVER_FEATURES
-    )
+    driver_legend = ", ".join(f"{label} = {tip}" for _, label, tip in _PHYS_DRIVER_FEATURES)
     triage_section = (
         '<section id="triage-section">'
-        f'<h2>Cross-modality candidate table ({len(triage_rows)} rows)</h2>'
+        f"<h2>Cross-modality candidate table ({len(triage_rows)} rows)</h2>"
         '<p class="hint">Click any row to open the detail panel with that protein\'s OG figures. '
-        'Sort by column header; the search box top-right matches across '
-        'OG / accession / gene / protein name / organism / domain / human gene '
+        "Sort by column header; the search box top-right matches across "
+        "OG / accession / gene / protein name / organism / domain / human gene "
         '(z-score numeric columns are excluded so a literal "3" doesn\'t match every row). '
-        'Filter chips in the header limit to n-of-3 flagged. '
-        'The full <em>human protein name</em> per row is in the detail panel rather than the table — it was usually too long to fit cleanly.</p>'
+        "Filter chips in the header limit to n-of-3 flagged. "
+        "The full <em>human protein name</em> per row is in the detail panel rather than the table — it was usually too long to fit cleanly.</p>"
         f'<p class="hint"><strong>physchem drivers</strong> — one circle per physchem feature, '
-        f'in fixed left→right order: {driver_legend}. '
-        'Red = z ≥ +2 (significantly higher than the length-matched bulk); '
-        'blue = z ≤ −2 (significantly lower); hollow = not driving the outlier. '
-        'Hover any circle for the exact z.</p>'
+        f"in fixed left→right order: {driver_legend}. "
+        "Red = z ≥ +2 (significantly higher than the length-matched bulk); "
+        "blue = z ≤ −2 (significantly lower); hollow = not driving the outlier. "
+        "Hover any circle for the exact z.</p>"
         '<div class="colvis-controls" style="margin:6px 0 12px;font-size:13px;'
         'display:flex;gap:16px;align-items:center;flex-wrap:wrap">'
         '<span style="color:#667;font-weight:600">show per-modality z columns:</span>'
         '<label style="cursor:pointer"><input type="checkbox" id="colvis-patristic"> patristic</label>'
         '<label style="cursor:pointer"><input type="checkbox" id="colvis-physchem"> physchem</label>'
         '<label style="cursor:pointer"><input type="checkbox" id="colvis-structural"> structural</label>'
-        '</div>'
+        "</div>"
         '<table id="triage-table" class="display compact"><thead><tr>'
-        '<th>OG</th><th>domain</th><th>accession</th>'
+        "<th>OG</th><th>domain</th><th>accession</th>"
         '<th title="domain start–end in the parent protein (residue positions)">domain span (aa)</th>'
-        '<th>gene</th><th>protein name</th><th>organism</th>'
-        '<th>human gene</th>'
-        '<th>patristic</th><th>physchem</th><th>structural</th>'
+        "<th>gene</th><th>protein name</th><th>organism</th>"
+        "<th>human gene</th>"
+        "<th>patristic</th><th>physchem</th><th>structural</th>"
         '<th title="modalities flagging at z >= 3.5 (effect-size threshold)">z-sig-mod</th>'
         '<th title="modalities flagging at BH q <= 0.05 (FDR-controlled)">fdr-sig-mod</th>'
-        '<th>max z</th><th>min q</th><th>modalities</th>'
+        "<th>max z</th><th>min q</th><th>modalities</th>"
         '<th title="per-physchem-feature drivers (z ≥ ±2)">physchem drivers</th>'
         '<th class="hidden-col">flags</th>'
-        '</tr></thead><tbody></tbody></table></section>'
+        "</tr></thead><tbody></tbody></table></section>"
     )
 
     per_og_section = (
-        f'<section><h2>Per-OG figures ({len(per_og_figs)} orthogroup(s))</h2>'
+        f"<section><h2>Per-OG figures ({len(per_og_figs)} orthogroup(s))</h2>"
         '<p class="hint">Click a thumbnail for full-size. Sections start '
-        'collapsed so the page scrolls quickly even on 1000+ OG corpora.</p>'
+        "collapsed so the page scrolls quickly even on 1000+ OG corpora.</p>"
         '<div id="og-sections"></div></section>'
     )
 
@@ -1517,6 +1550,10 @@ def generate_gallery(
     n_per_og_total = sum(len(v) for v in per_og_figs.values())
     logger.info(
         "wrote gallery: %s (%d summary, %d per-OG across %d OG(s), %d triage rows)",
-        output_path, len(aggregate_figs), n_per_og_total, len(per_og_figs), len(triage_rows),
+        output_path,
+        len(aggregate_figs),
+        n_per_og_total,
+        len(per_og_figs),
+        len(triage_rows),
     )
     return output_path

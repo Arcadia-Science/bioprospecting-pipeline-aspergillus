@@ -6,6 +6,7 @@ to a stub so we test the dispatch wiring (right handler, ``threads`` forwarding,
 ``domain_splitting`` method branching, full-only gating) and the fragment
 serialization / concat logic in isolation.
 """
+
 from __future__ import annotations
 import csv
 from pathlib import Path
@@ -21,8 +22,12 @@ _RUN_ID = "2026_07_test0000"
 
 def _run(argv_extra, out_path):
     argv = [
-        "--config", str(_CONFIG), "--run-id", _RUN_ID,
-        "--out", str(out_path),
+        "--config",
+        str(_CONFIG),
+        "--run-id",
+        _RUN_ID,
+        "--out",
+        str(out_path),
     ] + argv_extra
     return run_step.main(argv)
 
@@ -38,10 +43,13 @@ def _read_single_row(csv_path: Path) -> dict:
 # Dispatch: the right lib function is called and its dict becomes the fragment.
 # ---------------------------------------------------------------------------
 
+
 def test_dispatch_writes_fragment(monkeypatch, tmp_path):
     from aspergillus_bioutility.lib import domain_properties as dp
+
     monkeypatch.setattr(
-        dp, "process_orthogroup",
+        dp,
+        "process_orthogroup",
         lambda og, *, cfg: {"orthogroup": og, "n_domains": 3, "skipped": False},
     )
     out = tmp_path / "OG0000001.csv"
@@ -55,8 +63,10 @@ def test_dispatch_writes_fragment(monkeypatch, tmp_path):
 def test_list_values_are_semicolon_joined(monkeypatch, tmp_path):
     """Fragment lists round-trip as ';'-joined strings (matches the Snakefile)."""
     from aspergillus_bioutility.lib import domain_properties as dp
+
     monkeypatch.setattr(
-        dp, "process_orthogroup",
+        dp,
+        "process_orthogroup",
         lambda og, *, cfg: {"orthogroup": og, "paths_written": ["a", "b", "c"]},
     )
     out = tmp_path / "OG0000002.csv"
@@ -68,6 +78,7 @@ def test_list_values_are_semicolon_joined(monkeypatch, tmp_path):
 # threads is forwarded only to the steps whose Snakefile rule passes it.
 # ---------------------------------------------------------------------------
 
+
 def test_threads_forwarded_to_domain_rf(monkeypatch, tmp_path):
     captured = {}
     from aspergillus_bioutility.lib import domain_rf as drf
@@ -75,9 +86,9 @@ def test_threads_forwarded_to_domain_rf(monkeypatch, tmp_path):
     def fake(og, *, cfg, threads):
         captured["threads"] = threads
         return {"orthogroup": og}
+
     monkeypatch.setattr(drf, "process_orthogroup", fake)
-    _run(["--step", "domain_rf", "--og", "OG0000003", "--threads", "4"],
-         tmp_path / "OG0000003.csv")
+    _run(["--step", "domain_rf", "--og", "OG0000003", "--threads", "4"], tmp_path / "OG0000003.csv")
     assert captured["threads"] == 4
 
 
@@ -87,15 +98,19 @@ def test_threads_not_forwarded_to_domain_properties(monkeypatch, tmp_path):
 
     def fake(og, *, cfg):  # no threads kwarg — would TypeError if run_step passed it
         return {"orthogroup": og}
+
     monkeypatch.setattr(dp, "process_orthogroup", fake)
-    rc = _run(["--step", "domain_properties", "--og", "OG0000004", "--threads", "4"],
-              tmp_path / "OG0000004.csv")
+    rc = _run(
+        ["--step", "domain_properties", "--og", "OG0000004", "--threads", "4"],
+        tmp_path / "OG0000004.csv",
+    )
     assert rc == 0
 
 
 # ---------------------------------------------------------------------------
 # domain_splitting method branching (per_protein vs foldseek_cath).
 # ---------------------------------------------------------------------------
+
 
 def test_domain_splitting_per_protein_method(monkeypatch, tmp_path):
     captured = {}
@@ -104,10 +119,21 @@ def test_domain_splitting_per_protein_method(monkeypatch, tmp_path):
     def fake(og, *, cfg, enable_subclustering):
         captured["enable_subclustering"] = enable_subclustering
         return {"orthogroup": og}
+
     monkeypatch.setattr(ds, "process_orthogroup", fake)
-    _run(["--step", "domain_splitting", "--og", "OG5",
-          "--domain-method", "per_protein", "--enable-subclustering", "false"],
-         tmp_path / "OG5.csv")
+    _run(
+        [
+            "--step",
+            "domain_splitting",
+            "--og",
+            "OG5",
+            "--domain-method",
+            "per_protein",
+            "--enable-subclustering",
+            "false",
+        ],
+        tmp_path / "OG5.csv",
+    )
     assert captured["enable_subclustering"] is False
 
 
@@ -119,6 +145,7 @@ def test_domain_splitting_default_is_foldseek_cath_supersplit(monkeypatch, tmp_p
     def fake(og, *, cfg, supersplit):
         captured["supersplit"] = supersplit
         return {"orthogroup": og}
+
     monkeypatch.setattr(cath, "process_orthogroup_cath", fake)
     _run(["--step", "domain_splitting", "--og", "OG6"], tmp_path / "OG6.csv")
     assert captured["supersplit"] is True  # default method + default supersplit
@@ -131,10 +158,21 @@ def test_domain_splitting_foldseek_cath_supersplit_off(monkeypatch, tmp_path):
     def fake(og, *, cfg, supersplit):
         captured["supersplit"] = supersplit
         return {"orthogroup": og}
+
     monkeypatch.setattr(cath, "process_orthogroup_cath", fake)
-    _run(["--step", "domain_splitting", "--og", "OG6",
-          "--domain-method", "foldseek_cath", "--supersplit", "false"],
-         tmp_path / "OG6.csv")
+    _run(
+        [
+            "--step",
+            "domain_splitting",
+            "--og",
+            "OG6",
+            "--domain-method",
+            "foldseek_cath",
+            "--supersplit",
+            "false",
+        ],
+        tmp_path / "OG6.csv",
+    )
     assert captured["supersplit"] is False
 
 
@@ -142,16 +180,17 @@ def test_domain_splitting_foldseek_cath_supersplit_off(monkeypatch, tmp_path):
 # Full-only gating: reject a whole-protein step in domain_only mode.
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize("step", ["tm_scores", "patristic_distances", "properties_outliers"])
 def test_full_only_step_rejected_in_domain_only(step, tmp_path):
     with pytest.raises(SystemExit):
-        _run(["--step", step, "--og", "OG7", "--mode", "domain_only"],
-             tmp_path / "OG7.csv")
+        _run(["--step", step, "--og", "OG7", "--mode", "domain_only"], tmp_path / "OG7.csv")
 
 
 # ---------------------------------------------------------------------------
 # Shared aggregate helper: concat + partial-run .incomplete sentinel.
 # ---------------------------------------------------------------------------
+
 
 def _write_frag(path: Path, og: str, value: int):
     agg.write_fragment(path, {"orthogroup": og, "value": value})

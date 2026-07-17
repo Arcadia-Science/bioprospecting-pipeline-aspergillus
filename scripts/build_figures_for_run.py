@@ -61,6 +61,7 @@ def _override_candidate_ogs(ogs: list[str]):
         triage_lib._candidate_ogs_for_physchem = orig_phys
         triage_lib._candidate_ogs_for_tree_modalities = orig_tree
 
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 NOTEBOOK = REPO_ROOT / "pipeline" / "notebooks" / "make_figures.ipynb"
 CONDA_ENV = os.environ.get("CONDA_ENV", "aspergillus-bioutility-env")
@@ -126,11 +127,13 @@ def _reconstruct_domain_index(cross_modality_path: Path, target_path: Path) -> N
     df = df.assign(_dom_num=dom_nums).dropna(subset=["_dom_num"])
     n_clusters = df.groupby("orthogroup")["_dom_num"].max().astype(int)
     n_members = df.groupby("orthogroup")["accession"].nunique()
-    out = pd.DataFrame({
-        "orthogroup": n_clusters.index,
-        "n_clusters": n_clusters.values,
-        "n_members": n_members.reindex(n_clusters.index).fillna(0).astype(int).values,
-    })
+    out = pd.DataFrame(
+        {
+            "orthogroup": n_clusters.index,
+            "n_clusters": n_clusters.values,
+            "n_members": n_members.reindex(n_clusters.index).fillna(0).astype(int).values,
+        }
+    )
     target_path.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(target_path, index=False)
     log.info("reconstructed domain_index.csv (%d OG(s)) -> %s", len(out), target_path)
@@ -152,10 +155,16 @@ def _execute_notebook(cfg, *, figures_dest: str, style: str = "default") -> int:
         "FIGURE_STYLE": style,
     }
     cmd = [
-        "conda", "run", "-n", CONDA_ENV,
-        "jupyter", "nbconvert",
-        "--to", "notebook",
-        "--execute", "--inplace",
+        "conda",
+        "run",
+        "-n",
+        CONDA_ENV,
+        "jupyter",
+        "nbconvert",
+        "--to",
+        "notebook",
+        "--execute",
+        "--inplace",
         str(NOTEBOOK),
     ]
     return subprocess.run(cmd, env=env).returncode
@@ -166,22 +175,27 @@ def main() -> int:
     p.add_argument("run_id")
     p.add_argument("ogs_file", type=Path)
     p.add_argument(
-        "--figures-dest", default="local", choices=("local", "s3"),
+        "--figures-dest",
+        default="local",
+        choices=("local", "s3"),
         help="Where to write PNGs. `local` = under the isolated dir "
-             "(default; no S3 mutations); `s3` = stream to S3 under the "
-             "run's prefix and use presigned URLs in the gallery.",
+        "(default; no S3 mutations); `s3` = stream to S3 under the "
+        "run's prefix and use presigned URLs in the gallery.",
     )
     p.add_argument(
-        "--style", default="default", choices=("default", "arcadia", "arcadia_accessible"),
+        "--style",
+        default="default",
+        choices=("default", "arcadia", "arcadia_accessible"),
         help="Figure styling: `default` (legacy colours/fonts) or `arcadia` "
-             "(Arcadia Science style guide via arcadia_pycolor). Falls back to "
-             "default with a warning if arcadia_pycolor/fonts are unavailable.",
+        "(Arcadia Science style guide via arcadia_pycolor). Falls back to "
+        "default with a warning if arcadia_pycolor/fonts are unavailable.",
     )
     p.add_argument(
-        "--skip-triage", action="store_true",
+        "--skip-triage",
+        action="store_true",
         help="Don't re-run triage even if cross_modality.csv is missing. "
-             "Use when you only want to re-render figures from existing "
-             "triage outputs and the cross_modality.csv is already there.",
+        "Use when you only want to re-render figures from existing "
+        "triage outputs and the cross_modality.csv is already there.",
     )
     args = p.parse_args()
 
@@ -195,8 +209,7 @@ def main() -> int:
     log.info("%d OG(s) read from %s", len(ogs), args.ogs_file)
 
     cfg = _isolated_cfg(args.run_id)
-    log.info("isolated cfg: run_id=%s, local_results_dir=%s",
-             cfg.run_id, cfg.local_results_dir)
+    log.info("isolated cfg: run_id=%s, local_results_dir=%s", cfg.run_id, cfg.local_results_dir)
 
     # Step 1: ensure triage outputs exist. `_ensure_triage_outputs` scopes the
     # candidate-OG override via the context manager, so triage_lib is no longer

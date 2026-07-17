@@ -37,9 +37,7 @@ _MSA_SUFFIXES = (".fa", ".fasta", ".aln")
 def _download_msa(og: str, cfg, dest_dir: Path, overwrite: bool) -> list[Path]:
     """Download every MSA file whose name starts with the OG id."""
     prefix = cfg.noveltree_msa_prefix
-    names = [
-        n for n in bio_io.listdir(prefix) if n.startswith(og) and n.endswith(_MSA_SUFFIXES)
-    ]
+    names = [n for n in bio_io.listdir(prefix) if n.startswith(og) and n.endswith(_MSA_SUFFIXES)]
     if not names:
         logger.warning("no MSA file matching %s under %s", og, prefix)
         return []
@@ -58,8 +56,12 @@ def _download_msa(og: str, cfg, dest_dir: Path, overwrite: bool) -> list[Path]:
 
 
 def _download_pdbs(
-    accs: list[str], cfg, dest_dir: Path, acc_to_upid: dict[str, str],
-    workers: int, overwrite: bool,
+    accs: list[str],
+    cfg,
+    dest_dir: Path,
+    acc_to_upid: dict[str, str],
+    workers: int,
+    overwrite: bool,
 ) -> list[dict]:
     def one(acc: str) -> dict:
         upid = acc_to_upid.get(acc)
@@ -87,8 +89,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("og", help="Orthogroup id, e.g. OG0002186.")
     p.add_argument("--config", type=Path, default=None, help="Path to pipeline.yaml.")
-    p.add_argument("--out", type=Path, default=Path("data/orthogroup_recovery"),
-                   help="Output base dir (files land under <out>/<OG>/).")
+    p.add_argument(
+        "--out",
+        type=Path,
+        default=Path("data/orthogroup_recovery"),
+        help="Output base dir (files land under <out>/<OG>/).",
+    )
     p.add_argument("--workers", type=int, default=8, help="Parallel PDB downloads.")
     p.add_argument("--overwrite", action="store_true", help="Re-download files already present.")
     args = p.parse_args(argv)
@@ -115,8 +121,9 @@ def main(argv: list[str] | None = None) -> int:
             w.writerow(r)
 
     n_ok = sum(1 for r in results if r["status"] in ("downloaded", "cached"))
-    logger.info("done: %d/%d PDBs present -> %s ; manifest -> %s",
-                n_ok, len(accs), pdb_dir, manifest)
+    logger.info(
+        "done: %d/%d PDBs present -> %s ; manifest -> %s", n_ok, len(accs), pdb_dir, manifest
+    )
     return 0
 
 

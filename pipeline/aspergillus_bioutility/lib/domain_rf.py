@@ -419,11 +419,15 @@ def process_one_domain(
         run_mafft(relabeled, local_aln, threads=threads, args=mafft_args)
         # Deterministic per-(OG, domain) seed (sha1, the house style used in
         # domain_splitting) so IQ-TREE's tree search is reproducible run to run.
-        iqtree_seed = int(
-            hashlib.sha1(f"{og}_domain{domain}".encode()).hexdigest()[:8], 16
+        iqtree_seed = int(hashlib.sha1(f"{og}_domain{domain}".encode()).hexdigest()[:8], 16)
+        run_iqtree(
+            local_aln,
+            local_tree,
+            threads=threads,
+            model=iqtree_model,
+            extra=iqtree_extra,
+            seed=iqtree_seed,
         )
-        run_iqtree(local_aln, local_tree, threads=threads, model=iqtree_model,
-                   extra=iqtree_extra, seed=iqtree_seed)
         _upload_local_file(local_aln, aln_uri, mode="rb")
         _upload_local_file(local_tree, tree_uri, mode="rb")
 

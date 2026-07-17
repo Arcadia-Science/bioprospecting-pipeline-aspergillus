@@ -132,10 +132,10 @@ PERIPHERALITY_AGG = "max"
 #: `flexibility_mean` are weak sequence heuristics. Down-weighting de-biases the
 #: composite toward independent signal. Anything not listed gets weight 1.0.
 FEATURE_WEIGHTS = {
-    "isoelectric_point": 0.5,        # collinear with charge_at_pH_7
+    "isoelectric_point": 0.5,  # collinear with charge_at_pH_7
     "molar_ext_coeff_reduced": 0.5,  # collinear with aromaticity
-    "instability_index": 0.5,        # weak (Guruprasad) heuristic
-    "flexibility_mean": 0.5,         # weak (Vihinen) heuristic
+    "instability_index": 0.5,  # weak (Guruprasad) heuristic
+    "flexibility_mean": 0.5,  # weak (Vihinen) heuristic
 }
 
 
@@ -165,13 +165,13 @@ def extra_sequence_features(clean_seq: str) -> dict:
         "glyc_sequon_density": _n_glyc_sequons(clean_seq) / len(clean_seq) * 100.0,
     }
 
+
 _DOMAIN_FASTA_RE = re.compile(r"^(OG\d{7})_domain(\d+)\.(fasta|fa|faa)$")
 # The `^`/`$` anchors must wrap BOTH alternatives, otherwise `re.compile`
 # parses them as `(^A)|(B$)` and the prefix branch matches anywhere in the
 # string (no end anchor) while the suffix branch matches anywhere it ends.
 _UNIPROT_RE = re.compile(
-    r"^([OPQ][0-9][A-Z0-9]{3}[0-9]|"
-    r"[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2})$"
+    r"^([OPQ][0-9][A-Z0-9]{3}[0-9]|" r"[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2})$"
 )
 
 
@@ -208,7 +208,6 @@ def parse_parent_protein_id(protein_id: str) -> str:
     if pid3 != pid:
         return pid3
     return pid
-
 
 
 def _format_drivers(z_row: pd.Series, top_n: int, z_threshold: float) -> str:
@@ -685,9 +684,7 @@ def process_orthogroup(
     # attempt them on real runs (no local `fasta_dir` override) so dev/test runs
     # against local FASTAs stay fully offline; failures degrade to NaN regardless.
     do_structure = with_structure and fasta_dir is None
-    struct_tmp = (
-        tempfile.TemporaryDirectory(prefix=f"domprop_{og}_") if do_structure else None
-    )
+    struct_tmp = tempfile.TemporaryDirectory(prefix=f"domprop_{og}_") if do_structure else None
     struct_workdir = Path(struct_tmp.name) if struct_tmp else None
 
     domain_tables: dict[int, pd.DataFrame] = {}
@@ -702,14 +699,18 @@ def process_orthogroup(
             if not rows:
                 logger.info(
                     "%s domain%d: no usable sequences after length+MIN_LENGTH filter",
-                    og, domain_num,
+                    og,
+                    domain_num,
                 )
                 continue
             df = pd.DataFrame(rows)
             if do_structure:
                 feats = _structure_features_for_domain(
-                    og, domain_num, df["protein_id"].tolist(),
-                    cfg=cfg, workdir=struct_workdir,
+                    og,
+                    domain_num,
+                    df["protein_id"].tolist(),
+                    cfg=cfg,
+                    workdir=struct_workdir,
                 )
                 for col in STRUCTURE_PROPERTIES:
                     df[col] = df["protein_id"].map(
@@ -717,7 +718,10 @@ def process_orthogroup(
                     )
                 logger.info(
                     "%s domain%d: structure features for %d/%d members",
-                    og, domain_num, len(feats), len(df),
+                    og,
+                    domain_num,
+                    len(feats),
+                    len(df),
                 )
             uri = paths.domain_property_table(og, domain_num, cfg=cfg)
             _write_tsv(df, uri)

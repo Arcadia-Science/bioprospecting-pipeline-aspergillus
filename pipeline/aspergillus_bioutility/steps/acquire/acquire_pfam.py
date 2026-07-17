@@ -74,8 +74,9 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--config", type=Path, default=None, help="Path to pipeline.yaml.")
     p.add_argument("--pfam-url", default=PFAM_URL, help="Pfam-A.hmm.gz URL.")
-    p.add_argument("--upload", action="store_true",
-                   help="Upload the pressed DB set to S3 after preparing it.")
+    p.add_argument(
+        "--upload", action="store_true", help="Upload the pressed DB set to S3 after preparing it."
+    )
     p.add_argument("--force", action="store_true", help="Re-download + re-press.")
     return p
 

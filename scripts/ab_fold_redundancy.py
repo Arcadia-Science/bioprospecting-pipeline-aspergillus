@@ -205,6 +205,7 @@ def _detect_subclusters(
     # identical decisions. Import here (not at module top) to keep the
     # ab_fold_redundancy.py script's import surface light.
     import sys as _sys
+
     _sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
     from aspergillus_bioutility.lib.domain_splitting import detect_multimodal_within_tms
 
@@ -246,31 +247,43 @@ def _detect_subclusters(
         tms_arr = np.asarray(tms)
         n_low = int((tms_arr <= valley_x).sum())
         n_high = int((tms_arr > valley_x).sum())
-        out_rows.append({
-            "orthogroup": og,
-            "cluster_final": final,
-            "cluster_putdom": putdom,
-            "n_within_tms": len(tms),
-            "n_peaks": len(peaks_xy),
-            "peak_positions": ";".join(f"{p:.3f}" for p, _ in peaks_xy),
-            "peak_densities": ";".join(f"{d:.3f}" for _, d in peaks_xy),
-            "valley_position": valley_x,
-            "valley_density_ratio": detection["valley_density_ratio"],
-            "n_low_tm": n_low,
-            "n_high_tm": n_high,
-        })
+        out_rows.append(
+            {
+                "orthogroup": og,
+                "cluster_final": final,
+                "cluster_putdom": putdom,
+                "n_within_tms": len(tms),
+                "n_peaks": len(peaks_xy),
+                "peak_positions": ";".join(f"{p:.3f}" for p, _ in peaks_xy),
+                "peak_densities": ";".join(f"{d:.3f}" for _, d in peaks_xy),
+                "valley_position": valley_x,
+                "valley_density_ratio": detection["valley_density_ratio"],
+                "n_low_tm": n_low,
+                "n_high_tm": n_high,
+            }
+        )
 
     if not out_rows:
-        return pd.DataFrame(columns=[
-            "orthogroup", "cluster_final", "cluster_putdom",
-            "n_within_tms", "n_peaks",
-            "peak_positions", "peak_densities",
-            "valley_position", "valley_density_ratio",
-            "n_low_tm", "n_high_tm",
-        ])
-    return pd.DataFrame(out_rows).sort_values(
-        ["orthogroup", "cluster_final"], kind="stable"
-    ).reset_index(drop=True)
+        return pd.DataFrame(
+            columns=[
+                "orthogroup",
+                "cluster_final",
+                "cluster_putdom",
+                "n_within_tms",
+                "n_peaks",
+                "peak_positions",
+                "peak_densities",
+                "valley_position",
+                "valley_density_ratio",
+                "n_low_tm",
+                "n_high_tm",
+            ]
+        )
+    return (
+        pd.DataFrame(out_rows)
+        .sort_values(["orthogroup", "cluster_final"], kind="stable")
+        .reset_index(drop=True)
+    )
 
 
 def _detect_contamination(
@@ -316,6 +329,7 @@ def _detect_contamination(
 
         # Row-major grid: cross_tms[i*n_b + j] = (a[i], b[j])
         import numpy as _np
+
         grid = _np.array(cross_tms, dtype=float).reshape(n_a, n_b)
 
         # For each accession in A, look at its row of n_b cross-scores against B.
@@ -330,18 +344,20 @@ def _detect_contamination(
                 # its typical cross-score against B?
                 rest_grid = _np.delete(grid, i, axis=0)
                 rest_mean = float(_np.nanmean(rest_grid)) if rest_grid.size else float("nan")
-                out_rows.append({
-                    "orthogroup": row["orthogroup"],
-                    "current_cluster_final": row.get("cluster_a_final", row["cluster_a"]),
-                    "suspected_cluster_final": row.get("cluster_b_final", row["cluster_b"]),
-                    "current_cluster_putdom": row["cluster_a"],
-                    "suspected_cluster_putdom": row["cluster_b"],
-                    "contaminator_acc": acc,
-                    "n_high_to_suspected": n_high,
-                    "n_total_to_suspected": int(finite_mask.sum()),
-                    "mean_tm_to_suspected": float(_np.nanmean(cell_scores)),
-                    "cluster_mean_tm_to_suspected_excl_this": rest_mean,
-                })
+                out_rows.append(
+                    {
+                        "orthogroup": row["orthogroup"],
+                        "current_cluster_final": row.get("cluster_a_final", row["cluster_a"]),
+                        "suspected_cluster_final": row.get("cluster_b_final", row["cluster_b"]),
+                        "current_cluster_putdom": row["cluster_a"],
+                        "suspected_cluster_putdom": row["cluster_b"],
+                        "contaminator_acc": acc,
+                        "n_high_to_suspected": n_high,
+                        "n_total_to_suspected": int(finite_mask.sum()),
+                        "mean_tm_to_suspected": float(_np.nanmean(cell_scores)),
+                        "cluster_mean_tm_to_suspected_excl_this": rest_mean,
+                    }
+                )
 
         # Symmetric check: each accession in B against A (column of the grid).
         for j, acc in enumerate(accs_b):
@@ -353,29 +369,41 @@ def _detect_contamination(
             if n_high / finite_mask.sum() >= min_high_fraction:
                 rest_grid = _np.delete(grid, j, axis=1)
                 rest_mean = float(_np.nanmean(rest_grid)) if rest_grid.size else float("nan")
-                out_rows.append({
-                    "orthogroup": row["orthogroup"],
-                    "current_cluster_final": row.get("cluster_b_final", row["cluster_b"]),
-                    "suspected_cluster_final": row.get("cluster_a_final", row["cluster_a"]),
-                    "current_cluster_putdom": row["cluster_b"],
-                    "suspected_cluster_putdom": row["cluster_a"],
-                    "contaminator_acc": acc,
-                    "n_high_to_suspected": n_high,
-                    "n_total_to_suspected": int(finite_mask.sum()),
-                    "mean_tm_to_suspected": float(_np.nanmean(cell_scores)),
-                    "cluster_mean_tm_to_suspected_excl_this": rest_mean,
-                })
+                out_rows.append(
+                    {
+                        "orthogroup": row["orthogroup"],
+                        "current_cluster_final": row.get("cluster_b_final", row["cluster_b"]),
+                        "suspected_cluster_final": row.get("cluster_a_final", row["cluster_a"]),
+                        "current_cluster_putdom": row["cluster_b"],
+                        "suspected_cluster_putdom": row["cluster_a"],
+                        "contaminator_acc": acc,
+                        "n_high_to_suspected": n_high,
+                        "n_total_to_suspected": int(finite_mask.sum()),
+                        "mean_tm_to_suspected": float(_np.nanmean(cell_scores)),
+                        "cluster_mean_tm_to_suspected_excl_this": rest_mean,
+                    }
+                )
 
     if not out_rows:
-        return pd.DataFrame(columns=[
-            "orthogroup", "current_cluster_final", "suspected_cluster_final",
-            "current_cluster_putdom", "suspected_cluster_putdom",
-            "contaminator_acc", "n_high_to_suspected", "n_total_to_suspected",
-            "mean_tm_to_suspected", "cluster_mean_tm_to_suspected_excl_this",
-        ])
-    return pd.DataFrame(out_rows).sort_values(
-        ["orthogroup", "contaminator_acc"], kind="stable"
-    ).reset_index(drop=True)
+        return pd.DataFrame(
+            columns=[
+                "orthogroup",
+                "current_cluster_final",
+                "suspected_cluster_final",
+                "current_cluster_putdom",
+                "suspected_cluster_putdom",
+                "contaminator_acc",
+                "n_high_to_suspected",
+                "n_total_to_suspected",
+                "mean_tm_to_suspected",
+                "cluster_mean_tm_to_suspected_excl_this",
+            ]
+        )
+    return (
+        pd.DataFrame(out_rows)
+        .sort_values(["orthogroup", "contaminator_acc"], kind="stable")
+        .reset_index(drop=True)
+    )
 
 
 def _plot_cross_median_vs_mwu_effect(pairs: pd.DataFrame, out_path: Path) -> None:
@@ -383,21 +411,29 @@ def _plot_cross_median_vs_mwu_effect(pairs: pd.DataFrame, out_path: Path) -> Non
     fig, ax = plt.subplots(figsize=(7, 5))
     agree = pairs["merge_under_median"] == pairs["merge_under_mwu"]
     ax.scatter(
-        pairs.loc[agree, "cross_median"], pairs.loc[agree, "mwu_effect"],
-        s=20, alpha=0.5, color="#888888", label=f"agree (n={int(agree.sum())})",
+        pairs.loc[agree, "cross_median"],
+        pairs.loc[agree, "mwu_effect"],
+        s=20,
+        alpha=0.5,
+        color="#888888",
+        label=f"agree (n={int(agree.sum())})",
     )
     disagree_old_merge = (~agree) & pairs["merge_under_median"]
     disagree_new_merge = (~agree) & pairs["merge_under_mwu"]
     ax.scatter(
         pairs.loc[disagree_old_merge, "cross_median"],
         pairs.loc[disagree_old_merge, "mwu_effect"],
-        s=40, alpha=0.85, color="#d62728",
+        s=40,
+        alpha=0.85,
+        color="#d62728",
         label=f"median merges, MWU splits (n={int(disagree_old_merge.sum())})",
     )
     ax.scatter(
         pairs.loc[disagree_new_merge, "cross_median"],
         pairs.loc[disagree_new_merge, "mwu_effect"],
-        s=40, alpha=0.85, color="#1f77b4",
+        s=40,
+        alpha=0.85,
+        color="#1f77b4",
         label=f"median splits, MWU merges (n={int(disagree_new_merge.sum())})",
     )
     ax.axvline(0.9, color="k", linestyle="--", linewidth=0.8, label="median rule = 0.9")
@@ -419,20 +455,26 @@ def _plot_cross_median_vs_mwu_effect(pairs: pd.DataFrame, out_path: Path) -> Non
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
-        "--ab-dir", type=Path,
+        "--ab-dir",
+        type=Path,
         default=Path("data/fold_redundancy_ab"),
         help="Directory of per-OG AB CSVs (default: data/fold_redundancy_ab/)",
     )
     parser.add_argument(
-        "--out", type=Path, default=None,
+        "--out",
+        type=Path,
+        default=None,
         help="If set, write summary CSVs and a plot under this directory.",
     )
     args = parser.parse_args(argv)
 
     csvs = sorted(args.ab_dir.glob("*.csv"))
     if not csvs:
-        print(f"No CSVs found under {args.ab_dir}. Did the pipeline run with "
-              "log_fold_redundancy_ab=True?", file=sys.stderr)
+        print(
+            f"No CSVs found under {args.ab_dir}. Did the pipeline run with "
+            "log_fold_redundancy_ab=True?",
+            file=sys.stderr,
+        )
         return 2
 
     print(f"Reading {len(csvs)} per-OG AB log(s) from {args.ab_dir}")
@@ -466,8 +508,7 @@ def main(argv: list[str] | None = None) -> int:
     # passing the grouping column into the apply function by default, so
     # df["orthogroup"] inside the callback raises KeyError.
     og_summaries = [
-        _per_og_summary(og, df_og)
-        for og, df_og in pairs.groupby("orthogroup", sort=False)
+        _per_og_summary(og, df_og) for og, df_og in pairs.groupby("orthogroup", sort=False)
     ]
     og_df = pd.DataFrame(og_summaries)
     n_ogs = len(og_df)
@@ -475,16 +516,27 @@ def main(argv: list[str] | None = None) -> int:
     print()
     print("=" * 70)
     print(f"OG-level: {n_ogs} OG(s) with at least one cluster pair to compare")
-    print(f"  Same final partition under both rules: {n_same_partition}"
-          f" ({100*n_same_partition/max(n_ogs,1):.1f}%)")
+    print(
+        f"  Same final partition under both rules: {n_same_partition}"
+        f" ({100*n_same_partition/max(n_ogs,1):.1f}%)"
+    )
     print(f"  Partition differs: {n_ogs - n_same_partition}")
     if n_ogs - n_same_partition > 0:
         print()
         print("OGs with differing partitions:")
-        print(og_df.loc[~og_df["same_partition"], [
-            "orthogroup", "n_clusters", "n_pairs",
-            "n_pairs_disagree", "n_groups_under_median", "n_groups_under_mwu",
-        ]].to_string(index=False))
+        print(
+            og_df.loc[
+                ~og_df["same_partition"],
+                [
+                    "orthogroup",
+                    "n_clusters",
+                    "n_pairs",
+                    "n_pairs_disagree",
+                    "n_groups_under_median",
+                    "n_groups_under_mwu",
+                ],
+            ].to_string(index=False)
+        )
 
     # ----- disagreement details
     if n_disagree > 0:
@@ -492,11 +544,18 @@ def main(argv: list[str] | None = None) -> int:
         print("=" * 70)
         print("Disagreeing cluster pairs (top 20 by |cross_median - 0.9|):")
         cols = [
-            "orthogroup", "cluster_a", "cluster_b",
-            "n_a_sampled", "n_b_sampled",
-            "cross_median", "within_a_median", "within_b_median",
-            "mwu_p", "mwu_effect",
-            "merge_under_median", "merge_under_mwu",
+            "orthogroup",
+            "cluster_a",
+            "cluster_b",
+            "n_a_sampled",
+            "n_b_sampled",
+            "cross_median",
+            "within_a_median",
+            "within_b_median",
+            "mwu_p",
+            "mwu_effect",
+            "merge_under_median",
+            "merge_under_mwu",
         ]
         diff = pairs.loc[pairs["merge_under_median"] != pairs["merge_under_mwu"], cols].copy()
         diff["dist_to_threshold"] = (diff["cross_median"] - 0.9).abs()
@@ -512,8 +571,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Suspected contaminations: {len(contam)} accession(s)")
     print("  (cluster X member that TM-aligns ≥ 0.9 to ≥80% of cluster Y's sample)")
     if not contam.empty:
-        with pd.option_context("display.max_rows", 40, "display.width", 200,
-                               "display.float_format", "{:.3f}".format):
+        with pd.option_context(
+            "display.max_rows", 40, "display.width", 200, "display.float_format", "{:.3f}".format
+        ):
             print(contam.to_string(index=False))
 
     # ----- within-cluster multimodality scan (KDE + peak detection)
@@ -524,8 +584,9 @@ def main(argv: list[str] | None = None) -> int:
     print("  (within-cluster TM distribution has ≥2 well-separated KDE peaks —")
     print("   the cluster likely contains 2+ structurally distinct sub-populations)")
     if not subc.empty:
-        with pd.option_context("display.max_rows", 40, "display.width", 200,
-                               "display.float_format", "{:.3f}".format):
+        with pd.option_context(
+            "display.max_rows", 40, "display.width", 200, "display.float_format", "{:.3f}".format
+        ):
             print(subc.to_string(index=False))
 
     # ----- artefacts

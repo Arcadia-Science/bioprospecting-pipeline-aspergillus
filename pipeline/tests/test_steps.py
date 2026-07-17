@@ -195,9 +195,18 @@ def _mock_result(error: bool = False):
         (step_tm, ["--threads", "1"]),
         (step_po, []),
     ],
-    ids=["domain_splitting", "domain_properties", "domain_rf", "domain_scoping",
-         "patristic_peripherality", "msa_complexity", "structural_peripherality",
-         "og_structural_alignment", "tm_scores", "properties_outliers"],
+    ids=[
+        "domain_splitting",
+        "domain_properties",
+        "domain_rf",
+        "domain_scoping",
+        "patristic_peripherality",
+        "msa_complexity",
+        "structural_peripherality",
+        "og_structural_alignment",
+        "tm_scores",
+        "properties_outliers",
+    ],
 )
 def test_driver_writes_summary_and_returns_zero_on_success(
     module, extra_args, local_cfg_path, og_file, monkeypatch
@@ -233,8 +242,14 @@ def test_driver_returns_nonzero_when_any_og_fails(local_cfg_path, og_file, monke
     )
     # per_protein: the injected failure is on lib.process_orthogroup (default is now foldseek_cath).
     rc = step_ds.main(
-        ["--orthogroups", str(og_file), "--config", str(local_cfg_path),
-         "--domain-method", "per_protein"]
+        [
+            "--orthogroups",
+            str(og_file),
+            "--config",
+            str(local_cfg_path),
+            "--domain-method",
+            "per_protein",
+        ]
     )
     assert rc == 1
 

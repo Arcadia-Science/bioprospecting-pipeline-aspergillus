@@ -98,7 +98,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("run_id", help="run_id to snapshot (e.g. 2026_06_test10)")
     parser.add_argument(
-        "--out", type=Path, default=None,
+        "--out",
+        type=Path,
+        default=None,
         help="Output HTML path (default: /tmp/<run_id>_gallery.html)",
     )
     args = parser.parse_args()

@@ -229,8 +229,13 @@ def test_resolve_ted_overlaps_empty_passthrough():
 
 
 def _lrow(query, label, lo, hi, src="TED_med"):
-    return {"query_name": query, "target_name": src, "env_from": lo, "env_to": hi,
-            "domain_label": label}
+    return {
+        "query_name": query,
+        "target_name": src,
+        "env_from": lo,
+        "env_to": hi,
+        "domain_label": label,
+    }
 
 
 def _arch_df(n_single, n_split, *, split_conf="TED_med", adjacent=False, n_orphan=0):
@@ -460,8 +465,12 @@ def test_slice_domain_residues_uses_full_seqs():
     """Single canonical source — full UniProt sequence from the OG FASTA."""
     full_seqs = {"acc": "MKVLWAALLVTFLAGCQAKVEQAVETEPEPELRQ"}  # 34 aa
     sub, src = lib._slice_domain_residues(
-        og="OG_test", acc="acc", label="domain1",
-        start=5, end=15, full_seqs=full_seqs,
+        og="OG_test",
+        acc="acc",
+        label="domain1",
+        start=5,
+        end=15,
+        full_seqs=full_seqs,
     )
     # Residues 5..15 inclusive (11 chars), 1-indexed
     assert sub == full_seqs["acc"][4:15]
@@ -472,8 +481,12 @@ def test_slice_domain_residues_uses_full_seqs():
 def test_slice_domain_residues_returns_none_when_acc_missing():
     """Accession absent from the OG FASTA → return None with source=missing."""
     sub, src = lib._slice_domain_residues(
-        og="OG_test", acc="missing", label="domain1",
-        start=1, end=10, full_seqs={},
+        og="OG_test",
+        acc="missing",
+        label="domain1",
+        start=1,
+        end=10,
+        full_seqs={},
     )
     assert sub is None
     assert src == "missing"
@@ -486,8 +499,12 @@ def test_slice_domain_residues_handles_out_of_range_coords(caplog):
     full_seqs = {"acc": "MKVLW"}  # 5 aa
     with caplog.at_level("WARNING"):
         sub, src = lib._slice_domain_residues(
-            og="OG_test", acc="acc", label="domain1",
-            start=100, end=200, full_seqs=full_seqs,
+            og="OG_test",
+            acc="acc",
+            label="domain1",
+            start=100,
+            end=200,
+            full_seqs=full_seqs,
         )
     assert sub is None
     assert src == "full"
@@ -547,36 +564,33 @@ def test_coverage_sanity_check_logs_out_of_range(caplog):
     """A domain interval extending past chain_length should trigger a warning."""
     df = pd.DataFrame(
         [
-            {"query_name": "acc1", "domain_label": "domain1",
-             "env_from": 1, "env_to": 100},
-            {"query_name": "acc1", "domain_label": "domain2",
-             "env_from": 200, "env_to": 500},  # 500 > chain length below
+            {"query_name": "acc1", "domain_label": "domain1", "env_from": 1, "env_to": 100},
+            {
+                "query_name": "acc1",
+                "domain_label": "domain2",
+                "env_from": 200,
+                "env_to": 500,
+            },  # 500 > chain length below
         ]
     )
     full_seqs = {"acc1": "X" * 400}  # chain_length = 400; row above extends to 500
     with caplog.at_level("WARNING"):
         lib._coverage_sanity_check("OG_test", df, full_seqs)
-    assert any(
-        "extending past chain_length" in r.getMessage() for r in caplog.records
-    )
+    assert any("extending past chain_length" in r.getMessage() for r in caplog.records)
 
 
 def test_coverage_sanity_check_silent_on_clean_data(caplog):
     """No warnings when every domain interval fits within the chain."""
     df = pd.DataFrame(
         [
-            {"query_name": "acc1", "domain_label": "domain1",
-             "env_from": 10, "env_to": 100},
-            {"query_name": "acc1", "domain_label": "domain2",
-             "env_from": 150, "env_to": 300},
+            {"query_name": "acc1", "domain_label": "domain1", "env_from": 10, "env_to": 100},
+            {"query_name": "acc1", "domain_label": "domain2", "env_from": 150, "env_to": 300},
         ]
     )
     full_seqs = {"acc1": "X" * 400}
     with caplog.at_level("WARNING"):
         lib._coverage_sanity_check("OG_test", df, full_seqs)
-    assert not any(
-        "coverage" in r.getMessage() for r in caplog.records
-    )
+    assert not any("coverage" in r.getMessage() for r in caplog.records)
 
 
 # ---------------------------------------------------------------------------
@@ -651,18 +665,26 @@ def _projection_candidates(tmp_path, monkeypatch, *, project_to_structureless):
     # NON-reference member (has a PDB) + 1 structureless member (no PDB).
     labelled = pd.DataFrame(
         [
-            {"query_name": a, "domain_label": "domain1", "env_from": 1,
-             "env_to": 120, "target_name": "TED_high"}
+            {
+                "query_name": a,
+                "domain_label": "domain1",
+                "env_from": 1,
+                "env_to": 120,
+                "target_name": "TED_high",
+            }
             for a in ("STRUCT1", "STRUCT2", "STRUCT3")
         ]
     )
     full_seqs = {
-        "STRUCT1": "A" * 150, "STRUCT2": "A" * 150, "STRUCT3": "A" * 150,
-        "STRUCT4": "A" * 150,                       # structured, not a ref
-        "Aspergillus-spHF37_RMJ1": "A" * 150,       # structureless, not a ref
+        "STRUCT1": "A" * 150,
+        "STRUCT2": "A" * 150,
+        "STRUCT3": "A" * 150,
+        "STRUCT4": "A" * 150,  # structured, not a ref
+        "Aspergillus-spHF37_RMJ1": "A" * 150,  # structureless, not a ref
     }
     monkeypatch.setattr(
-        lib, "pdb_s3_key",
+        lib,
+        "pdb_s3_key",
         lambda acc, *, cfg=None: None if "spHF37" in acc else "some/key.pdb",
     )
     monkeypatch.setattr(lib, "_check_projection_tools", lambda: True)
@@ -679,7 +701,11 @@ def _projection_candidates(tmp_path, monkeypatch, *, project_to_structureless):
     monkeypatch.setattr(lib, "filter_projection_hits", lambda hits, ref_lengths, hmm_length: hits)
 
     lib.project_missing_members(
-        "OG_TEST", labelled, full_seqs, tmp_path, cfg=None,
+        "OG_TEST",
+        labelled,
+        full_seqs,
+        tmp_path,
+        cfg=None,
         project_to_structureless=project_to_structureless,
     )
     return captured.get("cands", set())

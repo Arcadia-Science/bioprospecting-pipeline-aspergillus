@@ -167,8 +167,8 @@ def test_compute_properties_new_sequence_features():
 
 
 def test_n_glyc_sequons_excludes_proline_and_counts_overlaps():
-    assert lib._n_glyc_sequons("NPS") == 0          # X = P → not a sequon
-    assert lib._n_glyc_sequons("NQTNGS") == 2       # NQT and NGS
+    assert lib._n_glyc_sequons("NPS") == 0  # X = P → not a sequon
+    assert lib._n_glyc_sequons("NQTNGS") == 2  # NQT and NGS
     assert lib._n_glyc_sequons("AAAA") == 0
 
 
@@ -184,7 +184,7 @@ def test_run_outlier_analysis_handles_nan_structure_columns():
             "length": [100] * n,
             "feat_a": rng.normal(0, 1, n),
             "surface_charge_at_pH7": rng.normal(0, 1, n),  # partial NaN below
-            "struct_allnan": [np.nan] * n,                 # entirely missing
+            "struct_allnan": [np.nan] * n,  # entirely missing
         }
     )
     base.loc[0, "surface_charge_at_pH7"] = np.nan  # one member missing structure

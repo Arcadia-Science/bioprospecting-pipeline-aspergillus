@@ -56,6 +56,7 @@ def _list_partial_keys(uri: str) -> list[str]:
     rather than checking a fixed name. Returns [] when the parent prefix
     has no objects at all (clean state)."""
     import fsspec
+
     fs = fsspec.filesystem("s3")
     parent = uri.rsplit("/", 1)[0]
     name = uri.rsplit("/", 1)[1]

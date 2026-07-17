@@ -41,10 +41,12 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--orthogroups", default="all")
     p.add_argument("--config", type=Path, default=None)
-    p.add_argument("--parallel", type=int, default=1,
-                   help="Number of OGs to process in parallel.")
-    p.add_argument("--force", action="store_true",
-                   help="Re-compute even when the per-OG CSV already exists on S3.")
+    p.add_argument("--parallel", type=int, default=1, help="Number of OGs to process in parallel.")
+    p.add_argument(
+        "--force",
+        action="store_true",
+        help="Re-compute even when the per-OG CSV already exists on S3.",
+    )
     return p
 
 
@@ -53,8 +55,13 @@ def _process_one(og: str, *, cfg, force: bool) -> dict:
         return lib.process_orthogroup(og, cfg=cfg, force=force)
     except Exception as exc:
         logger.exception("%s: failed", og)
-        return {"orthogroup": og, "error": repr(exc), "skipped": False,
-                "status": "error", "paths_written": []}
+        return {
+            "orthogroup": og,
+            "error": repr(exc),
+            "skipped": False,
+            "status": "error",
+            "paths_written": [],
+        }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -82,14 +89,15 @@ def main(argv: list[str] | None = None) -> int:
             "--orthogroups=%s is not the full corpus: composite_difficulty / "
             "composite_zscore in %s will be relative to THIS %d-OG subset, not "
             "the whole run. Use the aggregate over all OGs for the canonical composite.",
-            args.orthogroups, "msa_complexity_index.csv", len(ogs),
+            args.orthogroups,
+            "msa_complexity_index.csv",
+            len(ogs),
         )
     summary = lib.compute_composite(pd.DataFrame(results))
     summary_path = paths.msa_complexity_index_local(cfg=cfg)
     bio_io.atomic_write_dataframe(summary, summary_path, index=False)
     n_fail = sum(1 for r in results if r.get("error"))
-    logger.info("Done. ok=%d failed=%d  summary -> %s",
-                len(results) - n_fail, n_fail, summary_path)
+    logger.info("Done. ok=%d failed=%d  summary -> %s", len(results) - n_fail, n_fail, summary_path)
     return 0 if n_fail == 0 else 1
 
 

@@ -30,10 +30,7 @@ def write_fragment(fragment_path: str | Path, result: dict) -> None:
     Lists are serialised to `;`-joined strings so they round-trip cleanly
     through CSV.
     """
-    row = {
-        k: (";".join(map(str, v)) if isinstance(v, list) else v)
-        for k, v in result.items()
-    }
+    row = {k: (";".join(map(str, v)) if isinstance(v, list) else v) for k, v in result.items()}
     bio_io.atomic_write_dataframe(pd.DataFrame([row]), Path(fragment_path), index=False)
 
 

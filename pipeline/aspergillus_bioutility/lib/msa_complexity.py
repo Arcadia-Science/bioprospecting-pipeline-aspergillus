@@ -88,10 +88,10 @@ RANDOM_SEED = 0
 #: Composite-difficulty weights (normalized internally). All four components are
 #: scaled to [0, 1] where higher = harder. Corpus-relative — see compute_composite.
 COMPOSITE_WEIGHTS = {
-    "mean_entropy_norm":    1.0,  # higher entropy = more variable = harder
+    "mean_entropy_norm": 1.0,  # higher entropy = more variable = harder
     "overall_gap_fraction": 1.0,  # more gaps = harder
-    "length_cv":            1.0,  # more length variation = harder
-    "one_minus_mean_pid":   1.0,  # lower identity = harder
+    "length_cv": 1.0,  # more length variation = harder
+    "one_minus_mean_pid": 1.0,  # lower identity = harder
 }
 
 #: z above which a per-OG composite marks a "high difficulty" alignment (used by
@@ -191,8 +191,9 @@ def longest_run(mask: np.ndarray) -> int:
     return int((ends - starts).max())
 
 
-def pairwise_identity_sample(encoded: np.ndarray, max_pairs: int = MAX_PAIRS_FOR_IDENTITY,
-                             seed: int = RANDOM_SEED) -> tuple[float, float, float]:
+def pairwise_identity_sample(
+    encoded: np.ndarray, max_pairs: int = MAX_PAIRS_FOR_IDENTITY, seed: int = RANDOM_SEED
+) -> tuple[float, float, float]:
     """Mean, std, min of pairwise % identity over a random sample of pairs.
 
     Identity is over columns where BOTH sequences have a standard residue.
@@ -233,10 +234,14 @@ def pairwise_identity_sample(encoded: np.ndarray, max_pairs: int = MAX_PAIRS_FOR
     return float(pids_arr.mean()), float(pids_arr.std()), float(pids_arr.min())
 
 
-def aggregate_msa(orthogroup: str, msa_uri: str, encoded: np.ndarray,
-                  conserved_thr: float = CONSERVED_ENTROPY_THRESHOLD,
-                  hypervar_thr: float = HYPERVARIABLE_ENTROPY_THRESHOLD,
-                  high_gap_thr: float = HIGH_GAP_THRESHOLD) -> dict:
+def aggregate_msa(
+    orthogroup: str,
+    msa_uri: str,
+    encoded: np.ndarray,
+    conserved_thr: float = CONSERVED_ENTROPY_THRESHOLD,
+    hypervar_thr: float = HYPERVARIABLE_ENTROPY_THRESHOLD,
+    high_gap_thr: float = HIGH_GAP_THRESHOLD,
+) -> dict:
     """Compute one row of per-MSA metrics (notebook cell 12 `aggregate_msa`).
 
     The notebook derived `orthogroup` from `Path(path).stem` (e.g.
@@ -253,10 +258,16 @@ def aggregate_msa(orthogroup: str, msa_uri: str, encoded: np.ndarray,
     median_entropy = float(np.nanmedian(cm["entropy_norm"])) if n_valid_cols else np.nan
     std_entropy = float(np.nanstd(cm["entropy_norm"])) if n_valid_cols else np.nan
 
-    conserved_frac = (float(np.nansum(cm["entropy_norm"] < conserved_thr) / n_valid_cols)
-                      if n_valid_cols else np.nan)
-    hypervar_frac = (float(np.nansum(cm["entropy_norm"] > hypervar_thr) / n_valid_cols)
-                     if n_valid_cols else np.nan)
+    conserved_frac = (
+        float(np.nansum(cm["entropy_norm"] < conserved_thr) / n_valid_cols)
+        if n_valid_cols
+        else np.nan
+    )
+    hypervar_frac = (
+        float(np.nansum(cm["entropy_norm"] > hypervar_thr) / n_valid_cols)
+        if n_valid_cols
+        else np.nan
+    )
 
     overall_gap_fraction = float((encoded == GAP_IDX).mean())
     mean_col_gap = float(cm["gap_fraction"].mean())
@@ -269,8 +280,9 @@ def aggregate_msa(orthogroup: str, msa_uri: str, encoded: np.ndarray,
     n_seqs_high_gap = int((seq_gap_frac > 0.5).sum())
 
     ungapped_len = (encoded != GAP_IDX).sum(axis=1)
-    length_cv = (float(ungapped_len.std() / ungapped_len.mean())
-                 if ungapped_len.mean() > 0 else np.nan)
+    length_cv = (
+        float(ungapped_len.std() / ungapped_len.mean()) if ungapped_len.mean() > 0 else np.nan
+    )
     length_min = int(ungapped_len.min())
     length_max = int(ungapped_len.max())
 
@@ -318,8 +330,9 @@ def compute_for_og(og: str, *, cfg: Config) -> dict | None:
     msa_uri = ds.msa_uri_for_orthogroup(og, cfg=cfg)
     _ids, encoded = load_msa_as_array(msa_uri)
     if encoded.shape[0] < MIN_SEQS:
-        logger.info("%s: MSA has only %d seq(s) (< MIN_SEQS=%d); skipping",
-                    og, encoded.shape[0], MIN_SEQS)
+        logger.info(
+            "%s: MSA has only %d seq(s) (< MIN_SEQS=%d); skipping", og, encoded.shape[0], MIN_SEQS
+        )
         return None
     return aggregate_msa(og, msa_uri, encoded)
 
@@ -343,8 +356,7 @@ def process_orthogroup(og: str, *, cfg: Config | None = None, force: bool = Fals
 
     row = compute_for_og(og, cfg=cfg)
     if row is None:
-        return {"orthogroup": og, "skipped": False, "status": "too_few_seqs",
-                "paths_written": []}
+        return {"orthogroup": og, "skipped": False, "status": "too_few_seqs", "paths_written": []}
 
     with bio_io.open_for_write(out_uri, mode="w") as fh:
         pd.DataFrame([row]).to_csv(fh, index=False)
@@ -379,12 +391,14 @@ def compute_composite(df: pd.DataFrame) -> pd.DataFrame:
         df["composite_zscore"] = np.nan
         return df
 
-    components = pd.DataFrame({
-        "mean_entropy_norm":    df["mean_entropy_norm"].to_numpy(dtype=float),
-        "overall_gap_fraction": df["overall_gap_fraction"].to_numpy(dtype=float),
-        "length_cv":            _minmax(df["length_cv"].to_numpy(dtype=float)),
-        "one_minus_mean_pid":   1.0 - df["mean_pairwise_identity"].to_numpy(dtype=float),
-    })
+    components = pd.DataFrame(
+        {
+            "mean_entropy_norm": df["mean_entropy_norm"].to_numpy(dtype=float),
+            "overall_gap_fraction": df["overall_gap_fraction"].to_numpy(dtype=float),
+            "length_cv": _minmax(df["length_cv"].to_numpy(dtype=float)),
+            "one_minus_mean_pid": 1.0 - df["mean_pairwise_identity"].to_numpy(dtype=float),
+        }
+    )
 
     w = pd.Series(COMPOSITE_WEIGHTS, dtype=float)
     w = w / w.sum()
@@ -402,12 +416,14 @@ def compute_composite(df: pd.DataFrame) -> pd.DataFrame:
         # composite exists, NaN where it doesn't (don't fabricate a 0 for
         # too_few_seqs rows, which would read as in_high_difficulty=False).
         df["composite_zscore"] = np.where(composite.isna().to_numpy(), np.nan, 0.0)
-    return df.sort_values("composite_difficulty", ascending=False,
-                          na_position="last").reset_index(drop=True)
+    return df.sort_values("composite_difficulty", ascending=False, na_position="last").reset_index(
+        drop=True
+    )
 
 
-def aggregate_index(fragment_paths: Iterable[str | Path], target_path: str | Path,
-                    expected_ogs: Collection[str]) -> None:
+def aggregate_index(
+    fragment_paths: Iterable[str | Path], target_path: str | Path, expected_ogs: Collection[str]
+) -> None:
     """Concatenate per-OG fragments AND compute the corpus-relative composite.
 
     Wraps `lib.aggregate.concatenate_fragments` (preserving its empty/partial

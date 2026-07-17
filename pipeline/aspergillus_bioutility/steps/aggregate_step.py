@@ -40,25 +40,47 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="python -m aspergillus_bioutility.steps.aggregate_step",
         description="Concatenate per-OG fragments into a canonical summary CSV.",
     )
-    p.add_argument("--step", default=None,
-                   help="Step name (used for the fragment concat + messages). "
-                        "Not needed with --discordance.")
-    p.add_argument("--out", type=Path, default=None,
-                   help="Canonical summary CSV to write (fragment-concat mode).")
-    p.add_argument("--og-list", type=Path, required=True,
-                   help="File of expected OG IDs (one per line) — drives the "
-                        "partial-run / .incomplete detection.")
+    p.add_argument(
+        "--step",
+        default=None,
+        help="Step name (used for the fragment concat + messages). "
+        "Not needed with --discordance.",
+    )
+    p.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="Canonical summary CSV to write (fragment-concat mode).",
+    )
+    p.add_argument(
+        "--og-list",
+        type=Path,
+        required=True,
+        help="File of expected OG IDs (one per line) — drives the "
+        "partial-run / .incomplete detection.",
+    )
     p.add_argument("--config", type=Path, default=None, help="Path to pipeline.yaml.")
     p.add_argument("--run-id", default=None, help="Explicit run_id override.")
-    p.add_argument("--project-root", type=Path, default=None,
-                   help="chdir here before running so repo-relative output paths "
-                        "resolve as under Snakemake (Nextflow local profile).")
-    p.add_argument("--discordance", action="store_true",
-                   help="Run the cross-OG patristic-discordance aggregate "
-                        "(lib.patristic_distances.aggregate_discordance) instead "
-                        "of a fragment concat.")
-    p.add_argument("fragments", nargs="*", type=Path,
-                   help="The collected per-OG fragment CSVs (fragment-concat mode).")
+    p.add_argument(
+        "--project-root",
+        type=Path,
+        default=None,
+        help="chdir here before running so repo-relative output paths "
+        "resolve as under Snakemake (Nextflow local profile).",
+    )
+    p.add_argument(
+        "--discordance",
+        action="store_true",
+        help="Run the cross-OG patristic-discordance aggregate "
+        "(lib.patristic_distances.aggregate_discordance) instead "
+        "of a fragment concat.",
+    )
+    p.add_argument(
+        "fragments",
+        nargs="*",
+        type=Path,
+        help="The collected per-OG fragment CSVs (fragment-concat mode).",
+    )
     return p
 
 
@@ -75,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.discordance:
         cfg = load_config(args.config, run_id_override=args.run_id)
         from aspergillus_bioutility.lib import patristic_distances as pd_lib
+
         logger.info("aggregate: discordance over %d OG(s)", len(ogs))
         pd_lib.aggregate_discordance(ogs, cfg=cfg)
         return 0
@@ -83,12 +106,16 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("--step and --out are required in fragment-concat mode.")
     logger.info(
         "aggregate: step=%s fragments=%d expected_ogs=%d -> %s",
-        args.step, len(args.fragments), len(ogs), args.out,
+        args.step,
+        len(args.fragments),
+        len(ogs),
+        args.out,
     )
     if args.step == "msa_complexity":
         # Special: concat AND add the corpus-relative composite (min-max length_cv
         # + z-score across the whole run), which can't be computed per-OG.
         from aspergillus_bioutility.lib import msa_complexity as mc
+
         mc.aggregate_index(args.fragments, args.out, ogs)
         return 0
     agg_lib.concatenate_fragments(args.step, args.fragments, args.out, ogs)

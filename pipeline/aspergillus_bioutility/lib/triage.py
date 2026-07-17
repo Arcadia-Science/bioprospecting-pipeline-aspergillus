@@ -207,9 +207,7 @@ def _apply_fdr(df: pd.DataFrame, z_col: str, alpha: float = DEFAULT_FDR_ALPHA) -
     q_values = _bh_qvalues(p_values)
     df[f"{modality}_p"] = p_values
     df[f"{modality}_q"] = q_values
-    df[f"is_{modality}_outlier_fdr"] = (
-        pd.Series(q_values, index=df.index).fillna(1.0) <= alpha
-    )
+    df[f"is_{modality}_outlier_fdr"] = pd.Series(q_values, index=df.index).fillna(1.0) <= alpha
     return df
 
 
@@ -281,8 +279,7 @@ def _load_modality_per_domain(
     copies are collapsed to one row per (OG, base_domain, accession): max z
     (the most outlier-y copy wins) and OR-ed flag.
     """
-    logger.info("%s: fetching per-OG peripherality CSVs for %d OG(s)",
-                modality, len(candidate_ogs))
+    logger.info("%s: fetching per-OG peripherality CSVs for %d OG(s)", modality, len(candidate_ogs))
     rows: list[pd.DataFrame] = []
     for og in candidate_ogs:
         df = _read_csv_uri(path_resolver(og, cfg=cfg))
@@ -301,10 +298,15 @@ def _load_modality_per_domain(
             logger.warning(
                 "%s: source CSVs are missing the expected column %r (got %s); "
                 "this modality will be missing from cross_modality",
-                modality, req, sorted(combined.columns),
+                modality,
+                req,
+                sorted(combined.columns),
             )
-    rename = {z_col: f"{modality}_z", flag_col: f"is_{modality}_outlier",
-              accession_col: "accession"}
+    rename = {
+        z_col: f"{modality}_z",
+        flag_col: f"is_{modality}_outlier",
+        accession_col: "accession",
+    }
     combined = combined.rename(columns={k: v for k, v in rename.items() if k in combined.columns})
     keep = ["orthogroup", "domain", "accession", f"{modality}_z", f"is_{modality}_outlier"]
     # Structural emits a `length_filtered` flag so consumers can tell why a
@@ -338,18 +340,13 @@ def _load_modality_per_domain(
                 # filtered, propagate that — readers can then see that the
                 # base-domain row's z was computed on a length-filtered subset.
                 agg["length_filtered"] = "any"
-            combined = (
-                combined.groupby(key, as_index=False, sort=False, dropna=False)
-                .agg(agg)
-            )
+            combined = combined.groupby(key, as_index=False, sort=False, dropna=False).agg(agg)
             if present_flag:
                 combined[f"is_{modality}_outlier"] = (
                     combined[f"is_{modality}_outlier"].fillna(False).astype(bool)
                 )
             if present_len:
-                combined["length_filtered"] = (
-                    combined["length_filtered"].fillna(False).astype(bool)
-                )
+                combined["length_filtered"] = combined["length_filtered"].fillna(False).astype(bool)
     return combined
 
 
@@ -542,10 +539,7 @@ def cross_modality(
     `orthogroup, domain, accession, <metric>_z, is_<metric>_outlier`), not
     a per-protein rollup.
     """
-    frames = [
-        df for df in (physchem, patristic, structural)
-        if df is not None and not df.empty
-    ]
+    frames = [df for df in (physchem, patristic, structural) if df is not None and not df.empty]
     if not frames:
         return pd.DataFrame()
     if len(frames) < 3:
@@ -555,14 +549,17 @@ def cross_modality(
         # many actually ran" — typically happens during partial pipeline
         # runs or when a step's output is missing.
         present = []
-        for name, df in zip(("physchem", "patristic", "structural"),
-                            (physchem, patristic, structural), strict=False):
+        for name, df in zip(
+            ("physchem", "patristic", "structural"), (physchem, patristic, structural), strict=False
+        ):
             if df is not None and not df.empty:
                 present.append(name)
         logger.warning(
             "cross_modality: only %d of 3 modalities loaded (%s); "
             "n_modalities_flagging is implicitly capped at %d",
-            len(present), ", ".join(present), len(present),
+            len(present),
+            ", ".join(present),
+            len(present),
         )
 
     # Outer-join all available modalities on (orthogroup, domain, accession).
@@ -713,7 +710,8 @@ def fetch_uniprot_gene_names(
     if non_uniprot:
         logger.info(
             "UniProt: skipping %d non-UniProt id(s) (no reference proteome; "
-            "cached unannotated, not queried)", len(non_uniprot),
+            "cached unannotated, not queried)",
+            len(non_uniprot),
         )
 
     if needed:
@@ -738,7 +736,9 @@ def fetch_uniprot_gene_names(
         except requests.RequestException as exc:
             logger.warning(
                 "UniProt batch %d-%d failed (%s); will retry on next run",
-                i, i + len(chunk), exc,
+                i,
+                i + len(chunk),
+                exc,
             )
             # `continue` rather than `break` so a single 5xx mid-stream
             # doesn't abort every later chunk.
@@ -771,9 +771,7 @@ def fetch_uniprot_gene_names(
 _MSA_SUFFIX_RE = re.compile(r"_[a-z]+$")
 
 
-def _species_map_from_msas(
-    ogs: Iterable[str], *, cfg: Config
-) -> dict[str, str]:
+def _species_map_from_msas(ogs: Iterable[str], *, cfg: Config) -> dict[str, str]:
     """For each OG, fetch its NovelTree MSA from S3 and parse `{accession: species}`
     from the FASTA headers.
 
@@ -800,7 +798,9 @@ def _species_map_from_msas(
             # rather than silently emptying `organism` for every row in the OG.
             logger.warning(
                 "species: couldn't read MSA for %s (%s); skipping",
-                og, type(exc).__name__, exc_info=True,
+                og,
+                type(exc).__name__,
+                exc_info=True,
             )
             continue
         for line in text.splitlines():
@@ -845,7 +845,8 @@ def annotate_with_gene_names(
     # Always-on: species from MSA headers (per OG).
     if "orthogroup" in out.columns:
         species_map = _species_map_from_msas(
-            out["orthogroup"].dropna().astype(str).unique(), cfg=cfg,
+            out["orthogroup"].dropna().astype(str).unique(),
+            cfg=cfg,
         )
         out["organism"] = out[accession_col].map(lambda a: species_map.get(a, ""))
 
@@ -858,7 +859,8 @@ def annotate_with_gene_names(
         except Exception as exc:  # noqa: BLE001
             logger.warning(
                 "UniProt lookup failed (%s); gene_primary/protein_name omitted",
-                exc, exc_info=True,
+                exc,
+                exc_info=True,
             )
             gene_map = {}
         out["gene_primary"] = out[accession_col].map(
@@ -874,8 +876,9 @@ def annotate_with_gene_names(
     return out[front + rest]
 
 
-def _annotate_msa_difficulty(cross: pd.DataFrame, *, cfg: Config,
-                             z_threshold: float | None = None) -> pd.DataFrame:
+def _annotate_msa_difficulty(
+    cross: pd.DataFrame, *, cfg: Config, z_threshold: float | None = None
+) -> pd.DataFrame:
     """Merge the per-OG MSA-complexity covariate onto the cross-modality frame.
 
     Adds `composite_difficulty`, `composite_zscore`, and the boolean
@@ -905,8 +908,10 @@ def _annotate_msa_difficulty(cross: pd.DataFrame, *, cfg: Config,
     except (FileNotFoundError, pd.errors.EmptyDataError):
         mc = pd.DataFrame()
     if mc.empty or not {"orthogroup", "composite_zscore"} <= set(mc.columns):
-        logger.info("triage: no msa_complexity index at %s; MSA-difficulty covariate "
-                    "left blank", idx_path)
+        logger.info(
+            "triage: no msa_complexity index at %s; MSA-difficulty covariate " "left blank",
+            idx_path,
+        )
         return _blank(cross)
 
     keep = mc[["orthogroup", "composite_difficulty", "composite_zscore"]].copy()
@@ -915,12 +920,14 @@ def _annotate_msa_difficulty(cross: pd.DataFrame, *, cfg: Config,
     cross = cross.copy()
     cross["orthogroup"] = cross["orthogroup"].astype(str)
     cross = cross.merge(keep, on="orthogroup", how="left")
-    cross["in_high_difficulty_alignment"] = (
-        cross["composite_zscore"] >= z_threshold
-    ).fillna(False)
-    logger.info("triage: %d/%d cross-modality row(s) sit in high-difficulty "
-                "alignments (composite_zscore >= %.2f)",
-                int(cross["in_high_difficulty_alignment"].sum()), len(cross), z_threshold)
+    cross["in_high_difficulty_alignment"] = (cross["composite_zscore"] >= z_threshold).fillna(False)
+    logger.info(
+        "triage: %d/%d cross-modality row(s) sit in high-difficulty "
+        "alignments (composite_zscore >= %.2f)",
+        int(cross["in_high_difficulty_alignment"].sum()),
+        len(cross),
+        z_threshold,
+    )
     return cross
 
 
@@ -966,19 +973,20 @@ def triage(
     # inside `*_top` and again inside `cross_modality`), doubling S3 traffic
     # on every triage run.
     physchem_full = _load_modality_per_domain(
-        cfg, modality="physchem",
+        cfg,
+        modality="physchem",
         candidate_ogs=_candidate_ogs_for_physchem(cfg),
         path_resolver=lambda og, *, cfg: paths.physchem_peripherality(
-            og, by_domain=True, cfg=cfg,
+            og,
+            by_domain=True,
+            cfg=cfg,
         ),
         z_col="physchem_peripherality_z",
         flag_col="is_physchem_outlier",
         accession_col="parent_protein",
     )
     if not physchem_full.empty:
-        physchem_full["is_physchem_outlier"] = (
-            physchem_full["physchem_z"] >= physchem_z_threshold
-        )
+        physchem_full["is_physchem_outlier"] = physchem_full["physchem_z"] >= physchem_z_threshold
         # FDR-controlled flag lives alongside the z-threshold flag — the "gold
         # tier" candidate is one where BOTH agree. BH is applied within the
         # modality (= 42k tests = 42k p-values); cross-modality multiple
@@ -987,7 +995,8 @@ def triage(
         physchem_full = _apply_fdr(physchem_full, "physchem_z", alpha=fdr_alpha)
 
     patristic_full = _load_modality_per_domain(
-        cfg, modality="patristic",
+        cfg,
+        modality="patristic",
         candidate_ogs=_candidate_ogs_for_tree_modalities(cfg),
         path_resolver=paths.patristic_peripherality,
         z_col="patristic_peripherality_z",
@@ -1001,7 +1010,8 @@ def triage(
         patristic_full = _apply_fdr(patristic_full, "patristic_z", alpha=fdr_alpha)
 
     structural_full = _load_modality_per_domain(
-        cfg, modality="structural",
+        cfg,
+        modality="structural",
         candidate_ogs=_candidate_ogs_for_tree_modalities(cfg),
         path_resolver=paths.structural_peripherality,
         z_col="structural_peripherality_z",
@@ -1074,20 +1084,32 @@ def triage(
     # (best-effort). `accession` is the join column for all four tables.
     if not skip_gene_lookup:
         physchem = annotate_with_gene_names(
-            physchem, cfg=cfg, accession_col="accession",
-            refresh=refresh_genes, skip_uniprot=skip_uniprot,
+            physchem,
+            cfg=cfg,
+            accession_col="accession",
+            refresh=refresh_genes,
+            skip_uniprot=skip_uniprot,
         )
         patristic = annotate_with_gene_names(
-            patristic, cfg=cfg, accession_col="accession",
-            refresh=refresh_genes, skip_uniprot=skip_uniprot,
+            patristic,
+            cfg=cfg,
+            accession_col="accession",
+            refresh=refresh_genes,
+            skip_uniprot=skip_uniprot,
         )
         structural = annotate_with_gene_names(
-            structural, cfg=cfg, accession_col="accession",
-            refresh=refresh_genes, skip_uniprot=skip_uniprot,
+            structural,
+            cfg=cfg,
+            accession_col="accession",
+            refresh=refresh_genes,
+            skip_uniprot=skip_uniprot,
         )
         cross = annotate_with_gene_names(
-            cross, cfg=cfg, accession_col="accession",
-            refresh=refresh_genes, skip_uniprot=skip_uniprot,
+            cross,
+            cfg=cfg,
+            accession_col="accession",
+            refresh=refresh_genes,
+            skip_uniprot=skip_uniprot,
         )
 
     # Write outputs
@@ -1122,28 +1144,38 @@ def triage(
     n_str_fdr = _count(structural_full, "is_structural_outlier_fdr")
     n_cross = (
         int((cross.get("n_modalities_flagging", pd.Series(dtype=int)) >= 2).sum())
-        if not cross.empty else 0
+        if not cross.empty
+        else 0
     )
     n_three = (
         int((cross.get("n_modalities_flagging", pd.Series(dtype=int)) >= 3).sum())
-        if not cross.empty else 0
+        if not cross.empty
+        else 0
     )
     n_cross_fdr = (
         int((cross.get("n_modalities_flagging_fdr", pd.Series(dtype=int)) >= 2).sum())
-        if not cross.empty else 0
+        if not cross.empty
+        else 0
     )
     n_three_fdr = (
         int((cross.get("n_modalities_flagging_fdr", pd.Series(dtype=int)) >= 3).sum())
-        if not cross.empty else 0
+        if not cross.empty
+        else 0
     )
     n_gold = (
-        int(((cross.get("n_modalities_flagging", pd.Series(dtype=int)) >= 2) &
-             (cross.get("n_modalities_flagging_fdr", pd.Series(dtype=int)) >= 2)).sum())
-        if not cross.empty else 0
+        int(
+            (
+                (cross.get("n_modalities_flagging", pd.Series(dtype=int)) >= 2)
+                & (cross.get("n_modalities_flagging_fdr", pd.Series(dtype=int)) >= 2)
+            ).sum()
+        )
+        if not cross.empty
+        else 0
     )
     n_high_diff = (
         int(cross.get("in_high_difficulty_alignment", pd.Series(dtype=bool)).sum())
-        if not cross.empty else 0
+        if not cross.empty
+        else 0
     )
     lines = [
         f"Triage run summary  ({pd.Timestamp.now(tz='UTC'):%Y-%m-%d %H:%M:%S UTC})",

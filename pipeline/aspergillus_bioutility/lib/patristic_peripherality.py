@@ -112,8 +112,9 @@ def _load_matrix(uri: str) -> pd.DataFrame | None:
         # index_col=0 because the writer used `to_csv(matrix_df)` without index=False
         return pd.read_csv(_stdlib_io.BytesIO(body), index_col=0)
     except Exception as exc:  # noqa: BLE001 — best-effort per (OG, domain)
-        logger.warning("patristic_peripherality: couldn't read %s (%s); skipping",
-                       uri, type(exc).__name__)
+        logger.warning(
+            "patristic_peripherality: couldn't read %s (%s); skipping", uri, type(exc).__name__
+        )
         return None
 
 
@@ -179,24 +180,34 @@ def compute_for_og(og: str, *, cfg: Config) -> pd.DataFrame:
 
         dom_label = f"domain{d}"
         for leaf, mdist, medd, z in zip(matrix.index, mean_dist, median_dist, zs, strict=True):
-            rows.append({
-                "orthogroup": og,
-                "domain": dom_label,
-                "leaf": str(leaf),
-                "mean_dist": float(mdist),
-                "median_dist": float(medd),
-                "n_leaves": n_leaves,
-                "patristic_peripherality_z": float(z) if pd.notna(z) else float("nan"),
-                "is_patristic_outlier": bool(
-                    pd.notna(z) and z >= DEFAULT_PATRISTIC_Z_THRESHOLD
-                ),
-            })
+            rows.append(
+                {
+                    "orthogroup": og,
+                    "domain": dom_label,
+                    "leaf": str(leaf),
+                    "mean_dist": float(mdist),
+                    "median_dist": float(medd),
+                    "n_leaves": n_leaves,
+                    "patristic_peripherality_z": float(z) if pd.notna(z) else float("nan"),
+                    "is_patristic_outlier": bool(
+                        pd.notna(z) and z >= DEFAULT_PATRISTIC_Z_THRESHOLD
+                    ),
+                }
+            )
 
     if not rows:
-        return pd.DataFrame(columns=[
-            "orthogroup", "domain", "leaf", "mean_dist", "median_dist", "n_leaves",
-            "patristic_peripherality_z", "is_patristic_outlier",
-        ])
+        return pd.DataFrame(
+            columns=[
+                "orthogroup",
+                "domain",
+                "leaf",
+                "mean_dist",
+                "median_dist",
+                "n_leaves",
+                "patristic_peripherality_z",
+                "is_patristic_outlier",
+            ]
+        )
     return pd.DataFrame(rows)
 
 
@@ -221,7 +232,9 @@ def process_orthogroup(
     if not force and bio_io.exists(out_uri):
         logger.info("%s: patristic peripherality already exists; skipping", og)
         return {
-            "orthogroup": og, "skipped": True, "status": "already_done",
+            "orthogroup": og,
+            "skipped": True,
+            "status": "already_done",
             "paths_written": [],
         }
 
@@ -229,8 +242,12 @@ def process_orthogroup(
     if df.empty:
         logger.info("%s: no patristic matrices found; nothing to score", og)
         return {
-            "orthogroup": og, "n_domains": 0, "n_leaves_total": 0,
-            "n_outliers": 0, "skipped": False, "status": "no_trees",
+            "orthogroup": og,
+            "n_domains": 0,
+            "n_leaves_total": 0,
+            "n_outliers": 0,
+            "skipped": False,
+            "status": "no_trees",
             "paths_written": [],
         }
 

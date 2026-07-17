@@ -42,10 +42,12 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--orthogroups", default="all")
     p.add_argument("--config", type=Path, default=None)
-    p.add_argument("--parallel", type=int, default=1,
-                   help="Number of OGs to process in parallel.")
-    p.add_argument("--force", action="store_true",
-                   help="Re-compute even when the per-OG CSV already exists on S3.")
+    p.add_argument("--parallel", type=int, default=1, help="Number of OGs to process in parallel.")
+    p.add_argument(
+        "--force",
+        action="store_true",
+        help="Re-compute even when the per-OG CSV already exists on S3.",
+    )
     return p
 
 
@@ -76,8 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     summary_path = paths.patristic_peripherality_index_local(cfg=cfg)
     bio_io.atomic_write_dataframe(summary, summary_path, index=False)
     n_fail = sum(1 for r in results if r.get("error"))
-    logger.info("Done. ok=%d failed=%d  summary -> %s",
-                len(results) - n_fail, n_fail, summary_path)
+    logger.info("Done. ok=%d failed=%d  summary -> %s", len(results) - n_fail, n_fail, summary_path)
     return 0 if n_fail == 0 else 1
 
 

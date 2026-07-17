@@ -61,37 +61,71 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="python -m aspergillus_bioutility.steps.run_step",
         description="Run one pipeline step for one orthogroup; write its fragment CSV.",
     )
-    p.add_argument("--step", required=True, choices=sorted(dispatch.STEP_NAMES),
-                   help="Which per-OG step to run.")
+    p.add_argument(
+        "--step",
+        required=True,
+        choices=sorted(dispatch.STEP_NAMES),
+        help="Which per-OG step to run.",
+    )
     p.add_argument("--og", required=True, help="Orthogroup ID, e.g. OG0004809.")
-    p.add_argument("--out", required=True, type=Path,
-                   help="Path to write the single-row fragment CSV (the tracked output).")
+    p.add_argument(
+        "--out",
+        required=True,
+        type=Path,
+        help="Path to write the single-row fragment CSV (the tracked output).",
+    )
     p.add_argument("--config", type=Path, default=None, help="Path to pipeline.yaml.")
-    p.add_argument("--run-id", default=None,
-                   help="Explicit run_id override (REQUIRED on ephemeral/Batch tasks — "
-                        "the sticky pipeline.lock does not persist across containers).")
-    p.add_argument("--project-root", type=Path, default=None,
-                   help="chdir here before running so the config's repo-relative "
-                        "reference paths (TED pickle, Pfam) resolve exactly as they "
-                        "do under Snakemake. Used by the Nextflow local profile, "
-                        "where each task's CWD is an isolated work dir. Pass --out as "
-                        "an ABSOLUTE path (the work dir) so the tracked fragment still "
-                        "lands where the orchestrator expects it.")
-    p.add_argument("--threads", type=int, default=1,
-                   help="Threads for the steps whose Snakefile rule passes threads "
-                        "(domain_rf, domain_scoping, tm_scores, structural_peripherality).")
-    p.add_argument("--mode", default=None, choices=["full", "domain_only"],
-                   help="Run mode. Defaults to the config's mode; used to reject "
-                        "full-only steps in domain_only mode.")
+    p.add_argument(
+        "--run-id",
+        default=None,
+        help="Explicit run_id override (REQUIRED on ephemeral/Batch tasks — "
+        "the sticky pipeline.lock does not persist across containers).",
+    )
+    p.add_argument(
+        "--project-root",
+        type=Path,
+        default=None,
+        help="chdir here before running so the config's repo-relative "
+        "reference paths (TED pickle, Pfam) resolve exactly as they "
+        "do under Snakemake. Used by the Nextflow local profile, "
+        "where each task's CWD is an isolated work dir. Pass --out as "
+        "an ABSOLUTE path (the work dir) so the tracked fragment still "
+        "lands where the orchestrator expects it.",
+    )
+    p.add_argument(
+        "--threads",
+        type=int,
+        default=1,
+        help="Threads for the steps whose Snakefile rule passes threads "
+        "(domain_rf, domain_scoping, tm_scores, structural_peripherality).",
+    )
+    p.add_argument(
+        "--mode",
+        default=None,
+        choices=["full", "domain_only"],
+        help="Run mode. Defaults to the config's mode; used to reject "
+        "full-only steps in domain_only mode.",
+    )
     # domain_splitting knobs (mirror the Snakefile --config toggles + defaults).
-    p.add_argument("--domain-method", default="foldseek_cath",
-                   choices=["per_protein", "foldseek_cath"],
-                   help="Domain-definition method (domain_splitting only; default foldseek_cath).")
-    p.add_argument("--enable-subclustering", type=_parse_bool, default=True,
-                   help="KDE subclustering in the per_protein method (default true).")
-    p.add_argument("--supersplit", type=_parse_bool, default=True,
-                   help="foldseek_cath only: split within-protein-recurrent subtypes "
-                        "into separate domains (default true).")
+    p.add_argument(
+        "--domain-method",
+        default="foldseek_cath",
+        choices=["per_protein", "foldseek_cath"],
+        help="Domain-definition method (domain_splitting only; default foldseek_cath).",
+    )
+    p.add_argument(
+        "--enable-subclustering",
+        type=_parse_bool,
+        default=True,
+        help="KDE subclustering in the per_protein method (default true).",
+    )
+    p.add_argument(
+        "--supersplit",
+        type=_parse_bool,
+        default=True,
+        help="foldseek_cath only: split within-protein-recurrent subtypes "
+        "into separate domains (default true).",
+    )
     return p
 
 
@@ -116,11 +150,20 @@ def main(argv: list[str] | None = None) -> int:
 
     logger.info(
         "run_step: step=%s og=%s run_id=%s mode=%s threads=%d method=%s",
-        args.step, args.og, cfg.run_id, mode, args.threads, args.domain_method,
+        args.step,
+        args.og,
+        cfg.run_id,
+        mode,
+        args.threads,
+        args.domain_method,
     )
     result = dispatch.process_step(
-        args.step, args.og, cfg=cfg, threads=args.threads,
-        domain_method=args.domain_method, supersplit=args.supersplit,
+        args.step,
+        args.og,
+        cfg=cfg,
+        threads=args.threads,
+        domain_method=args.domain_method,
+        supersplit=args.supersplit,
         enable_subclustering=args.enable_subclustering,
     )
     agg_lib.write_fragment(out_path, result)

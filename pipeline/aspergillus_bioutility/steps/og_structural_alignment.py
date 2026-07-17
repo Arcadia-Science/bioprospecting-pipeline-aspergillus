@@ -32,12 +32,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="python -m aspergillus_bioutility.steps.og_structural_alignment",
         description="Per-OG whole-protein structural superposition "
-                    "(transforms JSON + PyMOL bundle).",
+        "(transforms JSON + PyMOL bundle).",
     )
     p.add_argument("--orthogroups", default="all")
     p.add_argument("--config", type=Path, default=None)
-    p.add_argument("--parallel", type=int, default=1,
-                   help="Number of OGs to process in parallel.")
+    p.add_argument("--parallel", type=int, default=1, help="Number of OGs to process in parallel.")
     p.add_argument("--force", action="store_true")
     return p
 
