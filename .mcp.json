@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "outlier-scope": {
+      "type": "stdio",
+      "command": "conda",
+      "args": ["run", "--no-capture-output", "-n", "outlier-scope", "python", "mcp/server.py"],
+      "env": {
+        "OUTLIER_HTML_PATH": "data/figures/index.html",
+        "_comment_s3": "Tier-2 S3 fetches (structure confidence, per-domain MSAs, OG chains) resolve from the run_id in the loaded data via the pipeline's bucket/prefix layout; override any layout with the matching OUTLIER_*_URI_TEMPLATE env var. OUTLIER_S3_URI is reserved for future top-level artifacts.",
+        "OUTLIER_S3_URI": ""
+      }
+    },
+    "pubmed": {
+      "type": "http",
+      "url": "https://pubmed.mcp.claude.com/mcp"
+    },
+    "biorxiv": {
+      "type": "http",
+      "url": "https://hcls.mcp.claude.com/biorxiv/mcp"
+    }
+  }
+}

@@ -1,0 +1,91 @@
+up_id,taxid,scientific_name,n_proteins,proteome_tsv
+UP000249661,1448322,Aspergillus aculeatinus CBS 121060,12015,proteome_tables/UP000249661.tsv
+UP000184546,690307,Aspergillus aculeatus (strain ATCC 16872 / CBS 172.66 / WB 5094),10843,proteome_tables/UP000184546.tsv
+UP000231358,656916,Aspergillus arachidicola,12090,proteome_tables/UP000231358.tsv
+UP000325780,36643,Aspergillus avenaceus,11290,proteome_tables/UP000325780.tsv
+UP000286921,105351,Aspergillus awamori,11139,proteome_tables/UP000286921.tsv
+UP000326198,1226010,Aspergillus bertholletiae,12944,proteome_tables/UP000326198.tsv
+UP000179179,109264,Aspergillus bombycis,12265,proteome_tables/UP000179179.tsv
+UP000184499,767769,Aspergillus brasiliensis (strain CBS 101740 / IMI 381727 / IBT 21946),12982,proteome_tables/UP000184499.tsv
+UP000249057,1450534,Aspergillus brunneoviolaceus CBS 621.78,12073,proteome_tables/UP000249057.tsv
+UP000326268,61420,Aspergillus caelatus,13914,proteome_tables/UP000326268.tsv
+UP000054771,454130,Aspergillus calidoustus,15359,proteome_tables/UP000054771.tsv
+UP000234254,1392248,Aspergillus campestris (strain IBT 28561),9702,proteome_tables/UP000234254.tsv
+UP000234585,41067,Aspergillus candidus,9639,proteome_tables/UP000234585.tsv
+UP000188318,602072,Aspergillus carbonarius (strain ITEM 5010),11037,proteome_tables/UP000188318.tsv
+UP001610335,176166,Aspergillus cavernicola,12854,proteome_tables/UP001610335.tsv
+UP000637239,182096,Aspergillus chevalieri,10232,proteome_tables/UP000637239.tsv
+UP000006701,344612,Aspergillus clavatus (strain ATCC 1007 / CBS 513.65 / DSM 816 / NCTC 3887 / NRRL 1 / QM 1276 / 107),9140,proteome_tables/UP000006701.tsv
+UP000327118,138285,Aspergillus coremiiformis,9078,proteome_tables/UP000327118.tsv
+UP000249748,1448317,Aspergillus costaricaensis CBS 115574,11865,proteome_tables/UP000249748.tsv
+UP000094569,573508,Aspergillus cristatus,10115,proteome_tables/UP000094569.tsv
+UP000247810,1448320,Aspergillus ellipticus CBS 707.79,12861,proteome_tables/UP000247810.tsv
+UP000246171,1448314,Aspergillus eucalypticola (strain CBS 122712 / IBT 29274),11883,proteome_tables/UP000246171.tsv
+UP000641853,1287682,Aspergillus felis,10242,proteome_tables/UP000641853.tsv
+UP000249789,1448319,Aspergillus fijiensis CBS 313.89,12018,proteome_tables/UP000249789.tsv
+UP000596276,332952,Aspergillus flavus (strain ATCC 200026 / FGSC A1120 / IAM 13836 / NRRL 3357 / JCM 12722 / SRRC 167),13708,proteome_tables/UP000596276.tsv
+UP000653565,340414,Aspergillus fumigatiaffinis,10467,proteome_tables/UP000653565.tsv
+UP000002530,330879,Aspergillus fumigatus (strain ATCC MYA-4609 / CBS 101355 / FGSC A1100 / Af293),9627,proteome_tables/UP000002530.tsv
+UP000184300,1160497,Aspergillus glaucus CBS 516.65,11245,proteome_tables/UP000184300.tsv
+UP001610334,176169,Aspergillus granulosus,12856,proteome_tables/UP001610334.tsv
+UP000247233,1448321,Aspergillus heteromorphus CBS 117.55,10837,proteome_tables/UP000247233.tsv
+UP000630445,1194566,Aspergillus hiratsukae,9685,proteome_tables/UP000630445.tsv
+UP000248961,1450537,Aspergillus homomorphus (strain CBS 101889),11360,proteome_tables/UP000248961.tsv
+UP000249402,1448316,Aspergillus ibericus CBS 121593,11680,proteome_tables/UP000249402.tsv
+UP000248817,1450541,Aspergillus indologenus CBS 114.80,12161,proteome_tables/UP000248817.tsv
+UP000249497,1448312,Aspergillus japonicus CBS 114.51,12019,proteome_tables/UP000249497.tsv
+UP000661280,1069201,Aspergillus kawachii,12636,proteome_tables/UP000661280.tsv
+UP001610563,714993,Aspergillus keveii,15687,proteome_tables/UP001610563.tsv
+UP000465220,293939,Aspergillus lentulus,10351,proteome_tables/UP000465220.tsv
+UP000326565,41062,Aspergillus leporis,12743,proteome_tables/UP000326565.tsv
+UP001610432,176173,Aspergillus lucknowensis,11538,proteome_tables/UP001610432.tsv
+UP001177260,138277,Aspergillus melleus,11016,proteome_tables/UP001177260.tsv
+UP000326289,656917,Aspergillus minisclerotigenes,13415,proteome_tables/UP000326289.tsv
+UP000256690,1810919,Aspergillus mulundensis,11569,proteome_tables/UP000256690.tsv
+UP001194746,2582783,Aspergillus nanangensis,12935,proteome_tables/UP001194746.tsv
+UP000247647,1448310,Aspergillus neoniger (strain CBS 115656),11937,proteome_tables/UP000247647.tsv
+UP000006706,425011,Aspergillus niger (strain ATCC MYA-4892 / CBS 513.88 / FGSC A1513),14069,proteome_tables/UP000006706.tsv
+UP000037505,1509407,Aspergillus nomiae NRRL (strain ATCC 15546 / NRRL 13137 / CBS 260.88 / M93),11916,proteome_tables/UP000037505.tsv
+UP000234474,1392255,Aspergillus novofumigatus (strain IBT 16806),11480,proteome_tables/UP000234474.tsv
+UP000326799,986946,Aspergillus novoparasiticus,14181,proteome_tables/UP000326799.tsv
+UP000034947,138278,Aspergillus ochraceoroseus,7828,proteome_tables/UP000034947.tsv
+UP000006564,510516,Aspergillus oryzae (strain ATCC 42149 / RIB 40),12045,proteome_tables/UP000006564.tsv
+UP000326532,5067,Aspergillus parasiticus,13752,proteome_tables/UP000326532.tsv
+UP000254937,1353007,Aspergillus phoenicis ATCC 13157,11665,proteome_tables/UP000254937.tsv
+UP000249526,1448313,Aspergillus piperis CBS 112811,12061,proteome_tables/UP000249526.tsv
+UP000325395,1825620,Aspergillus pseudocaelatus,13895,proteome_tables/UP000325395.tsv
+UP001610444,176178,Aspergillus pseudodeflectus,14445,proteome_tables/UP001610444.tsv
+UP000325579,1506151,Aspergillus pseudonomiae,13384,proteome_tables/UP000325579.tsv
+UP000325672,132259,Aspergillus pseudotamarii,13426,proteome_tables/UP000325672.tsv
+UP001610446,1810923,Aspergillus pseudoustus,15533,proteome_tables/UP001610446.tsv
+UP001043456,1517512,Aspergillus pseudoviridinutans,11276,proteome_tables/UP001043456.tsv
+UP000654913,1220207,Aspergillus puulaauensis,13616,proteome_tables/UP000654913.tsv
+UP000034291,308745,Aspergillus rambellii,7761,proteome_tables/UP000034291.tsv
+UP000019804,1388766,Aspergillus ruber (strain CBS 135680),10054,proteome_tables/UP000019804.tsv
+UP000248349,1450539,Aspergillus saccharolyticus JOP 1030-1,10061,proteome_tables/UP000248349.tsv
+UP000266188,2070753,Aspergillus sclerotialis,11306,proteome_tables/UP000266188.tsv
+UP000248423,1448318,Aspergillus sclerotiicarbonarius (strain CBS 121057 / IBT 28362),12562,proteome_tables/UP000248423.tsv
+UP000246702,1450535,Aspergillus sclerotioniger CBS 115572,12304,proteome_tables/UP000246702.tsv
+UP000325945,1034303,Aspergillus sergii,13713,proteome_tables/UP000325945.tsv
+UP000234275,1392250,Aspergillus steynii IBT 23096,12965,proteome_tables/UP000234275.tsv
+UP000184356,1036612,Aspergillus sydowii CBS 593.65,13568,proteome_tables/UP000184356.tsv
+UP000235023,482145,Aspergillus taichungensis,9689,proteome_tables/UP000235023.tsv
+UP000326950,41984,Aspergillus tamarii,13330,proteome_tables/UP000326950.tsv
+UP000308092,1220188,Aspergillus tanneri,13554,proteome_tables/UP000308092.tsv
+UP000452235,33178,Aspergillus terreus,10118,proteome_tables/UP000452235.tsv
+UP000215305,41047,Aspergillus thermomutatus,9702,proteome_tables/UP000215305.tsv
+UP000325433,1034304,Aspergillus transmontanensis,14200,proteome_tables/UP000325433.tsv
+UP000184304,767770,Aspergillus tubingensis (strain CBS 134.48),12319,proteome_tables/UP000184304.tsv
+UP000215289,1245748,Aspergillus turcosus,9174,proteome_tables/UP000215289.tsv
+UP000465266,91492,Aspergillus udagawae,10693,proteome_tables/UP000465266.tsv
+UP000248340,1448315,Aspergillus uvarum CBS 121591,12014,proteome_tables/UP000248340.tsv
+UP000248405,1448311,Aspergillus vadensis (strain CBS 113365 / IMI 142717 / IBT 24658),12060,proteome_tables/UP000248405.tsv
+UP000184073,1036611,Aspergillus versicolor CBS 583.65,13222,proteome_tables/UP000184073.tsv
+UP000249829,1450538,Aspergillus violaceofuscus (strain CBS 115571),12074,proteome_tables/UP000249829.tsv
+UP000710440,75553,Aspergillus viridinutans,10039,proteome_tables/UP000710440.tsv
+UP000253729,1341132,Aspergillus welwitschiae,13680,proteome_tables/UP000253729.tsv
+UP000184383,1073089,Aspergillus wentii DTO 134E9,12389,proteome_tables/UP000184383.tsv
+UP000000560,227321,Emericella nidulans (strain FGSC A4 / ATCC 38163 / CBS 112.46 / NRRL 194 / M139),10542,proteome_tables/UP000000560.tsv
+UP000006702,331117,Neosartorya fischeri (strain ATCC 1020 / DSM 3700 / CBS 544.65 / FGSC A1164 / JCM 1740 / NRRL 181 / WB 181),10409,proteome_tables/UP000006702.tsv
+UP000541154,209559,Petromyces alliaceus,12705,proteome_tables/UP000541154.tsv
+UP000272442,1960876,Aspergillus sp. HF37,0,proteome_tables/UP000272442.tsv

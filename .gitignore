@@ -9,6 +9,12 @@ envs/src/**
 /demo/input/
 /logs
 
+# Candidate briefs are kept LOCAL, never tracked: the whole briefs/ working dir
+# (content JSONs + generated HTML), plus any brief HTML built at the repo root.
+# Root-anchored so the MCP's data/figures/index.html etc. are unaffected.
+/briefs/
+/*_brief_*.html
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -44,6 +50,7 @@ htmlcov/
 .coverage
 .coverage.*
 .cache
+.pytest_cache/
 nosetests.xml
 coverage.xml
 *,cover
@@ -82,3 +89,64 @@ venv/
 # Nextflow related folders and files
 .nextflow*
 work/
+data/nextflow_reports/
+data/protein_structures/alphafold/afdb_check_output/gcs_listing.txt
+data/protein_structures/alphafold/test_download/
+data/protein_structures/alphafold/afdb_check_output/accession_ids.csv
+data/protein_structures/alphafold/afdb_check_output/gcs_listing.txt
+# Regenerable UniProt accession-list cache — written by acquire_structures
+# (ensure_proteome_tables, skip-if-exists). Only the acquisition bootstrap reads
+# these; the analysis DAG uses the present_genes rosters, not these TSVs.
+data/protein_structures/alphafold/afdb_check_output/proteome_tables/
+data/pairwise_patristic_distances/patristic_distances/*
+data/pairwise_patristic_distances/patristic_distances_all.csv.gz
+data/protein_structures/alphafold/ted_214m_per_chain_segmentation.tsv.gz
+data/protein_structures/alphafold/uniprot_sequences_histograms/
+data/protein_structures/alphafold/afdb_check_output/verification_detail/
+data/pairwise_patristic_distances/pair_discordance.csv.gz
+data/pairwise_patristic_distances/patristic_distances_time_calibrated_all.csv.gz
+data/pairwise_patristic_distances/patristic_distances_time_calibrated/*
+data/domain_splitting/pfam_db/*
+data/domain_splitting/hmm_projection/*
+data/domain_splitting/*
+!data/domain_splitting/domain_annotations.tsv
+data/domain_properties/*
+
+# Domain RF outputs (live on S3, never in git)
+data/domain_tree_analysis/domain_alignments/
+data/domain_tree_analysis/domain_figures/
+data/domain_tree_analysis/domain_matrices/
+data/domain_tree_analysis/domain_patristic/
+data/domain_tree_analysis/domain_trees/
+data/domain_tree_analysis/domain_vs_og_rf/
+data/domain_tree_analysis/domain_patristic_all.csv.gz
+data/domain_tree_analysis/domain_vs_og_rf.csv
+
+# Per-OG TM-score and recovery outputs (live on S3)
+data/tm_scores/
+data/orthogroup_recovery/
+data/pull_msas_and_pdbs/OG*/
+
+# AFDB check leftovers and large lookup tables
+data/protein_structures/alphafold/afdb_check_output/human_ortholog_search/
+data/protein_structures/alphafold/afdb_check_output/orthogroup_metrics/
+data/protein_structures/alphafold/ted_aspergillus_choppings.tsv.gz
+data/protein_structures/alphafold/ted_lookup.pkl
+# Snakemake state + pipeline outputs (regenerable; don't commit)
+.snakemake/
+data/summaries/
+data/figures/
+data/triage/
+data/fold_redundancy_ab/
+data/witch_impact/
+# fold-CATH reference data (foldseek CATH50 DB + domain list; ~1.9 GB, recreatable — see data/reference/README.md)
+data/reference/*
+!data/reference/README.md
+.claude/*
+!.claude/skills/
+
+.brief_cache/
+scratchpad_brief_*
+*_brief_arcadia.html
+*_brief_default.html
+pipeline/data/

@@ -1,0 +1,1212 @@
+"""Post-pipeline triage: rank per-modality outliers, flag cross-modality
+candidates, annotate with UniProt gene names + species.
+
+Runs after the per-modality steps have written their summaries + per-OG
+artifacts. No external bioinformatics tools needed — just pandas + a UniProt
+REST lookup.
+
+Three primary modalities are joined per-(OG, domain, accession). The id-column
+naming convention differs by modality at the source CSV level and is
+normalized to `accession` inside `_load_modality_per_domain`:
+
+  1. **Physchem peripherality** — `paths.physchem_peripherality(og, by_domain=True)`.
+     One z-score per (protein, domain), from per-domain IsolationForest
+     scores rolled up via MAD-z. The source CSV stores raw z only; the
+     `is_physchem_outlier` flag is synthesized at read-time from
+     `DEFAULT_PHYSCHEM_Z_THRESHOLD`. Id-column at source: `parent_protein`.
+
+  2. **Patristic peripherality** — `paths.patristic_peripherality(og)`.
+     One z-score per (leaf, domain), from MAD-z of mean patristic distance
+     over the domain tree built by `domain_rf`. Source CSV carries the
+     `is_patristic_outlier` flag at the per-step default; triage re-thresholds
+     from raw z if the caller passes a different cutoff. Id-column: `leaf`.
+
+  3. **Structural peripherality** — `paths.structural_peripherality(og)`.
+     One z-score per (member, domain), from MAD-z of mean TM-score over the
+     all-vs-all alignment of sliced domain PDBs. Source CSV carries the
+     `is_structural_outlier` flag. Id-column: `accession`.
+
+  Side table — **Robinson-Foulds discordance**: per-(OG, domain) at
+  `paths.domain_rf_summary(og)`. Kept as `rf_top.csv` for drill-down but NOT
+  joined into the cross-modality table (different granularity — per-domain
+  rather than per-protein).
+
+`cross_modality.csv` is the outer-join of all three modalities per
+(OG, domain, accession), with `n_modalities_flagging ∈ {0, 1, 2, 3}`. It
+is NOT pre-filtered — all rows are written, sorted so the strongest
+candidates (3-of-3) sit at the top. Filter downstream on
+`n_modalities_flagging >= 2` for the shortlist if you want a tighter view.
+A `has_structure` column records whether the accession has an AlphaFold
+model, so a NaN `structural_z` reads unambiguously: `False` = no model
+exists (expected gap), `True` = model exists but the domain was too sparse
+to score structurally (or the slice failed) — a "could-have-signal" gap.
+
+All three modalities share the same one-sided outlier threshold via
+`lib/peripherality_common.DEFAULT_PERIPHERALITY_Z_THRESHOLD` (= 3.5).
+The modality-specific aliases — `DEFAULT_PHYSCHEM_Z_THRESHOLD`,
+`DEFAULT_PATRISTIC_Z_THRESHOLD`, `DEFAULT_STRUCTURAL_Z_THRESHOLD` — are
+imported from the same constant; if you ever want one modality to use a
+different threshold, change the alias and the asymmetry becomes visible
+at the call site.
+
+UniProt annotation: `gene_primary`, `protein_name` pulled from
+`rest.uniprot.org`, cached on disk so re-runs are free. `organism` comes
+from the NovelTree MSA headers (more reliable than UniProt for non-model
+Aspergillus accessions).
+"""
+
+from __future__ import annotations
+import json
+import logging
+import re
+import time
+from collections.abc import Iterable
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import requests
+
+from aspergillus_bioutility import io as bio_io
+from aspergillus_bioutility import paths
+from aspergillus_bioutility.config import Config
+
+logger = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# Tuning knobs
+# ---------------------------------------------------------------------------
+
+#: One-sided outlier threshold: a protein with `z >= T` in any modality is
+#: flagged. All three modalities share the same canonical value (see
+#: `lib/peripherality_common.DEFAULT_PERIPHERALITY_Z_THRESHOLD`) — physchem
+#: gets its own alias here because the source per-OG CSV stores raw z only;
+#: patristic + structural import from their respective libs to avoid drift.
+#: Under Gaussian-ish data at N≈30 leaves, z=3.5 corresponds to ~the top 0.05%.
+# Late imports (placed by the z-threshold constants they define, to avoid drift).
+from aspergillus_bioutility.lib.domain_splitting import base_domain, pdb_s3_key  # noqa: E402
+from aspergillus_bioutility.lib.msa_complexity import (  # noqa: E402
+    DEFAULT_HIGH_DIFFICULTY_ZSCORE,
+)
+from aspergillus_bioutility.lib.patristic_peripherality import (  # noqa: E402
+    DEFAULT_PATRISTIC_Z_THRESHOLD,
+)
+from aspergillus_bioutility.lib.peripherality_common import (  # noqa: E402
+    DEFAULT_PERIPHERALITY_Z_THRESHOLD as _CANONICAL_Z,
+)
+from aspergillus_bioutility.lib.structural_peripherality import (  # noqa: E402
+    DEFAULT_STRUCTURAL_Z_THRESHOLD,
+)
+
+DEFAULT_PHYSCHEM_Z_THRESHOLD = _CANONICAL_Z
+
+#: normalised Robinson-Foulds distance above which a (OG, domain) is "discordant".
+#: Kept as a separate output table (rf_top.csv) — informational, not part of
+#: the cross-modality protein-level join, which now uses per-domain
+#: peripherality (patristic_z) as the tree-side signal.
+DEFAULT_RF_THRESHOLD = 0.5
+
+#: FDR target for Benjamini-Hochberg control. The peripherality z-scores are
+#: converted to one-sided upper-tail p-values under the standard normal null
+#: (z ≥ 3.5 → p ≈ 2.3e-4) and BH-adjusted across all (OG, domain, accession)
+#: rows of a given modality. `q ≤ DEFAULT_FDR_ALPHA` is the FDR-controlled
+#: outlier flag (lives alongside the existing z-threshold flag — "gold tier"
+#: is when BOTH agree).
+DEFAULT_FDR_ALPHA = 0.05
+
+#: Top-N kept per modality table (the cross-modality joins across these).
+DEFAULT_TOP_N = 500
+
+#: UniProt batch size. Each `accession:XXXXXX OR ` clause is ~21 chars
+#: URL-encoded, so batch=200 produced ~16 KB URLs and got 400-rejected by
+#: UniProt's REST endpoint (its undocumented URL-length cap is somewhere
+#: between 6 and 8 KB). Batch=75 keeps the query string under ~1.6 KB and
+#: the full URL under ~3 KB — comfortable headroom on every HTTP server.
+#: If UniProt starts rejecting at this size too, drop to ~40 or switch the
+#: fetch to POST (no URL-length limit, ~10× more code to rewrite).
+_UNIPROT_BATCH = 75
+_UNIPROT_URL = "https://rest.uniprot.org/uniprotkb/search"
+_UNIPROT_FIELDS = "accession,gene_primary,gene_names,protein_name,organism_name"
+#: A UniProt `accession:<id>` query term must be a plain alphanumeric accession.
+#: Members from taxa with no UniProt reference proteome carry genome ids with a
+#: species prefix and separators (e.g. `Aspergillus-spHF37_RMJ20628`); the `-`/`_`
+#: break the query so UniProt 400-rejects the WHOLE batch — poisoning every valid
+#: accession batched with it, and retrying forever (the id never resolves). Skip
+#: anything that isn't plain uppercase-alphanumeric (all real UniProt accessions
+#: are; the placeholder/genome ids that break the query are not).
+_UNIPROT_ACC_RE = re.compile(r"^[A-Z0-9]+$")
+
+
+# ---------------------------------------------------------------------------
+# FDR control
+# ---------------------------------------------------------------------------
+
+
+def _bh_qvalues(p_values: np.ndarray) -> np.ndarray:
+    """Benjamini-Hochberg adjusted p-values (= q-values) for a 1-D array.
+
+    NaN p-values pass through as NaN (treated as untestable). Non-NaN entries
+    are corrected as a single family; the BH rank is computed over them only,
+    so missing modality data doesn't dilute the multiple-testing burden of
+    the proteins we actually tested.
+
+    The implementation is the standard step-up:
+        sort p ascending → rank 1..n
+        raw_q_i = p_i * n / rank_i
+        enforce monotonicity from the right: q_i = min(raw_q_i, raw_q_{i+1}, ...)
+        clamp to [0, 1]
+    Equivalent to `scipy.stats.false_discovery_control(..., method='bh')` but
+    avoids a scipy>=1.11 hard dependency.
+    """
+    out = np.full_like(p_values, np.nan, dtype=float)
+    mask = np.isfinite(p_values)
+    if not mask.any():
+        return out
+    p = p_values[mask]
+    n = len(p)
+    order = np.argsort(p)
+    ranked = p[order]
+    raw = ranked * n / np.arange(1, n + 1)
+    # Monotonicity from the right
+    monotone = np.minimum.accumulate(raw[::-1])[::-1]
+    q_sorted = np.minimum(monotone, 1.0)
+    # Restore original order
+    q = np.empty_like(q_sorted)
+    q[order] = q_sorted
+    out[mask] = q
+    return out
+
+
+def _apply_fdr(df: pd.DataFrame, z_col: str, alpha: float = DEFAULT_FDR_ALPHA) -> pd.DataFrame:
+    """Add `<modality>_p`, `<modality>_q`, and `is_<modality>_outlier_fdr`
+    columns to `df` based on `z_col`. The modality name is derived by
+    stripping the trailing `_z` (e.g., `physchem_z` → `physchem`).
+
+    Statistics:
+      * `p`: one-sided upper-tail of the standard normal evaluated at z.
+        Peripherality is directional — only HIGH z represents an outlier —
+        so the test is one-sided.
+      * `q`: Benjamini-Hochberg adjusted p across the whole modality column.
+        Interpretation: "of all rows flagged at q ≤ α, an expected fraction
+        α are false discoveries."
+      * `is_<modality>_outlier_fdr`: `q ≤ alpha`. NaN q's flag False.
+    """
+    from scipy.special import erfc
+
+    if df.empty or z_col not in df.columns:
+        return df
+    modality = z_col[:-2] if z_col.endswith("_z") else z_col
+    df = df.copy()
+    z = pd.to_numeric(df[z_col], errors="coerce").to_numpy()
+    # One-sided upper-tail p-value of the standard normal: 0.5 * erfc(z/√2).
+    # scipy.special.erfc is vectorised in C; NaN inputs propagate to NaN
+    # outputs, so no explicit mask is needed.
+    with np.errstate(invalid="ignore"):
+        p_values = 0.5 * erfc(z / np.sqrt(2))
+    q_values = _bh_qvalues(p_values)
+    df[f"{modality}_p"] = p_values
+    df[f"{modality}_q"] = q_values
+    df[f"is_{modality}_outlier_fdr"] = pd.Series(q_values, index=df.index).fillna(1.0) <= alpha
+    return df
+
+
+# ---------------------------------------------------------------------------
+# Per-modality aggregation
+# ---------------------------------------------------------------------------
+
+
+def _read_csv_uri(uri: str, **kwargs) -> pd.DataFrame:
+    """Read a CSV from local or S3, returning an empty DataFrame on FileNotFound."""
+    try:
+        with bio_io.open_for_read(uri, mode="r") as fh:
+            return pd.read_csv(fh, **kwargs)
+    except FileNotFoundError:
+        return pd.DataFrame()
+
+
+def _candidate_ogs_for_physchem(cfg: Config) -> list[str]:
+    """OGs whose domain-properties step flagged at least one protein.
+
+    Pulled from the local consensus CSV (one row per OG, includes the
+    `n_parent_proteins_flagged` counter).
+    """
+    consensus = _read_csv_uri(str(paths.domain_consensus_outliers_local(cfg=cfg)))
+    if consensus.empty:
+        logger.warning("No domain_consensus_outliers.csv found — has the pipeline run yet?")
+        return []
+    if "n_parent_proteins_flagged" in consensus.columns:
+        flagged = consensus["n_parent_proteins_flagged"].fillna(0)
+        return consensus.loc[flagged > 0, "orthogroup"].dropna().astype(str).unique().tolist()
+    return consensus["orthogroup"].dropna().astype(str).unique().tolist()
+
+
+def _candidate_ogs_for_tree_modalities(cfg: Config) -> list[str]:
+    """Every OG with at least one successful splitting (i.e. in domain_index)."""
+    idx = _read_csv_uri(str(paths.domain_index_local(cfg=cfg)))
+    if idx.empty or "orthogroup" not in idx.columns:
+        logger.warning("No domain_index.csv found — has the pipeline run yet?")
+        return []
+    return idx["orthogroup"].dropna().astype(str).unique().tolist()
+
+
+def _load_modality_per_domain(
+    cfg: Config,
+    *,
+    modality: str,
+    candidate_ogs: list[str],
+    path_resolver,
+    z_col: str,
+    flag_col: str,
+    accession_col: str,
+) -> pd.DataFrame:
+    """Concatenate every OG's per-(OG, domain, accession) modality CSV from S3.
+
+    Normalizes column names to:
+        orthogroup, domain, accession, {modality}_z, is_{modality}_outlier
+
+    The original sources use slightly different schemas (physchem calls it
+    `parent_protein`, patristic uses `leaf`, structural uses `accession`).
+    This standardizes them for the cross-modality join.
+
+    Also normalizes the `domain` column to its BASE label (strips `_copyN`
+    suffixes via `domain_splitting.base_domain`). Structural peripherality
+    can emit rows keyed `domain1` AND `domain1_copy2` for a single protein
+    when fold-redundancy detection has split a domain into copies; physchem
+    and patristic only emit the base label. Without this normalization the
+    outer-join in `cross_modality` silently drops the copy rows into
+    n_modalities_flagging=1 (or duplicates them as orphan rows). Multiple
+    copies are collapsed to one row per (OG, base_domain, accession): max z
+    (the most outlier-y copy wins) and OR-ed flag.
+    """
+    logger.info("%s: fetching per-OG peripherality CSVs for %d OG(s)", modality, len(candidate_ogs))
+    rows: list[pd.DataFrame] = []
+    for og in candidate_ogs:
+        df = _read_csv_uri(path_resolver(og, cfg=cfg))
+        if not df.empty:
+            rows.append(df)
+    if not rows:
+        logger.warning("%s: every per-OG CSV was empty or missing", modality)
+        return pd.DataFrame()
+
+    combined = pd.concat(rows, ignore_index=True)
+    # Loudly surface a malformed per-OG CSV that's missing its key columns —
+    # silently dropping them lands as `KeyError` deep inside the groupby below
+    # or as a confusingly empty triage table downstream.
+    for req in (accession_col, z_col):
+        if req not in combined.columns:
+            logger.warning(
+                "%s: source CSVs are missing the expected column %r (got %s); "
+                "this modality will be missing from cross_modality",
+                modality,
+                req,
+                sorted(combined.columns),
+            )
+    rename = {
+        z_col: f"{modality}_z",
+        flag_col: f"is_{modality}_outlier",
+        accession_col: "accession",
+    }
+    combined = combined.rename(columns={k: v for k, v in rename.items() if k in combined.columns})
+    keep = ["orthogroup", "domain", "accession", f"{modality}_z", f"is_{modality}_outlier"]
+    # Structural emits a `length_filtered` flag so consumers can tell why a
+    # structural z came back NaN (length-outlier exclusion vs. missing PDB
+    # vs. tiny domain). Carry it through for that modality only.
+    if modality == "structural" and "length_filtered" in combined.columns:
+        keep.append("length_filtered")
+    combined = combined[[c for c in keep if c in combined.columns]].copy()
+
+    if "domain" in combined.columns:
+        combined["domain"] = combined["domain"].astype(str).map(base_domain)
+        # Aggregate copies to base. Only applies when the modality actually
+        # emitted multiple rows per (OG, base_domain, accession) — which today
+        # is only structural; physchem/patristic are no-ops because their
+        # source CSVs already key on base labels.
+        key = ["orthogroup", "domain", "accession"]
+        present_z = f"{modality}_z" in combined.columns
+        present_flag = f"is_{modality}_outlier" in combined.columns
+        present_len = "length_filtered" in combined.columns
+        # Require every grouping key actually exists before the groupby — a
+        # malformed source CSV missing `orthogroup` or `accession` would have
+        # KeyErrored deep inside pandas otherwise.
+        if all(k in combined.columns for k in key) and (present_z or present_flag):
+            agg: dict[str, str] = {}
+            if present_z:
+                agg[f"{modality}_z"] = "max"
+            if present_flag:
+                agg[f"is_{modality}_outlier"] = "any"
+            if present_len:
+                # If ANY copy of this (OG, base_domain, accession) was length-
+                # filtered, propagate that — readers can then see that the
+                # base-domain row's z was computed on a length-filtered subset.
+                agg["length_filtered"] = "any"
+            combined = combined.groupby(key, as_index=False, sort=False, dropna=False).agg(agg)
+            if present_flag:
+                combined[f"is_{modality}_outlier"] = (
+                    combined[f"is_{modality}_outlier"].fillna(False).astype(bool)
+                )
+            if present_len:
+                combined["length_filtered"] = combined["length_filtered"].fillna(False).astype(bool)
+    return combined
+
+
+def physchem_top(
+    cfg: Config,
+    *,
+    n_top: int = DEFAULT_TOP_N,
+    z_threshold: float = DEFAULT_PHYSCHEM_Z_THRESHOLD,
+) -> pd.DataFrame:
+    """Per-(OG, domain, protein) physchem peripherality, ranked by z (one-sided).
+
+    Reads the `by_domain=True` variant so a multi-domain protein appears once
+    per domain. Columns: `orthogroup, domain, accession, physchem_z,
+    is_physchem_outlier`.
+    """
+    candidate_ogs = _candidate_ogs_for_physchem(cfg)
+    if not candidate_ogs:
+        return pd.DataFrame()
+    df = _load_modality_per_domain(
+        cfg,
+        modality="physchem",
+        candidate_ogs=candidate_ogs,
+        path_resolver=lambda og, *, cfg: paths.physchem_peripherality(og, by_domain=True, cfg=cfg),
+        z_col="physchem_peripherality_z",
+        flag_col="is_physchem_outlier",  # not present in source — synthesize below
+        accession_col="parent_protein",
+    )
+    if df.empty:
+        return df
+    # The source CSV doesn't have `is_physchem_outlier` — compute from z (one-sided).
+    # One-sided: peripherality is directional — only the positive tail represents
+    # "peripheral" proteins. Negative z = unusually central / inlier, not an outlier.
+    df["is_physchem_outlier"] = df["physchem_z"] >= z_threshold
+    return (
+        df.sort_values("physchem_z", ascending=False, na_position="last")
+        .head(n_top)
+        .reset_index(drop=True)
+    )
+
+
+def patristic_top(
+    cfg: Config,
+    *,
+    n_top: int = DEFAULT_TOP_N,
+    z_threshold: float = DEFAULT_PATRISTIC_Z_THRESHOLD,
+) -> pd.DataFrame:
+    """Per-(OG, domain, leaf) patristic peripherality, ranked by z (one-sided).
+
+    Columns: `orthogroup, domain, accession, patristic_z, is_patristic_outlier`.
+    """
+    candidate_ogs = _candidate_ogs_for_tree_modalities(cfg)
+    if not candidate_ogs:
+        return pd.DataFrame()
+    df = _load_modality_per_domain(
+        cfg,
+        modality="patristic",
+        candidate_ogs=candidate_ogs,
+        path_resolver=paths.patristic_peripherality,
+        z_col="patristic_peripherality_z",
+        flag_col="is_patristic_outlier",
+        accession_col="leaf",
+    )
+    if df.empty:
+        return df
+    # The source's flag uses its own threshold (DEFAULT_PATRISTIC_Z_THRESHOLD).
+    # Re-apply the caller's threshold for consistency.
+    df["is_patristic_outlier"] = df["patristic_z"] >= z_threshold
+    return (
+        df.sort_values("patristic_z", ascending=False, na_position="last")
+        .head(n_top)
+        .reset_index(drop=True)
+    )
+
+
+def structural_top(
+    cfg: Config,
+    *,
+    n_top: int = DEFAULT_TOP_N,
+    z_threshold: float = DEFAULT_STRUCTURAL_Z_THRESHOLD,
+) -> pd.DataFrame:
+    """Per-(OG, domain, member) structural peripherality, ranked by z (one-sided).
+
+    Columns: `orthogroup, domain, accession, structural_z, is_structural_outlier`.
+    """
+    candidate_ogs = _candidate_ogs_for_tree_modalities(cfg)
+    if not candidate_ogs:
+        return pd.DataFrame()
+    df = _load_modality_per_domain(
+        cfg,
+        modality="structural",
+        candidate_ogs=candidate_ogs,
+        path_resolver=paths.structural_peripherality,
+        z_col="structural_peripherality_z",
+        flag_col="is_structural_outlier",
+        accession_col="accession",
+    )
+    if df.empty:
+        return df
+    df["is_structural_outlier"] = df["structural_z"] >= z_threshold
+    return (
+        df.sort_values("structural_z", ascending=False, na_position="last")
+        .head(n_top)
+        .reset_index(drop=True)
+    )
+
+
+def _load_rf_per_domain(cfg: Config, *, min_shared_leaves: int = 8) -> pd.DataFrame:
+    """Concatenate every OG's per-(OG, domain) RF summary from S3.
+
+    The local `paths.domain_rf_combined_local()` aggregate has ONE row per OG
+    (n_domains, status, paths_written) — not the per-domain detail with
+    `norm_rf` that triage needs. The per-domain detail is on S3 at
+    `paths.domain_rf_summary(og)`, one CSV per OG.
+
+    Filters out non-ok rows and tiny domain trees (`n_shared < min_shared_leaves`,
+    whose RF values aren't statistically meaningful). Returns the unfiltered-
+    by-threshold frame so callers can apply their own thresholds.
+    """
+    idx = _read_csv_uri(str(paths.domain_index_local(cfg=cfg)))
+    if idx.empty or "orthogroup" not in idx.columns:
+        logger.warning("No domain_index.csv found")
+        return pd.DataFrame()
+    candidate_ogs = idx["orthogroup"].dropna().astype(str).unique().tolist()
+
+    logger.info("rf: fetching per-OG RF summaries for %d OG(s)", len(candidate_ogs))
+    rows: list[pd.DataFrame] = []
+    for og in candidate_ogs:
+        df = _read_csv_uri(paths.domain_rf_summary(og, cfg=cfg))
+        if not df.empty:
+            rows.append(df)
+    if not rows:
+        logger.warning("rf: every per-OG RF summary CSV was empty or missing")
+        return pd.DataFrame()
+
+    rf = pd.concat(rows, ignore_index=True)
+    if "status" in rf.columns:
+        rf = rf[rf["status"] == "ok"]
+    if "n_shared" in rf.columns:
+        rf = rf[rf["n_shared"].fillna(0) >= min_shared_leaves]
+    return rf.copy()
+
+
+def rf_top(
+    cfg: Config,
+    *,
+    n_top: int = DEFAULT_TOP_N,
+    rf_threshold: float = DEFAULT_RF_THRESHOLD,
+    min_shared_leaves: int = 8,
+) -> pd.DataFrame:
+    """Rank per-(OG, domain) by norm_rf descending. See `_load_rf_per_domain`
+    for the data source + status/min-shared filters."""
+    rf = _load_rf_per_domain(cfg, min_shared_leaves=min_shared_leaves)
+    if rf.empty:
+        return pd.DataFrame()
+    rf["is_rf_outlier"] = rf["norm_rf"].fillna(0) >= rf_threshold
+    return (
+        rf.sort_values("norm_rf", ascending=False, na_position="last")
+        .head(n_top)
+        .reset_index(drop=True)
+    )
+
+
+# ---------------------------------------------------------------------------
+# Cross-modality
+# ---------------------------------------------------------------------------
+
+
+def cross_modality(
+    physchem: pd.DataFrame,
+    patristic: pd.DataFrame,
+    structural: pd.DataFrame,
+) -> pd.DataFrame:
+    """Per-(OG, accession, domain) view across all THREE modalities.
+
+    Outer-joins the three per-domain modality frames on `(orthogroup, domain,
+    accession)`. The `domain` column is already base-normalized in
+    `_load_modality_per_domain` so structural's copy-suffixed rows collapse
+    onto the same key as physchem/patristic. Each protein-domain row carries:
+
+      * `physchem_z` + `is_physchem_outlier`   (chemistry of the sequence)
+      * `patristic_z` + `is_patristic_outlier` (position in the domain tree)
+      * `structural_z` + `is_structural_outlier` (TM-align vs sampled reps)
+      * `n_modalities_flagging`  (0-3, sum of the three z-threshold booleans)
+      * `n_modalities_flagging_fdr` (0-3, sum of the three BH-FDR booleans)
+
+    Sorted by `n_modalities_flagging_fdr` desc, then `n_modalities_flagging`
+    desc, then `max_z` desc. FDR-confirmed candidates float to the top.
+
+    All three inputs should be the **per-domain** loader output (columns
+    `orthogroup, domain, accession, <metric>_z, is_<metric>_outlier`), not
+    a per-protein rollup.
+    """
+    frames = [df for df in (physchem, patristic, structural) if df is not None and not df.empty]
+    if not frames:
+        return pd.DataFrame()
+    if len(frames) < 3:
+        # When only 1 or 2 modalities are loaded, `n_modalities_flagging`
+        # ceiling drops accordingly (≤2 or ≤1). Surface this so users don't
+        # mis-interpret a "0/3" ranking that's actually "0 out of however
+        # many actually ran" — typically happens during partial pipeline
+        # runs or when a step's output is missing.
+        present = []
+        for name, df in zip(
+            ("physchem", "patristic", "structural"), (physchem, patristic, structural), strict=False
+        ):
+            if df is not None and not df.empty:
+                present.append(name)
+        logger.warning(
+            "cross_modality: only %d of 3 modalities loaded (%s); "
+            "n_modalities_flagging is implicitly capped at %d",
+            len(present),
+            ", ".join(present),
+            len(present),
+        )
+
+    # Outer-join all available modalities on (orthogroup, domain, accession).
+    out = frames[0]
+    for df in frames[1:]:
+        out = out.merge(df, on=["orthogroup", "domain", "accession"], how="outer")
+
+    # Guarantee every modality column exists; missing-data rows are "not flagged".
+    for modality in ("physchem", "patristic", "structural"):
+        z_col, flag_col = f"{modality}_z", f"is_{modality}_outlier"
+        fdr_flag_col = f"is_{modality}_outlier_fdr"
+        q_col = f"{modality}_q"
+        if z_col not in out.columns:
+            out[z_col] = float("nan")
+        if flag_col not in out.columns:
+            out[flag_col] = False
+        out[flag_col] = out[flag_col].fillna(False).astype(bool)
+        # FDR columns are optional — only present when triage() ran
+        # `_apply_fdr`. When missing, treat the FDR flag as False so the
+        # `_fdr` aggregates still compute cleanly.
+        if q_col not in out.columns:
+            out[q_col] = float("nan")
+        if fdr_flag_col not in out.columns:
+            out[fdr_flag_col] = False
+        out[fdr_flag_col] = out[fdr_flag_col].fillna(False).astype(bool)
+
+    out["n_modalities_flagging"] = (
+        out["is_physchem_outlier"].astype(int)
+        + out["is_patristic_outlier"].astype(int)
+        + out["is_structural_outlier"].astype(int)
+    )
+    # FDR-controlled counterpart: how many modalities have q ≤ alpha for this
+    # row? Equivalent in spirit to `n_modalities_flagging` but using the BH
+    # threshold instead of the per-modality z-threshold. The "gold tier"
+    # candidate has BOTH counters at their max.
+    out["n_modalities_flagging_fdr"] = (
+        out["is_physchem_outlier_fdr"].astype(int)
+        + out["is_patristic_outlier_fdr"].astype(int)
+        + out["is_structural_outlier_fdr"].astype(int)
+    )
+    # Tie-break the n=N rows by the maximum z across modalities (one-sided,
+    # since peripherality is directional — negative z is "central", not an
+    # outlier). A protein with extreme physchem AND tree position lands above
+    # one with marginal flags in all three.
+    out["max_z"] = out[["physchem_z", "patristic_z", "structural_z"]].max(axis=1, skipna=True)
+    # Smallest q across modalities (lowest = strongest evidence). NaN-aware
+    # min: if any modality has a real q, that wins; otherwise NaN.
+    out["min_q"] = out[["physchem_q", "patristic_q", "structural_q"]].min(axis=1, skipna=True)
+
+    return out.sort_values(
+        by=["n_modalities_flagging_fdr", "n_modalities_flagging", "max_z"],
+        ascending=[False, False, False],
+        na_position="last",
+    ).reset_index(drop=True)
+
+
+# ---------------------------------------------------------------------------
+# UniProt gene-name lookup (cached)
+# ---------------------------------------------------------------------------
+
+
+def _parse_uniprot_tsv(text: str) -> dict[str, dict]:
+    """Parse the TSV body of a UniProt `/search?format=tsv` response.
+
+    Returns {accession: {gene_primary, gene_names, protein_name, organism}}.
+    """
+    out: dict[str, dict] = {}
+    lines = text.strip().split("\n")
+    if len(lines) < 2:
+        return out
+    header = lines[0].split("\t")
+    # The TSV column names are the human-readable forms; map them back.
+    col_map = {
+        "Entry": "accession",
+        "Gene Names (primary)": "gene_primary",
+        "Gene Names": "gene_names",
+        "Protein names": "protein_name",
+        "Organism": "organism",
+    }
+    idx = {col_map.get(name, name): i for i, name in enumerate(header)}
+    n_cols = len(header)
+    for line in lines[1:]:
+        # Pad short rows to header width. UniProt sometimes returns rows with
+        # fewer tab-fields than the header (trailing empties dropped) — e.g.
+        # an entry with no gene_primary/gene_names/protein_name comes back as
+        # just `accession<TAB>organism`. Without padding, `cols[idx["protein_name"]]`
+        # raises IndexError and kills the whole batch.
+        cols = line.split("\t")
+        if len(cols) < n_cols:
+            cols = cols + [""] * (n_cols - len(cols))
+        acc = cols[idx.get("accession", 0)] if idx.get("accession") is not None else None
+        if not acc:
+            continue
+        out[acc] = {
+            "gene_primary": cols[idx["gene_primary"]] if "gene_primary" in idx else "",
+            "gene_names": cols[idx["gene_names"]] if "gene_names" in idx else "",
+            "protein_name": cols[idx["protein_name"]] if "protein_name" in idx else "",
+            "organism": cols[idx["organism"]] if "organism" in idx else "",
+        }
+    return out
+
+
+def fetch_uniprot_gene_names(
+    accessions: Iterable[str],
+    *,
+    cfg: Config,
+    refresh: bool = False,
+    request_timeout: float = 60.0,
+) -> dict[str, dict]:
+    """Look up gene names for a batch of UniProt accessions.
+
+    Cached at `paths.uniprot_cache_local(cfg)`. Misses are batched into chunks
+    of `_UNIPROT_BATCH` and fired at `rest.uniprot.org`.
+
+    Two important behaviours of the cache:
+
+      * Accessions that *were* fetched in a successful batch but didn't come
+        back from UniProt (real 404s — UniProt doesn't know about them) are
+        cached as empty so we don't keep retrying.
+      * Accessions in a batch that *failed* (network blip, 5xx) are NOT cached
+        — so the next invocation retries them. Otherwise a single hiccup
+        would poison the cache permanently.
+
+    Atomic cache write (`.partial` rename) prevents a crash mid-write from
+    leaving a corrupt JSON that the next run would discard.
+    """
+    cache_path = paths.uniprot_cache_local(cfg=cfg)
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+
+    cached: dict[str, dict] = {}
+    if cache_path.exists() and not refresh:
+        try:
+            cached = json.loads(cache_path.read_text())
+        except json.JSONDecodeError:
+            logger.warning("UniProt cache at %s is corrupt; rebuilding", cache_path)
+
+    needed = sorted({a for a in accessions if a and a not in cached})
+    if not needed:
+        return cached
+
+    # Don't send non-UniProt ids to UniProt: a malformed `accession:` term 400s
+    # the whole batch (poisoning the valid accessions batched with it, forever).
+    # These come from taxa with no UniProt reference proteome (genome ids like
+    # `Aspergillus-spHF37_RMJ…`); they have no UniProt annotation by definition,
+    # so cache them empty below rather than re-querying every run.
+    non_uniprot = [a for a in needed if not _UNIPROT_ACC_RE.match(a)]
+    needed = [a for a in needed if _UNIPROT_ACC_RE.match(a)]
+    if non_uniprot:
+        logger.info(
+            "UniProt: skipping %d non-UniProt id(s) (no reference proteome; "
+            "cached unannotated, not queried)",
+            len(non_uniprot),
+        )
+
+    if needed:
+        logger.info("UniProt: fetching gene names for %d accession(s)", len(needed))
+    # Track which accessions were actually attempted in a *successful* batch —
+    # only those get the "empty string" sentinel below. Failed batches leave
+    # their accessions out of the cache so future runs retry.
+    successfully_attempted: set[str] = set()
+    session = requests.Session()
+    for i in range(0, len(needed), _UNIPROT_BATCH):
+        chunk = needed[i : i + _UNIPROT_BATCH]
+        query = " OR ".join(f"accession:{a}" for a in chunk)
+        params = {
+            "format": "tsv",
+            "fields": _UNIPROT_FIELDS,
+            "query": query,
+            "size": "500",
+        }
+        try:
+            resp = session.get(_UNIPROT_URL, params=params, timeout=request_timeout)
+            resp.raise_for_status()
+        except requests.RequestException as exc:
+            logger.warning(
+                "UniProt batch %d-%d failed (%s); will retry on next run",
+                i,
+                i + len(chunk),
+                exc,
+            )
+            # `continue` rather than `break` so a single 5xx mid-stream
+            # doesn't abort every later chunk.
+            continue
+        successfully_attempted.update(chunk)
+        cached.update(_parse_uniprot_tsv(resp.text))
+        # Be polite — small inter-batch sleep keeps us comfortably under any
+        # implicit rate limit, even for very large lookups.
+        if i + _UNIPROT_BATCH < len(needed):
+            time.sleep(0.1)
+
+    # Cache as empty: accessions UniProt was asked about but didn't return (real
+    # 404s), AND the non-UniProt ids we deliberately skipped — both have no UniProt
+    # annotation, so cache empty rather than re-fetching/re-skipping every run.
+    # Failed-batch accessions are left out so they retry.
+    for a in (*successfully_attempted, *non_uniprot):
+        cached.setdefault(
+            a, {"gene_primary": "", "gene_names": "", "protein_name": "", "organism": ""}
+        )
+
+    # Atomic write via the shared helper so the partial filename includes
+    # writer PID + uuid — matches the rest of the pipeline and gets swept by
+    # `make snakemake-clean` along with every other orphaned `.partial`.
+    bio_io.atomic_write_text(cache_path, json.dumps(cached, indent=2, sort_keys=True))
+    return cached
+
+
+# NovelTree MSA headers look like `>Aspergillus-taichungensis_tr|<acc>|<entry_name>`.
+# Field 0 = species_tag (`<species>_tr` / `_sp` / `_ec`), field 1 = UniProt accession.
+_MSA_SUFFIX_RE = re.compile(r"_[a-z]+$")
+
+
+def _species_map_from_msas(ogs: Iterable[str], *, cfg: Config) -> dict[str, str]:
+    """For each OG, fetch its NovelTree MSA from S3 and parse `{accession: species}`
+    from the FASTA headers.
+
+    This is always-available (one cached LIST + one GET per OG) and replaces
+    UniProt as the source of the `organism` column. UniProt was unreliable
+    (`Connection aborted, RemoteDisconnected` errors mid-stream); the MSA
+    headers were always going to be a better source for organism anyway since
+    they come from the same data the orthogroup itself was built from.
+    """
+    from aspergillus_bioutility.lib import domain_splitting as ds
+
+    out: dict[str, str] = {}
+    og_list = sorted({og for og in ogs if og})
+    logger.info("species: parsing NovelTree MSA headers for %d OG(s)", len(og_list))
+    for og in og_list:
+        try:
+            msa_uri = ds.msa_uri_for_orthogroup(og, cfg=cfg)
+            with bio_io.open_for_read(msa_uri, mode="r") as fh:
+                text = fh.read()
+            if isinstance(text, bytes):
+                text = text.decode("utf-8")
+        except Exception as exc:  # noqa: BLE001 — best-effort per OG
+            # exc_info=True so credentials / S3 errors surface a traceback
+            # rather than silently emptying `organism` for every row in the OG.
+            logger.warning(
+                "species: couldn't read MSA for %s (%s); skipping",
+                og,
+                type(exc).__name__,
+                exc_info=True,
+            )
+            continue
+        for line in text.splitlines():
+            if not line.startswith(">"):
+                continue
+            parts = line.lstrip(">").split("|")
+            if len(parts) < 2:
+                continue
+            acc = parts[1].strip()
+            species = _MSA_SUFFIX_RE.sub("", parts[0]).replace("-", " ").strip()
+            if acc and species:
+                out[acc] = species
+    return out
+
+
+def annotate_with_gene_names(
+    df: pd.DataFrame,
+    *,
+    cfg: Config,
+    accession_col: str = "parent_protein",
+    refresh: bool = False,
+    skip_uniprot: bool = False,
+) -> pd.DataFrame:
+    """Add `gene_primary`, `protein_name`, `organism` columns to a triage table.
+
+    Species (`organism`) is sourced from the NovelTree MSA FASTA headers —
+    one S3 GET per OG, fully offline-friendly, never falls back. UniProt's
+    REST API is used as a best-effort *augmentation* for `gene_primary` and
+    `protein_name` only; if it fails or is skipped, those columns are
+    blank but `organism` is still populated.
+
+    Always returns a frame with the three columns present so downstream
+    consumers can rely on the schema.
+    """
+    out = df.copy()
+    for col in ("gene_primary", "protein_name", "organism"):
+        if col not in out.columns:
+            out[col] = ""
+    if out.empty or accession_col not in out.columns:
+        return out
+
+    # Always-on: species from MSA headers (per OG).
+    if "orthogroup" in out.columns:
+        species_map = _species_map_from_msas(
+            out["orthogroup"].dropna().astype(str).unique(),
+            cfg=cfg,
+        )
+        out["organism"] = out[accession_col].map(lambda a: species_map.get(a, ""))
+
+    # Best-effort: UniProt for gene_primary + protein_name. Failures don't
+    # affect the organism column.
+    if not skip_uniprot:
+        accessions = out[accession_col].dropna().unique().tolist()
+        try:
+            gene_map = fetch_uniprot_gene_names(accessions, cfg=cfg, refresh=refresh)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                "UniProt lookup failed (%s); gene_primary/protein_name omitted",
+                exc,
+                exc_info=True,
+            )
+            gene_map = {}
+        out["gene_primary"] = out[accession_col].map(
+            lambda a: gene_map.get(a, {}).get("gene_primary", "")
+        )
+        out["protein_name"] = out[accession_col].map(
+            lambda a: gene_map.get(a, {}).get("protein_name", "")
+        )
+
+    # Move the human-readable columns next to the accession for legibility.
+    front = [accession_col, "gene_primary", "protein_name", "organism"]
+    rest = [c for c in out.columns if c not in front]
+    return out[front + rest]
+
+
+def _annotate_msa_difficulty(
+    cross: pd.DataFrame, *, cfg: Config, z_threshold: float | None = None
+) -> pd.DataFrame:
+    """Merge the per-OG MSA-complexity covariate onto the cross-modality frame.
+
+    Adds `composite_difficulty`, `composite_zscore`, and the boolean
+    `in_high_difficulty_alignment` (`composite_zscore >= z_threshold`), joined on
+    `orthogroup`. This is a COVARIATE, NOT a modality: a call sitting in a
+    hypervariable / gappy alignment is more likely an alignment artifact, so it
+    *contextualises* calls and is deliberately NOT added to
+    `n_modalities_flagging`.
+
+    Best-effort: if the msa_complexity index is absent/empty the columns are
+    still added (NaN / False) so the cross_modality schema stays stable.
+    """
+    z_threshold = DEFAULT_HIGH_DIFFICULTY_ZSCORE if z_threshold is None else z_threshold
+
+    def _blank(df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()
+        df["composite_difficulty"] = np.nan
+        df["composite_zscore"] = np.nan
+        df["in_high_difficulty_alignment"] = False
+        return df
+
+    if cross.empty or "orthogroup" not in cross.columns:
+        return _blank(cross)
+    idx_path = paths.msa_complexity_index_local(cfg=cfg)
+    try:
+        mc = pd.read_csv(idx_path)
+    except (FileNotFoundError, pd.errors.EmptyDataError):
+        mc = pd.DataFrame()
+    if mc.empty or not {"orthogroup", "composite_zscore"} <= set(mc.columns):
+        logger.info(
+            "triage: no msa_complexity index at %s; MSA-difficulty covariate " "left blank",
+            idx_path,
+        )
+        return _blank(cross)
+
+    keep = mc[["orthogroup", "composite_difficulty", "composite_zscore"]].copy()
+    keep["orthogroup"] = keep["orthogroup"].astype(str)
+    keep = keep.drop_duplicates("orthogroup")
+    cross = cross.copy()
+    cross["orthogroup"] = cross["orthogroup"].astype(str)
+    cross = cross.merge(keep, on="orthogroup", how="left")
+    cross["in_high_difficulty_alignment"] = (cross["composite_zscore"] >= z_threshold).fillna(False)
+    logger.info(
+        "triage: %d/%d cross-modality row(s) sit in high-difficulty "
+        "alignments (composite_zscore >= %.2f)",
+        int(cross["in_high_difficulty_alignment"].sum()),
+        len(cross),
+        z_threshold,
+    )
+    return cross
+
+
+# ---------------------------------------------------------------------------
+# Top-level
+# ---------------------------------------------------------------------------
+
+
+def triage(
+    cfg: Config,
+    *,
+    n_top: int = DEFAULT_TOP_N,
+    physchem_z_threshold: float = DEFAULT_PHYSCHEM_Z_THRESHOLD,
+    patristic_z_threshold: float = DEFAULT_PATRISTIC_Z_THRESHOLD,
+    structural_z_threshold: float = DEFAULT_STRUCTURAL_Z_THRESHOLD,
+    rf_threshold: float = DEFAULT_RF_THRESHOLD,
+    fdr_alpha: float = DEFAULT_FDR_ALPHA,
+    skip_gene_lookup: bool = False,
+    skip_uniprot: bool = False,
+    refresh_genes: bool = False,
+) -> dict[str, Path]:
+    """Run the full triage pass. Returns a dict mapping output name → local Path.
+
+    Writes:
+      * `physchem_top.csv`     per-(OG, domain, accession) chemistry outliers
+      * `patristic_top.csv`    per-(OG, domain, leaf) tree-position outliers
+      * `structural_top.csv`   per-(OG, domain, member) TM-align outliers
+      * `rf_top.csv`           per-(OG, domain) topology discordance (side table)
+      * `cross_modality.csv`   joins the 3 peripherality modalities per (OG,
+                                accession, domain). `n_modalities_flagging`
+                                runs 0-3. Carries `has_structure` so a NaN
+                                structural_z is disambiguated (no model vs.
+                                model present but domain too sparse to score).
+                                Sorted strongest-first.
+      * `summary.txt`          counts + thresholds used
+    """
+    out_dir = paths.triage_dir(cfg=cfg)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Load each modality's FULL per-(OG, domain, accession) frame exactly once
+    # from S3, then derive both the top-N table and the cross_modality input
+    # by slicing in memory. Previously each modality was fetched twice (once
+    # inside `*_top` and again inside `cross_modality`), doubling S3 traffic
+    # on every triage run.
+    physchem_full = _load_modality_per_domain(
+        cfg,
+        modality="physchem",
+        candidate_ogs=_candidate_ogs_for_physchem(cfg),
+        path_resolver=lambda og, *, cfg: paths.physchem_peripherality(
+            og,
+            by_domain=True,
+            cfg=cfg,
+        ),
+        z_col="physchem_peripherality_z",
+        flag_col="is_physchem_outlier",
+        accession_col="parent_protein",
+    )
+    if not physchem_full.empty:
+        physchem_full["is_physchem_outlier"] = physchem_full["physchem_z"] >= physchem_z_threshold
+        # FDR-controlled flag lives alongside the z-threshold flag — the "gold
+        # tier" candidate is one where BOTH agree. BH is applied within the
+        # modality (= 42k tests = 42k p-values); cross-modality multiple
+        # testing isn't compounded since the modalities are scientifically
+        # distinct hypotheses, not multiple comparisons of the same hypothesis.
+        physchem_full = _apply_fdr(physchem_full, "physchem_z", alpha=fdr_alpha)
+
+    patristic_full = _load_modality_per_domain(
+        cfg,
+        modality="patristic",
+        candidate_ogs=_candidate_ogs_for_tree_modalities(cfg),
+        path_resolver=paths.patristic_peripherality,
+        z_col="patristic_peripherality_z",
+        flag_col="is_patristic_outlier",
+        accession_col="leaf",
+    )
+    if not patristic_full.empty:
+        patristic_full["is_patristic_outlier"] = (
+            patristic_full["patristic_z"] >= patristic_z_threshold
+        )
+        patristic_full = _apply_fdr(patristic_full, "patristic_z", alpha=fdr_alpha)
+
+    structural_full = _load_modality_per_domain(
+        cfg,
+        modality="structural",
+        candidate_ogs=_candidate_ogs_for_tree_modalities(cfg),
+        path_resolver=paths.structural_peripherality,
+        z_col="structural_peripherality_z",
+        flag_col="is_structural_outlier",
+        accession_col="accession",
+    )
+    if not structural_full.empty:
+        structural_full["is_structural_outlier"] = (
+            structural_full["structural_z"] >= structural_z_threshold
+        )
+        structural_full = _apply_fdr(structural_full, "structural_z", alpha=fdr_alpha)
+
+    def _top(df: pd.DataFrame, z_col: str) -> pd.DataFrame:
+        if df.empty:
+            return df
+        return (
+            df.sort_values(z_col, ascending=False, na_position="last")
+            .head(n_top)
+            .reset_index(drop=True)
+        )
+
+    physchem = _top(physchem_full, "physchem_z")
+    patristic = _top(patristic_full, "patristic_z")
+    structural = _top(structural_full, "structural_z")
+
+    # RF stays as a per-(OG, domain) informational side table — NOT joined
+    # into cross_modality (patristic peripherality is the per-protein
+    # tree-side signal now).
+    rf_full = _load_rf_per_domain(cfg)
+    if rf_full.empty:
+        rf = pd.DataFrame()
+    else:
+        rf = rf_full.copy()
+        rf["is_rf_outlier"] = rf["norm_rf"].fillna(0) >= rf_threshold
+        rf = (
+            rf.sort_values("norm_rf", ascending=False, na_position="last")
+            .head(n_top)
+            .reset_index(drop=True)
+        )
+
+    # Three-way per-(OG, accession, domain) join. Use the FULL frames so
+    # candidates outside any single modality's top-N cutoff are still joined
+    # (a protein could rank #201 in physchem but #1 in patristic).
+    cross = cross_modality(
+        physchem=physchem_full,
+        patristic=patristic_full,
+        structural=structural_full,
+    )
+
+    # Per-protein AlphaFold availability, so a NaN `structural_z` can be read
+    # correctly. `has_structure == False` means no AlphaFold model exists for
+    # this accession (the NaN is the expected gap). `has_structure == True`
+    # with a NaN `structural_z` means a model DOES exist but the domain was too
+    # sparse to score (structural_peripherality MIN_MEMBERS) or the slice
+    # failed — a more interesting "could-have-signal" gap worth triaging.
+    # Same definition as the domain manifest's column: `pdb_s3_key` is a cached
+    # UPID dict lookup, so this is one in-memory lookup per unique accession.
+    if not cross.empty and "accession" in cross.columns:
+        _struct_avail = {
+            acc: pdb_s3_key(acc, cfg=cfg) is not None
+            for acc in cross["accession"].astype(str).unique()
+        }
+        cross["has_structure"] = cross["accession"].astype(str).map(_struct_avail)
+
+    # MSA-difficulty covariate (per-OG): contextualises calls that sit in
+    # hypervariable/gappy alignments. NOT a modality — see _annotate_msa_difficulty.
+    cross = _annotate_msa_difficulty(cross, cfg=cfg)
+
+    # Annotate. Species comes from MSA headers; gene names from UniProt
+    # (best-effort). `accession` is the join column for all four tables.
+    if not skip_gene_lookup:
+        physchem = annotate_with_gene_names(
+            physchem,
+            cfg=cfg,
+            accession_col="accession",
+            refresh=refresh_genes,
+            skip_uniprot=skip_uniprot,
+        )
+        patristic = annotate_with_gene_names(
+            patristic,
+            cfg=cfg,
+            accession_col="accession",
+            refresh=refresh_genes,
+            skip_uniprot=skip_uniprot,
+        )
+        structural = annotate_with_gene_names(
+            structural,
+            cfg=cfg,
+            accession_col="accession",
+            refresh=refresh_genes,
+            skip_uniprot=skip_uniprot,
+        )
+        cross = annotate_with_gene_names(
+            cross,
+            cfg=cfg,
+            accession_col="accession",
+            refresh=refresh_genes,
+            skip_uniprot=skip_uniprot,
+        )
+
+    # Write outputs
+    out_paths = {
+        "physchem_top": paths.triage_physchem_top_local(cfg=cfg),
+        "patristic_top": paths.triage_patristic_top_local(cfg=cfg),
+        "structural_top": paths.triage_structural_top_local(cfg=cfg),
+        "rf_top": paths.triage_rf_top_local(cfg=cfg),
+        "cross_modality": paths.triage_cross_modality_local(cfg=cfg),
+        "summary": paths.triage_summary_local(cfg=cfg),
+    }
+    bio_io.atomic_write_dataframe(physchem, out_paths["physchem_top"], index=False)
+    bio_io.atomic_write_dataframe(patristic, out_paths["patristic_top"], index=False)
+    bio_io.atomic_write_dataframe(structural, out_paths["structural_top"], index=False)
+    bio_io.atomic_write_dataframe(rf, out_paths["rf_top"], index=False)
+    bio_io.atomic_write_dataframe(cross, out_paths["cross_modality"], index=False)
+
+    def _count(df, col):
+        return int(df.get(col, pd.Series(dtype=bool)).sum()) if not df.empty else 0
+
+    # Count over the *_full frames (every (OG, domain, accession) row, before
+    # top-N truncation) so the z-threshold and FDR counts share the same
+    # denominator. Counting z-outliers in the truncated `physchem` / `patristic`
+    # / `structural` top tables would undercount any row ranked below the cutoff,
+    # making the two numbers in the summary refer to different row sets.
+    n_phys = _count(physchem_full, "is_physchem_outlier")
+    n_pat = _count(patristic_full, "is_patristic_outlier")
+    n_str = _count(structural_full, "is_structural_outlier")
+    n_rf = _count(rf, "is_rf_outlier")
+    n_phys_fdr = _count(physchem_full, "is_physchem_outlier_fdr")
+    n_pat_fdr = _count(patristic_full, "is_patristic_outlier_fdr")
+    n_str_fdr = _count(structural_full, "is_structural_outlier_fdr")
+    n_cross = (
+        int((cross.get("n_modalities_flagging", pd.Series(dtype=int)) >= 2).sum())
+        if not cross.empty
+        else 0
+    )
+    n_three = (
+        int((cross.get("n_modalities_flagging", pd.Series(dtype=int)) >= 3).sum())
+        if not cross.empty
+        else 0
+    )
+    n_cross_fdr = (
+        int((cross.get("n_modalities_flagging_fdr", pd.Series(dtype=int)) >= 2).sum())
+        if not cross.empty
+        else 0
+    )
+    n_three_fdr = (
+        int((cross.get("n_modalities_flagging_fdr", pd.Series(dtype=int)) >= 3).sum())
+        if not cross.empty
+        else 0
+    )
+    n_gold = (
+        int(
+            (
+                (cross.get("n_modalities_flagging", pd.Series(dtype=int)) >= 2)
+                & (cross.get("n_modalities_flagging_fdr", pd.Series(dtype=int)) >= 2)
+            ).sum()
+        )
+        if not cross.empty
+        else 0
+    )
+    n_high_diff = (
+        int(cross.get("in_high_difficulty_alignment", pd.Series(dtype=bool)).sum())
+        if not cross.empty
+        else 0
+    )
+    lines = [
+        f"Triage run summary  ({pd.Timestamp.now(tz='UTC'):%Y-%m-%d %H:%M:%S UTC})",
+        "",
+        "Z-threshold flagging (one-sided z ≥ T):",
+        f"  physchem   outliers (z >= {physchem_z_threshold}):   {n_phys}",
+        f"  patristic  outliers (z >= {patristic_z_threshold}):  {n_pat}",
+        f"  structural outliers (z >= {structural_z_threshold}): {n_str}",
+        f"  RF discordant domains (norm_rf >= {rf_threshold}):  {n_rf}",
+        "",
+        f"FDR-controlled flagging (Benjamini-Hochberg, q ≤ {fdr_alpha:.3g}):",
+        f"  physchem   outliers (q ≤ {fdr_alpha:.3g}):   {n_phys_fdr}",
+        f"  patristic  outliers (q ≤ {fdr_alpha:.3g}):  {n_pat_fdr}",
+        f"  structural outliers (q ≤ {fdr_alpha:.3g}): {n_str_fdr}",
+        "",
+        "Cross-modality counts:",
+        f"  CROSS-MODALITY z-only       (n_modalities_flagging     >=2):  {n_cross}",
+        f"  TRIPLE-FLAG    z-only       (n_modalities_flagging     >=3):  {n_three}",
+        f"  CROSS-MODALITY FDR-controlled (n_modalities_flagging_fdr >=2): {n_cross_fdr}",
+        f"  TRIPLE-FLAG    FDR-controlled (n_modalities_flagging_fdr >=3): {n_three_fdr}",
+        f"  GOLD TIER (≥2 z-flagged modalities AND ≥2 FDR-flagged modalities): {n_gold}",
+        "",
+        "MSA-difficulty covariate (contextual, NOT counted as a modality):",
+        f"  cross-modality rows in high-difficulty alignments (composite z >= "
+        f"{DEFAULT_HIGH_DIFFICULTY_ZSCORE:g}): {n_high_diff}",
+        "",
+        f"  per-modality top-N kept:                            {n_top}",
+        "",
+        f"Outputs at {out_dir}:",
+        *(f"  - {p.name}" for p in out_paths.values() if p.name != "summary.txt"),
+    ]
+    bio_io.atomic_write_text(out_paths["summary"], "\n".join(lines) + "\n")
+    logger.info("Triage complete. %s", out_paths["summary"])
+    return out_paths

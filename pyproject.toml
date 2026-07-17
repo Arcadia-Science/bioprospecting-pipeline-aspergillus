@@ -1,6 +1,6 @@
 [project]
-name = "TODO: Tool name"
-description = "TODO: Tool description"
+name = "aspergillus-bioutility-repo"
+description = "High-throughput Aspergillus bio-utility pipeline (umbrella project; installable package lives in pipeline/)."
 version = "0.0.0"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -17,9 +17,36 @@ indent-width = 4
 # run ruff on jupyter notebooks (this is not enabled by default)
 extend-include = ["*.ipynb"]
 
+# Legacy notebooks under notebooks/ are reference/debug-only — see README.md.
+# They predate the refactor and are not part of the production code path.
+extend-exclude = ["notebooks/"]
+
 [tool.ruff.lint.per-file-ignores]
 # ignore star and unused imports
 "__init__.py" = ["F403", "F405"]
+# Notebooks intermix imports with markdown cells and use exploratory idioms;
+# they're linted leniently (the production code paths live in lib/ + steps/, not
+# in notebooks). E402: imports after markdown cells. E501: long prose/HTML lines.
+# F811: cells re-execute and shadow. B023: closures over loop vars in plotting
+# loops (invoked immediately, so the late-binding warning is a false positive).
+# B007: unused loop control vars. F841: throwaway locals in quick cells. E741:
+# short names like `l`.
+"**/*.ipynb" = ["E402", "E501", "F811", "B023", "B007", "F841", "E741"]
+# The divergence-figure and candidate-brief renderers emit self-contained HTML
+# pages; their inline CSS/HTML template f-strings are legitimately longer than
+# the code line limit.
+"scripts/render_divergence_figure.py" = ["E501"]
+"scripts/render_candidate_brief.py" = ["E501"]
+"scripts/render_structure_viewer.py" = ["E501"]
+"scripts/render_og_alignment_viewer.py" = ["E501"]
+# Arcadia colour palette + brief style tokens; annotated dict rows (colour → rationale).
+"scripts/brief_style.py" = ["E501"]
+# Orchestrator: dense dict-comprehension rows mapping CSV → MCP-shaped JSON.
+"scripts/build_candidate_brief.py" = ["E501"]
+# Builds a self-contained HTML gallery; its inline CSS/HTML/JS template literals
+# (inside triple-quoted f-strings) are legitimately longer than the code limit —
+# wrapping them would inject newlines into the rendered output.
+"pipeline/aspergillus_bioutility/lib/figures.py" = ["E501"]
 
 [tool.ruff.lint]
 select = [

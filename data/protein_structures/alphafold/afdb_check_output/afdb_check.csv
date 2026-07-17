@@ -1,0 +1,91 @@
+up_id,taxid,scientific_name,status,n_shards
+UP000249661,1448322,Aspergillus aculeatinus CBS 121060,MISSING,0
+UP000184546,690307,Aspergillus aculeatus (strain ATCC 16872 / CBS 172.66 / WB 5094),FOUND,2
+UP000231358,656916,Aspergillus arachidicola,FOUND,3
+UP000325780,36643,Aspergillus avenaceus,FOUND,2
+UP000286921,105351,Aspergillus awamori,FOUND,2
+UP000326198,1226010,Aspergillus bertholletiae,FOUND,2
+UP000179179,109264,Aspergillus bombycis,FOUND,2
+UP000184499,767769,Aspergillus brasiliensis (strain CBS 101740 / IMI 381727 / IBT 21946),FOUND,2
+UP000249057,1450534,Aspergillus brunneoviolaceus CBS 621.78,MISSING,0
+UP000326268,61420,Aspergillus caelatus,FOUND,2
+UP000054771,454130,Aspergillus calidoustus,FOUND,2
+UP000234254,1392248,Aspergillus campestris (strain IBT 28561),FOUND,1
+UP000234585,41067,Aspergillus candidus,FOUND,1
+UP000188318,602072,Aspergillus carbonarius (strain ITEM 5010),FOUND,2
+UP001610335,176166,Aspergillus cavernicola,FOUND,1
+UP000637239,182096,Aspergillus chevalieri,FOUND,1
+UP000006701,344612,Aspergillus clavatus (strain ATCC 1007 / CBS 513.65 / DSM 816 / NCTC 3887 / NRRL 1 / QM 1276 / 107),FOUND,1
+UP000327118,138285,Aspergillus coremiiformis,FOUND,1
+UP000249748,1448317,Aspergillus costaricaensis CBS 115574,MISSING,0
+UP000094569,573508,Aspergillus cristatus,FOUND,1
+UP000247810,1448320,Aspergillus ellipticus CBS 707.79,FOUND,2
+UP000246171,1448314,Aspergillus eucalypticola (strain CBS 122712 / IBT 29274),FOUND,2
+UP000641853,1287682,Aspergillus felis,FOUND,1
+UP000249789,1448319,Aspergillus fijiensis CBS 313.89,FOUND,1
+UP000596276,332952,Aspergillus flavus (strain ATCC 200026 / FGSC A1120 / IAM 13836 / NRRL 3357 / JCM 12722 / SRRC 167),FOUND,2
+UP000653565,340414,Aspergillus fumigatiaffinis,FOUND,1
+UP000002530,330879,Aspergillus fumigatus (strain ATCC MYA-4609 / CBS 101355 / FGSC A1100 / Af293),FOUND,1
+UP000184300,1160497,Aspergillus glaucus CBS 516.65,FOUND,2
+UP001610334,176169,Aspergillus granulosus,FOUND,1
+UP000247233,1448321,Aspergillus heteromorphus CBS 117.55,FOUND,2
+UP000630445,1194566,Aspergillus hiratsukae,FOUND,1
+UP000248961,1450537,Aspergillus homomorphus (strain CBS 101889),FOUND,2
+UP000249402,1448316,Aspergillus ibericus CBS 121593,FOUND,2
+UP000248817,1450541,Aspergillus indologenus CBS 114.80,FOUND,2
+UP000249497,1448312,Aspergillus japonicus CBS 114.51,MISSING,0
+UP000661280,1069201,Aspergillus kawachii,FOUND,3
+UP001610563,714993,Aspergillus keveii,FOUND,1
+UP000465220,293939,Aspergillus lentulus,FOUND,2
+UP000326565,41062,Aspergillus leporis,FOUND,2
+UP001610432,176173,Aspergillus lucknowensis,FOUND,1
+UP001177260,138277,Aspergillus melleus,FOUND,1
+UP000326289,656917,Aspergillus minisclerotigenes,FOUND,2
+UP000256690,1810919,Aspergillus mulundensis,FOUND,2
+UP001194746,2582783,Aspergillus nanangensis,FOUND,1
+UP000247647,1448310,Aspergillus neoniger (strain CBS 115656),FOUND,2
+UP000006706,425011,Aspergillus niger (strain ATCC MYA-4892 / CBS 513.88 / FGSC A1513),FOUND,2
+UP000037505,1509407,Aspergillus nomiae NRRL (strain ATCC 15546 / NRRL 13137 / CBS 260.88 / M93),FOUND,2
+UP000234474,1392255,Aspergillus novofumigatus (strain IBT 16806),FOUND,2
+UP000326799,986946,Aspergillus novoparasiticus,FOUND,2
+UP000034947,138278,Aspergillus ochraceoroseus,FOUND,1
+UP000006564,510516,Aspergillus oryzae (strain ATCC 42149 / RIB 40),FOUND,2
+UP000326532,5067,Aspergillus parasiticus,FOUND,2
+UP000254937,1353007,Aspergillus phoenicis ATCC 13157,FOUND,2
+UP000249526,1448313,Aspergillus piperis CBS 112811,MISSING,0
+UP000325395,1825620,Aspergillus pseudocaelatus,FOUND,2
+UP001610444,176178,Aspergillus pseudodeflectus,FOUND,1
+UP000325579,1506151,Aspergillus pseudonomiae,FOUND,2
+UP000325672,132259,Aspergillus pseudotamarii,FOUND,2
+UP001610446,1810923,Aspergillus pseudoustus,FOUND,1
+UP001043456,1517512,Aspergillus pseudoviridinutans,FOUND,1
+UP000654913,1220207,Aspergillus puulaauensis,FOUND,2
+UP000034291,308745,Aspergillus rambellii,FOUND,1
+UP000019804,1388766,Aspergillus ruber (strain CBS 135680),FOUND,1
+UP000248349,1450539,Aspergillus saccharolyticus JOP 1030-1,FOUND,1
+UP000266188,2070753,Aspergillus sclerotialis,FOUND,2
+UP000248423,1448318,Aspergillus sclerotiicarbonarius (strain CBS 121057 / IBT 28362),FOUND,2
+UP000246702,1450535,Aspergillus sclerotioniger CBS 115572,FOUND,2
+UP000325945,1034303,Aspergillus sergii,FOUND,2
+UP000234275,1392250,Aspergillus steynii IBT 23096,FOUND,2
+UP000184356,1036612,Aspergillus sydowii CBS 593.65,FOUND,2
+UP000235023,482145,Aspergillus taichungensis,FOUND,1
+UP000326950,41984,Aspergillus tamarii,FOUND,2
+UP000308092,1220188,Aspergillus tanneri,FOUND,3
+UP000452235,33178,Aspergillus terreus,FOUND,2
+UP000215305,41047,Aspergillus thermomutatus,FOUND,1
+UP000325433,1034304,Aspergillus transmontanensis,FOUND,2
+UP000184304,767770,Aspergillus tubingensis (strain CBS 134.48),FOUND,2
+UP000215289,1245748,Aspergillus turcosus,FOUND,2
+UP000465266,91492,Aspergillus udagawae,FOUND,1
+UP000248340,1448315,Aspergillus uvarum CBS 121591,FOUND,2
+UP000248405,1448311,Aspergillus vadensis (strain CBS 113365 / IMI 142717 / IBT 24658),FOUND,2
+UP000184073,1036611,Aspergillus versicolor CBS 583.65,FOUND,2
+UP000249829,1450538,Aspergillus violaceofuscus (strain CBS 115571),FOUND,2
+UP000710440,75553,Aspergillus viridinutans,FOUND,1
+UP000253729,1341132,Aspergillus welwitschiae,FOUND,2
+UP000184383,1073089,Aspergillus wentii DTO 134E9,FOUND,2
+UP000000560,227321,Emericella nidulans (strain FGSC A4 / ATCC 38163 / CBS 112.46 / NRRL 194 / M139),FOUND,2
+UP000006702,331117,Neosartorya fischeri (strain ATCC 1020 / DSM 3700 / CBS 544.65 / FGSC A1164 / JCM 1740 / NRRL 181 / WB 181),FOUND,2
+UP000541154,209559,Petromyces alliaceus,FOUND,3
+UP000272442,1960876,Aspergillus sp. HF37,FOUND,1

@@ -1,0 +1,37 @@
+name: tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pipeline (editable) + dev deps
+        run: |
+          python -m pip install --upgrade pip
+          # Install the Python-only subset of envs/dev.yml. Bio-tools (mafft,
+          # iqtree, hmmer) are only needed for the @pytest.mark.slow tests,
+          # which we skip in CI to keep this job under 2 minutes.
+          pip install numpy pandas scipy scikit-learn matplotlib biopython ete3 \
+                      boto3 s3fs fsspec pyyaml joblib \
+                      pytest "moto[server]" snakemake tmtools
+          pip install -e pipeline/
+
+      - name: Pytest (offline subset)
+        run: |
+          pytest pipeline/tests/ \
+              -m "not slow and not legacy_data and not s3" \
+              --tb=short --color=yes

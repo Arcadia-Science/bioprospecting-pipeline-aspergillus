@@ -1,0 +1,947 @@
+"""Fold-CATH domain splitting — a structural alternative to the TED path.
+
+Ported from the standalone ``aspdomains`` package
+(``2026-aspergillus-domain-splitting``, colleague's proof-of-principle). This module
+holds the *algorithm only*; wiring into the pipeline (fetch structures, emit the
+manifest / per-domain FASTAs / sliced PDBs, the ``domain_method`` toggle) lives in the
+adapter (``cath_domain_splitting`` adapter + step) — see ``ARCHITECTURE.md``
+§"Domain-splitting method dispatch".
+
+Pipeline, per orthogroup, on AlphaFold structures only (structureless members are
+ignored in this mode — a deliberate design choice, D2 in the plan):
+
+    search  -> foldseek easy-search of every structure vs CATH50 (3Di structural align)
+    assign  -> greedy trim-or-reject tiling into non-overlapping segments per protein
+    subtype -> structural subtyping within each CATH-H (foldseek all-vs-all TM + clustering)
+
+See ``METHODOLOGY.md`` in the upstream repo for the full rationale. The one substantive
+change from a naive port is the ``alntmscore`` clamp in :func:`segment_tm_matrix`
+(foldseek overshoots TM > 1.0 on near-identical hits; unclamped it yields negative
+distances that scipy rejects).
+"""
+
+from __future__ import annotations
+import logging
+import shutil
+import subprocess
+import tempfile
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from scipy.cluster.hierarchy import fcluster, linkage
+from scipy.optimize import linear_sum_assignment
+from scipy.spatial.distance import squareform
+
+from .. import io as bio_io
+from .. import paths
+from ..config import Config
+from . import domain_splitting as ds
+
+logger = logging.getLogger(__name__)
+
+# foldseek easy-search output columns. `tstart/tend/tlen` are required by the
+# target-coverage gate in `tile_domains`.
+FORMAT_OUTPUT = "query,theader,qstart,qend,qlen,evalue,bits,alntmscore,lddt,tstart,tend,tlen"
+HIT_COLUMNS = FORMAT_OUTPUT.split(",")
+
+
+@dataclass(frozen=True)
+class Params:
+    """Tunable knobs (defaults match the upstream ``aspdomains`` proof-of-principle)."""
+
+    max_overlap: int = 30  # largest neighbour overlap (aa) that is trimmed not rejected
+    min_hit_length: int = 40  # floor on any painted segment (must be > max_overlap)
+    min_target_coverage: float = 0.75  # min frac of the reference CATH domain a segment must cover
+    min_plddt: float = 60.0  # proteins below this mean pLDDT are flagged low_confidence
+    subtype_method: str = "average"  # linkage method for structural subtyping
+    tm_threshold: float = 0.5  # TM-score cut for merging segments into one subtype
+    ambig_margin: float = 0.10  # supersplit: flag ambiguous if best−2nd slot TM gap < this
+
+
+@dataclass
+class Segment:
+    accession: str
+    target: str
+    cath: str
+    start: int
+    end: int
+    raw_start: int
+    raw_end: int
+
+
+@dataclass
+class MdsPanel:
+    cath: str
+    coords: np.ndarray
+    labels: list[str]
+    variance: float
+
+
+# ---------------------------------------------------------------------------
+# CATH resolution
+# ---------------------------------------------------------------------------
+
+
+def load_cath_map(cath_domain_list: Path) -> dict[str, str]:
+    """Map classic CATH domain id (e.g. ``3itkA01``) -> ``C.A.T.H`` superfamily code."""
+    mapping: dict[str, str] = {}
+    for line in Path(cath_domain_list).read_text().splitlines():
+        if line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) < 5:  # skip blank / malformed lines (need id + C.A.T.H)
+            continue
+        mapping[parts[0]] = ".".join(parts[1:5])
+    return mapping
+
+
+def cath_from_theader(theader: str, cath_map: dict[str, str]) -> str | None:
+    """Resolve a foldseek target header to its ``C.A.T.H`` code.
+
+    ``af_*`` AlphaFold targets carry the code as the header suffix; classic CATH domain
+    ids are looked up in ``cath_map``.
+
+    The staged CATH50 DB uses bare ids (e.g. ``af_A0A023GPK8_21_130_2.60.40.10``),
+    so ``theader`` is a single token. A DB rebuilt with descriptive FASTA headers
+    (``"<id>  some description"``) would carry trailing tokens; take the leading
+    whitespace token so resolution stays robust to that and doesn't raise for the
+    whole OG. Empty / whitespace-only headers don't resolve.
+    """
+    tokens = theader.split()
+    if not tokens:
+        return None
+    tid = tokens[0]
+    if tid.startswith("af_"):
+        token = tid.rsplit("_", 1)[-1]
+        return token if token.count(".") == 3 else None
+    return cath_map.get(tid)
+
+
+def resolve_cath(hits: pd.DataFrame, cath_map: dict[str, str]) -> pd.DataFrame:
+    """Add a ``cath`` column; raise if any target header fails to resolve."""
+    hits = hits.copy()
+    hits["cath"] = hits["theader"].map(lambda t: cath_from_theader(t, cath_map))
+    unresolved = sorted(hits.loc[hits["cath"].isna(), "theader"].unique())
+    if unresolved:
+        raise ValueError(
+            f"{len(unresolved)} target headers did not resolve to a CATH superfamily "
+            f"(missing from cath-domain-list or malformed af_ code): {unresolved[:10]}"
+        )
+    return hits
+
+
+# ---------------------------------------------------------------------------
+# Structure helpers (fast line-based PDB parsing; matches the upstream port)
+# ---------------------------------------------------------------------------
+
+
+def protein_features(pdb: Path) -> tuple[int, float]:
+    """Return (residue count, mean pLDDT) from a PDB's CA atoms (pLDDT = B-factor col)."""
+    residues: set[tuple[str, str]] = set()
+    plddt: list[float] = []
+    for line in Path(pdb).read_text().splitlines():
+        if line.startswith("ATOM") and line[12:16].strip() == "CA":
+            # resSeq is PDB cols 23-26 (index [22:26]) — same span excise_segment
+            # parses, so residue identity is consistent between the two. AlphaFold
+            # chains are numbered 1..N continuously with no insertion codes.
+            residues.add((line[21], line[22:26].strip()))
+            plddt.append(float(line[60:66]))
+    if not plddt:
+        return 0, 0.0
+    return len(residues), sum(plddt) / len(plddt)
+
+
+def excise_segment(pdb_lines: list[str], start: int, end: int, out: Path) -> None:
+    """Write a mini-PDB with only the ATOM records whose residue number is in [start, end]."""
+    kept = [ln for ln in pdb_lines if ln.startswith("ATOM") and start <= int(ln[22:26]) <= end]
+    out.write_text("".join(kept) + "END\n")
+
+
+# ---------------------------------------------------------------------------
+# search — foldseek vs CATH50
+# ---------------------------------------------------------------------------
+
+
+def ensure_cath_reference(cfg: Config) -> None:
+    """Ensure the CATH50 DB + domain list are present locally, pulling from S3 on first use.
+
+    No-op when the local copies already exist (`cfg.cath_db_local` / `cfg.cath_domain_list_local`).
+    Otherwise downloads them from `s3://{cfg.cath_bucket}/{cfg.cath_db_prefix}*` (all `cath50*`
+    objects sharing the prefix basename) and `.../{cfg.cath_domain_list_key}` — the layout
+    written by the staging step (see `data/reference/README.md`). Uses the same boto3 client as
+    `download_pdb`.
+    """
+    dl = Path(cfg.cath_domain_list_local)
+    if not dl.exists():
+        logger.info(
+            "CATH domain list absent; downloading from s3://%s/%s",
+            cfg.cath_bucket,
+            cfg.cath_domain_list_key,
+        )
+        dl.parent.mkdir(parents=True, exist_ok=True)
+        ds._s3_client().download_file(cfg.cath_bucket, cfg.cath_domain_list_key, str(dl))
+
+    db = Path(cfg.cath_db_local)
+    if not db.exists():
+        base = cfg.cath_db_prefix.rsplit("/", 1)[-1]  # "cath50"
+        logger.info(
+            "CATH50 DB absent; downloading %s* from s3://%s/%s",
+            base,
+            cfg.cath_bucket,
+            cfg.cath_db_prefix,
+        )
+        db.parent.mkdir(parents=True, exist_ok=True)
+        s3 = ds._s3_client()
+        n = 0
+        for page in s3.get_paginator("list_objects_v2").paginate(
+            Bucket=cfg.cath_bucket, Prefix=cfg.cath_db_prefix
+        ):
+            for obj in page.get("Contents", []):
+                fname = obj["Key"].rsplit("/", 1)[-1]
+                if fname.startswith(base):
+                    s3.download_file(cfg.cath_bucket, obj["Key"], str(db.parent / fname))
+                    n += 1
+        if n == 0:
+            raise FileNotFoundError(
+                f"No CATH50 DB objects found at s3://{cfg.cath_bucket}/{cfg.cath_db_prefix}* "
+                "(stage it first — see data/reference/README.md)"
+            )
+        logger.info("CATH50 DB: downloaded %d files to %s", n, db.parent)
+
+
+def run_foldseek_search(
+    pdb_paths: list[Path],
+    db_path: Path,
+    out_hits: Path,
+    tmp_dir: Path,
+    *,
+    evalue: float = 0.001,
+    threads: int = 8,
+) -> Path:
+    """Run ``foldseek easy-search`` of ``pdb_paths`` vs the CATH50 DB → ``out_hits`` TSV.
+
+    foldseek's stdout/stderr are captured (it prints a verbose MMseqs banner + progress
+    per search) so they don't flood the console / bury Snakemake's progress output; on
+    failure the tail of stderr is logged before re-raising.
+    """
+    out_hits.parent.mkdir(parents=True, exist_ok=True)
+    pdbs = [str(p) for p in sorted(pdb_paths)]
+    try:
+        subprocess.run(
+            [
+                "foldseek",
+                "easy-search",
+                *pdbs,
+                str(db_path),
+                str(out_hits),
+                str(tmp_dir),
+                "--format-output",
+                FORMAT_OUTPUT,
+                "-e",
+                str(evalue),
+                "--threads",
+                str(threads),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except subprocess.CalledProcessError as exc:
+        logger.error(
+            "foldseek easy-search failed (exit %s); stderr tail:\n%s",
+            exc.returncode,
+            (exc.stderr or "")[-2000:],
+        )
+        raise
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+    return out_hits
+
+
+# ---------------------------------------------------------------------------
+# assign — greedy trim-or-reject tiling
+# ---------------------------------------------------------------------------
+
+
+def tile_domains(hits: pd.DataFrame, length: int, params: Params) -> list[Segment]:
+    """Tile one protein's hits into non-overlapping segments (see METHODOLOGY §3).
+
+    Rank hits by ``bits`` (then length); for each, apply the pre-trim target-coverage
+    gate, the overlap rule (paint / reject / trim), and the post-trim coverage gate.
+    """
+    accession = str(hits["query"].iloc[0])
+    ranked = hits.assign(hit_length=hits["qend"] - hits["qstart"] + 1)
+    ranked = ranked[ranked["hit_length"] >= params.min_hit_length]
+    ranked = ranked.sort_values(["bits", "hit_length"], ascending=False)
+
+    painted: list[Segment] = []
+    for _, hit in ranked.iterrows():
+        target_coverage = (int(hit["tend"]) - int(hit["tstart"]) + 1) / int(hit["tlen"])
+        if target_coverage < params.min_target_coverage:
+            continue
+        raw_start, raw_end = int(hit["qstart"]), min(int(hit["qend"]), length)
+        overlaps = [(seg, min(raw_end, seg.end) - max(raw_start, seg.start) + 1) for seg in painted]
+        overlaps = [(seg, ov) for seg, ov in overlaps if ov > 0]
+        if any(ov > params.max_overlap for _, ov in overlaps):
+            continue
+        start = max([raw_start] + [seg.end + 1 for seg, _ in overlaps if seg.start <= raw_start])
+        end = min([raw_end] + [seg.start - 1 for seg, _ in overlaps if seg.start > raw_start])
+        if end - start + 1 < params.min_hit_length:
+            continue
+        retained = (end - start + 1) / (raw_end - raw_start + 1)
+        if target_coverage * retained < params.min_target_coverage:
+            continue
+        painted.append(
+            Segment(
+                accession,
+                str(hit["theader"]),
+                str(hit["cath"]),
+                start,
+                end,
+                raw_start,
+                raw_end,
+            )
+        )
+
+    return sorted(painted, key=lambda s: s.start)
+
+
+def _pdb_query_to_accession(query: str) -> str:
+    """Reduce foldseek's ``query`` field to the bare accession (the PDB stem).
+
+    foldseek may emit ``query`` as a bare stem, a ``.pdb`` basename, or a full
+    path depending on version/how inputs were passed. ``assign_domains`` matches
+    ``hits["query"] == pdb.stem``; if the two forms disagree the match yields
+    zero hits for *every* protein and the whole OG silently reports ``no_clusters``.
+    Normalising here makes that match robust.
+    """
+    name = Path(query).name
+    return name[:-4] if name.endswith(".pdb") else name
+
+
+def assign_domains(
+    hits: pd.DataFrame, structures: Path, params: Params
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Tile every structure in ``structures`` and return (domains_raw, proteins) frames."""
+    hits = hits.copy()
+    hits["query"] = hits["query"].map(_pdb_query_to_accession)
+    hit_counts = hits.groupby("query").size()
+    segments: list[Segment] = []
+    protein_rows: list[tuple[str, int, float, bool, int, int]] = []
+    for pdb in sorted(Path(structures).glob("*.pdb")):
+        accession = pdb.stem
+        length, plddt = protein_features(pdb)
+        protein_hits = pd.DataFrame(hits[hits["query"] == accession])
+        protein_segments = tile_domains(protein_hits, length, params) if len(protein_hits) else []
+        segments.extend(protein_segments)
+        protein_rows.append(
+            (
+                accession,
+                length,
+                round(plddt, 2),
+                bool(plddt < params.min_plddt),
+                int(hit_counts.get(accession, 0)),
+                len(protein_segments),
+            )
+        )
+
+    domains = pd.DataFrame(
+        [(s.accession, s.target, s.cath, s.start, s.end, s.raw_start, s.raw_end) for s in segments],
+        columns=["accession", "target", "cath", "start", "end", "raw_start", "raw_end"],
+    )
+    proteins = pd.DataFrame(
+        protein_rows,
+        columns=["accession", "length", "mean_plddt", "low_confidence", "n_hits", "n_segments"],
+    )
+    return domains, proteins
+
+
+# ---------------------------------------------------------------------------
+# subtype — structural subtyping within an H
+# ---------------------------------------------------------------------------
+
+
+def cluster_average_linkage(tm: np.ndarray, tm_threshold: float) -> np.ndarray:
+    """Average-linkage hierarchical clustering on ``1 - TM``, cut at ``1 - tm_threshold``."""
+    if tm.shape[0] == 1:
+        return np.array([1])
+    dist = 1.0 - tm
+    np.fill_diagonal(dist, 0.0)
+    dist = np.minimum(dist, dist.T)
+    linkage_matrix = linkage(squareform(dist, checks=False), method="average")
+    return fcluster(linkage_matrix, t=1.0 - tm_threshold, criterion="distance")
+
+
+CLUSTER_METHODS = {"average": cluster_average_linkage}
+
+
+def match_seg_id(name: str, seg_ids: set[str]) -> str | None:
+    """Map a foldseek query/target name back to a segment id (strips .pdb / trailing chunk)."""
+    base = name[:-4] if name.endswith(".pdb") else name
+    if base in seg_ids:
+        return base
+    if "_" in base and base.rsplit("_", 1)[0] in seg_ids:
+        return base.rsplit("_", 1)[0]
+    return None
+
+
+def segment_tm_matrix(seg_ids: list[str], seg_dir: Path, threads: int) -> np.ndarray:
+    """foldseek all-vs-all TM matrix over the mini-PDBs in ``seg_dir`` (symmetrised, clamped)."""
+    aln = seg_dir.parent / f"{seg_dir.name}_aln.tsv"
+    tmp = seg_dir.parent / f"{seg_dir.name}_tmp"
+    tm = np.zeros((len(seg_ids), len(seg_ids)))
+    np.fill_diagonal(tm, 1.0)
+    try:
+        subprocess.run(
+            [
+                "foldseek",
+                "easy-search",
+                str(seg_dir),
+                str(seg_dir),
+                str(aln),
+                str(tmp),
+                "-s",
+                "9.5",
+                "--max-seqs",
+                "100000",
+                "-e",
+                "1000",
+                "--format-output",
+                "query,target,alntmscore",
+                "--threads",
+                str(threads),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except subprocess.CalledProcessError as exc:
+        logger.error(
+            "foldseek all-vs-all (subtyping) failed for %s (exit %s); stderr tail:\n%s",
+            seg_dir.name,
+            exc.returncode,
+            (exc.stderr or "")[-2000:],
+        )
+        raise
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    # foldseek writes no alignment file when there are zero cross-hits; the
+    # seeded identity diagonal (every off-diagonal = 0 = max distance) is the
+    # correct fallback, so return it rather than crashing on a missing file.
+    if not aln.exists():
+        return tm
+    index = {sid: i for i, sid in enumerate(seg_ids)}
+    ids = set(seg_ids)
+    for line in aln.read_text().splitlines():
+        query, target, score = line.split("\t")
+        qi, ti = match_seg_id(query, ids), match_seg_id(target, ids)
+        if qi is None or ti is None:
+            continue
+        # foldseek's alntmscore can overshoot 1.0 by a few thousandths on
+        # self/near-identical hits (a numerical artifact — TM-score is bounded
+        # in [0,1]). Clamp so `1.0 - tm` stays non-negative downstream.
+        value = min(1.0, max(0.0, float(score)))
+        i, j = index[qi], index[ti]
+        tm[i, j] = tm[j, i] = max(tm[i, j], value)
+    return tm
+
+
+def classical_mds(dist: np.ndarray) -> tuple[np.ndarray, float]:
+    """Classical MDS of a distance matrix → (2D coords, fraction of variance in top 2)."""
+    n = dist.shape[0]
+    centering = np.eye(n) - np.ones((n, n)) / n
+    gram = -0.5 * centering @ (dist**2) @ centering
+    values, vectors = np.linalg.eigh(gram)
+    order = np.argsort(values)[::-1]
+    values, vectors = values[order], vectors[:, order]
+    top = np.clip(values[:2], 0.0, None)
+    coords = vectors[:, :2] * np.sqrt(top)
+    positive = np.clip(values, 0.0, None).sum()
+    variance = float(top.sum() / positive) if positive > 0 else 0.0
+    return coords, variance
+
+
+def _assign_slots(
+    accs: list[str], starts: list[int], tm: np.ndarray, k: int, ambig_margin: float
+) -> tuple[list[int], list[bool]]:
+    """Split one subtype's segments into `k` positional/structural slots (supersplit).
+
+    A subtype whose segments recur within single proteins (k = max segments per protein)
+    is really k distinct domains (e.g. a helicase's two RecA lobes). This assigns every
+    segment — including proteins that only have some of the k — to a slot:
+
+    * Seed slots from proteins that have all k segments, ordered N→C by start; those
+      define per-slot structural reference sets.
+    * Assign each protein's segments to distinct slots by mean TM to each slot's refs
+      (optimal one-per-protein matching); lone segments go to their best-matching slot.
+    * Flag a segment **ambiguous** when it fails to *prefer* one slot: the gap between its
+      best and second-best slot score is below `ambig_margin`. Absolute similarity to the
+      second slot is deliberately NOT used — folds within one superfamily are all broadly
+      similar, so a cleanly-assigned lobe still scores moderately on the other slot; only a
+      near-tie (a mis-tiled chunk genuinely spanning >1 slot) is ambiguous.
+
+    Returns (slot_of, ambiguous), aligned to the input order.
+    """
+    n = len(accs)
+    by_acc: dict[str, list[int]] = {}
+    for i, a in enumerate(accs):
+        by_acc.setdefault(a, []).append(i)
+
+    slot_seed: list[list[int]] = [[] for _ in range(k)]
+    for idxs in by_acc.values():
+        if len(idxs) == k:
+            for slot, i in enumerate(sorted(idxs, key=lambda j: starts[j])):
+                slot_seed[slot].append(i)
+    if all(not s for s in slot_seed):  # no complete protein — seed by global start rank
+        for r, i in enumerate(sorted(range(n), key=lambda j: starts[j])):
+            slot_seed[min(r, k - 1)].append(i)
+
+    def score(i: int, slot: int) -> float:
+        refs = [m for m in slot_seed[slot] if m != i]
+        return float(np.mean([tm[i, m] for m in refs])) if refs else -1.0
+
+    slot_of = [0] * n
+    ambiguous = [False] * n
+    for idxs in by_acc.values():
+        S = np.array([[score(i, s) for s in range(k)] for i in idxs])
+        if len(idxs) == 1:
+            slot_of[idxs[0]] = int(np.argmax(S[0]))
+        else:
+            rows, cols = linear_sum_assignment(-S)  # optimal one-per-slot
+            for r, c in zip(rows, cols, strict=False):
+                slot_of[idxs[r]] = int(c)
+        # Ambiguity is per-segment and assignment-independent: does it discriminate
+        # between slots? Small best−second gap ⇒ it doesn't ⇒ ambiguous.
+        for r, i in enumerate(idxs):
+            top = np.sort(S[r])[::-1]
+            if len(top) >= 2 and (top[0] - top[1]) < ambig_margin:
+                ambiguous[i] = True
+    return slot_of, ambiguous
+
+
+def assign_subtypes(
+    domains: pd.DataFrame,
+    structures: Path,
+    params: Params,
+    workroot: Path,
+    threads: int,
+    supersplit: bool = False,
+) -> tuple[pd.DataFrame, list[MdsPanel]]:
+    """Add ``struct_subtype`` by clustering each CATH-H group's segments by structure.
+
+    For each H with ≥2 segments: excise each segment to a mini-PDB, run foldseek all-vs-all,
+    cluster the TM matrix, and label ``H.1, H.2, …`` by cluster size. Singleton H groups get
+    ``H.1`` directly. Returns the augmented frame and the MDS panels for H's that split.
+    """
+    domains = domains.copy()
+    # seg_id uses "__" as a delimiter and `match_seg_id` parses foldseek's
+    # query/target names back through it. An accession containing "__" would make
+    # that round-trip ambiguous. UniProt accessions never do; fail loudly rather
+    # than silently mis-map if a non-UniProt id ever does.
+    _acc = domains["accession"].astype(str)
+    if _acc.str.contains("__").any():
+        bad = sorted(_acc[_acc.str.contains("__")].unique())
+        raise ValueError(
+            f"accession(s) contain the '__' seg_id delimiter, breaking segment-id "
+            f"parsing in structural subtyping: {bad[:10]}"
+        )
+    domains["seg_id"] = (
+        _acc + "__" + domains["start"].astype(str) + "__" + domains["end"].astype(str)
+    )
+    cluster_fn = CLUSTER_METHODS[params.subtype_method]
+
+    pdb_cache: dict[str, list[str]] = {}
+    subtype_of: dict[str, str] = {}
+    ambiguous_of: dict[str, bool] = {}
+    panels: list[MdsPanel] = []
+    for cath, group in domains.groupby("cath"):
+        hdir = workroot / str(cath).replace(".", "_")
+        hdir.mkdir(parents=True, exist_ok=True)
+        seg_ids: list[str] = []
+        seg_accs: list[str] = []
+        seg_starts: list[int] = []
+        for row in group.itertuples():
+            if row.accession not in pdb_cache:
+                pdb_cache[row.accession] = (
+                    Path(structures, f"{row.accession}.pdb").read_text().splitlines(keepends=True)
+                )
+            excise_segment(
+                pdb_cache[row.accession],
+                int(row.start),
+                int(row.end),
+                hdir / f"{row.seg_id}.pdb",
+            )
+            seg_ids.append(row.seg_id)
+            seg_accs.append(str(row.accession))
+            seg_starts.append(int(row.start))
+
+        if len(seg_ids) == 1:
+            subtype_of[seg_ids[0]] = f"{cath}.1"
+            continue
+
+        tm = segment_tm_matrix(seg_ids, hdir, threads)
+        clusters = cluster_fn(tm, params.tm_threshold)
+        sizes = Counter(clusters.tolist())
+        ordered = sorted(sizes.items(), key=lambda kv: (-kv[1], kv[0]))
+        rank = {cid: k + 1 for k, (cid, _) in enumerate(ordered)}
+        labels = [f"{cath}.{rank[cid]}" for cid in clusters.tolist()]
+        for sid, lab in zip(seg_ids, labels, strict=False):
+            subtype_of[sid] = lab
+        if len(sizes) >= 2:
+            coords, variance = classical_mds(1.0 - tm)
+            panels.append(MdsPanel(str(cath), coords, labels, variance))
+
+        # supersplit: a subtype whose segments recur within one protein is really
+        # >1 domain (e.g. two RecA lobes). Split it into positional/structural slots
+        # so each becomes its own struct_subtype -> its own domainN (no _copy pooling),
+        # and flag mis-tiled chunks that span >1 slot as ambiguous.
+        if supersplit:
+            for sub in sorted(set(labels)):
+                members = [i for i, lab in enumerate(labels) if lab == sub]
+                m_accs = [seg_accs[i] for i in members]
+                k = max(Counter(m_accs).values())
+                if k < 2:
+                    continue
+                m_starts = [seg_starts[i] for i in members]
+                tm_sub = tm[np.ix_(members, members)]
+                slot_of, ambig = _assign_slots(m_accs, m_starts, tm_sub, k, params.ambig_margin)
+                for j, i in enumerate(members):
+                    subtype_of[seg_ids[i]] = f"{sub}_s{slot_of[j] + 1}"
+                    if ambig[j]:
+                        ambiguous_of[seg_ids[i]] = True
+
+    domains["struct_subtype"] = domains["seg_id"].map(subtype_of)
+    # Every segment must receive a struct_subtype. A NaN here would silently
+    # become the literal string "nan" once `_to_labelled` does `.astype(str)`,
+    # flowing into the manifest / FASTA writer as a bogus domain label. Fail
+    # loudly instead — a gap means an internal bug in the assignment above.
+    if domains["struct_subtype"].isna().any():
+        missing = domains.loc[domains["struct_subtype"].isna(), "seg_id"].tolist()
+        raise ValueError(
+            f"{len(missing)} segment(s) did not receive a struct_subtype "
+            f"(internal subtype-assignment bug): {missing[:10]}"
+        )
+    domains["ambiguous"] = domains["seg_id"].map(lambda s: ambiguous_of.get(s, False))
+    return domains.drop(columns=["seg_id"]), panels
+
+
+# ---------------------------------------------------------------------------
+# Pipeline integration (adapter): fold-CATH domains -> the pipeline's manifest,
+# per-domain FASTAs, sliced PDBs, and complete-members — schema-identical to the
+# TED path, so every downstream modality consumes them unchanged.
+# ---------------------------------------------------------------------------
+
+#: manifest `source` value marking rows produced by this method.
+SOURCE = "foldseek_cath"
+
+
+def map_subtypes_to_labels(domains: pd.DataFrame) -> pd.DataFrame:
+    """D1: add a `domain_label` (`domainN[_copyK]`) column to a fold-CATH `domains` frame.
+
+    Each distinct ``struct_subtype`` becomes an ordinal ``domainN`` ranked by total span
+    across the OG (largest = ``domain1``), matching the upstream colour ranking. Multiple
+    segments of the *same* subtype within one protein (tandem copies) get ``_copyK`` suffixes
+    ordered by position. ``cath`` / ``struct_subtype`` are preserved as provenance columns.
+    """
+    df = domains.copy()
+    span = df["end"] - df["start"] + 1
+    rank = (
+        df.assign(_span=span).groupby("struct_subtype")["_span"].sum().sort_values(ascending=False)
+    )
+    subtype_to_domain = {st: f"domain{i + 1}" for i, st in enumerate(rank.index)}
+    df["_base"] = df["struct_subtype"].map(subtype_to_domain)
+
+    df = df.sort_values(["accession", "_base", "start"]).reset_index(drop=True)
+    grp = df.groupby(["accession", "_base"])
+    copy_idx = grp.cumcount() + 1
+    grp_size = grp["start"].transform("size")
+    df["domain_label"] = np.where(
+        grp_size > 1, df["_base"] + "_copy" + copy_idx.astype(str), df["_base"]
+    )
+    return df.drop(columns=["_base"])
+
+
+def _to_labelled(domains: pd.DataFrame) -> pd.DataFrame:
+    """Shape a labelled fold-CATH `domains` frame into the pipeline's `labelled` schema."""
+    return pd.DataFrame(
+        {
+            "query_name": domains["accession"].astype(str),
+            "domain_label": domains["domain_label"].astype(str),
+            "env_from": domains["start"].astype(int),
+            "env_to": domains["end"].astype(int),
+            "target_name": SOURCE,  # -> manifest `source` column
+            "cath": domains["cath"].astype(str),
+            "struct_subtype": domains["struct_subtype"].astype(str),
+            "ambiguous": (
+                domains["ambiguous"].astype(bool) if "ambiguous" in domains.columns else False
+            ),
+            "is_multi_segment": False,
+            "intersegment_gap": 0,
+        }
+    )
+
+
+def _summary_from_manifest(og: str, manifest_uri: str, cfg: Config) -> dict:
+    """Rebuild the per-OG summary from an existing manifest (skip-if-exists path).
+
+    Mirrors the TED path: a skip must still report `n_clusters` etc. so the aggregated
+    `domain_index.csv` keeps its full schema (the figures notebook reads `n_clusters`).
+    The manifest is structured-only, so `n_members` == `n_with_structure` here.
+    """
+    try:
+        with bio_io.open_for_read(manifest_uri, mode="r") as fh:
+            m = pd.read_csv(fh, sep="\t")
+    except Exception:  # noqa: BLE001 — a malformed/absent manifest just yields an empty summary
+        m = pd.DataFrame()
+    if m.empty or "domain_label" not in m.columns:
+        return {
+            "orthogroup": og,
+            "n_members": 0,
+            "n_with_structure": 0,
+            "n_structureless": 0,
+            "n_clusters": 0,
+            "n_domain_rows": 0,
+            "n_subtypes": 0,
+            "annotation_source": SOURCE,
+            "skipped": True,
+            "status": "exists",
+            "paths_written": [],
+        }
+    acc_col = "accession" if "accession" in m.columns else "query_name"
+    n_struct = int(m[acc_col].nunique())
+    n_clusters = int(m["domain_label"].map(ds.base_domain).nunique())
+    n_sub = int(m["struct_subtype"].nunique()) if "struct_subtype" in m.columns else n_clusters
+    return {
+        "orthogroup": og,
+        "n_members": n_struct,
+        "n_with_structure": n_struct,
+        "n_structureless": 0,
+        "n_clusters": n_clusters,
+        "n_domain_rows": int(len(m)),
+        "n_subtypes": n_sub,
+        "annotation_source": SOURCE,
+        "skipped": True,
+        "status": "exists",
+        "paths_written": [],
+    }
+
+
+def _skip_summary(og: str, n_members: int, status: str) -> dict:
+    return {
+        "orthogroup": og,
+        "n_members": n_members,
+        "n_with_structure": 0,
+        "n_clusters": 0,
+        "skipped": False,
+        "status": status,
+        "annotation_source": SOURCE,
+        "paths_written": [],
+    }
+
+
+def process_orthogroup_cath(
+    og: str,
+    *,
+    cfg: Config | None = None,
+    params: Params | None = None,
+    threads: int = 8,
+    force: bool = False,
+    supersplit: bool = False,
+) -> dict:
+    """Fold-CATH domain splitting for one OG, emitting the pipeline's standard artifacts.
+
+    Structured members only (D2): members without an AlphaFold model are skipped and
+    reported in the coverage log, not projected. Produces the same domain manifest,
+    per-domain FASTAs, sliced domain PDBs, and complete-members TSV as the TED path,
+    with `domain_label = domainN[_copyK]` (D1) plus `cath`/`struct_subtype` provenance.
+    """
+    if cfg is None:
+        cfg = ds.load_config()
+    params = params or Params()
+
+    manifest_uri = paths.domain_manifest(og, cfg=cfg)
+    if not force and bio_io.exists(manifest_uri):
+        logger.info("%s: manifest already exists; rebuilding summary from it (foldseek_cath)", og)
+        return _summary_from_manifest(og, manifest_uri, cfg)
+
+    ensure_cath_reference(cfg)  # pull the CATH50 DB + domain list from S3 on first use
+
+    with tempfile.TemporaryDirectory(prefix=f"cath_{og}_") as td:
+        td_path = Path(td)
+        species_by_acc: dict[str, str] = {}
+        full_seqs = ds.load_og_full_sequences(og, cfg=cfg, species_out=species_by_acc)
+
+        # D2: structured members only.
+        structured = [a for a in full_seqs if ds.pdb_s3_key(a, cfg=cfg) is not None]
+        n_structureless = len(full_seqs) - len(structured)
+        if len(structured) < ds.MIN_MEMBERS_WITH_STRUCTURE:
+            logger.info("%s: only %d structured members; skipping", og, len(structured))
+            return _skip_summary(og, len(full_seqs), "skip(too_few_structures)")
+
+        # Download the structured members' full-protein PDBs once (used for both the
+        # foldseek search and the domain slicing).
+        struct_dir = td_path / "structures"
+        struct_dir.mkdir(parents=True, exist_ok=True)
+        pdb_paths: list[Path] = []
+        for acc in structured:
+            p = ds.download_pdb(acc, struct_dir / f"{acc}.pdb", cfg=cfg)
+            if p is not None:
+                pdb_paths.append(p)
+        if len(pdb_paths) < ds.MIN_MEMBERS_WITH_STRUCTURE:
+            logger.info("%s: only %d PDBs downloaded; skipping", og, len(pdb_paths))
+            return _skip_summary(og, len(full_seqs), "skip(too_few_downloaded)")
+
+        # search -> assign -> subtype
+        hits_path = run_foldseek_search(
+            pdb_paths,
+            Path(cfg.cath_db_local),
+            td_path / "cath50_hits.tsv",
+            td_path / "search_tmp",
+            threads=threads,
+        )
+        hits = pd.read_csv(hits_path, sep="\t", names=HIT_COLUMNS)
+        if hits.empty:
+            logger.info("%s: no foldseek/CATH hits; no domains", og)
+            ds.write_domain_manifest(og, pd.DataFrame(), cfg=cfg)
+            return _skip_summary(og, len(full_seqs), "no_hits")
+        hits = resolve_cath(hits, load_cath_map(Path(cfg.cath_domain_list_local)))
+
+        domains_raw, proteins = assign_domains(hits, struct_dir, params)
+        if domains_raw.empty:
+            logger.info("%s: no domain segments survived tiling", og)
+            ds.write_domain_manifest(og, pd.DataFrame(), cfg=cfg)
+            return _skip_summary(og, len(full_seqs), "no_clusters")
+
+        domains, _panels = assign_subtypes(
+            domains_raw,
+            struct_dir,
+            params,
+            td_path / "segments",
+            threads,
+            supersplit=supersplit,
+        )
+
+        # D1: map struct_subtype -> domainN; shape into the `labelled` schema.
+        domains = map_subtypes_to_labels(domains)
+        labelled = _to_labelled(domains)
+
+        # Ambiguous segments (mis-tiled chunks spanning >1 slot, supersplit only) are
+        # RECORDED in the manifest (highlighted) but EXCLUDED from every scored artifact —
+        # FASTAs, sliced PDBs, complete-members — so they never enter any outlier baseline
+        # (median / MAD / PCA / IsolationForest). `scored` is the non-ambiguous subset.
+        if "ambiguous" in labelled.columns:
+            scored = labelled[~labelled["ambiguous"].astype(bool)]
+        else:
+            scored = labelled
+        n_ambiguous = int(len(labelled) - len(scored))
+
+        # Slice PDBs from the already-downloaded structures (no re-download).
+        local_slices: dict[tuple[str, str], Path] = {}
+        for acc, gene_df in scored.groupby("query_name"):
+            full = struct_dir / f"{acc}.pdb"
+            if not full.exists():
+                continue
+            for _, row in gene_df.iterrows():
+                label = str(row["domain_label"])
+                s, e = int(row["env_from"]), int(row["env_to"])
+                outp = td_path / f"{og}_{acc}_{label}.pdb"
+                if ds.slice_pdb_local(full, outp, s, e):
+                    local_slices[(acc, label)] = outp
+
+        # Per-domain FASTA slices MUST be taken in the SAME coordinate frame as
+        # the tiling coords, which are foldseek query positions into the
+        # AlphaFold PDB chain — NOT the OG FASTA. The OG FASTA is the
+        # OrthoFinder/UniProt sequence, whose numbering can differ from the model
+        # chain (isoform / length mismatch); slicing it with PDB-frame coords
+        # silently shifts or truncates the FASTA (the writer's length check then
+        # drops the row) while the sliced PDB stays correct — the two artifacts
+        # would disagree. Source the sequences straight from the PDB chains so
+        # the domain FASTA and the sliced domain PDB are definitionally the same
+        # residues. Fall back to the OG FASTA only when a chain sequence can't be
+        # read (unreadable PDB / tmtools unavailable).
+        seq_source: dict[str, str] = dict(full_seqs)
+        for acc in scored["query_name"].astype(str).unique():
+            pdb = struct_dir / f"{acc}.pdb"
+            if not pdb.exists():
+                continue
+            chain_seq = ds.chain_sequence_from_pdb(pdb)
+            if chain_seq is None:
+                continue
+            og_seq = full_seqs.get(acc)
+            if og_seq is not None and len(og_seq) != len(chain_seq):
+                logger.warning(
+                    "%s %s: OG FASTA length (%d) != AlphaFold chain length (%d); "
+                    "using the PDB chain sequence so domain FASTA slices match the "
+                    "sliced PDBs",
+                    og,
+                    acc,
+                    len(og_seq),
+                    len(chain_seq),
+                )
+            seq_source[acc] = chain_seq
+
+        # ---- Write the standard artifact set ----
+        paths_written: list[str] = []
+        combined_uris, _ = write_and_promote_fastas(og, scored, seq_source, cfg)
+        paths_written += combined_uris
+        for (acc, label), local_path in local_slices.items():
+            uri = paths.domain_pdb(og, acc, label, cfg=cfg)
+            ds._upload_local(local_path, uri)
+            paths_written.append(uri)
+        with_pdb = {acc for (acc, _) in local_slices}
+        paths_written.append(ds.write_complete_members(og, scored, cfg=cfg, with_pdb=with_pdb))
+        # Manifest keeps ALL rows (incl. ambiguous, flagged) so they're recorded/highlighted.
+        paths_written.append(ds.write_domain_manifest(og, labelled, cfg=cfg))
+        if n_ambiguous:
+            logger.info(
+                "%s: %d segment(s) flagged ambiguous (span >1 slot) — recorded in the "
+                "manifest but excluded from outlier detection",
+                og,
+                n_ambiguous,
+            )
+
+    # Coverage accounting (structureless are skipped in this mode — D2).
+    dropped_taxa = sorted(
+        {species_by_acc.get(a, a) for a in full_seqs if ds.pdb_s3_key(a, cfg=cfg) is None}
+    )
+    if n_structureless:
+        pct = 100.0 * n_structureless / max(1, len(full_seqs))
+        logger.warning(
+            "%s: fold-CATH DROPPED %d/%d members (%.0f%%) with no AlphaFold model "
+            "from ALL modalities (%d taxa)%s. This is the foldseek_cath default "
+            "(structured-only, no projection); use DOMAIN_METHOD=per_protein to cover "
+            "structureless members via HMM projection.",
+            og,
+            n_structureless,
+            len(full_seqs),
+            pct,
+            len(dropped_taxa),
+            (" [" + ", ".join(dropped_taxa) + "]") if dropped_taxa else "",
+        )
+
+    n_domains = int(labelled["domain_label"].map(ds.base_domain).nunique())
+    return {
+        "orthogroup": og,
+        "n_members": len(full_seqs),
+        "n_with_structure": len(structured),
+        "n_structureless": n_structureless,
+        "n_clusters": n_domains,
+        "n_domain_rows": int(len(labelled)),
+        "n_subtypes": int(domains["struct_subtype"].nunique()),
+        "n_ambiguous": n_ambiguous,
+        "annotation_source": SOURCE,
+        "skipped": False,
+        "status": "ok",
+        "paths_written": paths_written,
+    }
+
+
+def write_and_promote_fastas(
+    og: str, labelled: pd.DataFrame, full_seqs: dict[str, str], cfg: Config
+) -> tuple[list[str], dict[str, str]]:
+    """Thin wrapper around the pipeline's per-domain FASTA writer (labels already
+    promoted to ``domainN[_copyK]``, so the promotion map is an identity no-op)."""
+    return ds.write_combined_domain_fastas(og, labelled, full_seqs, cfg=cfg)

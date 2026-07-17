@@ -1,0 +1,70 @@
+# Canonical run config. Override per-run via CLI flags or env-specific copies.
+#
+# `mode` is NOT in the S3 prefix — domain-step outputs are shared across modes
+# so a `domain_only` run followed by `full` skips work that's already done.
+
+# `auto` -> ${YYYY_MM}_${git_short_sha} on FIRST invocation, then sticky:
+# subsequent invocations reuse the value recorded in `data/summaries/pipeline.lock`
+# so an analysis spanning multiple commits doesn't scatter outputs across S3
+# prefixes. `make snakemake-clean` removes pipeline.lock to start fresh.
+# Pin to any `YYYY_MM_<label>` string for a fully explicit run.
+run_id: auto
+mode: full                      # `full` or `domain_only`
+
+s3:
+  bucket: alphafold-v6-aspergillus-structures
+  prefix: aspergillus_bioutility_pipeline/{run_id}
+
+noveltree:
+  msa_prefix:        s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/alignments/original/
+  tree_prefix:       s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/gene_family_trees/
+  properties_prefix: s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/protein_properties/aa-summary-stats/per-family-summaries/aa-physical-properties/
+  # OrthoFinder per-OG FASTAs containing the FULL (unaligned, untrimmed)
+  # member sequences as they entered the orthogroup. This is the
+  # canonical sequence source for domain_splitting — the WITCH MSA
+  # (msa_prefix above) is alignment-only and trims insertion-only
+  # residues, which puts its residue indices in a different coord
+  # system than TED's full-chain env_from/env_to. See ARCHITECTURE.md §"Sequence source for slicing".
+  #
+  # OrthoFinder writes two parallel directories (the same FASTA naming
+  # `OG#######.fa`, but partially-overlapping sets of OGs — neither is
+  # a strict superset). species_tree_og_fas/ holds the OGs used for the
+  # species tree (single-copy-ish); gene_tree_og_fas/ holds the broader
+  # set used for gene-family trees. We check BOTH per-OG, taking the
+  # first one that exists.
+  og_fasta_prefixes:
+    - s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/species_tree_og_fas/
+    - s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/gene_tree_og_fas/
+  # Time-calibrated species tree (NovelTree output). Used by the figures
+  # notebook to render each OG's domain architecture aligned to the
+  # species phylogeny; multi-protein species get multiple stacked rows.
+  species_tree_uri: s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/species_trees/time_calibrated/time_calibrated_species_tree.newick
+
+afdb:
+  bucket: alphafold-v6-aspergillus-structures
+  # Per-proteome `<UPID>_present_genes.txt` files — produced once by
+  # afdb_download.ipynb (out of scope for the orchestrator). Used by
+  # domain_splitting to build the accession→UPID map.
+  present_genes_dir: data/protein_structures/alphafold/pdb_accessions/
+  structures_prefix: alphafoldv6_structures   # S3 key prefix under the bucket
+  # Cached pickle of `{accession: [domain records...]}` derived from the TED
+  # bulk TSV. Built once by domain_splitting on first use.
+  ted_lookup_pickle: data/protein_structures/alphafold/ted_lookup.pkl
+  # Pre-pressed Pfam-A HMM database used for the Pfam fallback path and HMM
+  # projection. Built once by `ensure_pfam_hmm()` on first use.
+  pfam_hmm: data/domain_splitting/pfam_db/Pfam-A.hmm
+
+# Reference data for the fold-CATH domain-splitting method (domain_method=foldseek_cath).
+# `*_local` are used directly when present; otherwise they are downloaded from the S3
+# source below on first use. Stage the DB + domain-list to S3 once (see data/reference/README.md).
+# The foldseek CATH50 DB is a set of `cath50*` files sharing the `db_local` basename.
+cath:
+  db_local:           data/reference/cath50               # foldseek CATH50 DB basename
+  domain_list_local:  data/reference/cath-domain-list.txt # classic CATH id -> C.A.T.H map
+  bucket:             alphafold-v6-aspergillus-structures
+  db_prefix:          aspergillus_bioutility_pipeline/reference/cath50
+  domain_list_key:    aspergillus_bioutility_pipeline/reference/cath-domain-list.txt
+
+local:
+  results_dir: data/
+  cache_dir:   ~/.cache/aspergillus-bioutility/

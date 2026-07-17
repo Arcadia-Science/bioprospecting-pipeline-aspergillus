@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "aspergillus-bioutility"
+version = "0.1.0"
+description = "High-throughput bio-utility analysis pipeline for Aspergillus proteomes."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { file = "../LICENSE" }
+dependencies = [
+    "boto3",
+    "s3fs",
+    "fsspec",
+    "pyyaml",
+    "pandas",
+    "joblib",
+    # used by lib/triage.py for UniProt REST lookups. Already a transitive dep
+    # of boto3/moto, but listed explicitly so importing aspergillus_bioutility
+    # never depends on transitive resolution.
+    "requests",
+    # async structure downloads in steps/acquire/acquire_structures.py. The
+    # [http2] extra pulls in h2, required because the client uses http2=True.
+    "httpx[http2]",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "moto[server]",
+    "snakemake",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["aspergillus_bioutility"]
+
+[tool.pytest.ini_options]
+markers = [
+    "s3: tests that require real AWS credentials (skipped offline)",
+    "slow: tests that exercise external bioinformatics tools (MAFFT, IQ-TREE) — slow",
+    "legacy_data: tests that read the legacy `data/` outputs for validation",
+]
+testpaths = ["tests"]

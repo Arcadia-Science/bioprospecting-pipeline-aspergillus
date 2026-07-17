@@ -3,8 +3,46 @@ channels:
   - bioconda
   - defaults
 dependencies:
-  - jupyter=1.0.0
+  # Python + dev tooling
+  - python=3.12.0
   - pip=23.2.1
   - pre-commit=3.5.0
-  - python=3.12.0
   - ruff=0.4.8
+  - jupyter=1.0.0
+  - ipykernel
+
+  # Core scientific stack used by every step lib
+  - numpy
+  - pandas
+  - scipy
+  - scikit-learn
+  - matplotlib
+  - biopython
+  - ete3
+
+  # External bio-tools (subprocess-called by the pipeline)
+  - mafft        # alignment for domain_rf
+  - iqtree=3.1.2  # ML trees for domain_rf (pinned to match Methods.md + the container env)
+  - hmmer        # hmmscan / hmmpress / hmmbuild / hmmsearch for domain_splitting
+  - foldseek=10.941cd33  # structural search vs CATH50 for the fold-CATH domain-splitting method
+
+  # Nextflow orchestrator (AWS-scale runs; coexists with Snakemake). Needs JDK 17+.
+  # If the solve is slow, install these in a separate env instead:
+  #   mamba create -n nextflow-env -c bioconda -c conda-forge 'nextflow>=24' 'openjdk>=17'
+  - nextflow
+  - openjdk>=17
+
+  # S3 / config
+  - boto3
+  - s3fs
+  - fsspec
+  - pyyaml
+  - joblib
+
+  # Pip-only deps
+  - pip:
+      - tmtools         # Python wrapper for TM-align (domain_splitting fold-redundancy + tm_scores)
+      - snakemake       # orchestrator
+      - moto[server]    # S3 mocking for tests
+      - arcadia-pycolor # Arcadia figure styling (make figures STYLE=arcadia); optional — the
+                        # figures notebook falls back to the default style if it's absent
