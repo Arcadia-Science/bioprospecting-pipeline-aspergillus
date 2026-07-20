@@ -48,9 +48,3 @@ curl -L -o cath-domain-list.txt \
   *Aspergillus* runs, since 4.4.0's ids are a stable superset of 4.3.0's). For strict version
   matching, pull `cath-domain-list.txt` from the v4.3.0 release path instead of `latest-release`.
 - Tested with **foldseek 10.941cd33** (pinned in `envs/dev.yml`).
-- **Auto-download:** the full DB + domain list are already staged on S3 at
-  `s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/reference/`
-  (41 objects, ~3 GB). On a machine where these local files are absent,
-  `cath_domain_splitting.ensure_cath_reference(cfg)` pulls them from S3 on first use (from
-  `cath.bucket`/`cath.db_prefix`\*, `cath.domain_list_key`) — so the manual recreate steps
-  above are only needed if you want to rebuild from source.

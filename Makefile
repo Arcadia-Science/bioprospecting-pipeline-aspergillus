@@ -57,6 +57,15 @@ nextflow-acquire:
 		--samplesheet $(SAMPLESHEET) $(ACQUIRE_TEST) $(NFFLAGS)
 
 
+# Provision the CATH50 reference DB locally (once, up front) for the default
+# foldseek_cath domain-splitting method: `foldseek databases CATH50` + a curl of
+# the CATH domain list into data/reference/. The per-OG steps then read it and
+# fail fast if it's absent. Add FORCE=--force to rebuild.
+.PHONY: stage-cath
+stage-cath:
+	conda run -n $(CONDA_ENV) python -m aspergillus_bioutility.steps.acquire.acquire_cath $(FORCE)
+
+
 # Wipe regenerated figures (aggregate + per-OG). Re-run `make figures` to rebuild.
 .PHONY: figures-clean
 figures-clean:

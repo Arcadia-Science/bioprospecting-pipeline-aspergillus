@@ -166,50 +166,28 @@ def excise_segment(pdb_lines: list[str], start: int, end: int, out: Path) -> Non
 
 
 def ensure_cath_reference(cfg: Config) -> None:
-    """Ensure the CATH50 DB + domain list are present locally, pulling from S3 on first use.
+    """Validate the local CATH50 DB + domain list are present; raise a clear error if not.
 
-    No-op when the local copies already exist (`cfg.cath_db_local` / `cfg.cath_domain_list_local`).
-    Otherwise downloads them from `s3://{cfg.cath_bucket}/{cfg.cath_db_prefix}*` (all `cath50*`
-    objects sharing the prefix basename) and `.../{cfg.cath_domain_list_key}` — the layout
-    written by the staging step (see `data/reference/README.md`). Uses the same boto3 client as
-    `download_pdb`.
+    The CATH50 reference is provisioned locally, once, up front — build it from source with
+    ``foldseek databases CATH50`` + the domain-list curl via
+    ``python -m aspergillus_bioutility.steps.acquire.acquire_cath`` (or ``make stage-cath``);
+    see ``data/reference/README.md``. The per-OG step only reads the local files
+    (`cfg.cath_db_local` / `cfg.cath_domain_list_local`), so there is no download — and no
+    cross-task race — in the analysis hot path.
     """
-    dl = Path(cfg.cath_domain_list_local)
-    if not dl.exists():
-        logger.info(
-            "CATH domain list absent; downloading from s3://%s/%s",
-            cfg.cath_bucket,
-            cfg.cath_domain_list_key,
+    missing = [
+        str(p)
+        for p in (Path(cfg.cath_db_local), Path(cfg.cath_domain_list_local))
+        if not p.exists()
+    ]
+    if missing:
+        raise FileNotFoundError(
+            "CATH50 reference not found locally: "
+            + ", ".join(missing)
+            + ". Provision it once with "
+            "`python -m aspergillus_bioutility.steps.acquire.acquire_cath` "
+            "(foldseek databases CATH50 + domain-list curl) — see data/reference/README.md."
         )
-        dl.parent.mkdir(parents=True, exist_ok=True)
-        ds._s3_client().download_file(cfg.cath_bucket, cfg.cath_domain_list_key, str(dl))
-
-    db = Path(cfg.cath_db_local)
-    if not db.exists():
-        base = cfg.cath_db_prefix.rsplit("/", 1)[-1]  # "cath50"
-        logger.info(
-            "CATH50 DB absent; downloading %s* from s3://%s/%s",
-            base,
-            cfg.cath_bucket,
-            cfg.cath_db_prefix,
-        )
-        db.parent.mkdir(parents=True, exist_ok=True)
-        s3 = ds._s3_client()
-        n = 0
-        for page in s3.get_paginator("list_objects_v2").paginate(
-            Bucket=cfg.cath_bucket, Prefix=cfg.cath_db_prefix
-        ):
-            for obj in page.get("Contents", []):
-                fname = obj["Key"].rsplit("/", 1)[-1]
-                if fname.startswith(base):
-                    s3.download_file(cfg.cath_bucket, obj["Key"], str(db.parent / fname))
-                    n += 1
-        if n == 0:
-            raise FileNotFoundError(
-                f"No CATH50 DB objects found at s3://{cfg.cath_bucket}/{cfg.cath_db_prefix}* "
-                "(stage it first — see data/reference/README.md)"
-            )
-        logger.info("CATH50 DB: downloaded %d files to %s", n, db.parent)
 
 
 def run_foldseek_search(
@@ -224,7 +202,7 @@ def run_foldseek_search(
     """Run ``foldseek easy-search`` of ``pdb_paths`` vs the CATH50 DB → ``out_hits`` TSV.
 
     foldseek's stdout/stderr are captured (it prints a verbose MMseqs banner + progress
-    per search) so they don't flood the console / bury Snakemake's progress output; on
+    per search) so they don't flood the console / bury the pipeline's progress output; on
     failure the tail of stderr is logged before re-raising.
     """
     out_hits.parent.mkdir(parents=True, exist_ok=True)
@@ -767,7 +745,7 @@ def process_orthogroup_cath(
         logger.info("%s: manifest already exists; rebuilding summary from it (foldseek_cath)", og)
         return _summary_from_manifest(og, manifest_uri, cfg)
 
-    ensure_cath_reference(cfg)  # pull the CATH50 DB + domain list from S3 on first use
+    ensure_cath_reference(cfg)  # validate the locally-provisioned CATH50 DB + domain list
 
     with tempfile.TemporaryDirectory(prefix=f"cath_{og}_") as td:
         td_path = Path(td)

@@ -11,7 +11,6 @@ Pipeline:
   3. Build the ``{accession: [{index, segments, consensus, start, end, length,
      chain_length}]}`` lookup and pickle it to ``cfg.afdb_ted_lookup_pickle`` —
      the exact structure ``lib.domain_splitting.get_ted_lookup`` reads.
-  4. Optionally upload the pickle to S3.
 
 Idempotent: the bulk TSV, the filtered cache, and the pickle are each skipped
 if already present (unless ``--force``).
@@ -35,7 +34,6 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib.domain_splitting import (
     _PRESENT_GENES_GLOB,
@@ -215,14 +213,6 @@ def build_ted_lookup(ted_df: pd.DataFrame) -> dict[str, list[dict]]:
     return lookup
 
 
-def _maybe_upload(local: Path, cfg) -> None:
-    """Upload the pickle to S3 under the run's reference prefix (best-effort)."""
-    uri = f"s3://{cfg.s3_bucket}/aspergillus_bioutility_pipeline/reference/{local.name}"
-    logger.info("uploading %s -> %s", local, uri)
-    with open(local, "rb") as src, bio_io.open_for_write(uri, mode="wb") as dst:
-        dst.write(src.read())
-
-
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="python -m aspergillus_bioutility.steps.acquire.acquire_ted",
@@ -242,7 +232,6 @@ def _build_parser() -> argparse.ArgumentParser:
         default=[],
         help="UP IDs whose present-genes to ignore (e.g. non-UniProt proteomes).",
     )
-    p.add_argument("--upload", action="store_true", help="Upload the pickle to S3.")
     p.add_argument("--force", action="store_true", help="Rebuild even if outputs exist.")
     p.add_argument(
         "--test",
@@ -266,8 +255,6 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.force and pickle_path.exists():
         logger.info("ted_lookup.pkl already present at %s — skipping (use --force)", pickle_path)
-        if args.upload:
-            _maybe_upload(pickle_path, cfg)
         return 0
 
     if not args.test:
@@ -296,9 +283,6 @@ def main(argv: list[str] | None = None) -> int:
         pickle.dump(lookup, f)
     n_multi = sum(1 for v in lookup.values() if len(v) >= 2)
     logger.info("wrote %s (%d accessions, %d with >=2 domains)", pickle_path, len(lookup), n_multi)
-
-    if args.upload:
-        _maybe_upload(pickle_path, cfg)
     return 0
 
 

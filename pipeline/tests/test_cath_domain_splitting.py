@@ -229,55 +229,32 @@ def _cath_cfg(ref: Path):
     return types.SimpleNamespace(
         cath_db_local=str(ref / "cath50"),
         cath_domain_list_local=str(ref / "cath-domain-list.txt"),
-        cath_bucket="b",
-        cath_db_prefix="pfx/cath50",
-        cath_domain_list_key="pfx/cath-domain-list.txt",
     )
 
 
-def test_ensure_cath_reference_noop_when_present(tmp_path, monkeypatch):
+def test_ensure_cath_reference_noop_when_present(tmp_path):
     ref = tmp_path / "ref"
     ref.mkdir()
     (ref / "cath50").write_text("db")
     (ref / "cath-domain-list.txt").write_text("map")
-
-    def boom():
-        raise AssertionError("S3 must not be touched when the local copy exists")
-
-    monkeypatch.setattr(cath.ds, "_s3_client", boom)
-    cath.ensure_cath_reference(_cath_cfg(ref))  # must not raise
+    cath.ensure_cath_reference(_cath_cfg(ref))  # both present -> must not raise
 
 
-def test_ensure_cath_reference_downloads_when_missing(tmp_path, monkeypatch):
+def test_ensure_cath_reference_raises_when_missing(tmp_path):
+    """CATH50 is provisioned locally up front; the per-OG step only validates it.
+
+    A missing DB must fail fast with a clear, actionable error naming the absent
+    file(s) and pointing at the acquire step — never a silent/partial state.
+    """
     ref = tmp_path / "ref"
+    ref.mkdir()
+    (ref / "cath-domain-list.txt").write_text("map")  # domain list present, DB absent
 
-    class FakePaginator:
-        def paginate(self, Bucket, Prefix):
-            yield {
-                "Contents": [
-                    {"Key": "pfx/cath50"},
-                    {"Key": "pfx/cath50.dbtype"},
-                    {"Key": "pfx/cath50_ca"},
-                    {"Key": "pfx/other.txt"},  # non-cath50 -> skipped
-                ]
-            }
-
-    class FakeS3:
-        def download_file(self, bucket, key, dest):
-            Path(dest).parent.mkdir(parents=True, exist_ok=True)
-            Path(dest).write_text("x")
-
-        def get_paginator(self, name):
-            return FakePaginator()
-
-    monkeypatch.setattr(cath.ds, "_s3_client", lambda: FakeS3())
-    cath.ensure_cath_reference(_cath_cfg(ref))
-
-    assert (ref / "cath-domain-list.txt").exists()
-    assert (ref / "cath50").exists()
-    assert (ref / "cath50.dbtype").exists()
-    assert (ref / "cath50_ca").exists()
-    assert not (ref / "other.txt").exists()  # only cath50* objects are pulled
+    with pytest.raises(FileNotFoundError) as exc:
+        cath.ensure_cath_reference(_cath_cfg(ref))
+    msg = str(exc.value)
+    assert str(ref / "cath50") in msg  # names the missing file
+    assert "acquire_cath" in msg  # points at the provisioner
 
 
 def test_summary_from_manifest_rebuilds_full_schema(monkeypatch):
