@@ -53,12 +53,24 @@ def _nbconvert_cmd(notebook: Path) -> list[str]:
     Prefers `jupyter` on PATH (present in the active env / container / under
     `conda run -n env`); falls back to `python -m jupyter` via the current
     interpreter so a direct call still works.
+
+    Forces the `python3` kernel (provided by `ipykernel`, pinned in envs/dev.yml)
+    rather than the kernel name stored in the notebook — so a fresh env needs no
+    per-machine `ipykernel install`; the notebook runs on whatever env is active.
     """
     if shutil.which("jupyter"):
         base = ["jupyter", "nbconvert"]
     else:
         base = [sys.executable, "-m", "jupyter", "nbconvert"]
-    return [*base, "--to", "notebook", "--execute", "--inplace", str(notebook)]
+    return [
+        *base,
+        "--to",
+        "notebook",
+        "--execute",
+        "--inplace",
+        "--ExecutePreprocessor.kernel_name=python3",
+        str(notebook),
+    ]
 
 
 def execute_figures_notebook(
@@ -77,7 +89,7 @@ def execute_figures_notebook(
     the ones the caller specified so an unset flag keeps the notebook's own default.
 
     `project_root` runs nbconvert with that CWD so the notebook's repo-relative `data/`
-    paths resolve as under Snakemake — REQUIRED when the caller's CWD isn't the repo
+    paths resolve as under the orchestrator — REQUIRED when the caller's CWD isn't the repo
     (e.g. a Nextflow task whose work dir is elsewhere). Without it the notebook's
     upward-walk chdir heuristic silently fails and every summary reads as "missing",
     producing an empty gallery + no `outlier_summary.csv`.
@@ -145,7 +157,7 @@ def _build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="Run the notebook with this CWD so its repo-relative data/ paths "
-        "resolve as under Snakemake. Required when the caller's CWD isn't the "
+        "resolve as under the orchestrator. Required when the caller's CWD isn't the "
         "repo (e.g. a Nextflow task with a non-nested/S3 work dir).",
     )
     return p

@@ -94,11 +94,10 @@ STYLE ?= default
 
 .PHONY: figures
 figures:
-	conda run -n $(CONDA_ENV) python -m ipykernel install --user \
-		--name $(CONDA_ENV) --display-name "Python ($(CONDA_ENV))" > /dev/null 2>&1
 	FIGURES_DEST=$(FIGURES_DEST) MAX_PER_OG=$(MAX_PER_OG) FIGURE_STYLE=$(STYLE) \
 		conda run -n $(CONDA_ENV) jupyter nbconvert \
 		--to notebook --execute --inplace \
+		--ExecutePreprocessor.kernel_name=python3 \
 		pipeline/notebooks/make_figures.ipynb
 	@echo ""
 	@echo "  Open this in a browser:"
