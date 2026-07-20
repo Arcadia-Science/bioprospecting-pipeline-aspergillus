@@ -2,6 +2,32 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-07-17 — revert to a local-only Nextflow architecture
+
+- **Removed the unbuilt AWS Batch path.** Deleted `pipeline/nextflow/Dockerfile`,
+  `environment.container.yml`, `build_and_push.sh`, and `NEXT_STEPS.md`; dropped the `awsbatch`
+  and `tower` profiles + the `step_mem` map (and its `memory{}` consumer) from
+  `nextflow.config`/`modules/analysis.nf`. Nextflow `-profile local` is now the single execution
+  paradigm. **S3 stays as the data store** (inputs read from S3, artifacts stream to S3) — only
+  cloud *execution* was removed.
+- **Removed the Snakemake orchestrator.** Deleted `pipeline/Snakefile`, the `snakemake*` Make
+  targets (renamed the shared `SNAKE_MODE` var → `MODE`), and the `snakemake` dependency from
+  `envs/dev.yml` + `pipeline/pyproject.toml [dev]`.
+- **CATH50 provisioning is now local-only.** `ensure_cath_reference` no longer downloads from S3;
+  it validates the local DB + domain list and fails fast (naming the missing files + the acquire
+  step) if absent. Provision once up front with `make stage-cath` /
+  `python -m aspergillus_bioutility.steps.acquire.acquire_cath` (`foldseek databases CATH50` + a
+  domain-list curl). Removed the `cath.{bucket,db_prefix,domain_list_key}` config keys +
+  `pipeline.yaml` entries, and `acquire_cath`'s S3 pull/upload. This also retires the earlier
+  per-OG lazy-download concurrency race (there is no download in the analysis hot path anymore).
+- **Trimmed the acquisition bootstrap to local builders** — dropped the `--upload` S3-staging
+  halves of `acquire_ted` / `acquire_pfam` (they existed only for ephemeral Batch workers).
+- **Pinned `envs/dev.yml` to exact versions** for reproducibility (foldseek `9.427df8a` — the v10
+  bioconda macOS build is AVX2-only and SIGILLs under Rosetta on Apple Silicon; nextflow `26.04.6`;
+  openjdk `23.0.2`; plus the full scientific stack).
+- Docs scrubbed of AWS Batch / container / "AWS-scale" framing across README, ARCHITECTURE,
+  Methods, and the pipeline/nextflow READMEs.
+
 ## 2026-07-15 — `msa_complexity` per-OG step + `acquire_structures --verify`
 
 - **New per-OG step `msa_complexity`** (`lib/msa_complexity.py`, `steps/msa_complexity.py`,
