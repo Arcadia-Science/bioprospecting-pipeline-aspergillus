@@ -2,6 +2,37 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-07-20 — remove the TED (`per_protein`) method; CATH is the sole domain splitter
+
+- **Removed the TED / `per_protein` domain-splitting method entirely.** The structural CATH method
+  (`lib/cath_domain_splitting.py`) is now the only way domains are called. Deleted the TED
+  algorithm — TED lookup + overlap resolution + KDE clustering, the Pfam-A/`hmmscan` fallback, HMM
+  projection, consensus-architecture reconciliation, TM-align fold-redundancy detection, and
+  `process_orthogroup` — from the domain-splitting library (~1,950 of 2,705 lines).
+- **Renamed `lib/domain_splitting.py` → `lib/domain_common.py`.** What survived the cull is a shared
+  substrate (S3/PDB IO, MSA/FASTA loaders, the domain-label grammar, and the manifest/FASTA
+  writers) that the CATH splitter and every downstream step import; the old name no longer fit. All
+  `import domain_splitting as ds` sites were repointed (no compat shim). The pipeline **step** is
+  still named `domain_splitting` (registry, S3 output dirs, Nextflow process unchanged).
+- **Collapsed method selection.** Removed the `domain_method` and `enable_subclustering`
+  knobs/flags/params everywhere: `lib/dispatch.py`, `steps/run_step.py`,
+  `steps/domain_splitting.py`, `nextflow.config`, `modules/analysis.nf`, and the Makefile. The CATH
+  `supersplit` knob stays.
+- **Removed TED/Pfam acquisition.** Deleted `steps/acquire/acquire_ted.py`,
+  `steps/acquire/acquire_pfam.py`, and the `ACQUIRE_TED` / `ACQUIRE_PFAM` Nextflow processes; the
+  acquire bootstrap is now structures → CATH. Dropped the `afdb.ted_lookup_pickle` and
+  `afdb.pfam_hmm` config keys + `pipeline.yaml` entries (`afdb.present_genes_dir` stays — CATH uses
+  it for accession→UPID/S3-key resolution). `hmmer` is retained in `envs/dev.yml` for future use.
+- **Deleted `scripts/ab_fold_redundancy.py`** (a TED fold-redundancy A/B diagnostic) along with its
+  only-remaining-consumer helpers (`detect_multimodal_within_tms`, the within-cluster TM trio, and
+  the `KDE_*` constants).
+- **Tests:** renamed `test_domain_splitting.py` → `test_domain_common.py` (kept the shared-helper
+  tests, dropped the TED-only ones); pruned the `per_protein` cases from `test_dispatch` /
+  `test_run_step` / `test_steps`; rewrote both `test_integration_*` end-to-end tests to drive the
+  CATH splitter (CATH50 + `present_genes` fixtures instead of the TED pickle / Pfam HMM).
+- Docs scrubbed of the two-method / `DOMAIN_METHOD` framing across README, ARCHITECTURE, Methods,
+  FUTURE_WORK, and the pipeline/nextflow READMEs.
+
 ## 2026-07-17 — revert to a local-only Nextflow architecture
 
 - **Removed the unbuilt AWS Batch path.** Deleted `pipeline/nextflow/Dockerfile`,

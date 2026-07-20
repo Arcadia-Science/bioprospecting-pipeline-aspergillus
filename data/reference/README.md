@@ -1,6 +1,6 @@
 # fold-CATH reference data
 
-The fold-CATH domain-splitting method (`domain_method=foldseek_cath`) searches each
+The CATH domain-splitting method (`foldseek_cath`) searches each
 orthogroup's AlphaFold structures against the **CATH50** foldseek database and maps hits to
 CATH superfamily codes via the CATH domain list.
 

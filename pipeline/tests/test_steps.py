@@ -183,8 +183,8 @@ def _mock_result(error: bool = False):
 @pytest.mark.parametrize(
     "module,extra_args",
     [
-        # per_protein: exercises the mocked lib.process_orthogroup (default is now foldseek_cath).
-        (step_ds, ["--domain-method", "per_protein"]),
+        # domain_splitting is excluded here (it dispatches to cath_lib, not lib) — it
+        # has its own success/failure tests below.
         (step_dp, []),
         (step_drf, ["--threads", "1"]),
         (step_dsc, ["--threads", "1"]),
@@ -196,7 +196,6 @@ def _mock_result(error: bool = False):
         (step_po, []),
     ],
     ids=[
-        "domain_splitting",
         "domain_properties",
         "domain_rf",
         "domain_scoping",
@@ -227,6 +226,23 @@ def test_driver_writes_summary_and_returns_zero_on_success(
     assert csvs, f"{module.__name__}: no summary CSV written"
 
 
+def test_domain_splitting_driver_writes_summary_and_returns_zero(
+    local_cfg_path, og_file, monkeypatch
+):
+    """The standalone domain_splitting CLI dispatches to the CATH splitter."""
+    monkeypatch.setattr(
+        step_ds.cath_lib, "process_orthogroup_cath", lambda *a, **k: _mock_result()
+    )
+    monkeypatch.setattr(
+        step_ds.orthogroups, "resolve_orthogroups", lambda *a, **k: ["OG0000001", "OG0000002"]
+    )
+    rc = step_ds.main(["--orthogroups", str(og_file), "--config", str(local_cfg_path)])
+    assert rc == 0
+    cfg = load_config(local_cfg_path)
+    csvs = list((cfg.local_results_dir / "summaries").glob("*.csv"))
+    assert csvs, "domain_splitting: no summary CSV written"
+
+
 def test_driver_returns_nonzero_when_any_og_fails(local_cfg_path, og_file, monkeypatch):
     """Smoke-test the unified `n_fail = sum(1 for r in results if r.get('error'))`
     idiom by injecting a failure on one OG."""
@@ -236,21 +252,11 @@ def test_driver_returns_nonzero_when_any_og_fails(local_cfg_path, og_file, monke
         calls["n"] += 1
         return _mock_result(error=(calls["n"] == 1))
 
-    monkeypatch.setattr(step_ds.lib, "process_orthogroup", fake)
+    monkeypatch.setattr(step_ds.cath_lib, "process_orthogroup_cath", fake)
     monkeypatch.setattr(
         step_ds.orthogroups, "resolve_orthogroups", lambda *a, **k: ["OG0000001", "OG0000002"]
     )
-    # per_protein: the injected failure is on lib.process_orthogroup (default is now foldseek_cath).
-    rc = step_ds.main(
-        [
-            "--orthogroups",
-            str(og_file),
-            "--config",
-            str(local_cfg_path),
-            "--domain-method",
-            "per_protein",
-        ]
-    )
+    rc = step_ds.main(["--orthogroups", str(og_file), "--config", str(local_cfg_path)])
     assert rc == 1
 
 

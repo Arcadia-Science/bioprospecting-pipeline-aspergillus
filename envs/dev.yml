@@ -26,7 +26,7 @@ dependencies:
   # External bio-tools (subprocess-called by the pipeline)
   - mafft=7.526   # alignment for domain_rf
   - iqtree=3.1.2  # ML trees for domain_rf
-  - hmmer=3.4     # hmmscan / hmmpress / hmmbuild / hmmsearch for domain_splitting
+  - hmmer=3.4     # hmmscan / hmmpress / hmmbuild / hmmsearch (kept for future use)
   # structural search vs CATH50 for the fold-CATH domain-splitting method.
   # Pinned to 9.427df8a, not 10.x: the bioconda macOS build of foldseek 10 is
   # AVX2-only with no runtime CPU dispatch, so it SIGILLs (illegal instruction)

@@ -540,7 +540,7 @@ def _structure_features_for_domain(
     failure degrades to fewer entries (or an empty dict), never an exception.
     """
     try:
-        from aspergillus_bioutility.lib import domain_splitting as ds
+        from aspergillus_bioutility.lib import domain_common as ds
         from aspergillus_bioutility.lib import structure_properties as sp
     except ImportError:  # pragma: no cover
         return {}

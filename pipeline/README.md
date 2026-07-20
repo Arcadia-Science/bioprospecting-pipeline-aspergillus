@@ -21,8 +21,8 @@ pipeline/
 │   ├── lib/                        # importable processing functions
 │   │   ├── aggregate.py            # fragment write/concat (Nextflow)
 │   │   ├── peripherality_common.py # shared MAD-z helper + 3.5 threshold constant
-│   │   ├── domain_splitting.py         # per-OG, in DAG (per_protein / TED method)
-│   │   ├── cath_domain_splitting.py    # per-OG, in DAG (foldseek_cath method — the DEFAULT)
+│   │   ├── domain_common.py            # per-OG, in DAG (shared domain-splitting helpers)
+│   │   ├── cath_domain_splitting.py    # per-OG, in DAG (the domain-splitting method — foldseek vs CATH50)
 │   │   ├── domain_scoping.py       # per-OG, in DAG (conservation + divergent positions)
 │   │   ├── og_structural_alignment.py  # per-OG, in DAG (whole-protein superposition)
 │   │   ├── domain_properties.py    # per-OG, in DAG  (physchem peripherality)

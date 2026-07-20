@@ -584,7 +584,7 @@ def _species_for_members(og: str, members, cfg) -> dict[str, str]:
     column. The per-domain `.aln` used for the slice carries bare accessions, so we
     resolve species from the OG-level MSA. Best-effort: returns what it can."""
     from aspergillus_bioutility import io as bio_io
-    from aspergillus_bioutility.lib import domain_splitting as ds
+    from aspergillus_bioutility.lib import domain_common as ds
 
     want, out = set(members), {}
     try:
@@ -747,7 +747,7 @@ def main() -> int:
     args = ap.parse_args()
 
     from aspergillus_bioutility.config import load_config
-    from aspergillus_bioutility.lib import domain_splitting as ds
+    from aspergillus_bioutility.lib import domain_common as ds
 
     og, dom, acc = args.og, args.domain, args.accession
     n = "".join(ch for ch in dom if ch.isdigit())

@@ -2,7 +2,7 @@
 
 Rebuilds from source: ``foldseek databases CATH50`` + a curl of
 ``cath-domain-list.txt`` (the manual steps in ``data/reference/README.md``) into
-``data/reference/``. Only needed by the ``domain_method=foldseek_cath`` path.
+``data/reference/``. Required by the CATH domain-splitting method.
 Idempotent: skips when the local files already exist unless ``--force``.
 
 Usage::

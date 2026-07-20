@@ -1,14 +1,13 @@
-"""Fold-CATH domain splitting — a structural alternative to the TED path.
+"""Fold-CATH domain splitting — the pipeline's structural domain-calling method.
 
 Ported from the standalone ``aspdomains`` package
 (``2026-aspergillus-domain-splitting``, colleague's proof-of-principle). This module
 holds the *algorithm only*; wiring into the pipeline (fetch structures, emit the
-manifest / per-domain FASTAs / sliced PDBs, the ``domain_method`` toggle) lives in the
-adapter (``cath_domain_splitting`` adapter + step) — see ``ARCHITECTURE.md``
-§"Domain-splitting method dispatch".
+manifest / per-domain FASTAs / sliced PDBs) lives in the same-named adapter/step and
+the shared ``domain_common`` helpers — see ``ARCHITECTURE.md`` §"Domain splitting".
 
 Pipeline, per orthogroup, on AlphaFold structures only (structureless members are
-ignored in this mode — a deliberate design choice, D2 in the plan):
+ignored — a deliberate design choice, D2 in the plan):
 
     search  -> foldseek easy-search of every structure vs CATH50 (3Di structural align)
     assign  -> greedy trim-or-reject tiling into non-overlapping segments per protein
@@ -37,8 +36,8 @@ from scipy.spatial.distance import squareform
 
 from .. import io as bio_io
 from .. import paths
-from ..config import Config
-from . import domain_splitting as ds
+from ..config import Config, load_config
+from . import domain_common as ds
 
 logger = logging.getLogger(__name__)
 
@@ -608,8 +607,8 @@ def assign_subtypes(
 
 # ---------------------------------------------------------------------------
 # Pipeline integration (adapter): fold-CATH domains -> the pipeline's manifest,
-# per-domain FASTAs, sliced PDBs, and complete-members — schema-identical to the
-# TED path, so every downstream modality consumes them unchanged.
+# per-domain FASTAs, sliced PDBs, and complete-members — the canonical schema every
+# downstream modality consumes.
 # ---------------------------------------------------------------------------
 
 #: manifest `source` value marking rows produced by this method.
@@ -665,7 +664,7 @@ def _to_labelled(domains: pd.DataFrame) -> pd.DataFrame:
 def _summary_from_manifest(og: str, manifest_uri: str, cfg: Config) -> dict:
     """Rebuild the per-OG summary from an existing manifest (skip-if-exists path).
 
-    Mirrors the TED path: a skip must still report `n_clusters` etc. so the aggregated
+    A skip must still report `n_clusters` etc. so the aggregated
     `domain_index.csv` keeps its full schema (the figures notebook reads `n_clusters`).
     The manifest is structured-only, so `n_members` == `n_with_structure` here.
     """
@@ -732,12 +731,12 @@ def process_orthogroup_cath(
     """Fold-CATH domain splitting for one OG, emitting the pipeline's standard artifacts.
 
     Structured members only (D2): members without an AlphaFold model are skipped and
-    reported in the coverage log, not projected. Produces the same domain manifest,
-    per-domain FASTAs, sliced domain PDBs, and complete-members TSV as the TED path,
+    reported in the coverage log, not projected. Produces the domain manifest,
+    per-domain FASTAs, sliced domain PDBs, and complete-members TSV,
     with `domain_label = domainN[_copyK]` (D1) plus `cath`/`struct_subtype` provenance.
     """
     if cfg is None:
-        cfg = ds.load_config()
+        cfg = load_config()
     params = params or Params()
 
     manifest_uri = paths.domain_manifest(og, cfg=cfg)
@@ -889,9 +888,8 @@ def process_orthogroup_cath(
         pct = 100.0 * n_structureless / max(1, len(full_seqs))
         logger.warning(
             "%s: fold-CATH DROPPED %d/%d members (%.0f%%) with no AlphaFold model "
-            "from ALL modalities (%d taxa)%s. This is the foldseek_cath default "
-            "(structured-only, no projection); use DOMAIN_METHOD=per_protein to cover "
-            "structureless members via HMM projection.",
+            "from ALL modalities (%d taxa)%s. The CATH method is structured-only "
+            "(no projection), so structureless members are not covered.",
             og,
             n_structureless,
             len(full_seqs),

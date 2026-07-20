@@ -2,13 +2,12 @@
 // Aspergillus bioutility — acquisition bootstrap (run ONCE per NovelTree species set).
 //
 // Produces the reference/structure data the analysis pipeline consumes:
-//   AFDB structures + *_present_genes.txt  ->  ted_lookup.pkl
-//   Pfam-A.hmm (pressed)                       (species-independent)
-//   CATH50 foldseek DB                         (species-independent; foldseek_cath only)
+//   AFDB structures + *_present_genes.txt      (species-dependent)
+//   CATH50 foldseek DB                         (species-independent)
 //
 // Idempotent: re-run to verify wiring without re-downloading (each CLI skips work
 // whose artifact already exists unless --acquire_force). Cheap smoke test:
-// --acquire_test (smallest proteome / rebuild pickle from cache).
+// --acquire_test (smallest proteome).
 //
 // Usage:
 //   nextflow run pipeline/nextflow/acquire.nf -profile local \
@@ -22,24 +21,20 @@ nextflow.enable.dsl = 2
 
 include {
     ACQUIRE_STRUCTURES;
-    ACQUIRE_TED;
-    ACQUIRE_PFAM;
     ACQUIRE_CATH;
 } from './modules/acquire.nf'
 
 
 workflow {
     if (!params.samplesheet) {
-        error "--samplesheet is REQUIRED for the structure fetch + TED lookup. " +
+        error "--samplesheet is REQUIRED for the structure fetch. " +
               "e.g. --samplesheet data/noveltree_inputs/noveltree_samplesheet_<date>.csv"
     }
     log.info "acquisition bootstrap  test=${params.acquire_test}  force=${params.acquire_force}"
 
-    // Species-dependent chain: structures -> present_genes -> TED lookup.
-    structures = ACQUIRE_STRUCTURES()
-    ACQUIRE_TED( structures )
+    // Species-dependent: AFDB structures + per-proteome present_genes lists.
+    ACQUIRE_STRUCTURES()
 
-    // Species-independent references (run in parallel with the above).
-    ACQUIRE_PFAM()
+    // Species-independent reference (runs in parallel with the above).
     ACQUIRE_CATH()
 }

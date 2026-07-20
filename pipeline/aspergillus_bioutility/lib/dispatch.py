@@ -3,13 +3,13 @@
 This is the single dispatch table used by :func:`process_step`, which is
 invoked by ``steps/run_step.py`` (the Nextflow RUN_STEP per-task entry point).
 
-Keeping the ``step -> lib.<step>.process_orthogroup`` mapping — its per-step
-``threads`` wiring and the ``domain_splitting`` method branch — in ONE place
-removes any hand-sync drift surface for the dispatch logic.
+Keeping the ``step -> lib.<step>.process_orthogroup`` mapping and its per-step
+``threads`` wiring in ONE place removes any hand-sync drift surface for the
+dispatch logic.
 
 The standalone joblib ``steps/*.py`` CLIs are intentionally **not** routed
-through here: they expose a richer per-step knob surface (extra
-``domain_splitting`` flags, foldseek-thread capping, …) for interactive /
+through here: they expose a richer per-step knob surface (the
+``domain_splitting`` supersplit / foldseek-thread flags, …) for interactive /
 no-orchestrator use, and are not part of the dispatch contract.
 
 Imports are done lazily inside each branch so a single-step task only imports
@@ -50,26 +50,19 @@ def process_step(
     *,
     cfg: Config,
     threads: int = 1,
-    domain_method: str = "foldseek_cath",
     supersplit: bool = True,
-    enable_subclustering: bool = True,
 ) -> dict:
     """Run one per-OG ``step`` for orthogroup ``og``; return its result dict.
 
-    ``threads`` is forwarded only to :data:`THREADED_STEPS`. The
-    ``domain_method`` / ``supersplit`` / ``enable_subclustering`` knobs apply only
-    to ``domain_splitting`` (ignored otherwise). Mode gating (rejecting a
-    full-only step in ``domain_only``) is the orchestrator's job, not this
-    function's.
+    ``threads`` is forwarded only to :data:`THREADED_STEPS`. The ``supersplit``
+    knob applies only to ``domain_splitting`` (ignored otherwise). Mode gating
+    (rejecting a full-only step in ``domain_only``) is the orchestrator's job,
+    not this function's.
     """
     if step == "domain_splitting":
-        if domain_method == "foldseek_cath":
-            from aspergillus_bioutility.lib import cath_domain_splitting as cath
+        from aspergillus_bioutility.lib import cath_domain_splitting as cath
 
-            return cath.process_orthogroup_cath(og, cfg=cfg, supersplit=supersplit)
-        from aspergillus_bioutility.lib import domain_splitting as ds
-
-        return ds.process_orthogroup(og, cfg=cfg, enable_subclustering=enable_subclustering)
+        return cath.process_orthogroup_cath(og, cfg=cfg, supersplit=supersplit)
 
     if step == "domain_properties":
         from aspergillus_bioutility.lib import domain_properties as dp

@@ -25,13 +25,7 @@ pre-commit:
 OG_SPEC ?= ogs.txt
 MODE ?= full
 RUN_ID ?=
-# KDE subclustering is ON by default (best resolves the correct domains).
-# Override with `make nextflow ENABLE_SUBCLUSTERING=false` to disable.
-ENABLE_SUBCLUSTERING ?= true
-# Domain-definition method: foldseek_cath (default, structural CATH50) | per_protein (TED).
-# Override with `make nextflow DOMAIN_METHOD=per_protein`.
-DOMAIN_METHOD ?= foldseek_cath
-# foldseek_cath only: split within-protein-recurrent subtypes into separate domains
+# Split within-protein-recurrent subtypes into separate domains
 # (e.g. two helicase lobes) instead of copy-pooling. ON by default; disable with SUPERSPLIT=false.
 SUPERSPLIT ?= true
 
@@ -46,9 +40,7 @@ nextflow:
 	@test -n "$(RUN_ID)" || (echo "ERROR: set RUN_ID"; exit 1)
 	nextflow run $(NF_MAIN) -profile $(NF_PROFILE) \
 		--run_id $(RUN_ID) --orthogroups $(OG_SPEC) --mode $(MODE) \
-		$(if $(DOMAIN_METHOD),--domain_method $(DOMAIN_METHOD),) \
 		$(if $(SUPERSPLIT),--supersplit $(SUPERSPLIT),) \
-		$(if $(ENABLE_SUBCLUSTERING),--enable_subclustering $(ENABLE_SUBCLUSTERING),) \
 		$(NFFLAGS)
 
 nextflow-acquire:

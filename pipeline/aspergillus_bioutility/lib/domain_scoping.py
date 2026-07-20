@@ -137,7 +137,7 @@ def _manifest_spans(og: str, domain_num: int, cfg: Config) -> dict[str, tuple[in
     given base domain. Multiple segments (copies) collapse to (min start,
     max end) so the span brackets the whole merged domain."""
     try:
-        from aspergillus_bioutility.lib.domain_splitting import base_domain
+        from aspergillus_bioutility.lib.domain_common import base_domain
     except Exception:  # noqa: BLE001
 
         def base_domain(label: str) -> str:  # type: ignore
@@ -236,7 +236,7 @@ def _structural_conservation(
     import numpy as np
 
     try:
-        from aspergillus_bioutility.lib.domain_splitting import base_domain
+        from aspergillus_bioutility.lib.domain_common import base_domain
     except Exception:  # noqa: BLE001
 
         def base_domain(label: str) -> str:  # type: ignore

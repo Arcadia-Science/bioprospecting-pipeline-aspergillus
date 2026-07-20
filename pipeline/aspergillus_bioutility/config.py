@@ -40,8 +40,6 @@ class Config:
     afdb_bucket: str
     afdb_structures_prefix: str
     afdb_present_genes_dir: Path
-    afdb_ted_lookup_pickle: Path
-    afdb_pfam_hmm: Path
     cath_db_local: Path
     cath_domain_list_local: Path
     local_results_dir: Path
@@ -55,10 +53,10 @@ class Config:
         which doesn't round-trip into `Config`; including it would make
         `pipeline.lock`'s `config_hash` disagree with the `mode` it records.
         Output paths are mode-agnostic (see ARCHITECTURE.md).
-        Local paths (`local_*`, `afdb_present_genes_dir`, `afdb_ted_lookup_pickle`,
-        `afdb_pfam_hmm`) are cache locations, not upstream sources — they
+        Local paths (`local_*`, `afdb_present_genes_dir`, `cath_db_local`,
+        `cath_domain_list_local`) are cache locations, not upstream sources — they
         shouldn't perturb the fingerprint just because one machine puts the
-        Pfam HMM in a different directory.
+        reference data in a different directory.
 
         Includes every upstream URI + S3 layout, so a config swap that would
         actually change which bytes get written produces a different fingerprint.
@@ -74,8 +72,6 @@ class Config:
             "local_results_dir",
             "local_cache_dir",
             "afdb_present_genes_dir",
-            "afdb_ted_lookup_pickle",
-            "afdb_pfam_hmm",
             "cath_db_local",
             "cath_domain_list_local",
         ):
@@ -178,12 +174,6 @@ def load_config(
         afdb_structures_prefix=afdb.get("structures_prefix", "alphafoldv6_structures"),
         afdb_present_genes_dir=Path(
             afdb.get("present_genes_dir", "data/protein_structures/alphafold/pdb_accessions/")
-        ).expanduser(),
-        afdb_ted_lookup_pickle=Path(
-            afdb.get("ted_lookup_pickle", "data/protein_structures/alphafold/ted_lookup.pkl")
-        ).expanduser(),
-        afdb_pfam_hmm=Path(
-            afdb.get("pfam_hmm", "data/domain_splitting/pfam_db/Pfam-A.hmm")
         ).expanduser(),
         cath_db_local=Path(cath.get("db_local", "data/reference/cath50")).expanduser(),
         cath_domain_list_local=Path(

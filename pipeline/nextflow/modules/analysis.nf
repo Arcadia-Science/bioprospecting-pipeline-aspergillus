@@ -2,7 +2,7 @@
 //
 // Design (see pipeline/nextflow/README.md):
 //   * Per-OG steps run in isolated work dirs but chdir to repo_root (--project-root)
-//     so the config's repo-relative reference data (CATH50 DB, TED pickle, Pfam)
+//     so the config's repo-relative reference data (CATH50 DB)
 //     resolves. Heavy artifacts stream to S3 via paths.py; the only tracked local
 //     output is the per-OG fragment CSV (the sentinel).
 //   * Upstream fragments are staged purely to create the DAG edge (the Python
@@ -57,9 +57,7 @@ process RUN_STEP {
     script:
         def extra = ''
         if (step == 'domain_splitting') {
-            extra = "--domain-method ${params.domain_method} " +
-                    "--enable-subclustering ${params.enable_subclustering} " +
-                    "--supersplit ${params.supersplit}"
+            extra = "--supersplit ${params.supersplit}"
         }
         """
         python -m aspergillus_bioutility.steps.run_step \\

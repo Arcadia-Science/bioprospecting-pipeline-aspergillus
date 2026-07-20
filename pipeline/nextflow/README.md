@@ -10,10 +10,10 @@ runs locally via `-profile local`: every per-OG task calls the
 ```
 nextflow/
   main.nf                     # analysis workflow (per-OG DAG + aggregates + triage + figures)
-  acquire.nf                  # acquisition bootstrap (structures, TED, Pfam, CATH)
+  acquire.nf                  # acquisition bootstrap (structures, CATH)
   nextflow.config             # params + local/conda profiles
   modules/analysis.nf         # RESOLVE_OGS, RUN_STEP, AGGREGATE(+DISCORDANCE), TRIAGE, FIGURES
-  modules/acquire.nf          # ACQUIRE_STRUCTURES/TED/PFAM/CATH
+  modules/acquire.nf          # ACQUIRE_STRUCTURES, ACQUIRE_CATH
 ```
 
 ## How the workflow is wired
@@ -21,7 +21,7 @@ nextflow/
 - **Per-OG steps** (`RUN_STEP`, aliased per step) call
   `python -m aspergillus_bioutility.steps.run_step`, which dispatches to the exact
   `lib.*.process_orthogroup` layer — same `threads`
-  threading, same `domain_splitting` method/subclustering/supersplit branching,
+  threading, same `domain_splitting` supersplit branching,
   same full/domain_only gating. The DAG edges include the intentional anti-race
   **dual deps** on `domain_splitting`+`domain_rf`, and `og_structural_alignment`'s
   full-mode `tm_scores` dep.
@@ -36,8 +36,8 @@ nextflow/
 
 ### The `--project-root` / chdir model (why it's local-first)
 
-The science code reads repo-relative reference data (`data/.../ted_lookup.pkl`,
-`data/domain_splitting/pfam_db/Pfam-A.hmm`) resolved against CWD, run from the repo
+The science code reads repo-relative reference data (the CATH50 foldseek DB under
+`data/reference/`) resolved against CWD, run from the repo
 root. Because Nextflow isolates each task's CWD, the
 per-OG (and reduce) processes `chdir` to `--project-root` (the repo) so those paths
 resolve identically — while the tracked fragment is written to the task's work dir.
@@ -60,18 +60,17 @@ nextflow run pipeline/nextflow/main.nf -profile local \
   --run_id 2026_07_parity01 --orthogroups ogs_functionaltest.txt --mode full
 ```
 
-### Example: fold-CATH domain-splitting + supersplit + Arcadia figures
+### Example: supersplit + Arcadia figures
 
-Run the 11-OG functional-test set in `domain_only` mode, using the structural
-`foldseek_cath` domain method with `--supersplit` (split within-protein-recurrent
-subtypes into separate domains), and render the figures in the Arcadia style:
+Run the 11-OG functional-test set in `domain_only` mode with `--supersplit` (split
+within-protein-recurrent subtypes into separate domains), and render the figures in the Arcadia
+style:
 
 ```bash
 nextflow run pipeline/nextflow/main.nf -profile local \
   --run_id 2026_07_functest11_cath_ss \
   --orthogroups ogs_functionaltest.txt \
   --mode domain_only \
-  --domain_method foldseek_cath \
   --supersplit true \
   --figure_style arcadia
 ```
@@ -81,25 +80,23 @@ Or via `make` (forwards the same flags; `NFFLAGS` passes anything extra through)
 ```bash
 make nextflow \
   RUN_ID=2026_07_functest11_cath_ss OG_SPEC=ogs_functionaltest.txt \
-  MODE=domain_only DOMAIN_METHOD=foldseek_cath SUPERSPLIT=true \
+  MODE=domain_only SUPERSPLIT=true \
   NFFLAGS="--figure_style arcadia"
 ```
 
-`foldseek_cath` and `--supersplit true` are now the **defaults** (shown explicitly above for
-clarity — you can omit them). `foldseek_cath` needs the CATH50 foldseek DB under
-`data/reference/` (built from source — see `data/reference/README.md`); `--supersplit` only
-applies to `foldseek_cath`; `--figure_style
-arcadia` needs `arcadia-pycolor` (in `envs/dev.yml`) and falls back to the default style if absent.
+`--supersplit true` is the **default** (shown explicitly above for clarity — you can omit it).
+Domain splitting needs the CATH50 foldseek DB under `data/reference/` (built from source — see
+`data/reference/README.md`); `--figure_style arcadia` needs `arcadia-pycolor` (in `envs/dev.yml`)
+and falls back to the default style if absent.
 
 Key params (see `nextflow.config` for all): `--run_id` (**required**), `--orthogroups`
-(`all` or a file), `--mode`, `--domain_method`, `--enable_subclustering`,
-`--supersplit`, `--figures_dest`, `--figure_style`, `--max_per_og`, `--skip_triage`,
-`--skip_figures`.
+(`all` or a file), `--mode`, `--supersplit`, `--figures_dest`, `--figure_style`, `--max_per_og`,
+`--skip_triage`, `--skip_figures`.
 
 ## Acquisition bootstrap (run once per NovelTree species set)
 
 ```bash
-# smoke test (smallest proteome; rebuilds TED pickle from cache — no 9.6 GB download)
+# smoke test (smallest proteome; skips work whose artifact already exists — no large downloads)
 nextflow run pipeline/nextflow/acquire.nf -profile local \
   --samplesheet data/noveltree_inputs/noveltree_samplesheet_aspergillus_2026_04_20.csv \
   --acquire_test
@@ -110,6 +107,6 @@ nextflow run pipeline/nextflow/acquire.nf -profile local \
 ```
 
 Idempotent: re-run without `--acquire_force` and every step skips work whose artifact
-already exists (this is how you verify wiring without re-downloading). The chain is
-`ACQUIRE_STRUCTURES → ACQUIRE_TED` (TED consumes the `*_present_genes.txt` files);
-`ACQUIRE_PFAM` and `ACQUIRE_CATH` are species-independent and run in parallel.
+already exists (this is how you verify wiring without re-downloading). `ACQUIRE_STRUCTURES`
+downloads the AlphaFold PDBs (indexed by the `*_present_genes.txt` files); `ACQUIRE_CATH` is
+species-independent and can run in parallel.

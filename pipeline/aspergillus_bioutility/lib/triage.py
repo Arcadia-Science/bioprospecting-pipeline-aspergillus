@@ -85,7 +85,7 @@ logger = logging.getLogger(__name__)
 #: patristic + structural import from their respective libs to avoid drift.
 #: Under Gaussian-ish data at N≈30 leaves, z=3.5 corresponds to ~the top 0.05%.
 # Late imports (placed by the z-threshold constants they define, to avoid drift).
-from aspergillus_bioutility.lib.domain_splitting import base_domain, pdb_s3_key  # noqa: E402
+from aspergillus_bioutility.lib.domain_common import base_domain, pdb_s3_key  # noqa: E402
 from aspergillus_bioutility.lib.msa_complexity import (  # noqa: E402
     DEFAULT_HIGH_DIFFICULTY_ZSCORE,
 )
@@ -781,7 +781,7 @@ def _species_map_from_msas(ogs: Iterable[str], *, cfg: Config) -> dict[str, str]
     headers were always going to be a better source for organism anyway since
     they come from the same data the orthogroup itself was built from.
     """
-    from aspergillus_bioutility.lib import domain_splitting as ds
+    from aspergillus_bioutility.lib import domain_common as ds
 
     out: dict[str, str] = {}
     og_list = sorted({og for og in ogs if og})

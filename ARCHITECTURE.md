@@ -22,7 +22,7 @@ The pipeline converts the original notebooks into a single orchestrated DAG over
 | Post-pipeline | `pipeline/notebooks/make_figures.ipynb` (via `make figures`) | renders figures → S3 + local HTML gallery |
 | Post-pipeline | `aspergillus_bioutility.steps.triage_outliers` | aggregates per-modality outliers, flags cross-modality candidates |
 
-`msa_complexity` is a per-OG step (from `msa_complexity.ipynb`), but its **composite** difficulty score is corpus-relative (min-max + z-score across the whole run) so it is computed at **aggregate** time; triage consumes it as a covariate, not a modality. The notebook's optional Pythia phylogenetic-difficulty section (needs `pypythia` + `raxml-ng`) was intentionally **not** ported — out of scope. One-OG MSA+PDB recovery is now the `scripts/recover_og.py` CLI (was `notebooks/prep/recover_msa_and_pdbs.ipynb`). The reference/structure acquisition notebooks (`afdb_download.ipynb`, the TED/Pfam/CATH prep) are a once-per-species-set **bootstrap**, not part of the analysis DAG — they are now ported to the Nextflow `acquire.nf` workflow (`steps/acquire/*`); see §5. All of the original notebooks now live under `notebooks/legacy/` as provenance only.
+`msa_complexity` is a per-OG step (from `msa_complexity.ipynb`), but its **composite** difficulty score is corpus-relative (min-max + z-score across the whole run) so it is computed at **aggregate** time; triage consumes it as a covariate, not a modality. The notebook's optional Pythia phylogenetic-difficulty section (needs `pypythia` + `raxml-ng`) was intentionally **not** ported — out of scope. One-OG MSA+PDB recovery is now the `scripts/recover_og.py` CLI (was `notebooks/prep/recover_msa_and_pdbs.ipynb`). The reference/structure acquisition notebooks (`afdb_download.ipynb`, the structure + CATH prep) are a once-per-species-set **bootstrap**, not part of the analysis DAG — they are now ported to the Nextflow `acquire.nf` workflow (`steps/acquire/*`); see §5. All of the original notebooks now live under `notebooks/legacy/` as provenance only.
 
 ## Design goals
 
@@ -131,8 +131,6 @@ python -m aspergillus_bioutility.steps.tm_scores \
 
 The `triage_outliers` step also accepts `--fdr-alpha` (default `0.05`, matching `lib/triage.py:DEFAULT_FDR_ALPHA`) which controls the Benjamini–Hochberg threshold for the FDR-controlled `is_*_outlier_fdr` flags.
 
-The `domain_splitting` step also accepts `--enable-subclustering` (**default ON**; pass `enable_subclustering=false` / `ENABLE_SUBCLUSTERING=false` to disable). When enabled, a KDE-based within-cluster bimodality detector runs between KDE clustering and the existing fold-redundancy step: clusters whose within-cluster TM distribution is multimodal get hierarchically split, and the existing fold-redundancy merge then naturally places any structurally-foreign sub-cluster into the correct cluster (no special-case reassignment logic). For `make nextflow` runs use the dedicated `ENABLE_SUBCLUSTERING=true` Makefile variable, which threads through to the Nextflow `--enable_subclustering` param.
-
 Internally:
 
 - Import the per-OG processing function from a sibling pure-Python module (`aspergillus_bioutility/lib/tm_scores.py`).
@@ -170,66 +168,39 @@ The DAG runs under **Nextflow, locally via `-profile local`** — every task cal
 
 ## Sequence source for slicing — OG FASTA, not the WITCH MSA
 
-**Guardrail:** `domain_splitting` slices every per-domain FASTA (and feeds Pfam fallback + HMM
-projection) from `noveltree.og_fasta_prefixes` — the OrthoFinder per-OG FASTAs (full, untrimmed
+**Guardrail:** `domain_splitting` slices every per-domain FASTA from
+`noveltree.og_fasta_prefixes` — the OrthoFinder per-OG FASTAs (full, untrimmed
 UniProt chains) — and **never** from `noveltree.msa_prefix` (the WITCH MSA). WITCH discards
-insertion-only columns, so its residue indices don't line up with TED's full-chain `env_from`/`env_to`;
-slicing the MSA would silently return truncated or empty domains. Keep slicing on the OG FASTA. (The
-WITCH MSA remains the correct input to the upstream NovelTree tree-building / whole-protein steps.)
+insertion-only columns, so its residue indices don't line up with the full-chain domain-boundary
+coordinates; slicing the MSA would silently return truncated or empty domains. Keep slicing on the
+OG FASTA. (The WITCH MSA remains the correct input to the upstream NovelTree tree-building /
+whole-protein steps.)
 
 `og_fasta_prefixes` is a list to support OrthoFinder's two parallel outputs (`species_tree_og_fas/`, `gene_tree_og_fas/`) — neither is a strict superset of the other; the resolver tries each in order and returns the first hit.
 
-## Within-cluster sub-clustering (default ON)
+## Domain splitting
 
-The KDE clustering in `domain_splitting` operates on **sequence position only** (fractional `env_from`). Two structurally distinct folds that happen to occupy similar chain positions get pooled into the same cluster — invisible to the position KDE and invisible to the existing fold-redundancy step (which only tests *across* clusters, not within). Confirmed empirically: OG0000220's "domain3" cluster is two structurally distinct sub-populations sharing the same C-terminal position.
+Domain splitting has a single implementation: the structural fold-CATH path in
+`lib/cath_domain_splitting.py::process_orthogroup_cath` (foldseek vs CATH50 → tiling →
+structural subtyping), with shared helpers in `lib/domain_common.py`. It covers **structured
+members only** and requires the CATH50 DB + domain list under `data/reference/` (config `cath.*`;
+see `data/reference/README.md`) and `foldseek` on PATH.
 
-`enable_subclustering=True` (on by default) inserts a structural refinement between KDE clustering and fold-redundancy:
+Its **`supersplit`** option is **ON by default** (`SUPERSPLIT=false` / `--supersplit false` for
+the Nextflow/run_step CLIs to disable): when a `struct_subtype` recurs within one protein, it is
+split into separate positional/structural slots (each its own `domainN`, no `_copy` pooling) with
+segments assigned by TM to slot references; a segment spanning >1 slot is flagged `ambiguous` —
+recorded in the manifest but excluded from every scored artifact (so it never enters an outlier
+baseline). `structural_peripherality` skips `ambiguous` rows the same way it skips
+`has_structure=False`.
 
-1. **Detect**: for each cluster, sample 10 PDBs, compute the within-cluster TM matrix (45 pairs), run KDE + `scipy.signal.find_peaks` on the 1-D distribution (`detect_multimodal_within_tms` in `lib/domain_splitting.py` — shared with the AB diagnostic). Adjacent peaks must be separated by ≥ `KDE_MIN_PEAK_SEPARATION` (= 0.20 TM units) and the valley between them must dip below `(1 − KDE_MIN_VALLEY_DROP) ×` min(peak densities) (= 0.50 — i.e. valley is at most half the lower peak).
-2. **Split**: hierarchical clustering (`scipy.cluster.hierarchy.linkage`, average linkage) on the (1 − TM) distance matrix; cut at `1 − valley_tm`. Each sampled PDB lands in one sub-cluster.
-3. **Propagate**: pick a representative per sub-cluster (member with highest mean within-sub-TM); for every non-sampled cluster member, TM-align against each rep and assign to the closest sub-cluster.
-4. **Re-label**: largest sub-cluster keeps the original `putdomN`; others get fresh `putdomK+1, K+2, …` slots. The existing fold-redundancy step then naturally merges any sub-cluster that's structurally identical to another existing cluster — implicit cross-cluster reassignment of "contaminator" members with no special-case logic.
-
-`scripts/ab_fold_redundancy.py` is the read-only feedback loop for this step: it parses the per-OG `data/fold_redundancy_ab/{og}.csv` artefacts (which include `sample_a_accs`, `cross_tms` grid, `within_<x>_tms` upper-triangulars, and pre/post-promotion labels) to report two complementary diagnostics:
-
-- **`suspected_contaminations.csv`** — cluster members whose TM ≥ 0.9 against ≥ 80 % of another cluster's sample (clear cross-cluster misclassifications).
-- **`suspected_subclusters.csv`** — clusters whose within-cluster TM distribution is multimodal (heterogeneous; candidates for the splitter).
-
-The detector logic uses the same `detect_multimodal_within_tms` function the production splitter uses, so the diagnostic numbers and the splitter decisions cannot drift apart.
-
-## Domain-splitting method dispatch (`domain_method`)
-
-Domain splitting has two interchangeable implementations, selected per run by the `domain_method`
-config key (**default `foldseek_cath`**). The `domain_splitting` step dispatches on it:
-
-- **`foldseek_cath`** (default) — the structural path in
-  `lib/cath_domain_splitting.py::process_orthogroup_cath` (foldseek vs CATH50 → tiling →
-  structural subtyping). Structured members only. Requires the CATH50 DB + domain list under
-  `data/reference/` (config `cath.*`; see `data/reference/README.md`) and `foldseek` on PATH.
-  Its **`supersplit`** sub-option is **ON by default** (`SUPERSPLIT=false` /
-  `--config supersplit=false` to disable; `--supersplit false` for the Nextflow/run_step CLIs):
-  when a `struct_subtype` recurs within one protein, it is split
-  into separate positional/structural slots (each its own `domainN`, no `_copy` pooling) with
-  segments assigned by TM to slot references; a segment spanning >1 slot is flagged
-  `ambiguous` — recorded in the manifest but excluded from every scored artifact (so it never
-  enters an outlier baseline). `structural_peripherality` skips `ambiguous` rows the same way
-  it skips `has_structure=False`.
-- **`per_protein`** (opt-in, `DOMAIN_METHOD=per_protein`) — the TED path in
-  `lib/domain_splitting.py::process_orthogroup` (TED parse → KDE cluster → HMM projection →
-  reconcile). Covers structureless members via sequence projection, so use it when you need taxa
-  without an AlphaFold model.
-
-The dispatch is deliberately at the *method* boundary, not inside the algorithm: `foldseek_cath`
-is a separate module that **reuses the TED path's downstream writers** (`slice_pdb_local`,
-`write_combined_domain_fastas`, `write_complete_members`, `write_domain_manifest`) to emit the
-**identical artifact schema** (manifest / per-domain FASTAs / sliced PDBs) — plus `cath` /
-`struct_subtype` provenance columns and `source=foldseek_cath`. So every downstream modality
-(physchem, structural, patristic, `domain_rf`, scoping, figures, MCP, triage) is method-agnostic
-and needs no change. The TED path is untouched by the fold-CATH addition. `annotation_source`
-in the per-OG summary records which method produced a run. Threaded through the step CLI
-(`--domain-method`) and `Makefile` (`DOMAIN_METHOD`). (This is the pattern to reuse for any
-future domain-definition method: new module + adapter to the manifest schema, dispatched here.)
-The port/validation record is in `CHANGELOG.md` (2026-07-03 / 2026-07-04 / 2026-07-06).
+The splitter emits the manifest / per-domain FASTAs / sliced PDBs via the shared downstream
+writers (`slice_pdb_local`, `write_combined_domain_fastas`, `write_complete_members`,
+`write_domain_manifest`) — plus `cath` / `struct_subtype` provenance columns and
+`source=foldseek_cath`. So every downstream modality (physchem, structural, patristic,
+`domain_rf`, scoping, figures, MCP, triage) reads one artifact schema and needs no
+splitter-specific handling. The port/validation record is in `CHANGELOG.md`
+(2026-07-03 / 2026-07-04 / 2026-07-06).
 
 **Scaling note (future work).** fold-CATH runs one foldseek search *per OG*, reloading the
 CATH50 DB each time — fine at hundreds of OGs, but the dominant overhead at thousands. For a

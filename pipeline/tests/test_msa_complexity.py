@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from aspergillus_bioutility import paths
-from aspergillus_bioutility.lib import domain_splitting as ds
+from aspergillus_bioutility.lib import domain_common as ds
 from aspergillus_bioutility.lib import msa_complexity as mc
 
 # A tiny, well-formed aligned FASTA: 4 seqs x 6 cols, one gap, one variable col.

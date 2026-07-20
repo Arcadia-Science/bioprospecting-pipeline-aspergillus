@@ -73,17 +73,6 @@ def domain_index_local(*, cfg: Config | None = None) -> Path:
     return _local(cfg, "summaries", "domain_index.csv")
 
 
-def fold_redundancy_ab_local(og: str, *, cfg: Config | None = None) -> Path:
-    """Per-OG side artefact comparing the fold-redundancy merge rule (median
-    cross-cluster TM ≥ 0.9) against a Mann-Whitney U alternative. Populated by
-    `lib/domain_splitting.compute_cluster_fold_groups` when its ab_log_path is
-    set; consumed by `scripts/ab_fold_redundancy.py`. The production partition
-    is unaffected — this file only records what each rule WOULD have done.
-    """
-    cfg = _get_cfg(cfg)
-    return _local(cfg, "fold_redundancy_ab", f"{og}.csv")
-
-
 # ---------------------------------------------------------------------------
 # Domain physicochemical properties
 # ---------------------------------------------------------------------------

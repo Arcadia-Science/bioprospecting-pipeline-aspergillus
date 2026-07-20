@@ -261,7 +261,7 @@ def _load_domain_spans(
     `domain_splitting.base_domain` so the lookup matches what the triage
     CSV stores in its `domain` column.
     """
-    from aspergillus_bioutility.lib.domain_splitting import base_domain
+    from aspergillus_bioutility.lib.domain_common import base_domain
 
     # Group rows by OG so we read each manifest once.
     by_og: dict[str, set[tuple[str, str]]] = {}

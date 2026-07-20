@@ -5,13 +5,14 @@ and asserts that each step's canonical outputs exist and have sensible shape.
 The per-OG S3 path resolvers are monkey-patched at module level to point at a
 tmp directory, so the test exercises the real chain of `paths.*` lookups
 between steps without touching production S3 on the output side. Inputs
-(NovelTree MSAs, AFDB PDBs, the parent OG tree, the legacy TED lookup, the
-legacy `present_genes` files, the legacy Pfam HMM) all come from real on-disk
-or real-S3 sources, so the test needs:
+(NovelTree MSAs, AFDB PDBs, the parent OG tree, the CATH50 foldseek DB, the
+`present_genes` files) all come from real on-disk or real-S3 sources, so the
+test needs:
 
     * AWS credentials with read access to `s3://arcadia-noveltree/`
-    * The legacy reference data on disk under `data/`
-    * `mafft`, `iqtree`, `hmmscan`, `hmmbuild`, `hmmsearch`, `tmtools`
+    * The CATH50 reference DB on disk (see `make stage-cath`)
+    * The `present_genes` files on disk under `data/`
+    * `foldseek`, `mafft`, `iqtree`, `tmtools`
 
 It is marked `@pytest.mark.slow` AND `@pytest.mark.legacy_data` AND
 `@pytest.mark.s3` and is skipped by default. Run it explicitly with::
@@ -24,6 +25,7 @@ End-to-end runtime is roughly 2-3 minutes per OG.
 
 from __future__ import annotations
 import os
+import shutil
 from pathlib import Path
 
 import pandas as pd
@@ -62,18 +64,20 @@ def integration_cfg(tmp_path, monkeypatch):
 
     if not _have_aws_creds():
         pytest.skip("real AWS credentials required for NovelTree input reads")
+    if shutil.which("foldseek") is None:
+        pytest.skip("foldseek required for the CATH splitting step")
 
     repo_root = Path(__file__).parent.parent.parent
-    legacy_ted = repo_root / "data" / "protein_structures" / "alphafold" / "ted_lookup.pkl"
-    legacy_present = repo_root / "data" / "protein_structures" / "alphafold" / "pdb_accessions"
-    legacy_pfam = repo_root / "data" / "domain_splitting" / "pfam_db" / "Pfam-A.hmm"
-    if not (legacy_ted.exists() and legacy_present.exists() and legacy_pfam.exists()):
-        pytest.skip("legacy reference data not on disk")
+    cath_db = repo_root / "data" / "reference" / "cath50"
+    cath_list = repo_root / "data" / "reference" / "cath-domain-list.txt"
+    present = repo_root / "data" / "protein_structures" / "alphafold" / "pdb_accessions"
+    if not (cath_db.exists() and cath_list.exists() and present.exists()):
+        pytest.skip("CATH50 reference DB / present_genes not on disk (run `make stage-cath`)")
 
     base = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
-    base["afdb"]["ted_lookup_pickle"] = str(legacy_ted)
-    base["afdb"]["present_genes_dir"] = str(legacy_present)
-    base["afdb"]["pfam_hmm"] = str(legacy_pfam)
+    base["afdb"]["present_genes_dir"] = str(present)
+    base["cath"]["db_local"] = str(cath_db)
+    base["cath"]["domain_list_local"] = str(cath_list)
     base["local"]["cache_dir"] = str(tmp_path / "cache")
     base["local"]["results_dir"] = str(tmp_path / "data")
     cfg_path = tmp_path / "pipeline.yaml"
@@ -81,8 +85,8 @@ def integration_cfg(tmp_path, monkeypatch):
 
     from aspergillus_bioutility import paths as paths_mod
     from aspergillus_bioutility.config import load_config
+    from aspergillus_bioutility.lib import domain_common as ds
     from aspergillus_bioutility.lib import domain_rf as drf
-    from aspergillus_bioutility.lib import domain_splitting as ds
 
     out_root = tmp_path / "outputs"
 
@@ -175,18 +179,17 @@ def integration_cfg(tmp_path, monkeypatch):
 
 def test_domain_only_pipeline_end_to_end(integration_cfg, tmp_path):
     """Run domain_splitting → domain_properties → domain_rf for one small OG."""
+    from aspergillus_bioutility.lib import cath_domain_splitting as cath
     from aspergillus_bioutility.lib import domain_properties as dp
     from aspergillus_bioutility.lib import domain_rf as drf
-    from aspergillus_bioutility.lib import domain_splitting as ds
 
     cfg = integration_cfg
-    og = "OG0002186"  # smallest OG with legacy outputs: 1 domain, 78 leaves
+    og = "OG0002186"  # small OG with structured members
 
-    # --- Step 1: domain_splitting ---
-    split_result = ds.process_orthogroup(og, cfg=cfg)
+    # --- Step 1: domain_splitting (CATH) ---
+    split_result = cath.process_orthogroup_cath(og, cfg=cfg)
     assert split_result["status"] == "ok"
     assert split_result["n_clusters"] >= 1
-    assert split_result["n_domains" if "n_domains" in split_result else "n_clusters"] >= 1
     # Every promised output file actually exists
     for uri in split_result["paths_written"]:
         assert Path(uri).exists(), f"missing splitting output: {uri}"
@@ -213,7 +216,6 @@ def test_domain_only_pipeline_end_to_end(integration_cfg, tmp_path):
     rf_summary_p = Path(paths_mod.domain_rf_summary(og))
     assert rf_summary_p.exists()
     rf_df = pd.read_csv(rf_summary_p)
-    # The legacy OG0002186 has one domain that produces an RF row
     assert len(rf_df) == split_result["n_clusters"]
     assert set(rf_df.columns) >= {
         "orthogroup",
