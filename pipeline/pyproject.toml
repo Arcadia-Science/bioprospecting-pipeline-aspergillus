@@ -29,7 +29,6 @@ dependencies = [
 dev = [
     "pytest",
     "moto[server]",
-    "snakemake",
 ]
 
 [tool.hatch.build.targets.wheel]

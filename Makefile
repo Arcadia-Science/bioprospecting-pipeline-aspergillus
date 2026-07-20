@@ -13,80 +13,28 @@ pre-commit:
 
 
 # -----------------------------------------------------------------------------
-# Pipeline runs (Snakemake orchestrator — resumable, per-OG-parallelised,
-# mode-aware). Override OG_SPEC, CORES, SNAKE_MODE, RUN_ID via the command line.
-# `--rerun-incomplete` picks up partial runs.
+# Pipeline runs (Nextflow orchestrator, local execution — resumable,
+# per-OG-parallelised, mode-aware). See pipeline/nextflow/README.md. Requires
+# Nextflow + JDK and the aspergillus-bioutility-env conda env on PATH (for
+# `python` inside the tasks). Override the knobs below on the command line.
 #
-#   make snakemake-dry OG_SPEC=ogs.txt                                 # show the DAG without running
-#   make snakemake     OG_SPEC=ogs.txt CORES=8                         # full mode (the YAML default)
-#   make snakemake     OG_SPEC=ogs.txt SNAKE_MODE=domain_only          # skip the whole-protein steps
-#   make snakemake     OG_SPEC=ogs.txt RUN_ID=2026_06_full473          # pin a specific run_id
-#   make snakemake     OG_SPEC=ogs.txt ENABLE_SUBCLUSTERING=false      # disable KDE subclustering (ON by default)
-#
-# IMPORTANT: every config key (orthogroups, mode, run_id, enable_subclustering)
-# goes into a SINGLE `--config` invocation below. Splitting them across
-# multiple `--config` flags (e.g. via SNAKEFLAGS="--config foo=bar")
-# causes Snakemake to overwrite the earlier dict — which silently expands
-# `orthogroups` back to "all" and runs every OG in the corpus. Always thread
-# new config knobs through the dedicated Makefile variable, NEVER SNAKEFLAGS.
+#   make nextflow RUN_ID=2026_07_x OG_SPEC=ogs_functionaltest.txt MODE=domain_only
+#   make nextflow RUN_ID=2026_07_x OG_SPEC=ogs.txt                          # full mode (the YAML default)
+#   make nextflow-acquire SAMPLESHEET=data/noveltree_inputs/<sheet>.csv ACQUIRE_TEST=--acquire_test
 # -----------------------------------------------------------------------------
-
 OG_SPEC ?= ogs.txt
-CORES ?= 4
-SNAKE_MODE ?= full
+MODE ?= full
 RUN_ID ?=
 # KDE subclustering is ON by default (best resolves the correct domains).
-# Override with `make snakemake ENABLE_SUBCLUSTERING=false` to disable.
+# Override with `make nextflow ENABLE_SUBCLUSTERING=false` to disable.
 ENABLE_SUBCLUSTERING ?= true
 # Domain-definition method: foldseek_cath (default, structural CATH50) | per_protein (TED).
-# Override with `make snakemake DOMAIN_METHOD=per_protein`.
+# Override with `make nextflow DOMAIN_METHOD=per_protein`.
 DOMAIN_METHOD ?= foldseek_cath
 # foldseek_cath only: split within-protein-recurrent subtypes into separate domains
 # (e.g. two helicase lobes) instead of copy-pooling. ON by default; disable with SUPERSPLIT=false.
 SUPERSPLIT ?= true
-SNAKEFILE := pipeline/Snakefile
 
-# A single --config block consolidating every key. Used by both `snakemake`
-# and `snakemake-dry` so they stay in sync.
-_SNAKEMAKE_CONFIG = --config orthogroups=$(OG_SPEC) mode=$(SNAKE_MODE) \
-    $(if $(RUN_ID),run_id=$(RUN_ID),) \
-    $(if $(DOMAIN_METHOD),domain_method=$(DOMAIN_METHOD),) \
-    $(if $(SUPERSPLIT),supersplit=$(SUPERSPLIT),) \
-    $(if $(ENABLE_SUBCLUSTERING),enable_subclustering=$(ENABLE_SUBCLUSTERING),)
-
-.PHONY: snakemake snakemake-dry snakemake-clean
-snakemake:
-	snakemake --snakefile $(SNAKEFILE) --cores $(CORES) --rerun-incomplete --keep-going \
-		$(_SNAKEMAKE_CONFIG) $(SNAKEFLAGS)
-
-snakemake-dry:
-	snakemake --snakefile $(SNAKEFILE) -n --quiet \
-		$(_SNAKEMAKE_CONFIG) $(SNAKEFLAGS)
-
-snakemake-clean:
-	rm -rf .snakemake data/summaries/_fragments
-	# Also drop the aggregated summary CSVs, pipeline.lock, and the S3-write
-	# sentinel files (*.s3_pair.ok). They're the `rule all` targets, so
-	# Snakemake would otherwise see the DAG as satisfied even with fragments
-	# wiped (the "Nothing to be done / missing provenance" gotcha).
-	rm -f data/summaries/*.csv data/summaries/pipeline.lock \
-	      data/summaries/*.ok data/summaries/*.incomplete
-	# Also clean any leftover atomic-write .partial files (PID + uuid suffixed).
-	# A crash mid-write may leave these orphaned; the next run would skip
-	# rewriting (Snakemake sees the canonical file as up-to-date) without
-	# this glob clearing them out. Sweep the UniProt cache too — it lives
-	# under ~/.cache/aspergillus-bioutility/ so the same crash class affects it.
-	find data/summaries data/triage data/figures ~/.cache/aspergillus-bioutility \
-	    -name '*.partial' -type f -delete 2>/dev/null || true
-
-# -----------------------------------------------------------------------------
-# Nextflow orchestrator (AWS-scale runs; coexists with Snakemake). See
-# pipeline/nextflow/README.md. Requires Nextflow + JDK 17 and (for
-# `python` inside the tasks) the aspergillus-bioutility-env on PATH.
-#
-#   make nextflow RUN_ID=2026_07_x OG_SPEC=ogs_functionaltest.txt SNAKE_MODE=domain_only
-#   make nextflow-acquire SAMPLESHEET=data/noveltree_inputs/<sheet>.csv ACQUIRE_TEST=--acquire_test
-# -----------------------------------------------------------------------------
 NF_PROFILE ?= local
 NF_MAIN    := pipeline/nextflow/main.nf
 NF_ACQUIRE := pipeline/nextflow/acquire.nf
@@ -95,9 +43,9 @@ ACQUIRE_TEST ?=
 
 .PHONY: nextflow nextflow-acquire
 nextflow:
-	@test -n "$(RUN_ID)" || (echo "ERROR: set RUN_ID (no sticky lock on Nextflow tasks)"; exit 1)
+	@test -n "$(RUN_ID)" || (echo "ERROR: set RUN_ID"; exit 1)
 	nextflow run $(NF_MAIN) -profile $(NF_PROFILE) \
-		--run_id $(RUN_ID) --orthogroups $(OG_SPEC) --mode $(SNAKE_MODE) \
+		--run_id $(RUN_ID) --orthogroups $(OG_SPEC) --mode $(MODE) \
 		$(if $(DOMAIN_METHOD),--domain_method $(DOMAIN_METHOD),) \
 		$(if $(SUPERSPLIT),--supersplit $(SUPERSPLIT),) \
 		$(if $(ENABLE_SUBCLUSTERING),--enable_subclustering $(ENABLE_SUBCLUSTERING),) \
