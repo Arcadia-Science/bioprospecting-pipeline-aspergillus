@@ -81,7 +81,7 @@ def _find_domain_matrix_numbers(og: str, *, cfg: Config) -> list[int]:
     matrix sat behind a multi-slot gap.
 
     Uncached on purpose — this is `domain_rf`'s OUTPUT directory and may be
-    mutating during the Snakemake run.
+    mutating during the pipeline run.
     """
     # The matrices live under `<run-prefix>/domain_tree_analysis/domain_matrices/`.
     # Derive the dir by stripping the filename from a known URI rather than
@@ -266,7 +266,7 @@ def process_orthogroup(
     }
 
 
-# Re-export so the Snakefile (and tests) can find the threshold constant.
+# Re-export so the orchestrator (and tests) can find the threshold constant.
 __all__ = [
     "MODES",
     "DEFAULT_PATRISTIC_Z_THRESHOLD",

@@ -1,8 +1,8 @@
 """Locks the per-OG dispatch mapping (`lib/dispatch.py`).
 
-`process_step` is the single source of truth both orchestrators call, so a wrong
-step->lib wiring (or a `threads` mis-forward) would silently diverge Snakemake
-from Nextflow. This test mocks every `lib.process_orthogroup` (no S3 / tools) and
+`process_step` is the single source of truth the orchestrator calls, so a wrong
+step->lib wiring (or a `threads` mis-forward) would silently route a step to the
+wrong function. This test mocks every `lib.process_orthogroup` (no S3 / tools) and
 asserts each step routes to the correct function with the correct args:
 `threads` only for `THREADED_STEPS`, and the `domain_method` branch for
 `domain_splitting`.

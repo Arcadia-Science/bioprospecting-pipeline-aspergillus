@@ -113,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
 
     summary = pd.DataFrame(results)
     summary_path = paths.domain_consensus_outliers_local(cfg=cfg)
-    # Atomic — a SIGKILL or concurrent snakemake aggregator must not leave a
+    # Atomic — a SIGKILL or concurrent pipeline aggregator must not leave a
     # half-written canonical summary that downstream consumers treat as valid.
     bio_io.atomic_write_dataframe(summary, summary_path, index=False)
     n_fail = sum(1 for r in results if r.get("error"))

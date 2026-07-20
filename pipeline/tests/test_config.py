@@ -36,7 +36,7 @@ def test_explicit_run_id_overrides_auto(tmp_path):
 
 
 def test_run_id_override_wins_over_yaml(tmp_path):
-    """`run_id_override` (used by the Snakefile to thread `--config run_id=X`)
+    """`run_id_override` (used by the orchestrator to thread `--run_id X`)
     wins over the YAML value, and resolves the S3 prefix accordingly."""
     base = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
     base["run_id"] = "2026_06_abc1234"

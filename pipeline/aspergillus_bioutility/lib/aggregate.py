@@ -1,14 +1,13 @@
 """Shared fragment helpers for the per-OG sentinel-cum-summary model.
 
-Both orchestrators (the Snakefile and the Nextflow port) fan every step out
-per-OG and persist each OG's `process_orthogroup` return dict as a single-row
+The Nextflow orchestrator fans every step out
+per-OG and persists each OG's `process_orthogroup` return dict as a single-row
 CSV "fragment". An aggregate step then concatenates all fragments into the
 canonical `paths.*_local()` summary CSV.
 
 This module is the single source of truth for that serialization + concat
-logic so the two orchestrators stay byte-for-byte in lockstep. It was lifted
-verbatim out of the Snakefile (`_write_fragment` / `_concatenate_fragments`);
-the Snakefile now imports these.
+logic. These are the shared fragment helpers (`write_fragment` /
+`concatenate_fragments`) used across the pipeline.
 """
 
 from __future__ import annotations
@@ -25,7 +24,8 @@ def write_fragment(fragment_path: str | Path, result: dict) -> None:
 
     Routes through `bio_io.atomic_write_dataframe` so the partial filename
     includes the writer's PID + uuid — concurrent executions never collide and
-    a SIGKILL leaves an identifiable orphan that `make snakemake-clean` sweeps.
+    a SIGKILL leaves an identifiable orphan that manual cleanup of
+    `data/summaries` fragments sweeps.
 
     Lists are serialised to `;`-joined strings so they round-trip cleanly
     through CSV.
@@ -55,7 +55,7 @@ def concatenate_fragments(
     `fragment_paths` is the explicit list of per-OG fragment CSVs (each named
     `<og>.csv`); the OG id is recovered from each file's stem. The caller
     supplies the list so this works identically whether fragments were
-    discovered by a Snakemake glob or staged into a Nextflow task's CWD.
+    discovered by a filesystem glob or staged into a Nextflow task's CWD.
     """
     fragments = sorted(Path(p) for p in fragment_paths)
     target_path = Path(target_path)

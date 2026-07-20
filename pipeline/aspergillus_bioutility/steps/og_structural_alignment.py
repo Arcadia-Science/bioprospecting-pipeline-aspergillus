@@ -6,7 +6,7 @@ read from tm_scores' pairwise table when present (full mode); otherwise
 `pick_reference` falls back to the median-length member. Superposes every
 structured member's full chain onto the OG medoid and writes the transforms JSON
 (incl. focal-domain-centred transforms) + the PyMOL superposed bundle. Mirrors the
-Snakefile, where the rule and its target already run in every mode.
+orchestrator, where the step and its target already run in every mode.
 """
 
 from __future__ import annotations

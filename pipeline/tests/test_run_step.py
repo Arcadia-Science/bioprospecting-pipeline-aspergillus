@@ -61,7 +61,7 @@ def test_dispatch_writes_fragment(monkeypatch, tmp_path):
 
 
 def test_list_values_are_semicolon_joined(monkeypatch, tmp_path):
-    """Fragment lists round-trip as ';'-joined strings (matches the Snakefile)."""
+    """Fragment lists round-trip as ';'-joined strings (the run_step CSV contract)."""
     from aspergillus_bioutility.lib import domain_properties as dp
 
     monkeypatch.setattr(
@@ -75,7 +75,7 @@ def test_list_values_are_semicolon_joined(monkeypatch, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# threads is forwarded only to the steps whose Snakefile rule passes it.
+# threads is forwarded only to the steps whose RUN_STEP invocation passes it.
 # ---------------------------------------------------------------------------
 
 
@@ -93,7 +93,7 @@ def test_threads_forwarded_to_domain_rf(monkeypatch, tmp_path):
 
 
 def test_threads_not_forwarded_to_domain_properties(monkeypatch, tmp_path):
-    """domain_properties' Snakefile rule does NOT pass threads; run_step must not either."""
+    """domain_properties does NOT take threads; run_step must not forward it either."""
     from aspergillus_bioutility.lib import domain_properties as dp
 
     def fake(og, *, cfg):  # no threads kwarg — would TypeError if run_step passed it

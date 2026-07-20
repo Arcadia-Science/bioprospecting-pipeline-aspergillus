@@ -1,23 +1,19 @@
 """Single source of truth for per-OG step dispatch.
 
-Both orchestrators call :func:`process_step`:
-
-  * the Snakefile ``run:`` blocks (local), and
-  * ``steps/run_step.py`` (the Nextflow per-task entry point).
+This is the single dispatch table used by :func:`process_step`, which is
+invoked by ``steps/run_step.py`` (the Nextflow RUN_STEP per-task entry point).
 
 Keeping the ``step -> lib.<step>.process_orthogroup`` mapping — its per-step
 ``threads`` wiring and the ``domain_splitting`` method branch — in ONE place
-removes the hand-sync drift surface between the two orchestrators (the
-Snakemake<->Nextflow byte-parity contract). Previously this logic was duplicated
-in the Snakefile rules AND in ``run_step``'s handler table, kept aligned by hand.
+removes any hand-sync drift surface for the dispatch logic.
 
 The standalone joblib ``steps/*.py`` CLIs are intentionally **not** routed
 through here: they expose a richer per-step knob surface (extra
 ``domain_splitting`` flags, foldseek-thread capping, …) for interactive /
-no-orchestrator use, and are not part of the parity contract.
+no-orchestrator use, and are not part of the dispatch contract.
 
-Imports are done lazily inside each branch (as the Snakefile ``run:`` blocks and
-the old ``run_step`` handlers did) so a single-step task only imports what it needs.
+Imports are done lazily inside each branch so a single-step task only imports
+what it needs.
 """
 
 from __future__ import annotations
@@ -25,7 +21,7 @@ from __future__ import annotations
 from aspergillus_bioutility.config import Config
 
 #: Canonical per-OG step names — the argparse ``--step`` choices and the
-#: Snakefile rule / fragment names. Order is display-only.
+#: pipeline step / fragment names. Order is display-only.
 STEP_NAMES: tuple[str, ...] = (
     "domain_splitting",
     "domain_properties",
@@ -40,7 +36,7 @@ STEP_NAMES: tuple[str, ...] = (
     "properties_outliers",
 )
 
-#: Steps whose Snakefile rule passes ``threads:`` (and whose lib
+#: Steps whose orchestrator passes ``threads`` (per ``step_cpus``, and whose lib
 #: ``process_orthogroup`` therefore takes a ``threads=`` kwarg). Every other
 #: step is single-threaded internally and must NOT be handed ``threads``.
 THREADED_STEPS: frozenset[str] = frozenset(
@@ -106,7 +102,7 @@ def process_step(
         return sp.process_orthogroup(og, cfg=cfg, threads=threads)
 
     if step == "og_structural_alignment":
-        # No threads: the Snakefile rule does not pass threads (keeps the
+        # No threads: the orchestrator does not pass threads (keeps the
         # internal single-threaded default for parity).
         from aspergillus_bioutility.lib import og_structural_alignment as oga
 

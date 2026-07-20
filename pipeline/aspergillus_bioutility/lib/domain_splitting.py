@@ -2418,7 +2418,7 @@ def process_orthogroup(
         so the test10/full runs capture the data; set False to skip the
         small extra TM-align cost when not running the A/B comparison.
     `enable_subclustering`: ON by default (best resolves the correct domains;
-        matches the Snakefile/Makefile default). Runs
+        matches the pipeline default). Runs
         `_split_heterogeneous_clusters` between PDB slicing and
         fold-redundancy detection — clusters with bimodal within-cluster
         TM distributions get split into sub-clusters, and the existing

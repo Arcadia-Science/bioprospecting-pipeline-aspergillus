@@ -761,7 +761,7 @@ def fetch_uniprot_gene_names(
 
     # Atomic write via the shared helper so the partial filename includes
     # writer PID + uuid — matches the rest of the pipeline and gets swept by
-    # `make snakemake-clean` along with every other orphaned `.partial`.
+    # manual cleanup of `data/summaries` along with every other orphaned `.partial`.
     bio_io.atomic_write_text(cache_path, json.dumps(cached, indent=2, sort_keys=True))
     return cached
 

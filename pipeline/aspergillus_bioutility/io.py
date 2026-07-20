@@ -25,8 +25,8 @@ from aspergillus_bioutility.paths import is_s3
 def _atomic_partial(path: Path) -> Path:
     """Return the tmp-file Path that pairs with `path` for atomic writes.
 
-    Includes the writer's PID and a uuid so concurrent rule executions never
-    collide on the same partial file (matches the Snakefile pipeline.lock
+    Includes the writer's PID and a uuid so concurrent step executions never
+    collide on the same partial file (matches the pipeline's pipeline.lock
     convention). The caller is expected to `os.replace(tmp, path)` after a
     successful write.
     """
@@ -168,12 +168,14 @@ def listdir(uri_or_prefix: str | Path) -> list[str]:
 @functools.lru_cache(maxsize=64)
 def listdir_cached(uri_or_prefix: str) -> tuple[str, ...]:
     """Cached `listdir` — ONLY for prefixes that are read-only for the duration
-    of a Snakemake run.
+    of a pipeline run.
 
-    ⚠️  Snakemake's `run:` directives execute in shared worker threads of the
-    main snakemake process, so this `lru_cache` is process-global across every
-    worker. If you point this at a prefix that any rule is *writing* to (e.g.
-    the pipeline's own output prefix), parallel workers will see a stale
+    ⚠️  This `lru_cache` is process-global: it persists for the lifetime of the
+    process and is shared by every caller within that process. (An earlier
+    orchestrator executed steps in shared worker threads of one main process,
+    so a single cache spanned every worker.) If you point
+    this at a prefix that any step is *writing* to (e.g.
+    the pipeline's own output prefix), concurrent readers will see a stale
     listing and miss artifacts written after the first call. That bit us once
     already (the audit pass introduced it on `paths.domain_fasta_dir`, which is
     `domain_splitting`'s output — see the `bio_io.listdir` callers in

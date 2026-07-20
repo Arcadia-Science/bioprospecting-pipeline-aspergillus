@@ -10,17 +10,17 @@ runs::
 
 and the emitted ``OG0004809.csv`` is the tracked process output (a single-row
 summary of that OG's ``process_orthogroup`` return dict, serialised by
-``lib.aggregate.write_fragment`` — identical to a Snakefile fragment).
+``lib.aggregate.write_fragment`` — one canonical fragment).
 
-It deliberately mirrors the per-rule ``run:`` blocks in ``pipeline/Snakefile``
-one-for-one: the same lib function, the same ``threads`` threading (only the
-steps whose rules pass ``threads=threads`` receive it), and the same
+It drives the per-step dispatch table one-for-one: the same lib function, the
+same ``threads`` threading (only the steps whose dispatch passes
+``threads=threads`` receive it), and the same
 ``domain_splitting`` method/subclustering/supersplit branching. Keeping the
-dispatch here means the two orchestrators never drift.
+dispatch centralized means the per-step behavior never drifts.
 
 Unlike the ``steps/*.py --parallel`` CLIs (which swallow per-OG errors to keep a
 joblib batch going), this raises on failure so Nextflow sees a non-zero exit and
-can retry the single task — matching how a Snakemake ``run:`` block fails its job.
+can retry the single task — so a failing OG fails just that task.
 """
 
 from __future__ import annotations
@@ -37,12 +37,12 @@ from aspergillus_bioutility.lib import dispatch
 logger = logging.getLogger(__name__)
 
 #: Truthy idioms accepted for boolean --config-style flags (matches the
-#: Snakefile's ``str(...).strip().lower() in {...}`` parsing).
+#: orchestrator's ``str(...).strip().lower() in {...}`` parsing).
 _TRUTHY = {"1", "true", "yes", "y", "on"}
 
-#: Steps that only run in ``mode == full`` (their Snakefile rules are defined
+#: Steps that only run in ``mode == full`` (their steps are defined
 #: inside ``if MODE == "full":``). Invoking one in domain_only mode is an error,
-#: mirroring Snakemake's "no rule" failure.
+#: mirroring the orchestrator's "no such step" failure.
 FULL_ONLY_STEPS = {"tm_scores", "patristic_distances", "properties_outliers"}
 
 
@@ -51,8 +51,8 @@ def _parse_bool(value: str) -> bool:
 
 
 # Per-step dispatch (which lib.process_orthogroup + args) lives in
-# ``lib/dispatch.py`` — the single source of truth shared with the Snakefile
-# ``run:`` blocks, so the two orchestrators can't drift. This module owns only
+# ``lib/dispatch.py`` — the single source of truth for per-step behavior, so
+# it can't drift. This module owns only
 # the CLI, the mode gating, and the fragment write.
 
 
@@ -87,7 +87,7 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="chdir here before running so the config's repo-relative "
         "reference paths (TED pickle, Pfam) resolve exactly as they "
-        "do under Snakemake. Used by the Nextflow local profile, "
+        "do under the orchestrator. Used by the Nextflow local profile, "
         "where each task's CWD is an isolated work dir. Pass --out as "
         "an ABSOLUTE path (the work dir) so the tracked fragment still "
         "lands where the orchestrator expects it.",
@@ -96,7 +96,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--threads",
         type=int,
         default=1,
-        help="Threads for the steps whose Snakefile rule passes threads "
+        help="Threads for the steps whose orchestrator passes threads (per step_cpus) "
         "(domain_rf, domain_scoping, tm_scores, structural_peripherality).",
     )
     p.add_argument(
@@ -106,7 +106,7 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Run mode. Defaults to the config's mode; used to reject "
         "full-only steps in domain_only mode.",
     )
-    # domain_splitting knobs (mirror the Snakefile --config toggles + defaults).
+    # domain_splitting knobs (mirror the orchestrator --config toggles + defaults).
     p.add_argument(
         "--domain-method",
         default="foldseek_cath",

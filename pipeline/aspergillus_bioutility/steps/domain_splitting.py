@@ -1,6 +1,6 @@
 """CLI driver for the per-OG domain-splitting step (standalone joblib fan-out).
 
-Defaults MATCH the orchestrators (Snakefile / run_step / Makefile): `foldseek_cath`
+Defaults MATCH the orchestrator (run_step): `foldseek_cath`
 with `--supersplit` and `--enable-subclustering` ON. Pass `--domain-method per_protein`
 (and/or `--no-supersplit`) to opt out.
 
@@ -168,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     logger.info("Resolved %d orthogroup(s); mode=%s parallel=%d", len(ogs), cfg.mode, args.parallel)
 
     # Cap per-worker foldseek threads so N parallel workers don't collectively
-    # oversubscribe (each worker spawns its own foldseek). Snakemake path is
+    # oversubscribe (each worker spawns its own foldseek). The orchestrator path is
     # unaffected — it runs one OG per job at the default 8.
     foldseek_threads = max(1, args.foldseek_threads // max(1, args.parallel))
     if args.domain_method == "foldseek_cath" and args.parallel > 1:

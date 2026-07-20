@@ -21,7 +21,7 @@ def _get_cfg(cfg: Config | None) -> Config:
     No process-wide cache: a test or script that loads a non-default config
     must not be silently overridden by a stale singleton seeded earlier in
     the same process. The YAML read is cheap (microseconds), and callers in
-    the hot path (Snakefile, lib steps) all pass `cfg=` explicitly.
+    the hot path (orchestrator, lib steps) all pass `cfg=` explicitly.
     """
     if cfg is not None:
         return cfg

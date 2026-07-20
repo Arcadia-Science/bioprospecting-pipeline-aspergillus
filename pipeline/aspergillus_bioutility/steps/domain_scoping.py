@@ -4,8 +4,8 @@ For each OG, calls :func:`aspergillus_bioutility.lib.domain_scoping.process_orth
 which precomputes per-(OG, domain) conservation + divergent-position tables (and their
 structural equivalents) from the per-domain MSA. Runs in either mode.
 
-This is the "run without an orchestrator" batch path; the Snakefile and the Nextflow
-`run_step` dispatch call the same `lib.domain_scoping.process_orthogroup` directly.
+This is the "run without an orchestrator" batch path; the Nextflow
+`run_step` dispatch calls the same `lib.domain_scoping.process_orthogroup` directly.
 
 Usage::
 

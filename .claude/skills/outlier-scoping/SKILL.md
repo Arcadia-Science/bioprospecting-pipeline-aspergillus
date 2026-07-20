@@ -7,7 +7,7 @@ description: Use when scoping tractable study areas from the Aspergillus
   to produce a ranked list of candidate study areas for human triage, each with a
   forward-looking applied-use-cases flag (therapeutics / agriculture / industrial /
   food science / bioremediation).
-  Do NOT load for pipeline / Snakemake / domain_splitting / make figures /
+  Do NOT load for pipeline / Nextflow / domain_splitting / make figures /
   make triage / lib code-edit work — that's pipeline engineering, not scoping.
 ---
 

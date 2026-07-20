@@ -10,7 +10,7 @@ an orthogroup we:
   5. Compute every pairwise patristic distance (symmetric matrix + long format).
   6. Compute Robinson-Foulds vs the parent OG's full-protein reference tree.
 
-Per-OG decision (Option A from the plan): one Snakemake job per OG processes
+Per-OG decision (Option A from the plan): one pipeline job per OG processes
 *all* its domains and writes one `domain_rf_summary.csv`. The per-domain artifacts
 (alignment, tree, distance matrix, long-form patristic) still live as separate
 S3 keys via `paths.*` so downstream code can reach a single domain directly.
@@ -341,7 +341,7 @@ def find_domain_fastas(
         prefix = str(fasta_dir)
     matches: list[tuple[int, str]] = []
     # NOTE: uncached on purpose — this prefix is `domain_splitting`'s OUTPUT
-    # directory, mutating during the Snakemake run. Cached listing would miss
+    # directory, mutating during the pipeline run. Cached listing would miss
     # FASTAs written by parallel splitting jobs. See `domain_properties.py`
     # for the same comment.
     for name in bio_io.listdir(prefix):
