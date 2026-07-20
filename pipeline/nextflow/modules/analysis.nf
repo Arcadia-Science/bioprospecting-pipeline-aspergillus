@@ -2,11 +2,11 @@
 //
 // Design (see pipeline/nextflow/README.md):
 //   * Per-OG steps run in isolated work dirs but chdir to repo_root (--project-root)
-//     so the config's repo-relative reference data (TED pickle, Pfam) resolves
-//     exactly as under Snakemake. Heavy artifacts stream to S3 via paths.py; the
-//     only tracked local output is the per-OG fragment CSV (the sentinel).
+//     so the config's repo-relative reference data (CATH50 DB, TED pickle, Pfam)
+//     resolves. Heavy artifacts stream to S3 via paths.py; the only tracked local
+//     output is the per-OG fragment CSV (the sentinel).
 //   * Upstream fragments are staged purely to create the DAG edge (the Python
-//     re-reads everything it needs from S3) — mirroring the Snakefile sentinel model.
+//     re-reads everything it needs from S3) — the sentinel model.
 //   * Aggregates concat the collected fragments -> a canonical summary published to
 //     data/summaries/. Triage + figures chdir to repo_root and read/write the real
 //     data/ tree (like `make triage` / `make figures`), ordered via sentinels.
@@ -46,11 +46,10 @@ process RESOLVE_OGS {
 }
 
 // One per-OG step. Aliased per step in the workflow; `step` is passed as an input
-// val so every alias shares this body. cpus/memory come from the params maps.
+// val so every alias shares this body. cpus comes from the step_cpus param map.
 process RUN_STEP {
     tag "${step}:${og}"
     cpus   { params.step_cpus[step] ?: 1 }
-    memory { params.step_mem[step]  ?: '4 GB' }
     input:
         tuple val(step), val(og), path(deps, stageAs: 'upstream_*')
     output:
@@ -101,7 +100,7 @@ process AGGREGATE {
 
 // Cross-OG patristic discordance (full mode only). Recomputes from the per-OG S3
 // tables + writes an S3 pair file, so it takes the per-OG fragments only for
-// ordering. Mirrors Snakefile rule aggregate_patristic_discordance.
+// ordering.
 process AGGREGATE_DISCORDANCE {
     tag "patristic_discordance"
     publishDir "${params.outdir}/data/summaries", mode: 'copy', overwrite: true
