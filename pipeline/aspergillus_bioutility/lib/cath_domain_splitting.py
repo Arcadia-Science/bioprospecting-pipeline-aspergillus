@@ -25,7 +25,7 @@ import shutil
 import subprocess
 import tempfile
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -615,6 +615,29 @@ def assign_subtypes(
 SOURCE = "foldseek_cath"
 
 
+@dataclass
+class DomainSplitSummary:
+    """The per-OG summary row for domain splitting — one typed schema for the
+    success, skip, and skip-if-exists paths so `domain_index.csv` has identical
+    columns for every OG (previously the skip paths silently dropped
+    `n_structureless` / `n_domain_rows` / `n_subtypes` / `n_ambiguous`, which then
+    came back as NaN). Field order == the CSV column order. The step CLI /
+    orchestrator serialize this via `asdict`."""
+
+    orthogroup: str
+    status: str
+    skipped: bool
+    n_members: int = 0
+    n_with_structure: int = 0
+    n_structureless: int = 0
+    n_clusters: int = 0
+    n_domain_rows: int = 0
+    n_subtypes: int = 0
+    n_ambiguous: int = 0
+    annotation_source: str = SOURCE
+    paths_written: list[str] = field(default_factory=list)
+
+
 def map_subtypes_to_labels(domains: pd.DataFrame) -> pd.DataFrame:
     """D1: add a `domain_label` (`domainN[_copyK]`) column to a fold-CATH `domains` frame.
 
@@ -674,49 +697,27 @@ def _summary_from_manifest(og: str, manifest_uri: str, cfg: Config) -> dict:
     except Exception:  # noqa: BLE001 — a malformed/absent manifest just yields an empty summary
         m = pd.DataFrame()
     if m.empty or "domain_label" not in m.columns:
-        return {
-            "orthogroup": og,
-            "n_members": 0,
-            "n_with_structure": 0,
-            "n_structureless": 0,
-            "n_clusters": 0,
-            "n_domain_rows": 0,
-            "n_subtypes": 0,
-            "annotation_source": SOURCE,
-            "skipped": True,
-            "status": "exists",
-            "paths_written": [],
-        }
+        return asdict(DomainSplitSummary(og, status="exists", skipped=True))
     acc_col = "accession" if "accession" in m.columns else "query_name"
     n_struct = int(m[acc_col].nunique())
     n_clusters = int(m["domain_label"].map(ds.base_domain).nunique())
     n_sub = int(m["struct_subtype"].nunique()) if "struct_subtype" in m.columns else n_clusters
-    return {
-        "orthogroup": og,
-        "n_members": n_struct,
-        "n_with_structure": n_struct,
-        "n_structureless": 0,
-        "n_clusters": n_clusters,
-        "n_domain_rows": int(len(m)),
-        "n_subtypes": n_sub,
-        "annotation_source": SOURCE,
-        "skipped": True,
-        "status": "exists",
-        "paths_written": [],
-    }
+    return asdict(
+        DomainSplitSummary(
+            og,
+            status="exists",
+            skipped=True,
+            n_members=n_struct,
+            n_with_structure=n_struct,
+            n_clusters=n_clusters,
+            n_domain_rows=int(len(m)),
+            n_subtypes=n_sub,
+        )
+    )
 
 
 def _skip_summary(og: str, n_members: int, status: str) -> dict:
-    return {
-        "orthogroup": og,
-        "n_members": n_members,
-        "n_with_structure": 0,
-        "n_clusters": 0,
-        "skipped": False,
-        "status": status,
-        "annotation_source": SOURCE,
-        "paths_written": [],
-    }
+    return asdict(DomainSplitSummary(og, status=status, skipped=False, n_members=n_members))
 
 
 def process_orthogroup_cath(
@@ -899,20 +900,21 @@ def process_orthogroup_cath(
         )
 
     n_domains = int(labelled["domain_label"].map(ds.base_domain).nunique())
-    return {
-        "orthogroup": og,
-        "n_members": len(full_seqs),
-        "n_with_structure": len(structured),
-        "n_structureless": n_structureless,
-        "n_clusters": n_domains,
-        "n_domain_rows": int(len(labelled)),
-        "n_subtypes": int(domains["struct_subtype"].nunique()),
-        "n_ambiguous": n_ambiguous,
-        "annotation_source": SOURCE,
-        "skipped": False,
-        "status": "ok",
-        "paths_written": paths_written,
-    }
+    return asdict(
+        DomainSplitSummary(
+            og,
+            status="ok",
+            skipped=False,
+            n_members=len(full_seqs),
+            n_with_structure=len(structured),
+            n_structureless=n_structureless,
+            n_clusters=n_domains,
+            n_domain_rows=int(len(labelled)),
+            n_subtypes=int(domains["struct_subtype"].nunique()),
+            n_ambiguous=n_ambiguous,
+            paths_written=paths_written,
+        )
+    )
 
 
 def write_and_promote_fastas(
