@@ -483,8 +483,8 @@ def find_domain_fastas(
 
     matches: list[tuple[int, str]] = []
     # NOTE: uncached on purpose — this prefix is `domain_splitting`'s OUTPUT
-    # directory, which is actively being written to during a Snakemake run.
-    # The shared-worker-thread `lru_cache` would otherwise hand back a stale
+    # directory, which is actively being written to during a pipeline run.
+    # The process-global `lru_cache` would otherwise hand back a stale
     # snapshot and we'd miss FASTAs written by parallel splitting jobs.
     for name in bio_io.listdir(prefix):
         m = _DOMAIN_FASTA_RE.match(name)
@@ -540,7 +540,7 @@ def _structure_features_for_domain(
     failure degrades to fewer entries (or an empty dict), never an exception.
     """
     try:
-        from aspergillus_bioutility.lib import domain_splitting as ds
+        from aspergillus_bioutility.lib import domain_common as ds
         from aspergillus_bioutility.lib import structure_properties as sp
     except ImportError:  # pragma: no cover
         return {}

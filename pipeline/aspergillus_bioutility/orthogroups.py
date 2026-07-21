@@ -61,7 +61,7 @@ def _load_cached(cfg: Config, *, ttl: int) -> list[str] | None:
 def _write_cache(cfg: Config, ogs: list[str]) -> None:
     """Write the OG index cache atomically (tmp + rename).
 
-    Concurrent invocations on a cluster (e.g. multiple Snakemake workers
+    Concurrent invocations on a cluster (e.g. multiple pipeline workers
     each calling `resolve_orthogroups` on cache-miss) would otherwise race
     on `write_text` and leave a half-written JSON. Atomic rename means the
     cache is either valid-prior or valid-new — never corrupt mid-write.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Re-render the figures notebook + interactive gallery for any run_id,
 fully isolated from `data/` — safe to run concurrently with an active
-snakemake job.
+pipeline run.
 
 Re-runs triage (isolated) AND re-executes the figures notebook against the
 isolated cfg, so the output figures reflect the LATEST notebook code (tree-ring

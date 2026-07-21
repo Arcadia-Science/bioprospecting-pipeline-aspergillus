@@ -1,11 +1,10 @@
 #!/usr/bin/env nextflow
 // Aspergillus bioutility — analysis pipeline (per-OG fan-out + reduces).
 //
-// Reproduces the Snakemake DAG (pipeline/Snakefile) in Nextflow:
-// the same dependency edges (including the intentional anti-race dual deps),
-// the same full/domain_only mode gating, and the same per-rule CPU hints.
-// Every per-OG process calls aspergillus_bioutility.steps.run_step, which
-// dispatches to the identical lib.*.process_orthogroup used by the Snakefile.
+// The per-OG DAG: dependency edges (including the intentional anti-race dual
+// deps), full/domain_only mode gating, and per-step CPU hints. Every per-OG
+// process calls aspergillus_bioutility.steps.run_step, which dispatches to the
+// lib.*.process_orthogroup layer.
 //
 // Usage:
 //   nextflow run pipeline/nextflow/main.nf -profile local \
@@ -52,7 +51,7 @@ workflow {
     og_list = RESOLVE_OGS.out.og_list
     ogs = og_list.splitText().map { it.trim() }.filter { it }
 
-    // ---- per-OG DAG (edges mirror the Snakefile exactly) ----
+    // ---- per-OG DAG ----
     // domain_splitting is the root gate (no deps).
     ds = DOMAIN_SPLITTING( ogs.map { og -> tuple('domain_splitting', og, []) } )
 
@@ -84,7 +83,7 @@ workflow {
     }
 
     // og_structural_alignment runs in every mode; full mode adds the tm_scores dep
-    // for a deterministic medoid reference (Snakefile _OG_ALIGN_INPUTS).
+    // for a deterministic medoid reference.
     if (params.mode == 'full') {
         oga_in = ds.join(tm).map { og, d, t -> tuple('og_structural_alignment', og, [d, t]) }
     } else {

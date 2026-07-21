@@ -1,14 +1,13 @@
-"""Fold-CATH domain splitting — a structural alternative to the TED path.
+"""Fold-CATH domain splitting — the pipeline's structural domain-calling method.
 
 Ported from the standalone ``aspdomains`` package
 (``2026-aspergillus-domain-splitting``, colleague's proof-of-principle). This module
 holds the *algorithm only*; wiring into the pipeline (fetch structures, emit the
-manifest / per-domain FASTAs / sliced PDBs, the ``domain_method`` toggle) lives in the
-adapter (``cath_domain_splitting`` adapter + step) — see ``ARCHITECTURE.md``
-§"Domain-splitting method dispatch".
+manifest / per-domain FASTAs / sliced PDBs) lives in the same-named adapter/step and
+the shared ``domain_common`` helpers — see ``ARCHITECTURE.md`` §"Domain splitting".
 
 Pipeline, per orthogroup, on AlphaFold structures only (structureless members are
-ignored in this mode — a deliberate design choice, D2 in the plan):
+ignored — a deliberate design choice, D2 in the plan):
 
     search  -> foldseek easy-search of every structure vs CATH50 (3Di structural align)
     assign  -> greedy trim-or-reject tiling into non-overlapping segments per protein
@@ -26,7 +25,7 @@ import shutil
 import subprocess
 import tempfile
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -37,8 +36,8 @@ from scipy.spatial.distance import squareform
 
 from .. import io as bio_io
 from .. import paths
-from ..config import Config
-from . import domain_splitting as ds
+from ..config import Config, load_config
+from . import domain_common as ds
 
 logger = logging.getLogger(__name__)
 
@@ -166,50 +165,28 @@ def excise_segment(pdb_lines: list[str], start: int, end: int, out: Path) -> Non
 
 
 def ensure_cath_reference(cfg: Config) -> None:
-    """Ensure the CATH50 DB + domain list are present locally, pulling from S3 on first use.
+    """Validate the local CATH50 DB + domain list are present; raise a clear error if not.
 
-    No-op when the local copies already exist (`cfg.cath_db_local` / `cfg.cath_domain_list_local`).
-    Otherwise downloads them from `s3://{cfg.cath_bucket}/{cfg.cath_db_prefix}*` (all `cath50*`
-    objects sharing the prefix basename) and `.../{cfg.cath_domain_list_key}` — the layout
-    written by the staging step (see `data/reference/README.md`). Uses the same boto3 client as
-    `download_pdb`.
+    The CATH50 reference is provisioned locally, once, up front — build it from source with
+    ``foldseek databases CATH50`` + the domain-list curl via
+    ``python -m aspergillus_bioutility.steps.acquire.acquire_cath`` (or ``make stage-cath``);
+    see ``data/reference/README.md``. The per-OG step only reads the local files
+    (`cfg.cath_db_local` / `cfg.cath_domain_list_local`), so there is no download — and no
+    cross-task race — in the analysis hot path.
     """
-    dl = Path(cfg.cath_domain_list_local)
-    if not dl.exists():
-        logger.info(
-            "CATH domain list absent; downloading from s3://%s/%s",
-            cfg.cath_bucket,
-            cfg.cath_domain_list_key,
+    missing = [
+        str(p)
+        for p in (Path(cfg.cath_db_local), Path(cfg.cath_domain_list_local))
+        if not p.exists()
+    ]
+    if missing:
+        raise FileNotFoundError(
+            "CATH50 reference not found locally: "
+            + ", ".join(missing)
+            + ". Provision it once with "
+            "`python -m aspergillus_bioutility.steps.acquire.acquire_cath` "
+            "(foldseek databases CATH50 + domain-list curl) — see data/reference/README.md."
         )
-        dl.parent.mkdir(parents=True, exist_ok=True)
-        ds._s3_client().download_file(cfg.cath_bucket, cfg.cath_domain_list_key, str(dl))
-
-    db = Path(cfg.cath_db_local)
-    if not db.exists():
-        base = cfg.cath_db_prefix.rsplit("/", 1)[-1]  # "cath50"
-        logger.info(
-            "CATH50 DB absent; downloading %s* from s3://%s/%s",
-            base,
-            cfg.cath_bucket,
-            cfg.cath_db_prefix,
-        )
-        db.parent.mkdir(parents=True, exist_ok=True)
-        s3 = ds._s3_client()
-        n = 0
-        for page in s3.get_paginator("list_objects_v2").paginate(
-            Bucket=cfg.cath_bucket, Prefix=cfg.cath_db_prefix
-        ):
-            for obj in page.get("Contents", []):
-                fname = obj["Key"].rsplit("/", 1)[-1]
-                if fname.startswith(base):
-                    s3.download_file(cfg.cath_bucket, obj["Key"], str(db.parent / fname))
-                    n += 1
-        if n == 0:
-            raise FileNotFoundError(
-                f"No CATH50 DB objects found at s3://{cfg.cath_bucket}/{cfg.cath_db_prefix}* "
-                "(stage it first — see data/reference/README.md)"
-            )
-        logger.info("CATH50 DB: downloaded %d files to %s", n, db.parent)
 
 
 def run_foldseek_search(
@@ -224,7 +201,7 @@ def run_foldseek_search(
     """Run ``foldseek easy-search`` of ``pdb_paths`` vs the CATH50 DB → ``out_hits`` TSV.
 
     foldseek's stdout/stderr are captured (it prints a verbose MMseqs banner + progress
-    per search) so they don't flood the console / bury Snakemake's progress output; on
+    per search) so they don't flood the console / bury the pipeline's progress output; on
     failure the tail of stderr is logged before re-raising.
     """
     out_hits.parent.mkdir(parents=True, exist_ok=True)
@@ -630,12 +607,35 @@ def assign_subtypes(
 
 # ---------------------------------------------------------------------------
 # Pipeline integration (adapter): fold-CATH domains -> the pipeline's manifest,
-# per-domain FASTAs, sliced PDBs, and complete-members — schema-identical to the
-# TED path, so every downstream modality consumes them unchanged.
+# per-domain FASTAs, sliced PDBs, and complete-members — the canonical schema every
+# downstream modality consumes.
 # ---------------------------------------------------------------------------
 
 #: manifest `source` value marking rows produced by this method.
 SOURCE = "foldseek_cath"
+
+
+@dataclass
+class DomainSplitSummary:
+    """The per-OG summary row for domain splitting — one typed schema for the
+    success, skip, and skip-if-exists paths so `domain_index.csv` has identical
+    columns for every OG (previously the skip paths silently dropped
+    `n_structureless` / `n_domain_rows` / `n_subtypes` / `n_ambiguous`, which then
+    came back as NaN). Field order == the CSV column order. The step CLI /
+    orchestrator serialize this via `asdict`."""
+
+    orthogroup: str
+    status: str
+    skipped: bool
+    n_members: int = 0
+    n_with_structure: int = 0
+    n_structureless: int = 0
+    n_clusters: int = 0
+    n_domain_rows: int = 0
+    n_subtypes: int = 0
+    n_ambiguous: int = 0
+    annotation_source: str = SOURCE
+    paths_written: list[str] = field(default_factory=list)
 
 
 def map_subtypes_to_labels(domains: pd.DataFrame) -> pd.DataFrame:
@@ -687,7 +687,7 @@ def _to_labelled(domains: pd.DataFrame) -> pd.DataFrame:
 def _summary_from_manifest(og: str, manifest_uri: str, cfg: Config) -> dict:
     """Rebuild the per-OG summary from an existing manifest (skip-if-exists path).
 
-    Mirrors the TED path: a skip must still report `n_clusters` etc. so the aggregated
+    A skip must still report `n_clusters` etc. so the aggregated
     `domain_index.csv` keeps its full schema (the figures notebook reads `n_clusters`).
     The manifest is structured-only, so `n_members` == `n_with_structure` here.
     """
@@ -697,49 +697,27 @@ def _summary_from_manifest(og: str, manifest_uri: str, cfg: Config) -> dict:
     except Exception:  # noqa: BLE001 — a malformed/absent manifest just yields an empty summary
         m = pd.DataFrame()
     if m.empty or "domain_label" not in m.columns:
-        return {
-            "orthogroup": og,
-            "n_members": 0,
-            "n_with_structure": 0,
-            "n_structureless": 0,
-            "n_clusters": 0,
-            "n_domain_rows": 0,
-            "n_subtypes": 0,
-            "annotation_source": SOURCE,
-            "skipped": True,
-            "status": "exists",
-            "paths_written": [],
-        }
+        return asdict(DomainSplitSummary(og, status="exists", skipped=True))
     acc_col = "accession" if "accession" in m.columns else "query_name"
     n_struct = int(m[acc_col].nunique())
     n_clusters = int(m["domain_label"].map(ds.base_domain).nunique())
     n_sub = int(m["struct_subtype"].nunique()) if "struct_subtype" in m.columns else n_clusters
-    return {
-        "orthogroup": og,
-        "n_members": n_struct,
-        "n_with_structure": n_struct,
-        "n_structureless": 0,
-        "n_clusters": n_clusters,
-        "n_domain_rows": int(len(m)),
-        "n_subtypes": n_sub,
-        "annotation_source": SOURCE,
-        "skipped": True,
-        "status": "exists",
-        "paths_written": [],
-    }
+    return asdict(
+        DomainSplitSummary(
+            og,
+            status="exists",
+            skipped=True,
+            n_members=n_struct,
+            n_with_structure=n_struct,
+            n_clusters=n_clusters,
+            n_domain_rows=int(len(m)),
+            n_subtypes=n_sub,
+        )
+    )
 
 
 def _skip_summary(og: str, n_members: int, status: str) -> dict:
-    return {
-        "orthogroup": og,
-        "n_members": n_members,
-        "n_with_structure": 0,
-        "n_clusters": 0,
-        "skipped": False,
-        "status": status,
-        "annotation_source": SOURCE,
-        "paths_written": [],
-    }
+    return asdict(DomainSplitSummary(og, status=status, skipped=False, n_members=n_members))
 
 
 def process_orthogroup_cath(
@@ -754,12 +732,12 @@ def process_orthogroup_cath(
     """Fold-CATH domain splitting for one OG, emitting the pipeline's standard artifacts.
 
     Structured members only (D2): members without an AlphaFold model are skipped and
-    reported in the coverage log, not projected. Produces the same domain manifest,
-    per-domain FASTAs, sliced domain PDBs, and complete-members TSV as the TED path,
+    reported in the coverage log, not projected. Produces the domain manifest,
+    per-domain FASTAs, sliced domain PDBs, and complete-members TSV,
     with `domain_label = domainN[_copyK]` (D1) plus `cath`/`struct_subtype` provenance.
     """
     if cfg is None:
-        cfg = ds.load_config()
+        cfg = load_config()
     params = params or Params()
 
     manifest_uri = paths.domain_manifest(og, cfg=cfg)
@@ -767,7 +745,7 @@ def process_orthogroup_cath(
         logger.info("%s: manifest already exists; rebuilding summary from it (foldseek_cath)", og)
         return _summary_from_manifest(og, manifest_uri, cfg)
 
-    ensure_cath_reference(cfg)  # pull the CATH50 DB + domain list from S3 on first use
+    ensure_cath_reference(cfg)  # validate the locally-provisioned CATH50 DB + domain list
 
     with tempfile.TemporaryDirectory(prefix=f"cath_{og}_") as td:
         td_path = Path(td)
@@ -911,9 +889,8 @@ def process_orthogroup_cath(
         pct = 100.0 * n_structureless / max(1, len(full_seqs))
         logger.warning(
             "%s: fold-CATH DROPPED %d/%d members (%.0f%%) with no AlphaFold model "
-            "from ALL modalities (%d taxa)%s. This is the foldseek_cath default "
-            "(structured-only, no projection); use DOMAIN_METHOD=per_protein to cover "
-            "structureless members via HMM projection.",
+            "from ALL modalities (%d taxa)%s. The CATH method is structured-only "
+            "(no projection), so structureless members are not covered.",
             og,
             n_structureless,
             len(full_seqs),
@@ -923,20 +900,21 @@ def process_orthogroup_cath(
         )
 
     n_domains = int(labelled["domain_label"].map(ds.base_domain).nunique())
-    return {
-        "orthogroup": og,
-        "n_members": len(full_seqs),
-        "n_with_structure": len(structured),
-        "n_structureless": n_structureless,
-        "n_clusters": n_domains,
-        "n_domain_rows": int(len(labelled)),
-        "n_subtypes": int(domains["struct_subtype"].nunique()),
-        "n_ambiguous": n_ambiguous,
-        "annotation_source": SOURCE,
-        "skipped": False,
-        "status": "ok",
-        "paths_written": paths_written,
-    }
+    return asdict(
+        DomainSplitSummary(
+            og,
+            status="ok",
+            skipped=False,
+            n_members=len(full_seqs),
+            n_with_structure=len(structured),
+            n_structureless=n_structureless,
+            n_clusters=n_domains,
+            n_domain_rows=int(len(labelled)),
+            n_subtypes=int(domains["struct_subtype"].nunique()),
+            n_ambiguous=n_ambiguous,
+            paths_written=paths_written,
+        )
+    )
 
 
 def write_and_promote_fastas(

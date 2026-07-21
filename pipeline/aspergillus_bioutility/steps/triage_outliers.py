@@ -72,7 +72,7 @@ def _build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="chdir here before running so repo-relative summary paths "
-        "(data/summaries, data/triage) resolve as under Snakemake. Used by "
+        "(data/summaries, data/triage) resolve as under the orchestrator. Used by "
         "the Nextflow local profile.",
     )
     p.add_argument(

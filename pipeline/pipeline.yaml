@@ -6,7 +6,7 @@
 # `auto` -> ${YYYY_MM}_${git_short_sha} on FIRST invocation, then sticky:
 # subsequent invocations reuse the value recorded in `data/summaries/pipeline.lock`
 # so an analysis spanning multiple commits doesn't scatter outputs across S3
-# prefixes. `make snakemake-clean` removes pipeline.lock to start fresh.
+# prefixes. Remove data/summaries/pipeline.lock to start fresh.
 # Pin to any `YYYY_MM_<label>` string for a fully explicit run.
 run_id: auto
 mode: full                      # `full` or `domain_only`
@@ -47,23 +47,14 @@ afdb:
   # domain_splitting to build the accession→UPID map.
   present_genes_dir: data/protein_structures/alphafold/pdb_accessions/
   structures_prefix: alphafoldv6_structures   # S3 key prefix under the bucket
-  # Cached pickle of `{accession: [domain records...]}` derived from the TED
-  # bulk TSV. Built once by domain_splitting on first use.
-  ted_lookup_pickle: data/protein_structures/alphafold/ted_lookup.pkl
-  # Pre-pressed Pfam-A HMM database used for the Pfam fallback path and HMM
-  # projection. Built once by `ensure_pfam_hmm()` on first use.
-  pfam_hmm: data/domain_splitting/pfam_db/Pfam-A.hmm
 
-# Reference data for the fold-CATH domain-splitting method (domain_method=foldseek_cath).
-# `*_local` are used directly when present; otherwise they are downloaded from the S3
-# source below on first use. Stage the DB + domain-list to S3 once (see data/reference/README.md).
+# Reference data for the CATH domain-splitting method.
+# Provisioned locally once, up front (see data/reference/README.md):
+#   python -m aspergillus_bioutility.steps.acquire.acquire_cath   # foldseek databases CATH50 + curl
 # The foldseek CATH50 DB is a set of `cath50*` files sharing the `db_local` basename.
 cath:
   db_local:           data/reference/cath50               # foldseek CATH50 DB basename
   domain_list_local:  data/reference/cath-domain-list.txt # classic CATH id -> C.A.T.H map
-  bucket:             alphafold-v6-aspergillus-structures
-  db_prefix:          aspergillus_bioutility_pipeline/reference/cath50
-  domain_list_key:    aspergillus_bioutility_pipeline/reference/cath-domain-list.txt
 
 local:
   results_dir: data/

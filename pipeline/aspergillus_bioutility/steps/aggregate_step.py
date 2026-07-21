@@ -8,14 +8,14 @@ for a step and invoke this once::
         --og-list ogs.txt --out domain_index.csv \\
         OG0000001.csv OG0000002.csv ...
 
-It calls ``lib.aggregate.concatenate_fragments`` (the same helper the Snakefile
-``aggregate_*`` rules use), so the canonical summary is byte-identical across
-orchestrators, including the ``.incomplete`` partial-run sentinel.
+It calls ``lib.aggregate.concatenate_fragments`` (the shared aggregate helper),
+so the canonical summary is byte-identical, including the ``.incomplete``
+partial-run sentinel.
 
 The cross-OG patristic discordance aggregate is special (it recomputes from the
 per-OG S3 tables rather than concatenating fragments, and also writes an S3 pair
 file); pass ``--discordance`` to run ``lib.patristic_distances.aggregate_discordance``
-instead. See Snakefile rule ``aggregate_patristic_discordance``.
+instead. See the ``aggregate_patristic_discordance`` step.
 """
 
 from __future__ import annotations
@@ -66,7 +66,7 @@ def _build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="chdir here before running so repo-relative output paths "
-        "resolve as under Snakemake (Nextflow local profile).",
+        "resolve as under the orchestrator (Nextflow local profile).",
     )
     p.add_argument(
         "--discordance",

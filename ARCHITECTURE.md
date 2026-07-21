@@ -22,7 +22,7 @@ The pipeline converts the original notebooks into a single orchestrated DAG over
 | Post-pipeline | `pipeline/notebooks/make_figures.ipynb` (via `make figures`) | renders figures → S3 + local HTML gallery |
 | Post-pipeline | `aspergillus_bioutility.steps.triage_outliers` | aggregates per-modality outliers, flags cross-modality candidates |
 
-`msa_complexity` is a per-OG step (from `msa_complexity.ipynb`), but its **composite** difficulty score is corpus-relative (min-max + z-score across the whole run) so it is computed at **aggregate** time; triage consumes it as a covariate, not a modality. The notebook's optional Pythia phylogenetic-difficulty section (needs `pypythia` + `raxml-ng`) was intentionally **not** ported — out of scope. One-OG MSA+PDB recovery is now the `scripts/recover_og.py` CLI (was `notebooks/prep/recover_msa_and_pdbs.ipynb`). The reference/structure acquisition notebooks (`afdb_download.ipynb`, the TED/Pfam/CATH prep) are a once-per-species-set **bootstrap**, not part of the analysis DAG — they are now ported to the Nextflow `acquire.nf` workflow (`steps/acquire/*`); see §5. All of the original notebooks now live under `notebooks/legacy/` as provenance only.
+`msa_complexity` is a per-OG step (from `msa_complexity.ipynb`), but its **composite** difficulty score is corpus-relative (min-max + z-score across the whole run) so it is computed at **aggregate** time; triage consumes it as a covariate, not a modality. The notebook's optional Pythia phylogenetic-difficulty section (needs `pypythia` + `raxml-ng`) was intentionally **not** ported — out of scope. One-OG MSA+PDB recovery is now the `scripts/recover_og.py` CLI (was `notebooks/prep/recover_msa_and_pdbs.ipynb`). The reference/structure acquisition notebooks (`afdb_download.ipynb`, the structure + CATH prep) are a once-per-species-set **bootstrap**, not part of the analysis DAG — they are now ported to the Nextflow `acquire.nf` workflow (`steps/acquire/*`); see §5. All of the original notebooks now live under `notebooks/legacy/` as provenance only.
 
 ## Design goals
 
@@ -44,7 +44,7 @@ The pipeline converts the original notebooks into a single orchestrated DAG over
 
 (See the per-step checkbox table in `README.md` → "Run modes" for what each step does. Note `og_structural_alignment` runs in both modes but takes its medoid reference from `tm_scores` in `full` and the median-length member in `domain_only`.)
 
-Mode is enforced two ways: each step library exports a `MODES = {...}` set so the CLI driver can skip a step in the wrong mode, and the Snakefile's `rule all` builds its target list conditionally. Rules for skipped steps still exist in the Snakefile — Snakemake just doesn't invoke them because nothing depends on their outputs, so the DAG is pruned automatically.
+Mode is enforced two ways: each step library exports a `MODES = {...}` set so the CLI driver can skip a step in the wrong mode, and the Nextflow workflow (`main.nf`) builds its target set conditionally on `--mode`. Whole-protein steps simply aren't emitted in `domain_only` mode, so the DAG is pruned automatically.
 
 **Mode is not in the S3 prefix.** Both `full` and `domain_only` write their shared (domain-step) outputs to identical keys, so a `domain_only` run followed by a `full` run only re-runs the whole-protein steps.
 
@@ -116,7 +116,7 @@ local:
   cache_dir:   ~/.cache/aspergillus-bioutility/
 ```
 
-`run_id` is part of every S3 path, so re-running with different parameters doesn't clobber an earlier run. `Config.fingerprint()` returns a deterministic 12-char hash of the run-affecting fields (excluding `run_id` and local paths); the Snakefile writes a `pipeline.lock` JSON containing the hash on each run, and both the Snakefile and the figures notebook warn if a subsequent invocation sees a different hash. That detects "the summaries on disk were produced under a different config than the one I just loaded."
+`run_id` is part of every S3 path, so re-running with different parameters doesn't clobber an earlier run. `Config.fingerprint()` returns a deterministic 12-char hash of the run-affecting fields (excluding `run_id` and local paths); the pipeline writes a `pipeline.lock` JSON containing the hash on each run, and both the run and the figures notebook warn if a subsequent invocation sees a different hash. That detects "the summaries on disk were produced under a different config than the one I just loaded."
 
 ### 4. Per-step scripts — `aspergillus_bioutility/steps/<step>.py`
 
@@ -130,8 +130,6 @@ python -m aspergillus_bioutility.steps.tm_scores \
 ```
 
 The `triage_outliers` step also accepts `--fdr-alpha` (default `0.05`, matching `lib/triage.py:DEFAULT_FDR_ALPHA`) which controls the Benjamini–Hochberg threshold for the FDR-controlled `is_*_outlier_fdr` flags.
-
-The `domain_splitting` step also accepts `--enable-subclustering` (**default ON**; pass `enable_subclustering=false` / `ENABLE_SUBCLUSTERING=false` to disable). When enabled, a KDE-based within-cluster bimodality detector runs between KDE clustering and the existing fold-redundancy step: clusters whose within-cluster TM distribution is multimodal get hierarchically split, and the existing fold-redundancy merge then naturally places any structurally-foreign sub-cluster into the correct cluster (no special-case reassignment logic). For `make snakemake` runs use the dedicated `ENABLE_SUBCLUSTERING=true` Makefile variable (NOT a second `--config` flag via `SNAKEFLAGS` — Snakemake's `--config` dict-replacement behaviour would silently drop the `orthogroups=…` and expand to the full corpus).
 
 Internally:
 
@@ -152,86 +150,57 @@ MODES = {"full", "domain_only"}
 
 The original notebook stays as a thin wrapper that imports `aspergillus_bioutility.lib.<step>` for interactive inspection of a single OG — useful for debugging without touching the script.
 
-### 5. Orchestration (Snakemake + Nextflow)
+### 5. Orchestration (Nextflow, local)
 
-The DAG runs under **two coexisting orchestrators that call the same `lib.*.process_orthogroup`
-layer and produce identical output** (see "Second orchestrator — Nextflow" below). Snakemake is
-the canonical local/dev path; Nextflow is for AWS-scale runs. Snakemake was chosen as the primary because:
+The DAG runs under **Nextflow, locally via `-profile local`** — every task calls the
+`lib.*.process_orthogroup` layer directly. Nextflow was chosen because:
 
-- NovelTree (the upstream) already uses it, so the team's mental model carries over.
-- Per-OG wildcards are first-class: `output: paths.tm_pairs("{og}")` and Snakemake fans out automatically.
-- Built-in `--rerun-incomplete` and `--keep-going` give per-OG re-runnability for free.
+- Per-OG parallelism is first-class: the workflow fans each step out over the resolved OG list automatically.
+- Per-OG re-runnability comes for free via `-resume` — a failed or stale (step, OG) task re-runs while the rest are cached.
 
-**Sentinel-file pattern.** Snakemake's idempotency depends on small local files it can stat. The heavy per-OG artifacts (alignments, PDBs, trees) live on S3 via `paths.*`. To bridge: every per-OG rule's output is `data/summaries/_fragments/<run_id>/<step>/<og>.csv` — a single-row CSV containing whatever the step's `process_orthogroup` returned. An aggregate rule concatenates all fragments into the canonical `paths.*_local()` summary CSV, so the final local output is identical to a sequential `make run-full` run. Fragment writes are atomic (tmp + rename) so a SIGKILL leaves the sentinel either absent or fully present — never corrupt.
+**Sentinel-file pattern.** Idempotency depends on small local files the workflow can stat. The heavy per-OG artifacts (alignments, PDBs, trees) live on S3 via `paths.*`. To bridge: every per-OG task's tracked output is `data/summaries/_fragments/<run_id>/<step>/<og>.csv` — a single-row CSV containing whatever the step's `process_orthogroup` returned. An aggregate step concatenates all fragments into the canonical `paths.*_local()` summary CSV, so the final local output is identical to a sequential run. Fragment writes are atomic (tmp + rename) so a SIGKILL leaves the sentinel either absent or fully present — never corrupt. The sentinel/aggregate logic lives in `lib/aggregate.py` (`write_fragment` / `concatenate_fragments`); the per-OG dispatch is in `steps/run_step.py`.
 
-**Mode handling.** The Snakefile reads `config["mode"]` (passed in via `--config mode=domain_only` or via the YAML) and conditionally constructs the `rule all:` target list. Rules for skipped steps still exist but Snakemake won't invoke them.
+**Mode handling.** The workflow reads `--mode` (or `mode:` in the YAML) and conditionally builds its target list. Steps for the wrong mode are simply not scheduled.
 
-**Error handling.** Aggregation rules fail loudly (RuntimeError) when zero fragments exist but the OG list is non-empty, and warn when some fragments are missing — silently emitting empty aggregations was a stealth-failure-mode in earlier versions.
+**Error handling.** Aggregation steps fail loudly (RuntimeError) when zero fragments exist but the OG list is non-empty, and warn when some fragments are missing — silently emitting empty aggregations was a stealth-failure-mode in earlier versions.
 
-**Second orchestrator — Nextflow (AWS-scale).** `pipeline/nextflow/` reproduces the same DAG in Nextflow for AWS Batch, and **coexists** with Snakemake rather than replacing it. Both orchestrators call the identical `lib.*.process_orthogroup` layer, so outputs match. To keep them in lockstep the sentinel/aggregate logic was extracted to `lib/aggregate.py` (`write_fragment` / `concatenate_fragments`), which the Snakefile now imports; the per-OG dispatch that was inline in the Snakefile `run:` blocks is mirrored in `steps/run_step.py`. The reference/structure bootstrap (once per species set) is the separate `acquire.nf` workflow, porting the `notebooks/prep` + `notebooks/domain` acquisition steps. Its `acquire_structures` step also exposes a read-only `--verify` mode (a post-acquisition S3 integrity audit — UniProt-TSV accessions vs S3 PDBs vs S3 FASTA per proteome; makes S3 reads, downloads nothing; non-zero exit on missing structures / dups / overlap). Snakemake stays the canonical local/dev + A-B-parity path; Nextflow is for elastic cloud runs. Design detail + the AWS prerequisites checklist live in `pipeline/nextflow/README.md`.
+**Acquisition bootstrap — `acquire.nf`.** The reference/structure bootstrap (once per species set) is the separate `acquire.nf` workflow, porting the `notebooks/prep` + `notebooks/domain` acquisition steps. Its `acquire_structures` step also exposes a read-only `--verify` mode (a post-acquisition S3 integrity audit — UniProt-TSV accessions vs S3 PDBs vs S3 FASTA per proteome; makes S3 reads, downloads nothing; non-zero exit on missing structures / dups / overlap). Design detail lives in `pipeline/nextflow/README.md`.
 
 ## Sequence source for slicing — OG FASTA, not the WITCH MSA
 
-**Guardrail:** `domain_splitting` slices every per-domain FASTA (and feeds Pfam fallback + HMM
-projection) from `noveltree.og_fasta_prefixes` — the OrthoFinder per-OG FASTAs (full, untrimmed
+**Guardrail:** `domain_splitting` slices every per-domain FASTA from
+`noveltree.og_fasta_prefixes` — the OrthoFinder per-OG FASTAs (full, untrimmed
 UniProt chains) — and **never** from `noveltree.msa_prefix` (the WITCH MSA). WITCH discards
-insertion-only columns, so its residue indices don't line up with TED's full-chain `env_from`/`env_to`;
-slicing the MSA would silently return truncated or empty domains. Keep slicing on the OG FASTA. (The
-WITCH MSA remains the correct input to the upstream NovelTree tree-building / whole-protein steps.)
+insertion-only columns, so its residue indices don't line up with the full-chain domain-boundary
+coordinates; slicing the MSA would silently return truncated or empty domains. Keep slicing on the
+OG FASTA. (The WITCH MSA remains the correct input to the upstream NovelTree tree-building /
+whole-protein steps.)
 
 `og_fasta_prefixes` is a list to support OrthoFinder's two parallel outputs (`species_tree_og_fas/`, `gene_tree_og_fas/`) — neither is a strict superset of the other; the resolver tries each in order and returns the first hit.
 
-## Within-cluster sub-clustering (default ON)
+## Domain splitting
 
-The KDE clustering in `domain_splitting` operates on **sequence position only** (fractional `env_from`). Two structurally distinct folds that happen to occupy similar chain positions get pooled into the same cluster — invisible to the position KDE and invisible to the existing fold-redundancy step (which only tests *across* clusters, not within). Confirmed empirically: OG0000220's "domain3" cluster is two structurally distinct sub-populations sharing the same C-terminal position.
+Domain splitting has a single implementation: the structural fold-CATH path in
+`lib/cath_domain_splitting.py::process_orthogroup_cath` (foldseek vs CATH50 → tiling →
+structural subtyping), with shared helpers in `lib/domain_common.py`. It covers **structured
+members only** and requires the CATH50 DB + domain list under `data/reference/` (config `cath.*`;
+see `data/reference/README.md`) and `foldseek` on PATH.
 
-`enable_subclustering=True` (on by default) inserts a structural refinement between KDE clustering and fold-redundancy:
+Its **`supersplit`** option is **ON by default** (`SUPERSPLIT=false` / `--supersplit false` for
+the Nextflow/run_step CLIs to disable): when a `struct_subtype` recurs within one protein, it is
+split into separate positional/structural slots (each its own `domainN`, no `_copy` pooling) with
+segments assigned by TM to slot references; a segment spanning >1 slot is flagged `ambiguous` —
+recorded in the manifest but excluded from every scored artifact (so it never enters an outlier
+baseline). `structural_peripherality` skips `ambiguous` rows the same way it skips
+`has_structure=False`.
 
-1. **Detect**: for each cluster, sample 10 PDBs, compute the within-cluster TM matrix (45 pairs), run KDE + `scipy.signal.find_peaks` on the 1-D distribution (`detect_multimodal_within_tms` in `lib/domain_splitting.py` — shared with the AB diagnostic). Adjacent peaks must be separated by ≥ `KDE_MIN_PEAK_SEPARATION` (= 0.20 TM units) and the valley between them must dip below `(1 − KDE_MIN_VALLEY_DROP) ×` min(peak densities) (= 0.50 — i.e. valley is at most half the lower peak).
-2. **Split**: hierarchical clustering (`scipy.cluster.hierarchy.linkage`, average linkage) on the (1 − TM) distance matrix; cut at `1 − valley_tm`. Each sampled PDB lands in one sub-cluster.
-3. **Propagate**: pick a representative per sub-cluster (member with highest mean within-sub-TM); for every non-sampled cluster member, TM-align against each rep and assign to the closest sub-cluster.
-4. **Re-label**: largest sub-cluster keeps the original `putdomN`; others get fresh `putdomK+1, K+2, …` slots. The existing fold-redundancy step then naturally merges any sub-cluster that's structurally identical to another existing cluster — implicit cross-cluster reassignment of "contaminator" members with no special-case logic.
-
-`scripts/ab_fold_redundancy.py` is the read-only feedback loop for this step: it parses the per-OG `data/fold_redundancy_ab/{og}.csv` artefacts (which include `sample_a_accs`, `cross_tms` grid, `within_<x>_tms` upper-triangulars, and pre/post-promotion labels) to report two complementary diagnostics:
-
-- **`suspected_contaminations.csv`** — cluster members whose TM ≥ 0.9 against ≥ 80 % of another cluster's sample (clear cross-cluster misclassifications).
-- **`suspected_subclusters.csv`** — clusters whose within-cluster TM distribution is multimodal (heterogeneous; candidates for the splitter).
-
-The detector logic uses the same `detect_multimodal_within_tms` function the production splitter uses, so the diagnostic numbers and the splitter decisions cannot drift apart.
-
-## Domain-splitting method dispatch (`domain_method`)
-
-Domain splitting has two interchangeable implementations, selected per run by the `domain_method`
-config key (**default `foldseek_cath`**). The `domain_splitting` Snakemake rule dispatches on it:
-
-- **`foldseek_cath`** (default) — the structural path in
-  `lib/cath_domain_splitting.py::process_orthogroup_cath` (foldseek vs CATH50 → tiling →
-  structural subtyping). Structured members only. Requires the CATH50 DB + domain list under
-  `data/reference/` (config `cath.*`; see `data/reference/README.md`) and `foldseek` on PATH.
-  Its **`supersplit`** sub-option is **ON by default** (`SUPERSPLIT=false` /
-  `--config supersplit=false` to disable; `--supersplit false` for the Nextflow/run_step CLIs):
-  when a `struct_subtype` recurs within one protein, it is split
-  into separate positional/structural slots (each its own `domainN`, no `_copy` pooling) with
-  segments assigned by TM to slot references; a segment spanning >1 slot is flagged
-  `ambiguous` — recorded in the manifest but excluded from every scored artifact (so it never
-  enters an outlier baseline). `structural_peripherality` skips `ambiguous` rows the same way
-  it skips `has_structure=False`.
-- **`per_protein`** (opt-in, `DOMAIN_METHOD=per_protein`) — the TED path in
-  `lib/domain_splitting.py::process_orthogroup` (TED parse → KDE cluster → HMM projection →
-  reconcile). Covers structureless members via sequence projection, so use it when you need taxa
-  without an AlphaFold model.
-
-The dispatch is deliberately at the *method* boundary, not inside the algorithm: `foldseek_cath`
-is a separate module that **reuses the TED path's downstream writers** (`slice_pdb_local`,
-`write_combined_domain_fastas`, `write_complete_members`, `write_domain_manifest`) to emit the
-**identical artifact schema** (manifest / per-domain FASTAs / sliced PDBs) — plus `cath` /
-`struct_subtype` provenance columns and `source=foldseek_cath`. So every downstream modality
-(physchem, structural, patristic, `domain_rf`, scoping, figures, MCP, triage) is method-agnostic
-and needs no change. The TED path is untouched by the fold-CATH addition. `annotation_source`
-in the per-OG summary records which method produced a run. Threaded through the step CLI
-(`--domain-method`) and `Makefile` (`DOMAIN_METHOD`). (This is the pattern to reuse for any
-future domain-definition method: new module + adapter to the manifest schema, dispatched here.)
-The port/validation record is in `CHANGELOG.md` (2026-07-03 / 2026-07-04 / 2026-07-06).
+The splitter emits the manifest / per-domain FASTAs / sliced PDBs via the shared downstream
+writers (`slice_pdb_local`, `write_combined_domain_fastas`, `write_complete_members`,
+`write_domain_manifest`) — plus `cath` / `struct_subtype` provenance columns and
+`source=foldseek_cath`. So every downstream modality (physchem, structural, patristic,
+`domain_rf`, scoping, figures, MCP, triage) reads one artifact schema and needs no
+splitter-specific handling. The port/validation record is in `CHANGELOG.md`
+(2026-07-03 / 2026-07-04 / 2026-07-06).
 
 **Scaling note (future work).** fold-CATH runs one foldseek search *per OG*, reloading the
 CATH50 DB each time — fine at hundreds of OGs, but the dominant overhead at thousands. For a
@@ -305,18 +274,18 @@ Three mechanical conventions:
 
 1. **Path abstraction (§2) is the only place that knows S3 vs local.** Step scripts call `paths.tm_pairs(og)` and get back a URI; they don't `os.makedirs` or string-format paths themselves.
 2. **Use `fsspec`/`s3fs` for I/O.** `pandas.read_csv("s3://...")`, `pandas.DataFrame.to_csv("s3://...")`, and `fsspec.open(uri, mode)` all work transparently. Where a tool *requires* a local path (`mafft`, `iqtree`, `TMalign`), the step script downloads the input(s) into a temp dir, runs the tool, then uploads the result back — wrapped in a `with paths.localised(uri) as local:` context manager.
-3. **Manifest writes are atomic.** Each per-OG output is written to a `.partial` key and renamed on success. Snakemake's idempotency depends on the target existing only if it's complete; S3 doesn't have true rename, so the convention is "write to `{key}.partial`, then `cp` to `{key}` and delete the partial."
+3. **Manifest writes are atomic.** Each per-OG output is written to a `.partial` key and renamed on success. Idempotency depends on the target existing only if it's complete; S3 doesn't have true rename, so the convention is "write to `{key}.partial`, then `cp` to `{key}` and delete the partial."
 
 ### Compatibility across scripts
 
 Two failure modes that bite when artifacts move to S3:
 
 - **A downstream script hard-codes a local path that no longer exists.** Solved by making every cross-step lookup go through `paths.*`. A grep check could flag any string literal starting with `data/` outside `paths.py` (with an allow-list for the bootstrapping spots that load NovelTree inputs).
-- **A downstream script reads a file before it's finished uploading.** Solved by the `.partial` rename convention plus Snakemake's DAG ordering.
+- **A downstream script reads a file before it's finished uploading.** Solved by the `.partial` rename convention plus the Nextflow DAG ordering.
 
 ## Post-pipeline analysis layer
 
-Two post-pipeline steps turn the summary CSVs (+ per-OG S3 artifacts) into actionable views. Under Snakemake they run outside the DAG (their own `make` targets); under Nextflow they are wired as reduce steps (`TRIAGE` → `FIGURES`) after the aggregates. Both read pipeline outputs and have their own Makefile target for standalone use.
+Two post-pipeline steps turn the summary CSVs (+ per-OG S3 artifacts) into actionable views. In the Nextflow workflow they are wired as reduce steps (`TRIAGE` → `FIGURES`) after the aggregates; both also have their own Makefile target (`make triage` / `make figures`) for standalone use.
 
 ### `make figures` — per-OG plots to S3 + local HTML gallery
 

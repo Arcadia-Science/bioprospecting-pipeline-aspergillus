@@ -1,11 +1,10 @@
 """Locks the per-OG dispatch mapping (`lib/dispatch.py`).
 
-`process_step` is the single source of truth both orchestrators call, so a wrong
-step->lib wiring (or a `threads` mis-forward) would silently diverge Snakemake
-from Nextflow. This test mocks every `lib.process_orthogroup` (no S3 / tools) and
+`process_step` is the single source of truth the orchestrator calls, so a wrong
+step->lib wiring (or a `threads` mis-forward) would silently route a step to the
+wrong function. This test mocks every `lib.process_orthogroup` (no S3 / tools) and
 asserts each step routes to the correct function with the correct args:
-`threads` only for `THREADED_STEPS`, and the `domain_method` branch for
-`domain_splitting`.
+`threads` only for `THREADED_STEPS`, and the CATH splitter for `domain_splitting`.
 """
 
 from __future__ import annotations
@@ -65,35 +64,16 @@ def test_dispatch_routes_step(step, modname, fname, threaded, monkeypatch):
         assert "threads" not in seen["kw"], f"{step} must NOT receive threads"
 
 
-def test_domain_splitting_foldseek_cath_branch(monkeypatch):
+def test_domain_splitting_routes_to_cath(monkeypatch):
     from aspergillus_bioutility.lib import cath_domain_splitting as cath
 
     seen: dict = {}
     monkeypatch.setattr(
         cath, "process_orthogroup_cath", lambda og, **kw: (seen.update(kw), {"orthogroup": og})[1]
     )
-    dispatch.process_step(
-        "domain_splitting", "OG1", cfg=object(), domain_method="foldseek_cath", supersplit=False
-    )
+    dispatch.process_step("domain_splitting", "OG1", cfg=object(), supersplit=False)
     assert seen["supersplit"] is False
     assert "threads" not in seen  # cath call is not thread-parameterised in dispatch
-
-
-def test_domain_splitting_per_protein_branch(monkeypatch):
-    from aspergillus_bioutility.lib import domain_splitting as ds
-
-    seen: dict = {}
-    monkeypatch.setattr(
-        ds, "process_orthogroup", lambda og, **kw: (seen.update(kw), {"orthogroup": og})[1]
-    )
-    dispatch.process_step(
-        "domain_splitting",
-        "OG1",
-        cfg=object(),
-        domain_method="per_protein",
-        enable_subclustering=False,
-    )
-    assert seen["enable_subclustering"] is False
 
 
 def test_unknown_step_raises():

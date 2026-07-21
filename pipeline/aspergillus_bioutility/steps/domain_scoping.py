@@ -4,8 +4,8 @@ For each OG, calls :func:`aspergillus_bioutility.lib.domain_scoping.process_orth
 which precomputes per-(OG, domain) conservation + divergent-position tables (and their
 structural equivalents) from the per-domain MSA. Runs in either mode.
 
-This is the "run without an orchestrator" batch path; the Snakefile and the Nextflow
-`run_step` dispatch call the same `lib.domain_scoping.process_orthogroup` directly.
+This is the "run without an orchestrator" batch path; the Nextflow
+`run_step` dispatch calls the same `lib.domain_scoping.process_orthogroup` directly.
 
 Usage::
 
@@ -21,13 +21,10 @@ import logging
 import sys
 from pathlib import Path
 
-import pandas as pd
-from joblib import Parallel, delayed
-
-from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import orthogroups, paths
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import domain_scoping as lib
+from aspergillus_bioutility.steps._runner import run_per_og
 
 logger = logging.getLogger(__name__)
 
@@ -50,14 +47,6 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def _process_one(og: str, *, cfg, force: bool, threads: int) -> dict:
-    try:
-        return lib.process_orthogroup(og, cfg=cfg, force=force, threads=threads)
-    except Exception as exc:
-        logger.exception("%s: failed", og)
-        return {"orthogroup": og, "error": repr(exc), "skipped": False, "paths_written": []}
-
-
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     args = _build_parser().parse_args(argv)
@@ -71,20 +60,15 @@ def main(argv: list[str] | None = None) -> int:
         args.threads,
     )
 
-    fn_args = dict(cfg=cfg, force=args.force, threads=args.threads)
-    if args.parallel > 1:
-        results = Parallel(n_jobs=args.parallel, backend="loky")(
-            delayed(_process_one)(og, **fn_args) for og in ogs
-        )
-    else:
-        results = [_process_one(og, **fn_args) for og in ogs]
-
-    summary = pd.DataFrame(results)
-    summary_path = paths.domain_scoping_index_local(cfg=cfg)
-    bio_io.atomic_write_dataframe(summary, summary_path, index=False)
-    n_fail = sum(1 for r in results if r.get("error"))
-    logger.info("Done. ok=%d failed=%d  summary -> %s", len(results) - n_fail, n_fail, summary_path)
-    return 0 if n_fail == 0 else 1
+    return run_per_og(
+        lib.process_orthogroup,
+        ogs,
+        paths.domain_scoping_index_local(cfg=cfg),
+        parallel=args.parallel,
+        cfg=cfg,
+        force=args.force,
+        threads=args.threads,
+    )
 
 
 if __name__ == "__main__":

@@ -1,23 +1,19 @@
 """Single source of truth for per-OG step dispatch.
 
-Both orchestrators call :func:`process_step`:
+This is the single dispatch table used by :func:`process_step`, which is
+invoked by ``steps/run_step.py`` (the Nextflow RUN_STEP per-task entry point).
 
-  * the Snakefile ``run:`` blocks (local), and
-  * ``steps/run_step.py`` (the Nextflow per-task entry point).
-
-Keeping the ``step -> lib.<step>.process_orthogroup`` mapping — its per-step
-``threads`` wiring and the ``domain_splitting`` method branch — in ONE place
-removes the hand-sync drift surface between the two orchestrators (the
-Snakemake<->Nextflow byte-parity contract). Previously this logic was duplicated
-in the Snakefile rules AND in ``run_step``'s handler table, kept aligned by hand.
+Keeping the ``step -> lib.<step>.process_orthogroup`` mapping and its per-step
+``threads`` wiring in ONE place removes any hand-sync drift surface for the
+dispatch logic.
 
 The standalone joblib ``steps/*.py`` CLIs are intentionally **not** routed
-through here: they expose a richer per-step knob surface (extra
-``domain_splitting`` flags, foldseek-thread capping, …) for interactive /
-no-orchestrator use, and are not part of the parity contract.
+through here: they expose a richer per-step knob surface (the
+``domain_splitting`` supersplit / foldseek-thread flags, …) for interactive /
+no-orchestrator use, and are not part of the dispatch contract.
 
-Imports are done lazily inside each branch (as the Snakefile ``run:`` blocks and
-the old ``run_step`` handlers did) so a single-step task only imports what it needs.
+Imports are done lazily inside each branch so a single-step task only imports
+what it needs.
 """
 
 from __future__ import annotations
@@ -25,7 +21,7 @@ from __future__ import annotations
 from aspergillus_bioutility.config import Config
 
 #: Canonical per-OG step names — the argparse ``--step`` choices and the
-#: Snakefile rule / fragment names. Order is display-only.
+#: pipeline step / fragment names. Order is display-only.
 STEP_NAMES: tuple[str, ...] = (
     "domain_splitting",
     "domain_properties",
@@ -40,7 +36,7 @@ STEP_NAMES: tuple[str, ...] = (
     "properties_outliers",
 )
 
-#: Steps whose Snakefile rule passes ``threads:`` (and whose lib
+#: Steps whose orchestrator passes ``threads`` (per ``step_cpus``, and whose lib
 #: ``process_orthogroup`` therefore takes a ``threads=`` kwarg). Every other
 #: step is single-threaded internally and must NOT be handed ``threads``.
 THREADED_STEPS: frozenset[str] = frozenset(
@@ -54,26 +50,19 @@ def process_step(
     *,
     cfg: Config,
     threads: int = 1,
-    domain_method: str = "foldseek_cath",
     supersplit: bool = True,
-    enable_subclustering: bool = True,
 ) -> dict:
     """Run one per-OG ``step`` for orthogroup ``og``; return its result dict.
 
-    ``threads`` is forwarded only to :data:`THREADED_STEPS`. The
-    ``domain_method`` / ``supersplit`` / ``enable_subclustering`` knobs apply only
-    to ``domain_splitting`` (ignored otherwise). Mode gating (rejecting a
-    full-only step in ``domain_only``) is the orchestrator's job, not this
-    function's.
+    ``threads`` is forwarded only to :data:`THREADED_STEPS`. The ``supersplit``
+    knob applies only to ``domain_splitting`` (ignored otherwise). Mode gating
+    (rejecting a full-only step in ``domain_only``) is the orchestrator's job,
+    not this function's.
     """
     if step == "domain_splitting":
-        if domain_method == "foldseek_cath":
-            from aspergillus_bioutility.lib import cath_domain_splitting as cath
+        from aspergillus_bioutility.lib import cath_domain_splitting as cath
 
-            return cath.process_orthogroup_cath(og, cfg=cfg, supersplit=supersplit)
-        from aspergillus_bioutility.lib import domain_splitting as ds
-
-        return ds.process_orthogroup(og, cfg=cfg, enable_subclustering=enable_subclustering)
+        return cath.process_orthogroup_cath(og, cfg=cfg, supersplit=supersplit)
 
     if step == "domain_properties":
         from aspergillus_bioutility.lib import domain_properties as dp
@@ -106,7 +95,7 @@ def process_step(
         return sp.process_orthogroup(og, cfg=cfg, threads=threads)
 
     if step == "og_structural_alignment":
-        # No threads: the Snakefile rule does not pass threads (keeps the
+        # No threads: the orchestrator does not pass threads (keeps the
         # internal single-threaded default for parity).
         from aspergillus_bioutility.lib import og_structural_alignment as oga
 

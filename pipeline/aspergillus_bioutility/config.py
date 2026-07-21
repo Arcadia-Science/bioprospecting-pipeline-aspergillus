@@ -40,11 +40,6 @@ class Config:
     afdb_bucket: str
     afdb_structures_prefix: str
     afdb_present_genes_dir: Path
-    afdb_ted_lookup_pickle: Path
-    afdb_pfam_hmm: Path
-    cath_bucket: str
-    cath_db_prefix: str
-    cath_domain_list_key: str
     cath_db_local: Path
     cath_domain_list_local: Path
     local_results_dir: Path
@@ -54,14 +49,14 @@ class Config:
         """Deterministic 12-char hash of the run-affecting fields.
 
         Excludes `run_id`, `mode`, and all LOCAL paths. `mode` is excluded
-        because the Snakefile can override it at invocation time via
-        `--config mode=...`, which doesn't round-trip into `Config`; including
-        it would make `pipeline.lock`'s `config_hash` disagree with the
-        `mode` it records. Output paths are mode-agnostic (see ARCHITECTURE.md).
-        Local paths (`local_*`, `afdb_present_genes_dir`, `afdb_ted_lookup_pickle`,
-        `afdb_pfam_hmm`) are cache locations, not upstream sources — they
+        because the orchestrator can override it at invocation time (`--mode ...`),
+        which doesn't round-trip into `Config`; including it would make
+        `pipeline.lock`'s `config_hash` disagree with the `mode` it records.
+        Output paths are mode-agnostic (see ARCHITECTURE.md).
+        Local paths (`local_*`, `afdb_present_genes_dir`, `cath_db_local`,
+        `cath_domain_list_local`) are cache locations, not upstream sources — they
         shouldn't perturb the fingerprint just because one machine puts the
-        Pfam HMM in a different directory.
+        reference data in a different directory.
 
         Includes every upstream URI + S3 layout, so a config swap that would
         actually change which bytes get written produces a different fingerprint.
@@ -77,8 +72,6 @@ class Config:
             "local_results_dir",
             "local_cache_dir",
             "afdb_present_genes_dir",
-            "afdb_ted_lookup_pickle",
-            "afdb_pfam_hmm",
             "cath_db_local",
             "cath_domain_list_local",
         ):
@@ -105,9 +98,10 @@ def _sticky_run_id_from_lock(local_results_dir: Path) -> str | None:
     `auto` originally re-derived the run_id from the current git SHA on every
     invocation, which scatters S3 outputs across multiple prefixes whenever
     a multi-commit analysis spans more than one HEAD. To make `auto` STICKY,
-    we check for a prior `pipeline.lock` (written by the Snakefile) and
-    reuse the run_id it recorded. To start fresh: `make snakemake-clean`
-    (which removes pipeline.lock) or pin `run_id:` explicitly in the YAML.
+    we check for a prior `pipeline.lock` (written by the orchestrator) and
+    reuse the run_id it recorded. To start fresh: remove
+    `data/summaries/pipeline.lock` (plus any leftover fragments) or pin
+    `run_id:` explicitly in the YAML.
     """
     lock = local_results_dir / "summaries" / "pipeline.lock"
     if not lock.exists():
@@ -133,13 +127,13 @@ def load_config(
     when set to `auto`, expands `~` in local paths, and validates `mode`.
 
     `run_id: auto` is *sticky*: the first invocation resolves to
-    `YYYY_MM_<git_short_sha>` and the Snakefile persists it in
+    `YYYY_MM_<git_short_sha>` and the orchestrator persists it in
     `pipeline.lock`. Subsequent invocations reuse that value so a
     multi-commit analysis doesn't scatter its outputs across multiple
-    S3 prefixes. `make snakemake-clean` deletes `pipeline.lock` to
-    explicitly start a new run.
+    S3 prefixes. Removing `data/summaries/pipeline.lock` explicitly
+    starts a new run.
 
-    `run_id_override` (used by the Snakefile to thread `--config run_id=X`
+    `run_id_override` (used by the orchestrator to thread `--config run_id=X`
     through to the resolved Config) wins over the YAML value when set.
     """
     yaml_path = Path(path) if path is not None else _DEFAULT_YAML
@@ -181,17 +175,6 @@ def load_config(
         afdb_present_genes_dir=Path(
             afdb.get("present_genes_dir", "data/protein_structures/alphafold/pdb_accessions/")
         ).expanduser(),
-        afdb_ted_lookup_pickle=Path(
-            afdb.get("ted_lookup_pickle", "data/protein_structures/alphafold/ted_lookup.pkl")
-        ).expanduser(),
-        afdb_pfam_hmm=Path(
-            afdb.get("pfam_hmm", "data/domain_splitting/pfam_db/Pfam-A.hmm")
-        ).expanduser(),
-        cath_bucket=cath.get("bucket", s3["bucket"]),
-        cath_db_prefix=cath.get("db_prefix", "aspergillus_bioutility_pipeline/reference/cath50"),
-        cath_domain_list_key=cath.get(
-            "domain_list_key", "aspergillus_bioutility_pipeline/reference/cath-domain-list.txt"
-        ),
         cath_db_local=Path(cath.get("db_local", "data/reference/cath50")).expanduser(),
         cath_domain_list_local=Path(
             cath.get("domain_list_local", "data/reference/cath-domain-list.txt")

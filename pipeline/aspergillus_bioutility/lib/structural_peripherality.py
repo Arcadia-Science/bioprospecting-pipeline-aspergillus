@@ -14,7 +14,7 @@ domain — a true estimate, not a sample.
 
 1. Download every domain member's sliced PDB to a tempdir.
 2. All-vs-all upper-triangle TM-align in parallel (joblib over the inner pair
-   loop; one (OG, domain) is one Snakemake job).
+   loop; one (OG, domain) is one pipeline job).
 3. `mean_tm[i] = mean(M[i, j] for j != i)`. Lower mean = more divergent.
 4. MAD-z within the domain on `-mean_tm` so peripherality z is POSITIVE for
    structurally divergent proteins. High z (one-sided) = unusual structure relative
@@ -33,7 +33,7 @@ complete; the all-vs-all pair CSV is unchanged.
 ## Compute cost
 
 Worst-case ~150 members per domain → ~11k pairs × ~100ms / (threads=4)
-≈ 5 min per (OG, domain). Across 473 OGs × ~2 domains, with Snakemake's
+≈ 5 min per (OG, domain). Across 473 OGs × ~2 domains, with the orchestrator's
 per-OG fan-out: roughly 16-24 hours wall-clock on an 8-core box. Caching
 PDB downloads in the per-OG tempdir avoids re-fetches across the pair loop.
 
@@ -72,7 +72,7 @@ from joblib import Parallel, delayed
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import Config, load_config
-from aspergillus_bioutility.lib import domain_splitting as ds
+from aspergillus_bioutility.lib import domain_common as ds
 from aspergillus_bioutility.lib.peripherality_common import (
     DEFAULT_PERIPHERALITY_Z_THRESHOLD as _CANONICAL_THRESHOLD,
 )
@@ -95,8 +95,8 @@ DEFAULT_STRUCTURAL_Z_THRESHOLD = _CANONICAL_THRESHOLD
 #: Minimum domain members for MAD-z to be statistically meaningful.
 MIN_MEMBERS = 4
 
-#: Default TM-align worker threads for the inner pair loop. The Snakemake
-#: rule passes `threads` through so this is usually overridden.
+#: Default TM-align worker threads for the inner pair loop. The orchestrator
+#: passes `threads` through (per `step_cpus`) so this is usually overridden.
 DEFAULT_THREADS = 4
 
 #: Length-filter window (mean ± LENGTH_FILTER_N_SD·SD + PAD residues). Matches
@@ -585,12 +585,12 @@ def process_orthogroup(
 ) -> dict:
     """**Full all-vs-all** TM-align peripherality across every domain of an OG.
 
-    Returns the per-OG summary dict written into the Snakefile fragment CSV.
+    Returns the per-OG summary dict written into the pipeline fragment CSV.
     Writes `paths.structural_peripherality(og)` on S3.
 
     `threads` controls the pair-loop parallelism within a single domain's
-    all-vs-all (joblib worker pool). Snakemake's `threads:` directive on the
-    rule is the canonical source.
+    all-vs-all (joblib worker pool). The orchestrator's `threads` wiring (per
+    `step_cpus`) is the canonical source.
     """
     cfg = cfg if cfg is not None else load_config()
     out_uri = paths.structural_peripherality(og, cfg=cfg)

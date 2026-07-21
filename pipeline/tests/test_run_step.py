@@ -3,7 +3,7 @@ shared fragment helpers (``lib/aggregate``).
 
 No S3 / bioinformatics tools: each ``lib.*.process_orthogroup`` is monkeypatched
 to a stub so we test the dispatch wiring (right handler, ``threads`` forwarding,
-``domain_splitting`` method branching, full-only gating) and the fragment
+``domain_splitting`` supersplit knob, full-only gating) and the fragment
 serialization / concat logic in isolation.
 """
 
@@ -61,7 +61,7 @@ def test_dispatch_writes_fragment(monkeypatch, tmp_path):
 
 
 def test_list_values_are_semicolon_joined(monkeypatch, tmp_path):
-    """Fragment lists round-trip as ';'-joined strings (matches the Snakefile)."""
+    """Fragment lists round-trip as ';'-joined strings (the run_step CSV contract)."""
     from aspergillus_bioutility.lib import domain_properties as dp
 
     monkeypatch.setattr(
@@ -75,7 +75,7 @@ def test_list_values_are_semicolon_joined(monkeypatch, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# threads is forwarded only to the steps whose Snakefile rule passes it.
+# threads is forwarded only to the steps whose RUN_STEP invocation passes it.
 # ---------------------------------------------------------------------------
 
 
@@ -93,7 +93,7 @@ def test_threads_forwarded_to_domain_rf(monkeypatch, tmp_path):
 
 
 def test_threads_not_forwarded_to_domain_properties(monkeypatch, tmp_path):
-    """domain_properties' Snakefile rule does NOT pass threads; run_step must not either."""
+    """domain_properties does NOT take threads; run_step must not forward it either."""
     from aspergillus_bioutility.lib import domain_properties as dp
 
     def fake(og, *, cfg):  # no threads kwarg — would TypeError if run_step passed it
@@ -108,37 +108,12 @@ def test_threads_not_forwarded_to_domain_properties(monkeypatch, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# domain_splitting method branching (per_protein vs foldseek_cath).
+# domain_splitting supersplit knob (CATH is the only method).
 # ---------------------------------------------------------------------------
 
 
-def test_domain_splitting_per_protein_method(monkeypatch, tmp_path):
-    captured = {}
-    from aspergillus_bioutility.lib import domain_splitting as ds
-
-    def fake(og, *, cfg, enable_subclustering):
-        captured["enable_subclustering"] = enable_subclustering
-        return {"orthogroup": og}
-
-    monkeypatch.setattr(ds, "process_orthogroup", fake)
-    _run(
-        [
-            "--step",
-            "domain_splitting",
-            "--og",
-            "OG5",
-            "--domain-method",
-            "per_protein",
-            "--enable-subclustering",
-            "false",
-        ],
-        tmp_path / "OG5.csv",
-    )
-    assert captured["enable_subclustering"] is False
-
-
-def test_domain_splitting_default_is_foldseek_cath_supersplit(monkeypatch, tmp_path):
-    """The shipped default is foldseek_cath with supersplit ON — no flags passed."""
+def test_domain_splitting_default_supersplit_on(monkeypatch, tmp_path):
+    """The shipped default is supersplit ON — no flags passed."""
     captured = {}
     from aspergillus_bioutility.lib import cath_domain_splitting as cath
 
@@ -148,10 +123,10 @@ def test_domain_splitting_default_is_foldseek_cath_supersplit(monkeypatch, tmp_p
 
     monkeypatch.setattr(cath, "process_orthogroup_cath", fake)
     _run(["--step", "domain_splitting", "--og", "OG6"], tmp_path / "OG6.csv")
-    assert captured["supersplit"] is True  # default method + default supersplit
+    assert captured["supersplit"] is True
 
 
-def test_domain_splitting_foldseek_cath_supersplit_off(monkeypatch, tmp_path):
+def test_domain_splitting_supersplit_off(monkeypatch, tmp_path):
     captured = {}
     from aspergillus_bioutility.lib import cath_domain_splitting as cath
 
@@ -166,8 +141,6 @@ def test_domain_splitting_foldseek_cath_supersplit_off(monkeypatch, tmp_path):
             "domain_splitting",
             "--og",
             "OG6",
-            "--domain-method",
-            "foldseek_cath",
             "--supersplit",
             "false",
         ],

@@ -14,8 +14,8 @@ between steps without writing to production S3. Real inputs come from:
 
     * NovelTree S3 (MSAs, trees, property tables)
     * AFDB S3 (PDBs)
-    * Legacy reference data on disk (TED lookup, present_genes, Pfam HMM)
-    * Real `mafft`, `iqtree`, `hmmscan`, `hmmbuild`, `hmmsearch`, `tmtools`
+    * Reference data on disk (CATH50 foldseek DB, present_genes)
+    * Real `foldseek`, `mafft`, `iqtree`, `tmtools`
 
 Marked slow / legacy_data / s3. Run explicitly with::
 
@@ -33,6 +33,7 @@ Known gaps:
 
 from __future__ import annotations
 import os
+import shutil
 from pathlib import Path
 
 import pandas as pd
@@ -69,18 +70,20 @@ def full_mode_cfg(tmp_path, monkeypatch):
 
     if not _have_aws_creds():
         pytest.skip("real AWS credentials required for NovelTree input reads")
+    if shutil.which("foldseek") is None:
+        pytest.skip("foldseek required for the CATH splitting step")
 
     repo_root = Path(__file__).parent.parent.parent
-    legacy_ted = repo_root / "data" / "protein_structures" / "alphafold" / "ted_lookup.pkl"
-    legacy_present = repo_root / "data" / "protein_structures" / "alphafold" / "pdb_accessions"
-    legacy_pfam = repo_root / "data" / "domain_splitting" / "pfam_db" / "Pfam-A.hmm"
-    if not (legacy_ted.exists() and legacy_present.exists() and legacy_pfam.exists()):
-        pytest.skip("legacy reference data not on disk")
+    cath_db = repo_root / "data" / "reference" / "cath50"
+    cath_list = repo_root / "data" / "reference" / "cath-domain-list.txt"
+    present = repo_root / "data" / "protein_structures" / "alphafold" / "pdb_accessions"
+    if not (cath_db.exists() and cath_list.exists() and present.exists()):
+        pytest.skip("CATH50 reference DB / present_genes not on disk (run `make stage-cath`)")
 
     base = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
-    base["afdb"]["ted_lookup_pickle"] = str(legacy_ted)
-    base["afdb"]["present_genes_dir"] = str(legacy_present)
-    base["afdb"]["pfam_hmm"] = str(legacy_pfam)
+    base["afdb"]["present_genes_dir"] = str(present)
+    base["cath"]["db_local"] = str(cath_db)
+    base["cath"]["domain_list_local"] = str(cath_list)
     base["local"]["cache_dir"] = str(tmp_path / "cache")
     base["local"]["results_dir"] = str(tmp_path / "data")
     cfg_path = tmp_path / "pipeline.yaml"
@@ -88,8 +91,8 @@ def full_mode_cfg(tmp_path, monkeypatch):
 
     from aspergillus_bioutility import paths as paths_mod
     from aspergillus_bioutility.config import load_config
+    from aspergillus_bioutility.lib import domain_common as ds
     from aspergillus_bioutility.lib import domain_rf as drf
-    from aspergillus_bioutility.lib import domain_splitting as ds
 
     out_root = tmp_path / "outputs"
 
@@ -220,18 +223,18 @@ def full_mode_cfg(tmp_path, monkeypatch):
 def test_full_mode_pipeline_end_to_end(full_mode_cfg, tmp_path):
     """All six steps in sequence on a small OG."""
     from aspergillus_bioutility import paths as paths_mod
+    from aspergillus_bioutility.lib import cath_domain_splitting as cath
     from aspergillus_bioutility.lib import domain_properties as dp
     from aspergillus_bioutility.lib import domain_rf as drf
-    from aspergillus_bioutility.lib import domain_splitting as ds
     from aspergillus_bioutility.lib import patristic_distances as pd_lib
     from aspergillus_bioutility.lib import properties_outliers as po
     from aspergillus_bioutility.lib import tm_scores as tm
 
     cfg = full_mode_cfg
-    og = "OG0003085"  # smallest OG with legacy tm_scores output (55 pairs)
+    og = "OG0003085"  # small OG with structured members + tm_scores output
 
-    # 1. domain_splitting
-    split = ds.process_orthogroup(og, cfg=cfg)
+    # 1. domain_splitting (CATH)
+    split = cath.process_orthogroup_cath(og, cfg=cfg)
     assert split["status"] == "ok"
     assert split["n_clusters"] >= 1
     for uri in split["paths_written"]:

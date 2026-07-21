@@ -11,8 +11,7 @@ pipeline/
 ├── README.md                       # this file
 ├── pyproject.toml                  # makes `aspergillus_bioutility` installable
 ├── pipeline.yaml                   # canonical run config
-├── Snakefile                       # orchestration — local (per-OG fan-out, mode-aware)
-├── nextflow/                       # orchestration — AWS-scale (main.nf, acquire.nf, modules/, Dockerfile; see nextflow/README.md)
+├── nextflow/                       # orchestration — local (main.nf, acquire.nf, modules/; see nextflow/README.md)
 ├── aspergillus_bioutility/         # the Python package
 │   ├── __init__.py
 │   ├── orthogroups.py              # OG resolver
@@ -20,10 +19,10 @@ pipeline/
 │   ├── io.py                       # fsspec + atomic-write helpers + listdir_cached
 │   ├── config.py                   # pipeline.yaml loader + fingerprint
 │   ├── lib/                        # importable processing functions
-│   │   ├── aggregate.py            # shared fragment write/concat (Snakemake + Nextflow)
+│   │   ├── aggregate.py            # fragment write/concat (Nextflow)
 │   │   ├── peripherality_common.py # shared MAD-z helper + 3.5 threshold constant
-│   │   ├── domain_splitting.py         # per-OG, in DAG (per_protein / TED method)
-│   │   ├── cath_domain_splitting.py    # per-OG, in DAG (foldseek_cath method — the DEFAULT)
+│   │   ├── domain_common.py            # per-OG, in DAG (shared domain-splitting helpers)
+│   │   ├── cath_domain_splitting.py    # per-OG, in DAG (the domain-splitting method — foldseek vs CATH50)
 │   │   ├── domain_scoping.py       # per-OG, in DAG (conservation + divergent positions)
 │   │   ├── og_structural_alignment.py  # per-OG, in DAG (whole-protein superposition)
 │   │   ├── domain_properties.py    # per-OG, in DAG  (physchem peripherality)
@@ -47,6 +46,6 @@ pipeline/
 └── tests/                          # ~280 offline unit tests + 2 integration tests
 ```
 
-The split between `lib/` and `steps/` is deliberate: `lib/*.py` is pure-Python and importable from notebooks, scripts, or tests; `steps/*.py` is the thin argparse driver that the Snakefile (or a human) invokes. The two post-pipeline modules (`lib/figures.py`, `lib/triage.py`) follow the same pattern — the notebook / `triage_outliers` CLI is the thin caller; the heavy lifting lives in `lib/`.
+The split between `lib/` and `steps/` is deliberate: `lib/*.py` is pure-Python and importable from notebooks, scripts, or tests; `steps/*.py` is the thin argparse driver that Nextflow (or a human) invokes. The two post-pipeline modules (`lib/figures.py`, `lib/triage.py`) follow the same pattern — the notebook / `triage_outliers` CLI is the thin caller; the heavy lifting lives in `lib/`.
 
-Two orchestrators drive the same `lib/*.process_orthogroup` layer: **Snakemake** (`Snakefile`, local) and **Nextflow** (`nextflow/`, AWS-scale). The Nextflow per-OG task is `steps/run_step.py` (a single-OG dispatcher mirroring the Snakefile `run:` blocks); both share `lib/aggregate.py` for fragment concat so outputs stay identical. See `nextflow/README.md`.
+**Nextflow** (`nextflow/`) drives the `lib/*.process_orthogroup` layer locally via `-profile local`. The per-OG task is `steps/run_step.py` (a single-OG dispatcher); `lib/aggregate.py` handles fragment concat. See `nextflow/README.md`.

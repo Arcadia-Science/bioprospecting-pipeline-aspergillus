@@ -132,7 +132,7 @@ def test_process_orthogroup_flags_obvious_outlier(cfg_with_mock_properties):
 
 
 def test_enrich_adds_sequence_features_from_full_proteins(monkeypatch):
-    import aspergillus_bioutility.lib.domain_splitting as ds
+    import aspergillus_bioutility.lib.domain_common as ds
 
     seqs = {
         "A0A1B2C3D4": "NQSHHHAAAACCAAAAAAAAA",  # 1 sequon, 2 Cys, 3 His
@@ -162,7 +162,7 @@ def test_enrich_adds_sequence_features_from_full_proteins(monkeypatch):
 
 
 def test_enrich_missing_sequences_yields_nan(monkeypatch):
-    import aspergillus_bioutility.lib.domain_splitting as ds
+    import aspergillus_bioutility.lib.domain_common as ds
 
     monkeypatch.setattr(ds, "load_og_full_sequences", lambda og, *, cfg=None: {})
     df = pd.DataFrame({"protein_id": ["foo_tr|A0A1B2C3D4|A0A1B2C3D4-FOOSP"], "novel_feat": [1.0]})

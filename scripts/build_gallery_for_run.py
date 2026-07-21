@@ -7,11 +7,11 @@
 Render the interactive HTML gallery for ANY run_id, reading figures from S3
 without touching the local `data/` state — useful when a different run_id is
 currently active (e.g. you want to inspect an older run's results while a
-new `2026_06_full473` snakemake is still grinding).
+new `2026_06_full473` run is still grinding).
 
 Writes the standalone gallery to `--out` (default `/tmp/<run_id>_gallery.html`).
-No write operations against `data/` or `.snakemake/`, so this is safe to run
-concurrently with an active snakemake / make-figures invocation.
+No write operations against `data/`, so this is safe to run concurrently with an
+active pipeline / make-figures invocation.
 
 Usage:
     python scripts/build_gallery_for_run.py 2026_06_test10

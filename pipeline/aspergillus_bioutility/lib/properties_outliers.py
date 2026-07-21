@@ -141,7 +141,7 @@ def _enrich_with_new_features(
     NaN (then dropped/imputed by `run_outlier_analysis`). Best-effort: any
     import/S3 failure degrades to NaN columns rather than raising.
     """
-    from aspergillus_bioutility.lib import domain_splitting as ds
+    from aspergillus_bioutility.lib import domain_common as ds
 
     accs = [_accession_from_seq_id(s) for s in df["protein_id"]]
 

@@ -6,7 +6,7 @@ Operator/debug utility (NOT a pipeline stage). Given an OG id, downloads:
   * each member's AlphaFold PDB from the structures bucket,
 into ``<out>/<OG>/{msa,pdbs}/``, plus a ``<OG>_manifest.csv``.
 
-Reuses the pipeline package (``config`` / ``io`` / ``lib.domain_splitting``) instead of
+Reuses the pipeline package (``config`` / ``io`` / ``lib.domain_common``) instead of
 re-implementing S3 access. Replaces the legacy ``notebooks/prep/recover_msa_and_pdbs.ipynb``.
 
 Usage::
@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
 
 from aspergillus_bioutility import io as bio_io  # noqa: E402
 from aspergillus_bioutility.config import load_config  # noqa: E402
-from aspergillus_bioutility.lib import domain_splitting as ds  # noqa: E402
+from aspergillus_bioutility.lib import domain_common as ds  # noqa: E402
 
 logger = logging.getLogger(__name__)
 

@@ -39,7 +39,7 @@ from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import Config, load_config
 from aspergillus_bioutility.lib import aggregate as agg_lib
-from aspergillus_bioutility.lib import domain_splitting as ds
+from aspergillus_bioutility.lib import domain_common as ds
 
 logger = logging.getLogger(__name__)
 

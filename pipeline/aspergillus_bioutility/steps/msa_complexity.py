@@ -82,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     # Compute the corpus-relative composite across every scored OG (cell 16).
     # The composite (min-max length_cv + z-score) is relative to the OG SET it's
     # computed over, so a subset run yields a subset-relative composite. Warn so
-    # nobody treats a partial run's index as corpus-wide (the Snakemake/Nextflow
+    # nobody treats a partial run's index as corpus-wide (the Nextflow
     # aggregate path computes it over ALL fragments, which is the canonical one).
     if str(args.orthogroups) != "all":
         logger.warning(

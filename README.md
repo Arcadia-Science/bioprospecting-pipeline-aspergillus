@@ -11,8 +11,8 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 ├── pipeline/              # The active high-throughput pipeline
 │   ├── aspergillus_bioutility/     # Installable Python package
 │   │   ├── lib/                    # Processing logic (per-OG + post-pipeline)
-│   │   │   ├── domain_splitting.py     # per-OG, in DAG (TED / per-protein method)
-│   │   │   ├── cath_domain_splitting.py # per-OG, in DAG (fold-CATH method, structural)
+│   │   │   ├── domain_common.py        # per-OG, in DAG (shared domain-splitting helpers)
+│   │   │   ├── cath_domain_splitting.py # per-OG, in DAG (fold-CATH domain-splitting method, structural)
 │   │   │   ├── domain_properties.py    # per-OG, in DAG
 │   │   │   ├── domain_rf.py            # per-OG, in DAG
 │   │   │   ├── msa_complexity.py       # per-OG, in DAG (alignment-difficulty metrics + composite)
@@ -30,9 +30,8 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 │   │   └── make_figures.ipynb      # `make figures` runs this in-place
 │   ├── pipeline.yaml               # Canonical run config (run_id, mode, S3 paths, …)
 │   ├── pyproject.toml              # `pip install -e pipeline/` to install
-│   ├── Snakefile                   # Orchestrator (local) — fans every per-OG step out
-│   ├── nextflow/                   # Nextflow orchestrator (AWS-scale) — main.nf, acquire.nf,
-│   │                               # modules/, nextflow.config, Dockerfile; see its README.md
+│   ├── nextflow/                   # Nextflow orchestrator (local) — main.nf, acquire.nf,
+│   │                               # modules/, nextflow.config; see its README.md
 │   └── tests/                      # ~280 offline + 2 slow integration tests
 │
 ├── notebooks/                      # Legacy/reference single-OG notebooks
@@ -40,15 +39,13 @@ A high-throughput pipeline for identifying proteins with putative **bio-utility*
 │
 ├── data/                           # Inputs (gitignored except for tracked indices)
 │   ├── protein_structures/alphafold/pdb_accessions/   # *_present_genes.txt per proteome
-│   ├── protein_structures/alphafold/ted_lookup.pkl    # TED domain lookup
-│   ├── domain_splitting/pfam_db/                       # Pfam-A.hmm + hmmpress indices
 │   ├── reference/                                       # CATH50 foldseek DB + domain list (fold-CATH method; see reference/README.md)
 │   ├── summaries/                                       # ⬅ Pipeline writes here (aggregated CSVs)
 │   ├── figures/                                         # `make figures` — local HTML gallery
 │   └── triage/                                          # `make triage` — ranked candidates
 │
 ├── envs/dev.yml                    # Conda environment specification
-├── Makefile                        # Common targets (lint, snakemake, nextflow, figures, triage, …)
+├── Makefile                        # Common targets (lint, nextflow, figures, triage, …)
 ├── ARCHITECTURE.md                 # How the pipeline is built and why
 ├── Methods.md                      # Scientific methods + tool/version provenance
 └── CHANGELOG.md                    # What got built when
@@ -64,7 +61,7 @@ Per orthogroup, the pipeline runs **eleven** steps (which fall naturally into tw
 
 | # | Step | What it does |
 |---|---|---|
-| 1 | `domain_splitting` | Annotates each member with domain boundaries; emits per-OG domain FASTAs, sliced PDBs, and a manifest — the **root gate** every other step depends on. Two selectable methods (`foldseek_cath` default / `per_protein`) plus the `SUPERSPLIT` modifier — see **Domain-splitting methods** below. |
+| 1 | `domain_splitting` | Annotates each member with domain boundaries; emits per-OG domain FASTAs, sliced PDBs, and a manifest — the **root gate** every other step depends on. Uses the structural **fold-CATH** method (foldseek vs CATH50) plus the `SUPERSPLIT` modifier — see **Domain splitting** below. |
 | 2 | `domain_properties` | Per-domain physicochemical analysis. Computes ~13 sequence-derived BioPython properties per length-filtered sequence (all persisted in the per-domain property TSV) and runs PCA + IsolationForest + Mahalanobis outlier detection on a 10-feature sequence subset (excludes `molecular_weight`, `helix_fraction`, `sheet_fraction` — see `OUTLIER_FEATURE_EXCLUDE`), plus structure-aware surface features when a sliced PDB is available. Rolls per-domain iForest scores up to a per-protein "physchem peripherality" z-score. |
 | 3 | `domain_rf` | For each (OG, domain): align with MAFFT → build tree with IQ-TREE → compute pairwise patristic distances → compute Robinson-Foulds distance vs the parent OG's full-protein tree. Surfaces domains whose phylogeny disagrees with the protein's. |
 | 4 | `domain_scoping` | Per-(OG, domain) precompute: per-column sequence conservation + per-member divergent-conserved positions (and their structural equivalents). Reads the per-domain MSA from `domain_rf`, so it depends on both `domain_splitting` and `domain_rf`. Produces cheap lookup tables the MCP scoping server + the alignment-figure renderer read without re-parsing the MSA. |
@@ -81,27 +78,26 @@ Per orthogroup, the pipeline runs **eleven** steps (which fall naturally into tw
 | 10 | `patristic_distances` | Per-OG pairwise patristic distances against two NovelTree tree sets (`original` sequence-divergence, `time_calibrated` reconciled) plus per-OG regression forced through the origin → per-pair residual z-scores flag rate departures. |
 | 11 | `properties_outliers` | Whole-protein PCA + IsolationForest + Mahalanobis on NovelTree's pre-computed per-OG physicochemical property tables. |
 
-### Domain-splitting methods (`DOMAIN_METHOD`) — a critical choice
+### Domain splitting — the root gate
 
-Step 1 (`domain_splitting`) is the root gate, and **how** it defines domains is selectable.
-This choice changes every downstream per-domain result, so pick it deliberately:
+Step 1 (`domain_splitting`) defines domains **purely by structural search against CATH**, and
+its boundaries/labels flow into every downstream per-domain result:
 
-| `DOMAIN_METHOD` | How domains are defined | Members covered | Needs |
-|---|---|---|---|
-| **`foldseek_cath`** *(default)* | foldseek `easy-search` of each AlphaFold structure vs **CATH50** → greedy trim-or-reject tiling → structural subtyping within each CATH superfamily | **Structured members only** (no AlphaFold model ⇒ skipped) | foldseek + CATH50 DB (auto-fetched) |
-| **`per_protein`** | TED chopping → KDE clustering → Pfam fallback → HMM projection → TM-align fold-redundancy → `domainN[_copyM]` labels | **All** members (structureless taxa placed via HMM projection) | TED lookup + Pfam-A |
+| How domains are defined | Members covered | Needs |
+|---|---|---|
+| foldseek `easy-search` of each AlphaFold structure vs **CATH50** → greedy trim-or-reject tiling → structural subtyping within each CATH superfamily | **Structured members only** (no AlphaFold model ⇒ skipped) | foldseek + CATH50 DB (local) |
 
-**`SUPERSPLIT` (critical, `foldseek_cath` only — ON by default).** A structural subtype that
+**`SUPERSPLIT` (critical — ON by default).** A structural subtype that
 recurs *within a single protein* (e.g. a helicase's two RecA-like lobes) gets its **own**
 `domainN` slot rather than being pooled into `_copy1` / `_copy2` slots of one domain — which
 shapes the domain inventory, the per-domain alignments/trees, and therefore every outlier score.
 Segments that span more than one slot are flagged `ambiguous` and excluded from outlier
-detection. To pool copies into one domain instead, set `SUPERSPLIT=false`. It has **no effect** under
-`per_protein`. Run commands: see **Running a specific domain-splitting method** below.
+detection. To pool copies into one domain instead, set `SUPERSPLIT=false`. Run commands: see
+**Running domain splitting** below.
 
 ### Post-pipeline analysis — run after the DAG finishes
 
-Under Snakemake these two steps run outside the DAG (their own `make` targets); under Nextflow they're wired as reduce steps after the aggregates. Both read the pipeline's outputs, turn them into actionable views, and can be re-run independently.
+Under Nextflow these two steps are wired as reduce steps after the aggregates, and each also has a standalone `make` target. Both read the pipeline's outputs, turn them into actionable views, and can be re-run independently.
 
 | Step | What it does |
 |---|---|
@@ -117,10 +113,10 @@ stays out of the way during pipeline work).
 
 ## Run modes
 
-Two modes, selectable via `pipeline.yaml` or `--config mode=…` (Snakemake) /
-`--mode` (Nextflow). **`full` is a strict superset of `domain_only`** — it runs every
-domain step and adds the three whole-protein metrics on top. `domain_splitting` is the
-mandatory root gate; everything depends on it, so you always get it.
+Two modes, selectable via `pipeline.yaml` or `--mode` (Nextflow). **`full` is a strict
+superset of `domain_only`** — it runs every domain step and adds the three whole-protein
+metrics on top. `domain_splitting` is the mandatory root gate; everything depends on it,
+so you always get it.
 
 | Step | What it does | `domain_only` | `full` |
 |---|---|:---:|:---:|
@@ -139,7 +135,7 @@ mandatory root gate; everything depends on it, so you always get it.
 ¹ `og_structural_alignment` runs in both modes, but the reference differs: the deterministic
 `tm_scores` medoid in `full`, the median-length member in `domain_only`.
 
-**Typical wall-clock (6 OGs at `CORES=4`):** `domain_only` ~30 min · `full` ~24 h (TM-align dominates).
+**Typical wall-clock (6 OGs on 4 cores):** `domain_only` ~30 min · `full` ~24 h (TM-align dominates).
 
 The S3 namespace is **shared** across modes — running `domain_only` first and then `full` only re-runs the three whole-protein steps; the domain outputs are reused.
 
@@ -149,8 +145,8 @@ The S3 namespace is **shared** across modes — running `domain_only` first and 
 
 The pipeline expects a conda environment named `aspergillus-bioutility-env`. The shipped
 `envs/dev.yml` is self-contained — it pulls the full scientific stack **and** every external
-binary the pipeline shells out to (MAFFT, IQ-TREE, HMMER, **foldseek**), plus the pip-only
-deps (`tmtools`, `snakemake`). No separate bio-tools install is needed.
+binary the pipeline shells out to (MAFFT, IQ-TREE, **foldseek**; plus HMMER, retained for future
+use), plus the pip-only deps (`tmtools`). No separate bio-tools install is needed.
 
 ```bash
 # 1. Clone
@@ -170,10 +166,9 @@ python -c "import aspergillus_bioutility; print(aspergillus_bioutility.__version
 pytest pipeline/tests/ -m "not s3 and not slow and not legacy_data"     # ~280 tests
 ```
 
-> **foldseek** is exercised by the **default** `foldseek_cath` domain-splitting method (pinned
-> `foldseek=10.941cd33` in `envs/dev.yml`) and needs the CATH50 reference data. Only the opt-in
-> `per_protein` (TED) method skips foldseek/CATH50. See "Domain-splitting method" and
-> `data/reference/README.md`.
+> **foldseek** is exercised by the `foldseek_cath` domain-splitting method (pinned
+> `foldseek=10.941cd33` in `envs/dev.yml`) and needs the CATH50 reference data — both are always
+> required. See "Domain splitting" and `data/reference/README.md`.
 
 ---
 
@@ -181,12 +176,10 @@ pytest pipeline/tests/ -m "not s3 and not slow and not legacy_data"     # ~280 t
 
 | What | Where | Notes |
 |---|---|---|
-| AWS credentials | `~/.aws/credentials` or env vars | Read access to `s3://arcadia-noveltree/` and read/write access to `s3://alphafold-v6-aspergillus-structures/` |
+| S3 data store | `s3://arcadia-noveltree/` (inputs) · `s3://alphafold-v6-aspergillus-structures/` (structures + outputs) | The pipeline reads its inputs from and streams its artifacts to these buckets |
 | AlphaFold PDBs | `s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/<UPID>/<accession>.pdb` | Produced once by the acquisition bootstrap (`make nextflow-acquire`, i.e. `acquire.nf` / `steps/acquire/acquire_structures.py`; original notebook kept as reference at `notebooks/legacy/afdb_download.ipynb`) |
 | `<UPID>_present_genes.txt` files | `data/protein_structures/alphafold/pdb_accessions/` | Reference lookup that maps accession → UPID |
-| TED domain lookup | `data/protein_structures/alphafold/ted_lookup.pkl` | For the `per_protein` method. Built once from the TED bulk TSV |
-| Pre-pressed Pfam-A.hmm | `data/domain_splitting/pfam_db/Pfam-A.hmm{,.h3?}` | For the `per_protein` method. `hmmpress` produces the four `.h3?` index files |
-| CATH50 foldseek DB + domain list | `data/reference/cath50*`, `data/reference/cath-domain-list.txt` | **Required for the default `foldseek_cath` method.** Auto-downloaded from S3 on first use if absent (`ensure_cath_reference`), or recreate from source — see `data/reference/README.md`. |
+| CATH50 foldseek DB + domain list | `data/reference/cath50*`, `data/reference/cath-domain-list.txt` | **Required for domain splitting.** Built from source — see `data/reference/README.md`. |
 
 If any reference data is missing, the per-step lib functions raise a clear error with the expected path.
 
@@ -194,11 +187,10 @@ If any reference data is missing, the per-step lib functions raise a clear error
 
 ## Configuring inputs & outputs (running on a different NovelTree output)
 
-Every S3 location is defined in **`pipeline/pipeline.yaml`** — the single config both
-orchestrators read (Snakemake auto-loads it; Nextflow reads it via the `--config` param, default
-`pipeline/pipeline.yaml`). Nothing is hard-coded in the step code, and **no credentials
-live in the config or code** — S3 access uses the ambient AWS credential chain (`~/.aws` / env
-vars / an EC2 instance or AWS Batch task role).
+Every S3 location is defined in **`pipeline/pipeline.yaml`** — the single config Nextflow reads
+via the `--config` param (default `pipeline/pipeline.yaml`). Nothing is hard-coded in the step
+code, and **no credentials live in the config or code** — S3 access uses the ambient AWS
+credential chain (`~/.aws` / env vars).
 
 | Config key | Controls | Change it when… |
 |---|---|---|
@@ -206,15 +198,14 @@ vars / an EC2 instance or AWS Batch task role).
 | `afdb.{bucket, structures_prefix}` | **Structure inputs** — where member AlphaFold PDBs are read from (and where the acquisition bootstrap writes them) | The new species set's structures live in a different bucket/prefix |
 | `s3.{bucket, prefix}` | **Outputs** — all analysis artifacts go to `s3://<bucket>/<prefix>/`, where `prefix` is `aspergillus_bioutility_pipeline/{run_id}` | You want outputs in a different bucket/base path |
 | `run_id` | **Output scoping only** — templated into `s3.prefix` so each run has its own output namespace | Every distinct run (a new NovelTree run needs a new `run_id`) |
-| `afdb.{present_genes_dir, ted_lookup_pickle}`, `cath.*` | Reference data (local + S3 source) | `present_genes` + `ted_lookup` are **species-specific** — regenerate them for a new species set |
+| `afdb.present_genes_dir`, `cath.*` | Reference data (local + S3 source) | `present_genes` is **species-specific** — regenerate it for a new species set; `cath.*` (CATH50) is species-independent |
 
 **`run_id` scopes outputs only — it does not repoint the inputs.** To run on a different NovelTree
 output you must edit the `noveltree:` block *and* pick a new `run_id`.
 
-> **Note:** `domain_method` and `supersplit` are **not** `pipeline.yaml` keys — they're read only
-> from the CLI/env (`DOMAIN_METHOD=` / `SUPERSPLIT=` for Snakemake+Make, `--domain_method` /
-> `--supersplit` for Nextflow). Their defaults (foldseek_cath / true) live in the orchestrator
-> layers; setting them in `pipeline.yaml` has no effect.
+> **Note:** `supersplit` is **not** a `pipeline.yaml` key — it's read only from the CLI/env
+> (`SUPERSPLIT=` for Make, `--supersplit` for Nextflow). Its default (true) lives in the
+> orchestrator layer; setting it in `pipeline.yaml` has no effect.
 
 ### Recipe: adapt to a different NovelTree output
 
@@ -223,21 +214,15 @@ output you must edit the `noveltree:` block *and* pick a new `run_id`.
 #    `noveltree:` block (swap output_<date>) and, if needed, `afdb.*` / `s3.*`.
 cp pipeline/pipeline.yaml pipeline/pipeline.mydataset.yaml
 
-# 2. Re-acquire the species-specific reference data (structures + present_genes + ted_lookup).
-#    Pfam / CATH are species-independent and can be reused.
+# 2. Re-acquire the species-specific reference data (structures + present_genes).
+#    CATH is species-independent and can be reused.
 make nextflow-acquire SAMPLESHEET=data/noveltree_inputs/<new_sheet>.csv \
   NFFLAGS="--config $PWD/pipeline/pipeline.mydataset.yaml"
 
 # 3. Run the analysis against the new config + a fresh run_id.
-#    Nextflow:
 nextflow run pipeline/nextflow/main.nf -profile local \
   --config $PWD/pipeline/pipeline.mydataset.yaml \
   --run_id 2026_09_mydataset --orthogroups all --mode full
-#    Snakemake equivalent — the Snakefile reads its YAML from the `config=` key
-#    (NOT Snakemake's --configfile), and every key must share ONE --config block:
-snakemake --snakefile pipeline/Snakefile --cores 4 --config \
-  config=pipeline/pipeline.mydataset.yaml \
-  orthogroups=ogs.txt mode=full run_id=2026_09_mydataset
 ```
 
 > Pass the config to Nextflow as the **`--config`** param (double dash → `params.config`), **not**
@@ -249,27 +234,20 @@ snakemake --snakefile pipeline/Snakefile --cores 4 --config \
 
 ## Running the pipeline
 
-The pipeline has two orchestrators that **call the same step library**, so they
-produce identical outputs — pick by scale:
+The pipeline runs under **Nextflow** (the local orchestrator) — every per-OG task calls the
+step library directly. Needs Nextflow + JDK 17+. See `pipeline/nextflow/README.md` for setup
+and profiles. Quick start:
+`make nextflow RUN_ID=2026_07_x OG_SPEC=ogs_functionaltest.txt MODE=domain_only`.
 
-- **Snakemake** (below) — the canonical entry point for local / single-machine runs.
-- **Nextflow** — for AWS-scale per-OG parallelization. Needs Nextflow + JDK 17+. See
-  `pipeline/nextflow/README.md` for setup, profiles, and the AWS
-  prerequisites checklist. Quick local parity check:
-  `make nextflow RUN_ID=2026_07_x OG_SPEC=ogs_functionaltest.txt SNAKE_MODE=domain_only`.
-  The once-per-species-set reference/structure bootstrap (previously the
-  `notebooks/prep` + `notebooks/domain` notebooks) is now the Nextflow
-  `acquire.nf` workflow: `make nextflow-acquire SAMPLESHEET=... ACQUIRE_TEST=--acquire_test`.
-  To audit an existing acquisition, `python -m aspergillus_bioutility.steps.acquire.acquire_structures
-  --verify --samplesheet <sheet>` runs a read-only S3 integrity check (per completed proteome,
-  UniProt-TSV accessions vs S3 PDBs vs S3 FASTA → `v6_verification.csv`); it makes S3 list/get
-  calls but downloads nothing, and exits non-zero on missing structures / dups / overlap.
-  **Status:** the `local` profile is validated (byte-identical to Snakemake — see "Validation
-  status"); the `awsbatch` profile is **work-in-progress** (reference-data staging + profile
-  provisioning still needed — see the Nextflow README's "Known limitations"). Don't plan a
-  cloud run against it yet.
+The once-per-species-set reference/structure bootstrap (previously the
+`notebooks/prep` + `notebooks/domain` notebooks) is the Nextflow
+`acquire.nf` workflow: `make nextflow-acquire SAMPLESHEET=... ACQUIRE_TEST=--acquire_test`.
+To audit an existing acquisition, `python -m aspergillus_bioutility.steps.acquire.acquire_structures
+--verify --samplesheet <sheet>` runs a read-only S3 integrity check (per completed proteome,
+UniProt-TSV accessions vs S3 PDBs vs S3 FASTA → `v6_verification.csv`); it makes S3 list/get
+calls but downloads nothing, and exits non-zero on missing structures / dups / overlap.
 
-Via `make` (Snakemake):
+Via `make`:
 
 ```bash
 # Resolve the full ~16,500-OG list once (caches under ~/.cache/aspergillus-bioutility/)
@@ -285,11 +263,8 @@ OG0002624
 OG0002469
 EOF
 
-# Dry-run the DAG (recommended before any real run)
-make snakemake-dry OG_SPEC=ogs.txt SNAKE_MODE=domain_only
-
 # Execute
-make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=domain_only
+make nextflow RUN_ID=2026_07_x OG_SPEC=ogs.txt MODE=domain_only
 
 # Generate summary figures
 make figures
@@ -298,21 +273,13 @@ make figures
 make triage
 ```
 
-If a run dies partway through (transient S3 glitch, etc.), just re-invoke the same `make snakemake` line. The Makefile target passes `--rerun-incomplete --keep-going`, so Snakemake picks up exactly the (step, OG) jobs that are missing or stale.
+If a run dies partway through (transient S3 glitch, etc.), re-invoke the same `make nextflow` line with `NFFLAGS=-resume` — Nextflow picks up exactly the (step, OG) tasks that are missing or stale.
 
 ### Less-common knobs
 
 The "Running the pipeline" snippet above covers the day-to-day path. The flags below cover things you don't normally need:
 
 ```bash
-# Disable KDE-based within-cluster sub-cluster splitting (it is ON by default; see ARCHITECTURE.md).
-# Use ENABLE_SUBCLUSTERING=false — never via SNAKEFLAGS=--config ... (Snakemake's
-# second --config silently overwrites the first; see the Makefile comment).
-make snakemake OG_SPEC=ogs.txt CORES=4 ENABLE_SUBCLUSTERING=false
-
-# Audit fold-redundancy decisions (cross-cluster contaminators, within-cluster multimodality).
-python scripts/ab_fold_redundancy.py --out data/fold_redundancy_ab/_report/
-
 # Tune TM-align parallelism per OG (use when a few large OGs dominate wall-clock).
 python -m aspergillus_bioutility.steps.tm_scores --orthogroups ogs.txt --parallel 1 --threads 8
 
@@ -324,9 +291,8 @@ python -c "from aspergillus_bioutility import paths; from aspergillus_bioutility
 
 | Target | What |
 |---|---|
-| `make snakemake-dry` | Dry-run the DAG, show what would execute |
-| `make snakemake` | Execute the DAG. Override `OG_SPEC`, `CORES`, `SNAKE_MODE`, `RUN_ID`, `DOMAIN_METHOD` (`per_protein`\|`foldseek_cath`), `SUPERSPLIT`. |
-| `make snakemake-clean` | Wipe Snakemake state, per-OG result fragments, atomic-write partials, S3-write sentinels, and `.incomplete` markers (forces full re-run) |
+| `make nextflow` | Execute the DAG (local Nextflow). Set `RUN_ID`; override `OG_SPEC`, `MODE`, `SUPERSPLIT`. Pass `NFFLAGS=-resume` to pick up a partial run. |
+| `make nextflow-acquire` | Run the once-per-species-set reference/structure bootstrap (`acquire.nf`). Set `SAMPLESHEET`; `ACQUIRE_TEST=--acquire_test` for a smoke test. |
 | `make figures` | Re-execute the summary-figures notebook in place. `STYLE=arcadia` applies Arcadia styling (default: legacy); `FIGURES_DEST`, `MAX_PER_OG` override behaviour. |
 | `make triage` | Rank per-modality outliers, flag cross-modality candidates, annotate with UniProt gene names (`data/triage/`). Override knobs via `TOP_N`, `PHYSCHEM_Z`, `RF_THRESHOLD`, `TRIAGE_FLAGS`. |
 | `make lint` / `make format` / `make pre-commit` | Standard housekeeping |
@@ -334,38 +300,34 @@ python -c "from aspergillus_bioutility import paths; from aspergillus_bioutility
 ### Switching to `--mode full`
 
 ```bash
-make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=full
+make nextflow RUN_ID=2026_07_x OG_SPEC=ogs.txt MODE=full
 ```
 
-Same Snakefile, same outputs already in place are reused. Only the three additional whole-protein steps (`tm_scores`, `patristic_distances`, `properties_outliers`) execute.
+Outputs already in place are reused. Only the three additional whole-protein steps (`tm_scores`, `patristic_distances`, `properties_outliers`) execute.
 
-### Running a specific domain-splitting method
+### Running domain splitting
 
-`foldseek_cath` + `SUPERSPLIT` is the **default** — `make snakemake` needs no extra flags:
+Fold-CATH splitting with `SUPERSPLIT` is the default — `make nextflow` needs no extra flags:
 
 ```bash
 # default: fold-CATH splitting + supersplit (structured members only)
-make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=domain_only
+make nextflow RUN_ID=2026_07_x OG_SPEC=ogs.txt MODE=domain_only
 
 # opt out of supersplit (pool within-protein-recurrent subtypes as _copy1/_copy2)
-make snakemake OG_SPEC=ogs.txt CORES=4 SNAKE_MODE=domain_only SUPERSPLIT=false
-
-# use the TED `per_protein` method instead (covers structureless taxa too)
-make snakemake OG_SPEC=ogs.txt CORES=4 DOMAIN_METHOD=per_protein
+make nextflow RUN_ID=2026_07_x OG_SPEC=ogs.txt MODE=domain_only SUPERSPLIT=false
 ```
 
-See **Domain-splitting methods** above for what each method does and covers. Everything downstream
-is method-agnostic — only the domain boundaries/labels change. (CATH50 auto-downloads from S3 on
-first use, ~3 GB, cached under `data/reference/` — see `data/reference/README.md`.)
+See **Domain splitting** above for what the method does and covers. (CATH50 lives under
+`data/reference/`, built from source — see `data/reference/README.md`.)
 
 ### Pinning the `run_id`
 
-`run_id: auto` resolves to `${YYYY_MM}_${git_short_sha}` on the **first** invocation, then becomes **sticky** — subsequent invocations reuse the value recorded in `data/summaries/pipeline.lock` so a multi-commit analysis doesn't scatter outputs across multiple S3 prefixes. To explicitly start fresh, `make snakemake-clean` (which removes `pipeline.lock`).
+`run_id: auto` resolves to `${YYYY_MM}_${git_short_sha}` on the **first** invocation, then becomes **sticky** — subsequent invocations reuse the value recorded in `data/summaries/pipeline.lock` so a multi-commit analysis doesn't scatter outputs across multiple S3 prefixes. To explicitly start fresh, remove `data/summaries/pipeline.lock`.
 
 To pin a deliberate label for a single invocation, pass `RUN_ID` on the command line — this wins over the YAML value and resolves the S3 prefix accordingly:
 
 ```bash
-make snakemake OG_SPEC=ogs.txt CORES=8 SNAKE_MODE=domain_only RUN_ID=2026_06_full473
+make nextflow OG_SPEC=ogs.txt MODE=domain_only RUN_ID=2026_06_full473
 ```
 
 To pin permanently, edit `pipeline/pipeline.yaml`:
@@ -538,15 +500,15 @@ The four derived steps (`domain_scoping`, `patristic_peripherality`, `structural
 
 End-to-end full-mode integration smoke ran in 484 s on OG0003085 (all steps chained through the canonical `paths.*` URIs; the 484 s figure predates the `msa_complexity` step).
 
-**Snakemake ↔ Nextflow parity (2026-07-14):** the Nextflow port produces byte-identical scientific output to Snakemake — an independent from-scratch recompute of the 11-OG functional-test set (`domain_only`, `foldseek_cath`, `supersplit`) matched all 8 summary CSVs on every scientific column (only the run-id-bearing `paths_written` differs), including `domain_rf` `norm_rf` within the ~1 % `-fast` tolerance.
+**Nextflow parity validation (2026-07-14):** the Nextflow pipeline was validated to produce byte-identical scientific output to the earlier Snakemake reference implementation — an independent from-scratch recompute of the 11-OG functional-test set (`domain_only`, `foldseek_cath`, `supersplit`) matched all 8 summary CSVs on every scientific column (only the run-id-bearing `paths_written` differs), including `domain_rf` `norm_rf` within the ~1 % `-fast` tolerance.
 
 ---
 
 ## Single-OG debugging — the legacy notebooks
 
-The notebooks under `notebooks/legacy/` are kept for **interactive single-OG inspection**. They have the same algorithms as the Snakemake steps but with full plot output and exploratory cells. Use them when you need to look at one OG in depth.
+The notebooks under `notebooks/legacy/` are kept for **interactive single-OG inspection**. They have the same algorithms as the pipeline steps but with full plot output and exploratory cells. Use them when you need to look at one OG in depth.
 
-| Notebook | Equivalent Snakemake step |
+| Notebook | Equivalent pipeline step |
 |---|---|
 | `notebooks/legacy/domain_splitting.ipynb` | `aspergillus_bioutility.lib.domain_splitting.process_orthogroup` |
 | `notebooks/legacy/domain_properties.ipynb` | `aspergillus_bioutility.lib.domain_properties.process_orthogroup` |
@@ -561,13 +523,13 @@ The orchestrator and CLI are the **canonical** entry points; the notebooks are r
 
 ## Compute specifications
 
-The pipeline was developed and validated on a single MacBook (8 cores, 16 GB RAM, ~300 GB SSD). Corpus-scale runs are the domain of the Nextflow port on AWS Batch — see `pipeline/nextflow/NEXT_STEPS.md`.
+The pipeline was developed and validated on a single MacBook (8 cores, 16 GB RAM, ~300 GB SSD).
 
 External binaries:
-- HMMER (`hmmscan`, `hmmpress`, `hmmbuild`, `hmmsearch`) — Pfam path + HMM projection
 - MAFFT — alignment for `domain_rf`
 - IQ-TREE — ML trees for `domain_rf`
 - foldseek (`foldseek=10.941cd33`) — structural search vs CATH50 for the `foldseek_cath` domain-splitting method
+- HMMER (`hmmscan`, `hmmpress`, `hmmbuild`, `hmmsearch`) — shipped in the env but **not used by the pipeline** (retained for future use)
 - `tmtools` Python package — TM-align for `domain_splitting`'s fold-redundancy detection, `tm_scores`, and `og_structural_alignment` (member superposition)
 
 ---
@@ -576,4 +538,4 @@ External binaries:
 
 See how we recognize [feedback and contributions to our code](https://github.com/Arcadia-Science/arcadia-software-handbook/blob/main/guides-and-standards/guide--credit-for-contributions.md).
 
-Design rationale lives in `ARCHITECTURE.md` (how the pipeline is built, storage strategy, decisions log), the scientific methods + tool/version provenance in `Methods.md`, the delivery history in `CHANGELOG.md`, and the Nextflow (AWS-scale) orchestrator in `pipeline/nextflow/README.md`. When changing a knob or path, update the corresponding entry in the "Decisions" table at the bottom of `ARCHITECTURE.md` so future contributors don't have to re-derive the answer.
+Design rationale lives in `ARCHITECTURE.md` (how the pipeline is built, storage strategy, decisions log), the scientific methods + tool/version provenance in `Methods.md`, the delivery history in `CHANGELOG.md`, and the Nextflow orchestrator in `pipeline/nextflow/README.md`. When changing a knob or path, update the corresponding entry in the "Decisions" table at the bottom of `ARCHITECTURE.md` so future contributors don't have to re-derive the answer.

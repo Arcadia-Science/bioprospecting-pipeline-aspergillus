@@ -280,9 +280,9 @@ def aggregate_discordance(
     paths_written: list[str] = []
 
     # Write the S3 per-pair discordance FIRST and the local summary LAST. The
-    # Snakefile tracks only the local summary; if the S3 write fails partway,
-    # the local summary will not exist and Snakemake retries the rule. The
-    # earlier order (local first, S3 second) silently succeeded the rule even
+    # orchestrator tracks only the local summary; if the S3 write fails partway,
+    # the local summary will not exist and the orchestrator retries the step. The
+    # earlier order (local first, S3 second) silently succeeded the step even
     # when the S3 upload failed.
     pair_uri = paths.pair_discordance(cfg=cfg)
     buf = _stdlib_io.BytesIO()

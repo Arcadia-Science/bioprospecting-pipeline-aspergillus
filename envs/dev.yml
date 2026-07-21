@@ -2,6 +2,9 @@ channels:
   - conda-forge
   - bioconda
   - defaults
+# All dependencies are pinned to exact versions for reproducibility. These are the
+# versions verified working together (full test suite + a local domain_only run) on
+# osx-64 / Apple Silicon under Rosetta. Bump deliberately, not via an open range.
 dependencies:
   # Python + dev tooling
   - python=3.12.0
@@ -9,40 +12,46 @@ dependencies:
   - pre-commit=3.5.0
   - ruff=0.4.8
   - jupyter=1.0.0
-  - ipykernel
+  - ipykernel=7.3.0
 
   # Core scientific stack used by every step lib
-  - numpy
-  - pandas
-  - scipy
-  - scikit-learn
-  - matplotlib
-  - biopython
-  - ete3
+  - numpy=2.4.2
+  - pandas=3.0.0
+  - scipy=1.17.0
+  - scikit-learn=1.8.0
+  - matplotlib=3.10.8
+  - biopython=1.86
+  - ete3=3.1.3
 
   # External bio-tools (subprocess-called by the pipeline)
-  - mafft        # alignment for domain_rf
-  - iqtree=3.1.2  # ML trees for domain_rf (pinned to match Methods.md + the container env)
-  - hmmer        # hmmscan / hmmpress / hmmbuild / hmmsearch for domain_splitting
-  - foldseek=10.941cd33  # structural search vs CATH50 for the fold-CATH domain-splitting method
+  - mafft=7.526   # alignment for domain_rf
+  - iqtree=3.1.2  # ML trees for domain_rf
+  - hmmer=3.4     # hmmscan / hmmpress / hmmbuild / hmmsearch (kept for future use)
+  # structural search vs CATH50 for the fold-CATH domain-splitting method.
+  # Pinned to 9.427df8a, not 10.x: the bioconda macOS build of foldseek 10 is
+  # AVX2-only with no runtime CPU dispatch, so it SIGILLs (illegal instruction)
+  # under Rosetta 2 on Apple Silicon. 9.427df8a is a generic/SSE build that runs.
+  # NOTE: v10 defaults --mask-n-repeat ON; v9 does not, a small behavioural delta.
+  - foldseek=9.427df8a
 
-  # Nextflow orchestrator (AWS-scale runs; coexists with Snakemake). Needs JDK 17+.
-  # If the solve is slow, install these in a separate env instead:
-  #   mamba create -n nextflow-env -c bioconda -c conda-forge 'nextflow>=24' 'openjdk>=17'
-  - nextflow
-  - openjdk>=17
+  # Nextflow orchestrator (local execution).
+  #   - nextflow: the unpinned bioconda spec can resolve to ancient builds (0.25.x)
+  #     whose launcher only accepts Java 1.7/1.8 and rejects modern JDKs.
+  #   - openjdk: Nextflow's launcher rejects JDK >=24 as unsupported; 23.0.2 is the
+  #     verified-working JDK for this nextflow build.
+  - nextflow=26.04.6
+  - openjdk=23.0.2
 
   # S3 / config
-  - boto3
-  - s3fs
-  - fsspec
-  - pyyaml
-  - joblib
+  - boto3=1.43.46
+  - s3fs=2026.6.0
+  - fsspec=2026.6.0
+  - pyyaml=6.0.3
+  - joblib=1.5.3
 
   # Pip-only deps
   - pip:
-      - tmtools         # Python wrapper for TM-align (domain_splitting fold-redundancy + tm_scores)
-      - snakemake       # orchestrator
-      - moto[server]    # S3 mocking for tests
-      - arcadia-pycolor # Arcadia figure styling (make figures STYLE=arcadia); optional — the
-                        # figures notebook falls back to the default style if it's absent
+      - tmtools==0.3.0         # Python wrapper for TM-align (domain_splitting fold-redundancy + tm_scores)
+      - moto[server]==5.2.2    # S3 mocking for tests
+      - arcadia-pycolor==0.8.0 # Arcadia figure styling (make figures STYLE=arcadia); optional — the
+                               # figures notebook falls back to the default style if it's absent

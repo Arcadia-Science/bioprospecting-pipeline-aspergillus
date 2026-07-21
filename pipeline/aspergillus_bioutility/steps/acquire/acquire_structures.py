@@ -6,7 +6,7 @@ proteome's accession list from UniProt, downloads each accession's AlphaFold v6
 PDB from the AFDB API, validates it, and uploads it to
 ``s3://<bucket>/<structures_prefix>/<UPID>/<acc>.pdb``. It writes the per-proteome
 ``<UPID>_present_genes.txt`` (+ ``_missing_genes.txt`` / ``_completed_accessions.txt``
-checkpoint / ``_download_log.csv``) that ``lib.domain_splitting.build_accession_to_upid``
+checkpoint / ``_download_log.csv``) that ``lib.domain_common.build_accession_to_upid``
 reads.
 
 Idempotent/resumable: an append-only per-proteome checkpoint means a re-run only

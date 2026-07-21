@@ -21,7 +21,7 @@ def _get_cfg(cfg: Config | None) -> Config:
     No process-wide cache: a test or script that loads a non-default config
     must not be silently overridden by a stale singleton seeded earlier in
     the same process. The YAML read is cheap (microseconds), and callers in
-    the hot path (Snakefile, lib steps) all pass `cfg=` explicitly.
+    the hot path (orchestrator, lib steps) all pass `cfg=` explicitly.
     """
     if cfg is not None:
         return cfg
@@ -71,17 +71,6 @@ def complete_members(og: str, *, cfg: Config | None = None) -> str:
 def domain_index_local(*, cfg: Config | None = None) -> Path:
     cfg = _get_cfg(cfg)
     return _local(cfg, "summaries", "domain_index.csv")
-
-
-def fold_redundancy_ab_local(og: str, *, cfg: Config | None = None) -> Path:
-    """Per-OG side artefact comparing the fold-redundancy merge rule (median
-    cross-cluster TM ≥ 0.9) against a Mann-Whitney U alternative. Populated by
-    `lib/domain_splitting.compute_cluster_fold_groups` when its ab_log_path is
-    set; consumed by `scripts/ab_fold_redundancy.py`. The production partition
-    is unaffected — this file only records what each rule WOULD have done.
-    """
-    cfg = _get_cfg(cfg)
-    return _local(cfg, "fold_redundancy_ab", f"{og}.csv")
 
 
 # ---------------------------------------------------------------------------
