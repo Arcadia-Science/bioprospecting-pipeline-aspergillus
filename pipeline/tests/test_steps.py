@@ -230,9 +230,7 @@ def test_domain_splitting_driver_writes_summary_and_returns_zero(
     local_cfg_path, og_file, monkeypatch
 ):
     """The standalone domain_splitting CLI dispatches to the CATH splitter."""
-    monkeypatch.setattr(
-        step_ds.cath_lib, "process_orthogroup_cath", lambda *a, **k: _mock_result()
-    )
+    monkeypatch.setattr(step_ds.cath_lib, "process_orthogroup_cath", lambda *a, **k: _mock_result())
     monkeypatch.setattr(
         step_ds.orthogroups, "resolve_orthogroups", lambda *a, **k: ["OG0000001", "OG0000002"]
     )
