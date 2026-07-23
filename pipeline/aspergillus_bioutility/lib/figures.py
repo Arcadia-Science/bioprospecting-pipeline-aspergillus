@@ -39,9 +39,17 @@ from pathlib import Path
 import boto3
 import matplotlib.pyplot as plt
 import pandas as pd
+from asp_core import colors as _colors
 from asp_core.features import PHYS_DRIVER_FEATURES as _PHYS_DRIVER_FEATURES
-from asp_core.modality import classify_signature
-from asp_core.thresholds import DRIVER_Z_THRESHOLD as _PHYS_DRIVER_Z_THRESHOLD
+from asp_core.modality import MODALITY_ORDER, classify_signature
+from asp_core.thresholds import (
+    ATTR_SHARE_VMAX,
+    DRIVER_ATTR_SHARE_THRESHOLD,
+    Z_VMAX,
+)
+from asp_core.thresholds import (
+    DRIVER_Z_THRESHOLD as _PHYS_DRIVER_Z_THRESHOLD,
+)
 
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
@@ -754,12 +762,14 @@ details.og-section[open] summary::before {{ content: "▾ "; }}
 </div>
 
 <script id="gallery-data" type="application/json">{json_data}</script>
+<script id="gallery-constants" type="application/json">{constants_json}</script>
 
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
 
 <script>
 const DATA = JSON.parse(document.getElementById('gallery-data').textContent);
+const CONST = JSON.parse(document.getElementById('gallery-constants').textContent);
 
 // ---------- Triage-table column layout ----------
 // Column order MUST match the row array assembled below in tableData.map().
@@ -793,38 +803,19 @@ const NUMERIC_COLS = [
 // Physchem driver features — display order, short label, hover tooltip.
 // Must match `_PHYS_DRIVER_FEATURES` on the Python side so reader-learned
 // "first dot = charge" actually holds across every row.
-const PHYS_DRIVER_FEATURES = [
-    ["charge_at_pH_7",          "chg",    "charge at pH 7"],
-    ["isoelectric_point",       "pI",     "isoelectric point"],
-    ["gravy_kyte_doolittle",    "GRAVY",  "GRAVY hydropathy"],
-    ["aromaticity",             "aro",    "aromaticity"],
-    ["flexibility_mean",        "flex",   "flexibility (Vihinen)"],
-    ["instability_index",       "instab", "instability index"],
-    ["molar_ext_coeff_reduced", "ε280",   "extinction coefficient (reduced)"],
-    ["acid_charge_shift",       "acidΔ",  "acid charge shift (charge pH3 − pH7)"],
-    ["cys_fraction",            "cys",    "cysteine fraction (disulfide proxy)"],
-    ["glyc_sequon_density",     "glyc",   "N-glycosylation sequon density"],
-    ["surface_charge_at_pH7",   "sChg",   "surface charge at pH 7 (SASA-exposed)"],
-    ["surface_gravy",           "sGRV",   "surface hydropathy (SASA-exposed)"],
-    ["frac_charged_surface",    "sChgF",  "charged fraction of surface residues"],
-    ["n_salt_bridges_per100",   "salt",   "salt bridges per 100 residues"],
-];
-const PHYS_DRIVER_Z_THRESHOLD = 2.0;
-// A feature carrying >= this SHARE of a member's positive iForest attribution
-// mass is a "driver" and gets a dot on its bottom-left triangle (mirrors
-// domain_properties.DRIVER_ATTR_SHARE_THRESHOLD). Below the threshold the
-// triangle still fills continuously — the dot only marks the crossing.
-const PHYS_DRIVER_ATTR_SHARE_THRESHOLD = 0.15;
-const ATTR_SHARE_VMAX = 0.6;  // share at which the triangle saturates
-
-// ---------- z-score sparkline (matches coolwarm: blue<0, red>0) ----------
-const Z_VMAX = 5;  // visual scaling reference; >|5| saturates
+// Physchem-driver display constants, from asp-core via the gallery-constants
+// script (features/thresholds/vmax/colours) — one source, no transcription.
+const PHYS_DRIVER_FEATURES = CONST.features;
+const PHYS_DRIVER_Z_THRESHOLD = CONST.zThreshold;
+const PHYS_DRIVER_ATTR_SHARE_THRESHOLD = CONST.attrShareThreshold;
+const ATTR_SHARE_VMAX = CONST.attrShareVmax;
+const Z_VMAX = CONST.zVmax;
 function zColor(z) {{
     if (z === null || z === undefined || isNaN(z)) return null;
     const intensity = Math.min(1, Math.abs(z) / Z_VMAX);
     const alpha = 0.25 + 0.75 * intensity;
-    if (z >= 0) return `rgba(214, 39, 40, ${{alpha}})`;  // red for positive (peripheral)
-    return `rgba(31, 119, 180, ${{alpha}})`;             // blue for negative (central)
+    if (z >= 0) return `rgba(${{CONST.colors.zPos}}, ${{alpha}})`;
+    return `rgba(${{CONST.colors.zNeg}}, ${{alpha}})`;
 }}
 function zCell(z, isZFlag, isQFlag, qValue) {{
     if (z === null || z === undefined || isNaN(z)) {{
@@ -864,9 +855,9 @@ function sparkline(row) {{
 // fill. Transparent only when z is missing.
 function zTriFill(z) {{
     if (z === null || z === undefined || isNaN(z)) return "transparent";
-    const a = 0.15 + 0.85 * Math.min(1, Math.abs(z) / Z_VMAX);
-    if (z >= 0) return `rgba(214, 39, 40, ${{a}})`;   // red = higher
-    return `rgba(31, 119, 180, ${{a}})`;              // blue = lower
+    const a = CONST.colors.zAlpha[0] + CONST.colors.zAlpha[1] * Math.min(1, Math.abs(z) / Z_VMAX);
+    if (z >= 0) return `rgba(${{CONST.colors.zPos}}, ${{a}})`;
+    return `rgba(${{CONST.colors.zNeg}}, ${{a}})`;
 }}
 // Fill colour for the iForest-attribution (bottom-left) triangle: a GREYSCALE
 // intensity carrying MAGNITUDE only — fills for ANY feature the forest keyed on
@@ -879,8 +870,8 @@ function attrTriFill(share, z) {{
     if (share === null || share === undefined || isNaN(share) || share <= 0) {{
         return "transparent";
     }}
-    const a = 0.12 + 0.88 * Math.min(1, share / ATTR_SHARE_VMAX);
-    return `rgba(70, 70, 70, ${{a}})`;  // greyscale intensity = attribution magnitude
+    const a = CONST.colors.attrAlpha[0] + CONST.colors.attrAlpha[1] * Math.min(1, share / ATTR_SHARE_VMAX);
+    return `rgba(${{CONST.colors.attrGrey}}, ${{a}})`;  // greyscale intensity = attribution magnitude
 }}
 // Normalise an attribution vector to each feature's share of the POSITIVE
 // (toward-outlier) mass — mirrors `figures.phys_attr_share` on the Python side.
@@ -1290,6 +1281,28 @@ def phys_attr_share(attr_by_feature: dict[str, float]) -> dict[str, float]:
     return {f: v / total for f, v in pos.items()}
 
 
+def _gallery_constants_json() -> str:
+    """Physchem-driver display constants serialized from asp-core for the gallery
+    JS, so the embedded page derives the feature list, thresholds, and colours
+    from one source instead of transcribing them into JavaScript literals."""
+    consts = {
+        "features": [list(f) for f in _PHYS_DRIVER_FEATURES],
+        "zThreshold": _PHYS_DRIVER_Z_THRESHOLD,
+        "attrShareThreshold": DRIVER_ATTR_SHARE_THRESHOLD,
+        "attrShareVmax": ATTR_SHARE_VMAX,
+        "zVmax": Z_VMAX,
+        "modalityOrder": list(MODALITY_ORDER),
+        "colors": {
+            "zPos": ", ".join(str(x) for x in _colors.Z_POS_RGB),
+            "zNeg": ", ".join(str(x) for x in _colors.Z_NEG_RGB),
+            "attrGrey": ", ".join(str(x) for x in _colors.ATTR_GREY_RGB),
+            "zAlpha": [_colors.Z_ALPHA_MIN, _colors.Z_ALPHA_SPAN],
+            "attrAlpha": [_colors.ATTR_ALPHA_MIN, _colors.ATTR_ALPHA_SPAN],
+        },
+    }
+    return json.dumps(consts, ensure_ascii=False).replace("</", "<\\/")
+
+
 def _row_signature(row: dict, fdr: bool = True) -> str:
     """Modality signature class from the three axis flags. Delegates to
     `asp_core.classify_signature` so the CSV `signature` column and the MCP
@@ -1695,6 +1708,7 @@ def generate_gallery(
         triage_section=triage_section,
         per_og_section=per_og_section,
         json_data=json_data,
+        constants_json=_gallery_constants_json(),
         # Arcadia brand override for the page chrome (empty for default style).
         style_css=(_gallery_arcadia_css() if _fig_style == "arcadia" else ""),
     )
