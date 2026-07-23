@@ -932,6 +932,15 @@ def build(
     focal_col = None  # colour of the focal block in the arch bar; outlines the zoom track
     doms = (protein_arch or {}).get("domains") or []
     L = (protein_arch or {}).get("length")
+    # Per-domain modality glyph (mirrors the gallery cross-domain glyph): 3 marks =
+    # sequence tree / physicochemical / structural; o = outlier, - = tested-clean,
+    # · = not scored. From get_domain_detail's sibling summary, keyed by base domain
+    # name. Read from `detail` (not `d`) because the loop below rebinds `d`.
+    _glyph_by_dom = {
+        brief_style.base_domain(e.get("domain", "")): e.get("glyph", "")
+        for e in ((detail or {}).get("sibling_summary") or {}).get("protein_domains", [])
+        if e.get("glyph")
+    }
     if doms and L:
         dcolors = brief_style.domain_colors([d["label"] for d in doms], style)
         blocks = []
@@ -946,10 +955,12 @@ def build(
             if focal:
                 focal_l, focal_r, focal_base = left, left + width, base
                 focal_col = col
+            gl = _glyph_by_dom.get(base, "")
+            gl_html = f"<span class='arch-gl'> {esc(gl)}</span>" if gl else ""
             blocks.append(
                 f"<div class='arch-dom{' focal' if focal else ''}' "
                 f"style='left:{left:.1f}%;width:{width:.1f}%;background:{col}' "
-                f"title='{esc(d['label'])} · {ds}–{de}'><span>{esc(base)}</span></div>"
+                f"title='{esc(d['label'])} · {ds}–{de}'><span>{esc(base)}{gl_html}</span></div>"
             )
         # Funnel connector from the focal block (top) to the full track width
         # (bottom). Only when we located the focal domain in the manifest.
@@ -1126,6 +1137,15 @@ def build(
             " Dashed lines on the track mark the sites that fall inside this domain, "
             "each with its coloured ◆ at the site."
         )
+    # Per-domain modality glyph legend — prose, right after the functional-site note,
+    # rather than a block under the architecture bar. Explains the o/-/· marks on the
+    # schematic domain labels (the cross-domain view).
+    if _glyph_by_dom and arch_html:
+        func_sub += (
+            " Each domain in the schematic above is marked with its per-modality outlier "
+            "status (sequence tree, physicochemical, structural): o = outlier, - = "
+            "tested-clean, · = not scored, so a flagged sibling domain is visible at a glance."
+        )
 
     # Label the track (the zoomed focal domain) in the blank left gutter, so it reads
     # as the same domain the architecture bar highlights — expanded.
@@ -1283,6 +1303,8 @@ TEMPLATE = """<!doctype html>
      connector fanning from the focal block to the full-width track below.
      Colours match the OG-alignment viewer + 2D plots. */
   .arch-cap{{font-family:var(--mono);font-size:11px;color:var(--ink-faint);margin:0 0 9px}}
+  /* per-domain modality glyph appended to the block label (legend is in the prose) */
+  .arch-dom .arch-gl{{letter-spacing:2px;font-weight:400;opacity:.92}}
   .arch-cap b{{color:var(--ink-soft)}}
   .arch-bar{{position:relative;height:28px;border-radius:6px;background:var(--line);overflow:visible}}
   .arch-dom{{position:absolute;top:0;bottom:0;border-radius:5px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-family:var(--mono);font-size:10px}}

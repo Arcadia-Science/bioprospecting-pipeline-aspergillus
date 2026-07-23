@@ -310,7 +310,7 @@ def test_gallery_embeds_split_driver_viz(tmp_path, cfg_with_bucket):
     assert "attrTriFill" in html and "attrShares" in html  # attribution JS
     assert "phys_drivers_attr" in html  # reads the attribution vector
     assert "IsolationForest attribution" in html  # legend explains the 2nd signal
-    assert "multivariate-only" in html  # purple case documented
+    assert "greyscale" in html  # attribution triangle shown as greyscale magnitude
 
 
 def test_gallery_embeds_cross_domain_context(tmp_path, cfg_with_bucket):

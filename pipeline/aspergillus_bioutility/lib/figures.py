@@ -420,9 +420,7 @@ def reconcile_run_id_with_gallery_meta(cfg):
         f"match the figures/triage data on disk (set ASPERGILLUS_OVERRIDE_RUN_ID to "
         f"force a specific run)."
     )
-    cfg = replace(
-        cfg, run_id=meta_run, s3_prefix=cfg.s3_prefix.replace(cfg.run_id, meta_run)
-    )
+    cfg = replace(cfg, run_id=meta_run, s3_prefix=cfg.s3_prefix.replace(cfg.run_id, meta_run))
     return cfg, note
 
 
@@ -896,24 +894,19 @@ function zTriFill(z) {{
     if (z >= 0) return `rgba(214, 39, 40, ${{a}})`;   // red = higher
     return `rgba(31, 119, 180, ${{a}})`;              // blue = lower
 }}
-// Fill colour for the iForest-attribution (bottom-left) triangle: continuous —
-// fills for ANY feature the forest keyed on (positive toward-outlier share),
-// alpha scaling with that share. Hue follows the feature's marginal-z SIGN (same
-// red=higher / blue=lower language as the top-right), so the two triangles read
-// as one colour system; a neutral grey covers the rare case of attribution with
-// no marginal z at all. The share>=15% crossing is marked by a dot, not the fill;
-// a dotted bottom-left with an undotted top-right IS the "multivariate-only"
-// driver (the forest keyed on it though it is not marginally extreme) — the dot
-// pattern carries that, so no separate hue is needed. Transparent only when the
-// feature carries no positive attribution.
+// Fill colour for the iForest-attribution (bottom-left) triangle: a GREYSCALE
+// intensity carrying MAGNITUDE only — fills for ANY feature the forest keyed on
+// (positive toward-outlier share), darker with a larger share. Direction lives on
+// the z (top-right) triangle alone; the bottom-left deliberately does NOT repeat
+// it. The share>=15% crossing is marked by a dot, not the fill. Transparent only
+// when the feature carries no positive attribution. (z is unused, kept for a
+// stable call signature.)
 function attrTriFill(share, z) {{
     if (share === null || share === undefined || isNaN(share) || share <= 0) {{
         return "transparent";
     }}
-    const a = 0.15 + 0.85 * Math.min(1, share / ATTR_SHARE_VMAX);
-    if (z === null || z === undefined || isNaN(z)) return `rgba(120, 120, 120, ${{a}})`;  // no marginal z
-    if (z >= 0) return `rgba(214, 39, 40, ${{a}})`;   // red = higher
-    return `rgba(31, 119, 180, ${{a}})`;              // blue = lower
+    const a = 0.12 + 0.88 * Math.min(1, share / ATTR_SHARE_VMAX);
+    return `rgba(70, 70, 70, ${{a}})`;  // greyscale intensity = attribution magnitude
 }}
 // Normalise an attribution vector to each feature's share of the POSITIVE
 // (toward-outlier) mass — mirrors `figures.phys_attr_share` on the Python side.
@@ -1137,10 +1130,9 @@ function openDetail(og, domain, accession) {{
         html.push(driverSparkline(r));
         html.push('</div>');
         html.push('<p style="font-size:11px;color:var(--muted);margin:0 0 6px 0">'
-            + '◥ top-right = marginal z (dot = |z| ≥ 2) · ◣ bottom-left = IsolationForest '
-            + 'attribution (dot = ≥ 15% share). Both fill continuously (red = higher, '
-            + 'blue = lower); a dotted bottom-left with an undotted top-right = '
-            + 'multivariate-only driver.</p>');
+            + '◥ top-right = marginal z (red = higher, blue = lower, dot = |z| ≥ 2) · '
+            + '◣ bottom-left = IsolationForest attribution (greyscale, darker = larger '
+            + 'share, dot = ≥ 15%). Hover a square for exact values.</p>');
         if (drivers.length > 0) {{
             html.push('<ul style="margin:0 0 8px 0;padding-left:18px;font-size:12px">');
             for (const [, label, tip, z, share] of drivers) {{
@@ -1671,13 +1663,11 @@ def generate_gallery(
         "deeper = more extreme; a <strong>dot</strong> marks |z| ≥ 2 (marginally significant). "
         "<strong>◣ Bottom-left triangle = IsolationForest attribution</strong> (how much the fitted "
         "outlier model actually used this property to flag the domain, as its share of the "
-        "toward-outlier signal): filled continuously, deeper = larger share, "
-        "red/blue following the same higher/lower hue as the z triangle; a <strong>dot</strong> marks "
-        "share ≥ 15% (a driver). "
+        "toward-outlier signal): a <strong>greyscale</strong> intensity, darker = larger share "
+        "(magnitude only, no direction); a <strong>dot</strong> marks share ≥ 15% (a driver). "
         "The two can disagree: a dotted top-right with an undotted bottom-left is a property that "
         "<em>looks</em> unusual on its own but did not drive the model; a dotted bottom-left with an "
-        "undotted top-right is a <strong>multivariate-only driver</strong> the forest keyed on even "
-        "though it is not marginally extreme. "
+        "undotted top-right is a driver the model relied on that is not marginally extreme. "
         "Hover any square for both exact values.</p>"
         '<div class="colvis-controls" style="margin:6px 0 12px;font-size:13px;'
         'display:flex;gap:16px;align-items:center;flex-wrap:wrap">'
@@ -1695,7 +1685,7 @@ def generate_gallery(
         '<th title="modalities flagging at z >= 3.5 (effect-size threshold)">z-sig-mod</th>'
         '<th title="modalities flagging at BH q <= 0.05 (FDR-controlled)">fdr-sig-mod</th>'
         "<th>max z</th><th>min q</th><th>modalities</th>"
-        '<th title="per-physchem-feature drivers — split square, both triangles fill continuously: top-right = marginal z (dot at |z| ≥ 2), bottom-left = IsolationForest attribution share (dot at ≥ 15%)">physchem drivers</th>'
+        '<th title="per-physchem-feature drivers — split square: top-right = marginal z (red higher / blue lower, dot at |z| ≥ 2), bottom-left = IsolationForest attribution share (greyscale, darker = larger, dot at ≥ 15%)">physchem drivers</th>'
         '<th class="hidden-col">flags</th>'
         "</tr></thead><tbody></tbody></table></section>"
     )
