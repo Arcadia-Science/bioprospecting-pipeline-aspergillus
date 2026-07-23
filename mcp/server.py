@@ -484,91 +484,6 @@ def _fetch_structure_confidence(accession: str, og: str, domain: str) -> dict | 
     }
 
 
-def _og_fasta_prefixes() -> list[str]:
-    """S3 URI templates (with {og}) to try IN ORDER. Neither is a strict
-    superset, so we fall through to the second if the first lacks the OG.
-    Override with OUTLIER_OG_FASTA_PREFIXES (comma-separated)."""
-    env = os.environ.get("OUTLIER_OG_FASTA_PREFIXES")
-    if env:
-        return [p.strip() for p in env.split(",") if p.strip()]
-    base = "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/" "orthofinder/mcl"
-    return [
-        f"{base}/species_tree_og_fas/{{og}}.fa",
-        f"{base}/gene_tree_og_fas/{{og}}.fa",
-    ]
-
-
-def _accession_from_header(header: str) -> str:
-    """Header is '>{species-with-hyphens}_{source}|{accession}|...'; the UniProt
-    accession is the pipe-delimited field at index 1."""
-    parts = header.split("|")
-    return parts[1] if len(parts) >= 2 else header
-
-
-def _fetch_og_alignment(og: str, domain: str | None = None) -> dict | None:
-    """Fetch the OG's sequences from S3 as {accession: sequence}. These are FULL
-    UNTRIMMED CHAINS (same coordinate system as the TED env_from/env_to that
-    domain_start/domain_end use) — i.e. NOT a gapped MSA. `analyze_domain_
-    divergence` aligns them on the fly. Returns None if boto3/S3 unavailable or
-    the OG is in neither prefix. Tier-2 (lazy)."""
-    try:
-        import boto3
-    except ImportError:
-        return None
-    try:
-        s3 = boto3.client("s3")
-    except Exception:
-        return None
-    for tmpl in _og_fasta_prefixes():
-        uri = tmpl.format(og=og)
-        bucket, _, key = uri.removeprefix("s3://").partition("/")
-        try:
-            body = s3.get_object(Bucket=bucket, Key=key)["Body"].read().decode()
-        except Exception:
-            continue  # not in this prefix; try the next
-        raw = _parse_fasta(body)
-        if raw:
-            return {_accession_from_header(h): seq for h, seq in raw.items()}
-    return None
-
-
-def _ensure_aligned(seqs: dict) -> tuple[dict, bool]:
-    """Return (alignment, did_align_on_the_fly). Pass through if `seqs` are
-    already a gapped MSA (all equal length, gaps present); otherwise align the
-    chains in-process with FAMSA. FAMSA only inserts gaps, so each sequence's
-    ungapped residues keep their native chain numbering — the frame
-    domain_start/domain_end and projected feature positions live in."""
-    if not seqs:
-        return seqs, False
-    lengths = {len(s) for s in seqs.values()}
-    has_gaps = any(("-" in s) or ("." in s) for s in seqs.values())
-    if len(lengths) == 1 and has_gaps:
-        return seqs, False  # already aligned
-    from pyfamsa import Aligner, Sequence  # lazy; only when alignment is needed
-
-    cleaned = [
-        Sequence(k.encode(), v.replace("-", "").replace(".", "").encode()) for k, v in seqs.items()
-    ]
-    aln = Aligner(threads=1).align(cleaned)
-    return {s.id.decode(): s.sequence.decode() for s in aln}, True
-
-
-def _parse_fasta(text: str) -> dict:
-    """Minimal FASTA -> {id: sequence}. id is the token after '>' up to whitespace."""
-    out, sid, buf = {}, None, []
-    for line in text.splitlines():
-        if line.startswith(">"):
-            if sid is not None:
-                out[sid] = "".join(buf)
-            sid = line[1:].strip().split()[0]
-            buf = []
-        elif sid is not None:
-            buf.append(line.strip())
-    if sid is not None:
-        out[sid] = "".join(buf)
-    return out
-
-
 def _domain_number(domain: str) -> str | None:
     # Anchor on the `domain` token so a composite label can't pick a stray digit
     # run; fall back to any digit run for bare numeric inputs.
@@ -576,276 +491,6 @@ def _domain_number(domain: str) -> str | None:
     return m.group(1) if m else None
 
 
-def _domain_alignment_uri(og: str, domain: str, run_id: str) -> str | None:
-    """Pre-aligned per-domain MSA. Override the template with
-    OUTLIER_DOMAIN_ALN_URI_TEMPLATE (placeholders {run_id} {og} {n})."""
-    n = _domain_number(domain)
-    if n is None:
-        return None
-    tmpl = os.environ.get(
-        "OUTLIER_DOMAIN_ALN_URI_TEMPLATE",
-        # Matches `pipeline.yaml`'s `s3.bucket` / `s3.prefix` — `domain_rf`
-        # writes the per-domain MSAs under this layout. Confirmed against a
-        # real run URI (e.g. .../2026_06_test10_v4/domain_properties/...).
-        "s3://alphafold-v6-aspergillus-structures/"
-        "aspergillus_bioutility_pipeline/{run_id}/"
-        "domain_tree_analysis/domain_alignments/{og}_domain{n}.aln",
-    )
-    return tmpl.format(run_id=run_id, og=og, n=n)
-
-
-def _fetch_domain_alignment(og: str, domain: str) -> dict | None:
-    """Fetch the pre-aligned per-domain MSA as {accession: gapped_seq}, or None.
-    Preferred over full-chain+FAMSA: it is the alignment the trees were built
-    from, at the outlier's own granularity. Tier-2 (lazy)."""
-    try:
-        import boto3
-    except ImportError:
-        return None
-    run_id = _load_data().get("metadata", {}).get("run_id")
-    if not run_id:
-        return None
-    uri = _domain_alignment_uri(og, domain, run_id)
-    if not uri:
-        return None
-    bucket, _, key = uri.removeprefix("s3://").partition("/")
-    try:
-        body = boto3.client("s3").get_object(Bucket=bucket, Key=key)["Body"].read().decode()
-    except Exception:
-        return None
-    raw = _parse_fasta(body)
-    return {_accession_from_header(h): seq for h, seq in raw.items()} or None
-
-
-def _map_ungapped_to_chain(ungapped: str, full_chain: str, start_hint: int = 1) -> list[int] | None:
-    """Map each residue of `ungapped` (a domain's residues, in order) to its
-    1-based position in `full_chain`, by greedy in-order matching from
-    start_hint. Robust to insertion-trimming in the domain alignment (residues
-    removed from the alignment are simply skipped over in the chain). Returns
-    one chain position per ungapped residue, or None if matching breaks."""
-    positions = []
-    ptr = max(0, start_hint - 1)
-    for aa in ungapped:
-        while ptr < len(full_chain) and full_chain[ptr] != aa:
-            ptr += 1
-        if ptr >= len(full_chain):
-            return None  # could not place this residue — give up, signal caller
-        positions.append(ptr + 1)
-        ptr += 1
-    return positions
-
-
-def _conservation_profile(alignment: dict, gap_chars: str = "-.") -> list[dict]:
-    """Per-column consensus, conservation, and occupancy. Conservation is the
-    modal residue's frequency over ALL sequences (gaps count against it), so a
-    column where only one sequence has a residue does NOT read as conserved.
-    Occupancy is the non-gap fraction."""
-    if not alignment:
-        return []
-    seqs = list(alignment.values())
-    n_total = len(seqs)
-    ncol = max(len(s) for s in seqs)
-    profile = []
-    for c in range(ncol):
-        col = [s[c] for s in seqs if c < len(s) and s[c] not in gap_chars]
-        if not col:
-            profile.append({"consensus": None, "conservation": 0.0, "occupancy": 0.0})
-            continue
-        counts: dict[str, int] = {}
-        for aa in col:
-            counts[aa] = counts.get(aa, 0) + 1
-        consensus = max(counts, key=counts.get)
-        profile.append(
-            {
-                "consensus": consensus,
-                "conservation": counts[consensus] / n_total,  # gaps count against
-                "occupancy": len(col) / n_total,
-            }
-        )
-    return profile
-
-
-# ---------------------------------------------------------------------------
-# Physicochemical distance between the consensus and the target residue, so a
-# consumer can rank/colour a substitution by HOW different the swap is — not
-# just that it differs. Two complementary metrics are emitted per position:
-#   * grantham           — Grantham (1974) on the conventional 0..215 scale
-#                          (side-chain composition, polarity, volume). Standard,
-#                          but barely registers a change in formal charge.
-#   * driver_divergence  — 0..100, Euclidean over standardized charge,
-#                          hydropathy, aromaticity, volume — charge-sensitive,
-#                          aligned to the physchem axis's own feature families.
-# Self-contained (the server is deployed without the pipeline/scripts on path).
-# ---------------------------------------------------------------------------
-_GRANTHAM_PROPS = {
-    "S": (1.42, 9.2, 32.0),
-    "R": (0.65, 10.5, 124.0),
-    "L": (0.0, 4.9, 111.0),
-    "P": (0.39, 8.0, 32.5),
-    "T": (0.71, 8.6, 61.0),
-    "A": (0.0, 8.1, 31.0),
-    "V": (0.0, 5.9, 84.0),
-    "G": (0.74, 9.0, 3.0),
-    "I": (0.0, 5.2, 111.0),
-    "F": (0.0, 5.2, 132.0),
-    "Y": (0.20, 6.2, 136.0),
-    "C": (2.75, 5.5, 55.0),
-    "H": (0.58, 10.4, 96.0),
-    "Q": (0.89, 10.5, 85.0),
-    "N": (1.33, 11.6, 56.0),
-    "K": (0.33, 11.3, 119.0),
-    "D": (1.38, 13.0, 54.0),
-    "E": (0.92, 12.3, 83.0),
-    "M": (0.0, 5.7, 105.0),
-    "W": (0.13, 5.4, 170.0),
-}
-_G_ALPHA, _G_BETA, _G_GAMMA, _G_SCALE = 1.833, 0.1018, 0.000399, 50.723
-_KD_HYDRO = {
-    "A": 1.8,
-    "R": -4.5,
-    "N": -3.5,
-    "D": -3.5,
-    "C": 2.5,
-    "E": -3.5,
-    "Q": -3.5,
-    "G": -0.4,
-    "H": -3.2,
-    "I": 4.5,
-    "L": 3.8,
-    "K": -3.9,
-    "M": 1.9,
-    "F": 2.8,
-    "P": -1.6,
-    "S": -0.8,
-    "T": -0.7,
-    "W": -0.9,
-    "Y": -1.3,
-    "V": 4.2,
-}
-_CHG = {"D": -1.0, "E": -1.0, "K": 1.0, "R": 1.0, "H": 0.1}
-_AROM = set("FWY")
-
-
-def _grantham(a: str | None, b: str | None) -> float | None:
-    pa, pb = _GRANTHAM_PROPS.get(a or ""), _GRANTHAM_PROPS.get(b or "")
-    if pa is None or pb is None:
-        return None
-    dc, dp, dv = pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2]
-    return (_G_ALPHA * dc * dc + _G_BETA * dp * dp + _G_GAMMA * dv * dv) ** 0.5 * _G_SCALE
-
-
-def _driver_vectors() -> dict[str, list[float]]:
-    import statistics as _st
-
-    aas = list(_GRANTHAM_PROPS)
-    cols = {
-        "charge": [_CHG.get(a, 0.0) for a in aas],
-        "hydropathy": [_KD_HYDRO[a] for a in aas],
-        "aromaticity": [1.0 if a in _AROM else 0.0 for a in aas],
-        "volume": [_GRANTHAM_PROPS[a][2] for a in aas],
-    }
-    z = {
-        n: [(v - _st.fmean(vals)) / (_st.pstdev(vals) or 1.0) for v in vals]
-        for n, vals in cols.items()
-    }
-    return {a: [z[n][i] for n in cols] for i, a in enumerate(aas)}
-
-
-_DRIVER_VEC = _driver_vectors()
-
-
-def _driver_raw(a: str | None, b: str | None) -> float | None:
-    va, vb = _DRIVER_VEC.get(a or ""), _DRIVER_VEC.get(b or "")
-    if va is None or vb is None:
-        return None
-    return sum((x - y) ** 2 for x, y in zip(va, vb, strict=False)) ** 0.5
-
-
-_DRIVER_MAX = max(_driver_raw(a, b) for a in _DRIVER_VEC for b in _DRIVER_VEC)
-
-
-def _physchem_divergence(cons: str | None, tgt: str | None) -> dict:
-    """`grantham` (0..215) and `driver_divergence` (0..100) for a consensus->
-    target swap. Both None for a gap/indel or non-standard residue."""
-    g = _grantham(cons, tgt)
-    d = _driver_raw(cons, tgt)
-    return {
-        "grantham": None if g is None else round(g, 1),
-        "driver_divergence": None if d is None else round(d / _DRIVER_MAX * 100, 1),
-    }
-
-
-def _divergent_conserved_positions(
-    alignment: dict,
-    target_id: str,
-    conservation_threshold: float = 0.9,
-    domain_span: tuple[int, int] | None = None,
-    gap_chars: str = "-.",
-) -> dict:
-    """Where does `target_id` break otherwise-conserved columns of its OG MSA?
-
-    Returns positions that are conserved across the group (modal-residue freq >=
-    threshold) but where the target carries a different residue. Each is mapped
-    to the target's own 1-based residue number (ungapped), so it is reported in
-    the target protein's coordinates — no cross-species numbering. If domain_span
-    (start, end in target residue numbers) is given, restrict to the domain.
-
-    This is the species-agnostic, within-tree confirmation primitive: the same
-    columns can carry a functional-site annotation projected from ANY member, so
-    overlap is checked in the alignment frame, not against a human reference.
-    """
-    if target_id not in alignment:
-        return {"error": f"{target_id} not in alignment", "positions": []}
-    # Conservation is measured over the BACKGROUND (every member except the
-    # target). Including the target would let its own deviation lower the column
-    # and hide the very signal we want — especially in small orthogroups.
-    background = {k: v for k, v in alignment.items() if k != target_id}
-    profile = _conservation_profile(background, gap_chars)
-    target = alignment[target_id]
-    res_no = 0
-    hits = []
-    for c, ch in enumerate(target):
-        is_gap = ch in gap_chars
-        if not is_gap:
-            res_no += 1
-        if c >= len(profile):
-            break
-        col = profile[c]
-        if col["consensus"] is None or col["conservation"] < conservation_threshold:
-            continue
-        if is_gap or ch != col["consensus"]:
-            kind = "deletion" if is_gap else "substitution"
-            # Substitutions map to the residue itself; deletions to the flanking
-            # N-terminal residue (so the domain-span filter still applies).
-            pos = res_no if (not is_gap or res_no > 0) else 1
-            if domain_span and not (domain_span[0] <= pos <= domain_span[1]):
-                continue
-            hits.append(
-                {
-                    "alignment_col": c,  # universal frame
-                    "target_residue": None if is_gap else res_no,
-                    "near_residue": pos if is_gap else None,  # flank for deletions
-                    "kind": kind,
-                    "consensus_aa": col["consensus"],
-                    "target_aa": None if is_gap else ch,
-                    "conservation": round(col["conservation"], 3),
-                    "occupancy": round(col["occupancy"], 3),
-                    **_physchem_divergence(col["consensus"], None if is_gap else ch),
-                }
-            )
-    return {
-        "n_columns": len(profile),
-        "n_sequences": len(alignment),
-        "n_background": len(background),
-        "conservation_threshold": conservation_threshold,
-        "n_divergent_conserved": len(hits),
-        "positions": hits,
-    }
-
-
-# ============================================================================
-# TOOLS
-# ============================================================================
 @mcp.tool
 def get_outlier_summary() -> dict:
     """Orient before drilling in. Returns run metadata and counts of domains by
@@ -1453,19 +1098,18 @@ def _fetch_precomputed_divergence(
     accession: str,
     threshold: float,
 ) -> dict | None:
-    """analyze_domain_divergence-shaped result from the precomputed
-    domain_scoping divergent table, or None to fall back to the on-the-fly MSA
-    scan.
+    """analyze_domain_divergence-shaped result from the precomputed domain_scoping
+    divergent table. There is no on-the-fly recompute: this returns None ONLY when
+    the table cannot be located (no run_id / URI / readable CSV) so the caller can
+    hard-stop. A member with no divergent positions returns a valid empty result.
+    `grantham`/`driver_divergence` are read from the persisted columns.
 
-    The table tags each position by the conservation threshold it was generated
-    at (domain_scoping.CONS_THRESHOLDS); a position's conservation value is
-    identical across its tags, so we dedup by alignment_col and re-filter by the
-    requested threshold — robust to whatever thresholds the run precomputed (no
-    hard-coded base, no fragile float-equality on the tag). Returns None (not an
-    empty result) when the table/accession is absent — so a genuinely-zero member
-    or an id-form mismatch re-verifies against the MSA — or when the request is
-    MORE inclusive than the most inclusive precomputed threshold (we'd miss
-    positions), in which case the MSA scan is authoritative."""
+    The table tags each position by the conservation threshold it was generated at
+    (domain_scoping.CONS_THRESHOLDS); a position's conservation value is identical
+    across its tags, so we dedup by alignment_col and re-filter by the requested
+    threshold. Raises if the CSV predates the grantham columns, or if the request
+    is MORE inclusive than the most inclusive precomputed threshold (the CSV can't
+    answer it and there is no recompute)."""
     run_id = _load_data().get("metadata", {}).get("run_id")
     if not run_id:
         return None
@@ -1473,6 +1117,11 @@ def _fetch_precomputed_divergence(
     rows = _read_csv_rows(div_uri) if div_uri else None
     if rows is None:
         return None
+    if rows and "grantham" not in rows[0]:
+        raise ValueError(
+            f"Divergent table for {og} {domain} predates the grantham/driver_divergence "
+            "columns; re-run the domain_scoping stage to regenerate it."
+        )
 
     def fnum(v):
         try:
@@ -1481,11 +1130,13 @@ def _fetch_precomputed_divergence(
             return None
 
     acc_rows = [r for r in rows if r.get("accession") == accession]
-    if not acc_rows:
-        return None  # accession not in table → verify against the MSA instead
     tags = [fnum(r.get("threshold")) for r in acc_rows if fnum(r.get("threshold")) is not None]
     if tags and threshold < min(tags) - 1e-9:
-        return None  # table not inclusive enough for this request → use the MSA
+        raise ValueError(
+            f"Requested conservation_threshold={threshold} is below the most inclusive "
+            f"precomputed threshold ({min(tags)}) for {og} {domain}; re-run domain_scoping "
+            "with a lower threshold (there is no on-the-fly recompute)."
+        )
 
     positions, bases, seen = [], [], set()
     for r in acc_rows:
@@ -1515,7 +1166,8 @@ def _fetch_precomputed_divergence(
                 "occupancy": round(fnum(r.get("occupancy")) or 0.0, 3),
                 "chain_residue": chain,
                 "domain_local_residue": local,
-                **_physchem_divergence(cons_aa, tgt_aa),
+                "grantham": fnum(r.get("grantham")),
+                "driver_divergence": fnum(r.get("driver_divergence")),
             }
         )
         if r.get("coordinate_basis"):
@@ -1551,27 +1203,24 @@ def analyze_domain_divergence(
     conservation_threshold: float = 0.9,
     max_positions: int = 60,
 ) -> dict:
-    """CONFIRMATION core, in the orthogroup's OWN frame. Prefers the pre-aligned
-    per-domain MSA (the alignment your trees were built from); falls back to the
-    full OG chains aligned in-process with FAMSA. Reports the columns conserved
-    across the group but where this outlier carries a different residue, as
-    substitutions/deletions with conservation and occupancy. Two coordinates are
-    given per hit: `alignment_col` (the universal frame for overlap — a feature
-    from ANY member that lands on the same column overlaps) and `chain_residue`
-    (the outlier's full-chain residue number, anchored back to the chain so it
-    matches domain_start/domain_end and UniProt positions). To confirm at residue
-    level: list_orthogroup_members -> get_uniprot_features on a characterized
-    member -> a feature whose residues map to a divergent column is a CONFIRMED
-    hit. No human anchoring, no cross-species numbering. `coordinate_basis` tells
-    you how chain residues were resolved. Empty/with-note if S3 is unavailable.
+    """CONFIRMATION core, in the orthogroup's OWN frame. Reads the precomputed
+    domain_scoping divergent table: the columns conserved across the group but
+    where this outlier carries a different residue, as substitutions/deletions
+    with conservation, occupancy, and the physicochemical size of the swap. Two
+    coordinates per hit: `alignment_col` (the universal overlap frame) and
+    `chain_residue` (the outlier's full-chain residue number). To confirm at
+    residue level: list_orthogroup_members -> get_uniprot_features on a
+    characterized member -> a feature whose residues map to a divergent column is
+    a CONFIRMED hit.
 
-    Each position also carries the physicochemical size of the swap, so it can be
-    ranked/coloured by HOW different the substitution is (not just that it
-    differs): `grantham` (Grantham 1974, 0..215 — composition/polarity/volume,
-    the standard) and `driver_divergence` (0..100 over standardized charge,
-    hydropathy, aromaticity, volume — charge-sensitive, unlike Grantham, which
-    barely registers a charge change such as Asp->Asn). Both are null for a
-    gap/indel."""
+    Each position carries `grantham` (Grantham 1974, 0..215 —
+    composition/polarity/volume) and `driver_divergence` (0..100 over standardized
+    charge, hydropathy, aromaticity, volume — charge-sensitive), both null for a
+    gap/indel.
+
+    REQUIRES the precomputed table; there is no on-the-fly recompute. Raises if the
+    table is absent (run the domain_scoping stage) or predates the grantham
+    columns (re-run to regenerate)."""
     row = next(
         (
             r
@@ -1583,109 +1232,33 @@ def analyze_domain_divergence(
         None,
     )
     dom = domain or (row["domain"] if row else None)
+    if not dom:
+        raise ValueError(
+            f"Could not resolve a domain for {accession} in {og}; pass domain= explicitly."
+        )
     span = None
     if row and row.get("domain_start") is not None and row.get("domain_end") is not None:
         span = (row["domain_start"], row["domain_end"])
 
-    # --- Source 0 (cheapest): precomputed domain_scoping table --------------
-    # A lookup in the per-domain divergent table the pipeline writes — no MSA
-    # fetch / FAMSA. Returns None (→ fall through) if the table is absent, the
-    # threshold is below what was precomputed, or the member has no rows there.
-    if dom:
-        pre = _fetch_precomputed_divergence(og, dom, accession, conservation_threshold)
-        if pre and pre["positions"]:
-            if len(pre["positions"]) > max_positions:
-                pre["truncated_to"] = max_positions
-                pre["positions"] = pre["positions"][:max_positions]
-            pre.update(
-                {
-                    "og": og,
-                    "accession": accession,
-                    "domain": dom,
-                    "aligned_on_the_fly": False,
-                    "domain_span": list(span) if span else None,
-                }
-            )
-            return pre
-
-    # --- Source 1 (preferred): pre-aligned per-domain MSA -------------------
-    dom_aln = _fetch_domain_alignment(og, dom) if dom else None
-    source, did_align = None, False
-    full_chains = _fetch_og_alignment(og)  # used for coordinate anchoring / fallback
-
-    if dom_aln:
-        alignment, source = dom_aln, "domain_alignment"
-        domain_span_for_filter = None  # the alignment IS the domain already
-    elif full_chains:
-        alignment, did_align = _ensure_aligned(full_chains)
-        source = "full_chain_famsa"
-        domain_span_for_filter = span  # restrict full-chain analysis to the domain
-    else:
-        return {
-            "og": og,
-            "accession": accession,
-            "positions": [],
-            "note": "No domain alignment and no OG chains available — needs " "boto3 + S3 access.",
-        }
-
-    target_id = (
-        accession
-        if accession in alignment
-        else next((sid for sid in alignment if accession in sid), None)
-    )
-    if target_id is None:
-        return {
-            "og": og,
-            "accession": accession,
-            "positions": [],
-            "error": "Accession not found among alignment sequence ids.",
-            "source": source,
-        }
-
-    result = _divergent_conserved_positions(
-        alignment, target_id, conservation_threshold, domain_span_for_filter
-    )
-
-    # --- Anchor positions to full-chain coordinates -------------------------
-    coordinate_basis = "full_chain_native"  # FAMSA path: res_no is already chain
-    if source == "domain_alignment":
-        ungapped = "".join(c for c in alignment[target_id] if c not in "-.")
-        chain_map = None
-        if full_chains and target_id in full_chains:
-            chain_map = _map_ungapped_to_chain(
-                ungapped, full_chains[target_id], span[0] if span else 1
-            )
-            coordinate_basis = "chain_matched" if chain_map else "domain_local"
-        if chain_map is None and span and len(ungapped) == span[1] - span[0] + 1:
-            chain_map = [span[0] + i for i in range(len(ungapped))]
-            coordinate_basis = "offset_validated"
-        elif chain_map is None:
-            coordinate_basis = "domain_local"  # could not anchor; positions are domain-local
-        for p in result.get("positions", []):
-            local = p["target_residue"] or p.get("near_residue")
-            p["chain_residue"] = (
-                chain_map[local - 1] if (chain_map and local and local <= len(chain_map)) else None
-            )
-            p["domain_local_residue"] = local
-    else:
-        for p in result.get("positions", []):
-            p["chain_residue"] = p["target_residue"] or p.get("near_residue")
-
-    if len(result.get("positions", [])) > max_positions:
-        result["truncated_to"] = max_positions
-        result["positions"] = result["positions"][:max_positions]
-    result.update(
+    pre = _fetch_precomputed_divergence(og, dom, accession, conservation_threshold)
+    if pre is None:
+        raise FileNotFoundError(
+            f"No precomputed divergent table for {og} {dom} (run_id={_current_run_id()!r}). "
+            "analyze_domain_divergence requires the domain_scoping output; run that stage "
+            "to generate domain_scoping/*_divergent.csv."
+        )
+    if len(pre["positions"]) > max_positions:
+        pre["truncated_to"] = max_positions
+        pre["positions"] = pre["positions"][:max_positions]
+    pre.update(
         {
             "og": og,
             "accession": accession,
             "domain": dom,
-            "source": source,
-            "aligned_on_the_fly": did_align,
-            "domain_span": list(span) if span else None,  # match the fast path's shape
-            "coordinate_basis": coordinate_basis,
+            "domain_span": list(span) if span else None,
         }
     )
-    return result
+    return pre
 
 
 def _fetch_precomputed_struct_divergence(
@@ -1721,8 +1294,6 @@ def _fetch_precomputed_struct_divergence(
     acc_rows = [r for r in rows if r.get("accession") == accession]
     if not acc_rows:
         acc_rows = [r for r in rows if accession in (r.get("accession") or "")]
-    if not acc_rows:
-        return None
     positions = []
     for r in acc_rows:
         dev = fnum(r.get("target_deviation"))
@@ -1794,23 +1365,17 @@ def analyze_structural_divergence(
     if row and row.get("domain_start") is not None and row.get("domain_end") is not None:
         span = (row["domain_start"], row["domain_end"])
     if not dom:
-        return {
-            "og": og,
-            "accession": accession,
-            "positions": [],
-            "error": "Could not resolve a domain for this accession.",
-        }
+        raise ValueError(
+            f"Could not resolve a domain for {accession} in {og}; pass domain= explicitly."
+        )
     res = _fetch_precomputed_struct_divergence(og, dom, accession, min_deviation, max_positions)
     if res is None:
-        return {
-            "og": og,
-            "accession": accession,
-            "domain": dom,
-            "positions": [],
-            "note": "No precomputed structural-divergence table for this domain "
-            "(or its sliced PDBs were unavailable). Run the domain_scoping "
-            "pipeline stage to populate domain_scoping/*_struct_divergent.csv.",
-        }
+        raise FileNotFoundError(
+            f"No precomputed structural-divergence table for {og} {dom} "
+            f"(run_id={_current_run_id()!r}). analyze_structural_divergence requires the "
+            "domain_scoping output; run that stage to populate "
+            "domain_scoping/*_struct_divergent.csv."
+        )
     res.update(
         {
             "og": og,
