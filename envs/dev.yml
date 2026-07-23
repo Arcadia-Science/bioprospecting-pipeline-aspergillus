@@ -51,6 +51,11 @@ dependencies:
 
   # Pip-only deps
   - pip:
+      # Shared dependency-free vocabulary/contract package, imported by the
+      # pipeline, the MCP server, and the brief/figure scripts. Editable so a
+      # working-tree edit is picked up without reinstalling. Path is relative to
+      # the repo root (where `mamba env create -f envs/dev.yml` is run).
+      - -e ./asp-core
       # cryptography is a transitive dep of moto[server]. moto pins it only as
       # `>=35.0.0` (unbounded), so pip's resolver reaches for the latest — 49.0.0,
       # which ships NO x86_64 macOS wheel and falls back to a maturin/Rust source

@@ -54,65 +54,36 @@ import os
 import re
 from typing import Any
 
+from asp_core.features import (
+    PHYS_FEATURE_KEYS as _PHYS_FEATURE_KEYS,
+)
+from asp_core.features import (
+    PHYS_FEATURE_LABELS as PHYS_FEATURES,
+)
+from asp_core.modality import (
+    CLEAN_GLYPH as _CLEAN_GLYPH,
+)
+from asp_core.modality import (
+    GLYPH_LEGEND,
+    SIGNATURE_NOTES,
+    build_sibling_context,
+    classify_signature,
+    parse_protein_signature,
+)
+from asp_core.modality import (
+    MODALITY_ORDER as _MODALITY_GLYPH_ORDER,
+)
+from asp_core.modality import (
+    OUTLIER_GLYPH as _OUTLIER_GLYPH,
+)
+from asp_core.thresholds import (
+    DRIVER_ATTR_SHARE_THRESHOLD,
+    DRIVER_TOP_N,
+    DRIVER_Z_THRESHOLD,
+)
 from fastmcp import FastMCP
 
 mcp = FastMCP("outlier-scope")
-
-# ----------------------------------------------------------------------------
-# The 7 physicochemical features, in the canonical order used upstream.
-# Keep in sync with `_PHYS_DRIVER_FEATURES` on the pipeline side.
-# ----------------------------------------------------------------------------
-PHYS_FEATURES = [
-    ("charge_at_pH_7", "charge at pH 7"),
-    ("isoelectric_point", "isoelectric point"),
-    ("gravy_kyte_doolittle", "GRAVY hydropathy"),
-    ("aromaticity", "aromaticity"),
-    ("flexibility_mean", "flexibility (Vihinen)"),
-    ("instability_index", "instability index"),
-    ("molar_ext_coeff_reduced", "extinction coefficient (reduced)"),
-    # added 2026 — sequence-derived
-    ("acid_charge_shift", "acid charge shift (pH3 − pH7)"),
-    ("cys_fraction", "cysteine fraction"),
-    ("glyc_sequon_density", "N-glycosylation sequon density"),
-    # added 2026 — structure-derived (present when the sliced PDB was available)
-    ("surface_charge_at_pH7", "surface charge at pH 7"),
-    ("surface_gravy", "surface hydropathy"),
-    ("frac_charged_surface", "charged surface fraction"),
-    ("n_salt_bridges_per100", "salt bridges per 100 aa"),
-]
-
-# Human-readable meaning of each modality signature. The first two are the
-# scoping money: physchem_only (functional novelty) and all_three (strong
-# divergence). structural_only is the artifact-prone class.
-SIGNATURE_NOTES = {
-    "physchem_only": (
-        "FUNCTIONAL NOVELTY candidate: conserved fold and expected tree "
-        "position, but shifted biochemistry. Prioritize."
-    ),
-    "all_three": (
-        "Strongly diverged on every axis: neofunctionalization candidate, "
-        "but verify the structure is not a low-confidence model before trusting."
-    ),
-    "structural_only": (
-        "Structural divergence without sequence/biochemical divergence: "
-        "either real structural plasticity OR a predicted-structure / domain-"
-        "segmentation artifact. CHECK MODEL CONFIDENCE FIRST."
-    ),
-    "patristic_only": (
-        "Fast sequence evolution without chemical or structural consequence: "
-        "usually drift / relaxed constraint. Lower priority."
-    ),
-    "physchem+structural": (
-        "Chemistry and fold both shifted without unusual tree distance: "
-        "possible convergent or compensated remodeling."
-    ),
-    "patristic+physchem": (
-        "Diverged in sequence and chemistry but fold conserved: selection on "
-        "surface properties is plausible."
-    ),
-    "patristic+structural": ("Diverged in sequence and fold but chemistry conserved."),
-    "none": "No modality flagged.",
-}
 
 
 # ----------------------------------------------------------------------------
@@ -123,14 +94,6 @@ def _extract_gallery_json(html_text: str) -> dict:
     if not m:
         raise ValueError("Could not find <script id='gallery-data'> in HTML.")
     return json.loads(m.group(1))
-
-
-#: Physchem driver feature keys, in the fixed order the pipeline emits them as
-#: `{feature}_z` columns in outlier_summary.csv. Derived from PHYS_FEATURES so the
-#: labelled list and the key list can't drift. Mirrors figures._PHYS_DRIVER_FEATURES;
-#: a feature missing from outlier_summary.csv (e.g. structure features on a run
-#: built without PDBs) is simply absent from each row's `phys_drivers`.
-_PHYS_FEATURE_KEYS = tuple(k for k, _label in PHYS_FEATURES)
 
 
 def _csv_float(v):
@@ -343,42 +306,15 @@ def _current_run_id() -> str | None:
 
 
 def _signature(row: dict, fdr: bool = True) -> str:
-    """Modality signature from the three axes. fdr=True uses q<=0.05 flags;
-    fdr=False uses the |z|>=3.5 flags."""
+    """Modality signature class from the three axes. fdr=True uses q<=0.05 flags;
+    fdr=False uses the |z|>=3.5 flags. Delegates to `asp_core.classify_signature`
+    so the MCP and the pipeline's CSV `signature` column share one classifier."""
     suffix = "_fdr" if fdr else ""
-    p = row.get(f"is_patristic_outlier{suffix}", False)
-    c = row.get(f"is_physchem_outlier{suffix}", False)
-    s = row.get(f"is_structural_outlier{suffix}", False)
-    parts = []
-    if p:
-        parts.append("patristic")
-    if c:
-        parts.append("physchem")
-    if s:
-        parts.append("structural")
-    if not parts:
-        return "none"
-    if len(parts) == 3:
-        return "all_three"
-    if parts == ["physchem"]:
-        return "physchem_only"
-    if parts == ["structural"]:
-        return "structural_only"
-    if parts == ["patristic"]:
-        return "patristic_only"
-    return "+".join(parts)
-
-
-#: Modality order for the compact 3-char per-domain outlier glyph. Mirrors
-#: `lib.triage.MODALITY_GLYPH_ORDER`; glyph chars o / - / · match its
-#: OUTLIER_/CLEAN_/UNSCORED_GLYPH — keep in sync.
-_MODALITY_GLYPH_ORDER = ("patristic", "physchem", "structural")
-_OUTLIER_GLYPH, _CLEAN_GLYPH, _UNSCORED_GLYPH = "o", "-", "·"
-
-
-def _domain_key(d: str):
-    m = re.search(r"(\d+)", str(d))
-    return (int(m.group(1)) if m else 0, str(d))
+    return classify_signature(
+        bool(row.get(f"is_patristic_outlier{suffix}")),
+        bool(row.get(f"is_physchem_outlier{suffix}")),
+        bool(row.get(f"is_structural_outlier{suffix}")),
+    )
 
 
 def _protein_domain_context(
@@ -389,11 +325,11 @@ def _protein_domain_context(
     focal-vs-siblings summary (does another domain carry the SAME or a DIFFERENT
     modality signal?).
 
-    Parses the canonical `protein_domain_signature` written by triage
-    (`lib.triage.annotate_sibling_domains`), so it inherits the full 3-state map
+    Parses the canonical `protein_domain_signature` written by triage via
+    `asp_core.parse_protein_signature`, so it inherits the full 3-state map
     including domains that no modality scored. Falls back to the per-row outlier
-    booleans (2-state, scored domains only) for runs predating that column."""
-    mods = _MODALITY_GLYPH_ORDER
+    booleans (2-state, scored domains only) for runs predating that column. The
+    sibling summary itself comes from the shared `asp_core.build_sibling_context`."""
     focal = str(focal_domain)
 
     signature = ""
@@ -406,18 +342,11 @@ def _protein_domain_context(
             signature = str(r["protein_domain_signature"])
             break
 
-    states: dict[str, dict[str, str]] = {}
-    if signature:  # canonical: parse the 3-state glyph string
-        for seg in signature.split("|"):
-            if ":" not in seg:
-                continue
-            dom, glyph = seg.split(":", 1)
-            dom = dom.strip()
-            if dom:
-                states[dom] = {
-                    m: (glyph[i] if i < len(glyph) else _UNSCORED_GLYPH) for i, m in enumerate(mods)
-                }
-    else:  # fallback: 2-state from booleans (older runs, no signature column)
+    states: dict[str, dict[str, str]]
+    if signature:
+        states = parse_protein_signature(signature)
+    else:
+        states = {}
         for r in all_rows:
             if r.get("og") != og or r.get("accession") != accession:
                 continue
@@ -425,51 +354,15 @@ def _protein_domain_context(
             if d and d not in states:
                 states[d] = {
                     m: (_OUTLIER_GLYPH if bool(r.get(f"is_{m}_outlier")) else _CLEAN_GLYPH)
-                    for m in mods
+                    for m in _MODALITY_GLYPH_ORDER
                 }
 
-    domains = sorted(states, key=_domain_key)
-    focal_flagged = {m for m in mods if states.get(focal, {}).get(m) == _OUTLIER_GLYPH}
-    breakdown = []
-    other_union: set[str] = set()
-    n_sib_flagged = 0
-    for d in domains:
-        st = states[d]
-        flagged = [m for m in mods if st.get(m) == _OUTLIER_GLYPH]
-        scored = [m for m in mods if st.get(m) in (_OUTLIER_GLYPH, _CLEAN_GLYPH)]
-        is_focal = d == focal
-        breakdown.append(
-            {
-                "domain": d,
-                "is_focal": is_focal,
-                "glyph": "".join(st.get(m, _UNSCORED_GLYPH) for m in mods),
-                "flagged_modalities": flagged,
-                "scored_modalities": scored,
-                "n_modalities": len(flagged),
-            }
-        )
-        if not is_focal:
-            if flagged:
-                n_sib_flagged += 1
-            other_union.update(flagged)
-    same = [m for m in mods if m in focal_flagged and m in other_union]
-    diff = [m for m in mods if m in other_union and m not in focal_flagged]
-    return {
-        "glyph_legend": (
-            "3 chars = (patristic, physicochemical, structural); "
-            "o = outlier, - = tested-clean, · = not scored"
-        ),
-        "protein_domains": breakdown,
-        "n_protein_domains": len(domains),
-        "n_sibling_domains_flagged": n_sib_flagged,
-        "has_flagged_sibling": n_sib_flagged > 0,
-        "same_modalities": same,
-        "different_modalities": diff,
-        "signature": "|".join(f"{b['domain']}:{b['glyph']}" for b in breakdown),
-    }
+    return {"glyph_legend": GLYPH_LEGEND, **build_sibling_context(states, focal)}
 
 
-def _top_phys_drivers(row: dict, k: int = 3, z_min: float = 2.0) -> list[dict]:
+def _top_phys_drivers(
+    row: dict, k: int = DRIVER_TOP_N, z_min: float = DRIVER_Z_THRESHOLD
+) -> list[dict]:
     """Top physchem drivers carrying BOTH signals per feature: the univariate
     `z` (marginal deviation) and `attr_share` (IsolationForest attribution — the
     feature's share of the toward-outlier signal, 0..1, or None on older runs).
@@ -489,7 +382,7 @@ def _top_phys_drivers(row: dict, k: int = 3, z_min: float = 2.0) -> list[dict]:
         # Rank by attribution share (the "true" driver signal); those below the
         # share floor drop behind, then sort the remainder by |z| as a tiebreak.
         present.sort(key=lambda d: (-(d["attr_share"] or 0.0), -abs(d["z"])))
-        scored = [d for d in present if (d["attr_share"] or 0.0) >= 0.15]
+        scored = [d for d in present if (d["attr_share"] or 0.0) >= DRIVER_ATTR_SHARE_THRESHOLD]
     else:
         present.sort(key=lambda d: -abs(d["z"]))
         scored = [d for d in present if abs(d["z"]) >= z_min]

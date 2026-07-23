@@ -39,6 +39,9 @@ from pathlib import Path
 import boto3
 import matplotlib.pyplot as plt
 import pandas as pd
+from asp_core.features import PHYS_DRIVER_FEATURES as _PHYS_DRIVER_FEATURES
+from asp_core.modality import classify_signature
+from asp_core.thresholds import DRIVER_Z_THRESHOLD as _PHYS_DRIVER_Z_THRESHOLD
 
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
@@ -153,35 +156,6 @@ def _safe_int(v, default: int = 0) -> int:
         return int(v)
     except (TypeError, ValueError):
         return default
-
-
-#: Outlier-detector physchem features (CORE_PROPERTIES − OUTLIER_FEATURE_EXCLUDE
-#: in `lib/domain_properties.py`), one circle per feature in the dashboard's
-#: "physchem drivers" column. Each tuple is `(z-column property name, short
-#: label, tooltip)`. The order is fixed so a reader who learns "first dot =
-#: charge" can read every row at a glance.
-_PHYS_DRIVER_FEATURES: tuple[tuple[str, str, str], ...] = (
-    ("charge_at_pH_7", "chg", "charge at pH 7"),
-    ("isoelectric_point", "pI", "isoelectric point"),
-    ("gravy_kyte_doolittle", "GRAVY", "GRAVY hydropathy"),
-    ("aromaticity", "aro", "aromaticity"),
-    ("flexibility_mean", "flex", "flexibility (Vihinen)"),
-    ("instability_index", "instab", "instability index"),
-    ("molar_ext_coeff_reduced", "ε280", "extinction coefficient (reduced)"),
-    # added 2026 — sequence-derived (always present)
-    ("acid_charge_shift", "acidΔ", "acid charge shift (charge pH3 − pH7)"),
-    ("cys_fraction", "cys", "cysteine fraction (disulfide proxy)"),
-    ("glyc_sequon_density", "glyc", "N-glycosylation sequon density"),
-    # added 2026 — structure-derived (present when the sliced PDB was available)
-    ("surface_charge_at_pH7", "sChg", "surface charge at pH 7 (SASA-exposed)"),
-    ("surface_gravy", "sGRV", "surface hydropathy (SASA-exposed)"),
-    ("frac_charged_surface", "sChgF", "charged fraction of surface residues"),
-    ("n_salt_bridges_per100", "salt", "salt bridges per 100 residues"),
-)
-#: `|z| ≥ threshold` colours the circle filled (red if z > 0, blue if z < 0).
-#: Matches `domain_properties.DRIVER_Z_THRESHOLD` so the dashboard's filled
-#: circles correspond exactly to entries in that step's `top_drivers` column.
-_PHYS_DRIVER_Z_THRESHOLD: float = 2.0
 
 
 #: Default location of the human → Aspergillus ortholog TSV produced by the
@@ -1317,29 +1291,15 @@ def phys_attr_share(attr_by_feature: dict[str, float]) -> dict[str, float]:
 
 
 def _row_signature(row: dict, fdr: bool = True) -> str:
-    """Modality signature from the three axis flags. Mirrors the MCP server's
-    `_signature` so the CSV's `signature` column matches what scoping expects."""
+    """Modality signature class from the three axis flags. Delegates to
+    `asp_core.classify_signature` so the CSV `signature` column and the MCP
+    server share one classifier."""
     sfx = "_fdr" if fdr else ""
-    parts = [
-        name
-        for name, key in (
-            ("patristic", "is_patristic_outlier"),
-            ("physchem", "is_physchem_outlier"),
-            ("structural", "is_structural_outlier"),
-        )
-        if row.get(f"{key}{sfx}")
-    ]
-    if not parts:
-        return "none"
-    if len(parts) == 3:
-        return "all_three"
-    if parts == ["physchem"]:
-        return "physchem_only"
-    if parts == ["structural"]:
-        return "structural_only"
-    if parts == ["patristic"]:
-        return "patristic_only"
-    return "+".join(parts)
+    return classify_signature(
+        bool(row.get(f"is_patristic_outlier{sfx}")),
+        bool(row.get(f"is_physchem_outlier{sfx}")),
+        bool(row.get(f"is_structural_outlier{sfx}")),
+    )
 
 
 def write_outlier_summary_csv(
