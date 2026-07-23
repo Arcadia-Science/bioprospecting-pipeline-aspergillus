@@ -249,7 +249,9 @@ def test_format_drivers_iforest_empty_when_no_positive_attribution():
 
 def test_run_outlier_analysis_emits_attr_columns_and_credits_true_driver():
     """SHAP attribution must (a) emit one `{feature}_attr` column per feature and
-    (b) credit the feature the obvious outlier is actually extreme on."""
+    (b) credit the feature the obvious outlier is actually extreme on. Needs shap
+    (optional dep); the shap-missing fallback is covered separately below."""
+    pytest.importorskip("shap")
     rng = np.random.default_rng(0)
     n = 20
     typical = pd.DataFrame(
