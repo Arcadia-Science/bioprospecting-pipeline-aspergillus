@@ -74,6 +74,22 @@ def test_build_sibling_context_same_vs_different():
     assert ctx["different_modalities"] == ["physchem"]
 
 
+def test_signature_label_renders_every_class():
+    assert ac.signature_label("all_three") == "all three modalities"
+    assert ac.signature_label("physchem_only") == "physicochemical only"
+    assert ac.signature_label("patristic_only") == "sequence-tree only"
+    assert ac.signature_label("patristic+structural") == "sequence-tree + structural"
+    assert ac.signature_label("") == ""
+    assert ac.signature_label(None) == ""
+
+
+def test_color_ramps_match_the_gallery_formulas():
+    """z ramp = 0.15 + 0.85*min(1,|z|/vmax); attr ramp = 0.12 + 0.88*min(1,s/vmax)."""
+    assert ac.z_fill_rgba(3.0, 5.0) == "rgba(214,39,40,0.66)"
+    assert ac.z_fill_rgba(-3.0, 5.0) == "rgba(31,119,180,0.66)"
+    assert ac.attr_fill_rgba(0.3, 0.6) == "rgba(70,70,70,0.56)"
+
+
 def test_build_sibling_context_keeps_clean_distinct_from_unscored():
     states = ac.parse_protein_signature("domain1:-·o")
     ctx = ac.build_sibling_context(states, "domain1")

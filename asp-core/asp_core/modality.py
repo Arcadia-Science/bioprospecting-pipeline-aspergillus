@@ -84,6 +84,33 @@ def classify_signature(patristic: bool, physchem: bool, structural: bool) -> str
     return "+".join(parts)
 
 
+MODALITY_WORDS: dict[str, str] = {
+    "physchem": "physicochemical",
+    "structural": "structural",
+    "patristic": "sequence-tree",
+    "tree": "sequence-tree",
+}
+
+
+def signature_label(sig: str | None) -> str:
+    """Human-readable rendering of a signature class from :func:`classify_signature`.
+
+    ``all_three`` → "all three modalities"; ``physchem_only`` → "physicochemical
+    only"; a ``+``-joined combo → " + "-joined modality words. Empty in → empty out.
+    """
+    if not sig:
+        return sig or ""
+    s = str(sig).strip()
+    if s == "all_three":
+        return "all three modalities"
+    if s.endswith("_only"):
+        base = s[: -len("_only")]
+        return f"{MODALITY_WORDS.get(base, base)} only"
+    if "+" in s:
+        return " + ".join(MODALITY_WORDS.get(p, p) for p in s.split("+"))
+    return MODALITY_WORDS.get(s, s.replace("_", " "))
+
+
 def parse_protein_signature(signature: str) -> dict[str, dict[str, str]]:
     """Inverse of :func:`encode_protein_signature`.
 
