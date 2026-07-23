@@ -1,6 +1,9 @@
 # packages installed in editable mode
 envs/src/**
 
+# Snakemake run-state / provenance cache (base64-named metadata) — never track
+.snakemake/
+
 /input/
 /output/
 /demo/output/

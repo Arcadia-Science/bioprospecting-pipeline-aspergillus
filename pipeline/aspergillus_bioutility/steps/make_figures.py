@@ -142,9 +142,9 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--style",
-        default="default",
+        default="arcadia",
         choices=["default", "arcadia", "arcadia_accessible"],
-        help="Figure styling.",
+        help="Figure styling (default: arcadia).",
     )
     p.add_argument(
         "--max-per-og",

@@ -112,6 +112,8 @@ _STANCE = {
     "CONFIRMED": ("confirmed", "CONFIRMED"),
     "SUPPORTED": ("supported", "SUPPORTED"),
     "NOVEL/GAP": ("novel", "NOVEL / GAP"),
+    "NOVEL_GAP": ("novel", "NOVEL / GAP"),  # save_literature enum form
+    "NOVEL GAP": ("novel", "NOVEL / GAP"),
     "NOVEL": ("novel", "NOVEL / GAP"),
     "GAP": ("novel", "NOVEL / GAP"),
     "CONTRADICTED": ("contra", "CONTRADICTED"),
@@ -156,17 +158,42 @@ CSS = """
   /* white card box around the physchem-driver content (the header sits outside,
      above it) — matches the evidence .panel look. */
   .pz-wrap{display:flex;gap:34px;flex-wrap:wrap;align-items:flex-start;margin:10px 0 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 24px}
-  /* LEFT column, far-left to right: a vertical gradient legend (the colour key),
-     then rows of [z value] [continuous-colour box] [property name]. */
-  .pz-left{display:flex;gap:14px;align-items:stretch;min-width:260px}
+  /* LEFT block, far-left to right: greyscale legend (IF magnitude), red/blue legend
+     (z direction), a column of split boxes, then a column of property names. The
+     box and name columns are row-aligned by a shared fixed row height. */
+  .pz-left{display:flex;gap:13px;align-items:stretch;min-width:280px}
+  /* two vertical legends flank the boxes: greyscale (left, IF contribution) and
+     red/blue (right, z direction). Caps wrap and centre for the longer labels. */
   .pz-legend{display:flex;flex-direction:column;align-items:center;gap:5px;flex:none;padding:2px 0}
-  .pz-gradbar{width:12px;flex:1;border-radius:3px;outline:1px solid var(--line);outline-offset:-1px;background:linear-gradient(to bottom,rgb(214,39,40) 0%,rgba(214,39,40,.10) 47%,rgba(31,119,180,.10) 53%,rgb(31,119,180) 100%)}
-  .pz-leg-cap{font-family:var(--mono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint)}
-  .pz-rows{display:flex;flex-direction:column;gap:4px;flex:1}
-  .pz-item{display:flex;align-items:center;gap:9px;font-size:12px;line-height:1.25}
+  .pz-gradbar{width:12px;flex:1;min-height:64px;border-radius:3px;outline:1px solid var(--line);outline-offset:-1px;background:linear-gradient(to bottom,rgb(214,39,40) 0%,rgba(214,39,40,.10) 47%,rgba(31,119,180,.10) 53%,rgb(31,119,180) 100%)}
+  .pz-gradbar-grey{width:12px;flex:1;min-height:64px;border-radius:3px;outline:1px solid var(--line);outline-offset:-1px;background:linear-gradient(to bottom,rgb(70,70,70) 0%,rgba(70,70,70,.08) 100%)}
+  .pz-leg-cap{font-family:var(--mono);font-size:8.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-faint);text-align:center;max-width:56px;line-height:1.25}
+  .pz-boxcol{display:flex;flex-direction:column;gap:5px;flex:none}
+  .pz-namecol{display:flex;flex-direction:column;gap:5px;flex:1;min-width:120px}
+  .pz-brow{height:16px;display:flex;align-items:center}
+  .pz-nrow{height:16px;display:flex;align-items:center;font-family:var(--mono);font-size:11px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pz-box{width:15px;height:15px;border-radius:3px;outline:1.5px solid var(--line);outline-offset:-1px;flex:none}
-  .pz-lbl{flex:1;font-family:var(--mono);font-size:11px;color:var(--ink-soft)}
-  .pz-zval{flex:0 0 44px;text-align:right;font-family:var(--mono);font-size:11px;color:var(--ink-faint);font-variant-numeric:tabular-nums}
+  /* diagonally-split box: TOP-RIGHT triangle = univariate z, BOTTOM-LEFT = the
+     IsolationForest attribution share (mirrors the gallery's split-square). */
+  /* wrapper carries the hover tooltip (the box itself has overflow:hidden, which
+     would clip a ::after). An instant styled tooltip, not the slow native title. */
+  .pz-box-wrap{position:relative;display:inline-flex;flex:none;cursor:help}
+  .pz-box-wrap:focus-visible{outline:2px solid var(--ink-faint);outline-offset:2px;border-radius:3px}
+  .pz-box-wrap::after{content:attr(data-tip);position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 6px);z-index:60;width:max-content;background:var(--ink);color:#fff;font-family:var(--mono);font-size:10px;line-height:1.4;padding:5px 8px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.22);opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none;white-space:nowrap}
+  .pz-box-wrap:hover::after,.pz-box-wrap:focus-visible::after{opacity:1;visibility:visible}
+  .pz-box-split{position:relative;width:15px;height:15px;border-radius:3px;outline:1.5px solid var(--line);outline-offset:-1px;flex:none;overflow:hidden}
+  .pz-box-split .tri{position:absolute;inset:0}
+  .pz-box-split .tri-tr{clip-path:polygon(0 0,100% 0,100% 100%)}
+  .pz-box-split .tri-bl{clip-path:polygon(0 0,100% 100%,0 100%)}
+  .pz-box-split .diag{position:absolute;inset:0;opacity:.5;background:linear-gradient(to top right,transparent calc(50% - .5px),var(--line) calc(50% - .5px),var(--line) calc(50% + .5px),transparent calc(50% + .5px))}
+  /* threshold markers (mirror the gallery): white dot + dark ring, centred in each
+     triangle, shown when that signal crosses the driver threshold. */
+  .pz-box-split .drv-dot{position:absolute;width:3.5px;height:3.5px;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.6)}
+  .pz-box-split .dot-tr{top:3px;right:3px}
+  .pz-box-split .dot-bl{bottom:3px;left:3px}
+  /* each row is [split box] [name]; the box's top-right carries the red/blue z
+     direction, its bottom-left the greyscale attribution magnitude, and the exact
+     z + IF values are on the box's hover tooltip. */
   .pz-right{flex:1 1 250px;min-width:250px}
   .pz-cap{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 9px}
   ul.pz-summary{margin:0;padding-left:0;list-style:none;font-size:13px;line-height:1.55}
@@ -402,6 +429,46 @@ def _pz_box_style(z) -> str:
     return f"background:rgba({rgb},{a:.2f});outline-color:var(--line)"
 
 
+#: A feature carrying >= this share of the toward-outlier attribution mass is an
+#: iForest driver (mirrors `domain_properties.DRIVER_ATTR_SHARE_THRESHOLD`).
+_PHYS_ATTR_SHARE_THRESHOLD = 0.15
+_PHYS_ATTR_SHARE_VMAX = 0.6  # share at which the triangle saturates
+
+
+def _pz_split_box(z, share) -> str:
+    """One diagonally-split box, mirroring the gallery glyph. TOP-RIGHT = the marginal
+    z (red higher, blue lower, opacity ramping with |z|) carries DIRECTION. BOTTOM-LEFT
+    = the iForest attribution share as a GREYSCALE intensity (darker = larger share),
+    carrying MAGNITUDE only (no direction). A small dot marks a triangle whose signal
+    crosses the driver threshold (|z| >= 2 top-right, share >= 15% bottom-left).
+    Transparent only where the signal is absent; hover the box for exact values."""
+    z_bg, z_dot = "transparent", ""
+    if z is not None:
+        a = 0.15 + 0.85 * min(1.0, abs(z) / _PHYS_Z_VMAX)
+        z_bg = f"rgba({'214,39,40' if z >= 0 else '31,119,180'},{a:.2f})"
+        if abs(z) >= _PHYS_DRIVER_Z_THRESHOLD:
+            z_dot = '<span class="drv-dot dot-tr"></span>'
+    a_bg, a_dot = "transparent", ""
+    if share is not None and share > 0:
+        a = 0.12 + 0.88 * min(1.0, share / _PHYS_ATTR_SHARE_VMAX)
+        a_bg = f"rgba(70,70,70,{a:.2f})"  # greyscale intensity = attribution magnitude
+        if share >= _PHYS_ATTR_SHARE_THRESHOLD:
+            a_dot = '<span class="drv-dot dot-bl"></span>'
+    zt = "z n/a" if z is None else f"z {z:+.2f}"
+    it = "IF n/a" if share is None else f"IF {share * 100:.0f}% attribution"
+    tip = f"{it} · {zt}"
+    # Wrap the box so the hover tooltip lives on an OUTER element: .pz-box-split has
+    # overflow:hidden (to clip the triangles), which would clip a ::after tooltip.
+    return (
+        f'<span class="pz-box-wrap" data-tip="{tip}" tabindex="0" aria-label="{tip}">'
+        '<span class="pz-box-split">'
+        f'<span class="tri tri-tr" style="background:{z_bg}"></span>'
+        f'<span class="tri tri-bl" style="background:{a_bg}"></span>'
+        f'<span class="diag"></span>{z_dot}{a_dot}</span>'
+        "</span>"
+    )
+
+
 def _go_block(go_terms: dict | None) -> str:
     """GO terms grouped by aspect (Molecular function / Biological process /
     Cellular component), each a sub-header + bulleted list — the natural top level
@@ -439,57 +506,98 @@ def _phys_drivers(
     pal = pal or {}
     hi_clr = pal.get("phys_hi_text", "#d62728")
     lo_clr = pal.get("phys_lo_text", "#1f77b4")
+    na_clr = pal.get("ink_soft", "#556")  # no marginal z: neutral, never purple
     if not drivers:
         return ""
     items = [
-        (v.get("label", ""), v.get("tip", ""), v.get("z"), v.get("desc", ""))
+        (v.get("label", ""), v.get("tip", ""), v.get("z"), v.get("attr_share"), v.get("desc", ""))
         for v in drivers.values()
     ]
-    if not any(z is not None for _, _, z, _ in items):
+    if not any(z is not None for _, _, z, _, _ in items):
         return ""
-    # Row, left→right = [z value] [continuous-colour box] [property name], preceded
-    # by a vertical gradient legend (the colour key) on the far left of the column.
-    left = "".join(
-        f'<div class="pz-item">'
-        f'<span class="pz-zval">{"n/a" if z is None else format(z, "+.2f")}</span>'
-        f'<span class="pz-box" style="{_pz_box_style(z)}"></span>'
-        f'<span class="pz-lbl">{esc(tip)}</span>'
-        f'</div>'
-        for label, tip, z, _desc in items
+    have_attr = any(s is not None for _, _, _, s, _ in items)
+
+    # Each row is just [split box] [property name]; the exact z and IF values are on
+    # the box's hover tooltip. The box is flanked by two vertical legends: a GREYSCALE
+    # key on the left (bottom-left triangle = IF contribution magnitude) and a red/blue
+    # key on the right (top-right triangle = z direction relative to the orthogroup),
+    # mirroring which corner each triangle occupies.
+    box_col = "".join(
+        f'<div class="pz-brow">{_pz_split_box(z, share)}</div>'
+        for _label, _tip, z, share, _desc in items
     )
-    gradient = (
+    name_col = "".join(f'<div class="pz-nrow">{esc(tip)}</div>' for _l, tip, _z, _s, _d in items)
+    grey_legend = (
         '<div class="pz-legend">'
-        '<span class="pz-leg-cap">high</span>'
+        '<span class="pz-leg-cap">100% of IF signal</span>'
+        '<span class="pz-gradbar-grey" aria-hidden="true"></span>'
+        '<span class="pz-leg-cap">0% of IF signal</span></div>'
+    )
+    rb_legend = (
+        '<div class="pz-legend">'
+        '<span class="pz-leg-cap">High for OG</span>'
         '<span class="pz-gradbar" aria-hidden="true"></span>'
-        '<span class="pz-leg-cap">low</span></div>'
+        '<span class="pz-leg-cap">Low for OG</span></div>'
+    )
+
+    # "What made this domain an outlier" — rank by the iForest attribution when we
+    # have it (the true driver signal), else by |z|. Each hit reports BOTH numbers
+    # and flags multivariate-only drivers (strong attribution, not marginally extreme).
+    def _is_hit(z, share):
+        return (share is not None and share >= _PHYS_ATTR_SHARE_THRESHOLD) or (
+            z is not None and abs(z) >= _PHYS_DRIVER_Z_THRESHOLD
+        )
+
+    ranked = sorted(
+        (it for it in items if _is_hit(it[2], it[3])),
+        key=lambda it: (-(it[3] or 0.0), -abs(it[2] or 0.0)),
     )
     hits = []
-    for label, tip, z, desc in items:
-        if z is None or abs(z) < _PHYS_DRIVER_Z_THRESHOLD:
-            continue
-        hi = z >= 0
-        clr, arrow = (hi_clr, "↑") if hi else (lo_clr, "↓")
-        # hover/focus reveals the one-line scientific gloss of what the property means
+    for label, tip, z, share, desc in ranked:
+        marginal = z is not None and abs(z) >= _PHYS_DRIVER_Z_THRESHOLD
+        if z is None:
+            clr, arrow = na_clr, "·"
+        else:
+            clr, arrow = (hi_clr, "↑") if z >= 0 else (lo_clr, "↓")
+        zstr = "z n/a" if z is None else f"z={z:.2f}"
+        ifstr = "" if share is None else f" · IF {share * 100:.0f}% of signal"
+        mv = "" if marginal else " (multivariate-only)"
         tip_attr = f' class="pz-hit" tabindex="0" data-desc="{esc(desc)}"' if desc else ""
         hits.append(
             f'<li{tip_attr}><span class="pz-arrow" style="color:{clr}">{arrow}</span>'
-            f'<b style="color:{clr}">{esc(label)}</b> {esc(tip)}: z={z:.2f}</li>'
+            f'<b style="color:{clr}">{esc(label)}</b> {esc(tip)}: {zstr}{ifstr}{mv}</li>'
         )
     summary = (
         f'<ul class="pz-summary">{"".join(hits)}</ul>'
         if hits
-        else '<p class="pz-none">No individual property crosses the ±2 z bar — '
-        "the physicochemical signal is distributed rather than driven by one property.</p>"
+        else '<p class="pz-none">No individual property crosses the ±2 z bar or the '
+        "15% attribution bar — the physicochemical signal is distributed rather than "
+        "driven by one property.</p>"
     )
+    if have_attr:
+        legend = (
+            "Each box carries two signals. The <b>top-right triangle</b> is the univariate "
+            "z-score (how unusual the property is on its own, red higher, blue lower, opacity "
+            "ramping with |z|). The <b>bottom-left triangle</b> is the IsolationForest attribution "
+            "(how much the fitted outlier model used that property to flag this domain), shown as "
+            "a greyscale intensity, darker = larger share. A dot marks a triangle that crosses the "
+            "driver threshold (|z| &ge; 2, or 15% attribution). Hover any box for the exact values; "
+            "the list at right ranks properties by that attribution."
+        )
+    else:
+        legend = (
+            "Each box shows how far the domain deviates from its orthogroup along one "
+            "physicochemical axis (red higher, blue lower). Specific properties that "
+            "contribute to this domain's outlier status are listed to the right."
+        )
     return (
         '<p class="sec-label sub">1 · Physicochemical drivers</p>'
-        '<p class="sec-sub">Each box shows how far the domain deviates from its '
-        "orthogroup along one physicochemical axis (red higher, blue lower). Specific "
-        "physicochemical properties that contribute to this domain's outlier status are "
-        "listed to the right, and below that any known gene ontology terms related to "
-        "this protein.</p>"
+        f'<p class="sec-sub">{legend} Below the list are any known gene ontology terms '
+        "related to this protein.</p>"
         '<div class="pz-wrap">'
-        f'<div class="pz-left">{gradient}<div class="pz-rows">{left}</div></div>'
+        f'<div class="pz-left">{grey_legend}{rb_legend}'
+        f'<div class="pz-boxcol">{box_col}</div>'
+        f'<div class="pz-namecol">{name_col}</div></div>'
         f'<div class="pz-right"><p class="pz-cap">What made this domain an outlier</p>{summary}'
         f"{_go_block(go_terms)}</div>"
         "</div>"
@@ -935,6 +1043,8 @@ def build(
         # Auto-derived from the run (like the figure/viewers), not authored in
         # brief.json: the per-property physchem z-scores + what made it an outlier.
         _phys_drivers((detail or {}).get("phys_drivers"), go_terms, _pal),  # 1 ·
+        # (Cross-domain context now lives inline on the section-2 architecture domain
+        # labels as per-modality glyphs, so there is no standalone block here.)
         fig_block,  # 2 · / 3 · / 4 · / 5 · — the figure's sections, renumbered
         sv_section,  # 6 · the interactive 3D structure viewer, in context
         oga_section,  # 7 · the OG-wide structural alignment viewer (leads with mechanism)
@@ -1103,11 +1213,11 @@ def main() -> int:
     )
     ap.add_argument(
         "--style",
-        default="default",
+        default="arcadia_accessible",
         choices=("default", "arcadia", "arcadia_accessible"),
-        help="visual style: `default` (legacy), `arcadia` (Arcadia brand "
-        "palette + embedded Atkinson fonts), or `arcadia_accessible` "
-        "(arcadia re-tuned to WCAG 2.1 AA).",
+        help="visual style: `arcadia_accessible` (arcadia re-tuned to WCAG 2.1 "
+        "AA, the default), `arcadia` (Arcadia brand palette + embedded Atkinson "
+        "fonts), or `default` (legacy).",
     )
     args = ap.parse_args()
 

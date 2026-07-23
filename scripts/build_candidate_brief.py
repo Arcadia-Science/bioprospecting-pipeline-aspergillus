@@ -58,6 +58,10 @@ _PIPE = "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipelin
 # has a `{prop}_z` column in outlier_summary.csv.
 # _PHYS_DRIVER_FEATURES is (prop, short label, full description); imported late, by its docs above.
 from aspergillus_bioutility.lib.figures import _PHYS_DRIVER_FEATURES  # noqa: E402, I001
+from aspergillus_bioutility.lib.triage import (  # noqa: E402
+    build_sibling_context,
+    parse_protein_signature,
+)
 
 #: brief-only scientific gloss per property, keyed by `prop`; shown on hover in the
 #: "what made this domain an outlier" summary.
@@ -457,6 +461,9 @@ def build_detail(row, span, plddt) -> dict:
             "tip": tip,
             "desc": _PHYS_DRIVER_DESC.get(prop, ""),
             "z": _fnum(row.get(f"{prop}_z")),
+            # IsolationForest attribution share (0..1): the "true" driver signal
+            # alongside z. None on runs predating the attribution columns.
+            "attr_share": _fnum(row.get(f"{prop}_attr_share")),
         }
         for prop, label, tip in _PHYS_DRIVER_FEATURES
         if _fnum(row.get(f"{prop}_z")) is not None
@@ -474,6 +481,13 @@ def build_detail(row, span, plddt) -> dict:
             for ax in ("patristic", "physchem", "structural")
         },
         "phys_drivers": drivers,
+        # Cross-domain context: does this protein have OTHER flagged domains, and
+        # for the same / different modalities? Parsed from the canonical
+        # `protein_domain_signature` triage wrote (3-state o/-/·), so the brief
+        # never recomputes it — rendered as the brief's per-domain glyph section.
+        "sibling_summary": build_sibling_context(
+            parse_protein_signature(row.get("protein_domain_signature", "")), row["domain"]
+        ),
         "human_ortholog": (
             [
                 {
@@ -737,12 +751,12 @@ def main() -> int:
     ap.add_argument("--no-structure", action="store_true", help="skip the 3D viewer")
     ap.add_argument(
         "--style",
-        default="default",
+        default="arcadia_accessible",
         choices=("default", "arcadia", "arcadia_accessible"),
-        help="visual style: `default` (legacy), `arcadia` (Arcadia Science "
-        "brand palette + embedded Atkinson fonts, matching the plotting "
-        "style guide / arcadiascience.com), or `arcadia_accessible` "
-        "(arcadia re-tuned to WCAG 2.1 AA).",
+        help="visual style: `arcadia_accessible` (arcadia re-tuned to WCAG 2.1 "
+        "AA, the default), `arcadia` (Arcadia Science brand palette + embedded "
+        "Atkinson fonts, matching the plotting style guide / "
+        "arcadiascience.com), or `default` (legacy).",
     )
     args = ap.parse_args()
 

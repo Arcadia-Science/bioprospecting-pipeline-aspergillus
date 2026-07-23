@@ -62,7 +62,7 @@ Per orthogroup, the pipeline runs **eleven** steps (which fall naturally into tw
 | # | Step | What it does |
 |---|---|---|
 | 1 | `domain_splitting` | Annotates each member with domain boundaries; emits per-OG domain FASTAs, sliced PDBs, and a manifest — the **root gate** every other step depends on. Uses the structural **fold-CATH** method (foldseek vs CATH50) plus the `SUPERSPLIT` modifier — see **Domain splitting** below. |
-| 2 | `domain_properties` | Per-domain physicochemical analysis. Computes ~13 sequence-derived BioPython properties per length-filtered sequence (all persisted in the per-domain property TSV) and runs PCA + IsolationForest + Mahalanobis outlier detection on a 10-feature sequence subset (excludes `molecular_weight`, `helix_fraction`, `sheet_fraction` — see `OUTLIER_FEATURE_EXCLUDE`), plus structure-aware surface features when a sliced PDB is available. Rolls per-domain iForest scores up to a per-protein "physchem peripherality" z-score. |
+| 2 | `domain_properties` | Per-domain physicochemical analysis. Computes ~13 sequence-derived BioPython properties per length-filtered sequence (all persisted in the per-domain property TSV) and runs PCA + IsolationForest + Mahalanobis outlier detection on a 10-feature sequence subset (excludes `molecular_weight`, `helix_fraction`, `sheet_fraction` — see `OUTLIER_FEATURE_EXCLUDE`), plus structure-aware surface features when a sliced PDB is available. Rolls per-domain iForest scores up to a per-protein "physchem peripherality" z-score. Reports per-feature **drivers in two signals**: the univariate z (how unusual a property is on its own) and a **SHAP IsolationForest attribution** (how much the fitted model actually used that property to flag the domain) — both surfaced side-by-side in the gallery and briefs (see `Methods.md`). |
 | 3 | `domain_rf` | For each (OG, domain): align with MAFFT → build tree with IQ-TREE → compute pairwise patristic distances → compute Robinson-Foulds distance vs the parent OG's full-protein tree. Surfaces domains whose phylogeny disagrees with the protein's. |
 | 4 | `domain_scoping` | Per-(OG, domain) precompute: per-column sequence conservation + per-member divergent-conserved positions (and their structural equivalents). Reads the per-domain MSA from `domain_rf`, so it depends on both `domain_splitting` and `domain_rf`. Produces cheap lookup tables the MCP scoping server + the alignment-figure renderer read without re-parsing the MSA. |
 | 5 | `patristic_peripherality` | Per-(OG, domain, leaf) MAD-z of mean patristic distance over the domain tree from step 3. High `z` = leaf sits on a long, lonely branch. Outlier flag at `z ≥ 3.5` (`DEFAULT_PATRISTIC_Z_THRESHOLD`). |
@@ -101,7 +101,7 @@ Under Nextflow these two steps are wired as reduce steps after the aggregates, a
 
 | Step | What it does |
 |---|---|
-| `make figures` | Re-executes `pipeline/notebooks/make_figures.ipynb`. Renders 6 aggregate plots + per-OG plots: **three architecture variants** (linear `<OG>_architecture.png`, species-tree-aligned `<OG>_species_architecture.png`, gene-tree-aligned `<OG>_gene_tree_architecture.png`), RF-per-domain, outlier PCA, multi-modality domain trees with 3 dots per tip, TM-vs-sequence-divergence per `(OG, domain)`. Default destination is S3 (`s3://.../figures/`); a local HTML gallery at `data/figures/index.html` embeds 7-day presigned URLs so you can browse every figure in a browser without downloading anything. `FIGURES_DEST=local` reverts to on-disk only. **Styling:** `make figures STYLE=arcadia` applies the Arcadia Science style guide (colours + Atkinson fonts via `arcadia_pycolor`, plus the branded gallery chrome); default styling is unchanged and is used automatically if `arcadia_pycolor`/the Atkinson fonts aren't installed. |
+| `make figures` | Re-executes `pipeline/notebooks/make_figures.ipynb`. Renders 6 aggregate plots + per-OG plots: **three architecture variants** (linear `<OG>_architecture.png`, species-tree-aligned `<OG>_species_architecture.png`, gene-tree-aligned `<OG>_gene_tree_architecture.png`), RF-per-domain, outlier PCA, multi-modality domain trees with 3 dots per tip, TM-vs-sequence-divergence per `(OG, domain)`. Default destination is S3 (`s3://.../figures/`); a local HTML gallery at `data/figures/index.html` embeds 7-day presigned URLs so you can browse every figure in a browser without downloading anything. `FIGURES_DEST=local` reverts to on-disk only. **Styling:** figures now default to the Arcadia Science style guide (`STYLE=arcadia` — colours + Atkinson fonts via `arcadia_pycolor`, plus the branded gallery chrome); it falls back to the legacy style automatically if `arcadia_pycolor`/the Atkinson fonts aren't installed. Use `STYLE=default` for the legacy look or `STYLE=arcadia_accessible` for the WCAG 2.1 AA variant. |
 | `make triage` | Aggregates per-modality outlier scores into a ranked candidate list. Joins `physchem_top.csv` · `patristic_top.csv` · `structural_top.csv` (all per-`(OG, domain, accession)` at `|z| ≥ 3.5`) into `cross_modality.csv` — proteins flagged by ≥2 modalities sort to the top, three-of-three sit at the very top. `rf_top.csv` (per-`(OG, domain)` tree discordance) is kept as a side table for drill-down. UniProt gene names + species are pulled from `rest.uniprot.org` (cached locally so re-runs are free) so the shortlist isn't just opaque accessions. |
 
 An optional MCP server in `mcp/` exposes the gallery's triage data + S3 artifacts to
@@ -167,7 +167,7 @@ pytest pipeline/tests/ -m "not s3 and not slow and not legacy_data"     # ~280 t
 ```
 
 > **foldseek** is exercised by the `foldseek_cath` domain-splitting method (pinned
-> `foldseek=10.941cd33` in `envs/dev.yml`) and needs the CATH50 reference data — both are always
+> `foldseek=9.427df8a` in `envs/dev.yml`) and needs the CATH50 reference data — both are always
 > required. See "Domain splitting" and `data/reference/README.md`.
 
 ---
@@ -293,7 +293,7 @@ python -c "from aspergillus_bioutility import paths; from aspergillus_bioutility
 |---|---|
 | `make nextflow` | Execute the DAG (local Nextflow). Set `RUN_ID`; override `OG_SPEC`, `MODE`, `SUPERSPLIT`. Pass `NFFLAGS=-resume` to pick up a partial run. |
 | `make nextflow-acquire` | Run the once-per-species-set reference/structure bootstrap (`acquire.nf`). Set `SAMPLESHEET`; `ACQUIRE_TEST=--acquire_test` for a smoke test. |
-| `make figures` | Re-execute the summary-figures notebook in place. `STYLE=arcadia` applies Arcadia styling (default: legacy); `FIGURES_DEST`, `MAX_PER_OG` override behaviour. |
+| `make figures` | Re-execute the summary-figures notebook in place. Arcadia styling is the default (`STYLE=arcadia`; use `STYLE=default` for legacy); `FIGURES_DEST`, `MAX_PER_OG` override behaviour. |
 | `make triage` | Rank per-modality outliers, flag cross-modality candidates, annotate with UniProt gene names (`data/triage/`). Override knobs via `TOP_N`, `PHYSCHEM_Z`, `RF_THRESHOLD`, `TRIAGE_FLAGS`. |
 | `make lint` / `make format` / `make pre-commit` | Standard housekeeping |
 
@@ -475,6 +475,7 @@ Gene names + species are joined in from UniProt's REST API in a single batched c
 |---|---|---|
 | Raw z + z-threshold flags | `physchem_z`, `patristic_z`, `structural_z`, `is_physchem_outlier`, `is_patristic_outlier`, `is_structural_outlier`, `n_modalities_flagging` (0–3), `max_z` | One-sided z ≥ 3.5 (the per-modality `DEFAULT_*_Z_THRESHOLD`). `n_modalities_flagging` is the count of modalities flagging at this threshold. |
 | FDR-controlled flags | `physchem_p`, `patristic_p`, `structural_p`, `physchem_q`, `patristic_q`, `structural_q`, `is_physchem_outlier_fdr`, `is_patristic_outlier_fdr`, `is_structural_outlier_fdr`, `n_modalities_flagging_fdr` (0–3), `min_q` | One-sided p (standard-normal upper tail), Benjamini–Hochberg adjusted within each modality. `q ≤ DEFAULT_FDR_ALPHA = 0.05` sets the `*_fdr` flag. Override via `make triage TRIAGE_FLAGS="--fdr-alpha 0.01"`. |
+| Cross-domain context | `n_protein_domains`, `n_sibling_domains_flagged`, `sibling_flagged`, `sibling_same_modalities`, `sibling_diff_modalities`, `protein_domain_signature` | Per-protein: whether OTHER domains of the same protein are also flagged, and for the **same** or a **different** modality (`annotate_sibling_domains`). `protein_domain_signature` is a compact **3-state** glyph, `domain1:-o·\|domain2:···` (order: patristic, physchem, structural; `o` = outlier, `-` = tested-clean, `·` = **not scored** by that modality). Domains a protein has but that no modality scored appear as all-`·` (recovered from `domain_presence.csv`), so a `-` never conflates "tested-clean" with "no data". Surfaced in the gallery detail panel, MCP `get_domain_detail` (`sibling_summary`), and the brief's cross-domain section. |
 | Annotations | `gene_primary`, `gene_names`, `protein_name`, `organism` | Joined from UniProt (skipped under `--skip-uniprot` / `--skip-gene-lookup`). |
 
 The two signals are complementary: a row that's both `n_modalities_flagging ≥ 2` AND `n_modalities_flagging_fdr ≥ 2` is the **gold tier** — strong absolute effect AND statistically defensible. Rows with `n_modalities_flagging_fdr == 3` (independently FDR-flagged by sequence properties, tree position, and structure) are the strongest candidates.
@@ -528,7 +529,7 @@ The pipeline was developed and validated on a single MacBook (8 cores, 16 GB RAM
 External binaries:
 - MAFFT — alignment for `domain_rf`
 - IQ-TREE — ML trees for `domain_rf`
-- foldseek (`foldseek=10.941cd33`) — structural search vs CATH50 for the `foldseek_cath` domain-splitting method
+- foldseek (`foldseek=9.427df8a`) — structural search vs CATH50 for the `foldseek_cath` domain-splitting method
 - HMMER (`hmmscan`, `hmmpress`, `hmmbuild`, `hmmsearch`) — shipped in the env but **not used by the pipeline** (retained for future use)
 - `tmtools` Python package — TM-align for `domain_splitting`'s fold-redundancy detection, `tm_scores`, and `og_structural_alignment` (member superposition)
 

@@ -184,11 +184,12 @@ def main() -> int:
     )
     p.add_argument(
         "--style",
-        default="default",
+        default="arcadia",
         choices=("default", "arcadia", "arcadia_accessible"),
-        help="Figure styling: `default` (legacy colours/fonts) or `arcadia` "
-        "(Arcadia Science style guide via arcadia_pycolor). Falls back to "
-        "default with a warning if arcadia_pycolor/fonts are unavailable.",
+        help="Figure styling: `arcadia` (Arcadia Science style guide via "
+        "arcadia_pycolor, the default) or `default` (legacy colours/fonts). "
+        "Falls back to default with a warning if arcadia_pycolor/fonts are "
+        "unavailable.",
     )
     p.add_argument(
         "--skip-triage",

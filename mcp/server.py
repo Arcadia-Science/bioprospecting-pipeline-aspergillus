@@ -176,6 +176,14 @@ def _load_from_csv(csv_path: str) -> dict:
                 for k in _PHYS_FEATURE_KEYS
                 if _csv_float(r.get(f"{k}_z")) is not None
             }
+            # IsolationForest attribution share (0..1) per feature — the "true"
+            # driver signal alongside the univariate z. Absent for runs predating
+            # the attribution columns (empty dict → no attribution reported).
+            drivers_attr = {
+                k: _csv_float(r.get(f"{k}_attr_share"))
+                for k in _PHYS_FEATURE_KEYS
+                if _csv_float(r.get(f"{k}_attr_share")) is not None
+            }
             triage.append(
                 {
                     "og": og,
@@ -203,6 +211,10 @@ def _load_from_csv(csv_path: str) -> dict:
                     "max_z": _csv_float(r.get("max_z")),
                     "min_q": _csv_float(r.get("min_q")),
                     "phys_drivers": drivers,
+                    "phys_drivers_attr_share": drivers_attr,
+                    # Cross-domain (sibling) context: the 3-state per-domain glyph
+                    # map (o/-/·), parsed on demand in get_domain_detail.
+                    "protein_domain_signature": r.get("protein_domain_signature", "") or "",
                     "domain_start": _csv_int(r.get("domain_start")),
                     "domain_end": _csv_int(r.get("domain_end")),
                 }
@@ -357,18 +369,133 @@ def _signature(row: dict, fdr: bool = True) -> str:
     return "+".join(parts)
 
 
+#: Modality order for the compact 3-char per-domain outlier glyph. Mirrors
+#: `lib.triage.MODALITY_GLYPH_ORDER`; glyph chars o / - / · match its
+#: OUTLIER_/CLEAN_/UNSCORED_GLYPH — keep in sync.
+_MODALITY_GLYPH_ORDER = ("patristic", "physchem", "structural")
+_OUTLIER_GLYPH, _CLEAN_GLYPH, _UNSCORED_GLYPH = "o", "-", "·"
+
+
+def _domain_key(d: str):
+    m = re.search(r"(\d+)", str(d))
+    return (int(m.group(1)) if m else 0, str(d))
+
+
+def _protein_domain_context(
+    all_rows: list[dict], og: str, accession: str, focal_domain: str
+) -> dict:
+    """Cross-domain context for ONE protein: every domain of the protein with its
+    3-char modality glyph (o = outlier, - = tested-clean, · = not scored), plus a
+    focal-vs-siblings summary (does another domain carry the SAME or a DIFFERENT
+    modality signal?).
+
+    Parses the canonical `protein_domain_signature` written by triage
+    (`lib.triage.annotate_sibling_domains`), so it inherits the full 3-state map
+    including domains that no modality scored. Falls back to the per-row outlier
+    booleans (2-state, scored domains only) for runs predating that column."""
+    mods = _MODALITY_GLYPH_ORDER
+    focal = str(focal_domain)
+
+    signature = ""
+    for r in all_rows:
+        if (
+            r.get("og") == og
+            and r.get("accession") == accession
+            and r.get("protein_domain_signature")
+        ):
+            signature = str(r["protein_domain_signature"])
+            break
+
+    states: dict[str, dict[str, str]] = {}
+    if signature:  # canonical: parse the 3-state glyph string
+        for seg in signature.split("|"):
+            if ":" not in seg:
+                continue
+            dom, glyph = seg.split(":", 1)
+            dom = dom.strip()
+            if dom:
+                states[dom] = {
+                    m: (glyph[i] if i < len(glyph) else _UNSCORED_GLYPH) for i, m in enumerate(mods)
+                }
+    else:  # fallback: 2-state from booleans (older runs, no signature column)
+        for r in all_rows:
+            if r.get("og") != og or r.get("accession") != accession:
+                continue
+            d = str(r.get("domain", ""))
+            if d and d not in states:
+                states[d] = {
+                    m: (_OUTLIER_GLYPH if bool(r.get(f"is_{m}_outlier")) else _CLEAN_GLYPH)
+                    for m in mods
+                }
+
+    domains = sorted(states, key=_domain_key)
+    focal_flagged = {m for m in mods if states.get(focal, {}).get(m) == _OUTLIER_GLYPH}
+    breakdown = []
+    other_union: set[str] = set()
+    n_sib_flagged = 0
+    for d in domains:
+        st = states[d]
+        flagged = [m for m in mods if st.get(m) == _OUTLIER_GLYPH]
+        scored = [m for m in mods if st.get(m) in (_OUTLIER_GLYPH, _CLEAN_GLYPH)]
+        is_focal = d == focal
+        breakdown.append(
+            {
+                "domain": d,
+                "is_focal": is_focal,
+                "glyph": "".join(st.get(m, _UNSCORED_GLYPH) for m in mods),
+                "flagged_modalities": flagged,
+                "scored_modalities": scored,
+                "n_modalities": len(flagged),
+            }
+        )
+        if not is_focal:
+            if flagged:
+                n_sib_flagged += 1
+            other_union.update(flagged)
+    same = [m for m in mods if m in focal_flagged and m in other_union]
+    diff = [m for m in mods if m in other_union and m not in focal_flagged]
+    return {
+        "glyph_legend": (
+            "3 chars = (patristic, physicochemical, structural); "
+            "o = outlier, - = tested-clean, · = not scored"
+        ),
+        "protein_domains": breakdown,
+        "n_protein_domains": len(domains),
+        "n_sibling_domains_flagged": n_sib_flagged,
+        "has_flagged_sibling": n_sib_flagged > 0,
+        "same_modalities": same,
+        "different_modalities": diff,
+        "signature": "|".join(f"{b['domain']}:{b['glyph']}" for b in breakdown),
+    }
+
+
 def _top_phys_drivers(row: dict, k: int = 3, z_min: float = 2.0) -> list[dict]:
+    """Top physchem drivers carrying BOTH signals per feature: the univariate
+    `z` (marginal deviation) and `attr_share` (IsolationForest attribution — the
+    feature's share of the toward-outlier signal, 0..1, or None on older runs).
+
+    Ranks by iForest attribution when available (it answers "what actually made
+    this domain an outlier"), falling back to |z| when no attribution is present.
+    """
     drivers = row.get("phys_drivers") or {}
+    attr = row.get("phys_drivers_attr_share") or {}
     present = [
-        {"feature": f, "label": lbl, "z": drivers[f]}
+        {"feature": f, "label": lbl, "z": drivers[f], "attr_share": attr.get(f)}
         for f, lbl in PHYS_FEATURES
         if f in drivers and drivers[f] is not None
     ]
-    present.sort(key=lambda d: -abs(d["z"]))
-    scored = [d for d in present if abs(d["z"]) >= z_min]
-    # A flagged domain whose physchem outlier-ness is a combination of sub-2.0
-    # features would otherwise show an empty driver panel — fall back to the top
-    # few by |z| so the "which properties moved" promise is never blank.
+    has_attr = any(d["attr_share"] is not None for d in present)
+    if has_attr:
+        # Rank by attribution share (the "true" driver signal); those below the
+        # share floor drop behind, then sort the remainder by |z| as a tiebreak.
+        present.sort(key=lambda d: (-(d["attr_share"] or 0.0), -abs(d["z"])))
+        scored = [d for d in present if (d["attr_share"] or 0.0) >= 0.15]
+    else:
+        present.sort(key=lambda d: -abs(d["z"]))
+        scored = [d for d in present if abs(d["z"]) >= z_min]
+    # A flagged domain whose outlier-ness is a combination of weak features would
+    # otherwise show an empty driver panel — fall back to the top few so the
+    # "which properties moved" promise is never blank.
     return (scored or present)[:k]
 
 
@@ -928,9 +1055,12 @@ def list_functional_novelty_candidates(fdr: bool = True, limit: int = 40, offset
 def get_domain_detail(accession: str, og: str | None = None, domain: str | None = None) -> dict:
     """Full evidence for ONE domain: all three z-scores AND their q-values, the
     modality signature with interpretation, the full per-feature physicochemical
-    driver breakdown, the human ortholog (if any), and structure confidence
-    (Tier-2 S3: mean/min pLDDT + coverage from the domain's sliced model; null
-    only if S3/boto3 is unavailable) so you can discount low-confidence
+    driver breakdown, **cross-domain context** (`protein_domains` — every analysed
+    domain of this protein with a 3-char modality-outlier glyph, plus a
+    `sibling_summary` flagging whether other domains of the protein carry the same
+    or a different modality signal), the human ortholog (if any), and structure
+    confidence (Tier-2 S3: mean/min pLDDT + coverage from the domain's sliced
+    model; null only if S3/boto3 is unavailable) so you can discount low-confidence
     structural outliers. Disambiguate with og/domain if accession repeats."""
     data = _load_data()
     matches = [
@@ -952,6 +1082,7 @@ def get_domain_detail(accession: str, og: str | None = None, domain: str | None 
     r = matches[0]
     sig = _signature(r, fdr=True)
     drivers = r.get("phys_drivers") or {}
+    attr_share = r.get("phys_drivers_attr_share") or {}
     return {
         "og": r["og"],
         "domain": r["domain"],
@@ -982,7 +1113,16 @@ def get_domain_detail(accession: str, og: str | None = None, domain: str | None 
                 "outlier_fdr": r["is_structural_outlier_fdr"],
             },
         },
-        "phys_drivers": {f: {"label": lbl, "z": drivers.get(f)} for f, lbl in PHYS_FEATURES},
+        # Both driver signals per feature: `z` = univariate marginal deviation;
+        # `attr_share` = IsolationForest attribution (share of the toward-outlier
+        # signal, 0..1, or None on runs predating the attribution columns).
+        "phys_drivers": {
+            f: {"label": lbl, "z": drivers.get(f), "attr_share": attr_share.get(f)}
+            for f, lbl in PHYS_FEATURES
+        },
+        "sibling_summary": _protein_domain_context(
+            data["triage"], r["og"], r["accession"], r["domain"]
+        ),
         "human_ortholog": data.get("human_orthologs", {}).get(r["og"]),
         "structure_confidence": _fetch_structure_confidence(r["accession"], r["og"], r["domain"]),
     }
@@ -1933,7 +2073,12 @@ if __name__ == "__main__":
             f"{fn['total_matched']} total; top {fn['returned']}:"
         )
         for d in fn["domains"]:
-            drv = ", ".join(f"{x['label']}({x['z']:+.1f})" for x in d["top_phys_drivers"])
+            drv = ", ".join(
+                f"{x['label']}(z{x['z']:+.1f}"
+                + (f", {x['attr_share'] * 100:.0f}%" if x.get("attr_share") is not None else "")
+                + ")"
+                for x in d["top_phys_drivers"]
+            )
             print(
                 f"  {d['og']} {d['domain']:8} {d['accession']:11} "
                 f"physchem_z={d['physchem_z']:5.1f}  drivers=[{drv}]  "

@@ -93,17 +93,24 @@ signature lives in Evidence, pLDDT in the structure/footer.)
 
 **Domain details** (banner) — the numbered analytical walkthrough (1–9):
 1. **Physicochemical drivers** ("What made this domain an outlier") — AUTO-DERIVED from the run
-   (`detail["phys_drivers"]`), NOT authored in `brief.json`. A one-line description sits above the
-   white card. LEFT: a vertical **gradient colour key** (HIGH red → LOW blue) on the far left, then one
-   row per property — **[z value] [continuous-colour box] [name]**; EVERY property is coloured on the
-   continuous red↔blue z-ramp (`_pz_box_style`), not just the ±2 drivers (no cutoff lines / black box
-   borders). RIGHT: the ±2-z hits, each with its **↑/↓ as the (coloured) bullet marker** and a **hover
-   tooltip** giving a one-line scientific gloss of the property (the **`_PHYS_DRIVER_DESC`** map in
-   `build_candidate_brief.py`, carried through as `phys_drivers[…]["desc"]`; the core
-   `(prop, label, tip)` definitions are **imported** from the pipeline package's
-   `lib/figures._PHYS_DRIVER_FEATURES` — single source, no drift), then a **"Known gene ontology"**
-   block (focal protein's UniProt GO by
-   aspect). Rendered in a white card.
+   (`detail["phys_drivers"]`), NOT authored in `brief.json`. Each property carries TWO signals in a
+   **diagonally-split box**: **top-right = univariate z** (marginal — how unusual the property is on
+   its own) and **bottom-left = IsolationForest SHAP attribution** (causal — how much the fitted model
+   used it; `phys_drivers[…]["attr_share"]`). LEFT column: a vertical **gradient colour key**, then one
+   row per property — **[z · IF%] [split box] [name]**. RIGHT: the drivers (a z hit at |z|≥2 OR an
+   attribution hit at share≥15%), ranked by attribution, each with its bullet, a **hover tooltip**
+   (one-line gloss from the **`_PHYS_DRIVER_DESC`** map in `build_candidate_brief.py`, via
+   `phys_drivers[…]["desc"]`; core `(prop,label,tip)` **imported** from
+   `lib/figures._PHYS_DRIVER_FEATURES` — single source), and a **(multivariate-only)** tag (purple) for
+   attribution drivers that are not marginally extreme. Then a **"Known gene ontology"** block. White card.
+   - **Cross-domain context** — AUTO-DERIVED from `detail["sibling_summary"]` (parsed from the triage
+     `protein_domain_signature` via `lib.triage.parse_protein_signature` + `build_sibling_context`),
+     NOT authored. An unnumbered sub-section right after the physchem drivers: every domain of this
+     protein with a **3-state** modality glyph (**patristic / physicochemical / structural**) —
+     filled dot = outlier, hollow (solid ring) = tested-clean, dashed ring = **not scored** by that
+     modality — the focal domain starred, plus a one-line flag of whether OTHER domains are flagged for
+     the **same** or a **different** modality. Domains the protein has but that no modality scored show
+     as all-dashed. Nothing to fill in `brief.json` — it appears automatically when `--detail` is passed.
 2–5. **The embedded divergence figure** (verbatim from `render_divergence_figure.py`), whose own
    `1·/2·/3·` sections are **renumbered 2–5** for this list (in `_figure_block`): **2 · Variable
    sites** (full-protein architecture schematic + a zoom **funnel** — funnel + zoomed-track share the
@@ -216,9 +223,10 @@ make brief OG=OG0004809 DOMAIN=domain1 ACC=A0A3A2ZC54 \
 # RUN_ID defaults to data/figures/outlier_summary.meta.json; pass RUN_ID=… to override.
 # --no-structure (via BRIEF_FLAGS) skips the 3D viewer if AWS/AFDB access is unavailable.
 # Style (default | arcadia | arcadia_accessible) — pass via BRIEF_FLAGS, e.g.
-#   BRIEF_FLAGS="--style arcadia_accessible"   # brand look, WCAG 2.1 AA (web-shareable)
+#   (omit)                                     # arcadia_accessible — brand look, WCAG 2.1 AA (the default)
 #   BRIEF_FLAGS="--style arcadia"              # brand look, not accessibility-tuned
-# Omit for `default`. build_candidate_brief.py forwards --style straight to the renderer.
+#   BRIEF_FLAGS="--style default"              # legacy palette/fonts
+# build_candidate_brief.py forwards --style straight to the renderer.
 ```
 
 **Which style to build — how the requester specifies it.** The outlier-scope MCP server
@@ -227,14 +235,14 @@ style parameter. So the style is chosen at *build* time, from whatever the perso
 the brief says. Read their intent and map it:
 
 - They say **“accessible”, “web”, “share it”, “508 / WCAG”, or name no style** for something
-  outward-facing → build with `--style arcadia_accessible` (the recommended default for
-  anything leaving the team).
+  outward-facing → omit `--style`; the build default is now `arcadia_accessible`, the
+  recommended look for anything leaving the team.
 - They say **“Arcadia / brand / for the deck”** and accessibility isn't a stated concern →
   `--style arcadia`.
-- They say **“plain / legacy / default”** → omit `--style`.
+- They say **“plain / legacy / default”** → `--style default`.
 
-If it's ambiguous and the brief will be shared, prefer `arcadia_accessible` and say so in your
-reply. The choice only affects `--style`; every other input and the section order are identical.
+If it's ambiguous and the brief will be shared, keep the `arcadia_accessible` default and say so
+in your reply. The choice only affects `--style`; every other input and the section order are identical.
 
 Then publish via the Artifact flow for a shareable link.
 
@@ -253,7 +261,7 @@ python scripts/render_candidate_brief.py briefs/brief.json \
     --pdb        <accession>.pdb \                   # full-protein PDB → embeds the 3D viewer
     --lib        scripts/assets/3Dmol-min.js \
     --metric grantham \          # initial residue-panel metric (use `driver` for charge/pI stories)
-    --style default \            # default | arcadia | arcadia_accessible (WCAG 2.1 AA — use for shared briefs)
+    --style arcadia_accessible \ # default | arcadia | arcadia_accessible (the default — WCAG 2.1 AA, for shared briefs)
     --out briefs/candidate_brief.html   # briefs/ is a local, gitignored dir — briefs are never committed
 ```
 
