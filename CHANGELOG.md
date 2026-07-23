@@ -2,6 +2,51 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-07-22 — cross-domain (sibling) outlier context in triage / MCP / briefs
+
+- **New per-protein context.** `lib.triage.annotate_sibling_domains` adds to `cross_modality.csv`,
+  for every (OG, accession) protein, whether OTHER domains of the same protein are also flagged and
+  for the **same** or a **different** modality: columns `n_protein_domains`,
+  `n_sibling_domains_flagged`, `sibling_flagged`, `sibling_same_modalities`,
+  `sibling_diff_modalities`, and a compact **3-state** `protein_domain_signature`
+  (`domain1:-o·|domain2:···`; order patristic, physchem, structural — `o` outlier / `-` tested-clean /
+  `·` **not scored**). The canonical carrier is the signature string; `build_sibling_context` +
+  `parse_protein_signature` are the shared helpers.
+- **Distinguishes "not scored" from "tested-clean".** Per-modality state comes from the row (`o` if
+  flagged, `-` if the modality produced a z, `·` if not). Domains a protein *has* but that no modality
+  scored are recovered from the per-OG `domain_presence.csv` (`_load_domain_presence_inventory`) and
+  shown as all-`·`, so they no longer vanish and a `-` never masquerades as "no data".
+- **Surfaced everywhere (codified, not model-authored).** MCP `get_domain_detail` returns a
+  `sibling_summary` (parses the signature → full 3-state per-domain breakdown + same/different flag);
+  the candidate brief renders an auto-derived **"Cross-domain context"** sub-section (each domain +
+  3-dot modality glyph — filled/hollow/dashed for outlier/clean/unscored, focal starred); the gallery
+  detail panel shows the signature + summary line.
+- **Tests.** `test_triage.py` (3-state context, signature round-trip/padding, clean-vs-unscored,
+  inventory-recovered domains, natural sort, empty-frame) + `test_figures.py` gallery block; MCP +
+  brief helpers validated. Full offline suite green.
+
+## 2026-07-22 — physchem drivers: add the "true" IsolationForest attribution alongside z
+
+- **Second driver signal.** `lib/domain_properties.run_outlier_analysis` now also emits, per feature,
+  a **SHAP IsolationForest attribution** (`shap.TreeExplainer` over the fitted forest, on the same
+  weighted matrix it was trained on) — the causal "what made this domain an outlier" signal, next to
+  the existing univariate z (the marginal "how unusual is this property" signal). New columns
+  `{feature}_attr` (raw) + `top_drivers_iforest`; attribution is explanatory-only (a shap failure
+  falls back to empty `*_attr` columns and never affects the flag). Sign oriented empirically so it
+  survives shap-version convention changes. New constant `DRIVER_ATTR_SHARE_THRESHOLD = 0.15`.
+- **Both signals surfaced everywhere.** `outlier_summary.csv` carries `{feature}_attr` +
+  `{feature}_attr_share`; the gallery (`index.html`) and candidate briefs render a **diagonally-split
+  square** per feature — top-right = z, bottom-left = attribution share — with a legend explaining
+  both, and flag **multivariate-only** drivers (high attribution, |z| < 2) in purple. MCP
+  `get_domain_detail` / `list_functional_novelty_candidates` return `attr_share` per driver and rank
+  by it when present.
+- **Env.** Pinned `shap==0.51.0` in `envs/dev.yml` (pip section).
+- **Tests.** Added attribution unit tests (`test_domain_properties.py`: emits `*_attr`, credits the
+  true driver, share-formatter, shap-missing fallback), CSV + gallery-viz regression tests
+  (`test_figures.py`). Full offline suite green.
+- **Doc drift fix (same PR).** Corrected stale `foldseek=10.941cd33` → `9.427df8a` in
+  `README.md` / `Methods.md` / `data/reference/README.md` (the env pins v9 for Rosetta/AVX2).
+
 ## 2026-07-20 — remove the TED (`per_protein`) method; CATH is the sole domain splitter
 
 - **Removed the TED / `per_protein` domain-splitting method entirely.** The structural CATH method

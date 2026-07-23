@@ -51,7 +51,17 @@ dependencies:
 
   # Pip-only deps
   - pip:
+      # cryptography is a transitive dep of moto[server]. moto pins it only as
+      # `>=35.0.0` (unbounded), so pip's resolver reaches for the latest — 49.0.0,
+      # which ships NO x86_64 macOS wheel and falls back to a maturin/Rust source
+      # build that fails under osx-64/Rosetta (missing x86_64-apple-darwin target).
+      # Pin to 44.0.1, the last line that has a universal2 (x86_64-compatible)
+      # wheel, so pip installs a binary and never compiles. Must be a pip pin (not
+      # conda) because pip re-resolves moto's deps and would override a conda copy.
+      - cryptography==44.0.1
       - tmtools==0.3.0         # Python wrapper for TM-align (domain_splitting fold-redundancy + tm_scores)
+      - shap==0.51.0           # per-feature IsolationForest attribution (the "true" physchem drivers,
+                               # alongside the univariate z drivers) in domain_properties
       - moto[server]==5.2.2    # S3 mocking for tests
       - arcadia-pycolor==0.8.0 # Arcadia figure styling (make figures STYLE=arcadia); optional — the
                                # figures notebook falls back to the default style if it's absent

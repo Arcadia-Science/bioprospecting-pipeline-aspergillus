@@ -195,6 +195,141 @@ def test_generate_gallery_with_local_uris_uses_relative_paths(tmp_path, cfg_with
     assert "presigned for 7 days" not in html
 
 
+def test_phys_attr_share_normalises_positive_mass():
+    """Only positive (toward-outlier) attribution counts, normalised to shares."""
+    share = fig_lib.phys_attr_share({"a": 3.0, "b": 1.0, "c": -2.0, "d": 0.0})
+    assert share == {"a": 0.75, "b": 0.25}  # c/d dropped (non-positive)
+    assert fig_lib.phys_attr_share({"a": -1.0, "b": -2.0}) == {}  # no positive mass
+    assert fig_lib.phys_attr_share({}) == {}
+
+
+def test_reconcile_run_id_prefers_gallery_meta(tmp_path):
+    """A standalone figures render must follow the run_id recorded by the last
+    render (i.e. the data on disk), not load_config()'s sticky pipeline.lock
+    run_id — otherwise it reads a different run's S3 driver tables and the
+    physchem-driver squares come up empty. No moto needed (no S3 access)."""
+    import json
+
+    from aspergillus_bioutility import paths
+
+    base = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
+    base["local"]["results_dir"] = str(tmp_path / "data")
+    base["local"]["cache_dir"] = str(tmp_path / "cache")
+    cfg_path = tmp_path / "pipeline.yaml"
+    cfg_path.write_text(yaml.safe_dump(base))
+    cfg = load_config(cfg_path)
+
+    # No meta sidecar yet -> silent no-op.
+    same, note = fig_lib.reconcile_run_id_with_gallery_meta(cfg)
+    assert same.run_id == cfg.run_id and note is None
+
+    # Meta recording a DIFFERENT run_id -> reconcile cfg to it, prefix re-resolved.
+    meta_path = paths.figure_gallery_local(cfg=cfg).parent / "outlier_summary.meta.json"
+    meta_path.parent.mkdir(parents=True, exist_ok=True)
+    other = "otherrun123"
+    assert other not in cfg.run_id
+    meta_path.write_text(json.dumps({"run_id": other}))
+    got, note = fig_lib.reconcile_run_id_with_gallery_meta(cfg)
+    assert got.run_id == other
+    assert other in got.s3_prefix
+    assert note and other in note
+
+    # Meta matching the config run_id -> no-op, no warning noise.
+    meta_path.write_text(json.dumps({"run_id": cfg.run_id}))
+    same2, note2 = fig_lib.reconcile_run_id_with_gallery_meta(cfg)
+    assert same2.run_id == cfg.run_id and note2 is None
+
+
+def test_write_outlier_summary_csv_carries_both_driver_signals(tmp_path, cfg_with_bucket):
+    """The MCP-facing CSV must carry BOTH the univariate z (`{f}_z`/`{f}_dir`) and
+    the iForest attribution (`{f}_attr` raw + `{f}_attr_share` 0..1) per feature."""
+    import csv as _csv
+
+    rows = [
+        {
+            "og": "OG0001778",
+            "domain": "domain1",
+            "accession": "P12345",
+            "gene": "g",
+            "protein_name": "pn",
+            "organism": "org",
+            "domain_start": 10,
+            "domain_end": 80,
+            "patristic_z": 1.0,
+            "physchem_z": 4.2,
+            "structural_z": 0.5,
+            "patristic_q": 0.5,
+            "physchem_q": 0.001,
+            "structural_q": 0.5,
+            "is_patristic_outlier": False,
+            "is_physchem_outlier": True,
+            "is_structural_outlier": False,
+            "is_patristic_outlier_fdr": False,
+            "is_physchem_outlier_fdr": True,
+            "is_structural_outlier_fdr": False,
+            "n_mod": 1,
+            "n_mod_fdr": 1,
+            "max_z": 4.2,
+            "min_q": 0.001,
+            "phys_drivers": {"charge_at_pH_7": 4.1, "aromaticity": 0.4},
+            "phys_drivers_attr": {"charge_at_pH_7": 0.9, "aromaticity": 0.1},
+        }
+    ]
+    out = tmp_path / "outlier_summary.csv"
+    fig_lib.write_outlier_summary_csv(
+        rows, {}, out, cfg=cfg_with_bucket, effective_mode="domain_only"
+    )
+    r = next(_csv.DictReader(out.open()))
+    for col in (
+        "charge_at_pH_7_z",
+        "charge_at_pH_7_dir",
+        "charge_at_pH_7_attr",
+        "charge_at_pH_7_attr_share",
+    ):
+        assert col in r, col
+    assert float(r["charge_at_pH_7_attr"]) == 0.9
+    # share = 0.9 / (0.9 + 0.1) = 0.9
+    assert float(r["charge_at_pH_7_attr_share"]) == pytest.approx(0.9)
+    assert float(r["aromaticity_attr_share"]) == pytest.approx(0.1)
+
+
+def test_gallery_embeds_split_driver_viz(tmp_path, cfg_with_bucket):
+    """The gallery ships the diagonally-split driver cell (JS + CSS) and a legend
+    that explains BOTH signals — the marginal z and the iForest attribution."""
+    out = tmp_path / "data" / "figures" / "index.html"
+    fig_lib.generate_gallery(
+        cfg=cfg_with_bucket,
+        aggregate_uris=[],
+        per_og_uris={},
+        output_path=out,
+        effective_mode="domain_only",
+    )
+    html = out.read_text()
+    assert ".drv-cell" in html  # split-cell CSS
+    assert "tri-tr" in html and "tri-bl" in html  # both triangles
+    assert "attrTriFill" in html and "attrShares" in html  # attribution JS
+    assert "phys_drivers_attr" in html  # reads the attribution vector
+    assert "IsolationForest attribution" in html  # legend explains the 2nd signal
+    assert "multivariate-only" in html  # purple case documented
+
+
+def test_gallery_embeds_cross_domain_context(tmp_path, cfg_with_bucket):
+    """The detail panel ships the cross-domain (sibling) context block + legend."""
+    out = tmp_path / "data" / "figures" / "index.html"
+    fig_lib.generate_gallery(
+        cfg=cfg_with_bucket,
+        aggregate_uris=[],
+        per_og_uris={},
+        output_path=out,
+        effective_mode="domain_only",
+    )
+    html = out.read_text()
+    assert "cross-domain context" in html
+    assert "protein_domain_signature" in html
+    assert "sibling_flagged" in html
+    assert "patristic, physicochemical, structural" in html  # glyph legend
+
+
 def test_generate_gallery_handles_no_figures(tmp_path, cfg_with_bucket):
     """An empty pipeline run shouldn't make the gallery generator crash."""
     out = tmp_path / "data" / "figures" / "index.html"

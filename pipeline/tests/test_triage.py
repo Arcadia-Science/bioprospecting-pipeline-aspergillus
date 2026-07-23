@@ -1028,3 +1028,119 @@ def test_annotate_msa_difficulty_empty_cross_is_safe(local_cfg):
     out = lib._annotate_msa_difficulty(pd.DataFrame(), cfg=local_cfg)
     assert "in_high_difficulty_alignment" in out.columns
     assert out.empty
+
+
+# ---------------------------------------------------------------------------
+# Sibling-domain context (cross-domain outlier flag)
+# ---------------------------------------------------------------------------
+
+
+def _states(spec: dict) -> dict:
+    """{domain: 'glyph'} -> {domain: {modality: char}} for build_sibling_context."""
+    return {d: dict(zip(lib.MODALITY_GLYPH_ORDER, g, strict=False)) for d, g in spec.items()}
+
+
+def test_build_sibling_context_three_states_same_and_different():
+    # domain1 (focal): physchem outlier, patristic clean, structural not scored.
+    # domain2: patristic outlier, physchem clean, structural not scored.
+    # domain3: scored by nothing.
+    states = _states({"domain1": "-o·", "domain2": "o-·", "domain3": "···"})
+    ctx = lib.build_sibling_context(states, "domain1")
+    assert ctx["signature"] == "domain1:-o·|domain2:o-·|domain3:···"
+    assert ctx["n_protein_domains"] == 3
+    assert ctx["n_sibling_domains_flagged"] == 1  # only domain2
+    assert ctx["same_modalities"] == []  # focal physchem; no sibling physchem
+    assert ctx["different_modalities"] == ["patristic"]  # domain2 patristic; domain3 nothing
+    d3 = next(d for d in ctx["protein_domains"] if d["domain"] == "domain3")
+    assert d3["scored_modalities"] == [] and d3["flagged_modalities"] == []
+
+
+def test_build_sibling_context_repeated_modality_is_same():
+    states = _states({"domain1": "o--", "domain2": "o--"})  # both patristic
+    ctx = lib.build_sibling_context(states, "domain1")
+    assert ctx["same_modalities"] == ["patristic"]
+    assert ctx["different_modalities"] == []
+
+
+def test_build_sibling_context_natural_sort():
+    states = _states({f"domain{n}": "---" for n in (10, 2, 1)})
+    ctx = lib.build_sibling_context(states, "domain1")
+    assert [d["domain"] for d in ctx["protein_domains"]] == ["domain1", "domain2", "domain10"]
+
+
+def test_parse_protein_signature_roundtrip_and_padding():
+    states = lib.parse_protein_signature("domain1:o-·|domain2:···")
+    assert states["domain1"] == {"patristic": "o", "physchem": "-", "structural": "·"}
+    assert states["domain2"]["structural"] == lib.UNSCORED_GLYPH
+    # a short/garbled glyph pads with the unscored char rather than raising
+    assert lib.parse_protein_signature("domain1:o")["domain1"]["structural"] == lib.UNSCORED_GLYPH
+    assert lib.parse_protein_signature("") == {}
+
+
+def test_annotate_sibling_domains_distinguishes_clean_from_unscored():
+    # domain1: physchem outlier, patristic scored-clean, structural NOT scored (NaN z).
+    # domain2: patristic outlier, physchem scored-clean, structural NOT scored.
+    df = pd.DataFrame(
+        [
+            {
+                "orthogroup": "OG1",
+                "accession": "P1",
+                "domain": "domain1",
+                "is_patristic_outlier": False,
+                "is_physchem_outlier": True,
+                "is_structural_outlier": False,
+                "patristic_z": 1.0,
+                "physchem_z": 4.0,
+                "structural_z": float("nan"),
+            },
+            {
+                "orthogroup": "OG1",
+                "accession": "P1",
+                "domain": "domain2",
+                "is_patristic_outlier": True,
+                "is_physchem_outlier": False,
+                "is_structural_outlier": False,
+                "patristic_z": 4.0,
+                "physchem_z": 0.2,
+                "structural_z": float("nan"),
+            },
+        ]
+    )
+    # inventory adds domain3 (the protein has it, but no modality scored it).
+    out = lib.annotate_sibling_domains(
+        df, inventory={("OG1", "P1"): ["domain1", "domain2", "domain3"]}
+    )
+    r1 = out[out.domain == "domain1"].iloc[0]
+    assert r1["protein_domain_signature"] == "domain1:-o·|domain2:o-·|domain3:···"
+    assert bool(r1["sibling_flagged"]) is True
+    assert r1["sibling_diff_modalities"] == "patristic"  # domain2 patristic; domain3 all-unscored
+    assert r1["n_protein_domains"] == 3  # includes the inventory-only domain3
+
+
+def test_annotate_sibling_domains_without_inventory_omits_unscored_domains():
+    """No inventory → only domains scored by ≥1 modality appear (Case-1 domains
+    stay absent, but Case-2 clean/unscored per modality is still distinguished)."""
+    df = pd.DataFrame(
+        [
+            {
+                "orthogroup": "OG1",
+                "accession": "P1",
+                "domain": "domain1",
+                "is_patristic_outlier": False,
+                "is_physchem_outlier": True,
+                "is_structural_outlier": False,
+                "patristic_z": 1.0,
+                "physchem_z": 4.0,
+                "structural_z": float("nan"),
+            },
+        ]
+    )
+    out = lib.annotate_sibling_domains(df)  # no inventory
+    assert out.iloc[0]["protein_domain_signature"] == "domain1:-o·"  # structural = · (NaN z)
+
+
+def test_annotate_sibling_domains_empty_frame_is_safe():
+    out = lib.annotate_sibling_domains(pd.DataFrame())
+    for c in ("sibling_flagged", "protein_domain_signature", "n_protein_domains"):
+        assert c in out.columns
+    assert out.empty

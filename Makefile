@@ -80,9 +80,10 @@ CONDA_ENV ?= aspergillus-bioutility-env
 
 FIGURES_DEST ?= s3
 MAX_PER_OG ?=
-# Figure styling: `default` (legacy colours/fonts) or `arcadia` (Arcadia style
-# guide via arcadia_pycolor). Override with `make figures STYLE=arcadia`.
-STYLE ?= default
+# Figure styling: `arcadia` (Arcadia style guide via arcadia_pycolor, the
+# default), `arcadia_accessible` (arcadia re-tuned to WCAG 2.1 AA), or `default`
+# (legacy colours/fonts). Override with e.g. `make figures STYLE=default`.
+STYLE ?= arcadia
 
 .PHONY: figures
 figures:

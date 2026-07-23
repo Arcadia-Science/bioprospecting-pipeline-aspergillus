@@ -231,6 +231,83 @@ def test_driver_z_is_unweighted():
 
 
 # ---------------------------------------------------------------------------
+# IsolationForest per-feature attribution (the "true" drivers, alongside z)
+# ---------------------------------------------------------------------------
+
+
+def test_format_drivers_iforest_reports_share_percent():
+    attr = pd.Series({"feat_a": 3.0, "feat_b": 1.0, "feat_c": -2.0})  # positive mass = 4.0
+    out = lib._format_drivers_iforest(attr, top_n=3, share_threshold=0.15)
+    # feat_a = 75%, feat_b = 25%; feat_c is negative (pulled toward bulk) → excluded
+    assert out == "feat_a(75%), feat_b(25%)"
+
+
+def test_format_drivers_iforest_empty_when_no_positive_attribution():
+    attr = pd.Series({"feat_a": -1.0, "feat_b": -2.0})
+    assert lib._format_drivers_iforest(attr, top_n=3, share_threshold=0.15) == ""
+
+
+def test_run_outlier_analysis_emits_attr_columns_and_credits_true_driver():
+    """SHAP attribution must (a) emit one `{feature}_attr` column per feature and
+    (b) credit the feature the obvious outlier is actually extreme on."""
+    rng = np.random.default_rng(0)
+    n = 20
+    typical = pd.DataFrame(
+        {
+            "protein_id": [f"t{i}" for i in range(n)],
+            "length": [100] * n,
+            "feat_a": rng.normal(0, 1, n),
+            "feat_b": rng.normal(0, 1, n),
+            "feat_c": rng.normal(0, 1, n),
+        }
+    )
+    outlier = pd.DataFrame(
+        {
+            "protein_id": ["outlier"],
+            "length": [100],
+            "feat_a": [50.0],
+            "feat_b": [0.0],
+            "feat_c": [0.0],
+        }
+    )
+    df = pd.concat([typical, outlier], ignore_index=True)
+    result = lib.run_outlier_analysis(df, label="attr")
+    assert result is not None
+    table = result["table"]
+    for feat in ("feat_a", "feat_b", "feat_c"):
+        assert f"{feat}_attr" in table.columns
+    row = table[table["protein_id"] == "outlier"].iloc[0]
+    # positive = toward-outlier; feat_a (the extreme axis) must carry the most credit
+    attrs = {f: row[f"{f}_attr"] for f in ("feat_a", "feat_b", "feat_c")}
+    assert attrs["feat_a"] > 0
+    assert max(attrs, key=attrs.get) == "feat_a"
+    assert "feat_a" in row["top_drivers_iforest"]
+
+
+def test_run_outlier_analysis_attr_fallback_when_shap_missing(monkeypatch):
+    """If shap import fails, `{feature}_attr` columns are present-but-NaN and the
+    iForest driver string is blank — the flag and z drivers are unaffected."""
+    monkeypatch.setattr(lib, "iforest_attributions", lambda *a, **k: None)
+    rng = np.random.default_rng(1)
+    n = 15
+    df = pd.DataFrame(
+        {
+            "protein_id": [f"t{i}" for i in range(n)],
+            "length": [100] * n,
+            "feat_a": rng.normal(0, 1, n),
+            "feat_b": rng.normal(0, 1, n),
+        }
+    )
+    result = lib.run_outlier_analysis(df, label="fallback")
+    assert result is not None
+    table = result["table"]
+    assert "feat_a_attr" in table.columns
+    assert table["feat_a_attr"].isna().all()
+    assert (table["top_drivers_iforest"] == "").all()
+    assert "feat_a_z" in table.columns  # z drivers unaffected
+
+
+# ---------------------------------------------------------------------------
 # process_orthogroup — tiny integration test on synthetic FASTAs
 # ---------------------------------------------------------------------------
 

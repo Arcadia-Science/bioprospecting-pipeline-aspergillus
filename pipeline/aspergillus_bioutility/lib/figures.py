@@ -310,19 +310,26 @@ def _load_domain_spans(
 def _load_phys_drivers(
     triage_rows: list[dict],
     cfg,
-) -> dict[tuple[str, str, str], dict[str, float]]:
-    """Per-(OG, base_domain, accession) physchem property z-vector, lazy-loaded
-    from the per-domain outlier-analysis TSVs that `domain_properties` writes
-    to S3.
+) -> dict[tuple[str, str, str], dict[str, dict[str, float]]]:
+    """Per-(OG, base_domain, accession) physchem driver vectors, lazy-loaded from
+    the per-domain outlier-analysis TSVs that `domain_properties` writes to S3.
 
-    Returns `{(og, "domainN", accession): {property: z_value}}` for properties
-    in `_PHYS_DRIVER_FEATURES`. NOTE: reads `paths.domain_outlier_table` (the
-    output of `run_outlier_analysis`, with `<feature>_z` columns), NOT
-    `paths.domain_property_table` (the raw BioPython values). Reads each TSV
+    Returns `{(og, "domainN", accession): {"z": {prop: z}, "attr": {prop: attr}}}`
+    for properties in `_PHYS_DRIVER_FEATURES`, carrying BOTH driver signals:
+
+      * ``z``    — the univariate standardized deviation (marginal: "how unusual
+                   is this one property"), from the `<feature>_z` columns.
+      * ``attr`` — the SHAP IsolationForest attribution (multivariate: "how much
+                   did the fitted forest use this property to isolate THIS member"),
+                   from the `<feature>_attr` columns. Absent for runs predating the
+                   attribution columns (renders as a hollow lower-left triangle).
+
+    NOTE: reads `paths.domain_outlier_table` (the output of `run_outlier_analysis`),
+    NOT `paths.domain_property_table` (the raw BioPython values). Reads each TSV
     once per unique (og, N) seen in the triage table — at gallery scale
     (≤ few thousand rows, ≤ hundreds of OG/domain pairs) that's a bounded
     number of small TSV reads. Missing files / parse errors are tolerated
-    silently (a row whose vector is absent renders as all-hollow circles).
+    silently (a row whose vectors are absent renders as all-hollow circles).
     """
     # Lazy import — `lib.domain_properties` imports from this module's siblings
     # but not from `figures` itself, so a top-level import would be fine; doing
@@ -341,8 +348,8 @@ def _load_phys_drivers(
             continue
         needed.add((og, int(m.group(1))))
 
-    z_cols = [f"{prop}_z" for prop, _, _ in _PHYS_DRIVER_FEATURES]
-    out: dict[tuple[str, str, str], dict[str, float]] = {}
+    props = [p for p, _, _ in _PHYS_DRIVER_FEATURES]
+    out: dict[tuple[str, str, str], dict[str, dict[str, float]]] = {}
     for og, d in sorted(needed):
         uri = paths.domain_outlier_table(og, d, cfg=cfg)
         try:
@@ -364,19 +371,59 @@ def _load_phys_drivers(
         dom_label = f"domain{d}"
         for _, row in df.iterrows():
             acc = parse_parent_protein_id(str(row["protein_id"]))
-            vec: dict[str, float] = {}
-            for prop, zc in zip(
-                [p for p, _, _ in _PHYS_DRIVER_FEATURES],
-                z_cols,
-                strict=True,
-            ):
-                if zc in df.columns:
-                    v = row[zc]
-                    if pd.notna(v):
-                        vec[prop] = float(v)
-            if vec:
-                out[(og, dom_label, acc)] = vec
+            z_vec: dict[str, float] = {}
+            attr_vec: dict[str, float] = {}
+            for prop in props:
+                zc, ac = f"{prop}_z", f"{prop}_attr"
+                if zc in df.columns and pd.notna(row[zc]):
+                    z_vec[prop] = float(row[zc])
+                if ac in df.columns and pd.notna(row[ac]):
+                    attr_vec[prop] = float(row[ac])
+            if z_vec or attr_vec:
+                out[(og, dom_label, acc)] = {"z": z_vec, "attr": attr_vec}
     return out
+
+
+def reconcile_run_id_with_gallery_meta(cfg):
+    """Reconcile ``cfg.run_id`` with the run recorded by the last figures render.
+
+    ``load_config()`` resolves ``run_id`` from the YAML / the sticky
+    ``pipeline.lock``, which can point at a DIFFERENT run than the figures/triage
+    data currently on disk — e.g. a Nextflow ``domain_only`` render layered over
+    an older full run's leftover ``summaries/pipeline.lock``. The gallery meta
+    sidecar (``outlier_summary.meta.json``) records the run_id of whoever last
+    rendered the data on disk, so it is the authoritative anchor for which S3
+    driver tables (``paths.domain_outlier_table``) match the displayed rows.
+    Using the wrong run_id silently reads a different run's tables (or a run
+    predating the ``*_attr`` columns), so the physchem-driver squares come up
+    empty even though the data exists.
+
+    Returns ``(cfg, note)``: when the meta records a different run_id, a cfg
+    pointing at it (with ``s3_prefix`` re-resolved to match) plus a human-readable
+    warning string; otherwise the original cfg and ``None``. A missing or
+    unreadable meta sidecar is a silent no-op (returns the cfg unchanged).
+    """
+    from dataclasses import replace
+
+    meta_path = paths.figure_gallery_local(cfg=cfg).parent / "outlier_summary.meta.json"
+    if not meta_path.exists():
+        return cfg, None
+    try:
+        meta_run = json.loads(meta_path.read_text()).get("run_id")
+    except (OSError, ValueError):
+        return cfg, None
+    if not meta_run or meta_run == cfg.run_id:
+        return cfg, None
+    note = (
+        f"config run_id={cfg.run_id!r} (from pipeline.lock/YAML) differs from the "
+        f"last render's meta run_id={meta_run!r}; rendering against {meta_run!r} to "
+        f"match the figures/triage data on disk (set ASPERGILLUS_OVERRIDE_RUN_ID to "
+        f"force a specific run)."
+    )
+    cfg = replace(
+        cfg, run_id=meta_run, s3_prefix=cfg.s3_prefix.replace(cfg.run_id, meta_run)
+    )
+    return cfg, note
 
 
 def _load_triage_rows(triage_csv_path: Path | None) -> list[dict]:
@@ -438,6 +485,12 @@ def _load_triage_rows(triage_csv_path: Path | None) -> list[dict]:
                 "n_mod_fdr": _safe_int(r.get("n_modalities_flagging_fdr")),
                 "max_z": _safe_float(r.get("max_z")),
                 "min_q": _safe_float(r.get("min_q")),
+                # Cross-domain context (from lib.triage.annotate_sibling_domains):
+                # does this protein have OTHER flagged domains, same/different modality?
+                "sibling_flagged": _safe_bool(r.get("sibling_flagged", False)),
+                "sibling_same_modalities": _safe_str(r.get("sibling_same_modalities")),
+                "sibling_diff_modalities": _safe_str(r.get("sibling_diff_modalities")),
+                "protein_domain_signature": _safe_str(r.get("protein_domain_signature")),
             }
         )
     return rows
@@ -606,6 +659,28 @@ a.og-link::after {{ content: " ↓"; font-size: 10px; opacity: 0.5; }}
 /* Legacy class name kept for older HTML snapshots — same as `.both`. */
 .spark-cell.outlier {{ outline: 2px solid #7e2eb1; outline-offset: 0; }}
 .spark-cell.nan {{ background: #e5e7eb; }}
+/* Diagonally-split physchem-driver cell: TOP-RIGHT triangle = univariate z
+ * (marginal deviation), BOTTOM-LEFT triangle = IsolationForest SHAP attribution
+ * (what the forest actually keyed on). Both triangles fill CONTINUOUSLY with the
+ * magnitude of their signal; a small dot marks a triangle whose signal crosses
+ * the "driver" threshold (|z| >= 2 top-right, attribution share >= 15% bottom-
+ * left). A thin diagonal divider separates them so an all-hollow cell still reads
+ * as "split", not "one empty square". */
+.drv-cell {{ position: relative; width: 13px; height: 13px; border-radius: 2px;
+    display: inline-block; overflow: hidden; outline: 1px solid var(--muted);
+    outline-offset: -1px; }}
+.drv-cell .tri {{ position: absolute; inset: 0; }}
+.drv-cell .tri-tr {{ clip-path: polygon(0 0, 100% 0, 100% 100%); }}   /* top-right = z */
+.drv-cell .tri-bl {{ clip-path: polygon(0 0, 100% 100%, 0 100%); }}   /* bottom-left = attr */
+.drv-cell .diag {{ position: absolute; inset: 0; background: linear-gradient(
+    to top right, transparent calc(50% - 0.5px), var(--muted) calc(50% - 0.5px),
+    var(--muted) calc(50% + 0.5px), transparent calc(50% + 0.5px)); opacity: .5; }}
+/* Threshold markers: white dot + dark ring so it reads on any fill hue AND on the
+ * near-transparent faint fills, centred in each triangle's centroid. */
+.drv-cell .drv-dot {{ position: absolute; width: 3px; height: 3px; border-radius: 50%;
+    background: #fff; box-shadow: 0 0 0 0.5px rgba(0,0,0,.6); }}
+.drv-cell .dot-tr {{ top: 3px; right: 3px; }}       /* |z| >= 2 */
+.drv-cell .dot-bl {{ bottom: 3px; left: 3px; }}     /* attribution share >= 15% */
 .note {{
     background: var(--warn-bg); border: 1px solid var(--warn-border);
     padding: 10px 14px; border-radius: 4px; margin: 0 0 16px 0; font-size: 13px;
@@ -763,6 +838,12 @@ const PHYS_DRIVER_FEATURES = [
     ["n_salt_bridges_per100",   "salt",   "salt bridges per 100 residues"],
 ];
 const PHYS_DRIVER_Z_THRESHOLD = 2.0;
+// A feature carrying >= this SHARE of a member's positive iForest attribution
+// mass is a "driver" and gets a dot on its bottom-left triangle (mirrors
+// domain_properties.DRIVER_ATTR_SHARE_THRESHOLD). Below the threshold the
+// triangle still fills continuously — the dot only marks the crossing.
+const PHYS_DRIVER_ATTR_SHARE_THRESHOLD = 0.15;
+const ATTR_SHARE_VMAX = 0.6;  // share at which the triangle saturates
 
 // ---------- z-score sparkline (matches coolwarm: blue<0, red>0) ----------
 const Z_VMAX = 5;  // visual scaling reference; >|5| saturates
@@ -805,40 +886,78 @@ function sparkline(row) {{
         `</span>`;
 }}
 
-// Per-physchem-property "drivers" sparkline. Each row shows one circle per
-// outlier-detector feature (7 total), in PHYS_DRIVER_FEATURES order. A
-// property whose per-protein z passes the ±PHYS_DRIVER_Z_THRESHOLD bar is
-// filled (red for higher than bulk, blue for lower); otherwise it renders
-// as a hollow grey ring. The hover tooltip on each circle names the
-// property and reports z.
-function driverCell(prop, tip, z) {{
-    let bg = "transparent";
-    let outlineClr = "var(--muted)";
-    let arrow = "";
-    if (z !== null && z !== undefined && !isNaN(z)) {{
-        if (z >= PHYS_DRIVER_Z_THRESHOLD) {{
-            // Red — significantly higher than the length-matched bulk.
-            const intensity = Math.min(1, Math.abs(z) / Z_VMAX);
-            const a = 0.25 + 0.75 * intensity;
-            bg = `rgba(214, 39, 40, ${{a}})`;
-            outlineClr = "transparent";
-            arrow = " ↑";
-        }} else if (z <= -PHYS_DRIVER_Z_THRESHOLD) {{
-            // Blue — significantly lower than the bulk.
-            const intensity = Math.min(1, Math.abs(z) / Z_VMAX);
-            const a = 0.25 + 0.75 * intensity;
-            bg = `rgba(31, 119, 180, ${{a}})`;
-            outlineClr = "transparent";
-            arrow = " ↓";
-        }}
+// Fill colour for the marginal-z (top-right) triangle: continuous — red if higher
+// than the length-matched bulk, blue if lower, alpha scaling with |z|. Filled for
+// any non-null z (however small); the |z|>=2 crossing is marked by a dot, not the
+// fill. Transparent only when z is missing.
+function zTriFill(z) {{
+    if (z === null || z === undefined || isNaN(z)) return "transparent";
+    const a = 0.15 + 0.85 * Math.min(1, Math.abs(z) / Z_VMAX);
+    if (z >= 0) return `rgba(214, 39, 40, ${{a}})`;   // red = higher
+    return `rgba(31, 119, 180, ${{a}})`;              // blue = lower
+}}
+// Fill colour for the iForest-attribution (bottom-left) triangle: continuous —
+// fills for ANY feature the forest keyed on (positive toward-outlier share),
+// alpha scaling with that share. Hue follows the feature's marginal-z SIGN (same
+// red=higher / blue=lower language as the top-right), so the two triangles read
+// as one colour system; a neutral grey covers the rare case of attribution with
+// no marginal z at all. The share>=15% crossing is marked by a dot, not the fill;
+// a dotted bottom-left with an undotted top-right IS the "multivariate-only"
+// driver (the forest keyed on it though it is not marginally extreme) — the dot
+// pattern carries that, so no separate hue is needed. Transparent only when the
+// feature carries no positive attribution.
+function attrTriFill(share, z) {{
+    if (share === null || share === undefined || isNaN(share) || share <= 0) {{
+        return "transparent";
     }}
-    const zStr = (z === null || z === undefined || isNaN(z)) ? "n/a" : z.toFixed(2);
-    return `<span class="spark-cell" style="background:${{bg}};outline:1px solid ${{outlineClr}};outline-offset:-1px"`
-        + ` title="${{tip}}: z=${{zStr}}${{arrow}}"></span>`;
+    const a = 0.15 + 0.85 * Math.min(1, share / ATTR_SHARE_VMAX);
+    if (z === null || z === undefined || isNaN(z)) return `rgba(120, 120, 120, ${{a}})`;  // no marginal z
+    if (z >= 0) return `rgba(214, 39, 40, ${{a}})`;   // red = higher
+    return `rgba(31, 119, 180, ${{a}})`;              // blue = lower
+}}
+// Normalise an attribution vector to each feature's share of the POSITIVE
+// (toward-outlier) mass — mirrors `figures.phys_attr_share` on the Python side.
+function attrShares(attrObj) {{
+    const out = {{}};
+    if (!attrObj) return out;
+    let total = 0;
+    for (const k in attrObj) {{
+        const v = attrObj[k];
+        if (v !== null && v !== undefined && !isNaN(v) && v > 0) total += v;
+    }}
+    if (total <= 0) return out;
+    for (const k in attrObj) {{
+        const v = attrObj[k];
+        if (v !== null && v !== undefined && !isNaN(v) && v > 0) out[k] = v / total;
+    }}
+    return out;
+}}
+// One diagonally-split square per outlier-detector feature (PHYS_DRIVER_FEATURES
+// order): TOP-RIGHT = univariate z (marginal), BOTTOM-LEFT = iForest attribution
+// share (what the forest keyed on). Both fill continuously (see the fill helpers
+// above); a dot marks a triangle whose signal crosses the driver threshold
+// (|z|>=2 top-right, share>=15% bottom-left).
+function driverCell(prop, tip, z, share) {{
+    const zStr = (z === null || z === undefined || isNaN(z)) ? "n/a"
+        : z.toFixed(2) + (z > 0 ? " ↑" : (z < 0 ? " ↓" : ""));
+    const shStr = (share === null || share === undefined || isNaN(share)) ? "n/a"
+        : (share * 100).toFixed(0) + "%";
+    const title = `${{tip}} — marginal z=${{zStr}}; iForest ${{shStr}} of outlier signal`;
+    const zDot = (z !== null && z !== undefined && !isNaN(z) && Math.abs(z) >= PHYS_DRIVER_Z_THRESHOLD)
+        ? '<span class="drv-dot dot-tr"></span>' : '';
+    const shDot = (share !== null && share !== undefined && !isNaN(share) && share >= PHYS_DRIVER_ATTR_SHARE_THRESHOLD)
+        ? '<span class="drv-dot dot-bl"></span>' : '';
+    return `<span class="drv-cell" title="${{title}}">`
+        + `<span class="tri tri-tr" style="background:${{zTriFill(z)}}"></span>`
+        + `<span class="tri tri-bl" style="background:${{attrTriFill(share, z)}}"></span>`
+        + `<span class="diag"></span>${{zDot}}${{shDot}}</span>`;
 }}
 function driverSparkline(row) {{
-    const v = row.phys_drivers || {{}};
-    const cells = PHYS_DRIVER_FEATURES.map(([prop, , tip]) => driverCell(prop, tip, v[prop])).join("");
+    const z = row.phys_drivers || {{}};
+    const shares = attrShares(row.phys_drivers_attr);
+    const cells = PHYS_DRIVER_FEATURES.map(
+        ([prop, , tip]) => driverCell(prop, tip, z[prop], shares[prop])
+    ).join("");
     return `<span class="sparkline">` + cells + `</span>`;
 }}
 function fmtQ(q) {{
@@ -1000,26 +1119,68 @@ function openDetail(og, domain, accession) {{
         html.push(`<div class="z-item">${{zCell(r.structural_z, r.is_structural_outlier, r.is_structural_outlier_fdr, r.structural_q)}}<span>structural ${{fmtZ(r.structural_z)}} (q=${{fmtQ(r.structural_q)}})</span></div>`);
         html.push('</div>');
         html.push(`<p style="font-size:12px;color:var(--muted);margin:0 0 8px 0"><strong>${{r.n_mod}}</strong>/3 modalities flagged</p>`);
-        // Per-property physchem driver breakdown — same sparkline as in the
-        // table row, plus a labelled list below it for the properties that
-        // actually crossed ±PHYS_DRIVER_Z_THRESHOLD (the rest stay implicit in
-        // the hollow circles above).
+        // Per-property physchem driver breakdown — same split-square sparkline as
+        // in the table row, plus a labelled list below it for every property that
+        // qualifies on EITHER signal: a marginal z driver (|z| >= threshold) OR an
+        // iForest attribution driver (share >= threshold). Each entry reports both
+        // numbers so a marginal-but-unused or used-but-not-marginal property is
+        // visible, not hidden.
         const v = r.phys_drivers || {{}};
+        const sh = attrShares(r.phys_drivers_attr);
         const drivers = PHYS_DRIVER_FEATURES
-            .map(([prop, label, tip]) => [prop, label, tip, v[prop]])
-            .filter(([, , , z]) => z !== undefined && Math.abs(z) >= PHYS_DRIVER_Z_THRESHOLD);
-        html.push('<div style="margin:6px 0 4px 0;display:flex;align-items:center;gap:8px">');
+            .map(([prop, label, tip]) => [prop, label, tip, v[prop], sh[prop]])
+            .filter(([, , , z, share]) =>
+                (z !== undefined && Math.abs(z) >= PHYS_DRIVER_Z_THRESHOLD) ||
+                (share !== undefined && share >= PHYS_DRIVER_ATTR_SHARE_THRESHOLD));
+        html.push('<div style="margin:6px 0 2px 0;display:flex;align-items:center;gap:8px">');
         html.push(`<span style="font-size:12px;color:var(--muted)">physchem drivers</span>`);
         html.push(driverSparkline(r));
         html.push('</div>');
+        html.push('<p style="font-size:11px;color:var(--muted);margin:0 0 6px 0">'
+            + '◥ top-right = marginal z (dot = |z| ≥ 2) · ◣ bottom-left = IsolationForest '
+            + 'attribution (dot = ≥ 15% share). Both fill continuously (red = higher, '
+            + 'blue = lower); a dotted bottom-left with an undotted top-right = '
+            + 'multivariate-only driver.</p>');
         if (drivers.length > 0) {{
             html.push('<ul style="margin:0 0 8px 0;padding-left:18px;font-size:12px">');
-            for (const [, label, tip, z] of drivers) {{
-                const arrow = z >= 0 ? '↑' : '↓';
-                const colour = z >= 0 ? '#d62728' : '#1f77b4';
-                html.push(`<li><strong style="color:${{colour}}">${{label}}</strong> ${{tip}}: z=${{z.toFixed(2)}} ${{arrow}}</li>`);
+            for (const [, label, tip, z, share] of drivers) {{
+                const hasZ = z !== undefined && !isNaN(z);
+                const zStr = hasZ
+                    ? `z=${{z.toFixed(2)}} ${{z >= 0 ? '↑' : '↓'}}`
+                    : 'z n/a';
+                const colour = hasZ ? (z >= 0 ? '#d62728' : '#1f77b4') : '#777';
+                const shStr = (share !== undefined && !isNaN(share))
+                    ? `${{(share * 100).toFixed(0)}}% of outlier signal`
+                    : 'not used by forest';
+                html.push(`<li><strong style="color:${{colour}}">${{label}}</strong> ${{tip}}: `
+                    + `${{zStr}} · iForest ${{shStr}}</li>`);
             }}
             html.push('</ul>');
+        }}
+        // Cross-domain context: does this protein have OTHER flagged domains, and
+        // for the same/different modalities? (from lib.triage.annotate_sibling_domains)
+        const sig = r.protein_domain_signature || "";
+        const sigParts = sig ? sig.split("|") : [];
+        if (sigParts.length > 1) {{
+            html.push('<div style="margin:8px 0 4px 0;font-size:12px;color:var(--muted)">cross-domain context</div>');
+            let sib;
+            if (r.sibling_flagged) {{
+                const bits = [];
+                if (r.sibling_same_modalities) bits.push('same modality (' + r.sibling_same_modalities + ')');
+                if (r.sibling_diff_modalities) bits.push('different modality (' + r.sibling_diff_modalities + ')');
+                sib = 'Other domain(s) of this protein are also flagged' + (bits.length ? ' — ' + bits.join(', ') : '') + '.';
+            }} else {{
+                sib = 'No other domain of this protein is flagged — signal localised to this domain.';
+            }}
+            html.push(`<p style="font-size:12px;margin:0 0 6px 0">${{sib}}</p>`);
+            html.push('<div style="font-family:ui-monospace,monospace;font-size:12px;line-height:1.5">');
+            for (const p of sigParts) {{
+                const dm = p.split(":")[0], gl = p.split(":")[1] || "";
+                const focal = (dm === domain);
+                html.push(`<div${{focal ? ' style="font-weight:600"' : ''}}>${{dm}} <span style="letter-spacing:2px">${{gl}}</span>${{focal ? ' ★' : ''}}</div>`);
+            }}
+            html.push('</div>');
+            html.push('<p style="font-size:11px;color:var(--muted);margin:4px 0 0 0">3 chars = (patristic, physicochemical, structural); o = outlier, - = tested-clean, · = not scored</p>');
         }}
     }}
     // Human ortholog section (when available for this OG). Lists every hit
@@ -1146,6 +1307,23 @@ def _phys_dir(z, thresh: float = _PHYS_DRIVER_Z_THRESHOLD):
     return 0
 
 
+def phys_attr_share(attr_by_feature: dict[str, float]) -> dict[str, float]:
+    """Normalise an iForest-attribution vector to each feature's SHARE of the
+    member's POSITIVE (toward-outlier) attribution mass.
+
+    A feature's share reads directly as "this property accounts for X of why the
+    forest flagged this domain". Features with non-positive attribution (they
+    pulled toward the bulk) get 0.0. Returns `{}` if there is no positive mass
+    or no attribution at all — so a run without the `*_attr` columns yields an
+    empty share map and the lower-left triangles render hollow.
+    """
+    pos = {f: v for f, v in attr_by_feature.items() if v is not None and not pd.isna(v) and v > 0}
+    total = sum(pos.values())
+    if total <= 0:
+        return {}
+    return {f: v / total for f, v in pos.items()}
+
+
 def _row_signature(row: dict, fdr: bool = True) -> str:
     """Modality signature from the three axis flags. Mirrors the MCP server's
     `_signature` so the CSV's `signature` column matches what scoping expects."""
@@ -1188,8 +1366,11 @@ def write_outlier_summary_csv(
       * identity (og, domain, accession, gene, protein_name, organism, span);
       * modality `signature` (FDR) and `signature_z` (|z|>=3.5), plus each
         axis's z, q, and both flag flavours;
-      * every physchem driver as a numeric `{feature}_z` AND a binarised
-        `{feature}_dir` (+1 red / 0 hollow / -1 blue — the circle, as a number);
+      * every physchem driver in BOTH signals: the univariate `{feature}_z` +
+        binarised `{feature}_dir` (+1 red / 0 hollow / -1 blue — the marginal
+        circle, as a number), AND the IsolationForest `{feature}_attr` (raw SHAP
+        attribution) + `{feature}_attr_share` (0..1 share of the toward-outlier
+        mass — the lower-left triangle, as a number);
       * the OG's top human ortholog (acc / gene / pident / qcov / tcov / conf).
 
     This is the structured form the MCP server reads directly, so it never has
@@ -1202,6 +1383,8 @@ def write_outlier_summary_csv(
     for r in triage_rows:
         og = r.get("og", "")
         drivers = r.get("phys_drivers") or {}
+        attrs = r.get("phys_drivers_attr") or {}
+        attr_share = phys_attr_share(attrs)
         hits = human_orthologs.get(og) or []
         top = hits[0] if hits else {}
         rec = {
@@ -1231,6 +1414,12 @@ def write_outlier_summary_csv(
             "n_mod_fdr": r.get("n_mod_fdr"),
             "max_z": r.get("max_z"),
             "min_q": r.get("min_q"),
+            # Cross-domain (sibling) context — the `protein_domain_signature` 3-state
+            # glyph is the canonical carrier the MCP + brief parse (o/-/·).
+            "sibling_flagged": bool(r.get("sibling_flagged")),
+            "sibling_same_modalities": r.get("sibling_same_modalities", ""),
+            "sibling_diff_modalities": r.get("sibling_diff_modalities", ""),
+            "protein_domain_signature": r.get("protein_domain_signature", ""),
             "has_human_ortholog": bool(hits),
             "human_acc": top.get("human_acc", ""),
             "human_gene": top.get("gene", ""),
@@ -1245,6 +1434,9 @@ def write_outlier_summary_csv(
             z = drivers.get(k)
             rec[f"{k}_z"] = z
             rec[f"{k}_dir"] = _phys_dir(z)
+            a = attrs.get(k)
+            rec[f"{k}_attr"] = a
+            rec[f"{k}_attr_share"] = round(attr_share[k], 4) if k in attr_share else None
         records.append(rec)
 
     csv_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1293,7 +1485,9 @@ def _assemble_triage_rows(
         spans_by_key = _load_domain_spans(rows, cfg)
         for r in rows:
             key = (r.get("og", ""), str(r.get("domain", "")), r.get("accession", ""))
-            r["phys_drivers"] = drivers_by_key.get(key, {})
+            d = drivers_by_key.get(key, {})
+            r["phys_drivers"] = d.get("z", {})  # marginal z (per-property)
+            r["phys_drivers_attr"] = d.get("attr", {})  # iForest SHAP attribution
             span = spans_by_key.get(key)
             r["domain_start"] = span[0] if span else None
             r["domain_end"] = span[1] if span else None
@@ -1469,11 +1663,22 @@ def generate_gallery(
         '(z-score numeric columns are excluded so a literal "3" doesn\'t match every row). '
         "Filter chips in the header limit to n-of-3 flagged. "
         "The full <em>human protein name</em> per row is in the detail panel rather than the table — it was usually too long to fit cleanly.</p>"
-        f'<p class="hint"><strong>physchem drivers</strong> — one circle per physchem feature, '
-        f"in fixed left→right order: {driver_legend}. "
-        "Red = z ≥ +2 (significantly higher than the length-matched bulk); "
-        "blue = z ≤ −2 (significantly lower); hollow = not driving the outlier. "
-        "Hover any circle for the exact z.</p>"
+        f'<p class="hint"><strong>physchem drivers</strong> — one <em>diagonally-split</em> square '
+        f"per physchem feature, in fixed left→right order: {driver_legend}. "
+        "Each square carries TWO signals. "
+        "<strong>◥ Top-right triangle = univariate z</strong> (how unusual this one property is on "
+        "its own): filled continuously — red = higher than the length-matched bulk, blue = lower, "
+        "deeper = more extreme; a <strong>dot</strong> marks |z| ≥ 2 (marginally significant). "
+        "<strong>◣ Bottom-left triangle = IsolationForest attribution</strong> (how much the fitted "
+        "outlier model actually used this property to flag the domain, as its share of the "
+        "toward-outlier signal): filled continuously, deeper = larger share, "
+        "red/blue following the same higher/lower hue as the z triangle; a <strong>dot</strong> marks "
+        "share ≥ 15% (a driver). "
+        "The two can disagree: a dotted top-right with an undotted bottom-left is a property that "
+        "<em>looks</em> unusual on its own but did not drive the model; a dotted bottom-left with an "
+        "undotted top-right is a <strong>multivariate-only driver</strong> the forest keyed on even "
+        "though it is not marginally extreme. "
+        "Hover any square for both exact values.</p>"
         '<div class="colvis-controls" style="margin:6px 0 12px;font-size:13px;'
         'display:flex;gap:16px;align-items:center;flex-wrap:wrap">'
         '<span style="color:#667;font-weight:600">show per-modality z columns:</span>'
@@ -1490,7 +1695,7 @@ def generate_gallery(
         '<th title="modalities flagging at z >= 3.5 (effect-size threshold)">z-sig-mod</th>'
         '<th title="modalities flagging at BH q <= 0.05 (FDR-controlled)">fdr-sig-mod</th>'
         "<th>max z</th><th>min q</th><th>modalities</th>"
-        '<th title="per-physchem-feature drivers (z ≥ ±2)">physchem drivers</th>'
+        '<th title="per-physchem-feature drivers — split square, both triangles fill continuously: top-right = marginal z (dot at |z| ≥ 2), bottom-left = IsolationForest attribution share (dot at ≥ 15%)">physchem drivers</th>'
         '<th class="hidden-col">flags</th>'
         "</tr></thead><tbody></tbody></table></section>"
     )
