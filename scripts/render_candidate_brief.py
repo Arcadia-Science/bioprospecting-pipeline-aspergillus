@@ -52,6 +52,8 @@ import brief_style
 # Reuse the figure's design system + metric/toggle machinery (same scripts/ dir).
 import render_divergence_figure as fig
 import render_structure_viewer as sv
+from asp_core.colors import Z_NEG_HEX, Z_POS_HEX, attr_fill_rgba, z_fill_rgba
+from asp_core.thresholds import DRIVER_ATTR_SHARE_THRESHOLD, DRIVER_Z_THRESHOLD
 
 esc = fig.esc
 
@@ -409,50 +411,23 @@ def _hero(brief: dict, prov: list[str]) -> str:
     return f'<p class="eyebrow">{eyebrow}</p>\n<h1>{title}</h1>\n{lede}\n{provdiv}'
 
 
-#: A per-property z-score box is filled (red high / blue low) once |z| crosses
-#: this bar; below it the box is hollow. Matches the gallery's driver panel
-#: (`figures._PHYS_DRIVER_Z_THRESHOLD`) and `domain_properties.DRIVER_Z_THRESHOLD`.
-_PHYS_DRIVER_Z_THRESHOLD = 2.0
-_PHYS_Z_VMAX = 5.0  # |z| ≥ this saturates the box colour
-
-
-def _pz_box_style(z) -> str:
-    """CSS for one property's z-score box, on a CONTINUOUS scale so EVERY property
-    is coloured (not just the ±thr drivers): red for high (z>0), blue for low (z<0),
-    fill opacity ramping with |z| — pale near 0, saturated at |z| >= _PHYS_Z_VMAX.
-    Every box keeps the thin grey outline. n/a (no z) = empty box. Colour hues
-    mirror the gallery's `zColor`/`driverCell` (tab10 red/blue)."""
-    if z is None:
-        return "background:transparent;outline-color:var(--line)"
-    a = min(1.0, 0.10 + 0.90 * min(1.0, abs(z) / _PHYS_Z_VMAX))
-    rgb = "214,39,40" if z >= 0 else "31,119,180"  # red high, blue low
-    return f"background:rgba({rgb},{a:.2f});outline-color:var(--line)"
-
-
-#: A feature carrying >= this share of the toward-outlier attribution mass is an
-#: iForest driver (mirrors `domain_properties.DRIVER_ATTR_SHARE_THRESHOLD`).
-_PHYS_ATTR_SHARE_THRESHOLD = 0.15
-_PHYS_ATTR_SHARE_VMAX = 0.6  # share at which the triangle saturates
-
-
 def _pz_split_box(z, share) -> str:
     """One diagonally-split box, mirroring the gallery glyph. TOP-RIGHT = the marginal
     z (red higher, blue lower, opacity ramping with |z|) carries DIRECTION. BOTTOM-LEFT
     = the iForest attribution share as a GREYSCALE intensity (darker = larger share),
     carrying MAGNITUDE only (no direction). A small dot marks a triangle whose signal
     crosses the driver threshold (|z| >= 2 top-right, share >= 15% bottom-left).
+    Fills + thresholds come from asp_core.colors so this matches the gallery exactly.
     Transparent only where the signal is absent; hover the box for exact values."""
     z_bg, z_dot = "transparent", ""
     if z is not None:
-        a = 0.15 + 0.85 * min(1.0, abs(z) / _PHYS_Z_VMAX)
-        z_bg = f"rgba({'214,39,40' if z >= 0 else '31,119,180'},{a:.2f})"
-        if abs(z) >= _PHYS_DRIVER_Z_THRESHOLD:
+        z_bg = z_fill_rgba(z)
+        if abs(z) >= DRIVER_Z_THRESHOLD:
             z_dot = '<span class="drv-dot dot-tr"></span>'
     a_bg, a_dot = "transparent", ""
     if share is not None and share > 0:
-        a = 0.12 + 0.88 * min(1.0, share / _PHYS_ATTR_SHARE_VMAX)
-        a_bg = f"rgba(70,70,70,{a:.2f})"  # greyscale intensity = attribution magnitude
-        if share >= _PHYS_ATTR_SHARE_THRESHOLD:
+        a_bg = attr_fill_rgba(share)
+        if share >= DRIVER_ATTR_SHARE_THRESHOLD:
             a_dot = '<span class="drv-dot dot-bl"></span>'
     zt = "z n/a" if z is None else f"z {z:+.2f}"
     it = "IF n/a" if share is None else f"IF {share * 100:.0f}% attribution"
@@ -504,8 +479,8 @@ def _phys_drivers(
     darkens the low/blue tone to clear 4.5:1 as text); default/arcadia fall back
     to the original tab10 red/blue."""
     pal = pal or {}
-    hi_clr = pal.get("phys_hi_text", "#d62728")
-    lo_clr = pal.get("phys_lo_text", "#1f77b4")
+    hi_clr = pal.get("phys_hi_text", Z_POS_HEX)
+    lo_clr = pal.get("phys_lo_text", Z_NEG_HEX)
     na_clr = pal.get("ink_soft", "#556")  # no marginal z: neutral, never purple
     if not drivers:
         return ""
@@ -544,8 +519,8 @@ def _phys_drivers(
     # have it (the true driver signal), else by |z|. Each hit reports BOTH numbers
     # and flags multivariate-only drivers (strong attribution, not marginally extreme).
     def _is_hit(z, share):
-        return (share is not None and share >= _PHYS_ATTR_SHARE_THRESHOLD) or (
-            z is not None and abs(z) >= _PHYS_DRIVER_Z_THRESHOLD
+        return (share is not None and share >= DRIVER_ATTR_SHARE_THRESHOLD) or (
+            z is not None and abs(z) >= DRIVER_Z_THRESHOLD
         )
 
     ranked = sorted(
@@ -554,7 +529,7 @@ def _phys_drivers(
     )
     hits = []
     for label, tip, z, share, desc in ranked:
-        marginal = z is not None and abs(z) >= _PHYS_DRIVER_Z_THRESHOLD
+        marginal = z is not None and abs(z) >= DRIVER_Z_THRESHOLD
         if z is None:
             clr, arrow = na_clr, "·"
         else:

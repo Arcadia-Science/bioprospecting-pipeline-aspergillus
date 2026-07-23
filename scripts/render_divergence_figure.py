@@ -32,6 +32,14 @@ import json
 from pathlib import Path
 
 import brief_style
+from asp_core.modality import signature_label
+from asp_core.substitution import (
+    DRIVER_MAX,
+    G_MAX,
+    driver_distance,
+    grantham,
+    grantham_scaled,
+)
 
 # Residue divergence-ramp endpoints (pale -> saturated). Overwritten per-style by
 # build(); metric_style() + the .gradbar legend read these so the tile shading and
@@ -68,56 +76,6 @@ AA3 = {
     "V": "Val",
 }
 
-# Grantham (1974) side-chain descriptors: composition, polarity, volume. The
-# pairwise Grantham distance is the standard "how physicochemically different
-# are these two residues" metric -- we grade the focal tile's colour by it, so
-# a conservative swap reads pale and a radical change reads deep. Tuple order:
-# (composition, polarity, volume).
-_GRANTHAM = {
-    "S": (1.42, 9.2, 32.0),
-    "R": (0.65, 10.5, 124.0),
-    "L": (0.0, 4.9, 111.0),
-    "P": (0.39, 8.0, 32.5),
-    "T": (0.71, 8.6, 61.0),
-    "A": (0.0, 8.1, 31.0),
-    "V": (0.0, 5.9, 84.0),
-    "G": (0.74, 9.0, 3.0),
-    "I": (0.0, 5.2, 111.0),
-    "F": (0.0, 5.2, 132.0),
-    "Y": (0.20, 6.2, 136.0),
-    "C": (2.75, 5.5, 55.0),
-    "H": (0.58, 10.4, 96.0),
-    "Q": (0.89, 10.5, 85.0),
-    "N": (1.33, 11.6, 56.0),
-    "K": (0.33, 11.3, 119.0),
-    "D": (1.38, 13.0, 54.0),
-    "E": (0.92, 12.3, 83.0),
-    "M": (0.0, 5.7, 105.0),
-    "W": (0.13, 5.4, 170.0),
-}
-_G_ALPHA, _G_BETA, _G_GAMMA = 1.833, 0.1018, 0.000399
-_G_SCALE = 50.723  # puts the raw distance on Grantham's reported 0..215 scale
-
-
-def grantham(a: str | None, b: str | None) -> float | None:
-    """Raw Grantham (1974) physicochemical distance between two residues.
-    Returns None for a gap/indel or any non-standard symbol."""
-    pa, pb = _GRANTHAM.get(a or ""), _GRANTHAM.get(b or "")
-    if pa is None or pb is None:
-        return None
-    dc, dp, dv = pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2]
-    return (_G_ALPHA * dc * dc + _G_BETA * dp * dp + _G_GAMMA * dv * dv) ** 0.5
-
-
-def grantham_scaled(a: str | None, b: str | None) -> float | None:
-    """Grantham distance on the conventional 0..215 scale (Cys<->Trp = max)."""
-    d = grantham(a, b)
-    return None if d is None else d * _G_SCALE
-
-
-# Most divergent pair (Cys<->Trp) anchors the colour ramp's full intensity.
-_G_MAX = grantham("C", "W")
-
 
 def _lerp_hex(c0: str, c1: str, t: float) -> str:
     a = [int(c0[i : i + 2], 16) for i in (1, 3, 5)]
@@ -125,110 +83,20 @@ def _lerp_hex(c0: str, c1: str, t: float) -> str:
     return "#" + "".join(f"{round(a[k] + (b[k] - a[k]) * t):02x}" for k in range(3))
 
 
-# --- charge/driver-aware metric -----------------------------------------
-# Grantham weights composition/polarity/volume but barely registers a change
-# in *formal charge* (Asp->Asn scores ~23/215 despite losing a carboxylate).
-# When the candidate's story is electrostatic, grade instead on a distance
-# built from the SAME property families the physchem axis flags: side-chain
-# charge, Kyte-Doolittle hydropathy, aromaticity, and volume -- each
-# standardized across the 20 residues so no single scale dominates by units.
-_KD = {
-    "A": 1.8,
-    "R": -4.5,
-    "N": -3.5,
-    "D": -3.5,
-    "C": 2.5,
-    "E": -3.5,
-    "Q": -3.5,
-    "G": -0.4,
-    "H": -3.2,
-    "I": 4.5,
-    "L": 3.8,
-    "K": -3.9,
-    "M": 1.9,
-    "F": 2.8,
-    "P": -1.6,
-    "S": -0.8,
-    "T": -0.7,
-    "W": -0.9,
-    "Y": -1.3,
-    "V": 4.2,
-}
-_CHG = {"D": -1.0, "E": -1.0, "K": 1.0, "R": 1.0, "H": 0.1}
-_AROM = set("FWY")
-
-
-def _driver_vectors() -> dict[str, list[float]]:
-    import statistics as _st
-
-    aas = list(_GRANTHAM)
-    cols = {
-        "charge": [_CHG.get(a, 0.0) for a in aas],
-        "hydropathy": [_KD[a] for a in aas],
-        "aromaticity": [1.0 if a in _AROM else 0.0 for a in aas],
-        "volume": [_GRANTHAM[a][2] for a in aas],
-    }
-    z = {
-        name: [(v - _st.fmean(vals)) / (_st.pstdev(vals) or 1.0) for v in vals]
-        for name, vals in cols.items()
-    }
-    return {a: [z[name][i] for name in cols] for i, a in enumerate(aas)}
-
-
-_DRIVER = _driver_vectors()
-
-
-def driver_distance(a: str | None, b: str | None) -> float | None:
-    """Euclidean distance over standardized [charge, hydropathy, aromaticity,
-    volume]. None for a gap/indel. Charge-sensitive, unlike Grantham."""
-    va, vb = _DRIVER.get(a or ""), _DRIVER.get(b or "")
-    if va is None or vb is None:
-        return None
-    return sum((x - y) ** 2 for x, y in zip(va, vb, strict=False)) ** 0.5
-
-
-_DRIVER_MAX = max(driver_distance(a, b) for a in _DRIVER for b in _DRIVER)
-
 #: Display name per metric. Both are always embedded in the page; COLOR_METRIC
 #: only sets which one is shown FIRST (the page toggles between them live).
 METRIC_NAMES = {"grantham": "Grantham distance", "driver": "charge/property divergence"}
 METRICS = tuple(METRIC_NAMES)
 COLOR_METRIC = "grantham"  # initial selection, set from --metric in main()
 
-# Never surface the raw modality-signature keys (physchem_only, all_three, …) in a
-# rendered brief. The three modalities are always named in plain text:
-# physicochemical properties, domain structural characteristics, sequence tree.
-_MODALITY_WORDS = {
-    "physchem": "physicochemical",
-    "structural": "structural",
-    "patristic": "sequence-tree",
-    "tree": "sequence-tree",
-}
-
-
-def signature_label(sig: str | None) -> str:
-    """Human-readable modality signature (e.g. 'all_three' -> 'all three modalities',
-    'physchem_only' -> 'physicochemical only')."""
-    if not sig:
-        return sig or ""
-    s = str(sig).strip()
-    if s == "all_three":
-        return "all three modalities"
-    if s.endswith("_only"):
-        base = s[: -len("_only")]
-        return f"{_MODALITY_WORDS.get(base, base)} only"
-    if "+" in s:
-        return " + ".join(_MODALITY_WORDS.get(p, p) for p in s.split("+"))
-    return _MODALITY_WORDS.get(s, s.replace("_", " "))
-
 
 def metric_fraction(cons: str | None, tgt: str | None, metric: str) -> float | None:
     """0..1 divergence of the focal residue from consensus under `metric`."""
     if metric == "driver":
         d = driver_distance(cons, tgt)
-        return None if d is None else min(1.0, d / _DRIVER_MAX)
+        return None if d is None else min(1.0, d / DRIVER_MAX)
     d = grantham(cons, tgt)
-    return None if d is None else min(1.0, d / _G_MAX)
+    return None if d is None else min(1.0, d / G_MAX)
 
 
 def metric_label(cons: str | None, tgt: str | None, metric: str) -> str:

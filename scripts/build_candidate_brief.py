@@ -57,8 +57,9 @@ _PIPE = "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipelin
 # hover gloss per property lives in the local `_PHYS_DRIVER_DESC` map below. Every prop
 # has a `{prop}_z` column in outlier_summary.csv.
 # _PHYS_DRIVER_FEATURES is (prop, short label, full description); imported late, by its docs above.
-from aspergillus_bioutility.lib.figures import _PHYS_DRIVER_FEATURES  # noqa: E402, I001
-from aspergillus_bioutility.lib.triage import (  # noqa: E402
+from asp_core.features import PHYS_DRIVER_FEATURES as _PHYS_DRIVER_FEATURES  # noqa: E402
+from asp_core.modality import (  # noqa: E402
+    MODALITY_ORDER,
     build_sibling_context,
     parse_protein_signature,
 )
@@ -478,7 +479,7 @@ def build_detail(row, span, plddt) -> dict:
         "signature": row.get("signature", ""),
         "axes": {
             ax: {"z": _fnum(row.get(f"{ax}_z")), "q": _fnum(row.get(f"{ax}_q"))}
-            for ax in ("patristic", "physchem", "structural")
+            for ax in MODALITY_ORDER
         },
         "phys_drivers": drivers,
         # Cross-domain context: does this protein have OTHER flagged domains, and
@@ -528,6 +529,8 @@ def build_divergence(div_rows, accession, og, domain, threshold, n_seqs) -> dict
                 "near_residue": local if is_del else None,
                 "domain_local_residue": local,
                 "chain_residue": _fint(r.get("chain_residue")),
+                "grantham": _fnum(r.get("grantham")),
+                "driver_divergence": _fnum(r.get("driver_divergence")),
             }
         )
     positions.sort(key=lambda p: (p["alignment_col"] is None, p["alignment_col"] or 0))
