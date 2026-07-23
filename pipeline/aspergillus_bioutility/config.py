@@ -7,6 +7,7 @@ explicit path to override it.
 from __future__ import annotations
 import hashlib
 import json
+import os
 import re
 import subprocess
 from dataclasses import asdict, dataclass
@@ -120,6 +121,7 @@ def load_config(
     path: Path | str | None = None,
     *,
     run_id_override: str | None = None,
+    base_dir: Path | str | None = None,
 ) -> Config:
     """Load and validate the pipeline config.
 
@@ -135,11 +137,34 @@ def load_config(
 
     `run_id_override` (used by the orchestrator to thread `--config run_id=X`
     through to the resolved Config) wins over the YAML value when set.
+
+    `base_dir` anchors the config's *relative* local paths (reference DB,
+    present-genes dir, results/cache dirs) so they resolve independently of
+    the process working directory — required under the Nextflow port, where
+    each task runs in an isolated work dir. Precedence: explicit `base_dir`
+    argument > the `ASP_BASE_DIR` environment variable > unset. When unset,
+    relative paths are left relative (resolved against CWD at open time),
+    preserving the original behaviour. Absolute paths are never rewritten.
     """
     yaml_path = Path(path) if path is not None else _DEFAULT_YAML
     raw = yaml.safe_load(yaml_path.read_text())
 
-    local_results_dir = Path(raw["local"]["results_dir"]).expanduser()
+    _env_base = os.environ.get("ASP_BASE_DIR")
+    if base_dir is not None:
+        _base: Path | None = Path(base_dir).expanduser()
+    elif _env_base:
+        _base = Path(_env_base).expanduser()
+    else:
+        _base = None
+
+    def _rel(raw_path: str) -> Path:
+        """Resolve `raw_path` against `base_dir` when it is relative and a base is set."""
+        p = Path(raw_path).expanduser()
+        if p.is_absolute() or _base is None:
+            return p
+        return _base / p
+
+    local_results_dir = _rel(raw["local"]["results_dir"])
 
     run_id = run_id_override if run_id_override else raw.get("run_id", "auto")
     if run_id == "auto" or run_id is None:
@@ -172,13 +197,13 @@ def load_config(
         noveltree_species_tree_uri=nt["species_tree_uri"],
         afdb_bucket=afdb["bucket"],
         afdb_structures_prefix=afdb.get("structures_prefix", "alphafoldv6_structures"),
-        afdb_present_genes_dir=Path(
+        afdb_present_genes_dir=_rel(
             afdb.get("present_genes_dir", "data/protein_structures/alphafold/pdb_accessions/")
-        ).expanduser(),
-        cath_db_local=Path(cath.get("db_local", "data/reference/cath50")).expanduser(),
-        cath_domain_list_local=Path(
+        ),
+        cath_db_local=_rel(cath.get("db_local", "data/reference/cath50")),
+        cath_domain_list_local=_rel(
             cath.get("domain_list_local", "data/reference/cath-domain-list.txt")
-        ).expanduser(),
-        local_results_dir=Path(local["results_dir"]).expanduser(),
-        local_cache_dir=Path(local["cache_dir"]).expanduser(),
+        ),
+        local_results_dir=local_results_dir,
+        local_cache_dir=_rel(local["cache_dir"]),
     )

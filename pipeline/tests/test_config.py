@@ -131,6 +131,71 @@ def test_corrupt_pipeline_lock_falls_back_to_auto(tmp_path):
     assert RUN_ID_RE.match(cfg.run_id), cfg.run_id
 
 
+def _pinned_yaml(tmp_path: Path) -> Path:
+    """Write a temp pipeline.yaml with a pinned run_id and the shipped
+    (relative) reference/results paths."""
+    base = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
+    base["run_id"] = "2026_06_abc1234"
+    p = tmp_path / "pipeline.yaml"
+    p.write_text(yaml.safe_dump(base))
+    return p
+
+
+def test_base_dir_anchors_relative_reference_paths(tmp_path):
+    """An explicit `base_dir` makes the config's relative local paths absolute
+    and CWD-independent."""
+    p = _pinned_yaml(tmp_path)
+    anchor = tmp_path / "checkout"
+    cfg = load_config(p, base_dir=anchor)
+    assert cfg.cath_db_local == anchor / "data/reference/cath50"
+    assert cfg.cath_domain_list_local == anchor / "data/reference/cath-domain-list.txt"
+    assert cfg.afdb_present_genes_dir == anchor / (
+        "data/protein_structures/alphafold/pdb_accessions"
+    )
+    assert cfg.local_results_dir == anchor / "data"
+    assert cfg.cath_db_local.is_absolute()
+
+
+def test_base_dir_unset_leaves_relative_paths_relative(tmp_path):
+    """Without a base (arg or env), relative paths stay relative — the original
+    behaviour, resolved against CWD at open time."""
+    p = _pinned_yaml(tmp_path)
+    cfg = load_config(p)
+    assert cfg.cath_db_local == Path("data/reference/cath50")
+    assert not cfg.cath_db_local.is_absolute()
+    assert cfg.local_results_dir == Path("data")
+
+
+def test_base_dir_reads_asp_base_dir_env(tmp_path, monkeypatch):
+    """`ASP_BASE_DIR` anchors paths when no explicit `base_dir` is passed."""
+    p = _pinned_yaml(tmp_path)
+    anchor = tmp_path / "image_root"
+    monkeypatch.setenv("ASP_BASE_DIR", str(anchor))
+    cfg = load_config(p)
+    assert cfg.cath_db_local == anchor / "data/reference/cath50"
+
+
+def test_explicit_base_dir_wins_over_env(tmp_path, monkeypatch):
+    """An explicit `base_dir` argument beats the `ASP_BASE_DIR` env var."""
+    p = _pinned_yaml(tmp_path)
+    monkeypatch.setenv("ASP_BASE_DIR", str(tmp_path / "from_env"))
+    arg_anchor = tmp_path / "from_arg"
+    cfg = load_config(p, base_dir=arg_anchor)
+    assert cfg.cath_db_local == arg_anchor / "data/reference/cath50"
+
+
+def test_base_dir_never_rewrites_absolute_paths(tmp_path):
+    """Absolute paths in the config are left untouched regardless of base_dir."""
+    base = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
+    base["run_id"] = "2026_06_abc1234"
+    abs_results = tmp_path / "abs_data"
+    base["local"]["results_dir"] = str(abs_results)
+    p = tmp_path / "pipeline.yaml"
+    p.write_text(yaml.safe_dump(base))
+    cfg = load_config(p, base_dir=tmp_path / "unused_anchor")
+    assert cfg.local_results_dir == abs_results
+
+
 def test_run_id_pattern():
     # Auto-generated values (git SHAs)
     assert RUN_ID_RE.match("2026_06_abc1234")

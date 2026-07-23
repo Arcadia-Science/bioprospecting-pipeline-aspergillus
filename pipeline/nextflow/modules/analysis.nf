@@ -62,9 +62,9 @@ process RUN_STEP {
         """
         python -m aspergillus_bioutility.steps.run_step \\
             --step ${step} --og ${og} \\
-            --config ${params.config} --run-id ${params.run_id} \\
+            --config ${params.run_step_config} --run-id ${params.run_id} \\
             --mode ${params.mode} --threads ${task.cpus} \\
-            --project-root ${params.repo_root} \\
+            --base-dir ${params.run_step_base_dir} \\
             --out \$PWD/${og}.csv ${extra}
         """
     stub:

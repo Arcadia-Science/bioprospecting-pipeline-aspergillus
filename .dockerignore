@@ -1,0 +1,49 @@
+# Keep the Docker build context lean: only the env spec, the package, and the
+# baked reference data (data/reference + the present-genes lists) are needed.
+
+.git
+.github
+.dvc
+.vscode
+.idea
+
+# Nextflow / snakemake / run cruft
+work
+.nextflow
+.nextflow*
+*.log
+.snakemake
+
+# caches
+**/__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.brief_cache
+.mypy_cache
+
+# repo tooling / docs not needed in the image
+scripts
+mcp
+notebooks
+lightning_logs
+ARCHITECTURE.md
+CHANGELOG.md
+Methods.md
+FUTURE_WORK.md
+AWS_BATCH_PLAN.md
+
+# data/: bake ONLY data/reference + data/protein_structures/.../*_present_genes.txt
+data/figures
+data/msa_complexity
+data/pairwise_patristic_distances
+data/nextflow_reports
+data/triage
+data/domain_splitting
+data/summaries
+data/noveltree_inputs
+data/noveltree_outputs
+# present-genes byproducts (not read by the pipeline)
+data/protein_structures/alphafold/pdb_accessions/*_download_log.csv
+data/protein_structures/alphafold/pdb_accessions/*_completed_accessions.txt
+data/protein_structures/alphafold/pdb_accessions/*_missing_genes.txt

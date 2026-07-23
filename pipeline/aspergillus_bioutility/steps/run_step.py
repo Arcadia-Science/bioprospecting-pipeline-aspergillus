@@ -25,7 +25,6 @@ can retry the single task — so a failing OG fails just that task.
 from __future__ import annotations
 import argparse
 import logging
-import os
 import sys
 from pathlib import Path
 
@@ -80,15 +79,16 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Explicit run_id override (bypasses the sticky pipeline.lock).",
     )
     p.add_argument(
-        "--project-root",
+        "--base-dir",
         type=Path,
         default=None,
-        help="chdir here before running so the config's repo-relative "
-        "reference paths (CATH50 DB) resolve exactly as they "
-        "do under the orchestrator. Used by the Nextflow local profile, "
-        "where each task's CWD is an isolated work dir. Pass --out as "
-        "an ABSOLUTE path (the work dir) so the tracked fragment still "
-        "lands where the orchestrator expects it.",
+        help="Anchor the config's repo-relative reference paths (CATH50 DB, "
+        "present-genes dir) against this directory, so they resolve exactly as "
+        "they do under the orchestrator regardless of the task's CWD. Under the "
+        "Nextflow local profile this is the repo root; in a container image it "
+        "is the baked base dir (also settable via ASP_BASE_DIR). The tracked "
+        "fragment is written to the absolute --out (the work dir), independent "
+        "of this value.",
     )
     p.add_argument(
         "--threads",
@@ -119,14 +119,11 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     args = _build_parser().parse_args(argv)
 
-    # Resolve --out to absolute BEFORE any chdir so the tracked fragment lands
-    # in the caller's work dir, not under --project-root.
     out_path = args.out.resolve()
-    if args.project_root is not None:
-        os.chdir(args.project_root)
-        logger.info("run_step: chdir -> %s", args.project_root)
+    if args.base_dir is not None:
+        logger.info("run_step: base_dir -> %s", args.base_dir)
 
-    cfg = load_config(args.config, run_id_override=args.run_id)
+    cfg = load_config(args.config, run_id_override=args.run_id, base_dir=args.base_dir)
     mode = args.mode or cfg.mode
     if args.step in FULL_ONLY_STEPS and mode != "full":
         raise SystemExit(

@@ -1,0 +1,42 @@
+# Per-OG worker image for AWS Batch execution of the Aspergillus bioutility pipeline.
+#
+# This image runs ONLY the per-OG RUN_STEP tasks (domain_splitting, domain_rf, ...).
+# The reduces (RESOLVE_OGS / AGGREGATE* / TRIAGE / FIGURES) run on the `local`
+# executor (head node) and are NOT containerized — see AWS_BATCH_PLAN.md.
+#
+# Build (from the repo root, for the Batch instance arch):
+#   docker buildx build --platform linux/amd64 -f Dockerfile.aws \
+#     -t <account>.dkr.ecr.<region>.amazonaws.com/asp-bioutility:latest --load .
+#
+# The build context is the repo root; .dockerignore keeps it to the env spec, the
+# package, and the baked reference data.
+
+FROM mambaorg/micromamba:1.5.8
+
+# Create the pipeline env from the SAME pinned spec used locally (dev.yml has no
+# `name:` key, so create under an explicit name).
+COPY --chown=$MAMBA_USER:$MAMBA_USER envs/dev.yml /tmp/dev.yml
+RUN micromamba create -y -n asp -f /tmp/dev.yml && micromamba clean -a -y
+
+# Put the env on PATH so Nextflow's plain `python -m ...` commands resolve it: the
+# awsbatch executor runs commands directly, not via `conda run`/activation.
+ENV PATH=/opt/conda/envs/asp/bin:$PATH
+# Run Nextflow's task command directly (no micromamba activation wrapper).
+ENTRYPOINT []
+
+# Install the pipeline package. Editable so config.py's `_DEFAULT_YAML` resolves to
+# the baked /opt/asp/pipeline/pipeline.yaml (belt-and-suspenders: RUN_STEP also
+# passes --config explicitly).
+COPY --chown=$MAMBA_USER:$MAMBA_USER pyproject.toml README.md LICENSE /opt/asp/
+COPY --chown=$MAMBA_USER:$MAMBA_USER pipeline/ /opt/asp/pipeline/
+RUN pip install -e /opt/asp/pipeline
+
+# Bake the trimmed CATH50 reference (~341 MB) + per-proteome present-genes lists
+# (~3 MB) at the base dir. ASP_BASE_DIR anchors config.py's relative reference
+# paths so they resolve regardless of the task's CWD (the Phase 1 refactor).
+COPY --chown=$MAMBA_USER:$MAMBA_USER data/reference/ /opt/asp/data/reference/
+COPY --chown=$MAMBA_USER:$MAMBA_USER \
+     data/protein_structures/alphafold/pdb_accessions/*_present_genes.txt \
+     /opt/asp/data/protein_structures/alphafold/pdb_accessions/
+ENV ASP_BASE_DIR=/opt/asp
+WORKDIR /opt/asp
