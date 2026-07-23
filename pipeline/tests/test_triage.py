@@ -1035,48 +1035,6 @@ def test_annotate_msa_difficulty_empty_cross_is_safe(local_cfg):
 # ---------------------------------------------------------------------------
 
 
-def _states(spec: dict) -> dict:
-    """{domain: 'glyph'} -> {domain: {modality: char}} for build_sibling_context."""
-    return {d: dict(zip(lib.MODALITY_GLYPH_ORDER, g, strict=False)) for d, g in spec.items()}
-
-
-def test_build_sibling_context_three_states_same_and_different():
-    # domain1 (focal): physchem outlier, patristic clean, structural not scored.
-    # domain2: patristic outlier, physchem clean, structural not scored.
-    # domain3: scored by nothing.
-    states = _states({"domain1": "-o·", "domain2": "o-·", "domain3": "···"})
-    ctx = lib.build_sibling_context(states, "domain1")
-    assert ctx["signature"] == "domain1:-o·|domain2:o-·|domain3:···"
-    assert ctx["n_protein_domains"] == 3
-    assert ctx["n_sibling_domains_flagged"] == 1  # only domain2
-    assert ctx["same_modalities"] == []  # focal physchem; no sibling physchem
-    assert ctx["different_modalities"] == ["patristic"]  # domain2 patristic; domain3 nothing
-    d3 = next(d for d in ctx["protein_domains"] if d["domain"] == "domain3")
-    assert d3["scored_modalities"] == [] and d3["flagged_modalities"] == []
-
-
-def test_build_sibling_context_repeated_modality_is_same():
-    states = _states({"domain1": "o--", "domain2": "o--"})  # both patristic
-    ctx = lib.build_sibling_context(states, "domain1")
-    assert ctx["same_modalities"] == ["patristic"]
-    assert ctx["different_modalities"] == []
-
-
-def test_build_sibling_context_natural_sort():
-    states = _states({f"domain{n}": "---" for n in (10, 2, 1)})
-    ctx = lib.build_sibling_context(states, "domain1")
-    assert [d["domain"] for d in ctx["protein_domains"]] == ["domain1", "domain2", "domain10"]
-
-
-def test_parse_protein_signature_roundtrip_and_padding():
-    states = lib.parse_protein_signature("domain1:o-·|domain2:···")
-    assert states["domain1"] == {"patristic": "o", "physchem": "-", "structural": "·"}
-    assert states["domain2"]["structural"] == lib.UNSCORED_GLYPH
-    # a short/garbled glyph pads with the unscored char rather than raising
-    assert lib.parse_protein_signature("domain1:o")["domain1"]["structural"] == lib.UNSCORED_GLYPH
-    assert lib.parse_protein_signature("") == {}
-
-
 def test_annotate_sibling_domains_distinguishes_clean_from_unscored():
     # domain1: physchem outlier, patristic scored-clean, structural NOT scored (NaN z).
     # domain2: patristic outlier, physchem scored-clean, structural NOT scored.

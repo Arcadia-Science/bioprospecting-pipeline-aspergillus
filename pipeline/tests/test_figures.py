@@ -311,6 +311,10 @@ def test_gallery_embeds_split_driver_viz(tmp_path, cfg_with_bucket):
     assert "phys_drivers_attr" in html  # reads the attribution vector
     assert "IsolationForest attribution" in html  # legend explains the 2nd signal
     assert "greyscale" in html  # attribution triangle shown as greyscale magnitude
+    # Driver constants come from asp-core via a JSON block, not JS literals.
+    assert 'id="gallery-constants"' in html
+    assert "CONST.features" in html and "CONST.zThreshold" in html
+    assert "const PHYS_DRIVER_Z_THRESHOLD = 2.0;" not in html  # no transcribed literal
 
 
 def test_gallery_embeds_cross_domain_context(tmp_path, cfg_with_bucket):

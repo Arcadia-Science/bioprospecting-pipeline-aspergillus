@@ -29,6 +29,11 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from asp_core.thresholds import (
+    DRIVER_ATTR_SHARE_THRESHOLD,
+    DRIVER_TOP_N,
+    DRIVER_Z_THRESHOLD,
+)
 from Bio import SeqIO
 from Bio.SeqUtils.ProtParam import ProteinAnalysis
 from scipy.stats import chi2
@@ -110,28 +115,7 @@ ISO_TREES = 200
 # fewer members get a None back from `run_outlier_analysis` and are skipped
 # downstream (logged at INFO).
 MIN_N_FOR_OUTLIER = 10
-DRIVER_TOP_N = 3
-
-#: Per-FEATURE z-score cutoff used to pick which physchem properties to call
-#: out as "drivers" of an outlier. Deliberately TWO-SIDED (`abs(z) >= T`) and
-#: kept at 2.0 — this is a different concept from the per-PROTEIN outlier
-#: threshold (one-sided, 3.5, in lib/peripherality_common.py). A protein
-#: flagged at composite z=4 might have several individual features at z=2,
-#: each contributing to the overall signal in either direction; 3.5 here
-#: would empty the drivers list for most outliers. Do not unify with the
-#: peripherality threshold.
-DRIVER_Z_THRESHOLD = 2.0
 PERIPHERALITY_AGG = "max"
-
-#: Minimum SHARE (fraction of a member's positive IsolationForest attribution
-#: mass) for a feature to be called an iForest "driver". Unlike the univariate
-#: z (a marginal deviation), the iForest attribution answers "which features did
-#: the fitted forest actually use to isolate THIS member" — so a feature can be a
-#: strong z driver yet a weak iForest driver (marginally extreme but not what the
-#: multivariate model keyed on) and vice-versa (isolated on a feature COMBINATION
-#: where no single feature is marginally extreme). 0.15 ≈ "carries at least ~1/7
-#: of the signal" for the 7-plot default feature panel.
-DRIVER_ATTR_SHARE_THRESHOLD = 0.15
 
 #: Per-feature weights applied (as sqrt, on the standardized matrix) to the
 #: PCA + IsolationForest detection ONLY — the reported per-feature z drivers stay

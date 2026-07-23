@@ -157,7 +157,9 @@ cd 2026-aspergillus-bioutility
 mamba env create -n aspergillus-bioutility-env --file envs/dev.yml
 conda activate aspergillus-bioutility-env
 
-# 3. Install the pipeline package (editable)
+# 3. Install the shared-vocabulary + pipeline packages (editable)
+#    (asp-core is a stdlib-only package the pipeline, MCP, and scripts all import)
+pip install -e asp-core/
 pip install -e 'pipeline/[dev]'
 
 # 4. Verify — the four external binaries + the package + the test suite
