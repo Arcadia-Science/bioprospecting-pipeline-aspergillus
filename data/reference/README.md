@@ -47,4 +47,4 @@ curl -L -o cath-domain-list.txt \
   need no lookup, and `resolve_cath` raises if any classic id fails to resolve (none have, on
   *Aspergillus* runs, since 4.4.0's ids are a stable superset of 4.3.0's). For strict version
   matching, pull `cath-domain-list.txt` from the v4.3.0 release path instead of `latest-release`.
-- Tested with **foldseek 10.941cd33** (pinned in `envs/dev.yml`).
+- Tested with **foldseek 9.427df8a** (pinned in `envs/dev.yml`).

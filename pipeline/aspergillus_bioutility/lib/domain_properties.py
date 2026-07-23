@@ -123,6 +123,16 @@ DRIVER_TOP_N = 3
 DRIVER_Z_THRESHOLD = 2.0
 PERIPHERALITY_AGG = "max"
 
+#: Minimum SHARE (fraction of a member's positive IsolationForest attribution
+#: mass) for a feature to be called an iForest "driver". Unlike the univariate
+#: z (a marginal deviation), the iForest attribution answers "which features did
+#: the fitted forest actually use to isolate THIS member" — so a feature can be a
+#: strong z driver yet a weak iForest driver (marginally extreme but not what the
+#: multivariate model keyed on) and vice-versa (isolated on a feature COMBINATION
+#: where no single feature is marginally extreme). 0.15 ≈ "carries at least ~1/7
+#: of the signal" for the 7-plot default feature panel.
+DRIVER_ATTR_SHARE_THRESHOLD = 0.15
+
 #: Per-feature weights applied (as sqrt, on the standardized matrix) to the
 #: PCA + IsolationForest detection ONLY — the reported per-feature z drivers stay
 #: unweighted. Rationale (see the feature-set review): the original 7 features
@@ -221,6 +231,74 @@ def _format_drivers(z_row: pd.Series, top_n: int, z_threshold: float) -> str:
         arrow = "↑" if z > 0 else "↓"
         parts.append(f"{prop}{arrow}({z:+.1f})")
     return ", ".join(parts)
+
+
+def iforest_attributions(iso, X: np.ndarray, feature_cols: list[str]) -> pd.DataFrame | None:
+    """Per-feature SHAP attribution of each member's IsolationForest anomaly score.
+
+    Returns a DataFrame (one row per member, columns = ``feature_cols``) where a
+    POSITIVE value means "this feature's value pushed this member TOWARD being an
+    outlier"; negative means it pulled toward the bulk. Units are the forest's raw
+    isolation-score units; SHAP is additive so a member's values sum to
+    (its anomaly score − the baseline).
+
+    Computed on the SAME weighted matrix ``X`` the forest was fit on, so the
+    per-feature FEATURE_WEIGHTS down-weighting is already baked in (unlike the
+    unweighted univariate z drivers, deliberately — see the module docstring on
+    the two-signal design).
+
+    Sign is oriented EMPIRICALLY (correlate the SHAP reconstruction with the
+    anomaly score and flip if needed) so it stays correct across shap versions,
+    which disagree on whether TreeExplainer explains the normal or anomaly score.
+
+    Returns None (callers fall back to absent ``*_attr`` columns) if shap is
+    unavailable or errors — attribution is explanatory, never gating.
+    """
+    # SHAP TreeExplainer needs >= 2 features (a single-column matrix has no
+    # split-credit to distribute and raises inside shap). Skip quietly rather
+    # than tripping the broad except below with a noisy WARNING — the caller
+    # falls back to NaN attribution, exactly as for any other skip.
+    if X.ndim != 2 or X.shape[1] < 2:
+        return None
+    try:
+        import shap  # lazy: explanatory-only, keep module import cheap + robust
+    except ImportError:
+        logger.warning("shap not installed; skipping iForest driver attribution")
+        return None
+    try:
+        explainer = shap.TreeExplainer(iso)
+        sv = np.asarray(explainer.shap_values(X), dtype=float)  # (N, P)
+        base = float(np.ravel(explainer.expected_value)[0])
+        anomaly = -iso.score_samples(X)  # pipeline convention: higher = more anomalous
+        recon = base + sv.sum(axis=1)
+        # Orient so positive attribution == "toward anomalous", robust to the
+        # shap-version sign convention. Guard the degenerate zero-variance case.
+        if np.std(recon) > 1e-12 and np.std(anomaly) > 1e-12:
+            if np.corrcoef(recon, anomaly)[0, 1] < 0:
+                sv = -sv
+    except Exception as exc:  # noqa: BLE001 — never let attribution break the DAG
+        logger.warning("iForest attribution failed (%s); continuing without it", exc)
+        return None
+    return pd.DataFrame(sv, columns=feature_cols)
+
+
+def _format_drivers_iforest(attr_row: pd.Series, top_n: int, share_threshold: float) -> str:
+    """Top-N features by their SHARE of the member's positive iForest attribution.
+
+    Only positive attributions (features that pushed TOWARD outlier) count, and a
+    feature must carry ``>= share_threshold`` of that positive mass to be listed.
+    Reports the share as a percent so it reads as "this feature accounts for X%
+    of why the forest flagged this domain". Empty string if nothing qualifies.
+    """
+    pos = attr_row[attr_row > 0]
+    total = float(pos.sum())
+    if total <= 0:
+        return ""
+    share = (pos / total).sort_values(ascending=False)
+    share = share[share >= share_threshold].head(top_n)
+    if share.empty:
+        return ""
+    return ", ".join(f"{prop}({s * 100:.0f}%)" for prop, s in share.items())
 
 
 # ---------------------------------------------------------------------------
@@ -375,6 +453,22 @@ def run_outlier_analysis(
     z_df = pd.DataFrame(X_scaled, columns=feature_cols).add_suffix("_z")
     drivers = [_format_drivers(z_df.iloc[i], DRIVER_TOP_N, DRIVER_Z_THRESHOLD) for i in range(N)]
 
+    # "True" per-feature attribution of the iForest decision (see the two-signal
+    # design note on DRIVER_Z_THRESHOLD): computed on the SAME weighted matrix X
+    # the forest was fit on. Explanatory-only — a None fallback (shap missing /
+    # error) leaves the *_attr columns absent and the drivers_iforest blank; the
+    # z drivers and the flag are unaffected.
+    attr_raw = iforest_attributions(iso, X, feature_cols)
+    if attr_raw is not None:
+        attr_df = attr_raw.add_suffix("_attr")
+        drivers_iforest = [
+            _format_drivers_iforest(attr_raw.iloc[i], DRIVER_TOP_N, DRIVER_ATTR_SHARE_THRESHOLD)
+            for i in range(N)
+        ]
+    else:
+        attr_df = pd.DataFrame(np.nan, index=range(N), columns=[f"{c}_attr" for c in feature_cols])
+        drivers_iforest = [""] * N
+
     table = pd.DataFrame(
         {
             "protein_id": ids,
@@ -387,11 +481,12 @@ def run_outlier_analysis(
             "iso_score": iso_score,
             "flagged": iso_flag,
             "top_drivers": drivers,
+            "top_drivers_iforest": drivers_iforest,
             "mahalanobis": maha,
             "maha_outlier_ref": maha_flag,
         }
     )
-    table = pd.concat([table, z_df], axis=1)
+    table = pd.concat([table, z_df, attr_df], axis=1)
     table = table.sort_values(["flagged", "iso_score"], ascending=False).reset_index(drop=True)
     return {"label": label, "table": table, "K_PCS": K_PCS, "feature_cols": feature_cols}
 
@@ -785,6 +880,7 @@ def process_orthogroup(
                     "mahalanobis": row["mahalanobis"],
                     "maha_outlier_ref": bool(row["maha_outlier_ref"]),
                     "top_drivers": row["top_drivers"],
+                    "top_drivers_iforest": row["top_drivers_iforest"],
                 }
             )
     for parent, hits in flagged_per_parent.items():

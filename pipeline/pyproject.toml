@@ -29,6 +29,11 @@ dependencies = [
 dev = [
     "pytest",
     "moto[server]",
+    # moto pins cryptography only as `>=35.0.0`, so pip resolves to the latest
+    # (49.0.0), which has no x86_64 macOS wheel and triggers a Rust source build
+    # that fails under osx-64/Rosetta. 44.0.1 is the last version with a
+    # universal2 wheel — pin it so pip installs a binary instead of compiling.
+    "cryptography==44.0.1",
 ]
 
 [tool.hatch.build.targets.wheel]

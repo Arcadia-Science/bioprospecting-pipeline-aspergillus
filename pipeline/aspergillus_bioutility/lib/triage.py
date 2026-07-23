@@ -617,6 +617,222 @@ def cross_modality(
 
 
 # ---------------------------------------------------------------------------
+# Sibling-domain context (does this protein have OTHER flagged domains?)
+# ---------------------------------------------------------------------------
+
+#: Modality order for the compact 3-character per-domain outlier glyph, e.g.
+#: `-o·` = physchem outlier, patristic tested-clean, structural NOT scored. The
+#: order is fixed so a reader who learns "first char = patristic" can read every
+#: domain at a glance. Mirrored inline in `mcp/server.py` — keep the two in sync.
+MODALITY_GLYPH_ORDER = ("patristic", "physchem", "structural")
+OUTLIER_GLYPH = "o"  # this modality flagged the domain (z-threshold outlier)
+CLEAN_GLYPH = "-"  # scored by this modality, NOT an outlier
+UNSCORED_GLYPH = "·"  # this modality did not score this domain (no data / too sparse)
+
+
+def _domain_sort_key(domain: str):
+    """Natural sort for `domainN` labels so `domain2` precedes `domain10`."""
+    m = re.search(r"(\d+)", str(domain))
+    return (int(m.group(1)) if m else 0, str(domain))
+
+
+def build_sibling_context(domain_states: dict[str, dict[str, str]], focal_domain: str) -> dict:
+    """Per-protein cross-domain outlier context from per-domain modality STATES.
+
+    `domain_states` is `{domain: {modality: glyph_char}}` for every domain of ONE
+    protein, where each char is `OUTLIER_GLYPH` ('o'), `CLEAN_GLYPH` ('-', scored
+    but not an outlier), or `UNSCORED_GLYPH` ('·', not scored by that modality).
+    `focal_domain` names the domain the caller is looking at. Returns:
+
+      * `protein_domains`  — one entry per domain (natural-sorted): `{domain,
+        is_focal, glyph, flagged_modalities, scored_modalities, is_<m>_outlier,
+        is_<m>_scored, n_modalities}`.
+      * `n_protein_domains`, `n_sibling_domains_flagged`, `has_flagged_sibling`
+      * `same_modalities`      — modalities where BOTH the focal domain AND some
+        other domain are flagged (a repeated signal).
+      * `different_modalities` — modalities where some OTHER domain is flagged but
+        the focal domain is NOT (a complementary signal elsewhere in the protein).
+      * `signature`            — compact `domain1:o-·|domain2:···` string.
+
+    Only `OUTLIER_GLYPH` counts as flagged; both `-` and `·` are "not flagged" but
+    are kept distinct so "tested-clean" never masquerades as "not scored".
+    Pure/deterministic (no I/O) — the same call codifies the answer everywhere.
+    """
+    order = MODALITY_GLYPH_ORDER
+    domains = sorted(domain_states, key=_domain_sort_key)
+    focal = str(focal_domain)
+    focal_flagged = {m for m in order if domain_states.get(focal, {}).get(m) == OUTLIER_GLYPH}
+
+    breakdown = []
+    other_union: set[str] = set()
+    n_sib_flagged = 0
+    for d in domains:
+        st = domain_states[d]
+        flagged = [m for m in order if st.get(m) == OUTLIER_GLYPH]
+        scored = [m for m in order if st.get(m) in (OUTLIER_GLYPH, CLEAN_GLYPH)]
+        is_focal = d == focal
+        breakdown.append(
+            {
+                "domain": d,
+                "is_focal": is_focal,
+                "glyph": "".join(st.get(m, UNSCORED_GLYPH) for m in order),
+                "flagged_modalities": flagged,
+                "scored_modalities": scored,
+                "n_modalities": len(flagged),
+                **{f"is_{m}_outlier": st.get(m) == OUTLIER_GLYPH for m in order},
+                **{f"is_{m}_scored": st.get(m) in (OUTLIER_GLYPH, CLEAN_GLYPH) for m in order},
+            }
+        )
+        if not is_focal:
+            if flagged:
+                n_sib_flagged += 1
+            other_union.update(flagged)
+
+    same = [m for m in order if m in focal_flagged and m in other_union]
+    diff = [m for m in order if m in other_union and m not in focal_flagged]
+    return {
+        "protein_domains": breakdown,
+        "n_protein_domains": len(domains),
+        "n_sibling_domains_flagged": n_sib_flagged,
+        "has_flagged_sibling": n_sib_flagged > 0,
+        "same_modalities": same,
+        "different_modalities": diff,
+        "signature": "|".join(f"{b['domain']}:{b['glyph']}" for b in breakdown),
+    }
+
+
+def parse_protein_signature(signature: str) -> dict[str, dict[str, str]]:
+    """Inverse of the signature string: `d1:o-·|d2:···` → `{d1: {patristic:'o',
+    physchem:'-', structural:'·'}, …}`. Unknown / short glyphs pad with `·`.
+
+    Lets the MCP server and brief reconstruct the full 3-state per-domain map from
+    the single `protein_domain_signature` column — the one canonical carrier — so
+    they never recompute it or drift from what triage wrote."""
+    states: dict[str, dict[str, str]] = {}
+    for seg in str(signature or "").split("|"):
+        if ":" not in seg:
+            continue
+        dom, glyph = seg.split(":", 1)
+        dom = dom.strip()
+        if not dom:
+            continue
+        st = {
+            m: (glyph[i] if i < len(glyph) else UNSCORED_GLYPH)
+            for i, m in enumerate(MODALITY_GLYPH_ORDER)
+        }
+        states[dom] = st
+    return states
+
+
+def _load_domain_presence_inventory(
+    cfg: Config, ogs: Iterable[str]
+) -> dict[tuple[str, str], list[str]]:
+    """`{(og, accession): [base domains the protein has]}` from the per-OG
+    `domain_presence.csv` (`domains_present` column). Best-effort: a missing /
+    unreadable OG is skipped, and those proteins fall back to their scored domains
+    only (Case-1 fully-unscored domains simply won't appear for them)."""
+    inv: dict[tuple[str, str], list[str]] = {}
+    n_read = 0
+    for og in sorted({o for o in ogs if o}):
+        try:
+            df = _read_csv_uri(str(paths.domain_presence(og, cfg=cfg)))
+        except Exception:  # noqa: BLE001 — best-effort; missing presence is fine
+            continue
+        if df.empty or not {"parent_protein", "domains_present"} <= set(df.columns):
+            continue
+        n_read += 1
+        for _, r in df.iterrows():
+            acc = str(r["parent_protein"])
+            doms = [base_domain(x) for x in str(r["domains_present"]).split(",") if x]
+            if doms:
+                inv[(og, acc)] = doms
+    logger.info("triage: loaded domain-presence inventory for %d OG(s)", n_read)
+    return inv
+
+
+def annotate_sibling_domains(
+    cross: pd.DataFrame,
+    *,
+    inventory: dict[tuple[str, str], list[str]] | None = None,
+) -> pd.DataFrame:
+    """Add per-row cross-domain context columns to the cross-modality frame.
+
+    For each (orthogroup, accession) protein, builds the per-domain 3-state map —
+    `o` outlier / `-` tested-clean / `·` not-scored — then codifies (in
+    `cross_modality.csv`, so every downstream reader gets it for free) whether
+    OTHER domains of the same protein are also flagged and in which modalities:
+
+      * `n_protein_domains`            — domains this protein has (from `inventory`
+        when supplied, else the domains scored by ≥1 modality)
+      * `n_sibling_domains_flagged`    — OTHER domains flagged in ≥1 modality
+      * `sibling_flagged`              — bool: any other domain flagged
+      * `sibling_same_modalities`      — comma-joined; modalities flagged in BOTH
+        this domain and a sibling
+      * `sibling_diff_modalities`      — comma-joined; modalities a sibling is
+        flagged in that this domain is NOT
+      * `protein_domain_signature`     — `domain1:o-·|domain2:···` (same for every
+        row of a protein)
+
+    Per-modality state comes from the row: `o` if `is_<m>_outlier`, else `-` if
+    `<m>_z` is present, else `·` (not scored). `inventory` (from
+    :func:`_load_domain_presence_inventory`) adds domains a protein has but that no
+    modality scored — they show as all-`·` rather than vanishing.
+    """
+    cols = [
+        "n_protein_domains",
+        "n_sibling_domains_flagged",
+        "sibling_flagged",
+        "sibling_same_modalities",
+        "sibling_diff_modalities",
+        "protein_domain_signature",
+    ]
+    if cross.empty or not {"orthogroup", "accession", "domain"} <= set(cross.columns):
+        for c in cols:
+            if c not in cross.columns:
+                cross[c] = False if c == "sibling_flagged" else (0 if c.startswith("n_") else "")
+        return cross
+
+    cross = cross.copy()
+    for m in MODALITY_GLYPH_ORDER:
+        if f"is_{m}_outlier" not in cross.columns:
+            cross[f"is_{m}_outlier"] = False
+        if f"{m}_z" not in cross.columns:
+            cross[f"{m}_z"] = float("nan")
+    inv = inventory or {}
+
+    new: dict[str, dict] = {c: {} for c in cols}
+    # dropna=False so a row with a NaN join key still gets its (empty) sibling
+    # columns rather than being silently excluded and left as NaN on reindex.
+    for (og, acc), grp in cross.groupby(["orthogroup", "accession"], sort=False, dropna=False):
+        states: dict[str, dict[str, str]] = {}
+        for _, r in grp.iterrows():
+            d = str(r["domain"])
+            st = {}
+            for m in MODALITY_GLYPH_ORDER:
+                if bool(r.get(f"is_{m}_outlier")):
+                    st[m] = OUTLIER_GLYPH
+                elif pd.notna(r.get(f"{m}_z")):
+                    st[m] = CLEAN_GLYPH
+                else:
+                    st[m] = UNSCORED_GLYPH
+            states[d] = st
+        # Domains the protein has but no modality scored → all-`·` (Case 1).
+        for d in inv.get((str(og), str(acc)), ()):
+            states.setdefault(d, {m: UNSCORED_GLYPH for m in MODALITY_GLYPH_ORDER})
+        for idx, row in grp.iterrows():
+            ctx = build_sibling_context(states, str(row["domain"]))
+            new["n_protein_domains"][idx] = ctx["n_protein_domains"]
+            new["n_sibling_domains_flagged"][idx] = ctx["n_sibling_domains_flagged"]
+            new["sibling_flagged"][idx] = ctx["has_flagged_sibling"]
+            new["sibling_same_modalities"][idx] = ",".join(ctx["same_modalities"])
+            new["sibling_diff_modalities"][idx] = ",".join(ctx["different_modalities"])
+            new["protein_domain_signature"][idx] = ctx["signature"]
+    for c in cols:
+        cross[c] = pd.Series(new[c])
+    return cross
+
+
+# ---------------------------------------------------------------------------
 # UniProt gene-name lookup (cached)
 # ---------------------------------------------------------------------------
 
@@ -960,7 +1176,11 @@ def triage(
                                 accession, domain). `n_modalities_flagging`
                                 runs 0-3. Carries `has_structure` so a NaN
                                 structural_z is disambiguated (no model vs.
-                                model present but domain too sparse to score).
+                                model present but domain too sparse to score),
+                                and per-protein cross-domain context
+                                (`sibling_flagged`, `sibling_same_modalities`,
+                                `sibling_diff_modalities`, `protein_domain_signature`
+                                — see `annotate_sibling_domains`).
                                 Sorted strongest-first.
       * `summary.txt`          counts + thresholds used
     """
@@ -1079,6 +1299,18 @@ def triage(
     # MSA-difficulty covariate (per-OG): contextualises calls that sit in
     # hypervariable/gappy alignments. NOT a modality — see _annotate_msa_difficulty.
     cross = _annotate_msa_difficulty(cross, cfg=cfg)
+
+    # Cross-domain context (per-protein): does this domain sit in a protein whose
+    # OTHER domains are also flagged, and for the same or different modalities?
+    # Codified here so the brief / MCP / gallery read it rather than recompute it.
+    # The domain-presence inventory lets a domain the protein HAS but that no
+    # modality scored still appear (as all-`·`) instead of vanishing.
+    _inventory = (
+        _load_domain_presence_inventory(cfg, cross["orthogroup"].astype(str).unique())
+        if not cross.empty and "orthogroup" in cross.columns
+        else {}
+    )
+    cross = annotate_sibling_domains(cross, inventory=_inventory)
 
     # Annotate. Species comes from MSA headers; gene names from UniProt
     # (best-effort). `accession` is the join column for all four tables.

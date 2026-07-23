@@ -2,6 +2,80 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-07-22 — driver visuals refined, Arcadia default, run-id + env hardening
+
+- **Driver squares refined (gallery + briefs share one system).** Both triangles now fill
+  **continuously**: top-right = z (red higher / blue lower, opacity ∝ |z|), bottom-left = the
+  IsolationForest attribution as a **greyscale** intensity (magnitude only, no direction). A **dot**
+  marks each signal that crosses the driver threshold (|z| ≥ 2, or 15% share), and exact z +
+  attribution are shown on **hover**. This replaces the earlier gated fill and the purple
+  "multivariate-only" hue (which dominated the panel). In the candidate brief the panel is a greyscale
+  legend (`100% … 0% of IF signal`) and a red/blue legend (`HIGH … LOW for OG`) flanking the squares,
+  with the property names alongside.
+- **Cross-domain context moved onto the figure.** The brief's standalone "Cross-domain context"
+  sub-section is dropped; the per-domain modality glyph now rides on the section-2 architecture domain
+  labels (`domain1 --- | domain2 -o-`) with a prose legend. `_sibling_domains` and its CSS were removed.
+- **Arcadia styling is the default.** Figures default to `STYLE=arcadia`; candidate briefs default to
+  `arcadia_accessible` (WCAG 2.1 AA). `STYLE=default` / `--style default` restores the legacy look.
+- **Run-id resolution hardened.** The figures notebook reconciles its run-id from the gallery meta
+  sidecar (`figures.reconcile_run_id_with_gallery_meta`), so a standalone `make figures` renders the
+  run whose summaries/triage are on disk rather than a stale `pipeline.lock` run-id.
+- **Literature stance fix.** The candidate-brief renderer now recognises the `NOVEL_GAP` stance token
+  (the `save_literature` enum form); it previously fell through to `UNCLEAR`.
+- **Env.** Pinned `cryptography==44.0.1` (`envs/dev.yml` pip section + `pipeline/pyproject.toml` dev
+  extra): `moto` otherwise resolves the newest cryptography, which ships no osx-64 wheel and triggers a
+  Rust source build that fails under Rosetta.
+- **Tests / lint.** `test_figures.py` covers the run-id reconcile + greyscale driver viz; full offline
+  suite green (317 passed); `ruff` (0.4.8) clean repo-wide.
+
+## 2026-07-22 — cross-domain (sibling) outlier context in triage / MCP / briefs
+
+- **New per-protein context.** `lib.triage.annotate_sibling_domains` adds to `cross_modality.csv`,
+  for every (OG, accession) protein, whether OTHER domains of the same protein are also flagged and
+  for the **same** or a **different** modality: columns `n_protein_domains`,
+  `n_sibling_domains_flagged`, `sibling_flagged`, `sibling_same_modalities`,
+  `sibling_diff_modalities`, and a compact **3-state** `protein_domain_signature`
+  (`domain1:-o·|domain2:···`; order patristic, physchem, structural — `o` outlier / `-` tested-clean /
+  `·` **not scored**). The canonical carrier is the signature string; `build_sibling_context` +
+  `parse_protein_signature` are the shared helpers.
+- **Distinguishes "not scored" from "tested-clean".** Per-modality state comes from the row (`o` if
+  flagged, `-` if the modality produced a z, `·` if not). Domains a protein *has* but that no modality
+  scored are recovered from the per-OG `domain_presence.csv` (`_load_domain_presence_inventory`) and
+  shown as all-`·`, so they no longer vanish and a `-` never masquerades as "no data".
+- **Surfaced everywhere (codified, not model-authored).** MCP `get_domain_detail` returns a
+  `sibling_summary` (parses the signature → full 3-state per-domain breakdown + same/different flag);
+  the candidate brief shows the per-domain modality glyph inline on each architecture domain label in
+  the "Variable sites" section (`o` outlier / `-` tested-clean / `·` not scored, with a prose legend),
+  so a flagged sibling domain is visible at a glance; the gallery detail panel shows the signature +
+  summary line. (The earlier standalone "Cross-domain context" sub-section was replaced by these
+  inline glyphs — see the 2026-07-22 driver-visuals entry above.)
+- **Tests.** `test_triage.py` (3-state context, signature round-trip/padding, clean-vs-unscored,
+  inventory-recovered domains, natural sort, empty-frame) + `test_figures.py` gallery block; MCP +
+  brief helpers validated. Full offline suite green.
+
+## 2026-07-22 — physchem drivers: add the "true" IsolationForest attribution alongside z
+
+- **Second driver signal.** `lib/domain_properties.run_outlier_analysis` now also emits, per feature,
+  a **SHAP IsolationForest attribution** (`shap.TreeExplainer` over the fitted forest, on the same
+  weighted matrix it was trained on) — the causal "what made this domain an outlier" signal, next to
+  the existing univariate z (the marginal "how unusual is this property" signal). New columns
+  `{feature}_attr` (raw) + `top_drivers_iforest`; attribution is explanatory-only (a shap failure
+  falls back to empty `*_attr` columns and never affects the flag). Sign oriented empirically so it
+  survives shap-version convention changes. New constant `DRIVER_ATTR_SHARE_THRESHOLD = 0.15`.
+- **Both signals surfaced everywhere.** `outlier_summary.csv` carries `{feature}_attr` +
+  `{feature}_attr_share`; the gallery (`index.html`) and candidate briefs render a **diagonally-split
+  square** per feature — top-right = z (red higher / blue lower), bottom-left = attribution share (a
+  **greyscale** intensity, darker = larger share). Both triangles fill continuously; a **dot** marks a
+  signal crossing the driver threshold (|z| ≥ 2, or 15% share), and exact values are on hover. MCP
+  `get_domain_detail` / `list_functional_novelty_candidates` return `attr_share` per driver and rank
+  by it when present. (See the 2026-07-22 driver-visuals entry above for the final rendering.)
+- **Env.** Pinned `shap==0.51.0` in `envs/dev.yml` (pip section).
+- **Tests.** Added attribution unit tests (`test_domain_properties.py`: emits `*_attr`, credits the
+  true driver, share-formatter, shap-missing fallback), CSV + gallery-viz regression tests
+  (`test_figures.py`). Full offline suite green.
+- **Doc drift fix (same PR).** Corrected stale `foldseek=10.941cd33` → `9.427df8a` in
+  `README.md` / `Methods.md` / `data/reference/README.md` (the env pins v9 for Rosetta/AVX2).
+
 ## 2026-07-20 — remove the TED (`per_protein`) method; CATH is the sole domain splitter
 
 - **Removed the TED / `per_protein` domain-splitting method entirely.** The structural CATH method
