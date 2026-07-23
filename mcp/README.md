@@ -101,20 +101,20 @@ larger export. Things to wire when you're ready:
    artifact check (mean pLDDT / coverage next to the TM-score): set `OUTLIER_S3_URI` to your bucket
    layout, confirm the key template matches, and add a test. High value — the `structural_only`
    bucket is large and the most artifact-prone.
-2. **S3 Tier-2: orthogroup sequences — wired, two sources.** `analyze_domain_divergence`
-   prefers the **pre-aligned per-domain MSA** (`_fetch_domain_alignment`, the `.aln` your
-   trees were built from) and falls back to the **full OG chains** (`_fetch_og_alignment`,
-   the two `*_og_fas` prefixes) aligned in-process with FAMSA (`pyfamsa`). Both re-key by
-   the pipe-delimited UniProt accession. Each divergent position carries two coordinates:
-   `alignment_col` (the universal overlap frame — a feature from any member that maps to the
-   same column overlaps) and `chain_residue` (the outlier's full-chain residue, anchored
-   back onto its chain so it matches `domain_start`/`domain_end` and UniProt positions).
-   `coordinate_basis` reports how anchoring was resolved (`chain_matched` is exact and
-   robust to insertion-trimming; `offset_validated`; `full_chain_native`; or `domain_local`
-   if the chain couldn't be reached). Needs `boto3` + AWS credentials. Override paths with
-   `OUTLIER_DOMAIN_ALN_URI_TEMPLATE` (placeholders `{run_id} {og} {n}`) and
-   `OUTLIER_OG_FASTA_PREFIXES`. Conservation is computed over the other members (the outlier
-   can't mask itself) and against all members (ragged ends don't read as conserved).
+2. **S3 Tier-2: precomputed divergence — read-only.** `analyze_domain_divergence` and
+   `analyze_structural_divergence` READ the precomputed `domain_scoping/*_divergent.csv` /
+   `*_struct_divergent.csv` tables the pipeline writes — there is no on-the-fly recompute
+   (no in-process MSA / FAMSA). If the table is absent (or predates the `grantham` /
+   `driver_divergence` columns) the tool HARD-STOPS with a "run / re-run the domain_scoping
+   stage" error. Each divergent position carries two coordinates: `alignment_col` (the
+   universal overlap frame — a feature from any member that maps to the same column overlaps)
+   and `chain_residue` (the outlier's full-chain residue, matching `domain_start`/`domain_end`
+   and UniProt positions); `coordinate_basis` reports how anchoring was resolved
+   (`offset_validated` or `domain_local`). Each position also carries `grantham` +
+   `driver_divergence` (Grantham 1974 and the charge-sensitive driver distance, from
+   `asp_core.substitution`, persisted by the pipeline). Needs `boto3` + AWS credentials.
+   Override the table path with `OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE` (placeholders
+   `{run_id} {og} {n} {kind}`).
 3. **Domain coordinates — present.** Triage rows now carry `domain_start` / `domain_end`
    (1-based, inclusive). `analyze_domain_divergence` reads them automatically and restricts
    divergence analysis to the domain; they also appear in `get_domain_detail` and query
