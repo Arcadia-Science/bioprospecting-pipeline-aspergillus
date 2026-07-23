@@ -114,3 +114,73 @@ def test_fetch_none_on_pdb_without_ca(monkeypatch, _run_loaded):
     pdb = "\n".join([_atom(1, 1, 90.0, atom="CB"), "REMARK nothing here"]).encode()
     monkeypatch.setattr(boto3, "client", _fake_boto3_client(pdb))
     assert server._fetch_structure_confidence("ACC1", "OG1", "domain2") is None
+
+
+# --------------------------------------------------------------------------- #
+# analyze_domain_divergence is now a PURE READER of the precomputed divergent
+# CSV: grantham/driver come from the persisted columns, and a missing or stale
+# table is a hard stop (no on-the-fly recompute).
+# --------------------------------------------------------------------------- #
+_DIV_ROW = {
+    "orthogroup": "OG1",
+    "domain": "domain2",
+    "accession": "ACC1",
+    "threshold": "0.9",
+    "alignment_col": "5",
+    "kind": "substitution",
+    "consensus_aa": "D",
+    "target_aa": "K",
+    "conservation": "1.0",
+    "occupancy": "1.0",
+    "grantham": "96.1",
+    "driver_divergence": "75.0",
+    "domain_local_residue": "5",
+    "chain_residue": "42",
+    "coordinate_basis": "offset_validated",
+}
+
+
+@pytest.fixture
+def _triage_loaded(monkeypatch):
+    row = {
+        "accession": "ACC1",
+        "og": "OG1",
+        "domain": "domain2",
+        "domain_start": 38,
+        "domain_end": 80,
+    }
+    monkeypatch.setattr(
+        server, "_load_data", lambda: {"triage": [row], "metadata": {"run_id": "testrun"}}
+    )
+
+
+def test_domain_divergence_reads_grantham_from_csv(monkeypatch, _triage_loaded):
+    def fake_read(uri):
+        if "divergent" in uri:
+            return [dict(_DIV_ROW)]
+        if "conservation" in uri:
+            return [{"n_seqs": "4"}]
+        return None
+
+    monkeypatch.setattr(server, "_read_csv_rows", fake_read)
+    res = server.analyze_domain_divergence("ACC1", "OG1", "domain2")
+    assert res["source"] == "precomputed_domain_scoping"
+    assert res["n_divergent_conserved"] == 1
+    pos = res["positions"][0]
+    assert (pos["consensus_aa"], pos["target_aa"]) == ("D", "K")
+    assert pos["grantham"] == 96.1 and pos["driver_divergence"] == 75.0
+
+
+def test_domain_divergence_missing_csv_hard_stops(monkeypatch, _triage_loaded):
+    monkeypatch.setattr(server, "_read_csv_rows", lambda uri: None)
+    with pytest.raises(FileNotFoundError):
+        server.analyze_domain_divergence("ACC1", "OG1", "domain2")
+
+
+def test_domain_divergence_stale_csv_hard_stops(monkeypatch, _triage_loaded):
+    stale = {k: v for k, v in _DIV_ROW.items() if k not in ("grantham", "driver_divergence")}
+    monkeypatch.setattr(
+        server, "_read_csv_rows", lambda uri: [stale] if "divergent" in uri else None
+    )
+    with pytest.raises(ValueError):
+        server.analyze_domain_divergence("ACC1", "OG1", "domain2")

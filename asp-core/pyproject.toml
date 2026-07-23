@@ -1,0 +1,14 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "asp-core"
+version = "0.1.0"
+description = "Dependency-free shared vocabulary and data contract for the Aspergillus bioutility pipeline and its consumers (MCP server, figures, briefs)."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.hatch.build.targets.wheel]
+packages = ["asp_core"]

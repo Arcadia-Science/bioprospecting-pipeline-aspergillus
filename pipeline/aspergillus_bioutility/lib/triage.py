@@ -66,6 +66,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import requests
+from asp_core.modality import (
+    CLEAN_GLYPH,
+    OUTLIER_GLYPH,
+    UNSCORED_GLYPH,
+    build_sibling_context,
+)
+from asp_core.modality import (
+    MODALITY_ORDER as MODALITY_GLYPH_ORDER,
+)
 
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
@@ -619,109 +628,6 @@ def cross_modality(
 # ---------------------------------------------------------------------------
 # Sibling-domain context (does this protein have OTHER flagged domains?)
 # ---------------------------------------------------------------------------
-
-#: Modality order for the compact 3-character per-domain outlier glyph, e.g.
-#: `-o·` = physchem outlier, patristic tested-clean, structural NOT scored. The
-#: order is fixed so a reader who learns "first char = patristic" can read every
-#: domain at a glance. Mirrored inline in `mcp/server.py` — keep the two in sync.
-MODALITY_GLYPH_ORDER = ("patristic", "physchem", "structural")
-OUTLIER_GLYPH = "o"  # this modality flagged the domain (z-threshold outlier)
-CLEAN_GLYPH = "-"  # scored by this modality, NOT an outlier
-UNSCORED_GLYPH = "·"  # this modality did not score this domain (no data / too sparse)
-
-
-def _domain_sort_key(domain: str):
-    """Natural sort for `domainN` labels so `domain2` precedes `domain10`."""
-    m = re.search(r"(\d+)", str(domain))
-    return (int(m.group(1)) if m else 0, str(domain))
-
-
-def build_sibling_context(domain_states: dict[str, dict[str, str]], focal_domain: str) -> dict:
-    """Per-protein cross-domain outlier context from per-domain modality STATES.
-
-    `domain_states` is `{domain: {modality: glyph_char}}` for every domain of ONE
-    protein, where each char is `OUTLIER_GLYPH` ('o'), `CLEAN_GLYPH` ('-', scored
-    but not an outlier), or `UNSCORED_GLYPH` ('·', not scored by that modality).
-    `focal_domain` names the domain the caller is looking at. Returns:
-
-      * `protein_domains`  — one entry per domain (natural-sorted): `{domain,
-        is_focal, glyph, flagged_modalities, scored_modalities, is_<m>_outlier,
-        is_<m>_scored, n_modalities}`.
-      * `n_protein_domains`, `n_sibling_domains_flagged`, `has_flagged_sibling`
-      * `same_modalities`      — modalities where BOTH the focal domain AND some
-        other domain are flagged (a repeated signal).
-      * `different_modalities` — modalities where some OTHER domain is flagged but
-        the focal domain is NOT (a complementary signal elsewhere in the protein).
-      * `signature`            — compact `domain1:o-·|domain2:···` string.
-
-    Only `OUTLIER_GLYPH` counts as flagged; both `-` and `·` are "not flagged" but
-    are kept distinct so "tested-clean" never masquerades as "not scored".
-    Pure/deterministic (no I/O) — the same call codifies the answer everywhere.
-    """
-    order = MODALITY_GLYPH_ORDER
-    domains = sorted(domain_states, key=_domain_sort_key)
-    focal = str(focal_domain)
-    focal_flagged = {m for m in order if domain_states.get(focal, {}).get(m) == OUTLIER_GLYPH}
-
-    breakdown = []
-    other_union: set[str] = set()
-    n_sib_flagged = 0
-    for d in domains:
-        st = domain_states[d]
-        flagged = [m for m in order if st.get(m) == OUTLIER_GLYPH]
-        scored = [m for m in order if st.get(m) in (OUTLIER_GLYPH, CLEAN_GLYPH)]
-        is_focal = d == focal
-        breakdown.append(
-            {
-                "domain": d,
-                "is_focal": is_focal,
-                "glyph": "".join(st.get(m, UNSCORED_GLYPH) for m in order),
-                "flagged_modalities": flagged,
-                "scored_modalities": scored,
-                "n_modalities": len(flagged),
-                **{f"is_{m}_outlier": st.get(m) == OUTLIER_GLYPH for m in order},
-                **{f"is_{m}_scored": st.get(m) in (OUTLIER_GLYPH, CLEAN_GLYPH) for m in order},
-            }
-        )
-        if not is_focal:
-            if flagged:
-                n_sib_flagged += 1
-            other_union.update(flagged)
-
-    same = [m for m in order if m in focal_flagged and m in other_union]
-    diff = [m for m in order if m in other_union and m not in focal_flagged]
-    return {
-        "protein_domains": breakdown,
-        "n_protein_domains": len(domains),
-        "n_sibling_domains_flagged": n_sib_flagged,
-        "has_flagged_sibling": n_sib_flagged > 0,
-        "same_modalities": same,
-        "different_modalities": diff,
-        "signature": "|".join(f"{b['domain']}:{b['glyph']}" for b in breakdown),
-    }
-
-
-def parse_protein_signature(signature: str) -> dict[str, dict[str, str]]:
-    """Inverse of the signature string: `d1:o-·|d2:···` → `{d1: {patristic:'o',
-    physchem:'-', structural:'·'}, …}`. Unknown / short glyphs pad with `·`.
-
-    Lets the MCP server and brief reconstruct the full 3-state per-domain map from
-    the single `protein_domain_signature` column — the one canonical carrier — so
-    they never recompute it or drift from what triage wrote."""
-    states: dict[str, dict[str, str]] = {}
-    for seg in str(signature or "").split("|"):
-        if ":" not in seg:
-            continue
-        dom, glyph = seg.split(":", 1)
-        dom = dom.strip()
-        if not dom:
-            continue
-        st = {
-            m: (glyph[i] if i < len(glyph) else UNSCORED_GLYPH)
-            for i, m in enumerate(MODALITY_GLYPH_ORDER)
-        }
-        states[dom] = st
-    return states
 
 
 def _load_domain_presence_inventory(

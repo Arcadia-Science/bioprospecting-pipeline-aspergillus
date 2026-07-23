@@ -28,10 +28,11 @@ jobs:
           pip install numpy pandas scipy scikit-learn matplotlib biopython ete3 \
                       boto3 s3fs fsspec pyyaml joblib \
                       pytest "moto[server]" tmtools shap
+          pip install -e asp-core/
           pip install -e pipeline/
 
       - name: Pytest (offline subset)
         run: |
-          pytest pipeline/tests/ \
+          pytest pipeline/tests/ asp-core/tests/ \
               -m "not slow and not legacy_data and not s3" \
               --tb=short --color=yes
