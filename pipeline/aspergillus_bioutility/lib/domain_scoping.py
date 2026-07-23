@@ -33,6 +33,7 @@ import logging
 from collections import Counter
 
 import pandas as pd
+from asp_core.substitution import physchem_divergence
 
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
@@ -419,6 +420,7 @@ def _process_one_domain(
                 if offset_ok:
                     chain = span[0] + local - 1
                     basis = "offset_validated"
+                phys = physchem_divergence(p.get("consensus_aa"), p.get("target_aa"))
                 div_rows.append(
                     {
                         "orthogroup": og,
@@ -426,6 +428,8 @@ def _process_one_domain(
                         "accession": acc,
                         "threshold": thr,
                         **p,
+                        "grantham": phys["grantham"],
+                        "driver_divergence": phys["driver_divergence"],
                         "chain_residue": chain,
                         "coordinate_basis": basis,
                     }
@@ -499,6 +503,8 @@ def process_orthogroup(
                     "target_aa",
                     "conservation",
                     "occupancy",
+                    "grantham",
+                    "driver_divergence",
                     "domain_local_residue",
                     "chain_residue",
                     "coordinate_basis",
