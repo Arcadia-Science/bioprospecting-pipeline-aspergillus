@@ -15,7 +15,10 @@ dependencies:
   - ipykernel=7.3.0
 
   # Core scientific stack used by every step lib
-  - numpy=2.4.2
+  # Capped at <2.4 on osx-64: shap (pip, below) requires numba<0.63 there (numba
+  # dropped Intel-mac wheels at 0.63) and numba 0.62.x requires numpy<2.4, so
+  # 2.4.x is unreachable alongside shap on this platform. (linux/arm64 has no cap.)
+  - numpy=2.3.5
   - pandas=3.0.0
   - scipy=1.17.0
   - scikit-learn=1.8.0
@@ -49,13 +52,18 @@ dependencies:
   - pyyaml=6.0.3
   - joblib=1.5.3
 
-  # Pip-only deps
+  # Pip-only deps (third-party only).
+  #
+  # NOTE: the two local editable packages — `asp-core` and `pipeline` — are
+  # deliberately NOT listed here. conda/mamba runs this pip section from a
+  # temporary working directory, not the repo root, so a relative editable spec
+  # like `-e ./asp-core` fails ("not a valid editable requirement") and, because
+  # one bad entry aborts the whole section, takes every other pip dep down with
+  # it. Install them explicitly from the repo root after the env is created —
+  # see the README "Installation" step:
+  #     pip install -e asp-core/
+  #     pip install -e 'pipeline/[dev]'
   - pip:
-      # Shared dependency-free vocabulary/contract package, imported by the
-      # pipeline, the MCP server, and the brief/figure scripts. Editable so a
-      # working-tree edit is picked up without reinstalling. Path is relative to
-      # the repo root (where `mamba env create -f envs/dev.yml` is run).
-      - -e ./asp-core
       # cryptography is a transitive dep of moto[server]. moto pins it only as
       # `>=35.0.0` (unbounded), so pip's resolver reaches for the latest — 49.0.0,
       # which ships NO x86_64 macOS wheel and falls back to a maturin/Rust source

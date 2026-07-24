@@ -157,15 +157,19 @@ cd 2026-aspergillus-bioutility
 mamba env create -n aspergillus-bioutility-env --file envs/dev.yml
 conda activate aspergillus-bioutility-env
 
-# 3. Install the shared-vocabulary + pipeline packages (editable)
-#    (asp-core is a stdlib-only package the pipeline, MCP, and scripts all import)
+# 3. Install the shared-vocabulary + pipeline packages (editable). These two
+#    local packages are NOT installed by the conda env above — conda runs its
+#    pip step from a temp dir where a relative editable path fails — so install
+#    them here, from the repo root. asp-core first (the pipeline imports it).
+#    Add the optional `figures` extra for Arcadia figure styling:
+#      pip install -e 'pipeline/[dev,figures]'
 pip install -e asp-core/
 pip install -e 'pipeline/[dev]'
 
-# 4. Verify — the four external binaries + the package + the test suite
+# 4. Verify — the four external binaries + both packages + the test suite
 which mafft iqtree hmmscan foldseek
-python -c "import aspergillus_bioutility; print(aspergillus_bioutility.__version__)"
-pytest pipeline/tests/ -m "not s3 and not slow and not legacy_data"     # ~280 tests
+python -c "import asp_core, aspergillus_bioutility; print(aspergillus_bioutility.__version__)"
+pytest pipeline/tests/ asp-core/tests/ -m "not s3 and not slow and not legacy_data"
 ```
 
 > **foldseek** is exercised by the `foldseek_cath` domain-splitting method (pinned
