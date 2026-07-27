@@ -7,6 +7,19 @@ requires-python = ">=3.12"
 license = { file = "LICENSE" }
 
 
+# When the suites are run together from the repo root (`pytest pipeline/tests/
+# asp-core/tests/`, as CI does), pytest's rootdir is this directory, so it reads
+# marker registrations from here — not from pipeline/pyproject.toml. Register the
+# same markers here so `-m "not slow ..."` filtering doesn't emit
+# PytestUnknownMarkWarning. (Kept in sync with pipeline/pyproject.toml.)
+[tool.pytest.ini_options]
+markers = [
+    "s3: tests that require real AWS credentials (skipped offline)",
+    "slow: tests that exercise external bioinformatics tools (MAFFT, IQ-TREE) — slow",
+    "legacy_data: tests that read the legacy `data/` outputs for validation",
+]
+
+
 [tool.ruff]
 # The directories to consider when resolving first- vs. third-party imports
 src = ["."]
