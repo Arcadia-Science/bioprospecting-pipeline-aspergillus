@@ -36,11 +36,16 @@ WORKDIR /opt/asp
 # dependency-free shared-vocabulary package imported by the pipeline libs.
 COPY --chown=$MAMBA_USER:$MAMBA_USER asp-core/ /opt/asp/asp-core/
 COPY --chown=$MAMBA_USER:$MAMBA_USER envs/dev.yml /opt/asp/envs/dev.yml
-# Strip dev.yml's `- -e ./asp-core` line: that repo-root-relative editable can't be
-# resolved by pip during conda's temp-dir pip step. asp-core is installed by
-# absolute path after the env exists (below). dev.yml itself is left untouched.
-RUN grep -v 'asp-core' /opt/asp/envs/dev.yml > /tmp/dev.noeditable.yml \
- && micromamba create -y -n asp -f /tmp/dev.noeditable.yml && micromamba clean -a -y
+# Derive the SLIM worker env from dev.yml (the single source of truth) by dropping
+# every `# worker-exclude` line: the orchestrator (nextflow/openjdk), the
+# figures/triage reduces (jupyter/ipykernel/arcadia-pycolor), dev tooling
+# (ruff/pre-commit) and test mocks (moto) all run on the head node, never in a
+# per-OG worker. Trimming them shrinks the image (openjdk alone is ~190 MB) and its
+# ECR pull time. dev.yml itself is left untouched. The two local editable packages
+# (asp-core, pipeline) are already absent from dev.yml's pip section and are
+# installed by absolute path after the env exists (below).
+RUN grep -v 'worker-exclude' /opt/asp/envs/dev.yml > /tmp/worker.yml \
+ && micromamba create -y -n asp -f /tmp/worker.yml && micromamba clean -a -y
 
 # Put the env on PATH so Nextflow's plain `python -m ...` commands resolve it: the
 # awsbatch executor runs commands directly, not via `conda run`/activation.
@@ -56,6 +61,17 @@ COPY --chown=$MAMBA_USER:$MAMBA_USER pipeline/ /opt/asp/pipeline/
 # asp-core first (the pipeline imports it), by absolute path — the editable install
 # dev.yml would have done, but reliable inside the container.
 RUN pip install -e /opt/asp/asp-core && pip install -e /opt/asp/pipeline
+
+# Bake the first-import caches into an image layer so no Batch task pays the cold
+# ~90 s import cost (matplotlib fontlist build + numba/llvmlite JIT warmup + .pyc
+# compilation); each worker then pays only the ~2 s warm import. Pin the cache
+# dirs to baked, mambauser-owned paths so the caches hit regardless of the task's
+# runtime HOME.
+ENV MPLCONFIGDIR=/opt/asp/.cache/matplotlib \
+    NUMBA_CACHE_DIR=/opt/asp/.cache/numba
+RUN python -c "import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot; \
+import numba, llvmlite, shap, sklearn, scipy, numpy, pandas, Bio, ete3, tmtools; \
+import aspergillus_bioutility.lib.dispatch; print('caches warmed')"
 
 # Bake the trimmed CATH50 reference (~341 MB) + per-proteome present-genes lists
 # (~3 MB) at the base dir. ASP_BASE_DIR anchors config.py's relative reference
