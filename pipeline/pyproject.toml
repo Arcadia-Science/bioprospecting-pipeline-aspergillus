@@ -23,6 +23,11 @@ dependencies = [
     # async structure downloads in steps/acquire/acquire_structures.py. The
     # [http2] extra pulls in h2, required because the client uses http2=True.
     "httpx[http2]",
+    # Python wrapper for TM-align — domain_splitting fold-redundancy + tm_scores.
+    "tmtools",
+    # per-feature IsolationForest attribution (the "true" physchem drivers,
+    # alongside the univariate z drivers) in domain_properties.
+    "shap",
 ]
 
 [project.optional-dependencies]
@@ -34,6 +39,12 @@ dev = [
     # that fails under osx-64/Rosetta. 44.0.1 is the last version with a
     # universal2 wheel — pin it so pip installs a binary instead of compiling.
     "cryptography==44.0.1",
+]
+# Optional Arcadia figure styling (`make figures STYLE=arcadia`, the default).
+# The figures notebook falls back to the default style if it's absent, so this
+# is not required for the pipeline itself.
+figures = [
+    "arcadia-pycolor",
 ]
 
 [tool.hatch.build.targets.wheel]
