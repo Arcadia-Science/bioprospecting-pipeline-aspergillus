@@ -117,9 +117,12 @@ process AGGREGATE_DISCORDANCE {
         python -m aspergillus_bioutility.steps.aggregate_step \\
             --discordance --og-list ${og_list} \\
             --config ${params.config} --run-id ${params.run_id}
-        # aggregate_discordance writes to the config's local_results_dir
-        # (data/summaries/... relative to CWD). Surface it as the tracked output.
-        cp data/summaries/og_discordance_summary.csv og_discordance_summary.csv
+        # aggregate_discordance writes to the config's local_results_dir, which
+        # resolves against ASP_BASE_DIR (\${ASP_BASE_DIR}/data/summaries in the
+        # Batch container; ./data/summaries on the head node where it's unset).
+        # Copy from THAT base into the work dir as the tracked output — a bare
+        # `cp data/summaries/...` assumed CWD==base, which is false on Batch.
+        cp "\${ASP_BASE_DIR:-.}/data/summaries/og_discordance_summary.csv" og_discordance_summary.csv
         """
     stub:
         """
