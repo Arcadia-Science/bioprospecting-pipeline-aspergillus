@@ -5,6 +5,7 @@ pairwise TM-score so the test verifies the algorithm + output shape.
 """
 
 from __future__ import annotations
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +14,7 @@ import pytest
 import yaml
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import structural_peripherality as lib
+from aspergillus_bioutility.lib.structure_comparison import TMComparison
 
 
 @pytest.fixture
@@ -53,21 +55,19 @@ def test_compute_for_domain_flags_low_tm_member(local_cfg, monkeypatch, tmp_path
 
     monkeypatch.setattr(lib, "_download_pdb_to", fake_download)
 
-    # The active pair worker calls into tm_scores.pairwise_tm_detailed; patch
-    # that so the test doesn't need real PDBs.
-    def fake_tm_detailed(pdb_a, pdb_b):
-        is_outlier = outlier_acc in str(pdb_a) or outlier_acc in str(pdb_b)
-        score = 0.4 if is_outlier else 0.9
-        return {
-            "tm_norm_chain1": score,
-            "tm_norm_chain2": score,
-            "tm_avg": score,
-            "rmsd": 1.5,
-        }
+    # The all-vs-all TM now runs through structure_comparison.all_vs_all_tm
+    # (imported into this module's namespace); patch it so the test doesn't
+    # need real PDBs. It returns one (i, j, TMComparison) per upper-triangle
+    # pair, in combinations order, exactly as the real harness does.
+    def fake_all_vs_all(pdb_paths, threads=1, want_transform=False):
+        rows = []
+        for i, j in combinations(range(len(pdb_paths)), 2):
+            is_outlier = outlier_acc in str(pdb_paths[i]) or outlier_acc in str(pdb_paths[j])
+            score = 0.4 if is_outlier else 0.9
+            rows.append((i, j, TMComparison(score, score, score, 1.5)))
+        return rows
 
-    monkeypatch.setattr(
-        "aspergillus_bioutility.lib.tm_scores.pairwise_tm_detailed", fake_tm_detailed
-    )
+    monkeypatch.setattr(lib, "all_vs_all_tm", fake_all_vs_all)
 
     # `compute_for_domain` also tries to fetch the MAFFT alignment from S3
     # to compute sequence-identity. Stub it out to None — the seq-identity
@@ -180,12 +180,13 @@ def test_compute_for_domain_flags_length_outliers_in_pairs(local_cfg, monkeypatc
 
     monkeypatch.setattr(lib, "_download_pdb_to", fake_download)
 
-    def fake_tm_detailed(pdb_a, pdb_b):
-        return {"tm_norm_chain1": 0.8, "tm_norm_chain2": 0.8, "tm_avg": 0.8, "rmsd": 1.0}
+    def fake_all_vs_all(pdb_paths, threads=1, want_transform=False):
+        return [
+            (i, j, TMComparison(0.8, 0.8, 0.8, 1.0))
+            for i, j in combinations(range(len(pdb_paths)), 2)
+        ]
 
-    monkeypatch.setattr(
-        "aspergillus_bioutility.lib.tm_scores.pairwise_tm_detailed", fake_tm_detailed
-    )
+    monkeypatch.setattr(lib, "all_vs_all_tm", fake_all_vs_all)
 
     workdir = tmp_path / "workdir"
     workdir.mkdir()

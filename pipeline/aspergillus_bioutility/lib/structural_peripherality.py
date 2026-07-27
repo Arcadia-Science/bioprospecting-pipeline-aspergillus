@@ -61,18 +61,17 @@ import io as _stdlib_io
 import logging
 import re
 import tempfile
-from itertools import combinations
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from Bio import SeqIO
-from joblib import Parallel, delayed
 
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import Config, load_config
 from aspergillus_bioutility.lib import domain_common as ds
+from aspergillus_bioutility.lib.structure_comparison import TMComparison, all_vs_all_tm
 from aspergillus_bioutility.lib.peripherality_common import (
     DEFAULT_PERIPHERALITY_Z_THRESHOLD as _CANONICAL_THRESHOLD,
 )
@@ -224,34 +223,25 @@ def _ungapped_length(seq: str) -> int:
     return len(seq.replace("-", "").replace(".", ""))
 
 
-def _pair_tm_detailed(
+def _build_pair_row(
     i: int,
     j: int,
+    cmp: TMComparison | None,
     accs: list[str],
-    pdb_paths: list[Path | None],
     aligned: dict[str, str] | None,
     length_outlier_set: set[str] | None = None,
     length_stats: tuple[float, float] | None = None,
 ) -> dict | None:
-    """Worker for joblib: compute one (i, j) row's full TM + sequence-identity
-    detail, matching the legacy `<og>_<base>_pairs.csv` schema.
+    """Build one (i, j) pair row from a pre-computed TM comparison, matching the
+    legacy `<og>_<base>_pairs.csv` schema.
 
-    Returns None if either PDB is missing or TM-align fails. Sequence-identity
-    fields are NaN when the alignment is unavailable (e.g., `domain_rf` didn't
-    write the MAFFT alignment for this domain).
+    Returns None if the comparison failed (missing PDB or TM-align reject) —
+    dropped from the pairs CSV, exactly as before. Sequence-identity fields are
+    NaN when the alignment is unavailable (e.g., `domain_rf` didn't write the
+    MAFFT alignment for this domain). The TM-align itself now runs once per pair
+    in `structure_comparison.all_vs_all_tm` (parse-once); this is pure assembly.
     """
-    pa, pb = pdb_paths[i], pdb_paths[j]
-    if pa is None or pb is None:
-        return None
-    # `pairwise_tm_detailed` (public, in `lib.tm_scores`) returns a dict with
-    # tm_norm_chain1/tm_norm_chain2/tm_avg/rmsd, or None on TM-align failure.
-    # The previous implementation had a dead `hasattr(ds, "_pairwise_tm_detailed")`
-    # probe — `domain_splitting` never defined that symbol so the branch was
-    # always False; removed for clarity.
-    from aspergillus_bioutility.lib.tm_scores import pairwise_tm_detailed
-
-    tm = pairwise_tm_detailed(pa, pb)
-    if tm is None:
+    if cmp is None:
         return None
 
     acc_a, acc_b = accs[i], accs[j]
@@ -273,10 +263,10 @@ def _pair_tm_detailed(
         "j": j,
         "acc_a": acc_a,
         "acc_b": acc_b,
-        "tm_norm_chain1": tm.get("tm_norm_chain1", float("nan")),
-        "tm_norm_chain2": tm.get("tm_norm_chain2", float("nan")),
-        "tm_avg": tm.get("tm_avg", float("nan")),
-        "rmsd": tm.get("rmsd", float("nan")),
+        "tm_norm_chain1": cmp.tm_norm_chain1,
+        "tm_norm_chain2": cmp.tm_norm_chain2,
+        "tm_avg": cmp.tm_avg,
+        "rmsd": cmp.rmsd,
         "column_identity": seq_metrics.get("column_identity", float("nan")),
         "shorter_identity": seq_metrics.get("shorter_identity", float("nan")),
         "blosum62_norm": seq_metrics.get("blosum62_norm", float("nan")),
@@ -444,36 +434,16 @@ def compute_for_domain(
         len(length_outliers),
     )
 
-    # All-vs-all upper-triangle. TM-align is symmetrized inside
-    # `pairwise_tm_detailed` (it averages tm_norm_chain1 and tm_norm_chain2).
-    pair_indices = list(combinations(range(n), 2))
-    if threads > 1 and len(pair_indices) > 1:
-        # loky spawns fresh worker processes; everything we pass is pickled.
-        pair_rows = Parallel(n_jobs=threads, backend="loky")(
-            delayed(_pair_tm_detailed)(
-                i,
-                j,
-                accs,
-                pdb_paths,
-                aligned,
-                length_outliers,
-                length_stats,
-            )
-            for i, j in pair_indices
-        )
-    else:
-        pair_rows = [
-            _pair_tm_detailed(
-                i,
-                j,
-                accs,
-                pdb_paths,
-                aligned,
-                length_outliers,
-                length_stats,
-            )
-            for i, j in pair_indices
-        ]
+    # All-vs-all upper-triangle. Each PDB is parsed once inside `all_vs_all_tm`
+    # (removing the O(N²) redundant re-parsing the per-pair path used to do);
+    # the pair loop runs in parallel over `threads`. `tm_avg` symmetrizes
+    # tm_norm_chain1/tm_norm_chain2. Row assembly (seq-identity, length flags)
+    # is cheap and done serially from the returned comparisons.
+    comparisons = all_vs_all_tm(pdb_paths, threads=threads)
+    pair_rows = [
+        _build_pair_row(i, j, cmp, accs, aligned, length_outliers, length_stats)
+        for i, j, cmp in comparisons
+    ]
 
     # Drop pairs that failed entirely (None) and build the per-pair frame.
     valid_pair_rows = [r for r in pair_rows if r is not None]
