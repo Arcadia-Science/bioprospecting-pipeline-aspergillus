@@ -22,7 +22,12 @@ aws ecr get-login-password --region "${REGION}" \
   | docker login --username AWS --password-stdin "${ACCOUNT_ID}.dkr.ecr.${REGION}.amazonaws.com"
 
 # Build for linux/amd64 and push.
+# --provenance=false --sbom=false: without them, buildx attaches an in-toto
+# attestation and pushes a manifest INDEX. AWS Batch's ECS agent can't pull that
+# ("CannotPullContainerError: unsupported media type application/vnd.in-toto+json"),
+# so we push a plain single-platform image manifest instead.
 docker buildx build --platform linux/amd64 -f Dockerfile.aws \
+  --provenance=false --sbom=false \
   -t "${IMAGE}:${TAG}" --push .
 
 # Print the immutable digest — pin THIS in nextflow.aws.config, not :latest.
