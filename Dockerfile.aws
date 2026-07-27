@@ -13,6 +13,20 @@
 
 FROM mambaorg/micromamba:1.5.8
 
+# AWS CLI v2, installed standalone (NOT into the conda env) so it can't perturb the
+# pinned boto3/s3fs/aiobotocore. Nextflow's awsbatch executor shells out to `aws s3`
+# INSIDE the container to stage each task's .command.* files to/from the S3 workDir;
+# without it, tasks die with exit 127.
+USER root
+# procps provides `ps`, which Nextflow's task wrapper requires to collect metrics
+# (missing on the slim base -> tasks fail before the command runs).
+RUN apt-get update && apt-get install -y --no-install-recommends curl unzip ca-certificates procps \
+ && curl -sSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscliv2.zip \
+ && unzip -q /tmp/awscliv2.zip -d /tmp && /tmp/aws/install \
+ && rm -rf /tmp/awscliv2.zip /tmp/aws \
+ && apt-get purge -y unzip && apt-get clean && rm -rf /var/lib/apt/lists/*
+USER $MAMBA_USER
+
 # Everything is baked under /opt/asp (== ASP_BASE_DIR). Set it as WORKDIR first so
 # dev.yml's `pip: -e ./asp-core` (a repo-root-relative editable install) resolves
 # against /opt/asp/asp-core during env creation.

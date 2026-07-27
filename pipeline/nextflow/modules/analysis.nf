@@ -22,11 +22,16 @@ process RESOLVE_OGS {
         import os
         from aspergillus_bioutility.config import load_config
         from aspergillus_bioutility import orthogroups
+        from aspergillus_bioutility import io as bio_io
         spec = "${params.orthogroups}"
-        if spec != "all" and not os.path.isabs(spec):
-            spec = os.path.join("${params.repo_root}", spec)
         cfg = load_config("${params.config}", run_id_override="${params.run_id}")
-        ogs = orthogroups.resolve_orthogroups(spec, cfg=cfg)
+        if spec.startswith("s3://"):
+            with bio_io.open_for_read(spec) as fh:
+                ogs = [ln.strip() for ln in fh if ln.strip()]
+        else:
+            if spec != "all" and not os.path.isabs(spec):
+                spec = os.path.join("${params.repo_root}", spec)
+            ogs = orthogroups.resolve_orthogroups(spec, cfg=cfg)
         with open("ogs.txt", "w") as fh:
             fh.write("".join(og + "\\n" for og in ogs))
         print(f"resolved {len(ogs)} orthogroup(s)")
