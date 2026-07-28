@@ -166,7 +166,7 @@ process FIGURES {
         """
         python -m aspergillus_bioutility.steps.make_figures \\
             --run-id ${params.run_id} --project-root ${params.repo_root} \\
-            --figures-dest ${params.figures_dest} --style ${params.figure_style} ${cap}
+            --style ${params.figure_style} ${cap}
         touch figures.done
         """
     stub:

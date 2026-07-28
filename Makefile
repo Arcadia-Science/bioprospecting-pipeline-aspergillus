@@ -66,10 +66,9 @@ figures-clean:
 
 # Re-execute the figures notebook in-place.
 #
-# Default behaviour streams figures to S3 (under the run's S3 prefix) and drops
-# a local HTML gallery at data/figures/index.html — opening that file in a
-# browser loads each image via a 7-day presigned URL. Set FIGURES_DEST=local
-# to fall back to the legacy on-disk-only layout.
+# Writes every figure to data/figures/ and drops a local HTML gallery at
+# data/figures/index.html — open that file in a browser to browse the whole
+# set (plain relative image paths, no credentials, nothing expires).
 #
 # By default every OG in `domain_index.csv` gets per-OG plots. Cap with
 # MAX_PER_OG=N for a quick spot-check.
@@ -78,7 +77,6 @@ figures-clean:
 # notebook — otherwise the kernel won't find the editable-installed package.
 CONDA_ENV ?= aspergillus-bioutility-env
 
-FIGURES_DEST ?= s3
 MAX_PER_OG ?=
 # Figure styling: `arcadia` (Arcadia style guide via arcadia_pycolor, the
 # default), `arcadia_accessible` (arcadia re-tuned to WCAG 2.1 AA), or `default`
@@ -87,7 +85,7 @@ STYLE ?= arcadia
 
 .PHONY: figures
 figures:
-	FIGURES_DEST=$(FIGURES_DEST) MAX_PER_OG=$(MAX_PER_OG) FIGURE_STYLE=$(STYLE) \
+	MAX_PER_OG=$(MAX_PER_OG) FIGURE_STYLE=$(STYLE) \
 		conda run -n $(CONDA_ENV) jupyter nbconvert \
 		--to notebook --execute --inplace \
 		--ExecutePreprocessor.kernel_name=python3 \

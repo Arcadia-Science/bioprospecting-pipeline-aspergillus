@@ -139,19 +139,20 @@ def _reconstruct_domain_index(cross_modality_path: Path, target_path: Path) -> N
     log.info("reconstructed domain_index.csv (%d OG(s)) -> %s", len(out), target_path)
 
 
-def _execute_notebook(cfg, *, figures_dest: str, style: str = "default") -> int:
+def _execute_notebook(cfg, *, style: str = "default") -> int:
     """Run `jupyter nbconvert --to notebook --execute --inplace` with the
     cfg-override env vars pointed at the isolated dir.
 
     Returns the exit code. The notebook executes in-place (overwrites itself)
-    which is the same behavior as `make figures` — but with isolated outputs
-    via the env-var override added to the cfg-loading cell.
+    which is the same behavior as `make figures` — but with isolated local
+    outputs via the env-var override added to the cfg-loading cell. PNGs are
+    also mirrored to the target run's S3 figures prefix (a different run_id
+    than any active run, so no clobbering).
     """
     env = {
         **os.environ,
         "ASPERGILLUS_OVERRIDE_RUN_ID": cfg.run_id,
         "ASPERGILLUS_OVERRIDE_LOCAL_DIR": str(cfg.local_results_dir),
-        "FIGURES_DEST": figures_dest,
         "FIGURE_STYLE": style,
     }
     cmd = [
@@ -174,14 +175,6 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("run_id")
     p.add_argument("ogs_file", type=Path)
-    p.add_argument(
-        "--figures-dest",
-        default="local",
-        choices=("local", "s3"),
-        help="Where to write PNGs. `local` = under the isolated dir "
-        "(default; no S3 mutations); `s3` = stream to S3 under the "
-        "run's prefix and use presigned URLs in the gallery.",
-    )
     p.add_argument(
         "--style",
         default="arcadia",
@@ -228,8 +221,8 @@ def main() -> int:
     _reconstruct_domain_index(cross_path, paths.domain_index_local(cfg=cfg))
 
     # Step 3: execute the notebook with the override env vars
-    log.info("executing figures notebook (figures_dest=%s)...", args.figures_dest)
-    rc = _execute_notebook(cfg, figures_dest=args.figures_dest, style=args.style)
+    log.info("executing figures notebook...")
+    rc = _execute_notebook(cfg, style=args.style)
     if rc != 0:
         log.error("notebook execution failed (rc=%d)", rc)
         return rc

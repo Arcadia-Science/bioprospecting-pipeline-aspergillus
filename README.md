@@ -28,7 +28,7 @@ Domains are defined **structurally**, by foldseek search of each AlphaFold model
 
 Two post-pipeline steps read the DAG outputs and can be re-run independently:
 
-- `make figures` renders aggregate + per-OG plots to S3 and drops a local HTML gallery at `data/figures/index.html` that browses them via presigned URLs. Arcadia styling is the default (`STYLE=default` for legacy).
+- `make figures` renders aggregate + per-OG plots to `data/figures/` (and mirrors each to the run's S3 figures prefix) and drops a local HTML gallery at `data/figures/index.html` that browses them via plain relative paths. Arcadia styling is the default (`STYLE=default` for legacy).
 - `make triage` joins the per-modality outlier scores into a ranked `data/triage/cross_modality.csv`; proteins flagged by two or more modalities sort to the top, annotated with UniProt gene names.
 
 An optional MCP server (`mcp/`) exposes the triage data to Claude Code for outlier scoping; see `mcp/README.md`.
@@ -91,7 +91,7 @@ Resolve the full ~16,500-OG list once with `OG_SPEC=all` (or `python -m aspergil
 |---|---|
 | `make nextflow` | Execute the DAG. Set `RUN_ID`; override `OG_SPEC`, `MODE`, `SUPERSPLIT`. `NFFLAGS=-resume` to resume. |
 | `make nextflow-acquire` | Once-per-species-set reference/structure bootstrap (`acquire.nf`). Set `SAMPLESHEET`. |
-| `make figures` | Re-execute the summary-figures notebook. `STYLE`, `FIGURES_DEST`, `MAX_PER_OG` override behavior. |
+| `make figures` | Re-execute the summary-figures notebook. `STYLE`, `MAX_PER_OG` override behavior. |
 | `make triage` | Rank outliers, flag cross-modality candidates, annotate with UniProt names. `TOP_N`, `PHYSCHEM_Z`, `TRIAGE_FLAGS`. |
 | `make lint` / `make format` / `make pre-commit` | Housekeeping. |
 
@@ -176,7 +176,7 @@ properties_outlier_index.csv           # properties_outliers  (full only)
 
 Sidecars also appear here: `pipeline.lock` (config hash + run_id + mode), `*.s3_pair.ok` (successful S3 sidecar write), `*.incomplete` (fewer fragments aggregated than expected).
 
-**Figures** land in S3 under the run's `figures/` prefix; the local `data/figures/index.html` gallery embeds 7-day presigned URLs and a sortable candidate table built from `cross_modality.csv`. Re-run `make figures` to refresh expired URLs without re-rendering. **Triage** writes `data/triage/` (`cross_modality.csv` plus per-modality `*_top.csv` and `summary.txt`); gene names are cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json`, so re-runs are free. See `METHODS.md` for the scoring columns (raw-z vs FDR flags, cross-domain context).
+**Figures** are written to `data/figures/` and mirrored to the run's S3 `figures/` prefix for durable, shareable copies; the local `data/figures/index.html` gallery links the on-disk PNGs via relative paths (no credentials, nothing expires) and embeds a sortable candidate table built from `cross_modality.csv`. To browse a different run whose figures are only on S3, `scripts/build_gallery_for_run.py <run_id>` downloads them and renders a local gallery. **Triage** writes `data/triage/` (`cross_modality.csv` plus per-modality `*_top.csv` and `summary.txt`); gene names are cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json`, so re-runs are free. See `METHODS.md` for the scoring columns (raw-z vs FDR flags, cross-domain context).
 
 ## Contributing
 

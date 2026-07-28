@@ -20,7 +20,7 @@ so figure output is identical and the notebook stays usable interactively.
 For Nextflow this is the single FIGURES (reduce) process command::
 
     python -m aspergillus_bioutility.steps.make_figures \\
-        --run-id 2026_07_abc1234 --figures-dest s3 --style default
+        --run-id 2026_07_abc1234 --style default
 
 The notebook always loads the repo's default `pipeline.yaml`; only `run_id` (and
 optionally the local results dir) is overridden, via the env vars the notebook
@@ -76,7 +76,6 @@ def _nbconvert_cmd(notebook: Path) -> list[str]:
 def execute_figures_notebook(
     *,
     run_id: str | None,
-    figures_dest: str,
     style: str,
     max_per_og: int | None,
     local_dir: Path | None = None,
@@ -85,8 +84,8 @@ def execute_figures_notebook(
     """Execute the figures notebook with the given parameters as override env vars.
 
     The notebook reads `ASPERGILLUS_OVERRIDE_RUN_ID` / `ASPERGILLUS_OVERRIDE_LOCAL_DIR`
-    (cfg override), `FIGURES_DEST`, `FIGURE_STYLE`, and `MAX_PER_OG`. We set only
-    the ones the caller specified so an unset flag keeps the notebook's own default.
+    (cfg override), `FIGURE_STYLE`, and `MAX_PER_OG`. We set only the ones the
+    caller specified so an unset flag keeps the notebook's own default.
 
     `project_root` runs nbconvert with that CWD so the notebook's repo-relative `data/`
     paths resolve as under the orchestrator — REQUIRED when the caller's CWD isn't the repo
@@ -96,7 +95,7 @@ def execute_figures_notebook(
 
     Returns the nbconvert exit code.
     """
-    env = {**os.environ, "FIGURES_DEST": figures_dest, "FIGURE_STYLE": style}
+    env = {**os.environ, "FIGURE_STYLE": style}
     if run_id:
         env["ASPERGILLUS_OVERRIDE_RUN_ID"] = run_id
     if local_dir is not None:
@@ -106,9 +105,8 @@ def execute_figures_notebook(
 
     cmd = _nbconvert_cmd(NOTEBOOK)
     logger.info(
-        "executing figures notebook: run_id=%s dest=%s style=%s max_per_og=%s cwd=%s",
+        "executing figures notebook: run_id=%s style=%s max_per_og=%s cwd=%s",
         run_id,
-        figures_dest,
         style,
         max_per_og,
         project_root or "(caller cwd)",
@@ -133,12 +131,6 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Override local_results_dir (isolated renders); "
         "defaults to the config's results_dir.",
-    )
-    p.add_argument(
-        "--figures-dest",
-        default="s3",
-        choices=["s3", "local"],
-        help="Where to write PNGs (default s3, matching `make figures`).",
     )
     p.add_argument(
         "--style",
@@ -168,7 +160,6 @@ def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     rc = execute_figures_notebook(
         run_id=args.run_id,
-        figures_dest=args.figures_dest,
         style=args.style,
         max_per_og=args.max_per_og,
         local_dir=args.local_dir,
