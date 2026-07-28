@@ -79,6 +79,8 @@ dependencies:
       # wheel, so pip installs a binary and never compiles. Must be a pip pin (not
       # conda) because pip re-resolves moto's deps and would override a conda copy.
       - cryptography==44.0.1
+      - requests==2.34.2       # UniProt REST lookups (triage); declared pipeline runtime dep
+      - httpx[http2]==0.28.1   # async AlphaFold structure downloads (steps/acquire); http2 extra pulls h2
       - tmtools==0.3.0         # Python wrapper for TM-align (domain_splitting fold-redundancy + tm_scores)
       - shap==0.51.0           # per-feature IsolationForest attribution (the "true" physchem drivers,
                                # alongside the univariate z drivers) in domain_properties
