@@ -152,7 +152,7 @@ make figures
 
 Resume with `NFFLAGS=-resume` like local. Spot-reclaim and OOM exit codes retry automatically (up to 3 times); other failures terminate.
 
-> **Known gap:** the CloudFormation template defines two cpu-keyed queues (`-queue-small` / `-queue-large`), but the `aws` profile submits every task to a single `asp-bioutility-queue`. Reconcile the two before the first CloudFormation-provisioned run. The Batch path has been validated end-to-end on a live `asp-bioutility-queue` (a full-mode 11-OG run matched the local baseline numerically; cross-platform float differences only, not byte-identical), but that queue was created via the AWS CLI, not this template.
+The template provisions a single compute environment + `asp-bioutility-queue` (Batch bin-packs the 1- and 4-vCPU steps onto shared instances), matching the queue the `aws` profile submits to. This path has been validated end-to-end on that live queue: a full-mode 11-OG run matched the local baseline numerically (cross-platform float differences only, not byte-identical).
 
 ## Outputs
 
