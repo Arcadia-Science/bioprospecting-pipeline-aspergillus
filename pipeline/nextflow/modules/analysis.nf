@@ -32,6 +32,9 @@ process RESOLVE_OGS {
             if spec != "all" and not os.path.isabs(spec):
                 spec = os.path.join("${params.repo_root}", spec)
             ogs = orthogroups.resolve_orthogroups(spec, cfg=cfg)
+        # Hard pre-flight: abort the whole run BEFORE any per-OG task if any OG
+        # exceeds the member ceiling (its O(N^2) all-vs-all TM is intractable).
+        orthogroups.assert_og_sizes_within_limit(ogs, cfg)
         with open("ogs.txt", "w") as fh:
             fh.write("".join(og + "\\n" for og in ogs))
         print(f"resolved {len(ogs)} orthogroup(s)")

@@ -126,3 +126,22 @@ def test_cli_writes_csv(cfg_with_mock_prefix, tmp_path):
     assert rc == 0
     lines = out_csv.read_text().splitlines()
     assert lines == ["orthogroup", "OG0000001", "OG0000002"]
+
+
+# ---------- size ceiling pre-flight ----------
+
+
+def test_assert_og_sizes_within_limit(monkeypatch):
+    """The pre-flight raises iff some OG exceeds MAX_OG_MEMBERS (700, boundary
+    inclusive). _count_members is mocked (it early-exits at ceiling+1, so the
+    mock caps the same way) — no S3 needed."""
+    sizes = {"OG0000001": 100, "OG0000002": 800, "OG0000003": 700}
+    monkeypatch.setattr(
+        orthogroups,
+        "_count_members",
+        lambda og, cfg, *, ceiling: min(sizes[og], ceiling + 1),
+    )
+    with pytest.raises(ValueError, match="exceed the 700-member ceiling"):
+        orthogroups.assert_og_sizes_within_limit(list(sizes), cfg=None)
+    # 700 is allowed (boundary), 100 too -> no raise.
+    orthogroups.assert_og_sizes_within_limit(["OG0000001", "OG0000003"], cfg=None)
