@@ -614,6 +614,12 @@ def assign_subtypes(
 #: manifest `source` value marking rows produced by this method.
 SOURCE = "foldseek_cath"
 
+#: Early-stop threshold. An OG is worth analysing only if at least one base
+#: domain is shared by this many members; otherwise domain_splitting closes the
+#: gate and the orchestrator drops the OG from every downstream per-OG step.
+#: Hardcoded for now — surfaced as config later with the rest of the tunables.
+MIN_GATE_DOMAIN_MEMBERS = 10
+
 
 @dataclass
 class DomainSplitSummary:
@@ -634,6 +640,10 @@ class DomainSplitSummary:
     n_domain_rows: int = 0
     n_subtypes: int = 0
     n_ambiguous: int = 0
+    #: Largest per-base-domain member count (excludes ambiguous rows). Drives the
+    #: early-stop gate; the orchestrator filters downstream steps on `gate_open`.
+    max_domain_members: int = 0
+    gate_open: bool = False
     annotation_source: str = SOURCE
     paths_written: list[str] = field(default_factory=list)
 
@@ -684,12 +694,45 @@ def _to_labelled(domains: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+def _gate_from_domains(frame: pd.DataFrame) -> tuple[int, dict[str, int]]:
+    """Compute the early-stop metric from a labelled/manifest frame: the number of
+    distinct members per BASE domain (excluding `ambiguous` rows), returning
+    (max_over_domains, {base_domain: member_count}). Empty frame -> (0, {})."""
+    if frame.empty:
+        return 0, {}
+    df = frame
+    if "ambiguous" in df.columns:
+        df = df[~df["ambiguous"].fillna(False).astype(bool)]
+    acc_col = "accession" if "accession" in df.columns else "query_name"
+    if df.empty or "domain_label" not in df.columns or acc_col not in df.columns:
+        return 0, {}
+    per = df.assign(_base=df["domain_label"].map(ds.base_domain)).groupby("_base")[acc_col].nunique()
+    counts = {str(k): int(v) for k, v in per.items()}
+    return (max(counts.values()) if counts else 0), counts
+
+
+def _finalize_gate(og: str, max_members: int, per_domain: dict[str, int], cfg: Config) -> bool:
+    """Persist the durable per-OG gate JSON on S3 and return `gate_open`."""
+    gate_open = max_members >= MIN_GATE_DOMAIN_MEMBERS
+    ds.write_domain_gate(
+        og,
+        gate_open=gate_open,
+        max_domain_members=max_members,
+        per_domain_members=per_domain,
+        min_members=MIN_GATE_DOMAIN_MEMBERS,
+        cfg=cfg,
+    )
+    return gate_open
+
+
 def _summary_from_manifest(og: str, manifest_uri: str, cfg: Config) -> dict:
     """Rebuild the per-OG summary from an existing manifest (skip-if-exists path).
 
     A skip must still report `n_clusters` etc. so the aggregated
     `domain_index.csv` keeps its full schema (the figures notebook reads `n_clusters`).
     The manifest is structured-only, so `n_members` == `n_with_structure` here.
+    Recomputes + rewrites the gate JSON so a resumed run has it even if the
+    original run predated the gate.
     """
     try:
         with bio_io.open_for_read(manifest_uri, mode="r") as fh:
@@ -697,11 +740,16 @@ def _summary_from_manifest(og: str, manifest_uri: str, cfg: Config) -> dict:
     except Exception:  # noqa: BLE001 — a malformed/absent manifest just yields an empty summary
         m = pd.DataFrame()
     if m.empty or "domain_label" not in m.columns:
-        return asdict(DomainSplitSummary(og, status="exists", skipped=True))
+        gate_open = _finalize_gate(og, 0, {}, cfg)
+        return asdict(
+            DomainSplitSummary(og, status="exists", skipped=True, gate_open=gate_open)
+        )
     acc_col = "accession" if "accession" in m.columns else "query_name"
     n_struct = int(m[acc_col].nunique())
     n_clusters = int(m["domain_label"].map(ds.base_domain).nunique())
     n_sub = int(m["struct_subtype"].nunique()) if "struct_subtype" in m.columns else n_clusters
+    max_members, per_domain = _gate_from_domains(m)
+    gate_open = _finalize_gate(og, max_members, per_domain, cfg)
     return asdict(
         DomainSplitSummary(
             og,
@@ -712,11 +760,16 @@ def _summary_from_manifest(og: str, manifest_uri: str, cfg: Config) -> dict:
             n_clusters=n_clusters,
             n_domain_rows=int(len(m)),
             n_subtypes=n_sub,
+            max_domain_members=max_members,
+            gate_open=gate_open,
         )
     )
 
 
 def _skip_summary(og: str, n_members: int, status: str) -> dict:
+    """A no-domains skip: the gate is always closed (gate_open defaults False), so
+    the orchestrator drops the OG off the fragment's gate_open column alone — no
+    durable gate.json needed for a path that produced no domains."""
     return asdict(DomainSplitSummary(og, status=status, skipped=False, n_members=n_members))
 
 
@@ -900,6 +953,11 @@ def process_orthogroup_cath(
         )
 
     n_domains = int(labelled["domain_label"].map(ds.base_domain).nunique())
+    # Early-stop gate: count members per base domain on the SCORED (non-ambiguous)
+    # rows — the same set every downstream modality consumes — and persist the
+    # durable decision to S3. The orchestrator drops the OG when the gate is closed.
+    max_members, per_domain = _gate_from_domains(scored)
+    gate_open = _finalize_gate(og, max_members, per_domain, cfg)
     return asdict(
         DomainSplitSummary(
             og,
@@ -912,6 +970,8 @@ def process_orthogroup_cath(
             n_domain_rows=int(len(labelled)),
             n_subtypes=int(domains["struct_subtype"].nunique()),
             n_ambiguous=n_ambiguous,
+            max_domain_members=max_members,
+            gate_open=gate_open,
             paths_written=paths_written,
         )
     )

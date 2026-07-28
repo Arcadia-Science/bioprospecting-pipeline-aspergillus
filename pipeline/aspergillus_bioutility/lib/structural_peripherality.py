@@ -137,6 +137,10 @@ def _domain_pdb_uris_for_og(og: str, *, cfg: Config) -> dict[str, list[tuple[str
             manifest = pd.read_csv(fh, sep="\t", comment="#")
     except FileNotFoundError:
         return out
+    except pd.errors.EmptyDataError:
+        # The `# no domains found` sentinel manifest has only a comment line, so
+        # with comment="#" pandas sees zero columns. Same meaning as empty.
+        return out
     if manifest.empty:
         # Header-only manifest = OG had no domains (see write_domain_manifest)
         return out

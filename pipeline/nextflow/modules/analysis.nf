@@ -84,8 +84,10 @@ process AGGREGATE {
     tag "${step}"
     publishDir "${params.outdir}/data/summaries", mode: 'copy', overwrite: true
     input:
-        tuple val(step), val(outname), path(frags)
-        path og_list
+        // og_list is per-spec: domain_splitting uses the FULL resolved list (so
+        // gated OGs still appear in domain_index.csv), every downstream step uses
+        // the GATE-PASSED list (so gated OGs aren't miscounted as missing/failed).
+        tuple val(step), val(outname), path(frags), path(og_list)
     output:
         path(outname)
     script:

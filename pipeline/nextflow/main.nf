@@ -55,16 +55,33 @@ workflow {
     // domain_splitting is the root gate (no deps).
     ds = DOMAIN_SPLITTING( ogs.map { og -> tuple('domain_splitting', og, []) } )
 
-    // domain_properties, domain_rf depend on domain_splitting.
-    dp = DOMAIN_PROPERTIES( ds.map { og, f -> tuple('domain_properties', og, [f]) } )
-    rf = DOMAIN_RF( ds.map { og, f -> tuple('domain_rf', og, [f]) } )
+    // ---- early-stop gate ----
+    // domain_splitting reports `gate_open` in its fragment: true iff some base
+    // domain is shared by >= MIN_GATE_DOMAIN_MEMBERS members. OGs that fail the
+    // gate are dropped from EVERY downstream per-OG step here at the DAG level —
+    // no downstream task is launched for them (a true early stop). They still
+    // appear in domain_index.csv (gate_open=false) and carry a durable
+    // domain_splitting/gate/<og>_gate.json on S3.
+    ds_passed = ds.filter { og, frag ->
+        frag.splitCsv(header: true).first().gate_open?.toString()?.toLowerCase() == 'true'
+    }
+    // The gate-passed OG-id list file, fed as the expected-OG list to every
+    // downstream AGGREGATE so gated OGs don't read as missing in `.incomplete`.
+    passed_og_list = ds_passed
+        .map { og, f -> og }
+        .collectFile(name: 'passed_ogs.txt', newLine: true)
+        .first()
 
-    // msa_complexity has NO upstream dep — it only reads the NovelTree MSA (an
-    // input), so it runs in parallel with domain_splitting. Both modes.
-    mc = MSA_COMPLEXITY( ogs.map { og -> tuple('msa_complexity', og, []) } )
+    // domain_properties, domain_rf depend on domain_splitting (gate-passed only).
+    dp = DOMAIN_PROPERTIES( ds_passed.map { og, f -> tuple('domain_properties', og, [f]) } )
+    rf = DOMAIN_RF( ds_passed.map { og, f -> tuple('domain_rf', og, [f]) } )
+
+    // msa_complexity reads only the NovelTree MSA, but a gated OG is dropped
+    // entirely, so it too runs only for gate-passed OGs (now via ds_passed).
+    mc = MSA_COMPLEXITY( ds_passed.map { og, f -> tuple('msa_complexity', og, []) } )
 
     // Dual deps (domain_splitting + domain_rf) — the "OG0000220 incident" anti-race.
-    ds_rf = ds.join(rf)  // tuple(og, ds_frag, rf_frag)
+    ds_rf = ds_passed.join(rf)  // tuple(og, ds_frag, rf_frag)
     scoping = DOMAIN_SCOPING(
         ds_rf.map { og, d, r -> tuple('domain_scoping', og, [d, r]) } )
     pperi = PATRISTIC_PERIPHERALITY(
@@ -72,51 +89,53 @@ workflow {
     speri = STRUCTURAL_PERIPHERALITY(
         ds_rf.map { og, d, r -> tuple('structural_peripherality', og, [d, r]) } )
 
-    // ---- full-only whole-protein steps ----
+    // ---- full-only whole-protein steps (gate-passed only) ----
     tm = null
     pd_ = null
     po = null
     if (params.mode == 'full') {
-        tm  = TM_SCORES( ds.map { og, f -> tuple('tm_scores', og, [f]) } )
-        pd_ = PATRISTIC_DISTANCES( ogs.map { og -> tuple('patristic_distances', og, []) } )
-        po  = PROPERTIES_OUTLIERS( ds.map { og, f -> tuple('properties_outliers', og, [f]) } )
+        tm  = TM_SCORES( ds_passed.map { og, f -> tuple('tm_scores', og, [f]) } )
+        pd_ = PATRISTIC_DISTANCES( ds_passed.map { og, f -> tuple('patristic_distances', og, []) } )
+        po  = PROPERTIES_OUTLIERS( ds_passed.map { og, f -> tuple('properties_outliers', og, [f]) } )
     }
 
     // og_structural_alignment runs in every mode; full mode adds the tm_scores dep
     // for a deterministic medoid reference.
     if (params.mode == 'full') {
-        oga_in = ds.join(tm).map { og, d, t -> tuple('og_structural_alignment', og, [d, t]) }
+        oga_in = ds_passed.join(tm).map { og, d, t -> tuple('og_structural_alignment', og, [d, t]) }
     } else {
-        oga_in = ds.map { og, d -> tuple('og_structural_alignment', og, [d]) }
+        oga_in = ds_passed.map { og, d -> tuple('og_structural_alignment', og, [d]) }
     }
     oga = OG_STRUCTURAL_ALIGNMENT( oga_in )
 
     // ---- aggregates: one AGGREGATE process, one emission per step ----
-    // Each emission: [step, outname, collected_frags]; .combine(og_list) appends
-    // the OG-list file for the partial-run / .incomplete detection.
+    // Each emission: [step, outname, collected_frags, og_list]. domain_splitting
+    // aggregates against the FULL resolved list (gated OGs are legitimate rows);
+    // every downstream step aggregates against the GATE-PASSED list so the gated
+    // OGs it never ran for don't trip the `.incomplete` "missing = failed" check.
     agg_specs = Channel.empty().mix(
-        ds.map      { o, f -> f }.collect().map { tuple('domain_splitting',         'domain_index.csv', it) },
-        dp.map      { o, f -> f }.collect().map { tuple('domain_properties',        'domain_consensus_outliers.csv', it) },
-        rf.map      { o, f -> f }.collect().map { tuple('domain_rf',                'domain_rf_combined.csv', it) },
-        scoping.map { o, f -> f }.collect().map { tuple('domain_scoping',           'domain_scoping_index.csv', it) },
-        pperi.map   { o, f -> f }.collect().map { tuple('patristic_peripherality',  'patristic_peripherality_index.csv', it) },
-        mc.map      { o, f -> f }.collect().map { tuple('msa_complexity',           'msa_complexity_index.csv', it) },
-        speri.map   { o, f -> f }.collect().map { tuple('structural_peripherality', 'structural_peripherality_index.csv', it) },
-        oga.map     { o, f -> f }.collect().map { tuple('og_structural_alignment',  'og_structural_alignment_index.csv', it) },
+        ds.map      { o, f -> f }.collect().map { tuple('domain_splitting',         'domain_index.csv', it) }.combine(og_list),
+        dp.map      { o, f -> f }.collect().map { tuple('domain_properties',        'domain_consensus_outliers.csv', it) }.combine(passed_og_list),
+        rf.map      { o, f -> f }.collect().map { tuple('domain_rf',                'domain_rf_combined.csv', it) }.combine(passed_og_list),
+        scoping.map { o, f -> f }.collect().map { tuple('domain_scoping',           'domain_scoping_index.csv', it) }.combine(passed_og_list),
+        pperi.map   { o, f -> f }.collect().map { tuple('patristic_peripherality',  'patristic_peripherality_index.csv', it) }.combine(passed_og_list),
+        mc.map      { o, f -> f }.collect().map { tuple('msa_complexity',           'msa_complexity_index.csv', it) }.combine(passed_og_list),
+        speri.map   { o, f -> f }.collect().map { tuple('structural_peripherality', 'structural_peripherality_index.csv', it) }.combine(passed_og_list),
+        oga.map     { o, f -> f }.collect().map { tuple('og_structural_alignment',  'og_structural_alignment_index.csv', it) }.combine(passed_og_list),
     )
     if (params.mode == 'full') {
         agg_specs = agg_specs.mix(
-            tm.map { o, f -> f }.collect().map { tuple('tm_scores',           'tm_run_summary.csv', it) },
-            po.map { o, f -> f }.collect().map { tuple('properties_outliers', 'properties_outlier_index.csv', it) },
+            tm.map { o, f -> f }.collect().map { tuple('tm_scores',           'tm_run_summary.csv', it) }.combine(passed_og_list),
+            po.map { o, f -> f }.collect().map { tuple('properties_outliers', 'properties_outlier_index.csv', it) }.combine(passed_og_list),
         )
     }
-    AGGREGATE( agg_specs, og_list )
+    AGGREGATE( agg_specs )
 
     // Collect every summary (for triage/figures ordering).
     summaries = AGGREGATE.out.collect()
     if (params.mode == 'full') {
-        // Cross-OG discordance recomputes from S3; gate on all patristic fragments.
-        disc = AGGREGATE_DISCORDANCE( pd_.map { o, f -> f }.collect(), og_list )
+        // Cross-OG discordance recomputes from S3; gate on the passed patristic fragments.
+        disc = AGGREGATE_DISCORDANCE( pd_.map { o, f -> f }.collect(), passed_og_list )
         summaries = AGGREGATE.out.mix(disc).collect()
     }
 

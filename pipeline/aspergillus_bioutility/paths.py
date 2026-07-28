@@ -63,6 +63,13 @@ def domain_manifest(og: str, *, cfg: Config | None = None) -> str:
     return _s3(cfg, "domain_splitting", "manifests", f"{og}_domains.tsv")
 
 
+def domain_gate(og: str, *, cfg: Config | None = None) -> str:
+    """Durable per-OG early-stop decision written by domain_splitting: whether any
+    single domain is shared by enough members for the OG to be worth analysing."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_splitting", "gate", f"{og}_gate.json")
+
+
 def complete_members(og: str, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
     return _s3(cfg, "domain_splitting", "complete_members", f"{og}_complete_members.tsv")
