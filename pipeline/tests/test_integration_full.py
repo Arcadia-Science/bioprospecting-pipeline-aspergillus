@@ -276,4 +276,4 @@ def test_full_mode_pipeline_end_to_end(full_mode_cfg, tmp_path):
     assert po_csv.exists()
     po_df = pd.read_csv(po_csv, sep="\t")
     assert {"id", "iso_outlier", "maha_outlier"} <= set(po_df.columns)
-    assert len(po_df) >= dp.MIN_N_FOR_OUTLIER
+    assert len(po_df) >= cfg.analysis.filters.min_members.physchem

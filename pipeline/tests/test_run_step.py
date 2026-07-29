@@ -108,45 +108,25 @@ def test_threads_not_forwarded_to_domain_properties(monkeypatch, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# domain_splitting supersplit knob (CATH is the only method).
+# domain_splitting dispatch (supersplit + splitting knobs now come from cfg,
+# not a CLI flag — see cfg.run.supersplit / cfg.analysis.domain_splitting).
 # ---------------------------------------------------------------------------
 
 
-def test_domain_splitting_default_supersplit_on(monkeypatch, tmp_path):
-    """The shipped default is supersplit ON — no flags passed."""
+def test_domain_splitting_dispatches_with_cfg_only(monkeypatch, tmp_path):
+    """--supersplit is gone; run_step dispatches domain_splitting by calling
+    process_orthogroup_cath with just og + cfg (the knob lives in cfg.run)."""
     captured = {}
     from aspergillus_bioutility.lib import cath_domain_splitting as cath
 
-    def fake(og, *, cfg, supersplit):
-        captured["supersplit"] = supersplit
+    def fake(og, *, cfg):
+        captured["og"] = og
+        captured["has_cfg"] = cfg is not None
         return {"orthogroup": og}
 
     monkeypatch.setattr(cath, "process_orthogroup_cath", fake)
     _run(["--step", "domain_splitting", "--og", "OG6"], tmp_path / "OG6.csv")
-    assert captured["supersplit"] is True
-
-
-def test_domain_splitting_supersplit_off(monkeypatch, tmp_path):
-    captured = {}
-    from aspergillus_bioutility.lib import cath_domain_splitting as cath
-
-    def fake(og, *, cfg, supersplit):
-        captured["supersplit"] = supersplit
-        return {"orthogroup": og}
-
-    monkeypatch.setattr(cath, "process_orthogroup_cath", fake)
-    _run(
-        [
-            "--step",
-            "domain_splitting",
-            "--og",
-            "OG6",
-            "--supersplit",
-            "false",
-        ],
-        tmp_path / "OG6.csv",
-    )
-    assert captured["supersplit"] is False
+    assert captured["og"] == "OG6" and captured["has_cfg"]
 
 
 # ---------------------------------------------------------------------------

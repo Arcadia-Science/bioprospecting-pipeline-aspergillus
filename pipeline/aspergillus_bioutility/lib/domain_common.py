@@ -43,8 +43,6 @@ logger = logging.getLogger(__name__)
 # Tuning knobs
 # ---------------------------------------------------------------------------
 
-MIN_MEMBERS_WITH_STRUCTURE = 3
-
 _PRESENT_GENES_GLOB = "*_present_genes.txt"
 
 _BASE_DOMAIN_RE = re.compile(r"^((?:put|fin)?dom(?:ain)?\d+)(?:_copy\d+)?$")

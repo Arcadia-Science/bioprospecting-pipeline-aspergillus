@@ -462,7 +462,7 @@ def structural_top(
     )
 
 
-def _load_rf_per_domain(cfg: Config, *, min_shared_leaves: int = 8) -> pd.DataFrame:
+def _load_rf_per_domain(cfg: Config, *, min_shared_leaves: int | None = None) -> pd.DataFrame:
     """Concatenate every OG's per-(OG, domain) RF summary from S3.
 
     The local `paths.domain_rf_combined_local()` aggregate has ONE row per OG
@@ -474,6 +474,8 @@ def _load_rf_per_domain(cfg: Config, *, min_shared_leaves: int = 8) -> pd.DataFr
     whose RF values aren't statistically meaningful). Returns the unfiltered-
     by-threshold frame so callers can apply their own thresholds.
     """
+    if min_shared_leaves is None:
+        min_shared_leaves = cfg.analysis.thresholds.min_shared_leaves
     idx = _read_csv_uri(str(paths.domain_index_local(cfg=cfg)))
     if idx.empty or "orthogroup" not in idx.columns:
         logger.warning("No domain_index.csv found")
@@ -501,12 +503,16 @@ def _load_rf_per_domain(cfg: Config, *, min_shared_leaves: int = 8) -> pd.DataFr
 def rf_top(
     cfg: Config,
     *,
-    n_top: int = DEFAULT_TOP_N,
-    rf_threshold: float = DEFAULT_RF_THRESHOLD,
-    min_shared_leaves: int = 8,
+    n_top: int | None = None,
+    rf_threshold: float | None = None,
+    min_shared_leaves: int | None = None,
 ) -> pd.DataFrame:
     """Rank per-(OG, domain) by norm_rf descending. See `_load_rf_per_domain`
     for the data source + status/min-shared filters."""
+    th = cfg.analysis.thresholds
+    n_top = th.top_n if n_top is None else n_top
+    rf_threshold = th.rf if rf_threshold is None else rf_threshold
+    min_shared_leaves = th.min_shared_leaves if min_shared_leaves is None else min_shared_leaves
     rf = _load_rf_per_domain(cfg, min_shared_leaves=min_shared_leaves)
     if rf.empty:
         return pd.DataFrame()
@@ -1013,7 +1019,7 @@ def _annotate_msa_difficulty(
     Best-effort: if the msa_complexity index is absent/empty the columns are
     still added (NaN / False) so the cross_modality schema stays stable.
     """
-    z_threshold = DEFAULT_HIGH_DIFFICULTY_ZSCORE if z_threshold is None else z_threshold
+    z_threshold = cfg.analysis.thresholds.high_difficulty_z if z_threshold is None else z_threshold
 
     def _blank(df: pd.DataFrame) -> pd.DataFrame:
         df = df.copy()
@@ -1061,12 +1067,12 @@ def _annotate_msa_difficulty(
 def triage(
     cfg: Config,
     *,
-    n_top: int = DEFAULT_TOP_N,
-    physchem_z_threshold: float = DEFAULT_PHYSCHEM_Z_THRESHOLD,
-    patristic_z_threshold: float = DEFAULT_PATRISTIC_Z_THRESHOLD,
-    structural_z_threshold: float = DEFAULT_STRUCTURAL_Z_THRESHOLD,
-    rf_threshold: float = DEFAULT_RF_THRESHOLD,
-    fdr_alpha: float = DEFAULT_FDR_ALPHA,
+    n_top: int | None = None,
+    physchem_z_threshold: float | None = None,
+    patristic_z_threshold: float | None = None,
+    structural_z_threshold: float | None = None,
+    rf_threshold: float | None = None,
+    fdr_alpha: float | None = None,
     skip_gene_lookup: bool = False,
     skip_uniprot: bool = False,
     refresh_genes: bool = False,
@@ -1092,6 +1098,18 @@ def triage(
     """
     out_dir = paths.triage_dir(cfg=cfg)
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Thresholds come from the config unless a caller passed an explicit override
+    # (tests do). One canonical peripherality_z is shared by all three modalities.
+    th = cfg.analysis.thresholds
+    n_top = th.top_n if n_top is None else n_top
+    physchem_z_threshold = th.peripherality_z if physchem_z_threshold is None else physchem_z_threshold
+    patristic_z_threshold = th.peripherality_z if patristic_z_threshold is None else patristic_z_threshold
+    structural_z_threshold = (
+        th.peripherality_z if structural_z_threshold is None else structural_z_threshold
+    )
+    rf_threshold = th.rf if rf_threshold is None else rf_threshold
+    fdr_alpha = th.fdr_alpha if fdr_alpha is None else fdr_alpha
 
     # Load each modality's FULL per-(OG, domain, accession) frame exactly once
     # from S3, then derive both the top-N table and the cross_modality input

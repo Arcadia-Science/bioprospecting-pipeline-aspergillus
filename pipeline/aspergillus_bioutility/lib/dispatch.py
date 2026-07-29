@@ -50,19 +50,18 @@ def process_step(
     *,
     cfg: Config,
     threads: int = 1,
-    supersplit: bool = True,
 ) -> dict:
     """Run one per-OG ``step`` for orthogroup ``og``; return its result dict.
 
-    ``threads`` is forwarded only to :data:`THREADED_STEPS`. The ``supersplit``
-    knob applies only to ``domain_splitting`` (ignored otherwise). Mode gating
-    (rejecting a full-only step in ``domain_only``) is the orchestrator's job,
-    not this function's.
+    ``threads`` is forwarded only to :data:`THREADED_STEPS`. Domain-splitting's
+    supersplit + tiling/foldseek knobs come from ``cfg`` (run.supersplit /
+    analysis.domain_splitting). Mode gating (rejecting a full-only step in
+    ``domain_only``) is the orchestrator's job, not this function's.
     """
     if step == "domain_splitting":
         from aspergillus_bioutility.lib import cath_domain_splitting as cath
 
-        return cath.process_orthogroup_cath(og, cfg=cfg, supersplit=supersplit)
+        return cath.process_orthogroup_cath(og, cfg=cfg)
 
     if step == "domain_properties":
         from aspergillus_bioutility.lib import domain_properties as dp

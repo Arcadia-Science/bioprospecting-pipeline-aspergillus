@@ -40,6 +40,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from aspergillus_bioutility.config import load_config
+
 logger = logging.getLogger(__name__)
 
 #: notebooks/make_figures.ipynb relative to this package.
@@ -76,16 +78,16 @@ def _nbconvert_cmd(notebook: Path) -> list[str]:
 def execute_figures_notebook(
     *,
     run_id: str | None,
-    style: str,
-    max_per_og: int | None,
     local_dir: Path | None = None,
     project_root: Path | None = None,
 ) -> int:
-    """Execute the figures notebook with the given parameters as override env vars.
+    """Execute the figures notebook, translating config into the override env vars.
 
-    The notebook reads `ASPERGILLUS_OVERRIDE_RUN_ID` / `ASPERGILLUS_OVERRIDE_LOCAL_DIR`
-    (cfg override), `FIGURE_STYLE`, and `MAX_PER_OG`. We set only the ones the
-    caller specified so an unset flag keeps the notebook's own default.
+    The notebook (and `lib.figures`) read `FIGURE_STYLE` and `MAX_PER_OG` from the
+    environment; those are populated here from `cfg.analysis.presentation`
+    (pipeline.yaml) — the single source — since a subprocess can't be handed the
+    `Config` object directly. `run_id` / `local_dir` become the cfg-override env
+    vars the notebook's config cell reads.
 
     `project_root` runs nbconvert with that CWD so the notebook's repo-relative `data/`
     paths resolve as under the orchestrator — REQUIRED when the caller's CWD isn't the repo
@@ -95,20 +97,21 @@ def execute_figures_notebook(
 
     Returns the nbconvert exit code.
     """
-    env = {**os.environ, "FIGURE_STYLE": style}
+    pres = load_config().analysis.presentation
+    env = {**os.environ, "FIGURE_STYLE": pres.figure_style}
     if run_id:
         env["ASPERGILLUS_OVERRIDE_RUN_ID"] = run_id
     if local_dir is not None:
         env["ASPERGILLUS_OVERRIDE_LOCAL_DIR"] = str(local_dir)
-    if max_per_og is not None:
-        env["MAX_PER_OG"] = str(max_per_og)
+    if pres.max_per_og is not None:
+        env["MAX_PER_OG"] = str(pres.max_per_og)
 
     cmd = _nbconvert_cmd(NOTEBOOK)
     logger.info(
         "executing figures notebook: run_id=%s style=%s max_per_og=%s cwd=%s",
         run_id,
-        style,
-        max_per_og,
+        pres.figure_style,
+        pres.max_per_og,
         project_root or "(caller cwd)",
     )
     return subprocess.run(cmd, env=env, cwd=str(project_root) if project_root else None).returncode
@@ -133,18 +136,6 @@ def _build_parser() -> argparse.ArgumentParser:
         "defaults to the config's results_dir.",
     )
     p.add_argument(
-        "--style",
-        default="arcadia",
-        choices=["default", "arcadia", "arcadia_accessible"],
-        help="Figure styling (default: arcadia).",
-    )
-    p.add_argument(
-        "--max-per-og",
-        type=int,
-        default=None,
-        help="Cap per-OG plots for a quick spot-check (default: all OGs).",
-    )
-    p.add_argument(
         "--project-root",
         type=Path,
         default=None,
@@ -160,8 +151,6 @@ def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     rc = execute_figures_notebook(
         run_id=args.run_id,
-        style=args.style,
-        max_per_og=args.max_per_og,
         local_dir=args.local_dir,
         project_root=args.project_root,
     )

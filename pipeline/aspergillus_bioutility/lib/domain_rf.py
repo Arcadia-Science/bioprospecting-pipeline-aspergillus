@@ -46,8 +46,6 @@ THREADS_DEFAULT = 4
 MAFFT_ARGS_DEFAULT: tuple[str, ...] = ("--auto",)
 IQTREE_MODEL_DEFAULT = "LG"
 IQTREE_EXTRA_DEFAULT: tuple[str, ...] = ("-fast",)
-MIN_SEQS = 4  # need >=4 leaves for an unrooted topology to be informative
-MIN_SHARED = 4  # RF requires >=4 shared leaves to be meaningful
 PREFER_REF_METHOD = "_iqt"
 
 _DOMAIN_FASTA_RE = re.compile(r"^(OG\d{7})_domain(\d+)\.(fasta|fa|faa)$")
@@ -235,24 +233,24 @@ def patristic_from_tree(tree: Tree, og: str, domain: str) -> tuple[pd.DataFrame,
     return long_df, matrix_df
 
 
-def rf_vs_og(domain_tree: Tree, og_tree: Tree) -> dict:
+def rf_vs_og(domain_tree: Tree, og_tree: Tree, min_shared: int) -> dict:
     """Robinson-Foulds on shared leaves. Returns a result dict with `status`.
 
-    Uses the module-level `MIN_SHARED` floor — there's only one caller and no
-    reason to expose this as a knob.
+    `min_shared` is the minimum number of shared leaves for the comparison to be
+    meaningful; the caller reads it from config.
     """
     og = og_tree.copy()
     for leaf in og.get_leaves():
         leaf.name = leaf_to_gene(leaf.name)
     rf, max_rf, common, *_ = domain_tree.robinson_foulds(og, unrooted_trees=True)
     n_shared = len(common)
-    if n_shared < MIN_SHARED:
+    if n_shared < min_shared:
         return {
             "n_shared": n_shared,
             "rf": np.nan,
             "max_rf": np.nan,
             "norm_rf": np.nan,
-            "status": f"skip(<{MIN_SHARED} shared)",
+            "status": f"skip(<{min_shared} shared)",
         }
     return {
         "n_shared": n_shared,
@@ -380,9 +378,6 @@ def process_one_domain(
     *,
     cfg: Config | None = None,
     threads: int = THREADS_DEFAULT,
-    mafft_args: tuple[str, ...] = MAFFT_ARGS_DEFAULT,
-    iqtree_model: str = IQTREE_MODEL_DEFAULT,
-    iqtree_extra: tuple[str, ...] = IQTREE_EXTRA_DEFAULT,
 ) -> dict:
     """Full per-(OG, domain) pipeline. Returns a single summary-row dict.
 
@@ -390,6 +385,11 @@ def process_one_domain(
     distances to their canonical S3 URIs via `paths.*` and `io.open_for_write`.
     """
     cfg = cfg if cfg is not None else load_config()
+    mafft_args = cfg.analysis.models.mafft_args
+    iqtree_model = cfg.analysis.models.iqtree_model
+    iqtree_extra = cfg.analysis.models.iqtree_extra
+    min_seqs = cfg.analysis.filters.min_members.rf
+    min_shared = cfg.analysis.filters.min_members.rf_shared
     base = {"orthogroup": og, "domain": f"domain{domain}"}
     aln_uri = paths.domain_alignment(og, domain, cfg=cfg)
     tree_uri = paths.domain_tree(og, domain, cfg=cfg)
@@ -405,7 +405,7 @@ def process_one_domain(
 
         _stage_domain_fasta_locally(fasta_uri, raw_fasta)
         n_seq = relabel_fasta(raw_fasta, relabeled)
-        if n_seq < MIN_SEQS:
+        if n_seq < min_seqs:
             return {
                 **base,
                 "n_domain_leaves": n_seq,
@@ -413,7 +413,7 @@ def process_one_domain(
                 "rf": np.nan,
                 "max_rf": np.nan,
                 "norm_rf": np.nan,
-                "status": f"skip(<{MIN_SEQS} seqs)",
+                "status": f"skip(<{min_seqs} seqs)",
             }
 
         run_mafft(relabeled, local_aln, threads=threads, args=mafft_args)
@@ -457,7 +457,7 @@ def process_one_domain(
             "norm_rf": np.nan,
             "status": "no_og_tree",
         }
-    rf = rf_vs_og(domain_tree, og_tree)
+    rf = rf_vs_og(domain_tree, og_tree, min_shared)
     return {**base, "n_domain_leaves": n_domain_leaves, **rf}
 
 

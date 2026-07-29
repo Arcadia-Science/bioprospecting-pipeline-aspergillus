@@ -58,6 +58,24 @@ class Params:
     subtype_method: str = "average"  # linkage method for structural subtyping
     tm_threshold: float = 0.5  # TM-score cut for merging segments into one subtype
     ambig_margin: float = 0.10  # supersplit: flag ambiguous if best−2nd slot TM gap < this
+    foldseek_sensitivity: float = 9.5  # subtyping all-vs-all foldseek -s
+    foldseek_max_evalue: float = 1000.0  # subtyping all-vs-all foldseek -e
+
+
+def _params_from_cfg(cfg: Config) -> Params:
+    """Build the tiling/subtyping Params from the analysis config — the single
+    object threaded through tile/assign/subtype, so no per-knob prop-drilling."""
+    d = cfg.analysis.domain_splitting
+    return Params(
+        max_overlap=d.max_overlap,
+        min_hit_length=d.min_hit_length,
+        min_target_coverage=d.min_target_coverage,
+        min_plddt=d.min_plddt,
+        tm_threshold=d.tm_threshold,
+        ambig_margin=d.ambig_margin,
+        foldseek_sensitivity=d.foldseek.sensitivity,
+        foldseek_max_evalue=d.foldseek.max_evalue,
+    )
 
 
 @dataclass
@@ -365,7 +383,14 @@ def match_seg_id(name: str, seg_ids: set[str]) -> str | None:
     return None
 
 
-def segment_tm_matrix(seg_ids: list[str], seg_dir: Path, threads: int) -> np.ndarray:
+def segment_tm_matrix(
+    seg_ids: list[str],
+    seg_dir: Path,
+    threads: int,
+    *,
+    sensitivity: float = 9.5,
+    max_evalue: float = 1000.0,
+) -> np.ndarray:
     """foldseek all-vs-all TM matrix over the mini-PDBs in ``seg_dir`` (symmetrised, clamped)."""
     aln = seg_dir.parent / f"{seg_dir.name}_aln.tsv"
     tmp = seg_dir.parent / f"{seg_dir.name}_tmp"
@@ -381,11 +406,11 @@ def segment_tm_matrix(seg_ids: list[str], seg_dir: Path, threads: int) -> np.nda
                 str(aln),
                 str(tmp),
                 "-s",
-                "9.5",
+                str(sensitivity),
                 "--max-seqs",
                 "100000",
                 "-e",
-                "1000",
+                str(max_evalue),
                 "--format-output",
                 "query,target,alntmscore",
                 "--threads",
@@ -559,7 +584,13 @@ def assign_subtypes(
             subtype_of[seg_ids[0]] = f"{cath}.1"
             continue
 
-        tm = segment_tm_matrix(seg_ids, hdir, threads)
+        tm = segment_tm_matrix(
+            seg_ids,
+            hdir,
+            threads,
+            sensitivity=params.foldseek_sensitivity,
+            max_evalue=params.foldseek_max_evalue,
+        )
         clusters = cluster_fn(tm, params.tm_threshold)
         sizes = Counter(clusters.tolist())
         ordered = sorted(sizes.items(), key=lambda kv: (-kv[1], kv[0]))
@@ -780,9 +811,12 @@ def process_orthogroup_cath(
     params: Params | None = None,
     threads: int = 8,
     force: bool = False,
-    supersplit: bool = False,
 ) -> dict:
     """Fold-CATH domain splitting for one OG, emitting the pipeline's standard artifacts.
+
+    Domain-splitting knobs (tiling / subtyping / foldseek) come from
+    ``cfg.analysis.domain_splitting`` via :func:`_params_from_cfg` unless an explicit
+    ``params`` is passed; ``supersplit`` comes from ``cfg.run.supersplit``.
 
     Structured members only (D2): members without an AlphaFold model are skipped and
     reported in the coverage log, not projected. Produces the domain manifest,
@@ -791,7 +825,7 @@ def process_orthogroup_cath(
     """
     if cfg is None:
         cfg = load_config()
-    params = params or Params()
+    params = params or _params_from_cfg(cfg)
 
     manifest_uri = paths.domain_manifest(og, cfg=cfg)
     if not force and bio_io.exists(manifest_uri):
@@ -808,7 +842,7 @@ def process_orthogroup_cath(
         # D2: structured members only.
         structured = [a for a in full_seqs if ds.pdb_s3_key(a, cfg=cfg) is not None]
         n_structureless = len(full_seqs) - len(structured)
-        if len(structured) < ds.MIN_MEMBERS_WITH_STRUCTURE:
+        if len(structured) < cfg.analysis.filters.min_members.with_structure:
             logger.info("%s: only %d structured members; skipping", og, len(structured))
             return _skip_summary(og, len(full_seqs), "skip(too_few_structures)")
 
@@ -821,7 +855,7 @@ def process_orthogroup_cath(
             p = ds.download_pdb(acc, struct_dir / f"{acc}.pdb", cfg=cfg)
             if p is not None:
                 pdb_paths.append(p)
-        if len(pdb_paths) < ds.MIN_MEMBERS_WITH_STRUCTURE:
+        if len(pdb_paths) < cfg.analysis.filters.min_members.with_structure:
             logger.info("%s: only %d PDBs downloaded; skipping", og, len(pdb_paths))
             return _skip_summary(og, len(full_seqs), "skip(too_few_downloaded)")
 
@@ -832,6 +866,7 @@ def process_orthogroup_cath(
             td_path / "cath50_hits.tsv",
             td_path / "search_tmp",
             threads=threads,
+            evalue=cfg.analysis.domain_splitting.foldseek.evalue,
         )
         hits = pd.read_csv(hits_path, sep="\t", names=HIT_COLUMNS)
         if hits.empty:
@@ -852,7 +887,7 @@ def process_orthogroup_cath(
             params,
             td_path / "segments",
             threads,
-            supersplit=supersplit,
+            supersplit=cfg.run.supersplit,
         )
 
         # D1: map struct_subtype -> domainN; shape into the `labelled` schema.

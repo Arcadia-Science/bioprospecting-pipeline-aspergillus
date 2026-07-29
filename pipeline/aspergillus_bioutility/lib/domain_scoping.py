@@ -43,15 +43,6 @@ from aspergillus_bioutility.lib.domain_rf import find_domain_fastas
 logger = logging.getLogger(__name__)
 
 GAP_CHARS = "-."
-#: Conservation thresholds to precompute divergent positions at. 0.9 is the
-#: server default; 0.7 is the inclusive view used for the alignment figures.
-CONS_THRESHOLDS: tuple[float, ...] = (0.9, 0.7)
-#: A column counts as structurally conserved among the background when the
-#: other members' Cα RMSF is <= this (Angstrom). The inclusive deviation cutoff
-#: a member must exceed to be recorded as structurally divergent there (the MCP
-#: re-filters by a stricter cutoff, mirroring the sequence threshold knob).
-STRUCT_BG_RMSF_MAX: float = 1.5
-STRUCT_DEV_MIN: float = 1.5
 
 
 def _parse_fasta(text: str) -> dict[str, str]:
@@ -236,6 +227,9 @@ def _structural_conservation(
     """
     import numpy as np
 
+    struct_bg_rmsf_max = cfg.analysis.thresholds.domain_scoping.struct_bg_rmsf_max
+    struct_dev_min = cfg.analysis.thresholds.domain_scoping.struct_dev_min
+
     try:
         from aspergillus_bioutility.lib.domain_common import base_domain
     except Exception:  # noqa: BLE001
@@ -326,8 +320,8 @@ def _structural_conservation(
         )
 
     # divergent_rows: per member, columns where the OTHERS are structurally tight
-    # (background RMSF <= STRUCT_BG_RMSF_MAX) but this member's Cα is far from
-    # their centroid (deviation >= STRUCT_DEV_MIN, the inclusive base — the MCP
+    # (background RMSF <= struct_bg_rmsf_max) but this member's Cα is far from
+    # their centroid (deviation >= struct_dev_min, the inclusive base — the MCP
     # re-filters by a stricter cutoff). Chain residue anchored via manifest.
     spans = _manifest_spans(og, domain_num, cfg)
     div_rows = []
@@ -342,7 +336,7 @@ def _structural_conservation(
             centroid = others.mean(0)
             bg_rmsf = float(np.sqrt(((others - centroid) ** 2).sum(1).mean()))
             dev = float(np.sqrt(((coord - centroid) ** 2).sum()))
-            if bg_rmsf > STRUCT_BG_RMSF_MAX or dev < STRUCT_DEV_MIN:
+            if bg_rmsf > struct_bg_rmsf_max or dev < struct_dev_min:
                 continue
             local = col2idx[c] + 1
             div_rows.append(
@@ -372,6 +366,7 @@ def _process_one_domain(
     """Return (conservation_rows, divergent_rows, struct_rows, struct_div_rows)
     for one domain, or ([],[],[],[]) if the domain MSA is missing. Structural
     rows are best-effort (empty if the sliced PDBs / numpy are unavailable)."""
+    cons_thresholds = cfg.analysis.thresholds.domain_scoping.conservation
     aln_uri = paths.domain_alignment(og, domain_num, cfg=cfg)
     try:
         with bio_io.open_for_read(aln_uri, mode="r") as fh:
@@ -413,7 +408,7 @@ def _process_one_domain(
         ungapped_len = sum(1 for ch in gapped if ch not in GAP_CHARS)
         span = spans.get(acc)
         offset_ok = span is not None and ungapped_len == span[1] - span[0] + 1
-        for thr in CONS_THRESHOLDS:
+        for thr in cons_thresholds:
             for p in _divergent_for_target(alignment, acc, thr):
                 local = p["domain_local_residue"]
                 chain = basis = None

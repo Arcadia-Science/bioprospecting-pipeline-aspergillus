@@ -116,8 +116,6 @@ _MAX_SASA = {
     "V": 174.0,
 }
 
-SURFACE_REL_SASA = 0.25  # residue is "exposed" above this relative SASA
-SALT_BRIDGE_CUTOFF = 4.0  # Angstrom, carboxylate O <-> basic N
 _ACIDIC_ATOMS = {"OD1", "OD2", "OE1", "OE2"}  # Asp/Glu carboxylate oxygens
 _BASIC_ATOMS = {"NZ", "NH1", "NH2", "NE", "ND1", "NE2"}  # Lys/Arg/His side-chain N
 
@@ -156,14 +154,20 @@ def _first_chain_residues(pdb_path: str):
 
 
 def compute_structure_properties(
-    pdb_path: str, *, domain_range: tuple[int, int] | None = None
+    pdb_path: str,
+    *,
+    surface_rel_sasa: float,
+    salt_bridge_cutoff: float,
+    domain_range: tuple[int, int] | None = None,
 ) -> dict | None:
     """Surface-resolved + spatial features computed in full-protein context.
 
     `pdb_path` is the WHOLE-protein model. SASA is computed over the whole
     structure; the surface features are then restricted to the unit of interest:
     the residues with chain number in `domain_range` (inclusive) for a per-domain
-    call, or all residues when `domain_range is None` (whole protein). Returns a
+    call, or all residues when `domain_range is None` (whole protein). A residue
+    is "surface" when its relative SASA exceeds `surface_rel_sasa`; salt bridges
+    are counted between atoms within `salt_bridge_cutoff` angstrom. Returns a
     dict with the STRUCTURE_PROPERTIES keys, or None if the structure can't be
     parsed, has no usable residues, or `domain_range` matches none (caller fills
     NaN)."""
@@ -186,7 +190,7 @@ def compute_structure_properties(
         if sasa is None:
             continue
         rel = sasa / _MAX_SASA[aa]  # exposure in FULL-protein context
-        if rel >= SURFACE_REL_SASA:
+        if rel >= surface_rel_sasa:
             surface_aa.append(aa)
 
     if not surface_aa:
@@ -200,7 +204,7 @@ def compute_structure_properties(
         surface_gravy = sum(_KD[aa] for aa in surface_aa) / len(surface_aa)
         frac_charged = sum(aa in _CHARGED for aa in surface_aa) / len(surface_aa)
 
-    n_salt = _count_salt_bridges(residues, unit)
+    n_salt = _count_salt_bridges(residues, unit, salt_bridge_cutoff)
     per100 = n_salt / len(unit) * 100.0
 
     return {
@@ -211,9 +215,9 @@ def compute_structure_properties(
     }
 
 
-def _count_salt_bridges(residues, unit) -> int:
+def _count_salt_bridges(residues, unit, salt_bridge_cutoff: float) -> int:
     """Count acidic-carboxylate <-> basic-nitrogen pairs within
-    SALT_BRIDGE_CUTOFF where **at least one partner is in `unit`** (so a domain's
+    `salt_bridge_cutoff` where **at least one partner is in `unit`** (so a domain's
     cross-domain ion pairs are counted, not lost when the rest of the protein is
     present). Candidate atoms are drawn from ALL `residues`; `unit` is the subset
     of interest (a domain, or the whole protein). One bridge per (acidic, basic)
@@ -231,7 +235,7 @@ def _count_salt_bridges(residues, unit) -> int:
             atoms = [a for a in res if a.name in _BASIC_ATOMS]
             if atoms:
                 basic.append((atoms, in_unit))
-    cutoff_sq = SALT_BRIDGE_CUTOFF**2
+    cutoff_sq = salt_bridge_cutoff**2
     n = 0
     for a_atoms, a_in in acidic:
         for b_atoms, b_in in basic:

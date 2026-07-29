@@ -21,7 +21,7 @@ domain — a true estimate, not a sample.
    to the rest of the family.
 
 **Length-outlier exclusion.** Sequences whose ungapped domain length falls
-outside `mean ± (LENGTH_FILTER_N_SD·SD + LENGTH_FILTER_PAD_AA)` are excluded
+outside `mean ± (length_sd·SD + length_pad_aa)` (from config) are excluded
 from both the MAD-z baseline AND from receiving a z-score — TM-align is
 strongly length-sensitive (short/long chains score low against the bulk
 regardless of structural similarity). This mirrors `domain_properties.py`,
@@ -53,7 +53,7 @@ discards the local copy at end.
 
 `length_filtered=True` means the row was excluded from MAD-z because its
 ungapped domain length sat outside the per-domain length window (see
-LENGTH_FILTER_N_SD / LENGTH_FILTER_PAD_AA).
+`cfg.analysis.filters.length_sd` / `length_pad_aa`).
 """
 
 from __future__ import annotations
@@ -91,25 +91,9 @@ MODES: set[str] = {"full", "domain_only"}
 #: Modality-specific alias of the canonical threshold (see peripherality_common).
 DEFAULT_STRUCTURAL_Z_THRESHOLD = _CANONICAL_THRESHOLD
 
-#: Minimum domain members for MAD-z to be statistically meaningful.
-MIN_MEMBERS = 4
-
 #: Default TM-align worker threads for the inner pair loop. The orchestrator
 #: passes `threads` through (per `step_cpus`) so this is usually overridden.
 DEFAULT_THREADS = 4
-
-#: Length-filter window (mean ± LENGTH_FILTER_N_SD·SD + PAD residues). Matches
-#: the convention used by `domain_properties.LENGTH_FILTER_N_SD/PAD_AA`.
-#: Members outside this window:
-#:   * still appear in the all-vs-all pair CSV (with `outlier_a`/`outlier_b`
-#:     flags) so downstream per-pair analyses remain complete, but
-#:   * are EXCLUDED from both the MAD-z baseline and from receiving a z-score
-#:     in the per-OG peripherality CSV (mirrors `domain_properties` — TM-align
-#:     is strongly length-sensitive, so a structural z computed over a mixed
-#:     length population flags size outliers as structure outliers).
-#: Excluded rows carry `length_filtered=True` in the output CSV.
-LENGTH_FILTER_N_SD: float = 2.0
-LENGTH_FILTER_PAD_AA: int = 5
 
 
 # ---------------------------------------------------------------------------
@@ -209,9 +193,11 @@ def _download_pdb_to(uri: str, dest: Path, *, cfg: Config) -> Path | None:
 # ---------------------------------------------------------------------------
 
 
-def _length_window(lengths: list[int]) -> tuple[float, float, float, float]:
+def _length_window(
+    lengths: list[int], length_sd: float, length_pad_aa: int
+) -> tuple[float, float, float, float]:
     """Same window logic as `domain_properties.process_orthogroup`:
-    `mean ± (LENGTH_FILTER_N_SD · sd + LENGTH_FILTER_PAD_AA)`. Returns
+    `mean ± (length_sd · sd + length_pad_aa)`. Returns
     `(mean, std, lower, upper)`. Tolerates N<2 by widening the window."""
     if len(lengths) < 2:
         m = float(lengths[0]) if lengths else 0.0
@@ -219,7 +205,7 @@ def _length_window(lengths: list[int]) -> tuple[float, float, float, float]:
     arr = np.asarray(lengths, dtype=float)
     m = float(arr.mean())
     sd = float(arr.std(ddof=1))
-    half = LENGTH_FILTER_N_SD * sd + LENGTH_FILTER_PAD_AA
+    half = length_sd * sd + length_pad_aa
     return m, sd, m - half, m + half
 
 
@@ -348,8 +334,12 @@ def compute_for_domain(
     scale estimate. The inner pair loop is parallelised across `threads`
     workers via joblib's `loky` backend.
     """
+    min_members = cfg.analysis.filters.min_members.structural
+    z_thr = cfg.analysis.thresholds.peripherality_z
+    length_sd = cfg.analysis.filters.length_sd
+    length_pad_aa = cfg.analysis.filters.length_pad_aa
     n = len(members)
-    if n < MIN_MEMBERS:
+    if n < min_members:
         # Mirror patristic_peripherality.compute_for_og — emit one row per
         # member with z=NaN so the protein is still present in the
         # cross-modality outer join (just not flagged as a structural
@@ -360,7 +350,7 @@ def compute_for_domain(
             og,
             domain_label,
             n,
-            MIN_MEMBERS,
+            min_members,
         )
         nan_rows = [
             {
@@ -374,7 +364,7 @@ def compute_for_domain(
                 "structural_peripherality_z": float("nan"),
                 "is_structural_outlier": False,
                 # No length filter applied — population is below MAD-z threshold,
-                # so a length window from <MIN_MEMBERS sequences isn't meaningful.
+                # so a length window from <min_members sequences isn't meaningful.
                 "length_filtered": False,
             }
             for acc, _ in members
@@ -402,7 +392,9 @@ def compute_for_domain(
     if aligned is not None:
         ungapped = {acc: _ungapped_length(seq) for acc, seq in aligned.items()}
         if len(ungapped) >= 2:
-            mean_len, std_len, low, high = _length_window(list(ungapped.values()))
+            mean_len, std_len, low, high = _length_window(
+                list(ungapped.values()), length_sd, length_pad_aa
+            )
             length_stats = (mean_len, std_len)
             length_outliers = {acc for acc, n_aa in ungapped.items() if n_aa < low or n_aa > high}
             # Manifest accessions that have a PDB but are missing from the
@@ -507,7 +499,7 @@ def compute_for_domain(
     valid_mask = ~np.isnan(mean_tms)
     scoring_mask = valid_mask & ~length_outlier_mask
     n_valid_members = int(scoring_mask.sum())
-    if n_valid_members < MIN_MEMBERS:
+    if n_valid_members < min_members:
         logger.warning(
             "structural %s %s: only %d members had ≥1 successful pair AND "
             "passed the length filter (excluded %d length outliers); skipping z-score",
@@ -537,7 +529,7 @@ def compute_for_domain(
                 "median_tm": float(median_tms[i]) if not np.isnan(median_tms[i]) else float("nan"),
                 "structural_peripherality_z": float(zs[i]) if not np.isnan(zs[i]) else float("nan"),
                 "is_structural_outlier": bool(
-                    not np.isnan(zs[i]) and zs[i] >= DEFAULT_STRUCTURAL_Z_THRESHOLD
+                    not np.isnan(zs[i]) and zs[i] >= z_thr
                 ),
                 "length_filtered": bool(length_outlier_mask[i]),
             }
@@ -648,7 +640,6 @@ __all__ = [
     "MODES",
     "DEFAULT_STRUCTURAL_Z_THRESHOLD",
     "DEFAULT_THREADS",
-    "MIN_MEMBERS",
     "compute_for_domain",
     "process_orthogroup",
 ]

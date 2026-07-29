@@ -54,8 +54,6 @@ logger = logging.getLogger(__name__)
 
 STANDARD_AA = set("ACDEFGHIKLMNPQRSTVWY")
 MIN_LENGTH = 10  # ProtParam unreliable below this
-LENGTH_FILTER_N_SD = 2.0
-LENGTH_FILTER_PAD_AA = 5
 FEW_DOMAIN_MIN_MISSING = 2
 
 CORE_PROPERTIES = [
@@ -105,16 +103,6 @@ OUTLIER_FEATURE_EXCLUDE = frozenset(
     }
 )
 
-MAHA_ALPHA = 0.01  # Mahalanobis chi^2 quantile (informational)
-MAD_K = 3.5  # iForest+MAD threshold multiplier
-ISO_TREES = 200
-# Statistical floor for PCA + IsolationForest + Mahalanobis to produce
-# meaningful scores. N=4 (the legacy notebook's value) leaves PCA with ~2 PCs
-# and IsolationForest with tree depth ≤2 → scores are noise. N=10 is the
-# practical minimum where the methods start to discriminate reliably; OGs with
-# fewer members get a None back from `run_outlier_analysis` and are skipped
-# downstream (logged at INFO).
-MIN_N_FOR_OUTLIER = 10
 PERIPHERALITY_AGG = "max"
 
 #: Per-feature weights applied (as sqrt, on the standardized matrix) to the
@@ -350,14 +338,21 @@ def collect_lengths(records: Iterable[SeqIO.SeqRecord]) -> list[tuple[str, str, 
 def run_outlier_analysis(
     df: pd.DataFrame,
     *,
+    cfg: Config,
     label: str = "",
     feature_cols: list[str] | None = None,
 ) -> dict | None:
     """PCA + iForest+MAD outlier detection on one property table.
 
     `flagged` is from iForest+MAD (primary). Mahalanobis is computed and
-    reported alongside but is NOT used to flag. Returns None if N < MIN_N_FOR_OUTLIER.
+    reported alongside but is NOT used to flag. Returns None when there are
+    fewer than `cfg.analysis.filters.min_members.physchem` members.
     """
+    mad_k = cfg.analysis.thresholds.iforest_mad_k
+    maha_alpha = cfg.analysis.thresholds.maha_alpha
+    iso_trees = cfg.analysis.models.iforest_trees
+    pca_variance = cfg.analysis.models.pca_variance
+    min_n = cfg.analysis.filters.min_members.physchem
     if feature_cols is None:
         feature_cols = [
             c
@@ -369,8 +364,8 @@ def run_outlier_analysis(
     N = len(df)
     P = len(feature_cols)
     ids = df["protein_id"].tolist()
-    if N < MIN_N_FOR_OUTLIER:
-        logger.info("%s: N=%d < %d, skipping outlier analysis", label, N, MIN_N_FOR_OUTLIER)
+    if N < min_n:
+        logger.info("%s: N=%d < %d, skipping outlier analysis", label, N, min_n)
         return None
 
     X_raw = df[feature_cols].values.astype(float)
@@ -413,7 +408,7 @@ def run_outlier_analysis(
     pcs = pca.fit_transform(X)
     var_ratio = pca.explained_variance_ratio_
     cum_var = np.cumsum(var_ratio)
-    K_PCS = int(np.searchsorted(cum_var, 0.90) + 1)
+    K_PCS = int(np.searchsorted(cum_var, pca_variance) + 1)
     # K_PCS must equal the actual number of PCs used in the Mahalanobis sum
     # below; previously this clamped to a floor of 2, but in the low-P
     # degenerate case `n_pca` can be 1, giving a chi² threshold with df=2
@@ -424,14 +419,14 @@ def run_outlier_analysis(
     pc_var = pca.explained_variance_[:K_PCS]
     maha_sq = ((pcs_k**2) / pc_var).sum(axis=1)
     maha = np.sqrt(maha_sq)
-    maha_threshold = chi2.ppf(1 - MAHA_ALPHA, df=K_PCS)
+    maha_threshold = chi2.ppf(1 - maha_alpha, df=K_PCS)
     maha_flag = maha_sq > maha_threshold
 
-    iso = IsolationForest(contamination="auto", n_estimators=ISO_TREES, random_state=0).fit(X)
+    iso = IsolationForest(contamination="auto", n_estimators=iso_trees, random_state=0).fit(X)
     iso_score = -iso.score_samples(X)
     med = np.median(iso_score)
     mad = np.median(np.abs(iso_score - med))
-    iso_threshold = med + MAD_K * 1.4826 * mad
+    iso_threshold = med + mad_k * 1.4826 * mad
     iso_flag = iso_score > iso_threshold
 
     z_df = pd.DataFrame(X_scaled, columns=feature_cols).add_suffix("_z")
@@ -640,7 +635,12 @@ def _structure_features_for_domain(
             pdb = None
         if pdb is None:
             continue
-        props = sp.compute_structure_properties(str(pdb), domain_range=rng)
+        props = sp.compute_structure_properties(
+            str(pdb),
+            surface_rel_sasa=cfg.analysis.thresholds.surface_rel_sasa,
+            salt_bridge_cutoff=cfg.analysis.thresholds.salt_bridge_cutoff,
+            domain_range=rng,
+        )
         if props is not None:
             out[pid] = props
     return out
@@ -734,7 +734,7 @@ def process_orthogroup(
         lengths = pd.Series([r[2] for r in records])
         mean = lengths.mean() if not lengths.empty else 0.0
         sd = lengths.std(ddof=1) if len(lengths) > 1 else 0.0
-        half_width = LENGTH_FILTER_N_SD * sd + LENGTH_FILTER_PAD_AA
+        half_width = cfg.analysis.filters.length_sd * sd + cfg.analysis.filters.length_pad_aa
         lower, upper = mean - half_width, mean + half_width
         length_summary_rows.append(
             {
@@ -843,7 +843,7 @@ def process_orthogroup(
     # ---- Phase 4: outlier analysis per domain ----
     outlier_results: dict[int, dict] = {}
     for domain_num, df in sorted(domain_tables.items()):
-        result = run_outlier_analysis(df, label=f"{og} domain{domain_num}")
+        result = run_outlier_analysis(df, cfg=cfg, label=f"{og} domain{domain_num}")
         if result is None:
             continue
         outlier_results[domain_num] = result

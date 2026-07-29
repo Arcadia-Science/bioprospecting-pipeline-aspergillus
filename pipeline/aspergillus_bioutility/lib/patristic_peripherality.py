@@ -13,9 +13,10 @@ the rest of this domain's family" metric. We then MAD-z it (Iglewicz-Hoaglin
 robust z-score) within the domain, exactly mirroring `domain_properties._mad_z`.
 High z (one-sided) = the leaf sits unusually far from the cluster — a phylogenetic outlier.
 
-**Small-N behaviour.** Domains with fewer than `MIN_LEAVES_FOR_PERIPHERALITY`
-leaves get one row per leaf with `z=NaN, is_patristic_outlier=False`, so the
-protein remains visible in the cross-modality outer join.
+**Small-N behaviour.** Domains with fewer than the configured minimum number of
+leaves (`cfg.analysis.filters.min_members.patristic`) get one row per leaf with
+`z=NaN, is_patristic_outlier=False`, so the protein remains visible in the
+cross-modality outer join.
 
 **No length filter.** Unlike `domain_properties` (drops length outliers before
 computing physchem) and `structural_peripherality` (excludes length outliers
@@ -59,11 +60,6 @@ MODES: set[str] = {"full", "domain_only"}
 #: as the physchem and structural sister modalities.
 #: Modality-specific alias of the canonical threshold (see peripherality_common).
 DEFAULT_PATRISTIC_Z_THRESHOLD = _CANONICAL_THRESHOLD
-
-#: Minimum number of leaves in a domain tree for MAD-z to be statistically
-#: meaningful. Below this we return the rows but mark them as `skipped=True`
-#: in the per-OG summary so triage can ignore them.
-MIN_LEAVES_FOR_PERIPHERALITY = 4
 
 
 #: Filename pattern for per-(OG, domain) patristic matrices written by
@@ -140,8 +136,10 @@ def compute_for_og(og: str, *, cfg: Config) -> pd.DataFrame:
         patristic_peripherality_z, is_patristic_outlier
 
     One row per (OG, domain, leaf). `is_patristic_outlier` uses
-    DEFAULT_PATRISTIC_Z_THRESHOLD; downstream callers can re-threshold.
+    `cfg.analysis.thresholds.peripherality_z`; downstream callers can re-threshold.
     """
+    z_thr = cfg.analysis.thresholds.peripherality_z
+    min_leaves = cfg.analysis.filters.min_members.patristic
     # Discover which domains this OG has matrices for by listing the
     # `domain_matrices/` prefix and pattern-matching `{og}_domain<N>_distmat.csv`.
     # This avoids the gap-detection edge case of the prior implementation
@@ -171,7 +169,7 @@ def compute_for_og(og: str, *, cfg: Config) -> pd.DataFrame:
         mean_dist = pd.Series(mean_vals, index=matrix.index)
         median_dist = pd.Series(median_vals, index=matrix.index)
 
-        if n_leaves < MIN_LEAVES_FOR_PERIPHERALITY:
+        if n_leaves < min_leaves:
             # Compute the metrics anyway but mark them with z=NaN — too few
             # leaves for MAD-z to be statistically meaningful.
             zs = np.full(n_leaves, np.nan)
@@ -189,9 +187,7 @@ def compute_for_og(og: str, *, cfg: Config) -> pd.DataFrame:
                     "median_dist": float(medd),
                     "n_leaves": n_leaves,
                     "patristic_peripherality_z": float(z) if pd.notna(z) else float("nan"),
-                    "is_patristic_outlier": bool(
-                        pd.notna(z) and z >= DEFAULT_PATRISTIC_Z_THRESHOLD
-                    ),
+                    "is_patristic_outlier": bool(pd.notna(z) and z >= z_thr),
                 }
             )
 
@@ -270,7 +266,6 @@ def process_orthogroup(
 __all__ = [
     "MODES",
     "DEFAULT_PATRISTIC_Z_THRESHOLD",
-    "MIN_LEAVES_FOR_PERIPHERALITY",
     "compute_for_og",
     "process_orthogroup",
 ]

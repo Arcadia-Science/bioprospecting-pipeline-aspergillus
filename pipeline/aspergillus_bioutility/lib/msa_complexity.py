@@ -73,16 +73,6 @@ LN20 = np.log(N_STANDARD)
 # --------------------------------------------------------------------------- #
 # Analysis parameters (notebook cell 4, verbatim).
 # --------------------------------------------------------------------------- #
-#: Minimum sequences for an MSA to be analysed. Entropy / pairwise-identity
-#: statistics are unstable below ~4 seqs.
-MIN_SEQS = 4
-#: Normalized-entropy thresholds for calling a column conserved / hypervariable.
-CONSERVED_ENTROPY_THRESHOLD = 0.2
-HYPERVARIABLE_ENTROPY_THRESHOLD = 0.8
-#: Gap-fraction threshold for calling a column "mostly gap".
-HIGH_GAP_THRESHOLD = 0.5
-#: Cap on sequence pairs sampled for pairwise identity (full all-vs-all is O(n^2)).
-MAX_PAIRS_FOR_IDENTITY = 200
 RANDOM_SEED = 0
 
 #: Composite-difficulty weights (normalized internally). All four components are
@@ -192,7 +182,7 @@ def longest_run(mask: np.ndarray) -> int:
 
 
 def pairwise_identity_sample(
-    encoded: np.ndarray, max_pairs: int = MAX_PAIRS_FOR_IDENTITY, seed: int = RANDOM_SEED
+    encoded: np.ndarray, max_pairs: int, seed: int = RANDOM_SEED
 ) -> tuple[float, float, float]:
     """Mean, std, min of pairwise % identity over a random sample of pairs.
 
@@ -238,9 +228,10 @@ def aggregate_msa(
     orthogroup: str,
     msa_uri: str,
     encoded: np.ndarray,
-    conserved_thr: float = CONSERVED_ENTROPY_THRESHOLD,
-    hypervar_thr: float = HYPERVARIABLE_ENTROPY_THRESHOLD,
-    high_gap_thr: float = HIGH_GAP_THRESHOLD,
+    conserved_thr: float,
+    hypervar_thr: float,
+    high_gap_thr: float,
+    max_pairs: int,
 ) -> dict:
     """Compute one row of per-MSA metrics (notebook cell 12 `aggregate_msa`).
 
@@ -277,7 +268,7 @@ def aggregate_msa(
     seq_gap_frac = (encoded == GAP_IDX).mean(axis=1)
     mean_seq_gap = float(seq_gap_frac.mean())
     max_seq_gap = float(seq_gap_frac.max())
-    n_seqs_high_gap = int((seq_gap_frac > 0.5).sum())
+    n_seqs_high_gap = int((seq_gap_frac > high_gap_thr).sum())
 
     ungapped_len = (encoded != GAP_IDX).sum(axis=1)
     length_cv = (
@@ -286,7 +277,7 @@ def aggregate_msa(
     length_min = int(ungapped_len.min())
     length_max = int(ungapped_len.max())
 
-    mean_pid, std_pid, min_pid = pairwise_identity_sample(encoded)
+    mean_pid, std_pid, min_pid = pairwise_identity_sample(encoded, max_pairs)
     overall_ambig = float((encoded == AMBIG_IDX).mean())
 
     return {
@@ -323,18 +314,28 @@ def aggregate_msa(
 def compute_for_og(og: str, *, cfg: Config) -> dict | None:
     """Resolve the OG's NovelTree MSA, score it, and return the raw metric row.
 
-    Returns None when the MSA has fewer than `MIN_SEQS` sequences (the notebook
-    skips those). Never returns the composite — that is corpus-relative and
-    computed at aggregate time (`compute_composite`).
+    Returns None when the MSA has fewer than the configured minimum number of
+    sequences (the notebook skips those). Never returns the composite — that is
+    corpus-relative and computed at aggregate time (`compute_composite`).
     """
+    min_seqs = cfg.analysis.filters.min_members.msa_complexity
+    mc = cfg.analysis.thresholds.msa_complexity
     msa_uri = ds.msa_uri_for_orthogroup(og, cfg=cfg)
     _ids, encoded = load_msa_as_array(msa_uri)
-    if encoded.shape[0] < MIN_SEQS:
+    if encoded.shape[0] < min_seqs:
         logger.info(
-            "%s: MSA has only %d seq(s) (< MIN_SEQS=%d); skipping", og, encoded.shape[0], MIN_SEQS
+            "%s: MSA has only %d seq(s) (< min_seqs=%d); skipping", og, encoded.shape[0], min_seqs
         )
         return None
-    return aggregate_msa(og, msa_uri, encoded)
+    return aggregate_msa(
+        og,
+        msa_uri,
+        encoded,
+        mc.conserved_entropy,
+        mc.hypervariable_entropy,
+        mc.high_gap_fraction,
+        cfg.analysis.filters.max_pairs_identity,
+    )
 
 
 def process_orthogroup(og: str, *, cfg: Config | None = None, force: bool = False) -> dict:
@@ -443,7 +444,6 @@ def aggregate_index(
 
 __all__ = [
     "MODES",
-    "MIN_SEQS",
     "COMPOSITE_WEIGHTS",
     "DEFAULT_HIGH_DIFFICULTY_ZSCORE",
     "load_msa_as_array",

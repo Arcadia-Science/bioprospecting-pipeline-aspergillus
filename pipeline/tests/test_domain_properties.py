@@ -10,6 +10,13 @@ import yaml
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import domain_properties as lib
 
+
+@pytest.fixture
+def cfg():
+    """The shipped pipeline config, for functions that read tunables from it."""
+    return load_config()
+
+
 # ---------------------------------------------------------------------------
 # Unit tests for small helpers
 # ---------------------------------------------------------------------------
@@ -103,7 +110,7 @@ def test_compute_properties_basic_fields_present():
 # ---------------------------------------------------------------------------
 
 
-def test_run_outlier_analysis_skips_below_min_n():
+def test_run_outlier_analysis_skips_below_min_n(cfg):
     df = pd.DataFrame(
         {
             "protein_id": ["a", "b", "c"],
@@ -111,10 +118,10 @@ def test_run_outlier_analysis_skips_below_min_n():
             "molecular_weight": [10.0, 10.0, 10.0],
         }
     )
-    assert lib.run_outlier_analysis(df, label="tiny") is None
+    assert lib.run_outlier_analysis(df, cfg=cfg, label="tiny") is None
 
 
-def test_run_outlier_analysis_ranks_obvious_outlier_highest():
+def test_run_outlier_analysis_ranks_obvious_outlier_highest(cfg):
     """The MAD threshold (k=3.5) is conservative — small N may not flag, but
     the obvious outlier should still rank #1 by iso_score and Mahalanobis."""
     rng = np.random.default_rng(0)
@@ -138,7 +145,7 @@ def test_run_outlier_analysis_ranks_obvious_outlier_highest():
         }
     )
     df = pd.concat([typical, outlier], ignore_index=True)
-    result = lib.run_outlier_analysis(df, label="synthetic")
+    result = lib.run_outlier_analysis(df, cfg=cfg, label="synthetic")
     assert result is not None
     table = result["table"]
     # Outlier should have the highest iso_score and Mahalanobis distance
@@ -172,7 +179,7 @@ def test_n_glyc_sequons_excludes_proline_and_counts_overlaps():
     assert lib._n_glyc_sequons("AAAA") == 0
 
 
-def test_run_outlier_analysis_handles_nan_structure_columns():
+def test_run_outlier_analysis_handles_nan_structure_columns(cfg):
     """Structure features are NaN when a member's PDB is missing. An all-NaN
     column must be dropped; a partial-NaN column median-imputed; the obvious
     outlier still ranks #1."""
@@ -198,7 +205,7 @@ def test_run_outlier_analysis_handles_nan_structure_columns():
         }
     )
     df = pd.concat([base, outlier], ignore_index=True)
-    result = lib.run_outlier_analysis(df, label="nan")
+    result = lib.run_outlier_analysis(df, cfg=cfg, label="nan")
     assert result is not None
     # all-NaN column dropped from scoring; partial-NaN column retained (imputed)
     assert "struct_allnan" not in result["feature_cols"]
@@ -208,7 +215,7 @@ def test_run_outlier_analysis_handles_nan_structure_columns():
     assert top["protein_id"] == "outlier"
 
 
-def test_driver_z_is_unweighted():
+def test_driver_z_is_unweighted(cfg):
     """FEATURE_WEIGHTS scale the PCA+iForest detection, NOT the reported
     per-feature z drivers — so a down-weighted feature's `_z` column must stay
     standardized (std ~ 1), not shrunk by sqrt(weight)."""
@@ -223,7 +230,7 @@ def test_driver_z_is_unweighted():
             "aromaticity": rng.normal(0.1, 0.02, n),
         }
     )
-    result = lib.run_outlier_analysis(df, label="weights")
+    result = lib.run_outlier_analysis(df, cfg=cfg, label="weights")
     assert result is not None
     z = result["table"]["instability_index_z"].to_numpy()
     # population std of a standardized column is ~1; if it were weighted it'd be ~0.707
@@ -247,7 +254,7 @@ def test_format_drivers_iforest_empty_when_no_positive_attribution():
     assert lib._format_drivers_iforest(attr, top_n=3, share_threshold=0.15) == ""
 
 
-def test_run_outlier_analysis_emits_attr_columns_and_credits_true_driver():
+def test_run_outlier_analysis_emits_attr_columns_and_credits_true_driver(cfg):
     """SHAP attribution must (a) emit one `{feature}_attr` column per feature and
     (b) credit the feature the obvious outlier is actually extreme on. Needs shap
     (optional dep); the shap-missing fallback is covered separately below."""
@@ -273,7 +280,7 @@ def test_run_outlier_analysis_emits_attr_columns_and_credits_true_driver():
         }
     )
     df = pd.concat([typical, outlier], ignore_index=True)
-    result = lib.run_outlier_analysis(df, label="attr")
+    result = lib.run_outlier_analysis(df, cfg=cfg, label="attr")
     assert result is not None
     table = result["table"]
     for feat in ("feat_a", "feat_b", "feat_c"):
@@ -286,7 +293,7 @@ def test_run_outlier_analysis_emits_attr_columns_and_credits_true_driver():
     assert "feat_a" in row["top_drivers_iforest"]
 
 
-def test_run_outlier_analysis_attr_fallback_when_shap_missing(monkeypatch):
+def test_run_outlier_analysis_attr_fallback_when_shap_missing(monkeypatch, cfg):
     """If shap import fails, `{feature}_attr` columns are present-but-NaN and the
     iForest driver string is blank — the flag and z drivers are unaffected."""
     monkeypatch.setattr(lib, "iforest_attributions", lambda *a, **k: None)
@@ -300,7 +307,7 @@ def test_run_outlier_analysis_attr_fallback_when_shap_missing(monkeypatch):
             "feat_b": rng.normal(0, 1, n),
         }
     )
-    result = lib.run_outlier_analysis(df, label="fallback")
+    result = lib.run_outlier_analysis(df, cfg=cfg, label="fallback")
     assert result is not None
     table = result["table"]
     assert "feat_a_attr" in table.columns
@@ -318,8 +325,8 @@ def test_run_outlier_analysis_attr_fallback_when_shap_missing(monkeypatch):
 def og_with_two_domains(tmp_path):
     """Synthesize OG0009999 with two domains, 12 proteins each.
 
-    Member count chosen to exceed `MIN_N_FOR_OUTLIER` (10) so the outlier
-    analysis exercises every code path end-to-end.
+    Member count chosen to exceed the physchem min-members floor (10) so the
+    outlier analysis exercises every code path end-to-end.
     """
     og = "OG0009999"
     fasta_dir = tmp_path / "domain_fastas"

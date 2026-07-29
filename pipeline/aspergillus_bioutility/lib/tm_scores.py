@@ -39,7 +39,6 @@ from aspergillus_bioutility.lib.structure_comparison import (
 
 logger = logging.getLogger(__name__)
 
-MIN_MEMBERS_WITH_STRUCTURE: int = 3
 
 _BLOSUM62 = substitution_matrices.load("BLOSUM62")
 _GAP_CHARS = set("-.")
@@ -196,7 +195,7 @@ def process_orthogroup(
 
     aligned = _read_msa(og, cfg=cfg)
     n_total = len(aligned)
-    if n_total < MIN_MEMBERS_WITH_STRUCTURE:
+    if n_total < cfg.analysis.filters.min_members.with_structure:
         return {
             "orthogroup": og,
             "n_total": n_total,
@@ -207,7 +206,7 @@ def process_orthogroup(
 
     acc_to_upid = ds.get_accession_to_upid(cfg)
     members_with_struct = [a for a in aligned if a in acc_to_upid]
-    if len(members_with_struct) < MIN_MEMBERS_WITH_STRUCTURE:
+    if len(members_with_struct) < cfg.analysis.filters.min_members.with_structure:
         return {
             "orthogroup": og,
             "n_total": n_total,
@@ -226,7 +225,7 @@ def process_orthogroup(
             pdb = ds.download_pdb(acc, td_path / f"{acc}.pdb", cfg=cfg)
             if pdb is not None:
                 acc_to_pdb[acc] = pdb
-        if len(acc_to_pdb) < MIN_MEMBERS_WITH_STRUCTURE:
+        if len(acc_to_pdb) < cfg.analysis.filters.min_members.with_structure:
             return {
                 "orthogroup": og,
                 "n_total": n_total,

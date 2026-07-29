@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import cath_domain_splitting as cath
 
 P = cath.Params()
@@ -407,7 +408,7 @@ def _wire_process_orthogroup(monkeypatch, hits_tsv: str) -> dict:
 
     monkeypatch.setattr(cath, "run_foldseek_search", fake_search)
 
-    def fake_tm(seg_ids, seg_dir, threads):
+    def fake_tm(seg_ids, seg_dir, threads, *, sensitivity=None, max_evalue=None):
         m = np.full((len(seg_ids), len(seg_ids)), 0.9)
         np.fill_diagonal(m, 1.0)
         return m  # one tight cluster → one struct_subtype
@@ -455,7 +456,7 @@ def test_process_orthogroup_cath_end_to_end(monkeypatch):
     """Happy path: 3 structured members, one CATH-H → one domain. Exercises the
     orchestration glue plus fixes #1 (FASTA sourced from PDB chain) and #2
     (query-name normalization in assign_domains)."""
-    cfg = types.SimpleNamespace(cath_db_local="db", cath_domain_list_local="dl")
+    cfg = load_config()  # real nested run/analysis config (ensure_cath is monkeypatched)
     captured = _wire_process_orthogroup(monkeypatch, _HITS_TSV)
 
     result = cath.process_orthogroup_cath("OG_TEST", cfg=cfg, force=True, threads=1)
@@ -492,7 +493,7 @@ def test_process_orthogroup_cath_end_to_end(monkeypatch):
 def test_process_orthogroup_cath_no_hits(monkeypatch):
     """Empty foldseek output → the no_hits skip path writes an empty manifest and
     returns a schema-complete skip summary (n_clusters present for the figures)."""
-    cfg = types.SimpleNamespace(cath_db_local="db", cath_domain_list_local="dl")
+    cfg = load_config()  # real nested run/analysis config (ensure_cath is monkeypatched)
     captured = _wire_process_orthogroup(monkeypatch, "")  # zero foldseek hits
 
     result = cath.process_orthogroup_cath("OG_EMPTY", cfg=cfg, force=True, threads=1)

@@ -170,7 +170,11 @@ def _enrich_with_new_features(
             except Exception:  # noqa: BLE001
                 pdb = None
             if pdb is not None:
-                props = sp.compute_structure_properties(str(pdb))
+                props = sp.compute_structure_properties(
+                    str(pdb),
+                    surface_rel_sasa=cfg.analysis.thresholds.surface_rel_sasa,
+                    salt_bridge_cutoff=cfg.analysis.thresholds.salt_bridge_cutoff,
+                )
                 if props is not None:
                     struct_feats[acc] = props
         logger.info(
@@ -184,10 +188,10 @@ def _enrich_with_new_features(
     return df
 
 
-def _outlier_table_with_consensus(df: pd.DataFrame) -> pd.DataFrame | None:
+def _outlier_table_with_consensus(df: pd.DataFrame, *, cfg: Config) -> pd.DataFrame | None:
     """Run `lib.domain_properties.run_outlier_analysis` and recompute a
     Mahalanobis-flag column so the table mirrors the legacy two-method output."""
-    result = dp_lib.run_outlier_analysis(df, label="whole-protein")
+    result = dp_lib.run_outlier_analysis(df, cfg=cfg, label="whole-protein")
     if result is None:
         return None
     t = result["table"].rename(
@@ -228,8 +232,9 @@ def process_orthogroup(
         logger.info("%s: outlier table already exists; skipping", og)
         return {"orthogroup": og, "skipped": True, "paths_written": []}
 
+    min_n = cfg.analysis.filters.min_members.physchem
     df = load_property_table(og, cfg=cfg)
-    if len(df) < dp_lib.MIN_N_FOR_OUTLIER:
+    if len(df) < min_n:
         logger.info("%s: only %d proteins; skipping", og, len(df))
         return {
             "orthogroup": og,
@@ -248,7 +253,7 @@ def process_orthogroup(
             with_structure=with_structure,
             workdir=Path(struct_tmp.name) if struct_tmp else None,
         )
-        all_table = _outlier_table_with_consensus(df)
+        all_table = _outlier_table_with_consensus(df, cfg=cfg)
     finally:
         if struct_tmp is not None:
             struct_tmp.cleanup()
@@ -267,8 +272,8 @@ def process_orthogroup(
     if complete is not None:
         accs = [_accession_from_seq_id(s) for s in df["protein_id"]]
         mask = pd.Series([a in complete for a in accs])
-        if int(mask.sum()) >= dp_lib.MIN_N_FOR_OUTLIER:
-            complete_table = _outlier_table_with_consensus(df[mask].reset_index(drop=True))
+        if int(mask.sum()) >= min_n:
+            complete_table = _outlier_table_with_consensus(df[mask].reset_index(drop=True), cfg=cfg)
 
     # Merge the two passes: tag the per-protein flags from the complete-only run
     out = all_table.copy()

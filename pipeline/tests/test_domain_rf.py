@@ -70,7 +70,7 @@ def test_rf_vs_og_identical_topology_gives_zero_rf():
     d_tree = Tree("((a,b),(c,d));")
     # OG tree leaves use pipe-delimited names; leaf_to_gene picks the middle field.
     og_tree = Tree("((x|a|y,x|b|y),(x|c|y,x|d|y));")
-    out = lib.rf_vs_og(d_tree, og_tree)
+    out = lib.rf_vs_og(d_tree, og_tree, 4)
     assert out["status"] == "ok"
     assert out["n_shared"] == 4
     assert out["rf"] == 0
@@ -80,7 +80,7 @@ def test_rf_vs_og_identical_topology_gives_zero_rf():
 def test_rf_vs_og_different_topology_gives_positive_rf():
     d_tree = Tree("((a,b),(c,d));")
     og_tree = Tree("((x|a|y,x|c|y),(x|b|y,x|d|y));")  # different split
-    out = lib.rf_vs_og(d_tree, og_tree)
+    out = lib.rf_vs_og(d_tree, og_tree, 4)
     assert out["status"] == "ok"
     assert out["rf"] > 0
     assert 0 < out["norm_rf"] <= 1.0
@@ -90,7 +90,7 @@ def test_rf_vs_og_too_few_shared_leaves_returns_skip():
     d_tree = Tree("((a,b),(c,d));")
     # Only one leaf overlaps after pipe parsing
     og_tree = Tree("((x|a|y,x|e|y),(x|f|y,x|g|y));")
-    out = lib.rf_vs_og(d_tree, og_tree)
+    out = lib.rf_vs_og(d_tree, og_tree, 4)
     assert out["status"].startswith("skip(<")
     assert np.isnan(out["rf"])
 

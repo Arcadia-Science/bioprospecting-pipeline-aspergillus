@@ -131,7 +131,7 @@ def test_length_window_matches_domain_properties_convention():
     """Window is mean +/- (N_SD * SD + PAD_AA). Tolerates n=1 by collapsing
     to a zero-width window around the single value (no outliers possible)."""
     lengths = [100, 102, 98, 101, 99, 100, 200]  # last is a clear outlier
-    mean, std, lo, hi = lib._length_window(lengths)
+    mean, std, lo, hi = lib._length_window(lengths, 2.0, 5)
     assert lo < mean < hi
     # The 200 should sit outside; the cluster around ~100 should sit inside.
     assert not (lo <= 200 <= hi)

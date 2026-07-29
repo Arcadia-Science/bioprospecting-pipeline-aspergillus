@@ -63,17 +63,13 @@ process RUN_STEP {
     output:
         tuple val(og), path("${og}.csv")
     script:
-        def extra = ''
-        if (step == 'domain_splitting') {
-            extra = "--supersplit ${params.supersplit}"
-        }
         """
         python -m aspergillus_bioutility.steps.run_step \\
             --step ${step} --og ${og} \\
             --config ${params.run_step_config} --run-id ${params.run_id} \\
             --mode ${params.mode} --threads ${task.cpus} \\
             --base-dir ${params.run_step_base_dir} \\
-            --out \$PWD/${og}.csv ${extra}
+            --out \$PWD/${og}.csv
         """
     stub:
         """
@@ -167,11 +163,9 @@ process FIGURES {
     output:
         path "figures.done"
     script:
-        def cap = params.max_per_og ? "--max-per-og ${params.max_per_og}" : ''
         """
         python -m aspergillus_bioutility.steps.make_figures \\
-            --run-id ${params.run_id} --project-root ${params.repo_root} \\
-            --style ${params.figure_style} ${cap}
+            --run-id ${params.run_id} --project-root ${params.repo_root}
         touch figures.done
         """
     stub:

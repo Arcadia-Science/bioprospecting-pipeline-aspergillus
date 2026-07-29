@@ -35,10 +35,6 @@ logger = logging.getLogger(__name__)
 TREE_SETS: tuple[str, ...] = ("original", "time_calibrated")
 _OG_RE = re.compile(r"^(OG\d+)")
 
-#: Minimum gene-pair count below which per-OG slope / SD / r² are reported
-#: as NaN (statistically meaningless on tiny OGs — see `aggregate_discordance`).
-MIN_PAIRS_FOR_REGRESSION: int = 5
-
 
 # ---------------------------------------------------------------------------
 # Per-OG distance computation
@@ -204,6 +200,7 @@ def aggregate_discordance(
     """Read every per-OG CSV for both tree sets, join, fit per-OG regressions
     forced through the origin (`original = β · time`), write the summary."""
     cfg = cfg if cfg is not None else load_config()
+    min_pairs = cfg.analysis.filters.min_pairs_regression
 
     all_rows: list[pd.DataFrame] = []
     for og in ogs:
@@ -238,11 +235,11 @@ def aggregate_discordance(
         sum_o2=("o2", "sum"),
     )
     # Per-OG regression `original = β · time` forced through the origin.
-    # With <MIN_PAIRS_FOR_REGRESSION pairs the slope / SD / r² are numerically
+    # With < min_pairs pairs the slope / SD / r² are numerically
     # defined but statistically meaningless — degenerate fits would otherwise
     # leak into the discordance summary as wild z-scores. Mark them NaN so
     # downstream code can filter cleanly.
-    enough_pairs = stats["n_pairs"] >= MIN_PAIRS_FOR_REGRESSION
+    enough_pairs = stats["n_pairs"] >= min_pairs
     stats["slope"] = np.where(
         enough_pairs & (stats["sum_t2"] > 0),
         stats["sum_to"] / stats["sum_t2"],
@@ -264,7 +261,7 @@ def aggregate_discordance(
             "their slope/residual_sd/r_squared are NaN.",
             n_too_few,
             len(stats),
-            MIN_PAIRS_FOR_REGRESSION,
+            min_pairs,
         )
     stats_df = stats.reset_index().sort_values("r_squared", na_position="last")
 

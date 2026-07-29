@@ -36,16 +36,11 @@ logger = logging.getLogger(__name__)
 
 #: Truthy idioms accepted for boolean --config-style flags (matches the
 #: orchestrator's ``str(...).strip().lower() in {...}`` parsing).
-_TRUTHY = {"1", "true", "yes", "y", "on"}
 
 #: Steps that only run in ``mode == full`` (their steps are defined
 #: inside ``if MODE == "full":``). Invoking one in domain_only mode is an error,
 #: mirroring the orchestrator's "no such step" failure.
 FULL_ONLY_STEPS = {"tm_scores", "patristic_distances", "properties_outliers"}
-
-
-def _parse_bool(value: str) -> bool:
-    return str(value).strip().lower() in _TRUTHY
 
 
 # Per-step dispatch (which lib.process_orthogroup + args) lives in
@@ -104,14 +99,6 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Run mode. Defaults to the config's mode; used to reject "
         "full-only steps in domain_only mode.",
     )
-    # domain_splitting knob (mirrors the orchestrator --config toggle + default).
-    p.add_argument(
-        "--supersplit",
-        type=_parse_bool,
-        default=True,
-        help="domain_splitting only: split within-protein-recurrent subtypes "
-        "into separate domains (default true).",
-    )
     return p
 
 
@@ -144,7 +131,6 @@ def main(argv: list[str] | None = None) -> int:
         args.og,
         cfg=cfg,
         threads=args.threads,
-        supersplit=args.supersplit,
     )
     agg_lib.write_fragment(out_path, result)
     logger.info("run_step: wrote fragment -> %s", out_path)

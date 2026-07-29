@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from aspergillus_bioutility import paths
+from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import domain_common as ds
 from aspergillus_bioutility.lib import msa_complexity as mc
 
@@ -29,7 +30,7 @@ def test_load_and_metrics_shape(tmp_path):
     ids, encoded = mc.load_msa_as_array(uri)
     assert ids == ["a", "b", "c", "d"]
     assert encoded.shape == (4, 6)
-    row = mc.aggregate_msa("OG0000001", uri, encoded)
+    row = mc.aggregate_msa("OG0000001", uri, encoded, 0.2, 0.8, 0.5, 200)
     assert row["orthogroup"] == "OG0000001"
     assert row["n_seqs"] == 4
     assert row["n_cols"] == 6
@@ -43,7 +44,7 @@ def test_load_and_metrics_shape(tmp_path):
 def test_compute_for_og_too_few_seqs_returns_none(tmp_path, monkeypatch):
     uri = _write_msa(tmp_path, text=">a\nMKVL\n>b\nMK-L\n", name="OG0000009_famsa.fa")
     monkeypatch.setattr(ds, "msa_uri_for_orthogroup", lambda og, *, cfg: uri)
-    assert mc.compute_for_og("OG0000009", cfg=None) is None
+    assert mc.compute_for_og("OG0000009", cfg=load_config()) is None
 
 
 def test_process_orthogroup_writes_then_skips(tmp_path, monkeypatch):
