@@ -22,13 +22,13 @@ Per orthogroup the pipeline runs eleven steps in one of two modes. `full` is a s
 | `patristic_distances` | Whole-protein patristic distances vs two NovelTree tree sets + cross-tree-set discordance. | ❌ | ✅ |
 | `properties_outliers` | Whole-protein PCA + IsolationForest on NovelTree's per-OG property tables. | ❌ | ✅ |
 
-Domains are defined **structurally**, by foldseek search of each AlphaFold model against CATH50 (structured members only). `SUPERSPLIT` (on by default) gives a within-protein-recurrent subtype its own `domainN` slot instead of pooling copies into one domain; set `SUPERSPLIT=false` to pool. Boundaries flow into every downstream per-domain result. See `METHODS.md` for the method.
+Domains are defined **structurally**, by foldseek search of each AlphaFold model against CATH50 (structured members only). `run.supersplit` (on by default, in `pipeline.yaml`) gives a within-protein-recurrent subtype its own `domainN` slot instead of pooling copies into one domain; set it to `false` to pool. Boundaries flow into every downstream per-domain result. See `METHODS.md` for the method.
 
 `og_structural_alignment` runs in both modes, but the reference differs: the `tm_scores` medoid in `full`, the median-length member in `domain_only`. The S3 namespace is shared across modes, so running `domain_only` then `full` re-runs only the three whole-protein steps.
 
 Two post-pipeline steps read the DAG outputs and can be re-run independently:
 
-- `make figures` renders aggregate + per-OG plots to `data/figures/` (and mirrors each to the run's S3 figures prefix) and drops a local HTML gallery at `data/figures/index.html` that browses them via plain relative paths. Arcadia styling is the default (`STYLE=default` for legacy).
+- `make figures` renders aggregate + per-OG plots to `data/figures/` (and mirrors each to the run's S3 figures prefix) and drops a local HTML gallery at `data/figures/index.html` that browses them via plain relative paths. Style and the per-OG cap come from `analysis.presentation` in `pipeline.yaml` (Arcadia styling by default).
 - `make triage` joins the per-modality outlier scores into a ranked `data/triage/cross_modality.csv`; proteins flagged by two or more modalities sort to the top, annotated with UniProt gene names.
 
 An optional MCP server (`mcp/`) exposes the triage data to Claude Code for outlier scoping; see `mcp/README.md`.
@@ -91,8 +91,8 @@ Resolve the full ~16,500-OG list once with `OG_SPEC=all` (or `python -m aspergil
 |---|---|
 | `make nextflow` | Execute the DAG. Set `RUN_ID`; override `OG_SPEC`, `MODE`, `SUPERSPLIT`. `NFFLAGS=-resume` to resume. |
 | `make nextflow-acquire` | Once-per-species-set reference/structure bootstrap (`acquire.nf`). Set `SAMPLESHEET`. |
-| `make figures` | Re-execute the summary-figures notebook. `STYLE`, `MAX_PER_OG` override behavior. |
-| `make triage` | Rank outliers, flag cross-modality candidates, annotate with UniProt names. `TOP_N`, `PHYSCHEM_Z`, `TRIAGE_FLAGS`. |
+| `make figures` | Re-execute the summary-figures notebook (style + per-OG cap from `analysis.presentation` in `pipeline.yaml`). |
+| `make triage` | Rank outliers, flag cross-modality candidates, annotate with UniProt names. Thresholds from `analysis.thresholds` in `pipeline.yaml`; `TRIAGE_FLAGS` for operational toggles (`--skip-uniprot`, `--skip-gene-lookup`). |
 | `make lint` / `make format` / `make pre-commit` | Housekeeping. |
 
 **`run_id`.** `run_id: auto` resolves to `${YYYY_MM}_${git_short_sha}` on first invocation, then becomes sticky (recorded in `data/summaries/pipeline.lock`) so a multi-commit analysis doesn't scatter outputs. Pass `RUN_ID=` to override for one invocation, or edit `pipeline/pipeline.yaml` to pin permanently. Delete the lock to start fresh.
@@ -109,7 +109,7 @@ Every S3 location lives in `pipeline/pipeline.yaml`, passed to Nextflow via the 
 | `run_id` | Output scoping only. It does **not** repoint inputs; to change dataset, edit `noveltree:` *and* pick a new `run_id`. |
 | `afdb.present_genes_dir`, `cath.*` | Reference data. `present_genes` is species-specific (regenerate per species set); CATH50 is species-independent. |
 
-`supersplit` is **not** a `pipeline.yaml` key; it's read only from the CLI/env (`SUPERSPLIT=` for Make, `--supersplit` for Nextflow).
+Scientific and execution knobs (`supersplit`, outlier thresholds, model flags, gating) live in the same file under `run:` / `analysis:`. See [Tuning parameters](#tuning-parameters) below.
 
 ```bash
 # 1. Copy the config and edit the copy's noveltree: block (+ afdb./s3. if needed).
@@ -125,6 +125,31 @@ make nextflow RUN_ID=2026_09_mydataset OG_SPEC=all MODE=full \
 ```
 
 `config.py` fingerprints the input URIs, so reusing an old `run_id` under a new source triggers a config-drift warning instead of silently mixing runs.
+
+## Tuning parameters
+
+Every scientific and per-run execution knob lives in `pipeline/pipeline.yaml` under two blocks, `run:` and `analysis:`. There are no threshold or knob CLI flags: `config.py` loads the blocks into a typed `Config`, and each step reads what it needs (e.g. `cfg.analysis.thresholds.peripherality_z`) at the point of use.
+
+| Block | Controls |
+|---|---|
+| `run.supersplit` | Give a within-protein-recurrent subtype its own `domainN` slot instead of pooling copies. |
+| `run.gating.{min_domain_members, max_og_members}` | Drop an OG whose largest domain has fewer than `min_domain_members` members; hard-stop the whole run if any OG exceeds `max_og_members` (the O(N²) all-vs-all TM ceiling). |
+| `analysis.domain_splitting.{..., foldseek}` | fold-CATH tiling and subtyping: overlap/coverage/pLDDT gates, the TM merge cut, and the foldseek e-value/sensitivity flags. |
+| `analysis.thresholds.{...}` | Outlier and triage cutoffs: `peripherality_z` (shared by physchem/patristic/structural), `fdr_alpha`, `rf`, `top_n`, `min_shared_leaves`, `iforest_mad_k`, `maha_alpha`, the surface/salt-bridge distances, and the `msa_complexity` / `domain_scoping` sub-blocks. |
+| `analysis.models.{...}` | MAFFT args, IQ-TREE model + flags, PCA variance target, IsolationForest tree count. |
+| `analysis.filters.{...}` | Length-outlier window (`length_sd`, `length_pad_aa`) and the per-modality `min_members` floors. |
+| `analysis.presentation.{...}` | Figure style and the per-OG plot cap. |
+
+To retune a run, edit `pipeline.yaml` in place (permanent) or copy it and pass the copy with `--config`, the same mechanism as the dataset recipe above:
+
+```bash
+cp pipeline/pipeline.yaml pipeline/pipeline.tuned.yaml
+# edit e.g. analysis.thresholds.peripherality_z in the copy, then:
+make nextflow RUN_ID=2026_09_z3 OG_SPEC=all MODE=full \
+  NFFLAGS="--config $PWD/pipeline/pipeline.tuned.yaml"
+```
+
+A `run:` / `analysis:` change alters the config fingerprint, so reusing a prior `run_id` raises a config-drift warning: pick a fresh `run_id` when you retune. A few values stay out of the config on purpose (fixed RNG seeds, mathematical constants, and the `asp_core` driver/colour contract shared with the MCP server and brief renderer); see the decisions log in `ARCHITECTURE.md`.
 
 ## Running on AWS Batch
 
