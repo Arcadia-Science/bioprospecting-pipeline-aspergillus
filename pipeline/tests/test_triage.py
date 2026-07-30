@@ -791,8 +791,14 @@ def test_cli_help_exits_cleanly(capsys):
     assert "triage" in capsys.readouterr().out.lower()
 
 
-def test_cli_runs_end_to_end_with_skip_gene_lookup(local_cfg, monkeypatch):
-    """CLI smoke — minimal fixtures + 3 modalities + skip annotation."""
+def test_cli_runs_end_to_end_with_skip_gene_lookup(local_cfg, monkeypatch, moto_endpoint):
+    """CLI smoke — minimal fixtures + 3 modalities + skip annotation.
+
+    The triage CLI now mirrors every output to the run's S3 prefix, so the
+    bucket must exist (backed by moto, not real AWS)."""
+    import boto3
+
+    boto3.client("s3", endpoint_url=moto_endpoint).create_bucket(Bucket=local_cfg.s3_bucket)
     _write_consensus(
         local_cfg,
         [{"orthogroup": "OG0000001", "n_parent_proteins_flagged": 1}],

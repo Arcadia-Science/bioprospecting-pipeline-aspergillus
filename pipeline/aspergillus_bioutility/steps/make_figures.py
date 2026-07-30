@@ -40,6 +40,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from aspergillus_bioutility import io as bio_io
+from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import load_config
 
 logger = logging.getLogger(__name__)
@@ -156,7 +158,23 @@ def main(argv: list[str] | None = None) -> int:
     )
     if rc != 0:
         logger.error("figures notebook execution failed (rc=%d)", rc)
-    return rc
+        return rc
+
+    # The notebook mirrors each figure PNG to S3 as it renders; the gallery
+    # index.html is written last (locally) and needs the same durable copy, or
+    # the browsable entry point is lost with the head node on the Batch path.
+    # Its <img> srcs are relative, so the S3 copy resolves against the mirrored
+    # PNGs under the same figures/ prefix.
+    cfg = load_config(run_id_override=args.run_id)
+    local_gallery = (
+        Path(args.local_dir) / "figures" / "index.html"
+        if args.local_dir is not None
+        else paths.figure_gallery_local(cfg=cfg)
+    )
+    gallery_uri = paths.result_s3("figures", "index.html", cfg=cfg)
+    bio_io.mirror_file(local_gallery, gallery_uri)
+    logger.info("figures: mirrored gallery -> %s", gallery_uri)
+    return 0
 
 
 if __name__ == "__main__":

@@ -292,6 +292,11 @@ def aggregate_discordance(
     og_summary_p = paths.og_discordance_summary_local(cfg=cfg)
     bio_io.atomic_write_dataframe(stats_df, og_summary_p, index=False)
     paths_written.append(str(og_summary_p))
+    # Durable copy under the run's S3 prefix (the local one lives on the
+    # ephemeral head node); the per-pair table above already went to S3.
+    summary_uri = paths.result_s3("summaries", og_summary_p.name, cfg=cfg)
+    bio_io.mirror_file(og_summary_p, summary_uri)
+    paths_written.append(summary_uri)
 
     logger.info(
         "aggregate_discordance: %d pairs across %d OGs -> %s + %s",

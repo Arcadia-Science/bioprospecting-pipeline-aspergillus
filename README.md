@@ -175,6 +175,8 @@ make triage
 make figures
 ```
 
+Every finishing output is also mirrored to the run's S3 prefix, so nothing important lives only on the (ephemeral) head node: summaries → `<prefix>/summaries/`, the triage shortlist → `<prefix>/triage/`, and figures (PNGs + `index.html`) → `<prefix>/figures/`. The local `data/` tree stays the working copy; the S3 copies are the durable record.
+
 Resume with `NFFLAGS=-resume` like local. Spot-reclaim and OOM exit codes retry automatically (up to 3 times); other failures terminate.
 
 Redirect the run to a log (`make nextflow ... > run.log 2>&1 &`) and watch the per-step `N of M` progress live (strips Nextflow's ANSI redraws to a stable frame):

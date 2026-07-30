@@ -25,6 +25,8 @@ import os
 import sys
 from pathlib import Path
 
+from aspergillus_bioutility import io as bio_io
+from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import aggregate as agg_lib
 
@@ -93,9 +95,9 @@ def main(argv: list[str] | None = None) -> int:
         logger.info("aggregate: chdir -> %s", args.project_root)
 
     ogs = _read_og_list(args.og_list)
+    cfg = load_config(args.config, run_id_override=args.run_id)
 
     if args.discordance:
-        cfg = load_config(args.config, run_id_override=args.run_id)
         from aspergillus_bioutility.lib import patristic_distances as pd_lib
 
         logger.info("aggregate: discordance over %d OG(s)", len(ogs))
@@ -117,8 +119,20 @@ def main(argv: list[str] | None = None) -> int:
         from aspergillus_bioutility.lib import msa_complexity as mc
 
         mc.aggregate_index(args.fragments, args.out, ogs)
-        return 0
-    agg_lib.concatenate_fragments(args.step, args.fragments, args.out, ogs)
+    else:
+        agg_lib.concatenate_fragments(args.step, args.fragments, args.out, ogs)
+
+    # Publish a durable copy under the run's S3 prefix. The local publishDir
+    # target lives only on the head node, which is ephemeral on AWS Batch — the
+    # per-OG artifacts stream to S3, but the concatenated summary would not.
+    summary_uri = paths.result_s3("summaries", args.out.name, cfg=cfg)
+    bio_io.mirror_file(args.out, summary_uri)
+    logger.info("aggregate: mirrored summary -> %s", summary_uri)
+    # A partial run leaves a `.incomplete` sentinel next to the summary; mirror
+    # it too so the S3 copy isn't silently mistaken for a complete run.
+    sentinel = args.out.with_suffix(args.out.suffix + ".incomplete")
+    if sentinel.exists():
+        bio_io.mirror_file(sentinel, paths.result_s3("summaries", sentinel.name, cfg=cfg))
     return 0
 
 

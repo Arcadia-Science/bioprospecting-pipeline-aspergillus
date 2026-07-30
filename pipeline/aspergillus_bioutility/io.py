@@ -60,6 +60,20 @@ def atomic_write_dataframe(df, path: Path, **to_csv_kwargs) -> None:
         raise
 
 
+def mirror_file(local_path: Path, uri: str) -> None:
+    """Copy an already-written local file to `uri` (S3 or local), byte-for-byte.
+
+    The local file stays put — this mirrors, it does not move. The finishing
+    steps use it to publish a durable copy of each result (summaries, triage,
+    gallery) under the run's S3 prefix; the local tree they write to is otherwise
+    the only copy, and it lives on an ephemeral head node under AWS Batch. Atomic
+    on S3 via `open_for_write`.
+    """
+    local_path = Path(local_path)
+    with open(local_path, "rb") as src, open_for_write(uri, mode="wb") as dst:
+        dst.write(src.read())
+
+
 def _fs(uri: str | Path):
     """Return the fsspec filesystem object that handles this URI."""
     protocol = "s3" if is_s3(uri) else "file"

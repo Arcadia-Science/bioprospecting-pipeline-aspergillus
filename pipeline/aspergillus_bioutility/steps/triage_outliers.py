@@ -37,6 +37,8 @@ import os
 import sys
 from pathlib import Path
 
+from aspergillus_bioutility import io as bio_io
+from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import triage as lib
 
@@ -118,6 +120,13 @@ def main(argv: list[str] | None = None) -> int:
     summary_csv = fig.export_outlier_summary(cfg=cfg)
     if summary_csv is not None:
         out_paths["outlier_summary"] = summary_csv
+
+    # Publish a durable copy of every triage output under the run's S3 prefix.
+    # Triage runs on the head node (skipped on the AWS Batch path), so its local
+    # `data/triage/*` — the ranked candidate shortlist — is otherwise the only
+    # copy. Each file mirrors to `<run_prefix>/<its data/ subdir>/<name>`.
+    for path in out_paths.values():
+        bio_io.mirror_file(path, paths.result_s3(path.parent.name, path.name, cfg=cfg))
 
     print("\nTriage outputs:")
     for name, path in out_paths.items():
