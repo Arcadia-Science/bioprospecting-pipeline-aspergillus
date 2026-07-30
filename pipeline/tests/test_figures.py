@@ -202,9 +202,7 @@ def test_write_outlier_summary_csv_carries_both_driver_signals(tmp_path, cfg_loc
         }
     ]
     out = tmp_path / "outlier_summary.csv"
-    fig_lib.write_outlier_summary_csv(
-        rows, {}, out, cfg=cfg_local, effective_mode="domain_only"
-    )
+    fig_lib.write_outlier_summary_csv(rows, {}, out, cfg=cfg_local, effective_mode="domain_only")
     r = next(_csv.DictReader(out.open()))
     for col in (
         "charge_at_pH_7_z",

@@ -773,9 +773,7 @@ def _summary_from_manifest(og: str, manifest_uri: str, cfg: Config) -> dict:
         m = pd.DataFrame()
     if m.empty or "domain_label" not in m.columns:
         gate_open = _finalize_gate(og, 0, {}, cfg)
-        return asdict(
-            DomainSplitSummary(og, status="exists", skipped=True, gate_open=gate_open)
-        )
+        return asdict(DomainSplitSummary(og, status="exists", skipped=True, gate_open=gate_open))
     acc_col = "accession" if "accession" in m.columns else "query_name"
     n_struct = int(m[acc_col].nunique())
     n_clusters = int(m["domain_label"].map(ds.base_domain).nunique())

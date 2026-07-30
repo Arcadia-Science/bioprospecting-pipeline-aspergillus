@@ -528,9 +528,7 @@ def compute_for_domain(
                 "mean_tm": float(mean_tms[i]) if not np.isnan(mean_tms[i]) else float("nan"),
                 "median_tm": float(median_tms[i]) if not np.isnan(median_tms[i]) else float("nan"),
                 "structural_peripherality_z": float(zs[i]) if not np.isnan(zs[i]) else float("nan"),
-                "is_structural_outlier": bool(
-                    not np.isnan(zs[i]) and zs[i] >= z_thr
-                ),
+                "is_structural_outlier": bool(not np.isnan(zs[i]) and zs[i] >= z_thr),
                 "length_filtered": bool(length_outlier_mask[i]),
             }
         )
