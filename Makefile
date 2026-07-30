@@ -75,7 +75,8 @@ CONDA_ENV ?= aspergillus-bioutility-env
 
 .PHONY: figures
 figures:
-	conda run -n $(CONDA_ENV) python -m aspergillus_bioutility.steps.make_figures
+	conda run -n $(CONDA_ENV) python -m aspergillus_bioutility.steps.make_figures \
+		$(if $(RUN_ID),--run-id $(RUN_ID),)
 	@echo ""
 	@echo "  Open this in a browser:"
 	@echo "    open data/figures/index.html"
@@ -96,7 +97,7 @@ TRIAGE_FLAGS ?=
 .PHONY: triage
 triage:
 	conda run -n $(CONDA_ENV) python -m aspergillus_bioutility.steps.triage_outliers \
-		$(TRIAGE_FLAGS)
+		$(if $(RUN_ID),--run-id $(RUN_ID),) $(TRIAGE_FLAGS)
 
 .PHONY: triage-clean
 triage-clean:

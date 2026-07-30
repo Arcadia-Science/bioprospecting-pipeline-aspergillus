@@ -170,9 +170,10 @@ aws cloudformation deploy --template-file infra/cloudformation/asp-batch.yaml \
 make nextflow NF_PROFILE=aws RUN_ID=2026_07_full OG_SPEC=all MODE=full \
   NFFLAGS="--batch_image <acct>.dkr.ecr.us-west-1.amazonaws.com/asp-bioutility@sha256:<digest>"
 
-# 4. Run the reduces locally on the published summaries.
-make triage
-make figures
+# 4. Run the reduces locally on the published summaries. Pass the SAME run_id —
+#    a Batch run writes no local pipeline.lock, so the reduces can't infer it.
+make triage  RUN_ID=2026_07_full
+make figures RUN_ID=2026_07_full
 ```
 
 Every finishing output is also mirrored to the run's S3 prefix, so nothing important lives only on the (ephemeral) head node: summaries → `<prefix>/summaries/`, the triage shortlist → `<prefix>/triage/`, and figures (PNGs + `index.html`) → `<prefix>/figures/`. The local `data/` tree stays the working copy; the S3 copies are the durable record.
