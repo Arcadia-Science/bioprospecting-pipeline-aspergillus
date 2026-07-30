@@ -177,6 +177,12 @@ make figures
 
 Resume with `NFFLAGS=-resume` like local. Spot-reclaim and OOM exit codes retry automatically (up to 3 times); other failures terminate.
 
+Redirect the run to a log (`make nextflow ... > run.log 2>&1 &`) and watch the per-step `N of M` progress live (strips Nextflow's ANSI redraws to a stable frame):
+
+```bash
+watch -n 15 "perl -pe 's/\e\[[0-9;]*[a-zA-Z]//g' run.log | grep -E '\|' | tail -16"
+```
+
 The template provisions a single compute environment + `asp-bioutility-queue` (Batch bin-packs the 1- and 4-vCPU steps onto shared instances), matching the queue the `aws` profile submits to. This path has been validated end-to-end on that live queue: a full-mode 11-OG run matched the local baseline numerically (cross-platform float differences only, not byte-identical).
 
 ## Outputs
