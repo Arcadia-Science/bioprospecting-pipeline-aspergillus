@@ -737,7 +737,8 @@ def _gate_from_domains(frame: pd.DataFrame) -> tuple[int, dict[str, int]]:
     acc_col = "accession" if "accession" in df.columns else "query_name"
     if df.empty or "domain_label" not in df.columns or acc_col not in df.columns:
         return 0, {}
-    per = df.assign(_base=df["domain_label"].map(ds.base_domain)).groupby("_base")[acc_col].nunique()
+    per = df.assign(_base=df["domain_label"].map(ds.base_domain))
+    per = per.groupby("_base")[acc_col].nunique()
     counts = {str(k): int(v) for k, v in per.items()}
     return (max(counts.values()) if counts else 0), counts
 

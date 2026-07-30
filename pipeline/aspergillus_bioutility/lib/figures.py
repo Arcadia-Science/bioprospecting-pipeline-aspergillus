@@ -22,7 +22,6 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import pandas as pd
 from asp_core import colors as _colors
 from asp_core.features import PHYS_DRIVER_FEATURES as _PHYS_DRIVER_FEATURES

@@ -106,7 +106,6 @@ def test_mirror_figure_to_s3_round_trips(tmp_path, moto_endpoint):
     """An already-rendered local PNG is copied byte-for-byte to its S3 URI, and
     the local file is left in place (mirror, not move)."""
     import boto3
-
     from aspergillus_bioutility import io as bio_io
 
     local = tmp_path / "fig.png"

@@ -1103,8 +1103,12 @@ def triage(
     # (tests do). One canonical peripherality_z is shared by all three modalities.
     th = cfg.analysis.thresholds
     n_top = th.top_n if n_top is None else n_top
-    physchem_z_threshold = th.peripherality_z if physchem_z_threshold is None else physchem_z_threshold
-    patristic_z_threshold = th.peripherality_z if patristic_z_threshold is None else patristic_z_threshold
+    physchem_z_threshold = (
+        th.peripherality_z if physchem_z_threshold is None else physchem_z_threshold
+    )
+    patristic_z_threshold = (
+        th.peripherality_z if patristic_z_threshold is None else patristic_z_threshold
+    )
     structural_z_threshold = (
         th.peripherality_z if structural_z_threshold is None else structural_z_threshold
     )

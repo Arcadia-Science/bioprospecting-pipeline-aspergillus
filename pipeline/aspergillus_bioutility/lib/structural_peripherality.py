@@ -71,13 +71,13 @@ from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import Config, load_config
 from aspergillus_bioutility.lib import domain_common as ds
-from aspergillus_bioutility.lib.structure_comparison import TMComparison, all_vs_all_tm
-from aspergillus_bioutility.lib.peripherality_common import (
-    DEFAULT_PERIPHERALITY_Z_THRESHOLD as _CANONICAL_THRESHOLD,
-)
 from aspergillus_bioutility.lib.peripherality_common import (
     _mad_z,
 )
+from aspergillus_bioutility.lib.peripherality_common import (
+    DEFAULT_PERIPHERALITY_Z_THRESHOLD as _CANONICAL_THRESHOLD,
+)
+from aspergillus_bioutility.lib.structure_comparison import TMComparison, all_vs_all_tm
 from aspergillus_bioutility.lib.tm_scores import pairwise_similarity
 
 logger = logging.getLogger(__name__)
