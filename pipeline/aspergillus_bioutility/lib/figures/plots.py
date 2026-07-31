@@ -26,10 +26,12 @@ import numpy as np
 import pandas as pd
 from Bio import SeqIO
 from matplotlib.gridspec import GridSpec
+from scipy import stats as scipy_stats
 
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import Config
+from aspergillus_bioutility.lib import domain_common as _ds
 
 ReadCsv = Callable[..., "pd.DataFrame | None"]
 SaveOG = Callable[[str, str], None]
@@ -338,5 +340,116 @@ def domain_outlier_pca(
         fontsize=10,
     )
     save(og, "domain_outlier_pca.png")
+    plt.close(fig)
+    return True
+
+
+def _protein_lengths(og: str, cfg: Config) -> dict[str, int]:
+    """Stream the OG's full-sequence FASTA (OrthoFinder per-OG output) from
+    S3 and return {accession: full_chain_length}.
+
+    This is the canonical full-protein length — same coordinate system as
+    TED env_from / env_to and the same sequence the pipeline now uses for
+    every per-domain slicing operation. Falls back to an empty dict on
+    failure; the architecture loop then uses max(manifest.end) as a
+    floor so the grey background bar still contains every domain segment.
+    """
+    try:
+        return {acc: len(seq) for acc, seq in _ds.load_og_full_sequences(og, cfg=cfg).items()}
+    except Exception as exc:
+        print(
+            f"  [warn] couldn't read OG FASTA for {og} ({type(exc).__name__}); "
+            "falling back to max(end) for lengths"
+        )
+        return {}
+
+
+def tm_vs_seqid(og: str, cfg: Config, sty: dict, read_csv: ReadCsv, save: SaveOG) -> bool:
+    tm_df = read_csv(paths.tm_pairs(og, cfg=cfg))
+    if tm_df is None or tm_df.empty or "tm_avg" not in tm_df.columns:
+        return False
+
+    # Same length-outlier convention as the per-(OG, domain) TM-vs-seq panel
+    # (mean ± (2·SD + 5 aa)), but applied here to the OG's FULL-CHAIN lengths
+    # (the whole-protein TM-align operates over the full chain, so chain-length
+    # mismatch is what dominates the residual). Pairs where either member's
+    # chain length sits outside that window are plotted as hollow grey circles
+    # for context and EXCLUDED from the regression — their TM-score is driven
+    # by chain-length disparity rather than by structural divergence.
+    length_filter_n_sd = cfg.analysis.filters.length_sd
+    length_filter_pad_aa = cfg.analysis.filters.length_pad_aa
+
+    # Compute the per-OG full-chain length window once and flag pairs
+    # where either member is a length outlier. Falls back to empty when the
+    # OG FASTA is unreadable (no flags → regression sees every pair).
+    lengths = _protein_lengths(og, cfg)
+    length_pair = np.zeros(len(tm_df), dtype=bool)
+    if lengths and {"acc_a", "acc_b"} <= set(tm_df.columns):
+        len_vals = np.fromiter(lengths.values(), dtype=float)
+        if len_vals.size >= 2:
+            m = float(len_vals.mean())
+            sd = float(len_vals.std(ddof=1))
+            half = length_filter_n_sd * sd + length_filter_pad_aa
+            lo, hi = m - half, m + half
+            bad_accs = {acc for acc, L in lengths.items() if L < lo or L > hi}
+            if bad_accs:
+                acc_a = tm_df["acc_a"].astype(str).to_numpy()
+                acc_b = tm_df["acc_b"].astype(str).to_numpy()
+                length_pair = np.array(
+                    [
+                        (a in bad_accs) or (b in bad_accs)
+                        for a, b in zip(acc_a, acc_b, strict=False)
+                    ]
+                )
+
+    x = tm_df["column_identity"].to_numpy()
+    y = tm_df["tm_avg"].to_numpy()
+    keep = ~length_pair
+
+    fig, ax = plt.subplots(figsize=(5, 4))
+    ax.scatter(
+        x[keep],
+        y[keep],
+        s=18,
+        alpha=0.6,
+        edgecolor="none",
+        color=sty["qc_hist_f"],
+        label=f"kept pair (n={int(keep.sum())})",
+    )
+    if length_pair.any():
+        ax.scatter(
+            x[length_pair],
+            y[length_pair],
+            s=20,
+            facecolors="none",
+            edgecolors=sty["tm_length"],
+            linewidths=0.9,
+            alpha=0.7,
+            label=f"length outlier (n={int(length_pair.sum())})",
+        )
+
+    # Regression on the kept (non-length-outlier) subset only.
+    if int(keep.sum()) >= 3 and np.std(x[keep]) > 0 and np.std(y[keep]) > 0:
+        slope, icpt, r, _, _ = scipy_stats.linregress(x[keep], y[keep])
+        xs = np.linspace(x[keep].min(), x[keep].max(), 100)
+        ax.plot(xs, slope * xs + icpt, color=sty["regression"], linewidth=1.5)
+        ax.text(
+            0.04,
+            0.96,
+            f"Pearson r = {r:.3f}\nn = {int(keep.sum())} (excl. length outliers)",
+            transform=ax.transAxes,
+            va="top",
+            ha="left",
+            fontsize=9,
+            bbox=dict(boxstyle="round,pad=0.3", fc="white", alpha=0.85, ec="#ccc"),
+        )
+    ax.set_xlabel("Sequence identity (column-wise)")
+    ax.set_ylabel("TM-score (avg of both normalisations)")
+    ax.set_ylim(0, 1.05)
+    ax.set_title(f"{og} — TM-score vs sequence identity")
+    if length_pair.any():
+        ax.legend(loc="lower right", fontsize=8, frameon=False)
+    plt.tight_layout()
+    save(og, "tm_vs_seqid.png")
     plt.close(fig)
     return True
