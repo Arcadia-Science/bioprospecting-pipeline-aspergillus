@@ -3,8 +3,9 @@
 Renders every per-OG figure for ONE orthogroup by calling
 ``lib.figures.plots.render_og`` with S3-native ``read_csv``/``save`` callbacks —
 the per-OG unit the Batch fan-out runs one OG per task. Per-OG artifacts stream
-from S3; the driver tables (domain_index, cross_modality) are read from the
-local results tree (the head-node summaries), matching the notebook. PNGs are
+from S3; the driver tables (domain_index, cross_modality) are read either from
+the local results tree (head-node ``make figures``) or from the run's S3 mirror
+(``--driver-source s3`` on Batch, which has no local ``data/`` tree). PNGs are
 written under ``<results_dir>/figures/per_og/<og>/`` and mirrored to the run's
 S3 figures prefix (mirror is a no-op under ``ASP_NO_S3_MIRROR``).
 
