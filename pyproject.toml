@@ -59,7 +59,7 @@ extend-exclude = ["notebooks/"]
 # Builds a self-contained HTML gallery; its inline CSS/HTML/JS template literals
 # (inside triple-quoted f-strings) are legitimately longer than the code limit —
 # wrapping them would inject newlines into the rendered output.
-"pipeline/aspergillus_bioutility/lib/figures.py" = ["E501"]
+"pipeline/aspergillus_bioutility/lib/figures/__init__.py" = ["E501"]
 
 [tool.ruff.lint]
 select = [

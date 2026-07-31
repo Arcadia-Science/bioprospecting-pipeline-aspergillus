@@ -7,7 +7,7 @@ many OGs were drawn. The notebook keeps the ``for og in PER_OG_LIST`` loop and
 passes each OG in; the pipeline's per-OG figure step will call the same
 functions one OG per Batch task.
 
-Dependencies that carry notebook/​run state are injected as callbacks so the
+Dependencies that carry notebook/run state are injected as callbacks so the
 plotting logic is shared verbatim with no duplication:
 
 * ``read_csv(uri, **kwargs) -> DataFrame | None`` — read a local/S3 CSV.
@@ -18,6 +18,7 @@ plotting logic is shared verbatim with no duplication:
 """
 
 from __future__ import annotations
+import re
 from collections.abc import Callable
 from io import StringIO
 
@@ -25,13 +26,22 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from Bio import SeqIO
+from ete3 import Tree
+from matplotlib import cm
+from matplotlib import colors as mcolors
 from matplotlib.gridspec import GridSpec
+from matplotlib.lines import Line2D
+from mpl_toolkits.axes_grid1 import make_axes_locatable
 from scipy import stats as scipy_stats
 
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import Config
 from aspergillus_bioutility.lib import domain_common as _ds
+from aspergillus_bioutility.lib.patristic_distances import _find_tree_uri
+from aspergillus_bioutility.lib.peripherality_common import (
+    DEFAULT_PERIPHERALITY_Z_THRESHOLD as PERIPHERALITY_Z_THRESHOLD,
+)
 
 ReadCsv = Callable[..., "pd.DataFrame | None"]
 SaveOG = Callable[[str, str], None]
@@ -643,3 +653,1207 @@ def tm_vs_seq_divergence(
         plt.close(fig)
         drawn += 1
     return drawn
+
+
+# ---------------------------------------------------------------------------
+# Architecture family (cells 25/27/29) — shared helpers. The three views
+# (linear architecture, species-tree-aligned, gene-tree-aligned) share the
+# domain-colour palette, per-protein row drawing, and outlier lookups.
+# ---------------------------------------------------------------------------
+
+_BASE_DOMAIN_RE = re.compile(r"^((?:put|fin)?dom(?:ain)?\d+)(?:_copy\d+)?$")
+
+
+def _arch_color_for_labels(labels: list[str], sty: dict) -> dict[str, tuple]:
+    """One base colour per base domain; copies get neighbouring shades."""
+    if not labels:
+        return {}
+    by_base = {}
+    for lab in labels:
+        m = _BASE_DOMAIN_RE.match(str(lab))
+        base = m.group(1) if m else str(lab)
+        by_base.setdefault(base, []).append(lab)
+
+    def _base_sort_key(b):
+        m = re.search(r"(\d+)", b)
+        return (0, int(m.group(1)), b) if m else (1, 0, b)
+
+    bases = sorted(by_base, key=_base_sort_key)
+    palette = sty["domain_palette"]  # style-driven domain palette
+    base_colors = {b: palette[i % len(palette)] for i, b in enumerate(bases)}
+    out = {}
+    for base, copies in by_base.items():
+        bc = np.array(base_colors[base])
+        copies = sorted(copies)
+        if len(copies) == 1:
+            out[copies[0]] = tuple(bc)
+        else:
+            factors = np.linspace(0.75, 1.25, len(copies))
+            for lab, f in zip(copies, factors, strict=False):
+                out[lab] = tuple(np.clip(bc * f, 0, 1))
+    return out
+
+
+def _arch_outlier_proteins(og: str, cfg: Config, read_csv: ReadCsv) -> set[str]:
+    """Union of accessions whose z > threshold in ANY domain, across ALL THREE
+    modalities (physchem, patristic, structural)."""
+    flagged: set[str] = set()
+    modalities = [
+        (
+            lambda og=og: paths.physchem_peripherality(og, by_domain=True, cfg=cfg),
+            "parent_protein",
+            "physchem_peripherality_z",
+        ),
+        (
+            lambda og=og: paths.patristic_peripherality(og, cfg=cfg),
+            "leaf",
+            "patristic_peripherality_z",
+        ),
+        (
+            lambda og=og: paths.structural_peripherality(og, cfg=cfg),
+            "accession",
+            "structural_peripherality_z",
+        ),
+    ]
+    for uri_fn, acc_col, z_col in modalities:
+        df = read_csv(uri_fn())
+        if df is None or df.empty or acc_col not in df.columns or z_col not in df.columns:
+            continue
+        z = pd.to_numeric(df[z_col], errors="coerce")
+        hits = df.loc[z > PERIPHERALITY_Z_THRESHOLD, acc_col].dropna().unique()
+        flagged.update(map(str, hits))
+    return flagged
+
+
+def _arch_domain_outlier_flags(
+    og: str, cfg: Config, read_csv: ReadCsv
+) -> dict[tuple[str, str], tuple[bool, bool, bool]]:
+    """For each (accession, domain_label), per-modality outlier flags in the
+    SAME ORDER as the multi-modality tree (patristic, physchem, structural)."""
+    threshold = PERIPHERALITY_Z_THRESHOLD
+    flags: dict[tuple[str, str], list[bool]] = {}
+
+    def _mark(acc_col: str, z_col: str, uri: str, modality_idx: int):
+        df = read_csv(uri)
+        if df is None or df.empty:
+            return
+        if acc_col not in df.columns or z_col not in df.columns:
+            return
+        z = pd.to_numeric(df[z_col], errors="coerce")
+        hits = df.loc[z > threshold]
+        for _, r in hits.iterrows():
+            key = (str(r[acc_col]), str(r.get("domain", "")))
+            flags.setdefault(key, [False, False, False])[modality_idx] = True
+
+    _mark("leaf", "patristic_peripherality_z", paths.patristic_peripherality(og, cfg=cfg), 0)
+    _mark(
+        "parent_protein",
+        "physchem_peripherality_z",
+        paths.physchem_peripherality(og, by_domain=True, cfg=cfg),
+        1,
+    )
+    _mark("accession", "structural_peripherality_z", paths.structural_peripherality(og, cfg=cfg), 2)
+    return {k: tuple(v) for k, v in flags.items()}
+
+
+def _arch_draw_protein_row(
+    ax, row_df, y, bar_height, colors, prot_len, seen, *, accession=None, outlier_flags=None
+):
+    """Draw one protein's domain segments (grey bar already drawn by caller).
+
+    `outlier_flags` is the per-(accession, domain_label) lookup; each domain
+    label gets an `o`/`-` suffix (one char per modality, patristic / physchem /
+    structural) so the reader sees which modalities flagged that domain."""
+    min_text_width = prot_len * 0.05
+    text_min_gap = max(1, prot_len * 0.04)
+    placed = []
+    for _, row in row_df.iterrows():
+        s, e = int(row["start"]), int(row["end"])
+        lab = str(row["domain_label"])
+        col = colors.get(lab, "#888")
+        ax.barh(
+            y,
+            e - s + 1,
+            left=s,
+            height=bar_height,
+            color=col,
+            edgecolor="white",
+            lw=0.5,
+            label=lab if lab not in seen else None,
+        )
+        seen.add(lab)
+
+    def _suffix_for(domain_label: str) -> str:
+        if outlier_flags is None or accession is None:
+            return ""
+        flags = outlier_flags.get((accession, domain_label), (False, False, False))
+        return " " + "".join("o" if f else "-" for f in flags)
+
+    for _, row in row_df.iterrows():
+        s, e = int(row["start"]), int(row["end"])
+        if (e - s) <= min_text_width:
+            continue
+        mid = (s + e) / 2
+        if any(abs(mid - px) < text_min_gap for px in placed):
+            continue
+        lab = str(row["domain_label"])
+        suffix = _suffix_for(lab)
+        ax.text(
+            mid,
+            y,
+            lab + suffix,
+            ha="center",
+            va="center",
+            fontsize=6,
+            color="black",
+            family="monospace",
+            weight="bold" if "o" in suffix else "normal",
+            clip_on=True,
+        )
+        placed.append(mid)
+
+
+def architecture(og: str, cfg: Config, sty: dict, read_csv: ReadCsv, save: SaveOG) -> bool:
+    manifest = read_csv(paths.domain_manifest(og, cfg=cfg), sep="\t", comment="#")
+    if manifest is None or manifest.empty or "accession" not in manifest.columns:
+        return False
+    manifest = manifest[manifest["domain_label"].notna()].copy()
+    if manifest.empty:
+        return False
+    manifest["start"] = pd.to_numeric(manifest["start"], errors="coerce").astype("Int64")
+    manifest["end"] = pd.to_numeric(manifest["end"], errors="coerce").astype("Int64")
+
+    full_lengths = _protein_lengths(og, cfg)
+    max_end_per_acc = manifest.groupby("accession")["end"].max().astype(int).to_dict()
+    accessions = sorted(manifest["accession"].unique())
+    # Per-member AlphaFold availability (column written by write_domain_manifest).
+    # Older manifests predate the column -> treat as "unknown" (True).
+    if "has_structure" in manifest.columns:
+        has_struct_by_acc = manifest.groupby("accession")["has_structure"].first().to_dict()
+    else:
+        has_struct_by_acc = {}
+
+    def _has_structure(acc) -> bool:
+        v = has_struct_by_acc.get(acc, True)
+        if isinstance(v, str):
+            return v.strip().lower() != "false"
+        return bool(v) if v is not None else True
+
+    # `full_lengths` from the OG FASTA; fall back to max(manifest.end) for
+    # accessions missing from the FASTA (rare).
+    for acc in accessions:
+        full_lengths.setdefault(acc, max_end_per_acc.get(acc, 1))
+
+    # Sort proteins by length (longest first) so truncations stand out.
+    accessions.sort(key=lambda a: full_lengths.get(a, 0), reverse=True)
+    n = len(accessions)
+    if n == 0:
+        return False
+
+    all_labels = sorted(manifest["domain_label"].astype(str).unique())
+    colors = _arch_color_for_labels(all_labels, sty)
+
+    outlier_accs = _arch_outlier_proteins(og, cfg, read_csv)
+    outlier_flags = _arch_domain_outlier_flags(og, cfg, read_csv)
+
+    fig, ax = plt.subplots(figsize=(14, max(2.0, 0.30 * n)))
+    bar_height = 0.7
+    max_len = max(full_lengths.get(a, 1) for a in accessions)
+
+    seen: set[str] = set()
+    for i, acc in enumerate(accessions):
+        y = -i
+        prot_len = full_lengths.get(acc, 1)
+        no_struct = not _has_structure(acc)
+        ax.barh(
+            y,
+            prot_len,
+            height=bar_height,
+            color=sty["bar_bg"],
+            edgecolor=sty["bar_edge_nostruct"] if no_struct else sty["bar_edge"],
+            lw=0.3,
+            hatch="////" if no_struct else None,
+        )
+        row_df = manifest[manifest["accession"] == acc].sort_values("start")
+        _arch_draw_protein_row(
+            ax,
+            row_df,
+            y,
+            bar_height,
+            colors,
+            prot_len,
+            seen,
+            accession=acc,
+            outlier_flags=outlier_flags,
+        )
+
+    ax.set_yticks(range(0, -n, -1))
+    _ytick_text = [(f"{a} ○" if not _has_structure(a) else a) for a in accessions]
+    ax.set_yticklabels(_ytick_text, fontsize=8, family="monospace")
+    for tick_label, acc in zip(ax.get_yticklabels(), accessions, strict=False):
+        if acc in outlier_accs:
+            tick_label.set_color(sty["label_outlier"])
+            tick_label.set_fontweight("bold")
+
+    ax.set_xlim(0, max_len * 1.02)
+    ax.set_xlabel("residue position")
+    title_suffix = f"; {len(outlier_accs)} physchem outlier(s) in red" if outlier_accs else ""
+    ax.set_title(
+        f"{og} — domain architecture ({n} proteins, sorted by length{title_suffix})"
+        "\nper-domain suffix 'o-o' (bold) = outlier in "
+        "patristic/physchem/structural; '---' = not flagged"
+        "\nhatched bar + ○ label = no AlphaFold structure (sequence-only member)",
+        fontsize=10,
+    )
+    handles, labels = ax.get_legend_handles_labels()
+    by_lab = dict(zip(labels, handles, strict=False))
+    ax.legend(
+        by_lab.values(),
+        by_lab.keys(),
+        bbox_to_anchor=(0.5, -0.05 - 0.04 * (n > 30)),
+        loc="upper center",
+        frameon=False,
+        ncol=max(1, len(by_lab)),
+        fontsize=8,
+        title="domains",
+    )
+    plt.tight_layout()
+    save(og, "architecture.png")
+    plt.close(fig)
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Multi-modality annotated domain trees (cell 23). Also provides the tree
+# helpers (_species_map_for_og, _read_newick, _midpoint_root) reused by the
+# species-tree / gene-tree architecture views below.
+# ---------------------------------------------------------------------------
+
+# Per-tip dot spacing (in data x-coords as a fraction of xmax).
+DOT_X_GAP_FRAC = 0.035
+LABEL_X_PAD_FRAC = 0.025
+
+# Patristic first (closest to the tree's own geometry), then physchem (sequence
+# properties), then structural (3D shape) — left-to-right "inference distance".
+MODALITY_ORDER = ["patristic", "physchem", "structural"]
+MODALITY_LABELS = {
+    "patristic": "patristic_peripherality_z",
+    "physchem": "physchem_peripherality_z",
+    "structural": "structural_peripherality_z",
+}
+
+# NovelTree MSA headers look like `Aspergillus-taichungensis_tr|A0A2J5HNS6|...`.
+_SPECIES_SUFFIX_RE = re.compile(r"_[a-z]+$")
+
+
+def _species_from_msa_header(header: str) -> str | None:
+    parts = header.lstrip(">").split("|", 1)
+    if not parts or not parts[0]:
+        return None
+    species = _SPECIES_SUFFIX_RE.sub("", parts[0]).replace("-", " ")
+    return species or None
+
+
+def _species_map_for_og(og: str, cfg: Config) -> dict[str, str]:
+    try:
+        msa_uri = _ds.msa_uri_for_orthogroup(og, cfg=cfg)
+        with bio_io.open_for_read(msa_uri, mode="r") as fh:
+            text = fh.read()
+        if isinstance(text, bytes):
+            text = text.decode("utf-8")
+    except Exception as exc:
+        print(f"  [warn] couldn't read MSA for {og} ({type(exc).__name__}); species omitted")
+        return {}
+    out: dict[str, str] = {}
+    for line in text.splitlines():
+        if not line.startswith(">"):
+            continue
+        parts = line.lstrip(">").split("|")
+        if len(parts) < 2:
+            continue
+        acc = parts[1].strip()
+        species = _species_from_msa_header(line)
+        if acc and species:
+            out[acc] = species
+    return out
+
+
+def _tip_label_map_from_species(accessions, species_map: dict[str, str]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for acc in accessions:
+        sp = species_map.get(acc)
+        out[acc] = f"{acc} - {sp}" if sp else acc
+    return out
+
+
+def _tree_layout(tree):
+    t = tree.copy()
+    t.ladderize()
+    leaves = t.get_leaves()
+    yof = {leaf: i for i, leaf in enumerate(leaves)}
+    xof = {}
+    for node in t.traverse("preorder"):
+        xof[node] = 0.0 if node.is_root() else xof[node.up] + (node.dist or 0.0)
+    for node in t.traverse("postorder"):
+        if not node.is_leaf():
+            ys = [yof[c] for c in node.children]
+            yof[node] = sum(ys) / len(ys)
+    return t, leaves, xof, yof
+
+
+def _midpoint_root(tree):
+    t = tree.copy()
+    try:
+        outgroup = t.get_midpoint_outgroup()
+        if outgroup is not None:
+            t.set_outgroup(outgroup)
+    except Exception:
+        pass
+    return t
+
+
+def _symmetric_norm(
+    values,
+    *,
+    min_extent: float = 4.0,
+    max_extent: float = 10.0,
+    percentile: float = 99.0,
+) -> tuple[float, float]:
+    """Symmetric colour range around 0, robust to single extreme outliers.
+
+    Uses the `percentile`-th percentile of |values| (default 99th) clamped to
+    [`min_extent`, `max_extent`]: the floor keeps z≈3.5 visibly red even when
+    most z is tiny; the ceiling keeps the scale interpretable when tails are huge.
+    """
+    arr = pd.to_numeric(pd.Series(values), errors="coerce").dropna()
+    if arr.empty:
+        return -1.0, 1.0
+    p = float(np.nanpercentile(np.abs(arr), percentile))
+    m = max(min_extent, min(p, max_extent))
+    return -m, m
+
+
+def _read_newick(uri: str) -> Tree | None:
+    try:
+        if not bio_io.exists(uri):
+            return None
+        with bio_io.open_for_read(uri, mode="r") as fh:
+            nwk = fh.read()
+        if isinstance(nwk, bytes):
+            nwk = nwk.decode("utf-8")
+        try:
+            return Tree(nwk, format=1)
+        except Exception:
+            return Tree(nwk)
+    except Exception as exc:
+        print(f"[skip] couldn't parse tree at {uri}: {type(exc).__name__}")
+        return None
+
+
+def _load_modality_zmap(
+    og: str, modality: str, cfg: Config, read_csv: ReadCsv
+) -> tuple[pd.DataFrame | None, str, str]:
+    """Return (frame, acc_col, z_col) for one modality, or (None, "", "") when
+    the per-OG CSV is missing/empty/malformed."""
+    if modality == "physchem":
+        df = read_csv(paths.physchem_peripherality(og, by_domain=True, cfg=cfg))
+        return (df, "parent_protein", "physchem_peripherality_z")
+    if modality == "patristic":
+        df = read_csv(paths.patristic_peripherality(og, cfg=cfg))
+        return (df, "leaf", "patristic_peripherality_z")
+    if modality == "structural":
+        df = read_csv(paths.structural_peripherality(og, cfg=cfg))
+        return (df, "accession", "structural_peripherality_z")
+    raise ValueError(f"unknown modality {modality!r}")
+
+
+def _draw_annotated_tree_multi(
+    tree,
+    *,
+    sty: dict,
+    modalities: list[dict],
+    domain_counts: dict[str, int],
+    tip_label_map: dict[str, str] | None = None,
+    title: str,
+    label_fontsize: int = 6,
+    tip_marker_size: int = 30,
+):
+    """Render the domain tree with N (1-3) modality dots per tip, each coloured
+    on its own diverging scale and ringed (red=z-only, blue=q-only, purple=both)
+    when flagged. Modalities are drawn left-to-right in the order given."""
+    t, leaves, xof, yof = _tree_layout(tree)
+    n_leaves = len(leaves)
+    n_mod = len(modalities)
+
+    fig, ax = plt.subplots(figsize=(15.5, max(4.5, n_leaves * 0.18)))
+
+    # --- branches ---
+    for node in t.traverse():
+        if not node.is_root():
+            ax.plot(
+                [xof[node.up], xof[node]],
+                [yof[node], yof[node]],
+                color="black",
+                lw=1.1,
+                zorder=1,
+            )
+    for node in t.traverse():
+        if not node.is_leaf():
+            ys = [yof[c] for c in node.children]
+            ax.plot(
+                [xof[node], xof[node]],
+                [min(ys), max(ys)],
+                color="black",
+                lw=1.1,
+                zorder=1,
+            )
+
+    xmax = max(xof.values()) or 1.0
+    dot_dx = xmax * DOT_X_GAP_FRAC
+    label_offset = xmax * LABEL_X_PAD_FRAC + max(0, n_mod) * dot_dx
+    ring_cmap = sty["domain_count_cmap"]
+
+    norms = [mcolors.Normalize(m["vmin"], m["vmax"]) for m in modalities]
+    cmaps = [plt.get_cmap(m["cmap"]) for m in modalities]
+
+    # --- tips: 1 dot per modality, label after the rightmost dot ---
+    for leaf in leaves:
+        x, y = xof[leaf], yof[leaf]
+        for i, (m, norm, cmap) in enumerate(zip(modalities, norms, cmaps, strict=False)):
+            xi = x + i * dot_dx
+            v = m["tip_values"].get(leaf.name)
+            if v is None or pd.isna(v):
+                ax.plot(
+                    xi,
+                    y,
+                    marker="o",
+                    linestyle="none",
+                    markerfacecolor="none",
+                    markeredgecolor=sty["grid_muted"],
+                    markeredgewidth=0.5,
+                    markersize=6.18,
+                    zorder=3,
+                )
+            else:
+                ax.plot(
+                    xi,
+                    y,
+                    marker="o",
+                    linestyle="none",
+                    markerfacecolor=cmap(norm(v)),
+                    markeredgecolor="black",
+                    markeredgewidth=0.25,
+                    markersize=6.18,
+                    zorder=3,
+                )
+            ring_kind = m.get("outlier_kind", {}).get(leaf.name)
+            if ring_kind is None and leaf.name in m.get("outlier_tips", set()):
+                ring_kind = "z"  # legacy fallback
+            if ring_kind is not None:
+                ring_colors = {
+                    "z": sty["outlier_z"],
+                    "q": sty["outlier_q"],
+                    "both": sty["outlier_both"],
+                }
+                ax.plot(
+                    xi,
+                    y,
+                    marker="o",
+                    linestyle="none",
+                    markerfacecolor="none",
+                    markeredgecolor=ring_colors[ring_kind],
+                    markeredgewidth=1.2,
+                    markersize=9.58,
+                    zorder=5,
+                )
+
+        rc = domain_counts.get(leaf.name)
+        tcol = ring_cmap((int(rc) - 1) % 10) if rc is not None and pd.notna(rc) else "black"
+        display = (tip_label_map or {}).get(leaf.name, leaf.name)
+        ax.text(
+            x + label_offset,
+            y,
+            display,
+            va="center",
+            ha="left",
+            fontsize=label_fontsize,
+            color=tcol,
+            zorder=2,
+        )
+
+    ax.set_xlim(-xmax * 0.02, xmax * 2.5)
+    ax.set_ylim(n_leaves, -1)
+    ax.set_yticks([])
+    ax.set_xlabel("branch length (subs/site)")
+    for s in ("top", "right", "left"):
+        ax.spines[s].set_visible(False)
+    ax.set_title(title, fontsize=10)
+
+    if domain_counts:
+        present = sorted({int(v) for v in domain_counts.values() if v is not None and pd.notna(v)})
+        if present:
+            count_handles = [
+                Line2D([0], [0], marker="none", linestyle="none", label=str(c)) for c in present
+            ]
+            count_leg = ax.legend(
+                handles=count_handles,
+                title="domains in protein",
+                loc="lower right",
+                fontsize=8,
+                title_fontsize=8,
+                frameon=False,
+                handlelength=0,
+                handletextpad=0,
+            )
+            for txt, c in zip(count_leg.get_texts(), present, strict=False):
+                txt.set_color(ring_cmap((c - 1) % 10))
+            ax.add_artist(count_leg)
+
+    # --- colorbars: one per modality, vertically stacked on the right ---
+    divider = make_axes_locatable(ax)
+    for m, norm, cmap in zip(modalities, norms, cmaps, strict=False):
+        cax = divider.append_axes("right", size="1.8%", pad=0.55)
+        sm = cm.ScalarMappable(norm=norm, cmap=cmap)
+        sm.set_array([])
+        cbar = fig.colorbar(sm, cax=cax)
+        cbar.ax.yaxis.set_label_position("right")
+        cbar.ax.yaxis.set_ticks_position("left")
+        cbar.set_label(m["cbar_label"], fontsize=8, labelpad=4)
+        cbar.ax.tick_params(labelsize=7)
+    return fig
+
+
+def domain_trees(
+    og: str,
+    cfg: Config,
+    sty: dict,
+    ogs_df: pd.DataFrame,
+    read_csv: ReadCsv,
+    save: SaveOG,
+    qflags: dict,
+) -> int:
+    """Per-(OG, domain) multi-modality annotated trees. Returns the number of
+    domain trees drawn for this OG."""
+    n_dom = int(ogs_df.loc[ogs_df["orthogroup"] == og, "n_clusters"].iloc[0])
+    if not (1 <= n_dom <= 12):
+        return 0
+
+    # Single diverging colormap shared across all three modalities (column
+    # position + label disambiguates; different colormaps added noise).
+    modality_cmaps = {
+        "patristic": sty["perip_cmap"],
+        "physchem": sty["perip_cmap"],
+        "structural": sty["perip_cmap"],
+    }
+
+    # Load all three modality frames once per OG.
+    modality_frames: dict[str, tuple[pd.DataFrame, str, str]] = {}
+    for name in MODALITY_ORDER:
+        df, acc_col, z_col = _load_modality_zmap(og, name, cfg, read_csv)
+        if df is None or df.empty or acc_col not in df.columns or z_col not in df.columns:
+            continue
+        modality_frames[name] = (df, acc_col, z_col)
+
+    if not modality_frames:
+        return 0
+
+    # OG-wide symmetric colour scales per modality so domains share a legend.
+    og_vrange: dict[str, tuple[float, float]] = {}
+    for name, (df, _, z_col) in modality_frames.items():
+        og_vrange[name] = _symmetric_norm(pd.to_numeric(df[z_col], errors="coerce"))
+
+    presence = read_csv(paths.domain_presence(og, cfg=cfg))
+    domain_counts = (
+        dict(zip(presence["parent_protein"], presence["n_domains_present"], strict=False))
+        if presence is not None and "n_domains_present" in presence.columns
+        else {}
+    )
+    species_map = _species_map_for_og(og, cfg)
+
+    n_trees = 0
+    for d in range(1, n_dom + 1):
+        tree_uri = paths.domain_tree(og, d, cfg=cfg)
+        tree = _read_newick(tree_uri)
+        if tree is None:
+            continue
+        tree = _midpoint_root(tree)
+        leaf_names = [leaf.name for leaf in tree.get_leaves()]
+        tip_label_map = _tip_label_map_from_species(leaf_names, species_map)
+        dom_label = f"domain{d}"
+
+        # Build one dict per modality in MODALITY_ORDER so the left→right column
+        # convention is invariant even when a column has no data.
+        modalities_for_domain: list[dict] = []
+        any_data = False
+        for name in MODALITY_ORDER:
+            zmap: dict[str, float] = {}
+            outlier_kind: dict[str, str] = {}
+            has_data_here = False
+            no_data_reason = ""
+            if name not in modality_frames:
+                no_data_reason = " (no data for this OG)"
+            else:
+                df, acc_col, z_col = modality_frames[name]
+                # Filter by BASE domain so copy-suffixed labels (domain2_copy1)
+                # still feed into the per-base tree.
+                if "domain" in df.columns:
+                    base_match = df["domain"].astype(str).map(_ds.base_domain) == dom_label
+                    sub = df[base_match]
+                else:
+                    sub = df
+                if sub.empty:
+                    no_data_reason = " (no data for this domain)"
+                else:
+                    has_data_here = True
+                    any_data = True
+                    zmap = dict(
+                        zip(
+                            sub[acc_col],
+                            pd.to_numeric(sub[z_col], errors="coerce"),
+                            strict=False,
+                        )
+                    )
+                    # `outlier_kind[acc]` → 'z' | 'q' | 'both' depending on which
+                    # test fired. Missing key means not an outlier.
+                    for acc, z in zmap.items():
+                        z_flag = pd.notna(z) and z > PERIPHERALITY_Z_THRESHOLD
+                        q_flag = qflags.get((og, dom_label, str(acc), name), False)
+                        if z_flag and q_flag:
+                            outlier_kind[acc] = "both"
+                        elif z_flag:
+                            outlier_kind[acc] = "z"
+                        elif q_flag:
+                            outlier_kind[acc] = "q"
+            vmin, vmax = og_vrange.get(name, (-1.0, 1.0))
+            modalities_for_domain.append(
+                {
+                    "name": name,
+                    "tip_values": zmap,
+                    "outlier_kind": outlier_kind,
+                    "outlier_tips": set(outlier_kind.keys()),
+                    "cmap": modality_cmaps[name],
+                    "vmin": vmin,
+                    "vmax": vmax,
+                    "cbar_label": MODALITY_LABELS[name]
+                    + (no_data_reason if not has_data_here else ""),
+                }
+            )
+
+        if not any_data:
+            continue
+
+        fig = _draw_annotated_tree_multi(
+            tree,
+            sty=sty,
+            modalities=modalities_for_domain,
+            domain_counts=domain_counts,
+            tip_label_map=tip_label_map,
+            title=(f"{og} — domain{d} · per-tip modality peripherality (outlier dots ringed red)"),
+        )
+        save(og, f"domain{d}_tree.png")
+        plt.close(fig)
+        n_trees += 1
+    return n_trees
+
+
+# ---------------------------------------------------------------------------
+# Species-tree architecture (cell 27). Reuses the arch helpers + tree helpers.
+# ---------------------------------------------------------------------------
+
+_SPECIES_TREE_CACHE = None
+
+
+def _load_species_tree(cfg: Config):
+    """Lazy-load the time-calibrated species tree once per process. Per-OG
+    pruning operates on a copy so the cached object isn't mutated."""
+    global _SPECIES_TREE_CACHE
+    if _SPECIES_TREE_CACHE is None:
+        try:
+            with bio_io.open_for_read(cfg.noveltree_species_tree_uri, mode="r") as fh:
+                txt = fh.read()
+            if isinstance(txt, bytes):
+                txt = txt.decode("utf-8")
+            _SPECIES_TREE_CACHE = Tree(txt, format=1)
+        except Exception as exc:
+            print(
+                f"  [warn] couldn't load species tree from "
+                f"{cfg.noveltree_species_tree_uri} ({type(exc).__name__}): {exc}"
+            )
+            _SPECIES_TREE_CACHE = False
+    return _SPECIES_TREE_CACHE.copy() if _SPECIES_TREE_CACHE else None
+
+
+def _layout_species_tree_with_rows(species_tree, accs_by_species):
+    """Prune the species tree to OG-present taxa, allocate one render row per
+    protein, and compute leaf / internal-node y-coords so multi-protein species
+    span multiple rows with their leaf y centered on the rows.
+
+    Returns (pruned_tree, x_of, y_of, protein_rows) — or (None, {}, {}, []) when
+    no species overlap."""
+    leaves_in_tree = {lf.name for lf in species_tree.get_leaves()}
+    species_in_og = [s for s in accs_by_species if s in leaves_in_tree]
+    if not species_in_og:
+        return None, {}, {}, []
+    t = species_tree.copy()
+    t.prune(species_in_og)
+    t.ladderize()
+    leaves = t.get_leaves()
+
+    protein_rows: list[tuple[str, str, float]] = []
+    y_of: dict = {}
+    y_cursor = 0.0
+    for leaf in leaves:
+        accs = sorted(accs_by_species.get(leaf.name, []))
+        if not accs:
+            y_of[leaf] = y_cursor
+            y_cursor += 1
+            continue
+        start_y = y_cursor
+        for acc in accs:
+            protein_rows.append((acc, leaf.name, y_cursor))
+            y_cursor += 1
+        end_y = y_cursor - 1
+        y_of[leaf] = 0.5 * (start_y + end_y)
+
+    for node in t.traverse("postorder"):
+        if not node.is_leaf():
+            ys = [y_of[c] for c in node.children]
+            y_of[node] = 0.5 * (min(ys) + max(ys))
+
+    x_of: dict = {}
+    for node in t.traverse("preorder"):
+        x_of[node] = 0.0 if node.is_root() else x_of[node.up] + (node.dist or 0.0)
+
+    return t, x_of, y_of, protein_rows
+
+
+def species_architecture(og: str, cfg: Config, sty: dict, read_csv: ReadCsv, save: SaveOG) -> bool:
+    manifest = read_csv(paths.domain_manifest(og, cfg=cfg), sep="\t", comment="#")
+    if manifest is None or manifest.empty or "accession" not in manifest.columns:
+        return False
+    manifest = manifest[manifest["domain_label"].notna()].copy()
+    if manifest.empty:
+        return False
+    manifest["start"] = pd.to_numeric(manifest["start"], errors="coerce").astype("Int64")
+    manifest["end"] = pd.to_numeric(manifest["end"], errors="coerce").astype("Int64")
+
+    full_lengths = _protein_lengths(og, cfg)
+    max_end_per_acc = manifest.groupby("accession")["end"].max().astype(int).to_dict()
+    accessions = sorted(manifest["accession"].unique())
+    for acc in accessions:
+        full_lengths.setdefault(acc, max_end_per_acc.get(acc, 1))
+
+    species_map = _species_map_for_og(og, cfg)
+    # Species tree leaf names use hyphens; the map returns spaces.
+    accs_by_species: dict[str, list[str]] = {}
+    for acc in accessions:
+        sp = species_map.get(acc)
+        if sp is None:
+            continue
+        accs_by_species.setdefault(sp.replace(" ", "-"), []).append(acc)
+    if not accs_by_species:
+        return False
+
+    species_tree = _load_species_tree(cfg)
+    if species_tree is None:
+        return False
+
+    t, x_of, y_of, protein_rows = _layout_species_tree_with_rows(species_tree, accs_by_species)
+    if t is None or not protein_rows:
+        print(
+            f"  [warn] {og}: no overlap with the species tree; skipping species-architecture plot"
+        )
+        return False
+
+    n = len(protein_rows)
+    fig, ax = plt.subplots(figsize=(18, max(3.0, 0.25 * n)))
+    all_labels = sorted(manifest["domain_label"].astype(str).unique())
+    colors = _arch_color_for_labels(all_labels, sty)
+    outlier_accs = _arch_outlier_proteins(og, cfg, read_csv)
+    outlier_flags = _arch_domain_outlier_flags(og, cfg, read_csv)
+
+    arch_max_len = max(full_lengths.get(acc, 1) for acc, _, _ in protein_rows)
+    raw_xmax_tree = max(x_of.values()) if x_of else 1.0
+    # Rescale tree x-coords so the tree panel occupies a fixed fraction of the
+    # architecture panel width (protein lengths dwarf branch lengths).
+    TREE_PANEL_FRAC = 0.5
+    target_tree_width = arch_max_len * TREE_PANEL_FRAC
+    tree_scale = target_tree_width / raw_xmax_tree if raw_xmax_tree > 0 else 1.0
+    x_of = {node: x * tree_scale for node, x in x_of.items()}
+    xmax_tree = target_tree_width
+    gap = 0.05 * (xmax_tree + arch_max_len)
+    arch_x_offset = xmax_tree + gap
+
+    # ---- tree branches ----
+    for node in t.traverse():
+        if not node.is_root():
+            ax.plot(
+                [x_of[node.up], x_of[node]],
+                [y_of[node], y_of[node]],
+                color="black",
+                lw=1.0,
+                zorder=1,
+            )
+    for node in t.traverse():
+        if not node.is_leaf():
+            ys = [y_of[c] for c in node.children]
+            ax.plot(
+                [x_of[node], x_of[node]],
+                [min(ys), max(ys)],
+                color="black",
+                lw=1.0,
+                zorder=1,
+            )
+
+    # ---- connectors: thin dotted from each leaf to its protein rows ----
+    for leaf in t.get_leaves():
+        leaf_x = x_of[leaf]
+        for _acc, sp, y_row in protein_rows:
+            if sp == leaf.name:
+                ax.plot(
+                    [leaf_x, arch_x_offset],
+                    [y_of[leaf], y_row],
+                    color=sty["grid_muted"],
+                    lw=0.6,
+                    linestyle=":",
+                    zorder=1,
+                )
+
+    # ---- architecture rows (reuses _arch_draw_protein_row) ----
+    bar_height = 0.7
+    seen: set[str] = set()
+    for acc, sp, y_row in protein_rows:
+        prot_len = full_lengths.get(acc, 1)
+        ax.barh(
+            y_row,
+            prot_len,
+            left=arch_x_offset,
+            height=bar_height,
+            color=sty["bar_bg"],
+            edgecolor=sty["bar_edge"],
+            lw=0.3,
+        )
+        # Shift segment coords into the architecture panel; cast to int AFTER
+        # summing the float offset (casting first truncates ~1 residue).
+        row_df = manifest[manifest["accession"] == acc].sort_values("start").copy()
+        row_df["start"] = (row_df["start"].astype(int) + arch_x_offset).astype(int)
+        row_df["end"] = (row_df["end"].astype(int) + arch_x_offset).astype(int)
+        _arch_draw_protein_row(
+            ax,
+            row_df,
+            y_row,
+            bar_height,
+            colors,
+            prot_len,
+            seen,
+            accession=acc,
+            outlier_flags=outlier_flags,
+        )
+        text_x = arch_x_offset + prot_len + 0.01 * arch_max_len
+        label_color = sty["label_outlier"] if acc in outlier_accs else "black"
+        label_weight = "bold" if acc in outlier_accs else "normal"
+        species_pretty = sp.replace("-", " ")
+        ax.text(
+            text_x,
+            y_row,
+            f"{acc} · {species_pretty}",
+            va="center",
+            ha="left",
+            fontsize=7,
+            family="monospace",
+            color=label_color,
+            weight=label_weight,
+        )
+
+    # ---- cosmetics ----
+    ax.set_xlim(-0.02 * xmax_tree, arch_x_offset + arch_max_len * 1.7)
+    ax.set_ylim(n + 0.5, -1.8)
+    ax.set_yticks([])
+    ax.set_xticks([])
+    for side in ("top", "right", "left", "bottom"):
+        ax.spines[side].set_visible(False)
+    ax.text(
+        xmax_tree / 2,
+        -1.4,
+        "species tree (time-calibrated)",
+        ha="center",
+        va="bottom",
+        fontsize=8,
+        color="dimgray",
+    )
+    ax.text(
+        arch_x_offset + arch_max_len / 2,
+        -1.4,
+        f"domain architecture (max {arch_max_len} aa)",
+        ha="center",
+        va="bottom",
+        fontsize=8,
+        color="dimgray",
+    )
+
+    n_species = len(t.get_leaves())
+    suffix = f"; {len(outlier_accs)} outlier(s) in red" if outlier_accs else ""
+    ax.set_title(
+        f"{og} — domain architecture on the species tree "
+        f"({n_species} species, {n} proteins{suffix})\n"
+        "per-domain suffix 'o-o' (bold) = outlier in "
+        "patristic/physchem/structural; '---' = not flagged",
+        fontsize=10,
+    )
+
+    handles, labels = ax.get_legend_handles_labels()
+    by_lab = dict(zip(labels, handles, strict=False))
+    if by_lab:
+        ax.legend(
+            by_lab.values(),
+            by_lab.keys(),
+            bbox_to_anchor=(0.5, -0.02 - 0.04 * (n > 30)),
+            loc="upper center",
+            frameon=False,
+            ncol=min(len(by_lab), 6),
+            fontsize=8,
+            title="domains",
+        )
+    plt.tight_layout()
+    save(og, "species_architecture.png")
+    plt.close(fig)
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Gene-tree architecture (cell 29). Driven by the OG's gene family tree.
+# ---------------------------------------------------------------------------
+
+
+def _accession_from_gene_tree_leaf(name: str) -> str:
+    """Gene-tree leaves are typically `'Species-name|Accession|...'`. Fall back
+    to the bare leaf name when there's no pipe."""
+    if "|" in name:
+        parts = name.split("|")
+        if len(parts) >= 2 and parts[1]:
+            return parts[1]
+    return name
+
+
+def _layout_gene_tree_with_rows(tree, accessions_in_og):
+    """Prune the gene tree to leaves whose accession is in the OG manifest, then
+    assign one render row per leaf. Returns (pruned_tree, x_of, y_of,
+    protein_rows) — or (None, {}, {}, []) when no leaves survive."""
+    leaf_to_acc = {
+        leaf.name: _accession_from_gene_tree_leaf(leaf.name) for leaf in tree.get_leaves()
+    }
+    keep_leaf_names = [name for name, acc in leaf_to_acc.items() if acc in accessions_in_og]
+    if not keep_leaf_names:
+        return None, {}, {}, []
+    t = tree.copy()
+    t.prune(keep_leaf_names)
+    t.ladderize()
+
+    protein_rows: list[tuple[str, object, float]] = []
+    y_of: dict = {}
+    for i, leaf in enumerate(t.get_leaves()):
+        acc = _accession_from_gene_tree_leaf(leaf.name)
+        protein_rows.append((acc, leaf, float(i)))
+        y_of[leaf] = float(i)
+
+    for node in t.traverse("postorder"):
+        if not node.is_leaf():
+            ys = [y_of[c] for c in node.children]
+            y_of[node] = 0.5 * (min(ys) + max(ys))
+
+    x_of: dict = {}
+    for node in t.traverse("preorder"):
+        x_of[node] = 0.0 if node.is_root() else x_of[node.up] + (node.dist or 0.0)
+
+    return t, x_of, y_of, protein_rows
+
+
+def gene_tree_architecture(
+    og: str, cfg: Config, sty: dict, read_csv: ReadCsv, save: SaveOG
+) -> bool:
+    manifest = read_csv(paths.domain_manifest(og, cfg=cfg), sep="\t", comment="#")
+    if manifest is None or manifest.empty or "accession" not in manifest.columns:
+        return False
+    manifest = manifest[manifest["domain_label"].notna()].copy()
+    if manifest.empty:
+        return False
+    manifest["start"] = pd.to_numeric(manifest["start"], errors="coerce").astype("Int64")
+    manifest["end"] = pd.to_numeric(manifest["end"], errors="coerce").astype("Int64")
+
+    full_lengths = _protein_lengths(og, cfg)
+    max_end_per_acc = manifest.groupby("accession")["end"].max().astype(int).to_dict()
+    accessions = sorted(manifest["accession"].unique())
+    for acc in accessions:
+        full_lengths.setdefault(acc, max_end_per_acc.get(acc, 1))
+    accessions_set = set(accessions)
+
+    try:
+        gene_tree_uri = _find_tree_uri(og, "original", cfg=cfg)
+    except Exception as exc:
+        print(
+            f"  [warn] {og}: couldn't locate gene tree ({type(exc).__name__}: {exc}); "
+            "skipping gene-tree architecture"
+        )
+        return False
+    if gene_tree_uri is None:
+        print(f"  [warn] {og}: no 'original' gene tree found under noveltree_tree_prefix; skipping")
+        return False
+
+    tree = _read_newick(gene_tree_uri)
+    if tree is None:
+        return False
+    tree = _midpoint_root(tree)
+
+    t, x_of, y_of, protein_rows = _layout_gene_tree_with_rows(tree, accessions_set)
+    if t is None or not protein_rows:
+        print(f"  [warn] {og}: no manifest-accession overlap with the gene tree leaves; skipping")
+        return False
+
+    species_map = _species_map_for_og(og, cfg)
+
+    n = len(protein_rows)
+    fig, ax = plt.subplots(figsize=(18, max(3.0, 0.25 * n)))
+    all_labels = sorted(manifest["domain_label"].astype(str).unique())
+    colors = _arch_color_for_labels(all_labels, sty)
+    outlier_accs = _arch_outlier_proteins(og, cfg, read_csv)
+    outlier_flags = _arch_domain_outlier_flags(og, cfg, read_csv)
+
+    arch_max_len = max(full_lengths.get(acc, 1) for acc, _, _ in protein_rows)
+    raw_xmax_tree = max(x_of.values()) if x_of else 1.0
+    TREE_PANEL_FRAC = 0.5
+    target_tree_width = arch_max_len * TREE_PANEL_FRAC
+    tree_scale = target_tree_width / raw_xmax_tree if raw_xmax_tree > 0 else 1.0
+    x_of = {node: x * tree_scale for node, x in x_of.items()}
+    xmax_tree = target_tree_width
+    gap = 0.05 * (xmax_tree + arch_max_len)
+    arch_x_offset = xmax_tree + gap
+
+    # ---- tree branches ----
+    for node in t.traverse():
+        if not node.is_root():
+            ax.plot(
+                [x_of[node.up], x_of[node]],
+                [y_of[node], y_of[node]],
+                color="black",
+                lw=1.0,
+                zorder=1,
+            )
+    for node in t.traverse():
+        if not node.is_leaf():
+            ys = [y_of[c] for c in node.children]
+            ax.plot(
+                [x_of[node], x_of[node]],
+                [min(ys), max(ys)],
+                color="black",
+                lw=1.0,
+                zorder=1,
+            )
+
+    # ---- connectors: one-to-one (gene-tree leaves are proteins) ----
+    for _acc, leaf, y_row in protein_rows:
+        ax.plot(
+            [x_of[leaf], arch_x_offset],
+            [y_of[leaf], y_row],
+            color=sty["grid_muted"],
+            lw=0.6,
+            linestyle=":",
+            zorder=1,
+        )
+
+    # ---- architecture rows ----
+    bar_height = 0.7
+    seen: set[str] = set()
+    for acc, _leaf, y_row in protein_rows:
+        prot_len = full_lengths.get(acc, 1)
+        ax.barh(
+            y_row,
+            prot_len,
+            left=arch_x_offset,
+            height=bar_height,
+            color=sty["bar_bg"],
+            edgecolor=sty["bar_edge"],
+            lw=0.3,
+        )
+        row_df = manifest[manifest["accession"] == acc].sort_values("start").copy()
+        row_df["start"] = (row_df["start"].astype(int) + arch_x_offset).astype(int)
+        row_df["end"] = (row_df["end"].astype(int) + arch_x_offset).astype(int)
+        _arch_draw_protein_row(
+            ax,
+            row_df,
+            y_row,
+            bar_height,
+            colors,
+            prot_len,
+            seen,
+            accession=acc,
+            outlier_flags=outlier_flags,
+        )
+        text_x = arch_x_offset + prot_len + 0.01 * arch_max_len
+        label_color = sty["label_outlier"] if acc in outlier_accs else "black"
+        label_weight = "bold" if acc in outlier_accs else "normal"
+        sp = species_map.get(acc, "")
+        sp_pretty = (" · " + sp) if sp else ""
+        ax.text(
+            text_x,
+            y_row,
+            f"{acc}{sp_pretty}",
+            va="center",
+            ha="left",
+            fontsize=7,
+            family="monospace",
+            color=label_color,
+            weight=label_weight,
+        )
+
+    # ---- cosmetics ----
+    ax.set_xlim(-0.02 * xmax_tree, arch_x_offset + arch_max_len * 1.7)
+    ax.set_ylim(n + 0.5, -1.8)
+    ax.set_yticks([])
+    ax.set_xticks([])
+    for side in ("top", "right", "left", "bottom"):
+        ax.spines[side].set_visible(False)
+    ax.text(
+        xmax_tree / 2,
+        -1.4,
+        "gene family tree (NovelTree 'original' / IQ-Tree, midpoint-rooted)",
+        ha="center",
+        va="bottom",
+        fontsize=8,
+        color="dimgray",
+    )
+    ax.text(
+        arch_x_offset + arch_max_len / 2,
+        -1.4,
+        f"domain architecture (max {arch_max_len} aa)",
+        ha="center",
+        va="bottom",
+        fontsize=8,
+        color="dimgray",
+    )
+
+    suffix = f"; {len(outlier_accs)} outlier(s) in red" if outlier_accs else ""
+    ax.set_title(
+        f"{og} — domain architecture on the gene family tree "
+        f"({n} proteins{suffix})\n"
+        "per-domain suffix 'o-o' (bold) = outlier in "
+        "patristic/physchem/structural; '---' = not flagged",
+        fontsize=10,
+    )
+
+    handles, labels = ax.get_legend_handles_labels()
+    by_lab = dict(zip(labels, handles, strict=False))
+    if by_lab:
+        ax.legend(
+            by_lab.values(),
+            by_lab.keys(),
+            bbox_to_anchor=(0.5, -0.02 - 0.04 * (n > 30)),
+            loc="upper center",
+            frameon=False,
+            ncol=min(len(by_lab), 6),
+            fontsize=8,
+            title="domains",
+        )
+    plt.tight_layout()
+    save(og, "gene_tree_architecture.png")
+    plt.close(fig)
+    return True
