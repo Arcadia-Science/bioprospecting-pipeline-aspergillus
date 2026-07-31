@@ -1857,3 +1857,35 @@ def gene_tree_architecture(
     save(og, "gene_tree_architecture.png")
     plt.close(fig)
     return True
+
+
+# ---------------------------------------------------------------------------
+# Per-OG driver — renders every per-OG figure for one orthogroup.
+# ---------------------------------------------------------------------------
+
+
+def render_og(
+    og: str,
+    cfg: Config,
+    sty: dict,
+    ogs_df: pd.DataFrame,
+    read_csv: ReadCsv,
+    save: SaveOG,
+    qflags: dict,
+    effective_mode: str,
+) -> None:
+    """Render every per-OG figure for one orthogroup, in the notebook's cell
+    order (so gallery ordering is unchanged). The full-mode-only families
+    (tm_vs_seqid, patristic_orig_vs_time, tm_vs_seq_divergence) are gated on
+    ``effective_mode``. This is the unit the Batch per-OG figure step fans out —
+    one call per task."""
+    domain_outlier_pca(og, cfg, sty, ogs_df, read_csv, save, qflags)
+    rf_per_domain(og, cfg, sty, read_csv, save)
+    domain_trees(og, cfg, sty, ogs_df, read_csv, save, qflags)
+    architecture(og, cfg, sty, read_csv, save)
+    species_architecture(og, cfg, sty, read_csv, save)
+    gene_tree_architecture(og, cfg, sty, read_csv, save)
+    if effective_mode == "full":
+        tm_vs_seqid(og, cfg, sty, read_csv, save)
+        patristic_orig_vs_time(og, cfg, sty, read_csv, save)
+        tm_vs_seq_divergence(og, cfg, sty, ogs_df, read_csv, save)
