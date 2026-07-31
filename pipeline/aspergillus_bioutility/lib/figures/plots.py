@@ -453,3 +453,193 @@ def tm_vs_seqid(og: str, cfg: Config, sty: dict, read_csv: ReadCsv, save: SaveOG
     save(og, "tm_vs_seqid.png")
     plt.close(fig)
     return True
+
+
+def _tmseq_regression_annot(ax, x, y, *, color, label=None) -> None:
+    mask = np.isfinite(x) & np.isfinite(y)
+    if int(mask.sum()) < 3 or np.std(x[mask]) == 0 or np.std(y[mask]) == 0:
+        return
+    xv, yv = x[mask], y[mask]
+    slope, icpt, r, _, _ = scipy_stats.linregress(xv, yv)
+    rho, _ = scipy_stats.spearmanr(xv, yv)
+    xs = np.linspace(xv.min(), xv.max(), 50)
+    ax.plot(xs, slope * xs + icpt, color=color, lw=1.4, ls="--", alpha=0.85)
+    txt = f"r={r:.2f}  rho={rho:.2f}  n={int(mask.sum())}"
+    if label:
+        txt = f"{label}: {txt}"
+    ax.text(
+        0.04,
+        0.96,
+        txt,
+        transform=ax.transAxes,
+        va="top",
+        ha="left",
+        fontsize=9,
+        color=color,
+        bbox=dict(boxstyle="round,pad=0.3", fc="white", alpha=0.85, ec="#ccc"),
+    )
+
+
+def _tmseq_outlier_accessions(
+    og: str, domain_label: str, cfg: Config, read_csv: ReadCsv
+) -> tuple[set, set]:
+    """Return (structural_outliers, patristic_outliers) accession sets for one
+    (OG, domain), reading the per-OG peripherality CSVs. Missing modality or
+    missing rows → empty set (no recolour applied)."""
+    struct_out: set[str] = set()
+    patr_out: set[str] = set()
+
+    s_df = read_csv(paths.structural_peripherality(og, cfg=cfg))
+    if s_df is not None and not s_df.empty and "is_structural_outlier" in s_df.columns:
+        sub = s_df[s_df.get("domain", "") == domain_label] if "domain" in s_df.columns else s_df
+        struct_out = set(
+            sub.loc[sub["is_structural_outlier"].astype(bool), "accession"]
+            .dropna()
+            .astype(str)
+            .unique()
+        )
+
+    p_df = read_csv(paths.patristic_peripherality(og, cfg=cfg))
+    if p_df is not None and not p_df.empty and "is_patristic_outlier" in p_df.columns:
+        # patristic uses `leaf` as the id-column at source
+        id_col = (
+            "leaf"
+            if "leaf" in p_df.columns
+            else ("accession" if "accession" in p_df.columns else None)
+        )
+        if id_col is not None:
+            sub = p_df[p_df.get("domain", "") == domain_label] if "domain" in p_df.columns else p_df
+            patr_out = set(
+                sub.loc[sub["is_patristic_outlier"].astype(bool), id_col]
+                .dropna()
+                .astype(str)
+                .unique()
+            )
+    return struct_out, patr_out
+
+
+def tm_vs_seq_divergence(
+    og: str, cfg: Config, sty: dict, ogs_df: pd.DataFrame, read_csv: ReadCsv, save: SaveOG
+) -> int:
+    """Per-(OG, domain) TM-score vs sequence-divergence scatter, coloured by
+    structural / patristic outlier membership. Returns the number of (OG, domain)
+    panels drawn."""
+    color_kept = sty["tm_kept"]
+    color_length = sty["tm_length"]
+    color_struct = sty["outlier_z"]
+    color_patr = sty["outlier_q"]
+    color_both = sty["outlier_both"]
+
+    n_dom = int(ogs_df.loc[ogs_df["orthogroup"] == og, "n_clusters"].iloc[0])
+    if not (1 <= n_dom <= 12):
+        return 0
+    drawn = 0
+    for d in range(1, n_dom + 1):
+        domain_label = f"domain{d}"
+        pairs_df = read_csv(paths.domain_tm_pairs(og, d, cfg=cfg))
+        if pairs_df is None or pairs_df.empty or "tm_avg" not in pairs_df.columns:
+            continue
+        if not ({"column_identity", "shorter_identity"} & set(pairs_df.columns)):
+            # No sequence-identity columns -> no useful comparison plot.
+            continue
+
+        # Length-outlier mask (wins over modality colors)
+        if "outlier_pair" in pairs_df.columns:
+            length_pair = pairs_df["outlier_pair"].astype(bool).to_numpy()
+        else:
+            length_pair = np.zeros(len(pairs_df), dtype=bool)
+
+        # Modality outlier sets for this (OG, domain)
+        struct_out, patr_out = _tmseq_outlier_accessions(og, domain_label, cfg, read_csv)
+
+        # Per-pair: does either member sit in the structural/patristic outlier set?
+        acc_a = pairs_df["acc_a"].astype(str).to_numpy()
+        acc_b = pairs_df["acc_b"].astype(str).to_numpy()
+        pair_has_struct = np.array(
+            [(a in struct_out) or (b in struct_out) for a, b in zip(acc_a, acc_b, strict=False)]
+        )
+        pair_has_patr = np.array(
+            [(a in patr_out) or (b in patr_out) for a, b in zip(acc_a, acc_b, strict=False)]
+        )
+
+        # Classify pair color. Length-outlier first (wins), then modality combos.
+        n = len(pairs_df)
+        category = np.full(n, "kept", dtype=object)
+        category[pair_has_struct & ~pair_has_patr] = "struct"
+        category[~pair_has_struct & pair_has_patr] = "patr"
+        category[pair_has_struct & pair_has_patr] = "both"
+        category[length_pair] = "length"  # overrides everything
+
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.6), sharey=True)
+        for ax, xcol, panel_title in [
+            (ax1, "column_identity", "column identity (MSA-aligned)"),
+            (ax2, "shorter_identity", "identity / shorter sequence"),
+        ]:
+            if xcol not in pairs_df.columns:
+                ax.set_visible(False)
+                continue
+            x_all = pairs_df[xcol].astype(float).to_numpy()
+            y_all = pairs_df["tm_avg"].astype(float).to_numpy()
+
+            # ax/x_all/y_all bound as defaults (loop vars) — drawn immediately,
+            # so this is behaviour-identical and silences B023.
+            def _draw(
+                label_mask, *, color, marker_label, filled=True, ax=ax, x_all=x_all, y_all=y_all
+            ):
+                if not label_mask.any():
+                    return
+                if filled:
+                    ax.scatter(
+                        x_all[label_mask],
+                        y_all[label_mask],
+                        s=22,
+                        color=color,
+                        alpha=0.75,
+                        edgecolor="white",
+                        linewidth=0.3,
+                        label=f"{marker_label} (n={int(label_mask.sum())})",
+                        zorder=3,
+                    )
+                else:
+                    ax.scatter(
+                        x_all[label_mask],
+                        y_all[label_mask],
+                        s=22,
+                        facecolors="none",
+                        edgecolors=color,
+                        linewidths=0.9,
+                        alpha=0.7,
+                        label=f"{marker_label} (n={int(label_mask.sum())})",
+                        zorder=2,
+                    )
+
+            # Draw in z-order: kept first, then modality colors on top, then
+            # length-outliers as hollow grey on top so they remain visible.
+            _draw(category == "kept", color=color_kept, marker_label="kept pair")
+            _draw(category == "struct", color=color_struct, marker_label="structural outlier")
+            _draw(category == "patr", color=color_patr, marker_label="patristic outlier")
+            _draw(category == "both", color=color_both, marker_label="both modalities")
+            _draw(
+                category == "length",
+                color=color_length,
+                marker_label="length outlier",
+                filled=False,
+            )
+
+            # All non-length-outlier pairs feed the regression (kept + struct + patr + both).
+            # Length-outlier pairs are excluded; their TM ↔ identity relationship is
+            # dominated by chain-length mismatch.
+            reg_mask = ~length_pair
+            _tmseq_regression_annot(ax, x_all[reg_mask], y_all[reg_mask], color=color_kept)
+            ax.set_xlabel(panel_title)
+            ax.set_xlim(-0.02, 1.02)
+            ax.set_ylim(-0.02, 1.05)
+            ax.grid(alpha=0.25)
+            ax.legend(loc="lower right", fontsize=7, frameon=False)
+        ax1.set_ylabel("TM-score (avg of both normalisations)")
+        fig.suptitle(f"{og} — domain{d} · TM vs sequence divergence", fontsize=11)
+        plt.tight_layout(rect=(0, 0, 1, 0.96))
+        save(og, f"domain{d}_tm_vs_seq.png")
+        plt.close(fig)
+        drawn += 1
+    return drawn
