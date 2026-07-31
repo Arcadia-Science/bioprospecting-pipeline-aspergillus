@@ -72,8 +72,10 @@ process RUN_STEP {
             --out \$PWD/${og}.csv
         """
     stub:
+        // Emit gate_open=true so `-stub-run` passes the early-stop gate and
+        // exercises the full downstream DAG (incl. the figure fan-out).
         """
-        printf 'orthogroup\\n${og}\\n' > ${og}.csv
+        printf 'orthogroup,gate_open\\n${og},true\\n' > ${og}.csv
         """
 }
 
@@ -152,24 +154,52 @@ process TRIAGE {
         """
 }
 
-// Figures reduce. Drives the figures notebook (which chdir's to repo_root itself),
-// reading the published summaries + triage output and writing data/figures +
-// outlier_summary.csv. `ordering` gates it after triage (or aggregates if triage
-// is skipped).
-process FIGURES {
-    tag "figures"
+// Per-OG figure render (fan-out) — one task per orthogroup. Reads the OG's
+// artifacts from S3 + the driver tables (domain_index, cross_modality) per
+// `figure_driver_source`, renders every per-OG figure, mirrors PNGs to S3.
+// `gate` (triage sentinel, or summaries when triage is skipped) orders it after
+// cross_modality exists.
+process FIGURE_OG {
+    tag "figure_og:${og}"
     input:
-        path ordering
+        tuple val(og), path(gate)
     output:
-        path "figures.done"
+        path "figure_og_${og}.done"
     script:
+        def local_dir = params.figure_local_dir ? "--local-dir ${params.figure_local_dir}" : ""
         """
-        python -m aspergillus_bioutility.steps.make_figures \\
-            --run-id ${params.run_id} --project-root ${params.repo_root}
-        touch figures.done
+        python -m aspergillus_bioutility.steps.figure_og \\
+            --og ${og} --run-id ${params.run_id} \\
+            --config ${params.run_step_config} --base-dir ${params.run_step_base_dir} \\
+            --driver-source ${params.figure_driver_source} ${local_dir}
+        touch figure_og_${og}.done
         """
     stub:
         """
-        touch figures.done
+        touch figure_og_${og}.done
+        """
+}
+
+// Global figures reduce: the 6 corpus figures + the browsable gallery. Collects
+// every FIGURE_OG sentinel (barrier) so the gallery sees every per-OG figure.
+process FIGURES_AGGREGATE {
+    tag "figures_aggregate"
+    input:
+        path per_og_done
+        path gate
+    output:
+        path "figures_aggregate.done"
+    script:
+        def local_dir = params.figure_local_dir ? "--local-dir ${params.figure_local_dir}" : ""
+        """
+        python -m aspergillus_bioutility.steps.figures_aggregate \\
+            --run-id ${params.run_id} \\
+            --config ${params.run_step_config} --base-dir ${params.run_step_base_dir} \\
+            --driver-source ${params.figure_driver_source} ${local_dir}
+        touch figures_aggregate.done
+        """
+    stub:
+        """
+        touch figures_aggregate.done
         """
 }
