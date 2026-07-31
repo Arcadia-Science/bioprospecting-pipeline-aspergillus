@@ -19,11 +19,15 @@ plotting logic is shared verbatim with no duplication:
 
 from __future__ import annotations
 from collections.abc import Callable
+from io import StringIO
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from Bio import SeqIO
+from matplotlib.gridspec import GridSpec
 
+from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import Config
 
@@ -135,5 +139,204 @@ def patristic_orig_vs_time(
     ax.set_title(f"{og} — original vs time-calibrated")
     plt.tight_layout()
     save(og, "patristic_orig_vs_time.png")
+    plt.close(fig)
+    return True
+
+
+def _pca_domain_seq_lengths(og: str, d: int, cfg: Config) -> list[int]:
+    """Domain-slice lengths for (og, domain d) from the per-domain combined FASTA —
+    every member, including the ones the physchem length filter later drops. [] if
+    the FASTA is missing/unreadable."""
+    uri = paths.domain_fasta(og, d, cfg=cfg)
+    try:
+        if not bio_io.exists(uri):
+            return []
+        with bio_io.open_for_read(uri, mode="r") as fh:
+            text = fh.read()
+        if isinstance(text, bytes):
+            text = text.decode("utf-8")
+    except Exception as exc:
+        print(f"[skip] length hist: couldn't read {uri}: {type(exc).__name__}")
+        return []
+    return [len(str(rec.seq)) for rec in SeqIO.parse(StringIO(text), "fasta")]
+
+
+def _pca_draw_length_hist(
+    ax_h, lengths: list[int], sty: dict, len_n_sd: float, len_pad: float, show_legend: bool = False
+) -> None:
+    """Draw the kept (black) / length-excluded (grey) domain-length histogram into the
+    marginal strip `ax_h`, with dotted lines at the filter bounds. x-axis in residues,
+    ticks/label on top so they sit away from the PCA panel below."""
+    ax_h.set_yticks([])
+    for s in ("top", "right", "left"):
+        ax_h.spines[s].set_visible(False)
+    if not lengths:
+        ax_h.set_xticks([])
+        return
+    arr = np.asarray(lengths, dtype=float)
+    mean = float(arr.mean())
+    sd = float(arr.std(ddof=1)) if arr.size > 1 else 0.0
+    half = len_n_sd * sd + len_pad
+    lo, hi = mean - half, mean + half
+    kept = arr[(arr >= lo) & (arr <= hi)]
+    excl = arr[(arr < lo) | (arr > hi)]
+    nbins = int(min(30, max(8, arr.size // 3)))
+    bins = np.histogram_bin_edges(arr, bins=nbins)
+    if excl.size:
+        ax_h.hist(
+            excl,
+            bins=bins,
+            color=sty["hist_excluded"],
+            edgecolor="none",
+            label=f"length-excluded (n={excl.size})",
+        )
+    ax_h.hist(
+        kept, bins=bins, color=sty["hist_kept"], edgecolor="none", label=f"kept (n={kept.size})"
+    )
+    if excl.size:
+        ax_h.axvline(lo, color=sty["bound_line"], lw=0.6, ls=":")
+        ax_h.axvline(hi, color=sty["bound_line"], lw=0.6, ls=":")
+    ax_h.xaxis.set_label_position("top")
+    ax_h.xaxis.tick_top()
+    ax_h.tick_params(axis="x", labelsize=6, pad=1, length=2)
+    ax_h.tick_params(axis="y", left=False)
+    ax_h.set_xlabel("domain length (aa)", fontsize=6, labelpad=1)
+    if show_legend:
+        ax_h.legend(
+            loc="upper left", fontsize=5, frameon=False, handlelength=1.0, borderaxespad=0.2
+        )
+
+
+def domain_outlier_pca(
+    og: str,
+    cfg: Config,
+    sty: dict,
+    ogs_df: pd.DataFrame,
+    read_csv: ReadCsv,
+    save: SaveOG,
+    qflags: dict,
+) -> bool:
+    len_n_sd = cfg.analysis.filters.length_sd
+    len_pad = cfg.analysis.filters.length_pad_aa
+    n_dom = int(ogs_df.loc[ogs_df["orthogroup"] == og, "n_clusters"].iloc[0])
+    if not (1 <= n_dom <= 12):
+        return False
+    panels = []
+    for d in range(1, n_dom + 1):
+        df = read_csv(paths.domain_outlier_table(og, d, cfg=cfg), sep="\t")
+        if df is None or df.empty or "pc1" not in df.columns:
+            continue
+        panels.append((d, df))
+    if not panels:
+        return False
+    cols = len(panels)
+    # 2 rows per column: a short length-histogram strip on top, the PCA below.
+    # constrained_layout handles the mixed GridSpec rows cleanly (tight_layout warns
+    # and mis-sizes with the marginal strips).
+    fig = plt.figure(figsize=(4.2 * cols, 4.4), constrained_layout=True)
+    gs = GridSpec(2, cols, height_ratios=[1, 4.5], figure=fig)
+    for j, (d, df) in enumerate(panels):
+        ax_h = fig.add_subplot(gs[0, j])
+        _pca_draw_length_hist(
+            ax_h, _pca_domain_seq_lengths(og, d, cfg), sty, len_n_sd, len_pad, show_legend=(j == 0)
+        )
+        ax = fig.add_subplot(gs[1, j])
+        # `flagged` in domain_properties; `iso_outlier` in properties_outliers.
+        # `flagged` is algebraically equivalent to the triage's
+        # `is_physchem_outlier` (z-threshold) — same protein set.
+        flag_col = "flagged" if "flagged" in df.columns else "iso_outlier"
+        z_mask = (
+            df[flag_col].astype(bool)
+            if flag_col in df.columns
+            else pd.Series([False] * len(df), index=df.index)
+        )
+        # FDR q-flag lookup from cross_modality.csv (passed in as `qflags`).
+        # Falls back to all-False when cross_modality isn't available — PCA
+        # degrades to the old z-only view.
+        id_col = (
+            "protein_id" if "protein_id" in df.columns else ("id" if "id" in df.columns else None)
+        )
+        dom_label = f"domain{d}"
+
+        def _accession_of(raw_id: str) -> str:
+            """Bare UniProt accession from a pipe-delimited protein_id header."""
+            s = str(raw_id)
+            return s.split("|", 1)[0] if "|" in s else s
+
+        if id_col is not None:
+            # Default-arg binding of the loop vars (og/dom_label) — the apply runs
+            # immediately, so this is behaviour-identical and silences B023.
+            q_mask = df[id_col].apply(
+                lambda raw, _og=og, _dl=dom_label: qflags.get(
+                    (_og, _dl, _accession_of(raw), "physchem"), False
+                )
+            )
+        else:
+            q_mask = pd.Series([False] * len(df), index=df.index)
+        # Partition into the 4 categories (matches the tree-ring scheme).
+        kind = pd.Series("none", index=df.index)
+        kind[z_mask & ~q_mask] = "z"
+        kind[~z_mask & q_mask] = "q"
+        kind[z_mask & q_mask] = "both"
+        # Non-outliers: default blue cloud.
+        none_idx = kind == "none"
+        ax.scatter(
+            df.loc[none_idx, "pc1"],
+            df.loc[none_idx, "pc2"],
+            s=22,
+            color=sty["nonoutlier"],
+            alpha=0.55,
+            edgecolor="white",
+            linewidth=0.4,
+        )
+        # Outlier groups: red (z-only), tab:blue (q-only), purple (both).
+        # Same convention as the multi-modality tree rings + sparkline outlines.
+        kind_colors = {"z": sty["outlier_z"], "q": sty["outlier_q"], "both": sty["outlier_both"]}
+        for k, kcolor in kind_colors.items():
+            idx = kind == k
+            n_k = int(idx.sum())
+            if n_k == 0:
+                continue
+            label = {"z": "z-only", "q": "q-only", "both": "z+q"}[k]
+            ax.scatter(
+                df.loc[idx, "pc1"],
+                df.loc[idx, "pc2"],
+                s=44,
+                color=kcolor,
+                alpha=0.9,
+                edgecolor="black",
+                linewidth=0.5,
+                label=f"{label} (n={n_k})",
+            )
+        # Annotate every outlier (any category) with its accession, colored
+        # to match its dot — so a quick scan tells you which test flagged it.
+        outliers_any = kind != "none"
+        if id_col is not None and int(outliers_any.sum()) > 0:
+            xr = (df["pc1"].max() - df["pc1"].min()) * 0.03 or 0.03  # label offset from the dot
+            for _, row in df.loc[outliers_any].iterrows():
+                ax.annotate(
+                    _accession_of(row[id_col]),
+                    xy=(row["pc1"], row["pc2"]),
+                    xytext=(row["pc1"] + xr, row["pc2"]),
+                    fontsize=7,
+                    color=kind_colors[kind.loc[row.name]],
+                    ha="left",
+                    va="center",
+                    zorder=6,
+                )
+        mask = outliers_any  # back-compat: legend/title logic below still uses `mask`
+        ax.axhline(0, color=sty["axis_zero"], linewidth=0.4, alpha=0.5)
+        ax.axvline(0, color=sty["axis_zero"], linewidth=0.4, alpha=0.5)
+        ax.set_xlabel("PC1")
+        ax.set_ylabel("PC2")
+        ax.set_title(f"domain{d}")
+        if int(mask.sum()) > 0:
+            ax.legend(loc="best", fontsize=8)
+    fig.suptitle(
+        f"{og} — per-domain physchem PCA  (top strip: domain-length distribution, "
+        "black = kept / grey = length-excluded)",
+        fontsize=10,
+    )
+    save(og, "domain_outlier_pca.png")
     plt.close(fig)
     return True
