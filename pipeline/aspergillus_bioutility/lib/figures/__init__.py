@@ -46,7 +46,13 @@ def mirror_figure_to_s3(local_path: Path, uri: str) -> None:
     """Copy an already-rendered local figure to `uri` so the run's S3 figures
     prefix carries a durable copy of every PNG. Atomic on S3 (writes to
     `<key>.partial` then renames; see `bio_io.open_for_write`). The local file
-    stays the gallery's source — this mirrors, it does not move."""
+    stays the gallery's source — this mirrors, it does not move.
+
+    No-op when ``ASP_NO_S3_MIRROR`` is set in the environment: the local
+    figure-parity harness renders with this flag so a render can never
+    overwrite the run's real S3 figures."""
+    if os.environ.get("ASP_NO_S3_MIRROR"):
+        return
     data = Path(local_path).read_bytes()
     with bio_io.open_for_write(uri, mode="wb") as fh:
         fh.write(data)

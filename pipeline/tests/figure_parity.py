@@ -1,0 +1,176 @@
+"""Figure-parity harness for the notebook->library extraction.
+
+The safety net for moving ~1,900 lines of plotting out of
+``notebooks/make_figures.ipynb`` into ``lib/figures``: render the figures both
+before and after the move and prove no PNG changed.
+
+Not a ``test_*`` module (pytest does not auto-collect it): rendering needs S3
+credentials + the real run's artifacts and takes minutes, so it is driven
+explicitly, e.g.::
+
+    import sys; sys.path.insert(0, "pipeline/tests")
+    import figure_parity as fp
+    g = fp.render_notebook("golden",    run_id="2026_07_trial01", max_per_og=3)
+    c = fp.render_notebook("candidate", run_id="2026_07_trial01", max_per_og=3)
+    print(fp.format_report(fp.compare_figure_dirs(g, c)))
+
+`render_notebook` renders a COPY of the tracked notebook (never touches it) into
+an isolated local dir with ``ASP_NO_S3_MIRROR=1`` so a render can never
+overwrite the run's real S3 figures. `compare_figure_dirs` compares decoded
+pixels (not raw bytes, which can differ in PNG metadata) within tolerance.
+"""
+
+from __future__ import annotations
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+NOTEBOOK = REPO_ROOT / "pipeline" / "notebooks" / "make_figures.ipynb"
+DEFAULT_OUT_ROOT = Path("/tmp/figparity")
+
+
+def render_notebook(
+    tag: str,
+    run_id: str,
+    max_per_og: int = 3,
+    style: str = "default",
+    out_root: Path = DEFAULT_OUT_ROOT,
+    cell_timeout: int = 600,
+) -> Path:
+    """Render a COPY of the figures notebook into an isolated dir; return its
+    ``figures/`` directory.
+
+    Reads the run's real per-OG artifacts from S3 (so pass the run_id whose data
+    is on disk / S3), but writes only locally: ``ASP_NO_S3_MIRROR=1`` disables
+    every figure S3 mirror, and ``ASPERGILLUS_OVERRIDE_LOCAL_DIR`` redirects the
+    local output away from the repo's ``data/`` tree. ``max_per_og`` caps the
+    per-OG fan-out so a parity render is fast.
+    """
+    work = out_root / tag
+    out_dir = work / "out"
+    shutil.rmtree(work, ignore_errors=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    # Stage the local inputs the notebook reads (the aggregated summaries + the
+    # triage cross_modality table) into the isolated dir. Per-OG artifacts still
+    # stream from S3 under `run_id`; only these local driver tables live under
+    # local_results_dir, so without them every summary reads as "missing" and
+    # nothing renders.
+    src_data = REPO_ROOT / "data"
+    for sub in ("summaries", "triage"):
+        s = src_data / sub
+        if s.exists():
+            shutil.copytree(s, out_dir / sub, dirs_exist_ok=True)
+    # The copy must live INSIDE the repo tree: nbconvert runs the kernel in the
+    # notebook file's directory, and the notebook's cell 1 finds the repo root by
+    # walking UP from there for pipeline/pipeline.yaml. A /tmp copy breaks that
+    # walk (cwd stays outside the repo -> config's relative paths + the git-sha
+    # run_id fallback resolve against a non-repo dir). Keep it next to the
+    # original and delete it after.
+    nb_copy = NOTEBOOK.parent / f".parity_{tag}_make_figures.ipynb"
+    shutil.copy2(NOTEBOOK, nb_copy)
+
+    env = {
+        **os.environ,
+        "ASPERGILLUS_OVERRIDE_RUN_ID": run_id,
+        "ASPERGILLUS_OVERRIDE_LOCAL_DIR": str(out_dir),
+        "MAX_PER_OG": str(max_per_og),
+        "FIGURE_STYLE": style,
+        "ASP_NO_S3_MIRROR": "1",
+    }
+    cmd = [
+        "jupyter",
+        "nbconvert",
+        "--to",
+        "notebook",
+        "--execute",
+        "--inplace",
+        "--ExecutePreprocessor.kernel_name=python3",
+        f"--ExecutePreprocessor.timeout={cell_timeout}",
+        str(nb_copy),
+    ]
+    log = work / "nbconvert.log"
+    try:
+        with open(log, "wb") as fh:
+            proc = subprocess.run(
+                cmd, cwd=str(REPO_ROOT), env=env, stdout=fh, stderr=subprocess.STDOUT
+            )
+    finally:
+        nb_copy.unlink(missing_ok=True)
+    if proc.returncode != 0:
+        raise RuntimeError(f"nbconvert failed (rc={proc.returncode}); see {log}")
+    figures = out_dir / "figures"
+    if not figures.exists():
+        raise RuntimeError(f"render produced no figures/ dir at {figures}; see {log}")
+    return figures
+
+
+def compare_figure_dirs(
+    golden: Path,
+    candidate: Path,
+    max_abs_tol: int = 0,
+    mean_abs_tol: float = 0.0,
+) -> dict:
+    """Compare two figure dirs by decoded-pixel difference.
+
+    Returns a report dict: files missing/extra in the candidate, count compared,
+    and per-file mismatches (shape difference, or max/mean absolute pixel diff
+    over tolerance). Pixels are compared in RGBA int space so PNG-metadata-only
+    differences are ignored.
+    """
+    import numpy as np
+    from PIL import Image
+
+    golden = Path(golden)
+    candidate = Path(candidate)
+    g = {p.relative_to(golden): p for p in golden.rglob("*.png")}
+    c = {p.relative_to(candidate): p for p in candidate.rglob("*.png")}
+    report: dict = {
+        "golden_count": len(g),
+        "candidate_count": len(c),
+        "missing_in_candidate": sorted(str(k) for k in g.keys() - c.keys()),
+        "extra_in_candidate": sorted(str(k) for k in c.keys() - g.keys()),
+        "compared": 0,
+        "mismatches": [],
+        "max_abs_seen": 0,
+        "max_mean_seen": 0.0,
+    }
+    for rel in sorted(g.keys() & c.keys(), key=str):
+        ga = np.asarray(Image.open(g[rel]).convert("RGBA"), dtype=np.int16)
+        ca = np.asarray(Image.open(c[rel]).convert("RGBA"), dtype=np.int16)
+        report["compared"] += 1
+        if ga.shape != ca.shape:
+            report["mismatches"].append(
+                {"file": str(rel), "reason": "shape", "golden": ga.shape, "candidate": ca.shape}
+            )
+            continue
+        diff = np.abs(ga - ca)
+        mx = int(diff.max())
+        mn = float(diff.mean())
+        report["max_abs_seen"] = max(report["max_abs_seen"], mx)
+        report["max_mean_seen"] = max(report["max_mean_seen"], mn)
+        if mx > max_abs_tol or mn > mean_abs_tol:
+            report["mismatches"].append({"file": str(rel), "max_abs": mx, "mean_abs": round(mn, 5)})
+    return report
+
+
+def format_report(report: dict) -> str:
+    lines = [
+        f"golden PNGs: {report['golden_count']}  candidate PNGs: {report['candidate_count']}  "
+        f"compared: {report['compared']}",
+        f"worst max-abs pixel diff: {report['max_abs_seen']}  "
+        f"worst mean-abs diff: {report['max_mean_seen']:.5f}",
+    ]
+    if report["missing_in_candidate"]:
+        lines.append(f"MISSING in candidate ({len(report['missing_in_candidate'])}):")
+        lines += [f"  - {p}" for p in report["missing_in_candidate"]]
+    if report["extra_in_candidate"]:
+        lines.append(f"EXTRA in candidate ({len(report['extra_in_candidate'])}):")
+        lines += [f"  + {p}" for p in report["extra_in_candidate"]]
+    if report["mismatches"]:
+        lines.append(f"MISMATCHES ({len(report['mismatches'])}):")
+        lines += [f"  ! {m}" for m in report["mismatches"]]
+    ok = not report["missing_in_candidate"] and not report["extra_in_candidate"] and not report["mismatches"]
+    lines.append("PARITY OK" if ok else "PARITY FAILED")
+    return "\n".join(lines)
