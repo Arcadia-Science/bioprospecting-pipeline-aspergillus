@@ -61,6 +61,7 @@ import logging
 import re
 import time
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -1096,9 +1097,6 @@ def triage(
                                 Sorted strongest-first.
       * `summary.txt`          counts + thresholds used
     """
-    out_dir = paths.triage_dir(cfg=cfg)
-    out_dir.mkdir(parents=True, exist_ok=True)
-
     # Thresholds come from the config unless a caller passed an explicit override
     # (tests do). One canonical peripherality_z is shared by all three modalities.
     th = cfg.analysis.thresholds
@@ -1115,12 +1113,43 @@ def triage(
     rf_threshold = th.rf if rf_threshold is None else rf_threshold
     fdr_alpha = th.fdr_alpha if fdr_alpha is None else fdr_alpha
 
-    # Load each modality's FULL per-(OG, domain, accession) frame exactly once
-    # from S3, then derive both the top-N table and the cross_modality input
-    # by slicing in memory. Previously each modality was fetched twice (once
-    # inside `*_top` and again inside `cross_modality`), doubling S3 traffic
-    # on every triage run.
-    physchem_full = _load_modality_per_domain(
+    return reduce(
+        cfg,
+        gather(cfg),
+        n_top=n_top,
+        physchem_z_threshold=physchem_z_threshold,
+        patristic_z_threshold=patristic_z_threshold,
+        structural_z_threshold=structural_z_threshold,
+        rf_threshold=rf_threshold,
+        fdr_alpha=fdr_alpha,
+        skip_gene_lookup=skip_gene_lookup,
+        skip_uniprot=skip_uniprot,
+        refresh_genes=refresh_genes,
+    )
+
+
+@dataclass(frozen=True)
+class GatheredData:
+    """The gather stage's output: the concatenated, normalized per-(OG, domain,
+    accession) modality frames + the per-(OG, domain) RF frame. `reduce`
+    consumes it. Splitting gather (per-OG S3 reads, parallelizable) from reduce
+    (corpus-global FDR + ranking) is what lets the reads fan out one OG per Batch
+    task while the reduce stays a single small step."""
+
+    physchem: pd.DataFrame
+    patristic: pd.DataFrame
+    structural: pd.DataFrame
+    rf: pd.DataFrame
+
+
+def gather(cfg: Config) -> GatheredData:
+    """Gather stage: read every candidate OG's per-modality peripherality + RF
+    CSVs from S3 and normalize. This is the per-OG-read half of triage; the Batch
+    path fans it out one OG per task and the reduce concatenates, while here
+    (local) it loads all OGs in one pass. Loads each modality's FULL
+    per-(OG, domain, accession) frame exactly once (the top-N table and the
+    cross_modality input are both derived from it in `reduce`)."""
+    physchem = _load_modality_per_domain(
         cfg,
         modality="physchem",
         candidate_ogs=_candidate_ogs_for_physchem(cfg),
@@ -1133,16 +1162,7 @@ def triage(
         flag_col="is_physchem_outlier",
         accession_col="parent_protein",
     )
-    if not physchem_full.empty:
-        physchem_full["is_physchem_outlier"] = physchem_full["physchem_z"] >= physchem_z_threshold
-        # FDR-controlled flag lives alongside the z-threshold flag — the "gold
-        # tier" candidate is one where BOTH agree. BH is applied within the
-        # modality (= 42k tests = 42k p-values); cross-modality multiple
-        # testing isn't compounded since the modalities are scientifically
-        # distinct hypotheses, not multiple comparisons of the same hypothesis.
-        physchem_full = _apply_fdr(physchem_full, "physchem_z", alpha=fdr_alpha)
-
-    patristic_full = _load_modality_per_domain(
+    patristic = _load_modality_per_domain(
         cfg,
         modality="patristic",
         candidate_ogs=_candidate_ogs_for_tree_modalities(cfg),
@@ -1151,13 +1171,7 @@ def triage(
         flag_col="is_patristic_outlier",
         accession_col="leaf",
     )
-    if not patristic_full.empty:
-        patristic_full["is_patristic_outlier"] = (
-            patristic_full["patristic_z"] >= patristic_z_threshold
-        )
-        patristic_full = _apply_fdr(patristic_full, "patristic_z", alpha=fdr_alpha)
-
-    structural_full = _load_modality_per_domain(
+    structural = _load_modality_per_domain(
         cfg,
         modality="structural",
         candidate_ogs=_candidate_ogs_for_tree_modalities(cfg),
@@ -1166,7 +1180,53 @@ def triage(
         flag_col="is_structural_outlier",
         accession_col="accession",
     )
+    rf = _load_rf_per_domain(cfg)
+    return GatheredData(physchem=physchem, patristic=patristic, structural=structural, rf=rf)
+
+
+def reduce(
+    cfg: Config,
+    gathered: GatheredData,
+    *,
+    n_top: int,
+    physchem_z_threshold: float,
+    patristic_z_threshold: float,
+    structural_z_threshold: float,
+    rf_threshold: float,
+    fdr_alpha: float,
+    skip_gene_lookup: bool = False,
+    skip_uniprot: bool = False,
+    refresh_genes: bool = False,
+) -> dict[str, Path]:
+    """Reduce stage: apply per-modality z-threshold + BH-FDR flags, take the
+    top-N per modality, build the cross-modality join, annotate, and write the
+    triage tables. Corpus-global — it needs every OG's rows together for the BH
+    FDR and the top-N ranking, so it stays a single step (see `gather`)."""
+    out_dir = paths.triage_dir(cfg=cfg)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    physchem_full = gathered.physchem
+    if not physchem_full.empty:
+        physchem_full = physchem_full.copy()
+        physchem_full["is_physchem_outlier"] = physchem_full["physchem_z"] >= physchem_z_threshold
+        # FDR-controlled flag lives alongside the z-threshold flag — the "gold
+        # tier" candidate is one where BOTH agree. BH is applied within the
+        # modality (= 42k tests = 42k p-values); cross-modality multiple
+        # testing isn't compounded since the modalities are scientifically
+        # distinct hypotheses, not multiple comparisons of the same hypothesis.
+        physchem_full = _apply_fdr(physchem_full, "physchem_z", alpha=fdr_alpha)
+
+    patristic_full = gathered.patristic
+    if not patristic_full.empty:
+        patristic_full = patristic_full.copy()
+        patristic_full["is_patristic_outlier"] = (
+            patristic_full["patristic_z"] >= patristic_z_threshold
+        )
+        patristic_full = _apply_fdr(patristic_full, "patristic_z", alpha=fdr_alpha)
+
+    structural_full = gathered.structural
     if not structural_full.empty:
+        structural_full = structural_full.copy()
         structural_full["is_structural_outlier"] = (
             structural_full["structural_z"] >= structural_z_threshold
         )
@@ -1188,7 +1248,7 @@ def triage(
     # RF stays as a per-(OG, domain) informational side table — NOT joined
     # into cross_modality (patristic peripherality is the per-protein
     # tree-side signal now).
-    rf_full = _load_rf_per_domain(cfg)
+    rf_full = gathered.rf
     if rf_full.empty:
         rf = pd.DataFrame()
     else:
