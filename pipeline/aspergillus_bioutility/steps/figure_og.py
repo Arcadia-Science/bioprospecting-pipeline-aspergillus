@@ -14,9 +14,13 @@ so its PNGs are pixel-identical.
 """
 
 from __future__ import annotations
+import argparse
 import io
 import logging
+import sys
 from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
 
 import matplotlib
 
@@ -69,27 +73,53 @@ def _make_saver(cfg: Config) -> tuple[Callable[[str, str], None], list[str]]:
     return _save, written
 
 
-def _effective_mode(cfg: Config) -> str:
-    """Infer the mode that actually ran from which summary CSVs exist (same
-    heuristic as the notebook), so full-only figures are gated correctly."""
-    markers = [
-        paths.tm_run_summary_local(cfg=cfg),
-        paths.og_discordance_summary_local(cfg=cfg),
-        paths.properties_outlier_index_local(cfg=cfg),
-    ]
-    return "full" if any(p.exists() and p.stat().st_size > 0 for p in markers) else "domain_only"
+def _effective_mode(cfg: Config, driver_source: str) -> str:
+    """Infer the mode that actually ran from which full-only summary CSVs exist
+    (same heuristic as the notebook), so full-only figures are gated correctly.
+    Checks the local tree or the S3 mirror per ``driver_source``."""
+    names = ["tm_run_summary.csv", "og_discordance_summary.csv", "properties_outlier_index.csv"]
+    for name in names:
+        if driver_source == "local":
+            p = cfg.local_results_dir / "summaries" / name
+            if p.exists() and p.stat().st_size > 0:
+                return "full"
+        elif bio_io.exists(_driver_uri(cfg, "summaries", name, driver_source)):
+            return "full"
+    return "domain_only"
 
 
-def _load_qflags(cfg: Config) -> dict:
+def _driver_uri(cfg: Config, subdir: str, name: str, driver_source: str) -> str:
+    """Locate a driver table (domain_index / cross_modality). ``local`` reads the
+    head-node results tree; ``s3`` reads the run's mirrored copy — the Batch
+    reduces have no local ``data/`` tree, so they read the S3 mirror written by
+    aggregate_step / triage."""
+    if driver_source == "s3":
+        return paths.result_s3(subdir, name, cfg=cfg)
+    if driver_source == "local":
+        return str(cfg.local_results_dir / subdir / name)
+    raise ValueError(f"driver_source must be 'local' or 's3', got {driver_source!r}")
+
+
+def _read_driver_csv(uri: str) -> pd.DataFrame | None:
+    """Read a required driver table (local or S3); None if absent."""
+    try:
+        if not bio_io.exists(uri):
+            return None
+        with bio_io.open_for_read(uri, mode="rb") as fh:
+            return pd.read_csv(io.BytesIO(fh.read()))
+    except FileNotFoundError:
+        return None
+
+
+def _load_qflags(cfg: Config, driver_source: str) -> dict:
     """Build the (og, domain, accession, modality) -> True FDR-flag lookup from
     triage's cross_modality table (empty when it's absent — figures degrade to
     the z-only encoding)."""
     qflags: dict = {}
-    cm_path = paths.triage_cross_modality_local(cfg=cfg)
-    if not cm_path.exists():
-        logger.info("cross_modality.csv missing at %s; q-views degrade to z-only", cm_path)
+    cm = _read_driver_csv(_driver_uri(cfg, "triage", "cross_modality.csv", driver_source))
+    if cm is None:
+        logger.info("cross_modality.csv missing (%s); q-views degrade to z-only", driver_source)
         return qflags
-    cm = pd.read_csv(cm_path)
     for _, r in cm.iterrows():
         og = str(r.get("orthogroup", ""))
         dom = str(r.get("domain", ""))
@@ -101,15 +131,70 @@ def _load_qflags(cfg: Config) -> dict:
     return qflags
 
 
-def render_og_figures(cfg: Config, og: str, *, style: str = "default") -> list[str]:
+def render_og_figures(
+    cfg: Config, og: str, *, style: str = "default", driver_source: str = "local"
+) -> list[str]:
     """Render all per-OG figures for one orthogroup; return the local PNG paths
     written. Styling matches the notebook (dpi=110 + build_style) for pixel
-    parity."""
+    parity. ``driver_source`` selects where the domain_index / cross_modality
+    driver tables are read from (``local`` head node, ``s3`` mirror for Batch);
+    the per-OG artifacts themselves always stream from S3."""
     plt.rcParams.update({"figure.dpi": 110, "savefig.bbox": "tight"})
     sty, _ = fig_style.build_style(style)
-    ogs_df = pd.read_csv(paths.domain_index_local(cfg=cfg))
-    qflags = _load_qflags(cfg)
+    ogs_df = _read_driver_csv(_driver_uri(cfg, "summaries", "domain_index.csv", driver_source))
+    if ogs_df is None:
+        raise FileNotFoundError(f"domain_index.csv not found via driver_source={driver_source!r}")
+    qflags = _load_qflags(cfg, driver_source)
     saver, written = _make_saver(cfg)
-    plots.render_og(og, cfg, sty, ogs_df, _read_csv_uri, saver, qflags, _effective_mode(cfg))
+    mode = _effective_mode(cfg, driver_source)
+    plots.render_og(og, cfg, sty, ogs_df, _read_csv_uri, saver, qflags, mode)
     logger.info("figure_og %s: wrote %d PNG(s)", og, len(written))
     return written
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="python -m aspergillus_bioutility.steps.figure_og",
+        description="Render every per-OG figure for ONE orthogroup (S3-native).",
+    )
+    p.add_argument("--og", required=True, help="Orthogroup id, e.g. OG0001237.")
+    p.add_argument("--run-id", default=None, help="Explicit run_id (REQUIRED on Batch).")
+    p.add_argument("--config", type=Path, default=None, help="Path to pipeline.yaml.")
+    p.add_argument(
+        "--base-dir",
+        type=Path,
+        default=None,
+        help="Anchor for the config's relative reference paths (Batch: /opt/asp).",
+    )
+    p.add_argument(
+        "--local-dir",
+        type=Path,
+        default=None,
+        help="Override local_results_dir — a writable task dir on Batch (figures "
+        "are mirrored to S3 regardless).",
+    )
+    p.add_argument(
+        "--driver-source",
+        choices=("local", "s3"),
+        default="local",
+        help="Where to read the domain_index / cross_modality driver tables "
+        "(Batch reduces use 's3'; the head-node `make figures` uses 'local').",
+    )
+    p.add_argument("--style", default="default", help="Figure style: default | arcadia.")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    from aspergillus_bioutility.config import load_config
+
+    args = _build_parser().parse_args(argv)
+    cfg = load_config(args.config, run_id_override=args.run_id, base_dir=args.base_dir)
+    if args.local_dir is not None:
+        cfg = replace(cfg, local_results_dir=args.local_dir)
+    render_og_figures(cfg, args.og, style=args.style, driver_source=args.driver_source)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
