@@ -15,6 +15,7 @@ It contains no domain-calling algorithm of its own — that lives in the splitte
 from __future__ import annotations
 import functools
 import io as _stdlib_io
+import json
 import logging
 import re
 import shutil
@@ -41,8 +42,6 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Tuning knobs
 # ---------------------------------------------------------------------------
-
-MIN_MEMBERS_WITH_STRUCTURE = 3
 
 _PRESENT_GENES_GLOB = "*_present_genes.txt"
 
@@ -506,6 +505,33 @@ def write_domain_manifest(og: str, labelled: pd.DataFrame, *, cfg: Config) -> st
     out = out.sort_values(["accession", "start"])
     with bio_io.open_for_write(uri, mode="w") as fh:
         out.to_csv(fh, sep="\t", index=False)
+    return uri
+
+
+def write_domain_gate(
+    og: str,
+    *,
+    gate_open: bool,
+    max_domain_members: int,
+    per_domain_members: dict[str, int],
+    min_members: int,
+    cfg: Config,
+) -> str:
+    """Write the per-OG early-stop decision as a small durable JSON on S3.
+
+    `gate_open` is True when at least one base domain is shared by
+    `>= min_members` members; when False the orchestrator drops the OG from
+    every downstream per-OG step."""
+    uri = paths.domain_gate(og, cfg=cfg)
+    payload = {
+        "orthogroup": og,
+        "gate_open": bool(gate_open),
+        "max_domain_members": int(max_domain_members),
+        "min_members": int(min_members),
+        "per_domain_members": {str(k): int(v) for k, v in per_domain_members.items()},
+    }
+    with bio_io.open_for_write(uri, mode="w") as fh:
+        json.dump(payload, fh, indent=2)
     return uri
 
 

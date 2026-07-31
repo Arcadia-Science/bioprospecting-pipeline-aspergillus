@@ -4,15 +4,15 @@ An MCP server that exposes your domain-level comparative-proteomics outlier tria
 to an agent (Claude Code), so it can scope candidate study areas by combining the
 outlier signal with literature/knowledge lookups.
 
-It reads a **local structured export first** (Tier 1: cheap, no credentials) and reaches
-into **S3 only on demand** (Tier 2: structures, MSAs, trees, figure images), so the agent
+It reads a local structured export first (Tier 1: cheap, no credentials) and reaches
+into S3 only on demand (Tier 2: structures, MSAs, trees, figure images), so the agent
 never pulls the whole table into its context. The Tier-1 load order is: an explicit
-`OUTLIER_JSON_PATH`, then **`data/figures/outlier_summary.csv`** (+ `.meta.json`) — the
-flat handoff produced by the **triage step** (`lib.figures.export_outlier_summary`) — and
-only as a last resort the `data/figures/index.html` gallery's embedded JSON. Because the
-CSV is produced by triage (not the figures renderer), the MCP has every domain's data even
-when per-OG figures are skipped — the corpus-scale case where you triage all OGs but plot
-only the shortlist.
+`OUTLIER_JSON_PATH`, then `data/figures/outlier_summary.csv` (+ `.meta.json`), the flat
+handoff produced by the triage step (`lib.figures.export_outlier_summary`); and only as a
+last resort the `data/figures/index.html` gallery's embedded JSON. Because the CSV is
+produced by triage (not the figures renderer), the MCP has every domain's data even when
+per-OG figures are skipped: the corpus-scale case where you triage all OGs but plot only
+the shortlist.
 
 ## Files
 
@@ -26,10 +26,13 @@ only the shortlist.
 - `../.claude/skills/outlier-scoping/SKILL.md` — the methodology, loaded on demand as
   a Claude Code skill (NOT a root `CLAUDE.md`, so it doesn't pollute pipeline-debugging context).
 
-## Setup
+## Set up the outlier-scope env
 
-The server's deps are kept in their own conda env so they don't bleed into the pipeline's
-`envs/dev.yml`. One-time:
+The server's deps live in their own conda env so they don't bleed into the pipeline's
+`envs/dev.yml` (the pipeline itself is set up separately: see the root `README.md`). Run
+this once, from the repo root, because `mcp/requirements.txt` installs `asp-core` as a
+relative editable (`-e ./asp-core`) that resolves only when the current directory is the
+repo root:
 
 ```bash
 conda create -n outlier-scope python=3.12 -y
@@ -38,11 +41,10 @@ conda run -n outlier-scope pip install -r mcp/requirements.txt
 
 The `.mcp.json` at the repo root launches the server with
 `conda run --no-capture-output -n outlier-scope python mcp/server.py` and uses
-`data/figures/index.html` as the gallery source — no further configuration needed in
-normal use. This resolves the env by name (rather than an absolute interpreter path), so
-the file is portable across machines: any collaborator who runs the one-time `conda create`
-above gets a working server. Requirement: `conda` must be on `PATH` when Claude Code
-launches the server.
+`data/figures/index.html` as the gallery source, so no further configuration is needed in
+normal use. It resolves the env by name rather than an absolute interpreter path, so the
+file is portable: any collaborator who runs the `conda create` above gets a working server.
+`conda` must be on `PATH` when Claude Code launches the server.
 
 Sanity check the server against the local gallery without going through Claude Code:
 

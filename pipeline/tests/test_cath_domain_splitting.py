@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import cath_domain_splitting as cath
 
 P = cath.Params()
@@ -274,6 +275,12 @@ def test_summary_from_manifest_rebuilds_full_schema(monkeypatch):
     def fake_open(uri, mode="r"):
         yield _io.StringIO(manifest)
 
+    gate_calls = {}
+    monkeypatch.setattr(
+        cath.ds,
+        "write_domain_gate",
+        lambda og, **kw: gate_calls.update(kw) or "gate://x",
+    )
     monkeypatch.setattr(cath.bio_io, "open_for_read", fake_open)
     s = cath._summary_from_manifest("OG", "uri", cfg=None)
     assert s["n_clusters"] == 2
@@ -282,6 +289,11 @@ def test_summary_from_manifest_rebuilds_full_schema(monkeypatch):
     assert s["n_subtypes"] == 2
     assert s["skipped"] is True and s["status"] == "exists"
     assert s["annotation_source"] == cath.SOURCE
+    # gate recomputed from the manifest: domain1 has 2 members, domain2 has 1 -> max 2.
+    assert s["max_domain_members"] == 2
+    assert s["gate_open"] is False
+    assert gate_calls["max_domain_members"] == 2
+    assert gate_calls["per_domain_members"] == {"domain1": 2, "domain2": 1}
 
 
 # ---------------------------------------------------------------------------
@@ -396,7 +408,7 @@ def _wire_process_orthogroup(monkeypatch, hits_tsv: str) -> dict:
 
     monkeypatch.setattr(cath, "run_foldseek_search", fake_search)
 
-    def fake_tm(seg_ids, seg_dir, threads):
+    def fake_tm(seg_ids, seg_dir, threads, *, sensitivity=None, max_evalue=None):
         m = np.full((len(seg_ids), len(seg_ids)), 0.9)
         np.fill_diagonal(m, 1.0)
         return m  # one tight cluster → one struct_subtype
@@ -425,9 +437,18 @@ def _wire_process_orthogroup(monkeypatch, hits_tsv: str) -> dict:
         captured["manifest_df"] = df.copy()
         return "manifest://x"
 
+    def fake_wdg(og, *, gate_open, max_domain_members, per_domain_members, min_members, cfg):
+        captured["gate"] = {
+            "gate_open": gate_open,
+            "max_domain_members": max_domain_members,
+            "per_domain_members": per_domain_members,
+        }
+        return "gate://x"
+
     monkeypatch.setattr(cath.ds, "write_combined_domain_fastas", fake_wcf)
     monkeypatch.setattr(cath.ds, "write_complete_members", fake_wcm)
     monkeypatch.setattr(cath.ds, "write_domain_manifest", fake_wdm)
+    monkeypatch.setattr(cath.ds, "write_domain_gate", fake_wdg)
     return captured
 
 
@@ -435,7 +456,7 @@ def test_process_orthogroup_cath_end_to_end(monkeypatch):
     """Happy path: 3 structured members, one CATH-H → one domain. Exercises the
     orchestration glue plus fixes #1 (FASTA sourced from PDB chain) and #2
     (query-name normalization in assign_domains)."""
-    cfg = types.SimpleNamespace(cath_db_local="db", cath_domain_list_local="dl")
+    cfg = load_config()  # real nested run/analysis config (ensure_cath is monkeypatched)
     captured = _wire_process_orthogroup(monkeypatch, _HITS_TSV)
 
     result = cath.process_orthogroup_cath("OG_TEST", cfg=cfg, force=True, threads=1)
@@ -448,6 +469,13 @@ def test_process_orthogroup_cath_end_to_end(monkeypatch):
     assert result["n_clusters"] == 1  # #2: query normalization worked (else no_clusters)
     assert result["n_domain_rows"] == 3
     assert result["annotation_source"] == cath.SOURCE
+
+    # early-stop gate: one domain shared by all 3 members -> max_domain_members=3.
+    # Below the floor of 10, so the gate closes (this small fixture would be dropped).
+    assert result["max_domain_members"] == 3
+    assert result["gate_open"] is False
+    assert captured["gate"]["max_domain_members"] == 3
+    assert captured["gate"]["per_domain_members"] == {"domain1": 3}
 
     # manifest frame: right label convention + provenance columns, all 3 members
     man = captured["manifest_df"]
@@ -465,7 +493,7 @@ def test_process_orthogroup_cath_end_to_end(monkeypatch):
 def test_process_orthogroup_cath_no_hits(monkeypatch):
     """Empty foldseek output → the no_hits skip path writes an empty manifest and
     returns a schema-complete skip summary (n_clusters present for the figures)."""
-    cfg = types.SimpleNamespace(cath_db_local="db", cath_domain_list_local="dl")
+    cfg = load_config()  # real nested run/analysis config (ensure_cath is monkeypatched)
     captured = _wire_process_orthogroup(monkeypatch, "")  # zero foldseek hits
 
     result = cath.process_orthogroup_cath("OG_EMPTY", cfg=cfg, force=True, threads=1)

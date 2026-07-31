@@ -71,8 +71,8 @@ def test_domain_splitting_routes_to_cath(monkeypatch):
     monkeypatch.setattr(
         cath, "process_orthogroup_cath", lambda og, **kw: (seen.update(kw), {"orthogroup": og})[1]
     )
-    dispatch.process_step("domain_splitting", "OG1", cfg=object(), supersplit=False)
-    assert seen["supersplit"] is False
+    dispatch.process_step("domain_splitting", "OG1", cfg=object())
+    assert "supersplit" not in seen  # supersplit now comes from cfg.run, not dispatch
     assert "threads" not in seen  # cath call is not thread-parameterised in dispatch
 
 

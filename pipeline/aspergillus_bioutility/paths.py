@@ -36,6 +36,15 @@ def _local(cfg: Config, *parts: str) -> Path:
     return cfg.local_results_dir.joinpath(*parts)
 
 
+def result_s3(subdir: str, name: str, *, cfg: Config | None = None) -> str:
+    """Durable S3 URI for a finishing-step result file: mirrors its local
+    ``<results_dir>/<subdir>/<name>`` layout under the run's S3 prefix, so the
+    summaries / triage / gallery survive the (ephemeral) head node they were
+    written on. See `io.mirror_file`."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, subdir, name)
+
+
 # ---------------------------------------------------------------------------
 # Domain splitting (gating step)
 # ---------------------------------------------------------------------------
@@ -61,6 +70,13 @@ def domain_pdb(og: str, accession: str, domain: int | str, *, cfg: Config | None
 def domain_manifest(og: str, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
     return _s3(cfg, "domain_splitting", "manifests", f"{og}_domains.tsv")
+
+
+def domain_gate(og: str, *, cfg: Config | None = None) -> str:
+    """Durable per-OG early-stop decision written by domain_splitting: whether any
+    single domain is shared by enough members for the OG to be worth analysing."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_splitting", "gate", f"{og}_gate.json")
 
 
 def complete_members(og: str, *, cfg: Config | None = None) -> str:

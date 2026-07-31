@@ -21,31 +21,24 @@ import io as _stdlib_io
 import logging
 import re
 import tempfile
-from itertools import combinations
 from pathlib import Path
 
 import pandas as pd
 from Bio import SeqIO
 from Bio.Align import substitution_matrices
-from joblib import Parallel, delayed
 
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import Config, load_config
 from aspergillus_bioutility.lib import domain_common as ds
-
-try:
-    from Bio.PDB import PDBParser
-    from tmtools import tm_align
-    from tmtools.io import get_residue_data
-except ImportError:  # pragma: no cover
-    tm_align = None
-    get_residue_data = None
+from aspergillus_bioutility.lib.structure_comparison import (
+    all_vs_all_tm,
+    compare_structures,
+    load_ca_coords,
+)
 
 logger = logging.getLogger(__name__)
 
-MIN_MEMBERS_WITH_STRUCTURE: int = 3
-MIN_RESIDUES_FOR_TM: int = 5
 
 _BLOSUM62 = substitution_matrices.load("BLOSUM62")
 _GAP_CHARS = set("-.")
@@ -126,31 +119,26 @@ def pairwise_similarity(seq_a: str, seq_b: str) -> dict[str, float]:
 
 
 def pairwise_tm_detailed(pdb_a: Path, pdb_b: Path) -> dict[str, float] | None:
-    """Run TM-align on two PDBs. Returns the four TM-align fields, or None on failure."""
-    if tm_align is None or get_residue_data is None:
+    """Run TM-align on two PDBs by path. Returns the four TM-align fields, or
+    None if either PDB is missing/too short or the alignment fails.
+
+    Thin path-based wrapper over `structure_comparison.load_ca_coords` +
+    `compare_structures`. The all-vs-all driver (`process_orthogroup`) parses
+    each structure once via `all_vs_all_tm` rather than calling this per pair.
+    """
+    a = load_ca_coords(pdb_a)
+    b = load_ca_coords(pdb_b)
+    if a is None or b is None:
         return None
-    parser = PDBParser(QUIET=True)
-    try:
-        sa = parser.get_structure("a", str(pdb_a))
-        sb = parser.get_structure("b", str(pdb_b))
-        coords_a, seq_a = get_residue_data(next(next(sa.get_models()).get_chains()))
-        coords_b, seq_b = get_residue_data(next(next(sb.get_models()).get_chains()))
-        if len(seq_a) < MIN_RESIDUES_FOR_TM or len(seq_b) < MIN_RESIDUES_FOR_TM:
-            return None
-        res = tm_align(coords_a, coords_b, seq_a, seq_b)
-        return {
-            "tm_norm_chain1": float(res.tm_norm_chain1),
-            "tm_norm_chain2": float(res.tm_norm_chain2),
-            "tm_avg": 0.5 * (float(res.tm_norm_chain1) + float(res.tm_norm_chain2)),
-            "rmsd": float(res.rmsd),
-        }
-    # Narrow: missing PDB file (FileNotFoundError/OSError), empty/HETATM-only
-    # PDB (StopIteration), TM-align reject (ValueError), or tmtools internal
-    # error (RuntimeError). Other exceptions re-raise so code bugs aren't
-    # silently swallowed as "skipped pair". See audit item 1.4.
-    except (FileNotFoundError, OSError, StopIteration, ValueError, RuntimeError) as exc:
-        logger.warning("TM-align failed for %s vs %s: %s", pdb_a.name, pdb_b.name, exc)
+    cmp = compare_structures(a[0], a[1], b[0], b[1])
+    if cmp is None:
         return None
+    return {
+        "tm_norm_chain1": cmp.tm_norm_chain1,
+        "tm_norm_chain2": cmp.tm_norm_chain2,
+        "tm_avg": cmp.tm_avg,
+        "rmsd": cmp.rmsd,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -185,31 +173,6 @@ def _read_msa(og: str, *, cfg: Config) -> dict[str, str]:
 # ---------------------------------------------------------------------------
 
 
-def _pair_row(
-    a: str,
-    b: str,
-    aligned: dict[str, str],
-    acc_to_pdb: dict[str, Path],
-    acc_to_upid: dict[str, str],
-    og: str,
-) -> dict | None:
-    """Compute one (a, b) row. Returns None if TM-align fails (matches the
-    sequential semantics — failed pairs are dropped, not recorded)."""
-    sim = pairwise_similarity(aligned[a], aligned[b])
-    tm = pairwise_tm_detailed(acc_to_pdb[a], acc_to_pdb[b])
-    if tm is None:
-        return None
-    return {
-        "orthogroup": og,
-        "acc_a": a,
-        "acc_b": b,
-        "upid_a": acc_to_upid[a],
-        "upid_b": acc_to_upid[b],
-        **sim,
-        **tm,
-    }
-
-
 def process_orthogroup(
     og: str,
     *,
@@ -232,7 +195,7 @@ def process_orthogroup(
 
     aligned = _read_msa(og, cfg=cfg)
     n_total = len(aligned)
-    if n_total < MIN_MEMBERS_WITH_STRUCTURE:
+    if n_total < cfg.analysis.filters.min_members.with_structure:
         return {
             "orthogroup": og,
             "n_total": n_total,
@@ -243,7 +206,7 @@ def process_orthogroup(
 
     acc_to_upid = ds.get_accession_to_upid(cfg)
     members_with_struct = [a for a in aligned if a in acc_to_upid]
-    if len(members_with_struct) < MIN_MEMBERS_WITH_STRUCTURE:
+    if len(members_with_struct) < cfg.analysis.filters.min_members.with_structure:
         return {
             "orthogroup": og,
             "n_total": n_total,
@@ -262,7 +225,7 @@ def process_orthogroup(
             pdb = ds.download_pdb(acc, td_path / f"{acc}.pdb", cfg=cfg)
             if pdb is not None:
                 acc_to_pdb[acc] = pdb
-        if len(acc_to_pdb) < MIN_MEMBERS_WITH_STRUCTURE:
+        if len(acc_to_pdb) < cfg.analysis.filters.min_members.with_structure:
             return {
                 "orthogroup": og,
                 "n_total": n_total,
@@ -273,17 +236,31 @@ def process_orthogroup(
                 "paths_written": [],
             }
         accs = sorted(acc_to_pdb)
-        pairs = list(combinations(accs, 2))
-        if threads > 1 and len(pairs) > 1:
-            # `loky` (default for n_jobs > 1) forks subprocesses, which inherit
-            # acc_to_pdb / aligned by pickle; TM-align is CPU-bound C so processes
-            # beat threads for the GIL-free speedup.
-            results = Parallel(n_jobs=threads, backend="loky")(
-                delayed(_pair_row)(a, b, aligned, acc_to_pdb, acc_to_upid, og) for a, b in pairs
+        pdb_paths = [acc_to_pdb[a] for a in accs]
+        # Parse each PDB once, TM-align every pair (parallel over `threads`). The
+        # sequence-similarity metrics are cheap and computed serially alongside
+        # each surviving pair's TM result, preserving the pair order and schema.
+        comparisons = all_vs_all_tm(pdb_paths, threads=threads)
+        rows = []
+        for i, j, cmp in comparisons:
+            if cmp is None:
+                continue
+            a, b = accs[i], accs[j]
+            sim = pairwise_similarity(aligned[a], aligned[b])
+            rows.append(
+                {
+                    "orthogroup": og,
+                    "acc_a": a,
+                    "acc_b": b,
+                    "upid_a": acc_to_upid[a],
+                    "upid_b": acc_to_upid[b],
+                    **sim,
+                    "tm_norm_chain1": cmp.tm_norm_chain1,
+                    "tm_norm_chain2": cmp.tm_norm_chain2,
+                    "tm_avg": cmp.tm_avg,
+                    "rmsd": cmp.rmsd,
+                }
             )
-        else:
-            results = [_pair_row(a, b, aligned, acc_to_pdb, acc_to_upid, og) for a, b in pairs]
-        rows = [r for r in results if r is not None]
 
     if not rows:
         return {

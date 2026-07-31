@@ -25,9 +25,8 @@ pre-commit:
 OG_SPEC ?= ogs.txt
 MODE ?= full
 RUN_ID ?=
-# Split within-protein-recurrent subtypes into separate domains
-# (e.g. two helicase lobes) instead of copy-pooling. ON by default; disable with SUPERSPLIT=false.
-SUPERSPLIT ?= true
+# supersplit (and all domain-splitting knobs) now live in pipeline.yaml
+# (run.supersplit / analysis.domain_splitting) — edit there, no Make/CLI flag.
 
 NF_PROFILE ?= local
 NF_MAIN    := pipeline/nextflow/main.nf
@@ -40,7 +39,6 @@ nextflow:
 	@test -n "$(RUN_ID)" || (echo "ERROR: set RUN_ID"; exit 1)
 	nextflow run $(NF_MAIN) -profile $(NF_PROFILE) \
 		--run_id $(RUN_ID) --orthogroups $(OG_SPEC) --mode $(MODE) \
-		$(if $(SUPERSPLIT),--supersplit $(SUPERSPLIT),) \
 		$(NFFLAGS)
 
 nextflow-acquire:
@@ -66,32 +64,19 @@ figures-clean:
 
 # Re-execute the figures notebook in-place.
 #
-# Default behaviour streams figures to S3 (under the run's S3 prefix) and drops
-# a local HTML gallery at data/figures/index.html — opening that file in a
-# browser loads each image via a 7-day presigned URL. Set FIGURES_DEST=local
-# to fall back to the legacy on-disk-only layout.
+# Writes every figure to data/figures/ and drops a local HTML gallery at
+# data/figures/index.html — open that file in a browser to browse the whole
+# set (plain relative image paths, no credentials, nothing expires).
 #
-# By default every OG in `domain_index.csv` gets per-OG plots. Cap with
-# MAX_PER_OG=N for a quick spot-check.
-#
-# Uses `conda run` to ensure the env's Python (not base conda's) executes the
-# notebook — otherwise the kernel won't find the editable-installed package.
+# Figure style + per-OG cap (analysis.presentation.figure_style / max_per_og) now
+# live in pipeline.yaml — edit there, no Make/CLI flag. Runs via the make_figures
+# step so it reads the config the same way the Nextflow FIGURES reduce does.
 CONDA_ENV ?= aspergillus-bioutility-env
-
-FIGURES_DEST ?= s3
-MAX_PER_OG ?=
-# Figure styling: `arcadia` (Arcadia style guide via arcadia_pycolor, the
-# default), `arcadia_accessible` (arcadia re-tuned to WCAG 2.1 AA), or `default`
-# (legacy colours/fonts). Override with e.g. `make figures STYLE=default`.
-STYLE ?= arcadia
 
 .PHONY: figures
 figures:
-	FIGURES_DEST=$(FIGURES_DEST) MAX_PER_OG=$(MAX_PER_OG) FIGURE_STYLE=$(STYLE) \
-		conda run -n $(CONDA_ENV) jupyter nbconvert \
-		--to notebook --execute --inplace \
-		--ExecutePreprocessor.kernel_name=python3 \
-		pipeline/notebooks/make_figures.ipynb
+	conda run -n $(CONDA_ENV) python -m aspergillus_bioutility.steps.make_figures \
+		$(if $(RUN_ID),--run-id $(RUN_ID),)
 	@echo ""
 	@echo "  Open this in a browser:"
 	@echo "    open data/figures/index.html"
@@ -100,31 +85,19 @@ figures:
 
 # Triage step — turn per-modality outlier scores into a ranked candidate
 # shortlist annotated with UniProt gene names. Reads local summaries + per-OG
-# S3 artifacts. Writes data/triage/*.csv. Override knobs via env vars:
+# S3 artifacts. Writes data/triage/*.csv.
 #
-#   make triage TOP_N=500
-#   make triage PHYSCHEM_Z=3.0 RF_THRESHOLD=0.6
+# Thresholds (top_n, per-modality z, RF, FDR) live in pipeline.yaml
+# (analysis.thresholds) — edit there, no Make/CLI flag. Operational-only toggles
+# stay available via TRIAGE_FLAGS:
 #   make triage TRIAGE_FLAGS="--skip-uniprot"        # MSA species only, no UniProt fetch
 #   make triage TRIAGE_FLAGS="--skip-gene-lookup"    # neither MSA nor UniProt — pure offline
-#
-# By default, the triage CLI uses the per-modality library defaults
-# (`DEFAULT_{PHYSCHEM,PATRISTIC,STRUCTURAL}_Z_THRESHOLD = 3.5`,
-# `DEFAULT_RF_THRESHOLD = 0.5`, `DEFAULT_TOP_N = 500`). Each Makefile knob
-# below is GATED so it only fires when the user sets it explicitly; without
-# that, a knob's default value here would shadow the lib default and prevent
-# the lib from being the single source of truth.
-TOP_N ?=
-PHYSCHEM_Z ?=
-RF_THRESHOLD ?=
 TRIAGE_FLAGS ?=
 
 .PHONY: triage
 triage:
 	conda run -n $(CONDA_ENV) python -m aspergillus_bioutility.steps.triage_outliers \
-		$(if $(TOP_N),--top-n $(TOP_N),) \
-		$(if $(PHYSCHEM_Z),--physchem-z-threshold $(PHYSCHEM_Z),) \
-		$(if $(RF_THRESHOLD),--rf-threshold $(RF_THRESHOLD),) \
-		$(TRIAGE_FLAGS)
+		$(if $(RUN_ID),--run-id $(RUN_ID),) $(TRIAGE_FLAGS)
 
 .PHONY: triage-clean
 triage-clean:

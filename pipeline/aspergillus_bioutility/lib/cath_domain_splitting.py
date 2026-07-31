@@ -58,6 +58,24 @@ class Params:
     subtype_method: str = "average"  # linkage method for structural subtyping
     tm_threshold: float = 0.5  # TM-score cut for merging segments into one subtype
     ambig_margin: float = 0.10  # supersplit: flag ambiguous if best−2nd slot TM gap < this
+    foldseek_sensitivity: float = 9.5  # subtyping all-vs-all foldseek -s
+    foldseek_max_evalue: float = 1000.0  # subtyping all-vs-all foldseek -e
+
+
+def _params_from_cfg(cfg: Config) -> Params:
+    """Build the tiling/subtyping Params from the analysis config — the single
+    object threaded through tile/assign/subtype, so no per-knob prop-drilling."""
+    d = cfg.analysis.domain_splitting
+    return Params(
+        max_overlap=d.max_overlap,
+        min_hit_length=d.min_hit_length,
+        min_target_coverage=d.min_target_coverage,
+        min_plddt=d.min_plddt,
+        tm_threshold=d.tm_threshold,
+        ambig_margin=d.ambig_margin,
+        foldseek_sensitivity=d.foldseek.sensitivity,
+        foldseek_max_evalue=d.foldseek.max_evalue,
+    )
 
 
 @dataclass
@@ -365,7 +383,14 @@ def match_seg_id(name: str, seg_ids: set[str]) -> str | None:
     return None
 
 
-def segment_tm_matrix(seg_ids: list[str], seg_dir: Path, threads: int) -> np.ndarray:
+def segment_tm_matrix(
+    seg_ids: list[str],
+    seg_dir: Path,
+    threads: int,
+    *,
+    sensitivity: float = 9.5,
+    max_evalue: float = 1000.0,
+) -> np.ndarray:
     """foldseek all-vs-all TM matrix over the mini-PDBs in ``seg_dir`` (symmetrised, clamped)."""
     aln = seg_dir.parent / f"{seg_dir.name}_aln.tsv"
     tmp = seg_dir.parent / f"{seg_dir.name}_tmp"
@@ -381,11 +406,11 @@ def segment_tm_matrix(seg_ids: list[str], seg_dir: Path, threads: int) -> np.nda
                 str(aln),
                 str(tmp),
                 "-s",
-                "9.5",
+                str(sensitivity),
                 "--max-seqs",
                 "100000",
                 "-e",
-                "1000",
+                str(max_evalue),
                 "--format-output",
                 "query,target,alntmscore",
                 "--threads",
@@ -559,7 +584,13 @@ def assign_subtypes(
             subtype_of[seg_ids[0]] = f"{cath}.1"
             continue
 
-        tm = segment_tm_matrix(seg_ids, hdir, threads)
+        tm = segment_tm_matrix(
+            seg_ids,
+            hdir,
+            threads,
+            sensitivity=params.foldseek_sensitivity,
+            max_evalue=params.foldseek_max_evalue,
+        )
         clusters = cluster_fn(tm, params.tm_threshold)
         sizes = Counter(clusters.tolist())
         ordered = sorted(sizes.items(), key=lambda kv: (-kv[1], kv[0]))
@@ -614,6 +645,12 @@ def assign_subtypes(
 #: manifest `source` value marking rows produced by this method.
 SOURCE = "foldseek_cath"
 
+#: Early-stop threshold. An OG is worth analysing only if at least one base
+#: domain is shared by this many members; otherwise domain_splitting closes the
+#: gate and the orchestrator drops the OG from every downstream per-OG step.
+#: Hardcoded for now — surfaced as config later with the rest of the tunables.
+MIN_GATE_DOMAIN_MEMBERS = 10
+
 
 @dataclass
 class DomainSplitSummary:
@@ -634,6 +671,10 @@ class DomainSplitSummary:
     n_domain_rows: int = 0
     n_subtypes: int = 0
     n_ambiguous: int = 0
+    #: Largest per-base-domain member count (excludes ambiguous rows). Drives the
+    #: early-stop gate; the orchestrator filters downstream steps on `gate_open`.
+    max_domain_members: int = 0
+    gate_open: bool = False
     annotation_source: str = SOURCE
     paths_written: list[str] = field(default_factory=list)
 
@@ -684,12 +725,46 @@ def _to_labelled(domains: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+def _gate_from_domains(frame: pd.DataFrame) -> tuple[int, dict[str, int]]:
+    """Compute the early-stop metric from a labelled/manifest frame: the number of
+    distinct members per BASE domain (excluding `ambiguous` rows), returning
+    (max_over_domains, {base_domain: member_count}). Empty frame -> (0, {})."""
+    if frame.empty:
+        return 0, {}
+    df = frame
+    if "ambiguous" in df.columns:
+        df = df[~df["ambiguous"].fillna(False).astype(bool)]
+    acc_col = "accession" if "accession" in df.columns else "query_name"
+    if df.empty or "domain_label" not in df.columns or acc_col not in df.columns:
+        return 0, {}
+    per = df.assign(_base=df["domain_label"].map(ds.base_domain))
+    per = per.groupby("_base")[acc_col].nunique()
+    counts = {str(k): int(v) for k, v in per.items()}
+    return (max(counts.values()) if counts else 0), counts
+
+
+def _finalize_gate(og: str, max_members: int, per_domain: dict[str, int], cfg: Config) -> bool:
+    """Persist the durable per-OG gate JSON on S3 and return `gate_open`."""
+    gate_open = max_members >= MIN_GATE_DOMAIN_MEMBERS
+    ds.write_domain_gate(
+        og,
+        gate_open=gate_open,
+        max_domain_members=max_members,
+        per_domain_members=per_domain,
+        min_members=MIN_GATE_DOMAIN_MEMBERS,
+        cfg=cfg,
+    )
+    return gate_open
+
+
 def _summary_from_manifest(og: str, manifest_uri: str, cfg: Config) -> dict:
     """Rebuild the per-OG summary from an existing manifest (skip-if-exists path).
 
     A skip must still report `n_clusters` etc. so the aggregated
     `domain_index.csv` keeps its full schema (the figures notebook reads `n_clusters`).
     The manifest is structured-only, so `n_members` == `n_with_structure` here.
+    Recomputes + rewrites the gate JSON so a resumed run has it even if the
+    original run predated the gate.
     """
     try:
         with bio_io.open_for_read(manifest_uri, mode="r") as fh:
@@ -697,11 +772,14 @@ def _summary_from_manifest(og: str, manifest_uri: str, cfg: Config) -> dict:
     except Exception:  # noqa: BLE001 — a malformed/absent manifest just yields an empty summary
         m = pd.DataFrame()
     if m.empty or "domain_label" not in m.columns:
-        return asdict(DomainSplitSummary(og, status="exists", skipped=True))
+        gate_open = _finalize_gate(og, 0, {}, cfg)
+        return asdict(DomainSplitSummary(og, status="exists", skipped=True, gate_open=gate_open))
     acc_col = "accession" if "accession" in m.columns else "query_name"
     n_struct = int(m[acc_col].nunique())
     n_clusters = int(m["domain_label"].map(ds.base_domain).nunique())
     n_sub = int(m["struct_subtype"].nunique()) if "struct_subtype" in m.columns else n_clusters
+    max_members, per_domain = _gate_from_domains(m)
+    gate_open = _finalize_gate(og, max_members, per_domain, cfg)
     return asdict(
         DomainSplitSummary(
             og,
@@ -712,11 +790,16 @@ def _summary_from_manifest(og: str, manifest_uri: str, cfg: Config) -> dict:
             n_clusters=n_clusters,
             n_domain_rows=int(len(m)),
             n_subtypes=n_sub,
+            max_domain_members=max_members,
+            gate_open=gate_open,
         )
     )
 
 
 def _skip_summary(og: str, n_members: int, status: str) -> dict:
+    """A no-domains skip: the gate is always closed (gate_open defaults False), so
+    the orchestrator drops the OG off the fragment's gate_open column alone — no
+    durable gate.json needed for a path that produced no domains."""
     return asdict(DomainSplitSummary(og, status=status, skipped=False, n_members=n_members))
 
 
@@ -727,9 +810,12 @@ def process_orthogroup_cath(
     params: Params | None = None,
     threads: int = 8,
     force: bool = False,
-    supersplit: bool = False,
 ) -> dict:
     """Fold-CATH domain splitting for one OG, emitting the pipeline's standard artifacts.
+
+    Domain-splitting knobs (tiling / subtyping / foldseek) come from
+    ``cfg.analysis.domain_splitting`` via :func:`_params_from_cfg` unless an explicit
+    ``params`` is passed; ``supersplit`` comes from ``cfg.run.supersplit``.
 
     Structured members only (D2): members without an AlphaFold model are skipped and
     reported in the coverage log, not projected. Produces the domain manifest,
@@ -738,7 +824,7 @@ def process_orthogroup_cath(
     """
     if cfg is None:
         cfg = load_config()
-    params = params or Params()
+    params = params or _params_from_cfg(cfg)
 
     manifest_uri = paths.domain_manifest(og, cfg=cfg)
     if not force and bio_io.exists(manifest_uri):
@@ -755,7 +841,7 @@ def process_orthogroup_cath(
         # D2: structured members only.
         structured = [a for a in full_seqs if ds.pdb_s3_key(a, cfg=cfg) is not None]
         n_structureless = len(full_seqs) - len(structured)
-        if len(structured) < ds.MIN_MEMBERS_WITH_STRUCTURE:
+        if len(structured) < cfg.analysis.filters.min_members.with_structure:
             logger.info("%s: only %d structured members; skipping", og, len(structured))
             return _skip_summary(og, len(full_seqs), "skip(too_few_structures)")
 
@@ -768,7 +854,7 @@ def process_orthogroup_cath(
             p = ds.download_pdb(acc, struct_dir / f"{acc}.pdb", cfg=cfg)
             if p is not None:
                 pdb_paths.append(p)
-        if len(pdb_paths) < ds.MIN_MEMBERS_WITH_STRUCTURE:
+        if len(pdb_paths) < cfg.analysis.filters.min_members.with_structure:
             logger.info("%s: only %d PDBs downloaded; skipping", og, len(pdb_paths))
             return _skip_summary(og, len(full_seqs), "skip(too_few_downloaded)")
 
@@ -779,6 +865,7 @@ def process_orthogroup_cath(
             td_path / "cath50_hits.tsv",
             td_path / "search_tmp",
             threads=threads,
+            evalue=cfg.analysis.domain_splitting.foldseek.evalue,
         )
         hits = pd.read_csv(hits_path, sep="\t", names=HIT_COLUMNS)
         if hits.empty:
@@ -799,7 +886,7 @@ def process_orthogroup_cath(
             params,
             td_path / "segments",
             threads,
-            supersplit=supersplit,
+            supersplit=cfg.run.supersplit,
         )
 
         # D1: map struct_subtype -> domainN; shape into the `labelled` schema.
@@ -900,6 +987,11 @@ def process_orthogroup_cath(
         )
 
     n_domains = int(labelled["domain_label"].map(ds.base_domain).nunique())
+    # Early-stop gate: count members per base domain on the SCORED (non-ambiguous)
+    # rows — the same set every downstream modality consumes — and persist the
+    # durable decision to S3. The orchestrator drops the OG when the gate is closed.
+    max_members, per_domain = _gate_from_domains(scored)
+    gate_open = _finalize_gate(og, max_members, per_domain, cfg)
     return asdict(
         DomainSplitSummary(
             og,
@@ -912,6 +1004,8 @@ def process_orthogroup_cath(
             n_domain_rows=int(len(labelled)),
             n_subtypes=int(domains["struct_subtype"].nunique()),
             n_ambiguous=n_ambiguous,
+            max_domain_members=max_members,
+            gate_open=gate_open,
             paths_written=paths_written,
         )
     )

@@ -59,3 +59,70 @@ cath:
 local:
   results_dir: data/
   cache_dir:   ~/.cache/aspergillus-bioutility/
+
+# ---------------------------------------------------------------------------
+# run: per-invocation execution knobs (were CLI flags / Nextflow params).
+# ---------------------------------------------------------------------------
+run:
+  supersplit: true          # give within-protein-recurrent subtypes their own domainN slot
+  gating:
+    min_domain_members: 10  # drop an OG entirely if no base domain is shared by >= this many members
+    max_og_members: 700     # hard pre-flight: abort the run if any OG exceeds this (O(N^2) all-vs-all TM)
+
+# ---------------------------------------------------------------------------
+# analysis: scientific tunables (were module constants). Changing any of these
+# changes output bytes, so they are included in Config.fingerprint().
+# ---------------------------------------------------------------------------
+analysis:
+  domain_splitting:
+    max_overlap: 30              # largest neighbour overlap (aa) trimmed, not rejected
+    min_hit_length: 40           # floor on any painted segment (> max_overlap)
+    min_target_coverage: 0.75    # min frac of the reference CATH domain a segment must cover
+    min_plddt: 60.0              # proteins below this mean pLDDT flagged low_confidence
+    tm_threshold: 0.5            # TM cut for merging segments into one structural subtype
+    ambig_margin: 0.10           # supersplit: flag ambiguous if best-2nd slot TM gap < this
+    foldseek:
+      evalue: 0.001              # CATH-assignment e-value gate (easy-search)
+      sensitivity: 9.5           # subtyping all-vs-all foldseek -s
+      max_evalue: 1000           # subtyping all-vs-all foldseek -e
+  thresholds:
+    peripherality_z: 3.5         # MAD-z outlier cut, shared by physchem/patristic/structural (compute + triage)
+    fdr_alpha: 0.05              # Benjamini-Hochberg q cutoff
+    rf: 0.5                      # normalised Robinson-Foulds discordance flag
+    top_n: 500                   # per-modality top-N kept in triage
+    min_shared_leaves: 8         # min shared leaves for an RF comparison to count
+    iforest_mad_k: 3.5           # physchem iForest + MAD outlier multiplier (distinct from peripherality_z)
+    maha_alpha: 0.01             # physchem Mahalanobis chi-square quantile
+    surface_rel_sasa: 0.25       # relative-SASA cutoff defining a surface residue
+    salt_bridge_cutoff: 4.0      # salt-bridge distance cutoff (angstrom)
+    high_difficulty_z: 1.0       # msa_complexity composite z at/above which an OG is "high difficulty"
+    msa_complexity:
+      conserved_entropy: 0.2     # column entropy below this = conserved
+      hypervariable_entropy: 0.8 # column entropy above this = hypervariable
+      high_gap_fraction: 0.5     # column gap fraction above this = high-gap
+    domain_scoping:
+      conservation: [0.9, 0.7]   # per-column conservation tiers
+      struct_bg_rmsf_max: 1.5    # background RMSF ceiling (angstrom)
+      struct_dev_min: 1.5        # structurally-divergent RMSF floor (angstrom)
+  models:
+    mafft_args: [--auto]         # domain_rf alignment flags
+    iqtree_model: LG             # domain_rf substitution model
+    iqtree_extra: [-fast]        # domain_rf IQ-TREE extra flags
+    pca_variance: 0.90           # cumulative-variance target for physchem PCA
+    iforest_trees: 200           # IsolationForest n_estimators
+  filters:
+    length_sd: 2.0               # length-outlier window half-width (SD)
+    length_pad_aa: 5             # length-outlier window padding (aa)
+    max_pairs_identity: 200      # msa_complexity sampled pairwise-identity cap
+    min_pairs_regression: 5      # min gene pairs for the patristic-distance regression
+    min_members:
+      physchem: 10               # min members to run physchem outlier detection
+      structural: 4              # min members for structural peripherality
+      patristic: 4               # min leaves for patristic peripherality
+      rf: 4                      # min seqs for a domain RF tree
+      rf_shared: 4               # min shared leaves for an RF comparison
+      msa_complexity: 4          # min seqs for msa_complexity
+      with_structure: 3          # min structured members to attempt structural work
+  presentation:
+    figure_style: arcadia        # arcadia | arcadia_accessible | default
+    max_per_og: null             # cap per-OG plots (null = all)

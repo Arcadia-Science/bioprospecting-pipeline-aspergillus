@@ -1,0 +1,83 @@
+# Per-OG worker image for AWS Batch execution of the Aspergillus bioutility pipeline.
+#
+# This image runs ONLY the per-OG RUN_STEP tasks (domain_splitting, domain_rf, ...).
+# The reduces (RESOLVE_OGS / AGGREGATE* / TRIAGE / FIGURES) run on the `local`
+# executor (head node) and are NOT containerized — see AWS_BATCH_PLAN.md.
+#
+# Build (from the repo root, for the Batch instance arch):
+#   docker buildx build --platform linux/amd64 -f Dockerfile.aws \
+#     -t <account>.dkr.ecr.<region>.amazonaws.com/asp-bioutility:latest --load .
+#
+# The build context is the repo root; .dockerignore keeps it to the env spec, the
+# asp-core + pipeline packages, and the baked reference data.
+
+FROM mambaorg/micromamba:1.5.8
+
+# AWS CLI v2, installed standalone (NOT into the conda env) so it can't perturb the
+# pinned boto3/s3fs/aiobotocore. Nextflow's awsbatch executor shells out to `aws s3`
+# INSIDE the container to stage each task's .command.* files to/from the S3 workDir;
+# without it, tasks die with exit 127.
+USER root
+# procps provides `ps`, which Nextflow's task wrapper requires to collect metrics
+# (missing on the slim base -> tasks fail before the command runs).
+RUN apt-get update && apt-get install -y --no-install-recommends curl unzip ca-certificates procps \
+ && curl -sSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscliv2.zip \
+ && unzip -q /tmp/awscliv2.zip -d /tmp && /tmp/aws/install \
+ && rm -rf /tmp/awscliv2.zip /tmp/aws \
+ && apt-get purge -y unzip && apt-get clean && rm -rf /var/lib/apt/lists/*
+USER $MAMBA_USER
+
+# Everything is baked under /opt/asp (== ASP_BASE_DIR). Set it as WORKDIR first so
+# dev.yml's `pip: -e ./asp-core` (a repo-root-relative editable install) resolves
+# against /opt/asp/asp-core during env creation.
+WORKDIR /opt/asp
+
+# asp-core MUST exist before env-create (dev.yml pins `-e ./asp-core`). It is a
+# dependency-free shared-vocabulary package imported by the pipeline libs.
+COPY --chown=$MAMBA_USER:$MAMBA_USER asp-core/ /opt/asp/asp-core/
+COPY --chown=$MAMBA_USER:$MAMBA_USER envs/dev.yml /opt/asp/envs/dev.yml
+# Derive the SLIM worker env from dev.yml (the single source of truth) by dropping
+# every `# worker-exclude` line: the orchestrator (nextflow/openjdk), the
+# figures/triage reduces (jupyter/ipykernel/arcadia-pycolor), dev tooling
+# (ruff/pre-commit) and test mocks (moto) all run on the head node, never in a
+# per-OG worker. Trimming them shrinks the image (openjdk alone is ~190 MB) and its
+# ECR pull time. dev.yml itself is left untouched. The two local editable packages
+# (asp-core, pipeline) are already absent from dev.yml's pip section and are
+# installed by absolute path after the env exists (below).
+RUN grep -v 'worker-exclude' /opt/asp/envs/dev.yml > /tmp/worker.yml \
+ && micromamba create -y -n asp -f /tmp/worker.yml && micromamba clean -a -y
+
+# Put the env on PATH so Nextflow's plain `python -m ...` commands resolve it: the
+# awsbatch executor runs commands directly, not via `conda run`/activation.
+ENV PATH=/opt/conda/envs/asp/bin:$PATH
+# Run Nextflow's task command directly (no micromamba activation wrapper).
+ENTRYPOINT []
+
+# Install the pipeline package (imports asp_core, now present). Editable so
+# config.py's `_DEFAULT_YAML` resolves to the baked /opt/asp/pipeline/pipeline.yaml
+# (belt-and-suspenders: RUN_STEP also passes --config explicitly).
+COPY --chown=$MAMBA_USER:$MAMBA_USER pyproject.toml README.md LICENSE /opt/asp/
+COPY --chown=$MAMBA_USER:$MAMBA_USER pipeline/ /opt/asp/pipeline/
+# asp-core first (the pipeline imports it), by absolute path — the editable install
+# dev.yml would have done, but reliable inside the container.
+RUN pip install -e /opt/asp/asp-core && pip install -e /opt/asp/pipeline
+
+# Bake the first-import caches into an image layer so no Batch task pays the cold
+# ~90 s import cost (matplotlib fontlist build + numba/llvmlite JIT warmup + .pyc
+# compilation); each worker then pays only the ~2 s warm import. Pin the cache
+# dirs to baked, mambauser-owned paths so the caches hit regardless of the task's
+# runtime HOME.
+ENV MPLCONFIGDIR=/opt/asp/.cache/matplotlib \
+    NUMBA_CACHE_DIR=/opt/asp/.cache/numba
+RUN python -c "import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot; \
+import numba, llvmlite, shap, sklearn, scipy, numpy, pandas, Bio, ete3, tmtools; \
+import aspergillus_bioutility.lib.dispatch; print('caches warmed')"
+
+# Bake the trimmed CATH50 reference (~341 MB) + per-proteome present-genes lists
+# (~3 MB) at the base dir. ASP_BASE_DIR anchors config.py's relative reference
+# paths so they resolve regardless of the task's CWD (the Phase 1 refactor).
+COPY --chown=$MAMBA_USER:$MAMBA_USER data/reference/ /opt/asp/data/reference/
+COPY --chown=$MAMBA_USER:$MAMBA_USER \
+     data/protein_structures/alphafold/pdb_accessions/*_present_genes.txt \
+     /opt/asp/data/protein_structures/alphafold/pdb_accessions/
+ENV ASP_BASE_DIR=/opt/asp

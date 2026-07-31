@@ -1,7 +1,8 @@
 """CLI driver for the per-OG domain-splitting step (standalone joblib fan-out).
 
-Defaults MATCH the orchestrator (run_step): CATH structural splitting with
-`--supersplit` ON. Pass `--no-supersplit` to opt out.
+Same behaviour as the orchestrator (run_step): CATH structural splitting.
+`supersplit` (and all splitting knobs) come from `pipeline.yaml`
+(`run.supersplit` / `analysis.domain_splitting`), not CLI flags.
 
 Usage::
 
@@ -48,17 +49,6 @@ def _build_parser() -> argparse.ArgumentParser:
             "at this many threads)."
         ),
     )
-    p.add_argument(
-        "--supersplit",
-        action=argparse.BooleanOptionalAction,
-        default=True,
-        help=(
-            "Default ON (--no-supersplit to disable): split a struct_subtype "
-            "that recurs within one protein into separate positional/structural slots (own domainN "
-            "each, no _copy pooling) — e.g. a helicase's two RecA lobes become domain1/domain2. "
-            "Segments spanning >1 slot are flagged ambiguous and excluded from outlier detection."
-        ),
-    )
     return p
 
 
@@ -87,7 +77,6 @@ def main(argv: list[str] | None = None) -> int:
         parallel=args.parallel,
         cfg=cfg,
         force=args.force,
-        supersplit=args.supersplit,
         threads=foldseek_threads,
     )
 

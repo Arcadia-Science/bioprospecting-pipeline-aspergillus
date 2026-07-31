@@ -10,6 +10,9 @@ from __future__ import annotations
 import pytest
 from aspergillus_bioutility.lib import structure_properties as sp
 
+SURFACE_REL_SASA = 0.25
+SALT_BRIDGE_CUTOFF = 4.0
+
 
 def _atom(serial: int, name: str, resname: str, resseq: int, xyz, elem: str) -> str:
     x, y, z = xyz
@@ -57,7 +60,11 @@ def synthetic_pdb(tmp_path):
 
 
 def test_compute_structure_properties_values(synthetic_pdb):
-    props = sp.compute_structure_properties(synthetic_pdb)
+    props = sp.compute_structure_properties(
+        synthetic_pdb,
+        surface_rel_sasa=SURFACE_REL_SASA,
+        salt_bridge_cutoff=SALT_BRIDGE_CUTOFF,
+    )
     assert props is not None
     # All three residues are charged and (in this tiny model) surface-exposed.
     assert props["frac_charged_surface"] == pytest.approx(1.0)
@@ -74,29 +81,47 @@ def test_compute_structure_properties_values(synthetic_pdb):
 
 
 def test_compute_structure_properties_missing_file_returns_none():
-    assert sp.compute_structure_properties("/no/such/file.pdb") is None
+    assert (
+        sp.compute_structure_properties(
+            "/no/such/file.pdb",
+            surface_rel_sasa=SURFACE_REL_SASA,
+            salt_bridge_cutoff=SALT_BRIDGE_CUTOFF,
+        )
+        is None
+    )
 
 
 def test_compute_structure_properties_garbage_returns_none(tmp_path):
     bad = tmp_path / "bad.pdb"
     bad.write_text("this is not a pdb\n")
-    assert sp.compute_structure_properties(str(bad)) is None
+    assert (
+        sp.compute_structure_properties(
+            str(bad),
+            surface_rel_sasa=SURFACE_REL_SASA,
+            salt_bridge_cutoff=SALT_BRIDGE_CUTOFF,
+        )
+        is None
+    )
 
 
 def test_salt_bridge_cutoff_respected(synthetic_pdb):
     # With a 0 Å cutoff, no pair can qualify.
-    orig = sp.SALT_BRIDGE_CUTOFF
-    try:
-        sp.SALT_BRIDGE_CUTOFF = 0.0
-        props = sp.compute_structure_properties(synthetic_pdb)
-        assert props["n_salt_bridges_per100"] == pytest.approx(0.0)
-    finally:
-        sp.SALT_BRIDGE_CUTOFF = orig
+    props = sp.compute_structure_properties(
+        synthetic_pdb,
+        surface_rel_sasa=SURFACE_REL_SASA,
+        salt_bridge_cutoff=0.0,
+    )
+    assert props["n_salt_bridges_per100"] == pytest.approx(0.0)
 
 
 def test_domain_range_restricts_surface_to_unit(synthetic_pdb):
     # Restrict to residues 1-2 (Asp1 + Lys2); Glu3 (far away) is excluded.
-    props = sp.compute_structure_properties(synthetic_pdb, domain_range=(1, 2))
+    props = sp.compute_structure_properties(
+        synthetic_pdb,
+        surface_rel_sasa=SURFACE_REL_SASA,
+        salt_bridge_cutoff=SALT_BRIDGE_CUTOFF,
+        domain_range=(1, 2),
+    )
     assert props is not None
     # surface charge over {Asp(-1), Lys(+1)} = 0; both charged
     assert props["surface_charge_at_pH7"] == pytest.approx(0.0, abs=0.2)
@@ -108,11 +133,24 @@ def test_domain_range_restricts_surface_to_unit(synthetic_pdb):
 def test_cross_unit_salt_bridge_is_counted(synthetic_pdb):
     # Unit = Asp1 only; the Asp1–Lys2 bridge crosses the unit boundary (Lys2
     # outside) but must still count because Asp1 is in the unit.
-    props = sp.compute_structure_properties(synthetic_pdb, domain_range=(1, 1))
+    props = sp.compute_structure_properties(
+        synthetic_pdb,
+        surface_rel_sasa=SURFACE_REL_SASA,
+        salt_bridge_cutoff=SALT_BRIDGE_CUTOFF,
+        domain_range=(1, 1),
+    )
     assert props is not None
     assert props["surface_charge_at_pH7"] == pytest.approx(-1.0, abs=0.2)
     assert props["n_salt_bridges_per100"] == pytest.approx(100.0, abs=1e-6)  # 1 bridge / 1 residue
 
 
 def test_domain_range_no_match_returns_none(synthetic_pdb):
-    assert sp.compute_structure_properties(synthetic_pdb, domain_range=(900, 999)) is None
+    assert (
+        sp.compute_structure_properties(
+            synthetic_pdb,
+            surface_rel_sasa=SURFACE_REL_SASA,
+            salt_bridge_cutoff=SALT_BRIDGE_CUTOFF,
+            domain_range=(900, 999),
+        )
+        is None
+    )

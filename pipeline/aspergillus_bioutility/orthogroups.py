@@ -21,16 +21,26 @@ import os
 import re
 import sys
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
 import fsspec
 
+from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility.config import Config, load_config
+from aspergillus_bioutility.lib import domain_common
 
 logger = logging.getLogger(__name__)
 
 OG_RE = re.compile(r"^OG\d{7}$")
+
+#: Hard per-OG member ceiling. Above this the all-vs-all TM-align (O(N^2)) is
+#: intractable on a single spot task (the largest OG, ~1969 members, is ~16 h
+#: at 4 vCPU and would be spot-reclaimed mid-run). The orchestrator asserts this
+#: BEFORE any per-OG task runs, so an accidental full-corpus / mis-specified list
+#: fails fast instead of after hours. Hardcoded for now — joins the config sweep.
+MAX_OG_MEMBERS = 700
 # NovelTree filenames look like `OG#######.fa` or `OG#######_<tool>.fa`
 # (e.g. OG0002186_famsa.fa). Capture the OG identifier itself.
 _OG_FILENAME_RE = re.compile(r"^(OG\d{7})(?:_[A-Za-z0-9]+)?\.fa$")
@@ -166,6 +176,47 @@ def resolve_orthogroups(
             ", ".join(missing[:10]) + (" ..." if len(missing) > 10 else ""),
         )
     return ordered
+
+
+def _count_members(og: str, cfg: Config, *, ceiling: int) -> int:
+    """Count sequences in an OG's NovelTree MSA, stopping once the count exceeds
+    `ceiling`. The early exit bounds the read on giant alignments (we only need
+    to know it's over the limit, not the exact size)."""
+    uri = domain_common.msa_uri_for_orthogroup(og, cfg=cfg)
+    n = 0
+    with bio_io.open_for_read(uri, mode="r") as fh:
+        for line in fh:
+            if line.startswith(">"):
+                n += 1
+                if n > ceiling:
+                    break
+    return n
+
+
+def assert_og_sizes_within_limit(
+    ogs: list[str], cfg: Config, *, max_members: int = MAX_OG_MEMBERS
+) -> None:
+    """Pre-flight guard: raise ``ValueError`` if ANY OG exceeds `max_members`.
+
+    Called by the orchestrator's RESOLVE_OGS (the root task) before the per-OG
+    DAG, so an oversized OG — whose O(N^2) all-vs-all TM-align is intractable on
+    a single spot task — aborts the whole run up front rather than after hours of
+    partial work. Member counts are read in parallel with an early exit at the
+    ceiling, so the check is cheap even on the full corpus."""
+    over: dict[str, int] = {}
+    with ThreadPoolExecutor(max_workers=16) as ex:
+        futures = {ex.submit(_count_members, og, cfg, ceiling=max_members): og for og in ogs}
+        for fut, og in ((f, futures[f]) for f in futures):
+            if fut.result() > max_members:
+                over[og] = 1
+    if over:
+        listed = ", ".join(sorted(over))
+        raise ValueError(
+            f"{len(over)} orthogroup(s) exceed the {max_members}-member ceiling and "
+            f"cannot be run (all-vs-all TM-align is O(N^2) and intractable for them on "
+            f"a single task): {listed}. Remove them from the OG list, or raise "
+            f"MAX_OG_MEMBERS deliberately if you have a plan for the O(N^2) cost."
+        )
 
 
 # ---------------------------------------------------------------------------

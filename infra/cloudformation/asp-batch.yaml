@@ -1,0 +1,137 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  AWS Batch infrastructure for the Aspergillus bioutility pipeline (per-OG
+  RUN_STEP fan-out). Creates an ECR repository plus a single spot compute
+  environment and its job queue. Mirrors the infra actually deployed and
+  validated (single asp-bioutility-queue): Batch bin-packs the 1- and 4-vCPU
+  RUN_STEP jobs (see the step_cpus map in nextflow.config) onto shared
+  instances, so one compute environment suffices. Config borrows METL's proven
+  spot / x86_64 / price-capacity-optimized settings but is fully asp-specific
+  and reuses the shared ArcadiaEC2Role instance profile + the Batch
+  service-linked role. Author-for-review; deploy with a change set.
+
+Parameters:
+  NamePrefix:
+    Type: String
+    Default: asp-bioutility
+    Description: Stable prefix for ECR repo / compute env / queue. Nextflow's aws
+      profile references the queue name (asp-bioutility-queue), so keep this stable
+      across deploys.
+
+  InstanceProfileArn:
+    Type: String
+    Default: arn:aws:iam::943220452459:instance-profile/ArcadiaEC2Role
+    Description: EC2 instance profile the Batch instances assume. ArcadiaEC2Role
+      currently carries AdministratorAccess (see README note) — sufficient for S3,
+      but over-privileged; swap for a scoped profile for least privilege.
+
+  Subnets:
+    Type: List<AWS::EC2::Subnet::Id>
+    Default: subnet-041666ee9e525bfd0,subnet-07b7315a2f8ac11f9
+    Description: Subnets for the compute environment (default VPC public subnets,
+      us-west-1b/1c). Public subnets reach S3/ECR without a NAT gateway.
+
+  SecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Default: sg-0f48eac12fafc4f98
+    Description: Security group for the Batch instances (default VPC SG).
+
+  MaxvCpus:
+    Type: Number
+    Default: 256
+    Description: Max concurrent vCPUs in the compute environment (fan-out ceiling).
+
+  InstanceTypes:
+    Type: CommaDelimitedList
+    Default: c5.xlarge,c5a.xlarge,c6i.xlarge,c5.2xlarge,c5a.2xlarge,c6i.2xlarge
+    Description: Instance types for the compute environment. The 4–8 vCPU sizes let
+      Batch bin-pack both 1-vCPU and 4-vCPU RUN_STEP jobs onto shared instances.
+
+  UntaggedImageExpiryDays:
+    Type: Number
+    Default: 14
+    Description: Expire untagged ECR images after this many days (cost hygiene).
+
+Resources:
+  EcrRepository:
+    Type: AWS::ECR::Repository
+    # Retain so tearing down the Batch stack never deletes the pushed worker image.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RepositoryName: !Ref NamePrefix
+      # MUTABLE: build_push_aws_image.sh re-pushes :latest during iteration; the
+      # nextflow aws profile pins the immutable digest downstream.
+      ImageTagMutability: MUTABLE
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: !Sub |
+          {
+            "rules": [
+              {
+                "rulePriority": 1,
+                "description": "Expire untagged images",
+                "selection": {
+                  "tagStatus": "untagged",
+                  "countType": "sinceImagePushed",
+                  "countUnit": "days",
+                  "countNumber": ${UntaggedImageExpiryDays}
+                },
+                "action": { "type": "expire" }
+              }
+            ]
+          }
+
+  ComputeEnv:
+    Type: AWS::Batch::ComputeEnvironment
+    Properties:
+      ComputeEnvironmentName: !Sub "${NamePrefix}-ce"
+      Type: MANAGED
+      State: ENABLED
+      # ServiceRole omitted -> Batch uses the AWSServiceRoleForBatch SLR.
+      ComputeResources:
+        Type: SPOT
+        AllocationStrategy: SPOT_PRICE_CAPACITY_OPTIMIZED
+        MinvCpus: 0
+        MaxvCpus: !Ref MaxvCpus
+        InstanceTypes: !Ref InstanceTypes
+        Subnets: !Ref Subnets
+        SecurityGroupIds:
+          - !Ref SecurityGroupId
+        InstanceRole: !Ref InstanceProfileArn
+        Tags:
+          Project: aspergillus-bioutility
+
+  JobQueue:
+    Type: AWS::Batch::JobQueue
+    Properties:
+      JobQueueName: !Sub "${NamePrefix}-queue"
+      State: ENABLED
+      Priority: 1
+      ComputeEnvironmentOrder:
+        - Order: 1
+          ComputeEnvironment: !Ref ComputeEnv
+      # Cancel jobs stuck RUNNABLE ~10 min (the METL "stuck jobs" lesson) so a
+      # capacity/misconfig gap fails fast instead of hanging the run.
+      JobStateTimeLimitActions:
+        - Action: CANCEL
+          State: RUNNABLE
+          MaxTimeSeconds: 600
+          Reason: CAPACITY:INSUFFICIENT_INSTANCE_CAPACITY
+        - Action: CANCEL
+          State: RUNNABLE
+          MaxTimeSeconds: 600
+          Reason: MISCONFIGURATION:COMPUTE_ENVIRONMENT_MAX_RESOURCE
+        - Action: CANCEL
+          State: RUNNABLE
+          MaxTimeSeconds: 600
+          Reason: MISCONFIGURATION:JOB_RESOURCE_REQUIREMENT
+
+Outputs:
+  EcrRepositoryUri:
+    Description: Push the worker image here; pin its digest in the nextflow aws profile.
+    Value: !GetAtt EcrRepository.RepositoryUri
+  JobQueueName:
+    Description: Queue for all RUN_STEP jobs -> nextflow aws profile (params.queue).
+    Value: !Sub "${NamePrefix}-queue"

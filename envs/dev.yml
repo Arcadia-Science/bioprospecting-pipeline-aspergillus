@@ -5,14 +5,21 @@ channels:
 # All dependencies are pinned to exact versions for reproducibility. These are the
 # versions verified working together (full test suite + a local domain_only run) on
 # osx-64 / Apple Silicon under Rosetta. Bump deliberately, not via an open range.
+#
+# This is the SINGLE SOURCE OF TRUTH for both the local dev env and the AWS Batch
+# per-OG worker image. Lines tagged `# worker-exclude` are head-node-only (the
+# orchestrator, the figures/triage reduces, dev tooling, test mocks) and are NOT
+# needed by a per-OG worker; Dockerfile.aws greps them out to build a slim worker
+# env from this same file (conda YAML can't include another YAML, so a marker +
+# grep keeps one source of truth with no second file to drift).
 dependencies:
   # Python + dev tooling
   - python=3.12.0
   - pip=23.2.1
-  - pre-commit=3.5.0
-  - ruff=0.4.8
-  - jupyter=1.0.0
-  - ipykernel=7.3.0
+  - pre-commit=3.5.0  # worker-exclude: dev tooling
+  - ruff=0.4.8  # worker-exclude: dev tooling
+  - jupyter=1.0.0  # worker-exclude: figures reduce runs on the head node
+  - ipykernel=7.3.0  # worker-exclude: figures reduce runs on the head node
 
   # Core scientific stack used by every step lib
   # Capped at <2.4 on osx-64: shap (pip, below) requires numba<0.63 there (numba
@@ -42,8 +49,8 @@ dependencies:
   #     whose launcher only accepts Java 1.7/1.8 and rejects modern JDKs.
   #   - openjdk: Nextflow's launcher rejects JDK >=24 as unsupported; 23.0.2 is the
   #     verified-working JDK for this nextflow build.
-  - nextflow=26.04.6
-  - openjdk=23.0.2
+  - nextflow=26.04.6  # worker-exclude: orchestrator runs on the head node
+  - openjdk=23.0.2  # worker-exclude: only nextflow's JVM needs it
 
   # S3 / config
   - boto3=1.43.46
@@ -72,9 +79,10 @@ dependencies:
       # wheel, so pip installs a binary and never compiles. Must be a pip pin (not
       # conda) because pip re-resolves moto's deps and would override a conda copy.
       - cryptography==44.0.1
+      - requests==2.34.2       # UniProt REST lookups (triage); declared pipeline runtime dep
+      - httpx[http2]==0.28.1   # async AlphaFold structure downloads (steps/acquire); http2 extra pulls h2
       - tmtools==0.3.0         # Python wrapper for TM-align (domain_splitting fold-redundancy + tm_scores)
       - shap==0.51.0           # per-feature IsolationForest attribution (the "true" physchem drivers,
                                # alongside the univariate z drivers) in domain_properties
-      - moto[server]==5.2.2    # S3 mocking for tests
-      - arcadia-pycolor==0.8.0 # Arcadia figure styling (make figures STYLE=arcadia); optional — the
-                               # figures notebook falls back to the default style if it's absent
+      - moto[server]==5.2.2    # S3 mocking for tests  # worker-exclude: tests run on the head node
+      - arcadia-pycolor==0.8.0 # worker-exclude: figure styling (head node); optional, no code imports it

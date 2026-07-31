@@ -25,7 +25,6 @@ can retry the single task — so a failing OG fails just that task.
 from __future__ import annotations
 import argparse
 import logging
-import os
 import sys
 from pathlib import Path
 
@@ -37,16 +36,11 @@ logger = logging.getLogger(__name__)
 
 #: Truthy idioms accepted for boolean --config-style flags (matches the
 #: orchestrator's ``str(...).strip().lower() in {...}`` parsing).
-_TRUTHY = {"1", "true", "yes", "y", "on"}
 
 #: Steps that only run in ``mode == full`` (their steps are defined
 #: inside ``if MODE == "full":``). Invoking one in domain_only mode is an error,
 #: mirroring the orchestrator's "no such step" failure.
 FULL_ONLY_STEPS = {"tm_scores", "patristic_distances", "properties_outliers"}
-
-
-def _parse_bool(value: str) -> bool:
-    return str(value).strip().lower() in _TRUTHY
 
 
 # Per-step dispatch (which lib.process_orthogroup + args) lives in
@@ -80,15 +74,16 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Explicit run_id override (bypasses the sticky pipeline.lock).",
     )
     p.add_argument(
-        "--project-root",
+        "--base-dir",
         type=Path,
         default=None,
-        help="chdir here before running so the config's repo-relative "
-        "reference paths (CATH50 DB) resolve exactly as they "
-        "do under the orchestrator. Used by the Nextflow local profile, "
-        "where each task's CWD is an isolated work dir. Pass --out as "
-        "an ABSOLUTE path (the work dir) so the tracked fragment still "
-        "lands where the orchestrator expects it.",
+        help="Anchor the config's repo-relative reference paths (CATH50 DB, "
+        "present-genes dir) against this directory, so they resolve exactly as "
+        "they do under the orchestrator regardless of the task's CWD. Under the "
+        "Nextflow local profile this is the repo root; in a container image it "
+        "is the baked base dir (also settable via ASP_BASE_DIR). The tracked "
+        "fragment is written to the absolute --out (the work dir), independent "
+        "of this value.",
     )
     p.add_argument(
         "--threads",
@@ -104,14 +99,6 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Run mode. Defaults to the config's mode; used to reject "
         "full-only steps in domain_only mode.",
     )
-    # domain_splitting knob (mirrors the orchestrator --config toggle + default).
-    p.add_argument(
-        "--supersplit",
-        type=_parse_bool,
-        default=True,
-        help="domain_splitting only: split within-protein-recurrent subtypes "
-        "into separate domains (default true).",
-    )
     return p
 
 
@@ -119,14 +106,11 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     args = _build_parser().parse_args(argv)
 
-    # Resolve --out to absolute BEFORE any chdir so the tracked fragment lands
-    # in the caller's work dir, not under --project-root.
     out_path = args.out.resolve()
-    if args.project_root is not None:
-        os.chdir(args.project_root)
-        logger.info("run_step: chdir -> %s", args.project_root)
+    if args.base_dir is not None:
+        logger.info("run_step: base_dir -> %s", args.base_dir)
 
-    cfg = load_config(args.config, run_id_override=args.run_id)
+    cfg = load_config(args.config, run_id_override=args.run_id, base_dir=args.base_dir)
     mode = args.mode or cfg.mode
     if args.step in FULL_ONLY_STEPS and mode != "full":
         raise SystemExit(
@@ -147,7 +131,6 @@ def main(argv: list[str] | None = None) -> int:
         args.og,
         cfg=cfg,
         threads=args.threads,
-        supersplit=args.supersplit,
     )
     agg_lib.write_fragment(out_path, result)
     logger.info("run_step: wrote fragment -> %s", out_path)

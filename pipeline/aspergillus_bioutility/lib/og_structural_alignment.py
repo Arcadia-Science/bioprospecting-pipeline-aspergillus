@@ -40,6 +40,7 @@ from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import Config, load_config
 from aspergillus_bioutility.lib import domain_common as ds
+from aspergillus_bioutility.lib.structure_comparison import MIN_RESIDUES_FOR_TM
 
 try:
     from Bio.PDB import PDBIO, PDBParser
@@ -53,8 +54,6 @@ except ImportError:  # pragma: no cover
 
 logger = logging.getLogger(__name__)
 
-MIN_MEMBERS_WITH_STRUCTURE: int = ds.MIN_MEMBERS_WITH_STRUCTURE
-MIN_RESIDUES_FOR_TM: int = 5
 
 # Per-domain (focal-domain-centred) superposition: only build a domain-level
 # alignment for base domains carried by strictly more than this many members
@@ -297,7 +296,7 @@ def process_orthogroup(
 
     full_seqs = ds.load_og_full_sequences(og, cfg=cfg)
     structured = [a for a in full_seqs if ds.pdb_s3_key(a, cfg=cfg) is not None]
-    if len(structured) < MIN_MEMBERS_WITH_STRUCTURE:
+    if len(structured) < cfg.analysis.filters.min_members.with_structure:
         logger.info("%s: only %d structured members; skipping", og, len(structured))
         return {
             "orthogroup": og,
@@ -323,7 +322,7 @@ def process_orthogroup(
             pdb_by_acc[acc] = p
             ca_by_acc[acc], seq_by_acc[acc] = cs
         accs = sorted(pdb_by_acc)
-        if len(accs) < MIN_MEMBERS_WITH_STRUCTURE:
+        if len(accs) < cfg.analysis.filters.min_members.with_structure:
             return {
                 "orthogroup": og,
                 "n_members": len(full_seqs),
@@ -368,7 +367,7 @@ def process_orthogroup(
         # Re-gate: TM-align can fail per member (bad geometry, RuntimeError), and
         # those are `continue`d above. If too few survived, skip rather than emit a
         # degenerate 1- or 2-structure "alignment" claiming status ok.
-        if len(members) < MIN_MEMBERS_WITH_STRUCTURE:
+        if len(members) < cfg.analysis.filters.min_members.with_structure:
             logger.warning(
                 "%s: only %d members superposed after TM-align; skipping", og, len(members)
             )

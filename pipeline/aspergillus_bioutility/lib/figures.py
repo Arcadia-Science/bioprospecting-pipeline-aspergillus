@@ -1,43 +1,27 @@
-"""S3-aware figure writers + browsable gallery generator.
+"""Local figure gallery generator + S3 mirror.
 
 `make figures` runs the figures notebook, which renders matplotlib figures for
-every OG. By default these are streamed to S3 (no local PNG clutter) and a
-single static HTML gallery is dropped locally; opening the gallery in a
-browser loads each image via a 7-day presigned URL.
+every OG to `data/figures/` (the gallery's source) AND mirrors each PNG to the
+run's S3 figures prefix for durable, shareable storage. It drops a single static
+HTML gallery next to the local PNGs; `open data/figures/index.html` browses the
+whole set with plain relative `<img>` paths — no credentials, nothing expires.
 
-Three responsibilities live here so the notebook stays thin:
-
-  * `upload_pyplot_figure(uri)` — render the current matplotlib figure to a
-    BytesIO buffer and upload via `bio_io.open_for_write` (atomic on S3 via
-    the `.partial` rename).
-  * `presigned_url(s3_uri, ttl)` — sign one URL for the in-browser fetches.
-  * `generate_gallery(...)` — build the static HTML index page. Pure function
-    over the URI lists, easy to unit-test.
-
-The notebook decides where to dispatch by reading `FIGURES_DEST`:
-
-  * `FIGURES_DEST=s3` (default)   — upload to `paths.figure_*` and link
-    presigned URLs in the gallery.
-  * `FIGURES_DEST=local`          — write under `data/figures/` and link
-    relative paths.
-
-The gallery file path is `paths.figure_gallery_local(cfg)` in both modes —
-so `open data/figures/index.html` is the entry point regardless.
+  * `mirror_figure_to_s3(local_path, uri)` — copy an already-rendered local PNG
+    to its S3 (or local) URI via `bio_io.open_for_write` (atomic on S3 via the
+    `.partial` rename).
+  * `generate_gallery(...)` — build the static HTML index page over the local
+    figure paths. Pure function over the path lists, easy to unit-test.
 """
 
 from __future__ import annotations
-import functools
 import html
-import io
 import json
 import logging
 import os
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
-import boto3
-import matplotlib.pyplot as plt
 import pandas as pd
 from asp_core import colors as _colors
 from asp_core.features import PHYS_DRIVER_FEATURES as _PHYS_DRIVER_FEATURES
@@ -57,65 +41,30 @@ from aspergillus_bioutility.config import Config
 
 logger = logging.getLogger(__name__)
 
-#: Max S3-presigned-URL lifetime when signing with an IAM user / long-lived
-#: credentials. STS-based creds cap shorter (12h) but that's also fine.
-PRESIGNED_TTL_SECONDS = 7 * 24 * 60 * 60
 
-
-def upload_pyplot_figure(uri: str, *, dpi: int = 110) -> None:
-    """Render the current `plt.gcf()` to PNG and upload to `uri`.
-
-    Atomic on S3 (writes to `<key>.partial` then renames; see
-    `bio_io.open_for_write`). On a local URI, ensures parent dirs exist.
-    """
-    buf = io.BytesIO()
-    plt.savefig(buf, format="png", dpi=dpi, bbox_inches="tight")
-    buf.seek(0)
+def mirror_figure_to_s3(local_path: Path, uri: str) -> None:
+    """Copy an already-rendered local figure to `uri` so the run's S3 figures
+    prefix carries a durable copy of every PNG. Atomic on S3 (writes to
+    `<key>.partial` then renames; see `bio_io.open_for_write`). The local file
+    stays the gallery's source — this mirrors, it does not move."""
+    data = Path(local_path).read_bytes()
     with bio_io.open_for_write(uri, mode="wb") as fh:
-        fh.write(buf.read())
-
-
-@functools.lru_cache(maxsize=1)
-def _s3_client():
-    """Reuse a single boto3 S3 client across all presigned-URL signings — a
-    gallery on a 16k-OG corpus signs ~2000+ URLs in a tight loop, so paying
-    the client-construction + credential-resolution cost once is meaningful."""
-    return boto3.client("s3")
-
-
-def presigned_url(s3_uri: str, *, ttl: int = PRESIGNED_TTL_SECONDS) -> str:
-    """Generate a GetObject presigned URL for an `s3://bucket/key` URI."""
-    if not s3_uri.startswith("s3://"):
-        raise ValueError(f"not an S3 URI: {s3_uri}")
-    bucket, key = s3_uri[len("s3://") :].split("/", 1)
-    return _s3_client().generate_presigned_url(
-        "get_object",
-        Params={"Bucket": bucket, "Key": key},
-        ExpiresIn=ttl,
-    )
+        fh.write(data)
 
 
 def _gallery_img_src(uri: str, *, output_dir: Path) -> tuple[str, str]:
-    """Return `(url, label)` for an `<img>` tag.
-
-    Local URIs become a relative path from the gallery HTML's directory;
-    S3 URIs are presigned.
-    """
-    if uri.startswith("s3://"):
-        url = presigned_url(uri)
-        label = uri.rsplit("/", 1)[-1]
-    else:
-        # Resolve to absolute first so relative-input URIs (e.g. cwd-relative
-        # `data/figures/...`) round-trip cleanly through `relative_to` /
-        # `as_uri`. `Path.relative_to` and `.as_uri` both require absolute input.
-        p = Path(uri).resolve()
-        try:
-            url = p.relative_to(output_dir.resolve()).as_posix()
-        except ValueError:
-            # Different roots — fall back to absolute file:// URI.
-            url = p.as_uri()
-        label = p.stem
-    return url, label
+    """Return `(url, label)` for an `<img>` tag: the figure's path made relative
+    to the gallery HTML's directory."""
+    # Resolve to absolute first so relative-input paths (e.g. cwd-relative
+    # `data/figures/...`) round-trip cleanly through `relative_to` / `as_uri`.
+    # `Path.relative_to` and `.as_uri` both require absolute input.
+    p = Path(uri).resolve()
+    try:
+        url = p.relative_to(output_dir.resolve()).as_posix()
+    except ValueError:
+        # Different roots — fall back to absolute file:// URI.
+        url = p.as_uri()
+    return url, p.stem
 
 
 def _safe_float(v) -> float | None:
@@ -480,7 +429,7 @@ _PER_DOMAIN_RE = re.compile(r"^(domain\d+)(?:_(.+))?$")
 
 
 def _resolve_fig(uri: str, *, output_dir: Path) -> dict:
-    """Turn an S3 or local URI into a `{url, label, og, domain, fig_kind}` dict.
+    """Turn a local figure path into a `{url, label, og, domain, fig_kind}` dict.
 
     Per-domain figures follow `<OG>_domain<N>[_<rest>].png` — the trailing
     digit is mandatory. Without that requirement, OG-wide figures like
@@ -522,8 +471,8 @@ def _gallery_arcadia_css() -> str:
     page <style> when FIGURE_STYLE=arcadia — overrides the :root vars + fonts so
     the gallery PAGE (not just the plot PNGs) matches the Arcadia palette /
     arcadiascience.com. Uses the Atkinson font-family stack rather than embedding
-    (the gallery already loads external DataTables CSS + presigned images and the
-    fonts are installed locally). Returns "" for the default style, leaving the
+    (the gallery already loads external DataTables CSS and the fonts are
+    installed locally). Returns "" for the default style, leaving the
     gallery unchanged (fully revertible)."""
     return (
         ":root{"
@@ -745,7 +694,6 @@ details.og-section[open] summary::before {{ content: "▾ "; }}
 </header>
 
 <main>
-{expiry_note}
 {summary_section}
 {triage_section}
 {per_og_section}
@@ -1539,15 +1487,7 @@ def generate_gallery(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     extra_metadata = extra_metadata or {}
 
-    # Capture the start time BEFORE signing any URLs so the displayed expiry
-    # reflects the earliest URL's lifetime (a few seconds before the latest).
-    # `_resolve_fig` signs each URL individually with its own `now() + TTL`,
-    # so URLs signed later expire slightly later — but the user sees a single
-    # expiry note, and overstating it would mean the first URLs break before
-    # the displayed time.
-    gallery_start_dt = datetime.now(UTC)
-
-    # Resolve image URIs once, attaching og/domain/fig_kind tags so the JS
+    # Resolve image paths once, attaching og/domain/fig_kind tags so the JS
     # detail panel can filter to the focal domain.
     aggregate_figs = [_resolve_fig(u, output_dir=output_path.parent) for u in aggregate_uris]
     per_og_figs: dict[str, list[dict]] = {
@@ -1583,24 +1523,6 @@ def generate_gallery(
         (f"{len(human_orthologs)} OG(s) with human ortholog annotation" if human_orthologs else ""),
     ]
     meta = " · ".join(m for m in meta_parts if m)
-
-    using_s3 = any(uri.startswith("s3://") for uri in aggregate_uris) or any(
-        any(u.startswith("s3://") for u in v) for v in per_og_uris.values()
-    )
-    # Expiry shown to the user = (start-of-gallery-build) + TTL. Each `<img>`
-    # URL was signed inside `_resolve_fig` with its own `now() + TTL`; the
-    # ones signed first expire first, the ones signed last expire a few
-    # seconds later. Anchoring the display to the start timestamp guarantees
-    # we never overstate any URL's lifetime.
-    expiry_dt = gallery_start_dt + timedelta(seconds=PRESIGNED_TTL_SECONDS)
-    expiry_str = expiry_dt.strftime("%Y-%m-%d %H:%M UTC")
-    expiry_note = (
-        f'<p class="note">Image URLs are presigned and expire <strong>{expiry_str}</strong> '
-        f"(in {PRESIGNED_TTL_SECONDS // 86400} days). "
-        "Re-run <code>make figures</code> to refresh.</p>"
-        if using_s3
-        else ""
-    )
 
     # Aggregate (summary) section
     if aggregate_figs:
@@ -1703,7 +1625,6 @@ def generate_gallery(
     html_out = _GALLERY_TEMPLATE.format(
         title=html.escape(title),
         meta=meta,  # already HTML-escaped above
-        expiry_note=expiry_note,
         summary_section=summary_section,
         triage_section=triage_section,
         per_og_section=per_og_section,

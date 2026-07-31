@@ -9,31 +9,34 @@ description = "High-throughput bio-utility analysis pipeline for Aspergillus pro
 readme = "README.md"
 requires-python = ">=3.12"
 license = { file = "../LICENSE" }
+# All deps pinned to exact versions for reproducibility — the versions verified
+# working in envs/dev.yml (which is the single source of truth; these match its
+# conda/pip pins). Bump deliberately, in lockstep with dev.yml.
 dependencies = [
-    "boto3",
-    "s3fs",
-    "fsspec",
-    "pyyaml",
-    "pandas",
-    "joblib",
+    "boto3==1.43.46",
+    "s3fs==2026.6.0",
+    "fsspec==2026.6.0",
+    "pyyaml==6.0.3",
+    "pandas==3.0.0",
+    "joblib==1.5.3",
     # used by lib/triage.py for UniProt REST lookups. Already a transitive dep
     # of boto3/moto, but listed explicitly so importing aspergillus_bioutility
     # never depends on transitive resolution.
-    "requests",
+    "requests==2.34.2",
     # async structure downloads in steps/acquire/acquire_structures.py. The
     # [http2] extra pulls in h2, required because the client uses http2=True.
-    "httpx[http2]",
+    "httpx[http2]==0.28.1",
     # Python wrapper for TM-align — domain_splitting fold-redundancy + tm_scores.
-    "tmtools",
+    "tmtools==0.3.0",
     # per-feature IsolationForest attribution (the "true" physchem drivers,
     # alongside the univariate z drivers) in domain_properties.
-    "shap",
+    "shap==0.51.0",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest",
-    "moto[server]",
+    "pytest==9.1.1",
+    "moto[server]==5.2.2",
     # moto pins cryptography only as `>=35.0.0`, so pip resolves to the latest
     # (49.0.0), which has no x86_64 macOS wheel and triggers a Rust source build
     # that fails under osx-64/Rosetta. 44.0.1 is the last version with a
@@ -44,7 +47,7 @@ dev = [
 # The figures notebook falls back to the default style if it's absent, so this
 # is not required for the pipeline itself.
 figures = [
-    "arcadia-pycolor",
+    "arcadia-pycolor==0.8.0",
 ]
 
 [tool.hatch.build.targets.wheel]

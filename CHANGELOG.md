@@ -98,7 +98,7 @@ Historical record of pipeline-refactor delivery, captured as the checklists that
   true driver, share-formatter, shap-missing fallback), CSV + gallery-viz regression tests
   (`test_figures.py`). Full offline suite green.
 - **Doc drift fix (same PR).** Corrected stale `foldseek=10.941cd33` → `9.427df8a` in
-  `README.md` / `Methods.md` / `data/reference/README.md` (the env pins v9 for Rosetta/AVX2).
+  `README.md` / `METHODS.md` / `data/reference/README.md` (the env pins v9 for Rosetta/AVX2).
 
 ## 2026-07-20 — remove the TED (`per_protein`) method; CATH is the sole domain splitter
 
@@ -378,7 +378,7 @@ existing manifest (`_summary_from_manifest`), mirroring the TED path.
 
 ## 2026-06-26 — Expanded per-domain physicochemical feature set + `find_orthogroups_by_function`
 
-**New physchem features (two domain-level data sources).** The per-domain physchem modality previously used 7 sequence-composition features that collapsed to ~3–4 independent axes and were blind to where residues sit. Added (see Methods.md §1 for the full inventory + data-source table):
+**New physchem features (two domain-level data sources).** The per-domain physchem modality previously used 7 sequence-composition features that collapsed to ~3–4 independent axes and were blind to where residues sit. Added (see METHODS.md §1 for the full inventory + data-source table):
 
 - **Domain-sequence** features (always computed): `acid_charge_shift` (charge pH 3 − pH 7, acid-range titration), `cys_fraction` (disulfide proxy), `glyc_sequon_density` (N-glycosylation sequon density).
 - **Domain-structure** features (new `lib/structure_properties.py`, `Bio.PDB.SASA.ShrakeRupley` — no new dependency): `surface_charge_at_pH7`, `surface_gravy`, `frac_charged_surface`, `n_salt_bridges_per100`. **Computed in full-protein context**: SASA is run on the member's whole-protein AlphaFold model and restricted to the domain's residue range (from the manifest), so a residue buried at an inter-domain interface isn't mis-counted as surface and cross-domain salt bridges are counted rather than lost. Fetched per member in `process_orthogroup`; degrade to NaN (then dropped/imputed in `run_outlier_analysis`) when the model is unavailable, so offline runs are unaffected. `--no-structure` opts out.

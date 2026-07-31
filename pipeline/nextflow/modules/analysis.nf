@@ -22,11 +22,19 @@ process RESOLVE_OGS {
         import os
         from aspergillus_bioutility.config import load_config
         from aspergillus_bioutility import orthogroups
+        from aspergillus_bioutility import io as bio_io
         spec = "${params.orthogroups}"
-        if spec != "all" and not os.path.isabs(spec):
-            spec = os.path.join("${params.repo_root}", spec)
         cfg = load_config("${params.config}", run_id_override="${params.run_id}")
-        ogs = orthogroups.resolve_orthogroups(spec, cfg=cfg)
+        if spec.startswith("s3://"):
+            with bio_io.open_for_read(spec) as fh:
+                ogs = [ln.strip() for ln in fh if ln.strip()]
+        else:
+            if spec != "all" and not os.path.isabs(spec):
+                spec = os.path.join("${params.repo_root}", spec)
+            ogs = orthogroups.resolve_orthogroups(spec, cfg=cfg)
+        # Hard pre-flight: abort the whole run BEFORE any per-OG task if any OG
+        # exceeds the member ceiling (its O(N^2) all-vs-all TM is intractable).
+        orthogroups.assert_og_sizes_within_limit(ogs, cfg)
         with open("ogs.txt", "w") as fh:
             fh.write("".join(og + "\\n" for og in ogs))
         print(f"resolved {len(ogs)} orthogroup(s)")
@@ -55,17 +63,13 @@ process RUN_STEP {
     output:
         tuple val(og), path("${og}.csv")
     script:
-        def extra = ''
-        if (step == 'domain_splitting') {
-            extra = "--supersplit ${params.supersplit}"
-        }
         """
         python -m aspergillus_bioutility.steps.run_step \\
             --step ${step} --og ${og} \\
-            --config ${params.config} --run-id ${params.run_id} \\
+            --config ${params.run_step_config} --run-id ${params.run_id} \\
             --mode ${params.mode} --threads ${task.cpus} \\
-            --project-root ${params.repo_root} \\
-            --out \$PWD/${og}.csv ${extra}
+            --base-dir ${params.run_step_base_dir} \\
+            --out \$PWD/${og}.csv
         """
     stub:
         """
@@ -79,8 +83,10 @@ process AGGREGATE {
     tag "${step}"
     publishDir "${params.outdir}/data/summaries", mode: 'copy', overwrite: true
     input:
-        tuple val(step), val(outname), path(frags)
-        path og_list
+        // og_list is per-spec: domain_splitting uses the FULL resolved list (so
+        // gated OGs still appear in domain_index.csv), every downstream step uses
+        // the GATE-PASSED list (so gated OGs aren't miscounted as missing/failed).
+        tuple val(step), val(outname), path(frags), path(og_list)
     output:
         path(outname)
     script:
@@ -112,9 +118,12 @@ process AGGREGATE_DISCORDANCE {
         python -m aspergillus_bioutility.steps.aggregate_step \\
             --discordance --og-list ${og_list} \\
             --config ${params.config} --run-id ${params.run_id}
-        # aggregate_discordance writes to the config's local_results_dir
-        # (data/summaries/... relative to CWD). Surface it as the tracked output.
-        cp data/summaries/og_discordance_summary.csv og_discordance_summary.csv
+        # aggregate_discordance writes to the config's local_results_dir, which
+        # resolves against ASP_BASE_DIR (\${ASP_BASE_DIR}/data/summaries in the
+        # Batch container; ./data/summaries on the head node where it's unset).
+        # Copy from THAT base into the work dir as the tracked output — a bare
+        # `cp data/summaries/...` assumed CWD==base, which is false on Batch.
+        cp "\${ASP_BASE_DIR:-.}/data/summaries/og_discordance_summary.csv" og_discordance_summary.csv
         """
     stub:
         """
@@ -154,11 +163,9 @@ process FIGURES {
     output:
         path "figures.done"
     script:
-        def cap = params.max_per_og ? "--max-per-og ${params.max_per_og}" : ''
         """
         python -m aspergillus_bioutility.steps.make_figures \\
-            --run-id ${params.run_id} --project-root ${params.repo_root} \\
-            --figures-dest ${params.figures_dest} --style ${params.figure_style} ${cap}
+            --run-id ${params.run_id} --project-root ${params.repo_root}
         touch figures.done
         """
     stub:

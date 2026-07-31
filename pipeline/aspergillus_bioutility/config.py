@@ -7,6 +7,7 @@ explicit path to override it.
 from __future__ import annotations
 import hashlib
 import json
+import os
 import re
 import subprocess
 from dataclasses import asdict, dataclass
@@ -24,6 +25,117 @@ VALID_MODES: set[str] = {"full", "domain_only"}
 RUN_ID_RE = re.compile(r"^[0-9]{4}_[0-9]{2}_[A-Za-z0-9_\-]+$")
 
 _DEFAULT_YAML = Path(__file__).resolve().parent.parent / "pipeline.yaml"
+
+
+# ---------------------------------------------------------------------------
+# Nested tunable config (the `run:` and `analysis:` YAML blocks). Every field is
+# a former hardcoded constant / CLI flag / Nextflow param; see pipeline.yaml.
+# Frozen so the whole Config stays hashable + immutable.
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class FoldseekConfig:
+    evalue: float
+    sensitivity: float
+    max_evalue: float
+
+
+@dataclass(frozen=True)
+class DomainSplittingConfig:
+    max_overlap: int
+    min_hit_length: int
+    min_target_coverage: float
+    min_plddt: float
+    tm_threshold: float
+    ambig_margin: float
+    foldseek: FoldseekConfig
+
+
+@dataclass(frozen=True)
+class MsaComplexityThresholds:
+    conserved_entropy: float
+    hypervariable_entropy: float
+    high_gap_fraction: float
+
+
+@dataclass(frozen=True)
+class DomainScopingThresholds:
+    conservation: tuple[float, ...]
+    struct_bg_rmsf_max: float
+    struct_dev_min: float
+
+
+@dataclass(frozen=True)
+class ThresholdsConfig:
+    peripherality_z: float
+    fdr_alpha: float
+    rf: float
+    top_n: int
+    min_shared_leaves: int
+    iforest_mad_k: float
+    maha_alpha: float
+    surface_rel_sasa: float
+    salt_bridge_cutoff: float
+    high_difficulty_z: float
+    msa_complexity: MsaComplexityThresholds
+    domain_scoping: DomainScopingThresholds
+
+
+@dataclass(frozen=True)
+class ModelsConfig:
+    mafft_args: tuple[str, ...]
+    iqtree_model: str
+    iqtree_extra: tuple[str, ...]
+    pca_variance: float
+    iforest_trees: int
+
+
+@dataclass(frozen=True)
+class MinMembersConfig:
+    physchem: int
+    structural: int
+    patristic: int
+    rf: int
+    rf_shared: int
+    msa_complexity: int
+    with_structure: int
+
+
+@dataclass(frozen=True)
+class FiltersConfig:
+    length_sd: float
+    length_pad_aa: int
+    max_pairs_identity: int
+    min_pairs_regression: int
+    min_members: MinMembersConfig
+
+
+@dataclass(frozen=True)
+class PresentationConfig:
+    figure_style: str
+    max_per_og: int | None
+
+
+@dataclass(frozen=True)
+class AnalysisConfig:
+    domain_splitting: DomainSplittingConfig
+    thresholds: ThresholdsConfig
+    models: ModelsConfig
+    filters: FiltersConfig
+    presentation: PresentationConfig
+
+
+@dataclass(frozen=True)
+class GatingConfig:
+    min_domain_members: int
+    max_og_members: int
+
+
+@dataclass(frozen=True)
+class RunConfig:
+    supersplit: bool
+    gating: GatingConfig
 
 
 @dataclass(frozen=True)
@@ -44,6 +156,8 @@ class Config:
     cath_domain_list_local: Path
     local_results_dir: Path
     local_cache_dir: Path
+    run: RunConfig
+    analysis: AnalysisConfig
 
     def fingerprint(self) -> str:
         """Deterministic 12-char hash of the run-affecting fields.
@@ -76,6 +190,9 @@ class Config:
             "cath_domain_list_local",
         ):
             d.pop(k, None)
+        # `analysis` and `run` recurse into nested dicts via asdict; every field
+        # left in them (analysis.*, run.supersplit, run.gating) affects output, so
+        # a tunable change registers as config drift.
         for k, v in list(d.items()):
             if isinstance(v, Path):
                 d[k] = str(v)
@@ -120,6 +237,7 @@ def load_config(
     path: Path | str | None = None,
     *,
     run_id_override: str | None = None,
+    base_dir: Path | str | None = None,
 ) -> Config:
     """Load and validate the pipeline config.
 
@@ -135,11 +253,34 @@ def load_config(
 
     `run_id_override` (used by the orchestrator to thread `--config run_id=X`
     through to the resolved Config) wins over the YAML value when set.
+
+    `base_dir` anchors the config's *relative* local paths (reference DB,
+    present-genes dir, results/cache dirs) so they resolve independently of
+    the process working directory — required under the Nextflow port, where
+    each task runs in an isolated work dir. Precedence: explicit `base_dir`
+    argument > the `ASP_BASE_DIR` environment variable > unset. When unset,
+    relative paths are left relative (resolved against CWD at open time),
+    preserving the original behaviour. Absolute paths are never rewritten.
     """
     yaml_path = Path(path) if path is not None else _DEFAULT_YAML
     raw = yaml.safe_load(yaml_path.read_text())
 
-    local_results_dir = Path(raw["local"]["results_dir"]).expanduser()
+    _env_base = os.environ.get("ASP_BASE_DIR")
+    if base_dir is not None:
+        _base: Path | None = Path(base_dir).expanduser()
+    elif _env_base:
+        _base = Path(_env_base).expanduser()
+    else:
+        _base = None
+
+    def _rel(raw_path: str) -> Path:
+        """Resolve `raw_path` against `base_dir` when it is relative and a base is set."""
+        p = Path(raw_path).expanduser()
+        if p.is_absolute() or _base is None:
+            return p
+        return _base / p
+
+    local_results_dir = _rel(raw["local"]["results_dir"])
 
     run_id = run_id_override if run_id_override else raw.get("run_id", "auto")
     if run_id == "auto" or run_id is None:
@@ -160,6 +301,86 @@ def load_config(
     cath = raw.get("cath", {})
     local = raw["local"]
 
+    run_raw = raw["run"]
+    a = raw["analysis"]
+    dsr = a["domain_splitting"]
+    th = a["thresholds"]
+    md = a["models"]
+    fl = a["filters"]
+    mm = fl["min_members"]
+    pr = a["presentation"]
+
+    run_cfg = RunConfig(
+        supersplit=bool(run_raw["supersplit"]),
+        gating=GatingConfig(
+            min_domain_members=int(run_raw["gating"]["min_domain_members"]),
+            max_og_members=int(run_raw["gating"]["max_og_members"]),
+        ),
+    )
+    analysis_cfg = AnalysisConfig(
+        domain_splitting=DomainSplittingConfig(
+            max_overlap=int(dsr["max_overlap"]),
+            min_hit_length=int(dsr["min_hit_length"]),
+            min_target_coverage=float(dsr["min_target_coverage"]),
+            min_plddt=float(dsr["min_plddt"]),
+            tm_threshold=float(dsr["tm_threshold"]),
+            ambig_margin=float(dsr["ambig_margin"]),
+            foldseek=FoldseekConfig(
+                evalue=float(dsr["foldseek"]["evalue"]),
+                sensitivity=float(dsr["foldseek"]["sensitivity"]),
+                max_evalue=float(dsr["foldseek"]["max_evalue"]),
+            ),
+        ),
+        thresholds=ThresholdsConfig(
+            peripherality_z=float(th["peripherality_z"]),
+            fdr_alpha=float(th["fdr_alpha"]),
+            rf=float(th["rf"]),
+            top_n=int(th["top_n"]),
+            min_shared_leaves=int(th["min_shared_leaves"]),
+            iforest_mad_k=float(th["iforest_mad_k"]),
+            maha_alpha=float(th["maha_alpha"]),
+            surface_rel_sasa=float(th["surface_rel_sasa"]),
+            salt_bridge_cutoff=float(th["salt_bridge_cutoff"]),
+            high_difficulty_z=float(th["high_difficulty_z"]),
+            msa_complexity=MsaComplexityThresholds(
+                conserved_entropy=float(th["msa_complexity"]["conserved_entropy"]),
+                hypervariable_entropy=float(th["msa_complexity"]["hypervariable_entropy"]),
+                high_gap_fraction=float(th["msa_complexity"]["high_gap_fraction"]),
+            ),
+            domain_scoping=DomainScopingThresholds(
+                conservation=tuple(float(x) for x in th["domain_scoping"]["conservation"]),
+                struct_bg_rmsf_max=float(th["domain_scoping"]["struct_bg_rmsf_max"]),
+                struct_dev_min=float(th["domain_scoping"]["struct_dev_min"]),
+            ),
+        ),
+        models=ModelsConfig(
+            mafft_args=tuple(md["mafft_args"]),
+            iqtree_model=str(md["iqtree_model"]),
+            iqtree_extra=tuple(md["iqtree_extra"]),
+            pca_variance=float(md["pca_variance"]),
+            iforest_trees=int(md["iforest_trees"]),
+        ),
+        filters=FiltersConfig(
+            length_sd=float(fl["length_sd"]),
+            length_pad_aa=int(fl["length_pad_aa"]),
+            max_pairs_identity=int(fl["max_pairs_identity"]),
+            min_pairs_regression=int(fl["min_pairs_regression"]),
+            min_members=MinMembersConfig(
+                physchem=int(mm["physchem"]),
+                structural=int(mm["structural"]),
+                patristic=int(mm["patristic"]),
+                rf=int(mm["rf"]),
+                rf_shared=int(mm["rf_shared"]),
+                msa_complexity=int(mm["msa_complexity"]),
+                with_structure=int(mm["with_structure"]),
+            ),
+        ),
+        presentation=PresentationConfig(
+            figure_style=str(pr["figure_style"]),
+            max_per_og=None if pr["max_per_og"] is None else int(pr["max_per_og"]),
+        ),
+    )
+
     return Config(
         run_id=run_id,
         mode=mode,
@@ -172,13 +393,15 @@ def load_config(
         noveltree_species_tree_uri=nt["species_tree_uri"],
         afdb_bucket=afdb["bucket"],
         afdb_structures_prefix=afdb.get("structures_prefix", "alphafoldv6_structures"),
-        afdb_present_genes_dir=Path(
+        afdb_present_genes_dir=_rel(
             afdb.get("present_genes_dir", "data/protein_structures/alphafold/pdb_accessions/")
-        ).expanduser(),
-        cath_db_local=Path(cath.get("db_local", "data/reference/cath50")).expanduser(),
-        cath_domain_list_local=Path(
+        ),
+        cath_db_local=_rel(cath.get("db_local", "data/reference/cath50")),
+        cath_domain_list_local=_rel(
             cath.get("domain_list_local", "data/reference/cath-domain-list.txt")
-        ).expanduser(),
-        local_results_dir=Path(local["results_dir"]).expanduser(),
-        local_cache_dir=Path(local["cache_dir"]).expanduser(),
+        ),
+        local_results_dir=local_results_dir,
+        local_cache_dir=_rel(local["cache_dir"]),
+        run=run_cfg,
+        analysis=analysis_cfg,
     )

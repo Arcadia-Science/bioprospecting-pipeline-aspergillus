@@ -16,17 +16,13 @@ file (idempotent) so a standalone `make figures` stays self-sufficient.
 
 Usage::
 
-    python -m aspergillus_bioutility.steps.triage_outliers \\
-        --config pipeline/pipeline.yaml \\
-        --top-n 200 \\
-        --rf-threshold 0.5
+    python -m aspergillus_bioutility.steps.triage_outliers --config pipeline/pipeline.yaml
 
-The per-modality z-thresholds default to the library defaults (3.5 — see
-`lib/peripherality_common.DEFAULT_PERIPHERALITY_Z_THRESHOLD`). Pass
-`--physchem-z-threshold`, `--patristic-z-threshold`, or `--structural-z-threshold`
-to override. The triage step re-thresholds patristic + structural from raw z,
-so changing the threshold here is enough to refresh the boolean flags without
-re-running the per-modality steps.
+All thresholds (top-N, per-modality z, RF, FDR alpha) come from the
+`analysis.thresholds` block of `pipeline.yaml`; there are no threshold CLI flags.
+The triage step re-thresholds patristic + structural from raw z, so editing the
+config is enough to refresh the boolean flags without re-running the per-modality
+steps.
 
 `cross_modality.csv` is the outer join of all three modalities per
 (OG, domain, accession). Filter on `n_modalities_flagging >= 2` for the
@@ -41,6 +37,8 @@ import os
 import sys
 from pathlib import Path
 
+from aspergillus_bioutility import io as bio_io
+from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import triage as lib
 
@@ -76,48 +74,6 @@ def _build_parser() -> argparse.ArgumentParser:
         "the Nextflow local profile.",
     )
     p.add_argument(
-        "--top-n",
-        type=int,
-        default=lib.DEFAULT_TOP_N,
-        help="Per-modality top-N rows kept in the ranked tables.",
-    )
-    p.add_argument(
-        "--physchem-z-threshold",
-        type=float,
-        default=lib.DEFAULT_PHYSCHEM_Z_THRESHOLD,
-        help="z above which a protein is flagged as a physchem outlier (one-sided).",
-    )
-    p.add_argument(
-        "--patristic-z-threshold",
-        type=float,
-        default=lib.DEFAULT_PATRISTIC_Z_THRESHOLD,
-        help="z above which a leaf is flagged as a patristic-peripherality outlier (one-sided).",
-    )
-    p.add_argument(
-        "--structural-z-threshold",
-        type=float,
-        default=lib.DEFAULT_STRUCTURAL_Z_THRESHOLD,
-        help="z above which a member is flagged as a structural-peripherality outlier (one-sided).",
-    )
-    p.add_argument(
-        "--rf-threshold",
-        type=float,
-        default=lib.DEFAULT_RF_THRESHOLD,
-        help="norm_rf above which a (OG, domain) is flagged as topologically discordant.",
-    )
-    p.add_argument(
-        "--fdr-alpha",
-        type=float,
-        default=lib.DEFAULT_FDR_ALPHA,
-        help=(
-            "Benjamini-Hochberg FDR target. Each modality's z-scores are "
-            "converted to one-sided upper-tail p-values under the standard "
-            "normal null and BH-adjusted across the modality; the resulting "
-            "`is_*_outlier_fdr` flag (and `n_modalities_flagging_fdr` count) "
-            "lives alongside the z-threshold flag. Default 0.05."
-        ),
-    )
-    p.add_argument(
         "--skip-gene-lookup",
         action="store_true",
         help="Skip ALL annotation (no MSA species lookup, no UniProt). Offline runs.",
@@ -149,12 +105,6 @@ def main(argv: list[str] | None = None) -> int:
 
     out_paths = lib.triage(
         cfg,
-        n_top=args.top_n,
-        physchem_z_threshold=args.physchem_z_threshold,
-        patristic_z_threshold=args.patristic_z_threshold,
-        structural_z_threshold=args.structural_z_threshold,
-        rf_threshold=args.rf_threshold,
-        fdr_alpha=args.fdr_alpha,
         skip_gene_lookup=args.skip_gene_lookup,
         skip_uniprot=args.skip_uniprot,
         refresh_genes=args.refresh_genes,
@@ -170,6 +120,13 @@ def main(argv: list[str] | None = None) -> int:
     summary_csv = fig.export_outlier_summary(cfg=cfg)
     if summary_csv is not None:
         out_paths["outlier_summary"] = summary_csv
+
+    # Publish a durable copy of every triage output under the run's S3 prefix.
+    # Triage runs on the head node (skipped on the AWS Batch path), so its local
+    # `data/triage/*` — the ranked candidate shortlist — is otherwise the only
+    # copy. Each file mirrors to `<run_prefix>/<its data/ subdir>/<name>`.
+    for path in out_paths.values():
+        bio_io.mirror_file(path, paths.result_s3(path.parent.name, path.name, cfg=cfg))
 
     print("\nTriage outputs:")
     for name, path in out_paths.items():
