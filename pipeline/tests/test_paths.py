@@ -40,6 +40,11 @@ def test_domain_manifest(cfg):
     assert u.endswith("domain_splitting/manifests/OG0000001_domains.tsv")
 
 
+def test_domain_hits(cfg):
+    u = paths.domain_hits("OG0000001", cfg=cfg)
+    assert u.endswith("domain_splitting/hits/OG0000001_cath50_hits.tsv.gz")
+
+
 def test_complete_members(cfg):
     u = paths.complete_members("OG0000001", cfg=cfg)
     assert u.endswith("domain_splitting/complete_members/OG0000001_complete_members.tsv")

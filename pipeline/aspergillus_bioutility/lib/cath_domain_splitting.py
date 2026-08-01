@@ -874,6 +874,19 @@ def process_orthogroup_cath(
             return _skip_summary(og, len(full_seqs), "no_hits")
         hits = resolve_cath(hits, load_cath_map(Path(cfg.cath_domain_list_local)))
 
+        # Surface the raw (CATH-resolved) hit table before tiling consumes it —
+        # the search ran in a tempdir that is deleted on the way out, so this is
+        # the only chance to keep the tiler's input. Written here, not in the
+        # artifact block below, so it also lands for OGs that end up with no
+        # surviving segments (`no_clusters`) — exactly the case you want it for.
+        # `accession` is the manifest's `query_name`, so the two tables join.
+        hits_uri = paths.domain_hits(og, cfg=cfg)
+        local_hits = td_path / f"{og}_cath50_hits.tsv.gz"
+        hits.assign(accession=hits["query"].map(_pdb_query_to_accession)).to_csv(
+            local_hits, sep="\t", index=False, compression="gzip"
+        )
+        ds._upload_local(local_hits, hits_uri)
+
         domains_raw, proteins = assign_domains(hits, struct_dir, params)
         if domains_raw.empty:
             logger.info("%s: no domain segments survived tiling", og)
@@ -949,7 +962,7 @@ def process_orthogroup_cath(
             seq_source[acc] = chain_seq
 
         # ---- Write the standard artifact set ----
-        paths_written: list[str] = []
+        paths_written: list[str] = [hits_uri]
         combined_uris, _ = write_and_promote_fastas(og, scored, seq_source, cfg)
         paths_written += combined_uris
         for (acc, label), local_path in local_slices.items():

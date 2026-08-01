@@ -118,6 +118,11 @@ def integration_cfg(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(
         paths_mod,
+        "domain_hits",
+        lambda og, *, cfg=None: _local("hits", f"{og}_cath50_hits.tsv.gz"),
+    )
+    monkeypatch.setattr(
+        paths_mod,
         "domain_property_table",
         lambda og, d, *, cfg=None: _local("domain_properties", f"{og}_domain{d}_properties.tsv"),
     )
