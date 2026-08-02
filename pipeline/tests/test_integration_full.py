@@ -127,6 +127,11 @@ def full_mode_cfg(tmp_path, monkeypatch):
         "complete_members",
         lambda og, *, cfg=None: _local("complete_members", f"{og}_complete_members.tsv"),
     )
+    monkeypatch.setattr(
+        paths_mod,
+        "domain_hits",
+        lambda og, *, cfg=None: _local("hits", f"{og}_cath50_hits.tsv.gz"),
+    )
 
     # --- domain_properties ---
     monkeypatch.setattr(

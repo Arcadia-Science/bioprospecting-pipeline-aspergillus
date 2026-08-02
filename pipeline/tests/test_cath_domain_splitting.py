@@ -5,6 +5,8 @@ alntmscore clamp, with foldseek mocked so no binary/DB is required.
 """
 
 from __future__ import annotations
+import shutil
+import tempfile
 import types
 from pathlib import Path
 
@@ -421,7 +423,18 @@ def _wire_process_orthogroup(monkeypatch, hits_tsv: str) -> dict:
         return True
 
     monkeypatch.setattr(cath.ds, "slice_pdb_local", fake_slice)
-    monkeypatch.setattr(cath.ds, "_upload_local", lambda local, uri: None)
+    uploads: dict[str, Path] = {}
+    upload_dir = Path(tempfile.mkdtemp(prefix="cath_uploads_"))
+
+    def fake_upload(local, uri):
+        # Keep a readable copy: the tempdir the splitter works in is gone by the
+        # time the test asserts on the surfaced hit table.
+        dest = upload_dir / Path(local).name
+        shutil.copyfile(local, dest)
+        uploads[str(uri)] = dest
+
+    monkeypatch.setattr(cath.ds, "_upload_local", fake_upload)
+    captured["uploads"] = uploads
 
     def fake_wcf(og, df, seqs, *, cfg):
         captured["fasta_df"] = df.copy()
@@ -483,6 +496,15 @@ def test_process_orthogroup_cath_end_to_end(monkeypatch):
     assert set(man["domain_label"]) == {"domain1"}
     assert (man["target_name"] == cath.SOURCE).all()
     assert {"cath", "struct_subtype"} <= set(man.columns)
+
+    # the raw CATH-resolved hit table is surfaced (one row per input hit) and
+    # joins to the manifest on `accession`
+    hits_uri = cath.paths.domain_hits("OG_TEST", cfg=cfg)
+    assert hits_uri in result["paths_written"]
+    surfaced = pd.read_csv(captured["uploads"][hits_uri], sep="\t")
+    assert len(surfaced) == 3
+    assert set(surfaced["accession"]) == set(man["query_name"])
+    assert {"query", "theader", "cath", "bits", "qstart", "qend"} <= set(surfaced.columns)
 
     # #1: the per-domain FASTA sequences come from the PDB chains, not the OG FASTA
     assert captured["fasta_seqs"]["A"] == _CHAIN_SEQS["A"]

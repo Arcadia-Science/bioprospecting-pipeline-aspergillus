@@ -202,6 +202,13 @@ writers (`slice_pdb_local`, `write_combined_domain_fastas`, `write_complete_memb
 splitter-specific handling. The port/validation record is in `CHANGELOG.md`
 (2026-07-03 / 2026-07-04 / 2026-07-06).
 
+The **raw foldseek-vs-CATH50 hit table** (CATH-resolved, plus an `accession` column that joins to
+the manifest's `query_name`) is kept at `paths.domain_hits(og)` —
+`domain_splitting/hits/<OG>_cath50_hits.tsv.gz`. Nothing downstream reads it; it exists so a domain
+call can be audited against the tiler's actual input, which otherwise dies with the search tempdir.
+It is written *before* tiling, so it also lands for OGs that report `no_clusters` (but not for
+`no_hits`, where there is nothing to write).
+
 **Scaling note (future work).** fold-CATH runs one foldseek search *per OG*, reloading the
 CATH50 DB each time — fine at hundreds of OGs, but the dominant overhead at thousands. For a
 corpus-wide run, prefer a single foldseek search of all structures vs CATH50, then partition the
@@ -243,6 +250,7 @@ Rule of thumb: anything that scales with the number of OGs (or O(N²) per OG) go
 |---|---|---|---|
 | Domain splitting | `domain_fastas/<OG>_domain<N>.fa`, `domain_pdbs/<OG>_domain<N>.pdb` | **S3** | Tens of thousands of files at full scale. |
 | Domain splitting | `<OG>_domains.tsv` manifest, `complete_members/<OG>.tsv` | **S3** | One per OG; downstream steps need them. |
+| Domain splitting | `hits/<OG>_cath50_hits.tsv.gz` (raw CATH-resolved foldseek hits) | **S3** | One per OG; audit trail for the tiler's input. |
 | Domain splitting | Aggregated `domain_index.csv` (one row per (OG, domain)) | **Local** | Single small table; entry point for inspection. |
 | Structural alignment | `structural_alignment/results/<OG>_alignment.json` (Artifact A: transforms + per-domain transforms) | **S3** | One per OG; read by the brief's 3D viewer. |
 | Structural alignment | `structural_alignment/bundles/<OG>_superposed.tar.gz` (Artifact B: PyMOL bundle) | **S3** | Per-OG bundle of superposed PDBs. |

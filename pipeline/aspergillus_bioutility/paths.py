@@ -72,6 +72,15 @@ def domain_manifest(og: str, *, cfg: Config | None = None) -> str:
     return _s3(cfg, "domain_splitting", "manifests", f"{og}_domains.tsv")
 
 
+def domain_hits(og: str, *, cfg: Config | None = None) -> str:
+    """Raw foldseek-vs-CATH50 hit table for one OG (gzipped TSV), CATH-resolved.
+
+    The tiler's only input, surfaced for audit: the search runs in a tempdir that
+    is gone by the time anyone asks why a domain was (or wasn't) called."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "domain_splitting", "hits", f"{og}_cath50_hits.tsv.gz")
+
+
 def domain_gate(og: str, *, cfg: Config | None = None) -> str:
     """Durable per-OG early-stop decision written by domain_splitting: whether any
     single domain is shared by enough members for the OG to be worth analysing."""
