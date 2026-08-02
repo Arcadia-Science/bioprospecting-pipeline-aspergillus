@@ -1374,15 +1374,24 @@ def write_outlier_summary_csv(
     return csv_path
 
 
-def _infer_effective_mode(cfg: Config) -> str:
+def infer_effective_mode(cfg: Config, driver_source: str = "local") -> str:
     """`full` if the whole-protein-only summaries exist, else `domain_only` —
     the same "inferred from which summary CSVs exist" rule the figures notebook
-    uses to label the run, so the CSV's `.meta.json` mode matches either way."""
-    full_markers = (
-        paths.properties_outlier_index_local(cfg=cfg),
-        paths.tm_run_summary_local(cfg=cfg),
-    )
-    return "full" if any(p.exists() for p in full_markers) else "domain_only"
+    uses to label the run, so the CSV's `.meta.json` mode matches either way.
+    `driver_source='s3'` checks the run's S3 mirror instead of the local tree
+    (the Batch reduces have no local `data/`)."""
+    names = ("properties_outlier_index.csv", "tm_run_summary.csv")
+    for name in names:
+        if driver_source == "local":
+            if (cfg.local_results_dir / "summaries" / name).exists():
+                return "full"
+        elif bio_io.exists(paths.result_s3("summaries", name, cfg=cfg)):
+            return "full"
+    return "domain_only"
+
+
+def _infer_effective_mode(cfg: Config) -> str:
+    return infer_effective_mode(cfg, "local")
 
 
 def _assemble_triage_rows(

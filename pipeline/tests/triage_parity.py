@@ -35,22 +35,57 @@ def _isolated_cfg(run_id: str, out_dir: Path):
     return replace(cfg, run_id=run_id, s3_prefix=new_prefix, local_results_dir=out_dir)
 
 
-def render_triage(tag: str, run_id: str, out_root: Path = DEFAULT_OUT_ROOT) -> Path:
+def _stage_summaries_from_s3(cfg, dest: Path) -> None:
+    """Download every summary CSV from the run's S3 mirror into ``dest``. Used to
+    give the ``driver_source='local'`` run the SAME driver tables the
+    ``driver_source='s3'`` run reads from S3, so any output diff isolates the
+    driver-source plumbing (not a stale local tree)."""
+    from aspergillus_bioutility import io as bio_io
+    from aspergillus_bioutility import paths
+
+    dest.mkdir(parents=True, exist_ok=True)
+    root = paths.result_s3("summaries", "", cfg=cfg).rstrip("/") + "/"
+    for name in bio_io.listdir(root):
+        if not name.endswith(".csv"):
+            continue
+        with bio_io.open_for_read(root + name, mode="rb") as fh:
+            (dest / name).write_bytes(fh.read())
+
+
+def render_triage(
+    tag: str,
+    run_id: str,
+    *,
+    driver_source: str = "local",
+    stage_summaries_from: str = "repo",
+    out_root: Path = DEFAULT_OUT_ROOT,
+) -> Path:
     """Run triage into an isolated dir; return its ``triage/`` output dir.
 
-    Stages the run's local summaries (candidate-OG lists + msa-complexity index)
-    into the isolated dir; per-OG peripherality/rf/presence + MSAs stream from S3
-    under ``run_id``. Calls the library ``triage()`` directly (no S3 mirror)."""
+    ``driver_source='local'`` reads the summary driver tables from the isolated
+    local tree; ``'s3'`` reads them from the run's S3 mirror (the Batch path).
+    For the local case, ``stage_summaries_from`` picks what to stage into the
+    isolated dir: ``'repo'`` (the head node's ``data/summaries``) or ``'s3'``
+    (a download of the run's S3 mirror — use this to compare local-vs-s3 on
+    identical bytes). Per-OG peripherality/rf/presence + MSAs always stream from
+    S3 under ``run_id``. Calls the library ``triage()`` directly (no S3 mirror)."""
     from aspergillus_bioutility.lib import triage as T
 
     work = out_root / tag
     out_dir = work / "out"
     shutil.rmtree(work, ignore_errors=True)
     out_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(REPO_ROOT / "data" / "summaries", out_dir / "summaries", dirs_exist_ok=True)
-
     cfg = _isolated_cfg(run_id, out_dir)
-    T.triage(cfg, skip_uniprot=True)
+
+    if driver_source == "local":
+        if stage_summaries_from == "s3":
+            _stage_summaries_from_s3(cfg, out_dir / "summaries")
+        else:
+            shutil.copytree(
+                REPO_ROOT / "data" / "summaries", out_dir / "summaries", dirs_exist_ok=True
+            )
+
+    T.triage(cfg, skip_uniprot=True, driver_source=driver_source)
     return out_dir / "triage"
 
 

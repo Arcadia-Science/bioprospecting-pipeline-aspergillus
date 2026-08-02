@@ -450,6 +450,15 @@ def uniprot_cache_local(*, cfg: Config | None = None) -> Path:
     return cfg.local_cache_dir / "uniprot_genes.json"
 
 
+def uniprot_cache_s3(*, cfg: Config | None = None) -> str:
+    """S3 mirror of the UniProt gene-name cache. The local cache lives outside the
+    results tree (`~/.cache/...`), so the Batch triage task starts cold; the step
+    seeds it from here before the run and mirrors it back after, so the head node
+    and Batch share one accumulating cache within a run."""
+    cfg = _get_cfg(cfg)
+    return _s3(cfg, "cache", "uniprot_genes.json")
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
