@@ -181,7 +181,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Where to read the domain_index / cross_modality driver tables "
         "(Batch reduces use 's3'; the head-node `make figures` uses 'local').",
     )
-    p.add_argument("--style", default="default", help="Figure style: default | arcadia.")
+    p.add_argument(
+        "--style",
+        default=None,
+        help="Figure style override: default | arcadia. When omitted, uses "
+        "analysis.presentation.figure_style from --config.",
+    )
     return p
 
 
@@ -193,7 +198,8 @@ def main(argv: list[str] | None = None) -> int:
     cfg = load_config(args.config, run_id_override=args.run_id, base_dir=args.base_dir)
     if args.local_dir is not None:
         cfg = replace(cfg, local_results_dir=args.local_dir)
-    render_og_figures(cfg, args.og, style=args.style, driver_source=args.driver_source)
+    style = args.style if args.style is not None else cfg.analysis.presentation.figure_style
+    render_og_figures(cfg, args.og, style=style, driver_source=args.driver_source)
     return 0
 
 

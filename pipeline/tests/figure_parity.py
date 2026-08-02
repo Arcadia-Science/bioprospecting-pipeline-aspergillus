@@ -24,6 +24,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -122,10 +123,15 @@ def render_via_steps(
     run's S3 mirror (so no local ``data/`` tree is needed), matching Batch.
     ``ASP_NO_S3_MIRROR`` guards every figure mirror so a local render can't
     overwrite the run's real S3 figures. The gate-passed OG set is derived from
-    the run's ``domain_index`` (the same set Batch's FIGURE_OG fans over). This is
-    the local golden for a local↔Batch cross-platform tolerance comparison."""
+    the run's ``domain_index`` (the same set Batch's FIGURE_OG fans over).
+
+    NOTE: this renders EVERY OG + the aggregate in ONE process. That's fine for
+    the ``default`` style, but styles that mutate global matplotlib rcParams (i.e.
+    ``arcadia``) can leak state across OGs, so a single-process render is NOT a
+    faithful mirror of the Batch fan-out (one cold process per OG). For an
+    arcadia local↔Batch comparison use :func:`render_via_cli`, which isolates each
+    OG in its own subprocess exactly like Batch."""
     import io as _io
-    import os
     from dataclasses import replace
 
     import pandas as pd
@@ -153,6 +159,68 @@ def render_via_steps(
     for og in ogs:
         figure_og.render_og_figures(cfg, og, style=style, driver_source=driver_source)
     figures_aggregate.render_aggregate_and_gallery(cfg, style=style, driver_source=driver_source)
+    return out_dir / "figures"
+
+
+def render_via_cli(
+    tag: str,
+    run_id: str,
+    *,
+    style: str | None = None,
+    driver_source: str = "s3",
+    out_root: Path = DEFAULT_OUT_ROOT,
+) -> Path:
+    """Render figures by invoking the step CLIs as SEPARATE subprocesses — one per
+    OG plus the aggregate — exactly as the AWS Batch fan-out does. Each ``figure_og``
+    task renders one OG in a cold process, so a style that mutates global matplotlib
+    rcParams (``arcadia``) can't leak across OGs. This is the faithful local mirror
+    of Batch for a cross-platform parity comparison; ``style=None`` lets the CLI take
+    the style from the config (``analysis.presentation.figure_style``), just like Batch.
+
+    The per-OG PNGs are rendered LOCALLY into the returned tree; the aggregate is
+    rendered in a separate scratch dir (its gallery pulls the run's per-OG PNGs from
+    S3, which would otherwise clobber the local per-OG renders) and only its
+    ``aggregate/`` PNGs are copied back. Returns the assembled ``figures/`` dir."""
+    import io as _io
+
+    import pandas as pd
+    from aspergillus_bioutility import io as bio_io
+    from aspergillus_bioutility import paths
+    from aspergillus_bioutility.config import load_config
+
+    work = out_root / tag
+    out_dir = work / "out"
+    agg_dir = work / "agg"
+    shutil.rmtree(work, ignore_errors=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    cfg = load_config(run_id_override=run_id)
+    with bio_io.open_for_read(
+        paths.result_s3("summaries", "domain_index.csv", cfg=cfg), mode="rb"
+    ) as fh:
+        idx = pd.read_csv(_io.BytesIO(fh.read()))
+    gate = idx["gate_open"].astype(str).str.lower() == "true"
+    ogs = idx.loc[gate, "orthogroup"].dropna().astype(str).unique().tolist()
+
+    config = str(REPO_ROOT / "pipeline" / "pipeline.yaml")
+    env = {**os.environ, "ASP_NO_S3_MIRROR": "1"}
+    style_args = ["--style", style] if style else []
+    for og in ogs:
+        subprocess.run(
+            [sys.executable, "-m", "aspergillus_bioutility.steps.figure_og",
+             "--og", og, "--run-id", run_id, "--config", config,
+             "--driver-source", driver_source, "--local-dir", str(out_dir), *style_args],
+            check=True, env=env, cwd=str(REPO_ROOT),
+        )
+    subprocess.run(
+        [sys.executable, "-m", "aspergillus_bioutility.steps.figures_aggregate",
+         "--run-id", run_id, "--config", config,
+         "--driver-source", driver_source, "--local-dir", str(agg_dir), *style_args],
+        check=True, env=env, cwd=str(REPO_ROOT),
+    )
+    src_agg = agg_dir / "figures" / "aggregate"
+    if src_agg.exists():
+        shutil.copytree(src_agg, out_dir / "figures" / "aggregate", dirs_exist_ok=True)
     return out_dir / "figures"
 
 
