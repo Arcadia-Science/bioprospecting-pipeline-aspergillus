@@ -207,16 +207,44 @@ def render_via_cli(
     style_args = ["--style", style] if style else []
     for og in ogs:
         subprocess.run(
-            [sys.executable, "-m", "aspergillus_bioutility.steps.figure_og",
-             "--og", og, "--run-id", run_id, "--config", config,
-             "--driver-source", driver_source, "--local-dir", str(out_dir), *style_args],
-            check=True, env=env, cwd=str(REPO_ROOT),
+            [
+                sys.executable,
+                "-m",
+                "aspergillus_bioutility.steps.figure_og",
+                "--og",
+                og,
+                "--run-id",
+                run_id,
+                "--config",
+                config,
+                "--driver-source",
+                driver_source,
+                "--local-dir",
+                str(out_dir),
+                *style_args,
+            ],
+            check=True,
+            env=env,
+            cwd=str(REPO_ROOT),
         )
     subprocess.run(
-        [sys.executable, "-m", "aspergillus_bioutility.steps.figures_aggregate",
-         "--run-id", run_id, "--config", config,
-         "--driver-source", driver_source, "--local-dir", str(agg_dir), *style_args],
-        check=True, env=env, cwd=str(REPO_ROOT),
+        [
+            sys.executable,
+            "-m",
+            "aspergillus_bioutility.steps.figures_aggregate",
+            "--run-id",
+            run_id,
+            "--config",
+            config,
+            "--driver-source",
+            driver_source,
+            "--local-dir",
+            str(agg_dir),
+            *style_args,
+        ],
+        check=True,
+        env=env,
+        cwd=str(REPO_ROOT),
     )
     src_agg = agg_dir / "figures" / "aggregate"
     if src_agg.exists():

@@ -406,10 +406,7 @@ def tm_vs_seqid(og: str, cfg: Config, sty: dict, read_csv: ReadCsv, save: SaveOG
                 acc_a = tm_df["acc_a"].astype(str).to_numpy()
                 acc_b = tm_df["acc_b"].astype(str).to_numpy()
                 length_pair = np.array(
-                    [
-                        (a in bad_accs) or (b in bad_accs)
-                        for a, b in zip(acc_a, acc_b, strict=False)
-                    ]
+                    [(a in bad_accs) or (b in bad_accs) for a, b in zip(acc_a, acc_b, strict=False)]
                 )
 
     x = tm_df["column_identity"].to_numpy()

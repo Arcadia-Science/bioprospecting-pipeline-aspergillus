@@ -144,6 +144,9 @@ def format_report(report: dict) -> str:
     if report["mismatches"]:
         lines.append(f"MISMATCHES ({len(report['mismatches'])}):")
         lines += [f"  ! {m}" for m in report["mismatches"]]
-    lines.append("PARITY OK" if not report["mismatches"] and not report["missing_in_candidate"]
-                 else "PARITY FAILED")
+    lines.append(
+        "PARITY OK"
+        if not report["mismatches"] and not report["missing_in_candidate"]
+        else "PARITY FAILED"
+    )
     return "\n".join(lines)
