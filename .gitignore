@@ -151,3 +151,4 @@ scratchpad_brief_*
 *_brief_default.html
 pipeline/data/
 parity_baselines/
+pipeline/notebooks/.parity_*.ipynb

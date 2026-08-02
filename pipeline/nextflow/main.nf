@@ -30,7 +30,8 @@ include {
     AGGREGATE;
     AGGREGATE_DISCORDANCE;
     TRIAGE;
-    FIGURES;
+    FIGURE_OG;
+    FIGURES_AGGREGATE;
 } from './modules/analysis.nf'
 
 
@@ -139,15 +140,23 @@ workflow {
         summaries = AGGREGATE.out.mix(disc).collect()
     }
 
-    // ---- reduces: triage -> figures ----
+    // ---- reduces: triage -> per-OG figure fan-out -> figures aggregate ----
+    // triage writes cross_modality (the FDR overlays the per-OG figures need).
     if (params.skip_triage) {
-        triage_sig = summaries
+        // triage skipped: figures gate on the summaries; cross_modality is
+        // assumed already on S3 from a prior triage (q-views degrade to z-only
+        // if absent).
+        fig_gate = summaries
     } else {
         TRIAGE( summaries )
-        triage_sig = TRIAGE.out
+        fig_gate = TRIAGE.out.first()
     }
 
     if (!params.skip_figures) {
-        FIGURES( triage_sig )
+        // Fan out one FIGURE_OG task per gate-passed OG, each gated on the
+        // triage/summaries signal; then the single FIGURES_AGGREGATE barrier.
+        passed_ogs = passed_og_list.splitText().map { it.trim() }.filter { it }
+        per_og_done = FIGURE_OG( passed_ogs.combine(fig_gate) )
+        FIGURES_AGGREGATE( per_og_done.collect(), fig_gate )
     }
 }

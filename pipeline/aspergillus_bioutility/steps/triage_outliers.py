@@ -35,6 +35,7 @@ import argparse
 import logging
 import os
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from aspergillus_bioutility import io as bio_io
@@ -74,6 +75,28 @@ def _build_parser() -> argparse.ArgumentParser:
         "the Nextflow local profile.",
     )
     p.add_argument(
+        "--base-dir",
+        type=Path,
+        default=None,
+        help="Anchor for the config's relative local paths (Batch: /opt/asp). "
+        "Sets local_results_dir / local_cache_dir without a chdir.",
+    )
+    p.add_argument(
+        "--local-dir",
+        type=Path,
+        default=None,
+        help="Override local_results_dir — a writable task dir on Batch (triage "
+        "outputs are mirrored to S3 regardless).",
+    )
+    p.add_argument(
+        "--driver-source",
+        choices=("local", "s3"),
+        default="local",
+        help="Where to read the summary driver tables (domain_index, "
+        "domain_consensus_outliers, msa_complexity_index): 's3' on Batch (no "
+        "local data/ tree), 'local' on the head node.",
+    )
+    p.add_argument(
         "--skip-gene-lookup",
         action="store_true",
         help="Skip ALL annotation (no MSA species lookup, no UniProt). Offline runs.",
@@ -95,29 +118,62 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _seed_uniprot_cache_from_s3(cfg) -> None:
+    """Best-effort: download the run's S3 UniProt cache into the local cache path
+    so the Batch triage task (cold local cache) reuses the head node's lookups.
+    A missing S3 cache is fine — the lookup then fetches + mirrors it back."""
+    local = paths.uniprot_cache_local(cfg=cfg)
+    uri = paths.uniprot_cache_s3(cfg=cfg)
+    if local.exists() or not bio_io.exists(uri):
+        return
+    local.parent.mkdir(parents=True, exist_ok=True)
+    with bio_io.open_for_read(uri, mode="rb") as fh:
+        local.write_bytes(fh.read())
+    logger.info("triage: seeded UniProt cache from %s", uri)
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     args = _build_parser().parse_args(argv)
     if args.project_root is not None:
         os.chdir(args.project_root)
         logger.info("triage: chdir -> %s", args.project_root)
-    cfg = load_config(args.config, run_id_override=args.run_id)
+    cfg = load_config(args.config, run_id_override=args.run_id, base_dir=args.base_dir)
+    if args.local_dir is not None:
+        cfg = replace(cfg, local_results_dir=args.local_dir)
+
+    # UniProt cache is shared via S3 (the local cache lives outside the results
+    # tree, so Batch starts cold). Seed before the run; mirror back after — only
+    # when a lookup will actually touch it.
+    uses_uniprot = not args.skip_gene_lookup and not args.skip_uniprot
+    if uses_uniprot:
+        _seed_uniprot_cache_from_s3(cfg)
 
     out_paths = lib.triage(
         cfg,
         skip_gene_lookup=args.skip_gene_lookup,
         skip_uniprot=args.skip_uniprot,
         refresh_genes=args.refresh_genes,
+        driver_source=args.driver_source,
     )
+
+    if uses_uniprot:
+        cache = paths.uniprot_cache_local(cfg=cfg)
+        if cache.exists():
+            bio_io.mirror_file(cache, paths.uniprot_cache_s3(cfg=cfg))
 
     # Emit the structured `outlier_summary.csv` (+ `.meta.json`) the MCP server
     # reads. Produced HERE (not only in the figures step) so the MCP has every
     # domain's data even when per-OG figures are skipped — the scale case where
     # you triage all OGs but plot only the shortlist. Lazy import keeps the heavy
-    # figures deps off the triage CLI's fast paths.
+    # figures deps off the triage CLI's fast paths. `effective_mode` is passed
+    # explicitly (driver-source aware) since the default inference reads the local
+    # summary tree, absent on Batch.
     from aspergillus_bioutility.lib import figures as fig
 
-    summary_csv = fig.export_outlier_summary(cfg=cfg)
+    summary_csv = fig.export_outlier_summary(
+        cfg=cfg, effective_mode=fig.infer_effective_mode(cfg, args.driver_source)
+    )
     if summary_csv is not None:
         out_paths["outlier_summary"] = summary_csv
 

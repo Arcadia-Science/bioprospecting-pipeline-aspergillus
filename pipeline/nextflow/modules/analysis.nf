@@ -8,8 +8,10 @@
 //   * Upstream fragments are staged purely to create the DAG edge (the Python
 //     re-reads everything it needs from S3) — the sentinel model.
 //   * Aggregates concat the collected fragments -> a canonical summary published to
-//     data/summaries/. Triage + figures chdir to repo_root and read/write the real
-//     data/ tree (like `make triage` / `make figures`), ordered via sentinels.
+//     data/summaries/ (+ mirrored to S3). The reduces (TRIAGE + the FIGURE_OG /
+//     FIGURES_AGGREGATE fan-out) are S3-native: they read their driver tables
+//     from the local data/ tree OR the S3 mirror per `driver_source`, so they run
+//     either on the head node (`local`) or on Batch (`s3`). Ordered via sentinels.
 
 // Resolve the OG list once (handles "all" via the S3 listing, or a file path).
 process RESOLVE_OGS {
@@ -72,8 +74,10 @@ process RUN_STEP {
             --out \$PWD/${og}.csv
         """
     stub:
+        // Emit gate_open=true so `-stub-run` passes the early-stop gate and
+        // exercises the full downstream DAG (incl. the figure fan-out).
         """
-        printf 'orthogroup\\n${og}\\n' > ${og}.csv
+        printf 'orthogroup,gate_open\\n${og},true\\n' > ${og}.csv
         """
 }
 
@@ -131,8 +135,11 @@ process AGGREGATE_DISCORDANCE {
         """
 }
 
-// Triage reduce. chdir to repo_root and read the published summaries / write
-// data/triage directly (like `make triage`). `summaries` gates ordering.
+// Triage reduce. S3-native: reads the summary driver tables (domain_index,
+// domain_consensus_outliers, msa_complexity_index) + per-OG artifacts per
+// `driver_source`, writes cross_modality (+ the shortlist tables) and mirrors
+// them to S3 — the FDR overlays the per-OG figures need. `summaries` gates
+// ordering. Corpus-global (BH-FDR + top-N ranking), so it stays one task.
 process TRIAGE {
     tag "triage"
     input:
@@ -140,10 +147,13 @@ process TRIAGE {
     output:
         path "triage.done"
     script:
+        def local_dir = params.reduce_local_dir ? "--local-dir ${params.reduce_local_dir}" : ""
+        def skip_uniprot = params.triage_skip_uniprot ? "--skip-uniprot" : ""
         """
         python -m aspergillus_bioutility.steps.triage_outliers \\
-            --config ${params.config} --run-id ${params.run_id} \\
-            --project-root ${params.repo_root}
+            --config ${params.run_step_config} --run-id ${params.run_id} \\
+            --base-dir ${params.run_step_base_dir} \\
+            --driver-source ${params.driver_source} ${local_dir} ${skip_uniprot}
         touch triage.done
         """
     stub:
@@ -152,24 +162,52 @@ process TRIAGE {
         """
 }
 
-// Figures reduce. Drives the figures notebook (which chdir's to repo_root itself),
-// reading the published summaries + triage output and writing data/figures +
-// outlier_summary.csv. `ordering` gates it after triage (or aggregates if triage
-// is skipped).
-process FIGURES {
-    tag "figures"
+// Per-OG figure render (fan-out) — one task per orthogroup. Reads the OG's
+// artifacts from S3 + the driver tables (domain_index, cross_modality) per
+// `driver_source`, renders every per-OG figure, mirrors PNGs to S3.
+// `gate` (triage sentinel, or summaries when triage is skipped) orders it after
+// cross_modality exists.
+process FIGURE_OG {
+    tag "figure_og:${og}"
     input:
-        path ordering
+        tuple val(og), path(gate)
     output:
-        path "figures.done"
+        path "figure_og_${og}.done"
     script:
+        def local_dir = params.reduce_local_dir ? "--local-dir ${params.reduce_local_dir}" : ""
         """
-        python -m aspergillus_bioutility.steps.make_figures \\
-            --run-id ${params.run_id} --project-root ${params.repo_root}
-        touch figures.done
+        python -m aspergillus_bioutility.steps.figure_og \\
+            --og ${og} --run-id ${params.run_id} \\
+            --config ${params.run_step_config} --base-dir ${params.run_step_base_dir} \\
+            --driver-source ${params.driver_source} ${local_dir}
+        touch figure_og_${og}.done
         """
     stub:
         """
-        touch figures.done
+        touch figure_og_${og}.done
+        """
+}
+
+// Global figures reduce: the 6 corpus figures + the browsable gallery. Collects
+// every FIGURE_OG sentinel (barrier) so the gallery sees every per-OG figure.
+process FIGURES_AGGREGATE {
+    tag "figures_aggregate"
+    input:
+        path per_og_done
+        path gate
+    output:
+        path "figures_aggregate.done"
+    script:
+        def local_dir = params.reduce_local_dir ? "--local-dir ${params.reduce_local_dir}" : ""
+        """
+        python -m aspergillus_bioutility.steps.figures_aggregate \\
+            --run-id ${params.run_id} \\
+            --config ${params.run_step_config} --base-dir ${params.run_step_base_dir} \\
+            --driver-source ${params.driver_source} ${local_dir}
+        touch figures_aggregate.done
+        """
+    stub:
+        """
+        touch figures_aggregate.done
         """
 }

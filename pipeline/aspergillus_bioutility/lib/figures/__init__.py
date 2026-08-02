@@ -46,7 +46,13 @@ def mirror_figure_to_s3(local_path: Path, uri: str) -> None:
     """Copy an already-rendered local figure to `uri` so the run's S3 figures
     prefix carries a durable copy of every PNG. Atomic on S3 (writes to
     `<key>.partial` then renames; see `bio_io.open_for_write`). The local file
-    stays the gallery's source — this mirrors, it does not move."""
+    stays the gallery's source — this mirrors, it does not move.
+
+    No-op when ``ASP_NO_S3_MIRROR`` is set in the environment: the local
+    figure-parity harness renders with this flag so a render can never
+    overwrite the run's real S3 figures."""
+    if os.environ.get("ASP_NO_S3_MIRROR"):
+        return
     data = Path(local_path).read_bytes()
     with bio_io.open_for_write(uri, mode="wb") as fh:
         fh.write(data)
@@ -1368,15 +1374,24 @@ def write_outlier_summary_csv(
     return csv_path
 
 
-def _infer_effective_mode(cfg: Config) -> str:
+def infer_effective_mode(cfg: Config, driver_source: str = "local") -> str:
     """`full` if the whole-protein-only summaries exist, else `domain_only` —
     the same "inferred from which summary CSVs exist" rule the figures notebook
-    uses to label the run, so the CSV's `.meta.json` mode matches either way."""
-    full_markers = (
-        paths.properties_outlier_index_local(cfg=cfg),
-        paths.tm_run_summary_local(cfg=cfg),
-    )
-    return "full" if any(p.exists() for p in full_markers) else "domain_only"
+    uses to label the run, so the CSV's `.meta.json` mode matches either way.
+    `driver_source='s3'` checks the run's S3 mirror instead of the local tree
+    (the Batch reduces have no local `data/`)."""
+    names = ("properties_outlier_index.csv", "tm_run_summary.csv")
+    for name in names:
+        if driver_source == "local":
+            if (cfg.local_results_dir / "summaries" / name).exists():
+                return "full"
+        elif bio_io.exists(paths.result_s3("summaries", name, cfg=cfg)):
+            return "full"
+    return "domain_only"
+
+
+def _infer_effective_mode(cfg: Config) -> str:
+    return infer_effective_mode(cfg, "local")
 
 
 def _assemble_triage_rows(

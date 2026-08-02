@@ -61,6 +61,7 @@ import logging
 import re
 import time
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -234,13 +235,28 @@ def _read_csv_uri(uri: str, **kwargs) -> pd.DataFrame:
         return pd.DataFrame()
 
 
-def _candidate_ogs_for_physchem(cfg: Config) -> list[str]:
+def _driver_summary_uri(cfg: Config, name: str, driver_source: str) -> str:
+    """Locate a summary driver table (domain_index / domain_consensus_outliers /
+    msa_complexity_index). ``local`` reads the head-node results tree; ``s3``
+    reads the run's mirror written by aggregate_step — the Batch triage task has
+    no local ``data/`` tree, so it reads the summaries from S3."""
+    if driver_source == "s3":
+        return paths.result_s3("summaries", name, cfg=cfg)
+    if driver_source == "local":
+        return str(cfg.local_results_dir / "summaries" / name)
+    raise ValueError(f"driver_source must be 'local' or 's3', got {driver_source!r}")
+
+
+def _candidate_ogs_for_physchem(cfg: Config, *, driver_source: str = "local") -> list[str]:
     """OGs whose domain-properties step flagged at least one protein.
 
-    Pulled from the local consensus CSV (one row per OG, includes the
-    `n_parent_proteins_flagged` counter).
+    Pulled from the consensus CSV (one row per OG, includes the
+    `n_parent_proteins_flagged` counter) — the head-node results tree or the run's
+    S3 mirror per `driver_source`.
     """
-    consensus = _read_csv_uri(str(paths.domain_consensus_outliers_local(cfg=cfg)))
+    consensus = _read_csv_uri(
+        _driver_summary_uri(cfg, "domain_consensus_outliers.csv", driver_source)
+    )
     if consensus.empty:
         logger.warning("No domain_consensus_outliers.csv found — has the pipeline run yet?")
         return []
@@ -250,9 +266,10 @@ def _candidate_ogs_for_physchem(cfg: Config) -> list[str]:
     return consensus["orthogroup"].dropna().astype(str).unique().tolist()
 
 
-def _candidate_ogs_for_tree_modalities(cfg: Config) -> list[str]:
-    """Every OG with at least one successful splitting (i.e. in domain_index)."""
-    idx = _read_csv_uri(str(paths.domain_index_local(cfg=cfg)))
+def _candidate_ogs_for_tree_modalities(cfg: Config, *, driver_source: str = "local") -> list[str]:
+    """Every OG with at least one successful splitting (i.e. in domain_index).
+    Reads the domain_index summary from the head-node tree or S3 per `driver_source`."""
+    idx = _read_csv_uri(_driver_summary_uri(cfg, "domain_index.csv", driver_source))
     if idx.empty or "orthogroup" not in idx.columns:
         logger.warning("No domain_index.csv found — has the pipeline run yet?")
         return []
@@ -462,7 +479,9 @@ def structural_top(
     )
 
 
-def _load_rf_per_domain(cfg: Config, *, min_shared_leaves: int | None = None) -> pd.DataFrame:
+def _load_rf_per_domain(
+    cfg: Config, *, min_shared_leaves: int | None = None, driver_source: str = "local"
+) -> pd.DataFrame:
     """Concatenate every OG's per-(OG, domain) RF summary from S3.
 
     The local `paths.domain_rf_combined_local()` aggregate has ONE row per OG
@@ -472,11 +491,13 @@ def _load_rf_per_domain(cfg: Config, *, min_shared_leaves: int | None = None) ->
 
     Filters out non-ok rows and tiny domain trees (`n_shared < min_shared_leaves`,
     whose RF values aren't statistically meaningful). Returns the unfiltered-
-    by-threshold frame so callers can apply their own thresholds.
+    by-threshold frame so callers can apply their own thresholds. The candidate-OG
+    list comes from the domain_index summary (head-node tree or S3 per
+    `driver_source`); the per-OG RF details always stream from S3.
     """
     if min_shared_leaves is None:
         min_shared_leaves = cfg.analysis.thresholds.min_shared_leaves
-    idx = _read_csv_uri(str(paths.domain_index_local(cfg=cfg)))
+    idx = _read_csv_uri(_driver_summary_uri(cfg, "domain_index.csv", driver_source))
     if idx.empty or "orthogroup" not in idx.columns:
         logger.warning("No domain_index.csv found")
         return pd.DataFrame()
@@ -1005,7 +1026,11 @@ def annotate_with_gene_names(
 
 
 def _annotate_msa_difficulty(
-    cross: pd.DataFrame, *, cfg: Config, z_threshold: float | None = None
+    cross: pd.DataFrame,
+    *,
+    cfg: Config,
+    z_threshold: float | None = None,
+    driver_source: str = "local",
 ) -> pd.DataFrame:
     """Merge the per-OG MSA-complexity covariate onto the cross-modality frame.
 
@@ -1030,15 +1055,16 @@ def _annotate_msa_difficulty(
 
     if cross.empty or "orthogroup" not in cross.columns:
         return _blank(cross)
-    idx_path = paths.msa_complexity_index_local(cfg=cfg)
+    idx_uri = _driver_summary_uri(cfg, "msa_complexity_index.csv", driver_source)
     try:
-        mc = pd.read_csv(idx_path)
+        with bio_io.open_for_read(idx_uri, mode="r") as fh:
+            mc = pd.read_csv(fh)
     except (FileNotFoundError, pd.errors.EmptyDataError):
         mc = pd.DataFrame()
     if mc.empty or not {"orthogroup", "composite_zscore"} <= set(mc.columns):
         logger.info(
             "triage: no msa_complexity index at %s; MSA-difficulty covariate " "left blank",
-            idx_path,
+            idx_uri,
         )
         return _blank(cross)
 
@@ -1076,6 +1102,7 @@ def triage(
     skip_gene_lookup: bool = False,
     skip_uniprot: bool = False,
     refresh_genes: bool = False,
+    driver_source: str = "local",
 ) -> dict[str, Path]:
     """Run the full triage pass. Returns a dict mapping output name → local Path.
 
@@ -1096,9 +1123,6 @@ def triage(
                                 Sorted strongest-first.
       * `summary.txt`          counts + thresholds used
     """
-    out_dir = paths.triage_dir(cfg=cfg)
-    out_dir.mkdir(parents=True, exist_ok=True)
-
     # Thresholds come from the config unless a caller passed an explicit override
     # (tests do). One canonical peripherality_z is shared by all three modalities.
     th = cfg.analysis.thresholds
@@ -1115,15 +1139,49 @@ def triage(
     rf_threshold = th.rf if rf_threshold is None else rf_threshold
     fdr_alpha = th.fdr_alpha if fdr_alpha is None else fdr_alpha
 
-    # Load each modality's FULL per-(OG, domain, accession) frame exactly once
-    # from S3, then derive both the top-N table and the cross_modality input
-    # by slicing in memory. Previously each modality was fetched twice (once
-    # inside `*_top` and again inside `cross_modality`), doubling S3 traffic
-    # on every triage run.
-    physchem_full = _load_modality_per_domain(
+    return reduce(
+        cfg,
+        gather(cfg, driver_source=driver_source),
+        n_top=n_top,
+        physchem_z_threshold=physchem_z_threshold,
+        patristic_z_threshold=patristic_z_threshold,
+        structural_z_threshold=structural_z_threshold,
+        rf_threshold=rf_threshold,
+        fdr_alpha=fdr_alpha,
+        skip_gene_lookup=skip_gene_lookup,
+        skip_uniprot=skip_uniprot,
+        refresh_genes=refresh_genes,
+        driver_source=driver_source,
+    )
+
+
+@dataclass(frozen=True)
+class GatheredData:
+    """The gather stage's output: the concatenated, normalized per-(OG, domain,
+    accession) modality frames + the per-(OG, domain) RF frame. `reduce`
+    consumes it. Splitting gather (per-OG S3 reads, parallelizable) from reduce
+    (corpus-global FDR + ranking) is what lets the reads fan out one OG per Batch
+    task while the reduce stays a single small step."""
+
+    physchem: pd.DataFrame
+    patristic: pd.DataFrame
+    structural: pd.DataFrame
+    rf: pd.DataFrame
+
+
+def gather(cfg: Config, *, driver_source: str = "local") -> GatheredData:
+    """Gather stage: read every candidate OG's per-modality peripherality + RF
+    CSVs from S3 and normalize. This is the per-OG-read half of triage; the Batch
+    path fans it out one OG per task and the reduce concatenates, while here
+    (local) it loads all OGs in one pass. Loads each modality's FULL
+    per-(OG, domain, accession) frame exactly once (the top-N table and the
+    cross_modality input are both derived from it in `reduce`). `driver_source`
+    selects where the candidate-OG summaries are read (head-node tree or the S3
+    mirror for Batch); the per-OG artifacts themselves always stream from S3."""
+    physchem = _load_modality_per_domain(
         cfg,
         modality="physchem",
-        candidate_ogs=_candidate_ogs_for_physchem(cfg),
+        candidate_ogs=_candidate_ogs_for_physchem(cfg, driver_source=driver_source),
         path_resolver=lambda og, *, cfg: paths.physchem_peripherality(
             og,
             by_domain=True,
@@ -1133,7 +1191,55 @@ def triage(
         flag_col="is_physchem_outlier",
         accession_col="parent_protein",
     )
+    patristic = _load_modality_per_domain(
+        cfg,
+        modality="patristic",
+        candidate_ogs=_candidate_ogs_for_tree_modalities(cfg, driver_source=driver_source),
+        path_resolver=paths.patristic_peripherality,
+        z_col="patristic_peripherality_z",
+        flag_col="is_patristic_outlier",
+        accession_col="leaf",
+    )
+    structural = _load_modality_per_domain(
+        cfg,
+        modality="structural",
+        candidate_ogs=_candidate_ogs_for_tree_modalities(cfg, driver_source=driver_source),
+        path_resolver=paths.structural_peripherality,
+        z_col="structural_peripherality_z",
+        flag_col="is_structural_outlier",
+        accession_col="accession",
+    )
+    rf = _load_rf_per_domain(cfg, driver_source=driver_source)
+    return GatheredData(physchem=physchem, patristic=patristic, structural=structural, rf=rf)
+
+
+def reduce(
+    cfg: Config,
+    gathered: GatheredData,
+    *,
+    n_top: int,
+    physchem_z_threshold: float,
+    patristic_z_threshold: float,
+    structural_z_threshold: float,
+    rf_threshold: float,
+    fdr_alpha: float,
+    skip_gene_lookup: bool = False,
+    skip_uniprot: bool = False,
+    refresh_genes: bool = False,
+    driver_source: str = "local",
+) -> dict[str, Path]:
+    """Reduce stage: apply per-modality z-threshold + BH-FDR flags, take the
+    top-N per modality, build the cross-modality join, annotate, and write the
+    triage tables. Corpus-global — it needs every OG's rows together for the BH
+    FDR and the top-N ranking, so it stays a single step (see `gather`).
+    `driver_source` selects where the msa_complexity_index covariate is read
+    (head-node tree or the S3 mirror for Batch)."""
+    out_dir = paths.triage_dir(cfg=cfg)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    physchem_full = gathered.physchem
     if not physchem_full.empty:
+        physchem_full = physchem_full.copy()
         physchem_full["is_physchem_outlier"] = physchem_full["physchem_z"] >= physchem_z_threshold
         # FDR-controlled flag lives alongside the z-threshold flag — the "gold
         # tier" candidate is one where BOTH agree. BH is applied within the
@@ -1142,31 +1248,17 @@ def triage(
         # distinct hypotheses, not multiple comparisons of the same hypothesis.
         physchem_full = _apply_fdr(physchem_full, "physchem_z", alpha=fdr_alpha)
 
-    patristic_full = _load_modality_per_domain(
-        cfg,
-        modality="patristic",
-        candidate_ogs=_candidate_ogs_for_tree_modalities(cfg),
-        path_resolver=paths.patristic_peripherality,
-        z_col="patristic_peripherality_z",
-        flag_col="is_patristic_outlier",
-        accession_col="leaf",
-    )
+    patristic_full = gathered.patristic
     if not patristic_full.empty:
+        patristic_full = patristic_full.copy()
         patristic_full["is_patristic_outlier"] = (
             patristic_full["patristic_z"] >= patristic_z_threshold
         )
         patristic_full = _apply_fdr(patristic_full, "patristic_z", alpha=fdr_alpha)
 
-    structural_full = _load_modality_per_domain(
-        cfg,
-        modality="structural",
-        candidate_ogs=_candidate_ogs_for_tree_modalities(cfg),
-        path_resolver=paths.structural_peripherality,
-        z_col="structural_peripherality_z",
-        flag_col="is_structural_outlier",
-        accession_col="accession",
-    )
+    structural_full = gathered.structural
     if not structural_full.empty:
+        structural_full = structural_full.copy()
         structural_full["is_structural_outlier"] = (
             structural_full["structural_z"] >= structural_z_threshold
         )
@@ -1188,7 +1280,7 @@ def triage(
     # RF stays as a per-(OG, domain) informational side table — NOT joined
     # into cross_modality (patristic peripherality is the per-protein
     # tree-side signal now).
-    rf_full = _load_rf_per_domain(cfg)
+    rf_full = gathered.rf
     if rf_full.empty:
         rf = pd.DataFrame()
     else:
@@ -1226,7 +1318,7 @@ def triage(
 
     # MSA-difficulty covariate (per-OG): contextualises calls that sit in
     # hypervariable/gappy alignments. NOT a modality — see _annotate_msa_difficulty.
-    cross = _annotate_msa_difficulty(cross, cfg=cfg)
+    cross = _annotate_msa_difficulty(cross, cfg=cfg, driver_source=driver_source)
 
     # Cross-domain context (per-protein): does this domain sit in a protein whose
     # OTHER domains are also flagged, and for the same or different modalities?

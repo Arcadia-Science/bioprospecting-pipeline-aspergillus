@@ -1,8 +1,11 @@
-# Per-OG worker image for AWS Batch execution of the Aspergillus bioutility pipeline.
+# Worker image for AWS Batch execution of the Aspergillus bioutility pipeline.
 #
-# This image runs ONLY the per-OG RUN_STEP tasks (domain_splitting, domain_rf, ...).
-# The reduces (RESOLVE_OGS / AGGREGATE* / TRIAGE / FIGURES) run on the `local`
-# executor (head node) and are NOT containerized — see AWS_BATCH_PLAN.md.
+# Under `-profile aws` EVERY process runs in this image: the per-OG RUN_STEP tasks
+# (domain_splitting, domain_rf, ...) AND the reduces (RESOLVE_OGS / AGGREGATE* /
+# TRIAGE / FIGURE_OG / FIGURES_AGGREGATE), which are S3-native. The env is the SLIM
+# worker subset of envs/dev.yml (drops `# worker-exclude` lines), but KEEPS
+# arcadia-pycolor so the figure reduces can render figure_style=arcadia. See
+# AWS_BATCH_PLAN.md.
 #
 # Build (from the repo root, for the Batch instance arch):
 #   docker buildx build --platform linux/amd64 -f Dockerfile.aws \
