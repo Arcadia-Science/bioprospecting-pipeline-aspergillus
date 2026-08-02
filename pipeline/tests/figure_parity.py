@@ -106,6 +106,84 @@ def render_notebook(
     return figures
 
 
+def render_via_steps(
+    tag: str,
+    run_id: str,
+    *,
+    driver_source: str = "s3",
+    style: str = "default",
+    out_root: Path = DEFAULT_OUT_ROOT,
+) -> Path:
+    """Render per-OG + aggregate figures via the STEP modules (``figure_og`` +
+    ``figures_aggregate``) — the exact code path AWS Batch runs — into an isolated
+    local dir; return its ``figures/`` dir.
+
+    ``driver_source='s3'`` reads every driver table + per-OG artifact from the
+    run's S3 mirror (so no local ``data/`` tree is needed), matching Batch.
+    ``ASP_NO_S3_MIRROR`` guards every figure mirror so a local render can't
+    overwrite the run's real S3 figures. The gate-passed OG set is derived from
+    the run's ``domain_index`` (the same set Batch's FIGURE_OG fans over). This is
+    the local golden for a local↔Batch cross-platform tolerance comparison."""
+    import io as _io
+    import os
+    from dataclasses import replace
+
+    import pandas as pd
+
+    os.environ["ASP_NO_S3_MIRROR"] = "1"
+    from aspergillus_bioutility import io as bio_io
+    from aspergillus_bioutility import paths
+    from aspergillus_bioutility.config import load_config
+    from aspergillus_bioutility.steps import figure_og, figures_aggregate
+
+    work = out_root / tag
+    out_dir = work / "out"
+    shutil.rmtree(work, ignore_errors=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    cfg = replace(load_config(run_id_override=run_id), local_results_dir=out_dir)
+
+    with bio_io.open_for_read(
+        paths.result_s3("summaries", "domain_index.csv", cfg=cfg), mode="rb"
+    ) as fh:
+        idx = pd.read_csv(_io.BytesIO(fh.read()))
+    gate = idx["gate_open"].astype(str).str.lower() == "true"
+    ogs = idx.loc[gate, "orthogroup"].dropna().astype(str).unique().tolist()
+
+    for og in ogs:
+        figure_og.render_og_figures(cfg, og, style=style, driver_source=driver_source)
+    figures_aggregate.render_aggregate_and_gallery(cfg, style=style, driver_source=driver_source)
+    return out_dir / "figures"
+
+
+def fetch_s3_figures(tag: str, run_id: str, out_root: Path = DEFAULT_OUT_ROOT) -> Path:
+    """Download a run's S3 figures (aggregate + per-OG PNGs) into an isolated dir,
+    preserving the ``aggregate/`` + ``per_og/<og>/`` layout so the relative paths
+    line up with a :func:`render_via_steps` render for :func:`compare_figure_dirs`.
+    Returns the local ``figures/`` dir."""
+    from aspergillus_bioutility import io as bio_io
+    from aspergillus_bioutility.config import load_config
+
+    cfg = load_config(run_id_override=run_id)
+    base = f"s3://{cfg.s3_bucket}/{cfg.s3_prefix}/figures/"
+    dest = out_root / tag / "figures"
+    shutil.rmtree(out_root / tag, ignore_errors=True)
+
+    def _pull(prefix: str, into: Path) -> None:
+        for name in bio_io.listdir(prefix):
+            if not name.endswith(".png"):
+                continue
+            into.mkdir(parents=True, exist_ok=True)
+            with bio_io.open_for_read(prefix + name, mode="rb") as fh:
+                (into / name).write_bytes(fh.read())
+
+    _pull(base + "aggregate/", dest / "aggregate")
+    per_og = base + "per_og/"
+    for og in bio_io.listdir(per_og):
+        _pull(f"{per_og}{og}/", dest / "per_og" / og)
+    return dest
+
+
 def compare_figure_dirs(
     golden: Path,
     candidate: Path,
