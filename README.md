@@ -29,7 +29,7 @@ Domains are defined **structurally**, by foldseek search of each AlphaFold model
 Two post-pipeline steps read the DAG outputs and can be re-run independently:
 
 - `make figures` renders aggregate + per-OG plots to `data/figures/` (and mirrors each to the run's S3 figures prefix) and drops a local HTML gallery at `data/figures/index.html` that browses them via plain relative paths. Style and the per-OG cap come from `analysis.presentation` in `pipeline.yaml` (Arcadia styling by default).
-- `make triage` joins the per-modality outlier scores into a ranked `data/triage/cross_modality.csv`; proteins flagged by two or more modalities sort to the top, annotated with UniProt gene names.
+- `make triage` joins the per-modality outlier scores into a ranked `cross_modality.csv` at `<run_prefix>/triage/` on S3 (mirrored from a local `data/triage/` working copy); proteins flagged by two or more modalities sort to the top, annotated with UniProt gene names.
 
 An optional MCP server (`mcp/`) exposes the triage data to Claude Code for outlier scoping; see `mcp/README.md`.
 
@@ -82,7 +82,7 @@ EOF
 
 make nextflow RUN_ID=2026_07_x OG_SPEC=ogs.txt MODE=domain_only   # MODE=full adds the 3 whole-protein steps
 make figures                                                       # aggregate + per-OG plots → S3 + local gallery
-make triage                                                        # ranked candidates → data/triage/cross_modality.csv
+make triage                                                        # ranked candidates → <run_prefix>/triage/cross_modality.csv (+ local copy)
 ```
 
 Resolve the full ~16,500-OG list once with `OG_SPEC=all` (or `python -m aspergillus_bioutility.orthogroups --orthogroups all --out og_list.csv`). If a run dies partway, re-invoke the same line with `NFFLAGS=-resume`; Nextflow picks up exactly the missing or stale (step, OG) tasks.
@@ -210,7 +210,7 @@ properties_outlier_index.csv           # properties_outliers  (full only)
 
 Sidecars also appear here: `pipeline.lock` (config hash + run_id + mode), `*.s3_pair.ok` (successful S3 sidecar write), `*.incomplete` (fewer fragments aggregated than expected).
 
-**Figures** are written to `data/figures/` and mirrored to the run's S3 `figures/` prefix for durable, shareable copies; the local `data/figures/index.html` gallery links the on-disk PNGs via relative paths (no credentials, nothing expires) and embeds a sortable candidate table built from `cross_modality.csv`. To browse a different run whose figures are only on S3, `scripts/build_gallery_for_run.py <run_id>` downloads them and renders a local gallery. **Triage** writes `data/triage/` (`cross_modality.csv` plus per-modality `*_top.csv` and `summary.txt`); gene names are cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json`, so re-runs are free. See `METHODS.md` for the scoring columns (raw-z vs FDR flags, cross-domain context).
+**Figures** are written to `data/figures/` and mirrored to the run's S3 `figures/` prefix for durable, shareable copies; the local `data/figures/index.html` gallery links the on-disk PNGs via relative paths (no credentials, nothing expires) and embeds a sortable candidate table built from `cross_modality.csv`. To browse a different run whose figures are only on S3, `scripts/build_gallery_for_run.py <run_id>` downloads them and renders a local gallery. **Triage** runs as a Nextflow reduce (on Batch for a Batch run), so its outputs live at `<run_prefix>/triage/` on S3 — `cross_modality.csv` plus per-modality `*_top.csv` and `summary.txt`. The local `data/triage/` tree is a working copy of whichever run last ran on *this* machine, stamped with that run's id; resolve a run's shortlist with `paths.fetch_triage_table(...)` rather than reading the local path, or a Batch run will serve an earlier local run's candidates. Gene names are cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json`, so re-runs are free. Note the Batch profile sets `triage_skip_uniprot=true` (uncertain VPC egress), so gene/protein names are filled by a follow-up head-node `make triage RUN_ID=<id>`. See `METHODS.md` for the scoring columns (raw-z vs FDR flags, cross-domain context).
 
 ## Contributing
 

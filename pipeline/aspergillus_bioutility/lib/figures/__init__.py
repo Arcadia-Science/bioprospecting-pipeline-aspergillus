@@ -1405,8 +1405,11 @@ def _assemble_triage_rows(
     hits} map. Shared by :func:`generate_gallery` (HTML blob + CSV) and
     :func:`export_outlier_summary` (the triage step) so the two can't drift."""
     if triage_csv_path is None:
-        candidate = paths.triage_cross_modality_local(cfg=cfg)
-        triage_csv_path = candidate if candidate.exists() else None
+        # Resolve THIS run's shortlist: the local copy when the triage step just
+        # wrote it (stamped with the run_id), else the run's copy on S3. Reading
+        # `data/triage/` blind would serve a previous local run's candidates on a
+        # Batch run, where triage never touched this machine.
+        triage_csv_path = paths.fetch_triage_table("cross_modality.csv", cfg=cfg)
     rows = _load_triage_rows(triage_csv_path)
     if rows:
         drivers_by_key = _load_phys_drivers(rows, cfg)

@@ -220,7 +220,8 @@ from the JSON). So keep `BRIEF=`/`OUT=` (and the raw `--brief`/`--out`) pointed 
 ```bash
 make brief OG=OG0004809 DOMAIN=domain1 ACC=A0A3A2ZC54 \
     BRIEF=briefs/content.json OUT=briefs/candidate_brief.html
-# RUN_ID defaults to data/figures/outlier_summary.meta.json; pass RUN_ID=… to override.
+# RUN_ID: pass RUN_ID=… , else $OUTLIER_RUN_ID (shared with the MCP server), else the run in
+# data/figures/outlier_summary.meta.json. Stats/spans are read from that run's table.
 # --no-structure (via BRIEF_FLAGS) skips the 3D viewer if AWS/AFDB access is unavailable.
 # Style (default | arcadia | arcadia_accessible) — pass via BRIEF_FLAGS, e.g.
 #   (omit)                                     # arcadia_accessible — brand look, WCAG 2.1 AA (the default)
@@ -267,7 +268,8 @@ python scripts/render_candidate_brief.py briefs/brief.json \
 
 Pull the `.aln` from `…/domain_tree_analysis/domain_alignments/`, the two struct CSVs from
 `…/domain_scoping/`, and the full-protein PDB via `domain_splitting.download_pdb()` (AFDB
-bucket) under the run's S3 prefix (run_id in `data/figures/outlier_summary.meta.json`). The
+bucket) under the run's S3 prefix (run_id from `RUN_ID` / `$OUTLIER_RUN_ID` / the local
+`data/figures/outlier_summary.meta.json`). The
 full standalone figure (which adds the charge-mechanism panel) is still available from
 `render_divergence_figure.py`, and the standalone 3D viewer from `render_structure_viewer.py`,
 if you want to link either separately.

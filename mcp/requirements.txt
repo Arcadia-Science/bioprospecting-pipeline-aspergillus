@@ -1,3 +1,13 @@
-fastmcp>=3.0
+fastmcp==3.4.5   # pinned: a floor let the whole transitive tree drift on every rebuild (see cryptography)
 boto3>=1.34      # Tier-2 S3 fetch: structure confidence + precomputed domain_scoping CSVs
--e ./asp-core    # shared vocabulary/contract (modality order, glyph codec, signature classes, feature list, thresholds, Grantham); path relative to repo root
+-e ./asp-core    # shared vocabulary/contract (modality order, glyph codec, signature classes, feature list, thresholds, Grantham, S3 layout); path relative to repo root
+
+# cryptography arrives transitively (fastmcp -> fastmcp-slim[client,server] -> authlib,
+# which requires it with no upper bound). Versions 49 and 50 ship NO x86_64 macOS wheels, so
+# pip falls back to building from Rust source and fails unless the x86_64-apple-darwin target
+# is installed. That bites anyone whose conda is an x86_64 build — including a Rosetta conda on
+# Apple silicon — while native arm64 machines never see it. 48.0.1 has a universal2 wheel that
+# covers both. Install with --only-binary=cryptography to fail fast rather than compile if this
+# ever stops resolving to a wheel:
+#   conda run -n outlier-scope pip install --only-binary=cryptography -r mcp/requirements.txt
+cryptography<49

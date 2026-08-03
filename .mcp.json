@@ -3,10 +3,18 @@
     "outlier-scope": {
       "type": "stdio",
       "command": "conda",
-      "args": ["run", "--no-capture-output", "-n", "outlier-scope", "python", "mcp/server.py"],
+      "args": [
+        "run",
+        "--no-capture-output",
+        "-n",
+        "outlier-scope",
+        "python",
+        "mcp/server.py"
+      ],
       "env": {
-        "OUTLIER_HTML_PATH": "data/figures/index.html",
-        "_comment_s3": "Tier-2 S3 fetches (structure confidence, per-domain MSAs, OG chains) resolve from the run_id in the loaded data via the pipeline's bucket/prefix layout; override any layout with the matching OUTLIER_*_URI_TEMPLATE env var. OUTLIER_S3_URI is reserved for future top-level artifacts.",
+        "_comment_source": "Run output is read from S3, never from this machine: the server serves OUTLIER_RUN_ID's run, or the newest run on S3 if that is unset. No local path is configured on purpose \u2014 a local data/ tree holds whatever run last executed here, which is a different OG set (different FDR, different candidates). OUTLIER_CSV_PATH / OUTLIER_JSON_PATH are explicit local overrides if you ever want one; OUTLIER_HTML_PATH remains a last-resort local fallback when set.",
+        "_comment_run_id": "OUTLIER_RUN_ID names the run to serve; unset means 'the newest run on S3'. Deliberately NOT listed here: the server inherits it from the environment Claude Code was launched in, so `export OUTLIER_RUN_ID=2026_08_trial40` points BOTH this server and `make brief` at the same run. Adding the key here would override that inherited value for every collaborator. Set it here only to pin a run project-wide.",
+        "_comment_s3": "Tier-2 S3 fetches (structure confidence, per-domain MSAs, OG chains) resolve from the loaded run_id via asp_core.layout (shared with the pipeline's paths.py); override any layout with the matching OUTLIER_*_URI_TEMPLATE env var. OUTLIER_S3_URI is reserved for future top-level artifacts.",
         "OUTLIER_S3_URI": ""
       }
     },

@@ -48,14 +48,17 @@ import re
 import sys
 from pathlib import Path
 
+from asp_core import layout
+
 GAP_CHARS = "-."
 
-# S3 layout, matching mcp/server.py. Override with the same env vars the server
-# honours so this script and the server always resolve to the same objects.
+# S3 layout comes from `asp_core.layout` — the one definition the pipeline's
+# paths.py and mcp/server.py also read, so this oracle cannot drift from the
+# objects the server resolves. The env overrides are still honoured (same vars
+# as the server) for a copy of the outputs at a non-standard location.
 DOMAIN_ALN_TEMPLATE = os.environ.get(
     "OUTLIER_DOMAIN_ALN_URI_TEMPLATE",
-    "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/"
-    "{run_id}/domain_tree_analysis/domain_alignments/{og}_domain{n}.aln",
+    layout.uri("{run_id}", layout.domain_alignment_key("{og}", "{n}")),
 )
 OG_FASTA_PREFIXES = (
     os.environ.get(
@@ -68,8 +71,7 @@ OG_FASTA_PREFIXES = (
 ).split(",")
 DOMAIN_MANIFEST_TEMPLATE = os.environ.get(
     "OUTLIER_DOMAIN_MANIFEST_URI_TEMPLATE",
-    "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/"
-    "{run_id}/domain_splitting/manifests/{og}_domains.tsv",
+    layout.uri("{run_id}", layout.domain_manifest_key("{og}")),
 )
 
 

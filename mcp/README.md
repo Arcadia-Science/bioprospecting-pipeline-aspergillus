@@ -4,15 +4,27 @@ An MCP server that exposes your domain-level comparative-proteomics outlier tria
 to an agent (Claude Code), so it can scope candidate study areas by combining the
 outlier signal with literature/knowledge lookups.
 
-It reads a local structured export first (Tier 1: cheap, no credentials) and reaches
-into S3 only on demand (Tier 2: structures, MSAs, trees, figure images), so the agent
-never pulls the whole table into its context. The Tier-1 load order is: an explicit
-`OUTLIER_JSON_PATH`, then `data/figures/outlier_summary.csv` (+ `.meta.json`), the flat
-handoff produced by the triage step (`lib.figures.export_outlier_summary`); and only as a
-last resort the `data/figures/index.html` gallery's embedded JSON. Because the CSV is
-produced by triage (not the figures renderer), the MCP has every domain's data even when
-per-OG figures are skipped: the corpus-scale case where you triage all OGs but plot only
-the shortlist.
+It serves ONE run's triage set as a compact Tier-1 table, and reaches into S3 on demand
+for Tier-2 detail (structures, MSAs, trees, figure images), so the agent never pulls the
+whole table into its context.
+
+**Run output is read from S3, not from your machine.** The pipeline's triage/figures reduces
+run on Batch, so a local `data/` tree holds whatever run last executed *here* — a different
+OG set, hence a different FDR and different candidates. Serving that silently is the failure
+this order prevents:
+
+1. `OUTLIER_JSON_PATH` / `OUTLIER_CSV_PATH` — explicit human overrides, the only way to point
+   at a local file. An explicit CSV loses to an explicitly named run when the two disagree.
+2. The run: `OUTLIER_RUN_ID`, else **the newest run on S3** (one delimited listing + a HEAD
+   per run against its Tier-1 object). Its `figures/outlier_summary.csv` is fetched and cached
+   under `OUTLIER_CACHE_DIR`; a local copy is reused only when its `.meta.json` proves it is
+   that run.
+3. `OUTLIER_HTML_PATH`, if explicitly set — a legacy local escape hatch, last.
+
+Because the CSV is produced by triage (not the figures renderer), the MCP has every domain's
+data even when per-OG figures are skipped: the corpus-scale case where you triage all OGs but
+plot only the shortlist. Curated `literature.json` is the exception to all of the above: it is
+authored, not run output, so it stays local (`data/figures/literature.json` by default).
 
 ## Files
 
@@ -36,7 +48,7 @@ repo root:
 
 ```bash
 conda create -n outlier-scope python=3.12 -y
-conda run -n outlier-scope pip install -r mcp/requirements.txt
+conda run -n outlier-scope pip install --only-binary=cryptography -r mcp/requirements.txt
 ```
 
 The `.mcp.json` at the repo root launches the server with
@@ -57,6 +69,44 @@ Claude Code picks up the `.mcp.json` automatically when you open the repo (proje
 git-committable, so your team gets the same setup). The `outlier-scoping` skill activates
 on demand — the agent loads its methodology when you're scoping candidates, not when
 you're working on the pipeline.
+
+## Pointing the server at a run
+
+The server serves the newest run on S3 unless told otherwise, so in normal use there is
+nothing to configure. Pin a run when you want an older one, or when a newer run has finished
+its reduces but you are still working against the previous one.
+
+With nothing set the server already tracks the newest published run. Set `OUTLIER_RUN_ID` to
+pin an older or specific one. Export it in the shell you launch Claude Code
+from and the server inherits it — the same variable is read by `make brief` /
+`build_candidate_brief.py`, so what you scope and what you report on cannot diverge:
+
+```bash
+OUTLIER_RUN_ID=2026_08_trial40 \
+  conda run --no-capture-output -n outlier-scope python mcp/server.py --selftest
+```
+
+Tier-1 then resolves in this order: a local `outlier_summary.csv` whose `.meta.json` records
+that run_id; otherwise `figures/outlier_summary.csv` fetched from the run's S3 prefix (falling
+back to `figures/index.html`), cached under `OUTLIER_CACHE_DIR`
+(`~/.cache/aspergillus-bioutility/runs/<run_id>/`). Every Tier-2 fetch then keys off that
+run_id, so structures, MSAs and scoping tables all come from the same run.
+
+The triage step mirrors the `.meta.json` sidecar alongside the CSV, but runs finished before
+that fix have only the CSV. When the sidecar is absent the server writes one from the run_id you
+asked for — otherwise the fetched table would load with no run_id and every Tier-2 tool would
+hard-stop.
+
+Two things worth knowing:
+
+- The S3 copy is cached per run_id and never expires. If a run's figures/triage stage is
+  re-run and rewrites those objects, call `reload(refetch=True)` to discard and re-download.
+- Literature entries are run-scoped: `save_literature` stamps the loaded run_id, and
+  `get_literature` returns only entries matching it (plus unstamped ones). Switching runs
+  therefore hides notes saved against a different run — they are not lost. The
+  `literature.json` target itself stays anchored to your local `data/figures/`, not the cache.
+
+For a read-only look at a run without changing what the server serves, `scripts/build_gallery_for_run.py --run-id <id>` rebuilds a browsable gallery from S3 into `/tmp`.
 
 ## Tools
 

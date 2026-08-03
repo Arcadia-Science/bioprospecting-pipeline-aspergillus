@@ -124,18 +124,14 @@ def _gather_per_og_uris(cfg: Config, driver_source: str) -> dict[str, list[str]]
 
 
 def _triage_csv_local(cfg: Config, driver_source: str) -> Path | None:
-    """The cross_modality table for the gallery's candidate table. `s3` downloads
-    it into the local triage dir; `local` uses it in place. None if absent."""
-    local = paths.triage_cross_modality_local(cfg=cfg)
+    """The cross_modality table for the gallery's candidate table, or None if this
+    run has none. `s3` (the default, and the only correct choice for a Batch run)
+    resolves the run's own copy on S3, caching it under the local triage dir;
+    `local` is an explicit opt-out that uses whatever is on disk in place."""
     if driver_source == "local":
+        local = paths.triage_cross_modality_local(cfg=cfg)
         return local if local.exists() else None
-    uri = paths.result_s3("triage", "cross_modality.csv", cfg=cfg)
-    if not bio_io.exists(uri):
-        return None
-    local.parent.mkdir(parents=True, exist_ok=True)
-    with bio_io.open_for_read(uri, mode="rb") as fh:
-        local.write_bytes(fh.read())
-    return local
+    return paths.fetch_triage_table("cross_modality.csv", cfg=cfg)
 
 
 def render_aggregate_and_gallery(

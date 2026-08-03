@@ -176,6 +176,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     if summary_csv is not None:
         out_paths["outlier_summary"] = summary_csv
+        # The `.meta.json` sidecar is written beside the CSV rather than returned,
+        # so it never reached the mirror loop below — leaving every S3-only run
+        # without the one file that records its run_id. The MCP reads run_id from
+        # that sidecar to resolve all its Tier-2 artifacts, so without it a fetched
+        # table is unusable. Mirror it explicitly.
+        meta_sidecar = summary_csv.with_suffix(".meta.json")
+        if meta_sidecar.exists():
+            out_paths["outlier_summary_meta"] = meta_sidecar
 
     # Publish a durable copy of every triage output under the run's S3 prefix.
     # Triage runs on the head node (skipped on the AWS Batch path), so its local
