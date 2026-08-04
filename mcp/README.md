@@ -28,7 +28,7 @@ authored, not run output, so it stays local (`data/figures/literature.json` by d
 
 ## Files
 
-- `server.py` — the FastMCP stdio server (14 tools).
+- `server.py` — the FastMCP stdio server (17 tools).
 - `test_server.py` — unit tests for the server helpers (run in this server's env, which
   has `fastmcp` + `boto3`; also needs `pytest`): `python -m pytest mcp/test_server.py -q`.
   Covers the structure-confidence artifact path (must match the pipeline's `paths.domain_pdb`)
@@ -101,8 +101,9 @@ Two things worth knowing:
 
 - The S3 copy is cached per run_id and never expires. If a run's figures/triage stage is
   re-run and rewrites those objects, call `reload(refetch=True)` to discard and re-download.
-- Literature entries are run-scoped: `save_literature` stamps the loaded run_id, and
-  `get_literature` returns only entries matching it (plus unstamped ones). Switching runs
+- Literature is **no longer run-scoped**: papers do not change when a pipeline re-runs, so
+  curated work survives a new `run_id` (the old scoping meant a fresh run opened with an empty
+  cache). Staleness is per-finding instead, via each assessment's `packet_hash`. Switching runs
   therefore hides notes saved against a different run — they are not lost. The
   `literature.json` target itself stays anchored to your local `data/figures/`, not the cache.
 
@@ -137,8 +138,27 @@ For a read-only look at a run without changing what the server serves, `scripts/
   outlier vs the domain consensus (superposed), surfacing where the fold moves.
 - `find_orthogroups_by_function(query, organism_scope?, reviewed_only?, seed_size?, limit?)` —
   seed a functional keyword against UniProt, then find OGs enriched for it (functional entry point).
-- `get_literature(og?, accession?)` — literature pointers for a candidate OG / accession (reads the run's `literature.json` sidecar).
-- `save_literature(entries, replace_scope?)` — persist agent-curated literature into the run's `literature.json` sidecar so a later `get_literature` (e.g. re-building the same brief on the same run) reuses it instead of re-scraping.
+- `build_literature_packet(og, domain, accession)` — **stage 1** of the literature pass: the
+  finding in searchable form (taxon, family identity, region, drivers, residue changes with
+  Grantham, recurrence) plus `suggested_queries` and a `packet_hash`. Deterministic; it is what
+  the grades and verdicts are defined against, and the cache key.
+- `grade_paper(packet_hash, text, og, domain, accession)` — **stage 2**, mechanical half:
+  proposes which packet fields a paper matched (family, genus, species, residue in several
+  notations) *with the sentence justifying each*, and flags `region`/`property_class` as
+  judgement. It proposes; the agent decides — residue numbering is not portable between papers.
+- `get_literature(og?, accession?, packet_hash?, min_specificity?)` — assessments joined to
+  their papers, with `specificity` (1-5), `concordance`, evidence, `notes`, `searched`, and a
+  derived `novelty` line. Pass `packet_hash` to mark verdicts made against an older version of
+  the finding as `stale`.
+- `save_literature(papers, assessments, replace_packet?)` — persist **stages 2/3**. Papers
+  (bibliography, keyed by DOI/PMID) are stored once and reused across candidates in the same
+  family; assessments (judgement) hang off them per finding. A verdict declares its
+  `claim_scope`: `finding` needs specificity ≥3 (this taxon, this region), `family` needs only
+  `family` in `matched_on` — so a model-organism paper establishing the family's function, or
+  contradicting the premise, is recordable at grade 2 instead of being discarded. An invalid
+  batch is rejected whole with reasons rather than half-written.
+- `record_search(packet_hash, source, query, n_hits, max_grade)` — record that a query ran, so
+  "nothing published" is auditable rather than assumed. Date is stamped server-side.
 - `reload()` — re-read the `outlier_summary` export without restarting the server.
 
 ## Scaling from this test run to the full sweep

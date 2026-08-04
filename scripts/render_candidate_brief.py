@@ -52,6 +52,7 @@ import brief_style
 # Reuse the figure's design system + metric/toggle machinery (same scripts/ dir).
 import render_divergence_figure as fig
 import render_structure_viewer as sv
+from asp_core import literature as lit
 from asp_core.colors import Z_NEG_HEX, Z_POS_HEX, attr_fill_rgba, z_fill_rgba
 from asp_core.thresholds import DRIVER_ATTR_SHARE_THRESHOLD, DRIVER_Z_THRESHOLD
 
@@ -109,17 +110,70 @@ def _verify_brief(html: str, *, has_fig: bool, has_viewer: bool, has_oga: bool) 
         )
 
 
-# Stance pill styling — semantic, separate from the amber/teal accent.
-_STANCE = {
-    "CONFIRMED": ("confirmed", "CONFIRMED"),
-    "SUPPORTED": ("supported", "SUPPORTED"),
-    "NOVEL/GAP": ("novel", "NOVEL / GAP"),
-    "NOVEL_GAP": ("novel", "NOVEL / GAP"),  # save_literature enum form
-    "NOVEL GAP": ("novel", "NOVEL / GAP"),
-    "NOVEL": ("novel", "NOVEL / GAP"),
-    "GAP": ("novel", "NOVEL / GAP"),
-    "CONTRADICTED": ("contra", "CONTRADICTED"),
-    "UNCLEAR": ("unclear", "UNCLEAR"),
+# Concordance pill styling. Two axes now: the pill is WHETHER a paper agrees, the
+# dots beside it are HOW SPECIFICALLY it matches this finding. The retired v1
+# `stance` vocabulary is not accepted — see `asp_core.literature.legacy_entry_error`.
+#: Reader-facing gloss per verdict, shown on hover and in the section key. The
+#: asp-core descriptions are developer-facing ("needs `family` in matched_on"), so
+#: presentation wording lives here — but the SET is taken from
+#: `asp_core.literature.CONCORDANCE`, and `_verdict_gloss` falls back to the
+#: asp-core text if a new verdict ever lands without a gloss.
+_VERDICT_GLOSS = {
+    "SUPPORTS": "This paper independently backs the claim.",
+    "CONTRADICTS": "This paper reports something incompatible with the claim.",
+    "ORTHOGONAL": "Relevant to the system, but it says nothing about this claim.",
+    "INSUFFICIENT": "It bears on the claim, but the evidence is too weak to call.",
+}
+
+#: What the scope tag means to a reader.
+_SCOPE_GLOSS = {
+    "family": "The verdict is about the protein family in general, often established "
+    "in another organism. It does not corroborate this specific finding.",
+    "finding": "The verdict is about this finding: this protein, this region, this taxon.",
+}
+
+
+def _verdict_gloss(verdict: str) -> str:
+    return _VERDICT_GLOSS.get(verdict) or lit.CONCORDANCE.get(verdict, verdict)
+
+
+def _lit_key() -> str:
+    """The section key: what the dots, the pills and the scope tag mean.
+
+    Three plain lines rather than a boxed table. Columns kept misaligning because
+    the mark cells differ wildly in width (five dots versus four pills), so the
+    marks sit inline at the start of each sentence and every line shares one left
+    edge. No card either: this reads as explanatory prose, like the brief's other
+    lead-ins.
+
+    Visible text, not tooltips alone, so the meaning survives print, PDF and
+    assistive tech. Built from the asp-core vocabularies so it cannot drift from
+    what the validator enforces. Example marks are dimmed (`.eg`) and show all five
+    dots filled, so a reader never mistakes the key for a live grade."""
+    ladder = " · ".join(f"{g} {lit.specificity_label(g)}" for g in sorted(lit.SPECIFICITY_LEVELS))
+    pills = "".join(
+        f'<span class="stance {_CONCORDANCE_PILL[v][0]} eg" title="{esc(_verdict_gloss(v))}">'
+        f"{_CONCORDANCE_PILL[v][1]}</span>"
+        for v in lit.CONCORDANCE
+        if v in _CONCORDANCE_PILL
+    )
+    return (
+        '<p class="lit-key"><span class="spec eg">●●●●●</span> '
+        f"<b>Specificity</b>, how precisely a paper matches this finding: {esc(ladder)}.</p>"
+        f'<p class="lit-key">{pills} '
+        "<b>Concordance</b>, whether it agrees with the claim named beneath it. "
+        "Hover any label for its definition.</p>"
+        '<p class="lit-key"><span class="scope-tag eg" '
+        f'title="{esc(_SCOPE_GLOSS["family"])}">protein family</span> '
+        f"<b>Scope</b>, {esc(_SCOPE_GLOSS['family'][0].lower() + _SCOPE_GLOSS['family'][1:])}</p>"
+    )
+
+
+_CONCORDANCE_PILL = {
+    "SUPPORTS": ("supported", "SUPPORTS"),
+    "CONTRADICTS": ("contra", "CONTRADICTS"),
+    "ORTHOGONAL": ("orthogonal", "ORTHOGONAL"),
+    "INSUFFICIENT": ("unclear", "INSUFFICIENT"),
 }
 
 
@@ -267,7 +321,24 @@ CSS = """
   .stance.confirmed::before{content:"++"}
   .stance.contra::before{content:"\\2212"}
   .stance.unclear::before{content:"?"}
-  .stance.novel::before{content:"\\25cb"}
+  .stance.orthogonal::before{content:"="}
+  /* Specificity dots: shape + a text label in `title`/aria, never colour alone
+     (WCAG 1.4.1), matching the pills' rule above. Monospace so the five slots
+     stay aligned down the list and the grade is scannable. */
+  .spec{font-family:var(--mono);font-size:12px;letter-spacing:.12em;color:var(--ink);white-space:nowrap;cursor:help}
+  .spec .off{color:var(--line)}
+  /* Section key: explanatory prose, not a card. Marks sit inline so every line
+     shares one left edge, and `.eg` dims them so an example is never read as a
+     live grade. */
+  .lit-key{margin:0 0 6px;font-size:12px;color:var(--ink-soft);line-height:1.7}
+  .lit-key .eg{opacity:.5}
+  .lit-key .stance{cursor:help;margin-right:3px}
+  .lit-key .scope-tag{margin-left:0;margin-right:3px}
+  .lit-key .spec{margin-right:4px}
+  .lit-novelty{font-size:13px;color:var(--ink-soft);margin:0 0 10px;padding:8px 11px;background:var(--card);border:1px dashed var(--line);border-radius:8px}
+  .scope-tag{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border:1px solid var(--line);border-radius:4px;color:var(--ink-soft);margin-left:5px;white-space:nowrap}
+  .ref-ev{font-size:12px;color:var(--ink-soft);font-style:italic;margin-top:3px}
+  .ref-claim{font-size:11.5px;color:var(--ink-soft);font-family:var(--mono);margin-top:2px}
   ol.protocol{margin:0;padding:0;list-style:none;counter-reset:step;display:flex;flex-direction:column;gap:12px}
   ol.protocol li{counter-increment:step;position:relative;padding:14px 16px 14px 38px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:14px;color:var(--ink-soft)}
   /* step number as plain text in the ink colour (no coloured circle behind it) */
@@ -776,26 +847,75 @@ def _mechanism(text: str) -> str:
     return (f'<p class="sec-sub" style="margin-top:20px">{text}</p>') if text else ""
 
 
-def _literature(refs: list[dict]) -> str:
+def _literature(refs: list[dict], *, searched: list[dict] | None = None) -> str:
+    """Literature concordance: novelty line, then one row per paper as
+    `dots + pill + summary`, most specific first.
+
+    Rejects v1 `stance` entries outright (they record no `matched_on`, so they
+    cannot be graded) and refuses to render a hand-tuned grade — the whole point of
+    deriving specificity is that the number cannot drift from the evidence."""
     if not refs:
         return ""
+    problems = []
+    for i, r in enumerate(refs):
+        problems += [f"literature[{i}]: {m}" for m in lit.validate_brief_reference(r)]
+    if problems:
+        raise SystemExit("Literature entries are invalid:\n  " + "\n  ".join(problems))
+
     items = []
-    for r in refs:
-        cls, label = _STANCE.get((r.get("stance") or "").upper(), ("unclear", "UNCLEAR"))
+    for r in sorted(refs, key=lit.sort_key):
+        grade = int(r["specificity"])
+        dots = lit.specificity_dots(grade)
+        filled, empty = dots.count("\u25cf"), dots.count("\u25cb")
+        label = lit.specificity_label(grade)
+        verdict = r.get("concordance")
+        pill = ""
+        if verdict:
+            cls, text = _CONCORDANCE_PILL.get(verdict, ("unclear", esc(verdict)))
+            gloss = _verdict_gloss(verdict)
+            pill = (
+                f'<span class="stance {cls}" title="{esc(gloss)}" '
+                f'aria-label="{esc(text)}: {esc(gloss)}">{text}</span>'
+            )
+            # A family-scope verdict is about the protein family in general, often
+            # established in another organism. Tag it so it cannot be read as
+            # corroborating THIS finding — the reason the two scopes exist.
+            if r.get("claim_scope") == "family":
+                sgloss = _SCOPE_GLOSS["family"]
+                pill += (
+                    f'<span class="scope-tag" title="{esc(sgloss)}" '
+                    f'aria-label="protein family scope: {esc(sgloss)}">protein family</span>'
+                )
         cite = esc(r.get("cite", ""))
         if r.get("url"):
             cite += (
                 f' · <a href="{esc(r["url"])}" target="_blank" rel="noopener">'
                 f'{esc(r.get("url_label", "link"))}</a>'
             )
-        items.append(
-            f'<li class="ref"><div class="ref-top"><span class="stance {cls}">{label}</span>'
-            f'<span class="ref-sum">{esc(r.get("summary", ""))}</span></div>'
-            f'<div class="ref-cite">{cite}</div></li>'
+        ev = ""
+        if r.get("evidence"):
+            src = r.get("evidence_source")
+            tag = f" ({esc(src.replace('_', ' '))})" if src else ""
+            ev = f'<div class="ref-ev">“{esc(r["evidence"])}”{tag}</div>'
+        claim = (
+            f'<div class="ref-claim">highlights: {esc(r["claim_assessed"])}</div>'
+            if r.get("claim_assessed")
+            else ""
         )
+        items.append(
+            f'<li class="ref"><div class="ref-top">'
+            f'<span class="spec" title="specificity {grade}/5: {esc(label)}" '
+            f'aria-label="specificity {grade} of 5, {esc(label)}">'
+            f'{"\u25cf" * filled}<span class="off">{"\u25cb" * empty}</span></span>'
+            f'{pill}<span class="ref-sum">{esc(r.get("summary", ""))}</span></div>'
+            f'{ev}{claim}<div class="ref-cite">{cite}</div></li>'
+        )
+    novelty = f'<p class="lit-novelty">{esc(lit.novelty_statement(refs, searched=searched))}</p>'
     return (
         '<p class="sec-label sub">Literature concordance</p>'
-        f'<ul class="reflist">{"".join(items)}</ul>'
+        + _lit_key()
+        + novelty
+        + f'<ul class="reflist">{"".join(items)}</ul>'
     )
 
 

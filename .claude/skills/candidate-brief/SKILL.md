@@ -49,7 +49,7 @@ the page. If the format needs to change, change the script, not the prose.
   - `arcadia` — the Arcadia Science brand palette + embedded Atkinson Hyperlegible fonts
     (self-contained), matching the plotting style guide / arcadiascience.com.
   - `arcadia_accessible` — **`arcadia` re-tuned to meet WCAG 2.1 AA** (and 1.4.11 non-text
-    contrast). Same brand look, but muted text is darkened, the stance/driver colours and the
+    contrast). Same brand look, but muted text is darkened, the concordance/driver colours and the
     rose "sequence-divergent" mark are deepened to ≥4.5:1 (marks ≥3:1), and it adds real
     `<h2>`/`<h3>` heading structure, `lang="en"`, table `scope`, and 3D-viewer ARIA. **Use
     this for anything shared on the web or with people who use assistive tech.** `default`
@@ -87,9 +87,19 @@ signature lives in Evidence, pLDDT in the structure/footer.)
 1. **Evidence** — `evidence` table (row = check → result); headline numbers live here in context,
    no separate stat strip. In accessible mode each row label is a `<th scope="row">`.
 2. **Applied potential** — `applied` cards.
-3. **Literature concordance** — `literature` entries, each a stance pill on a **grey confidence
-   scale** (CONTRADICTED = light → UNCLEAR = mid → SUPPORTED = dark → CONFIRMED = darkest, drawn
-   from the shared neutral ramp). **NOVEL/GAP stays amber** — off the corroboration axis.
+3. **Literature concordance** — led by a **derived novelty line** (how well covered the finding
+   is, and which searches back that claim), then one row per paper as **specificity dots +
+   concordance pill**: `●●●●○ SUPPORTS`. Two axes, deliberately: the dots are how precisely the
+   paper matches THIS finding (1-5), the pill is whether it agrees. Each row shows the quoted
+   `evidence` with its `(abstract)` / `(full text)` provenance and a `highlights:` line naming the
+   claim assessed. Dots carry a `title` + `aria-label` so meaning never rests on the glyphs
+   (WCAG 1.4.1), same rule the pills already follow. There is **no NOVEL/GAP pill** — novelty is
+   the derived line.
+
+   A verdict scoped to the **family** (`claim_scope: family`) gets a `PROTEIN FAMILY` tag beside its
+   pill and sorts *below* finding-scope rows, so `SUPPORTS (family)` from a yeast paper cannot be
+   misread as corroborating this Aspergillus substitution. Ordering is therefore: finding-scope
+   first, then most specific, then agreement before disagreement.
 
 **Domain details** (banner) — the numbered analytical walkthrough (1–9):
 1. **Physicochemical drivers** ("What made this domain an outlier") — AUTO-DERIVED from the run
@@ -181,13 +191,22 @@ gives you everything below. Map it as:
 - `provenance` — omit it and the script derives accession/organism/OG/pLDDT from `--detail`.
 - `evidence` — the confirmation chain from scoping steps 4–6 (artifact check, drivers,
   divergent-conserved positions, reference-frame location, recurrence).
-- `literature` — one entry per concordance result (scoping step 7), each with its `stance`,
-  a one-line `summary`, a `cite`, and a `url` (DOI/PMID). **Cite PubMed and include DOI
-  links** per that server's terms. Scoping step 7 checks `get_literature` first and, on a
-  scrape, persists via `save_literature` — so **re-building this brief on the same run reuses
-  the cached concordance instead of re-scraping**. If you skipped scoping and are filling
-  `brief.json` directly, call `get_literature(og=…, accession=…)` yourself to pull any cached
-  entries before hitting PubMed/bioRxiv.
+- `literature` — one entry per graded paper from scoping step 7's three-stage pass. Each needs
+  `cite` and `url` (**cite PubMed and include DOI links** per that server's terms), a one-line
+  `summary`, and **both axes**: `matched_on` (a subset of
+  genus/species/family/region/property_class/residue), `specificity` (1-5, **must equal what
+  `matched_on` implies** — the renderer refuses a hand-tuned grade), `evidence` + optional
+  `evidence_source` at grade ≥4, and where a verdict is given, `concordance` + `claim_scope` +
+  `claim_assessed`. **`claim_scope` decides which gate applies**: `finding` needs specificity ≥3
+  (this taxon, this region), `family` needs only `family` in `matched_on` and may sit at grade 2
+  — that is how a yeast paper establishing the family's function, or contradicting the premise,
+  gets recorded at all. Leave `concordance` null when no honest claim attaches; a paper at
+  grade ≥3 must be judged. The retired `stance` field is **rejected outright**: those entries record no
+  `matched_on` and cannot be graded, so a brief carrying them fails to render with a message
+  telling you to re-run the pass. Reuse the cache first —
+  `get_literature(og=…, accession=…, packet_hash=…)` returns everything already graded, joined
+  to its papers, and flags anything judged against an older version of the finding as `stale`.
+  It is **not** run-scoped, so a fresh `run_id` is not a reason to re-scrape.
 - `protocol` — the concrete first experiment, including a decisive reciprocal-mutant test.
 - `caveats` — the confidence/artifact notes you would otherwise bury. **Keep them brief**
   (each ~one line); they render as compact, de-emphasised closing fine print at the very
