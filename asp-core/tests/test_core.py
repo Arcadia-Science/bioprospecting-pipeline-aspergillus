@@ -97,3 +97,25 @@ def test_build_sibling_context_keeps_clean_distinct_from_unscored():
     assert d1["is_patristic_scored"] is True and d1["is_patristic_outlier"] is False
     assert d1["is_physchem_scored"] is False
     assert d1["is_structural_outlier"] is True
+
+
+# --------------------------------------------------------------------------- #
+# The property-class partition must cover the registry it partitions. Without
+# this, adding a 15th feature would silently make its class "other" and quietly
+# weaken every literature query derived from it.
+# --------------------------------------------------------------------------- #
+def test_property_class_covers_every_feature():
+    from asp_core.features import PHYS_FEATURE_KEYS, PROPERTY_CLASS
+
+    missing = set(PHYS_FEATURE_KEYS) - set(PROPERTY_CLASS)
+    extra = set(PROPERTY_CLASS) - set(PHYS_FEATURE_KEYS)
+    assert not missing, f"features with no property class: {sorted(missing)}"
+    assert not extra, f"property classes for unknown features: {sorted(extra)}"
+
+
+def test_property_class_vocabulary_is_derived_not_copied():
+    from asp_core.features import PROPERTY_CLASS, PROPERTY_CLASSES, property_class
+
+    assert set(PROPERTY_CLASSES) == set(PROPERTY_CLASS.values())
+    assert property_class("cys_fraction") == "disulfides"
+    assert property_class("not_a_feature") == "other"

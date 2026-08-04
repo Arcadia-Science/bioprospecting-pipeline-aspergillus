@@ -31,3 +31,36 @@ PHYS_FEATURE_KEYS: tuple[str, ...] = tuple(k for k, _short, _label in PHYS_DRIVE
 PHYS_FEATURE_LABELS: tuple[tuple[str, str], ...] = tuple(
     (k, label) for k, _short, label in PHYS_DRIVER_FEATURES
 )
+
+
+#: Each driver feature -> the coarse property class a paper would discuss it as.
+#: A partition OF the registry above, so it lives beside it: the literature pass
+#: turns a moved driver into a searchable term ("charge", "aromatic content"), and
+#: the residue ranking asks which substitutions could explain that class. Keeping it
+#: here means adding a feature above and forgetting its class is caught by
+#: `test_property_class_covers_every_feature` rather than silently degrading a
+#: search to "other".
+PROPERTY_CLASS: dict[str, str] = {
+    "charge_at_pH_7": "charge",
+    "isoelectric_point": "charge",
+    "surface_charge_at_pH7": "charge",
+    "frac_charged_surface": "charge",
+    "acid_charge_shift": "charge",
+    "n_salt_bridges_per100": "charge",
+    "gravy_kyte_doolittle": "hydrophobicity",
+    "surface_gravy": "hydrophobicity",
+    "aromaticity": "aromatic content",
+    "molar_ext_coeff_reduced": "aromatic content",
+    "flexibility_mean": "flexibility",
+    "instability_index": "stability",
+    "cys_fraction": "disulfides",
+    "glyc_sequon_density": "glycosylation",
+}
+
+#: The class vocabulary itself, derived so it cannot drift from the mapping.
+PROPERTY_CLASSES: tuple[str, ...] = tuple(sorted(set(PROPERTY_CLASS.values())))
+
+
+def property_class(feature: str) -> str:
+    """Coarse class for one driver feature; 'other' for anything unregistered."""
+    return PROPERTY_CLASS.get(feature, "other")

@@ -14,8 +14,23 @@ Contents:
   chars, the `protein_domain_signature` codec (`encode`/`parse`), the modality
   signature classifier + interpretive notes, and the per-protein sibling-context
   builder.
-- `features` — the physicochemical driver-feature registry (canonical order).
+- `features` — the physicochemical driver-feature registry (canonical order), plus the
+  `PROPERTY_CLASS` partition that maps each feature to the coarse class a paper would
+  discuss it as ("charge", "aromatic content"). The partition lives here rather than in the
+  MCP because it partitions this registry: a test asserts it covers every feature, so adding
+  one without a class fails loudly instead of degrading a literature query to "other".
 - `thresholds` — driver-detection cutoffs and visual-scaling constants.
+- `literature` — the two-axis literature vocabulary: a **specificity** grade 1-5 derived from
+  which packet fields a paper matched (`grade_from_matches` — never hand-assigned), and a
+  separate **concordance** verdict (SUPPORTS / CONTRADICTS / ORTHOGONAL / INSUFFICIENT) whose
+  gate depends on `claim_scope`: a `finding` claim needs grade >= 3, a `family` claim needs only
+  `family` in `matched_on` (any organism), because "this family does X" is taxon-portable while
+  "this substitution does Y here" is not. That split is what makes a model-organism paper
+  contradicting the premise recordable at grade 2. Plus the validators (`validate_paper`,
+  `validate_assessment`, `validate_brief_reference`), the non-blocking `assessment_notes`, the
+  derived `novelty_statement`, and `legacy_entry_error` for the retired single-`stance` field.
+  Replaces a field that conflated "how relevant" with "does it agree" — `NOVEL_GAP` was an
+  applicability statement sitting on an agreement scale.
 - `layout` — the S3 layout of a run: one key builder per artifact, plus
   `run_root(run_id)`. Owns the *shape* of the tree; each consumer supplies its own
   *root*, so the pipeline stays config-driven (`pipeline.yaml`'s `s3.bucket` /

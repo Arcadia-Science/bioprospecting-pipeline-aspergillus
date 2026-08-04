@@ -99,65 +99,118 @@ structural (all-pairwise TM-score) — each flagged at |z|>=3.5 and at BH q<=0.0
       annotated. Report it as "via human ortholog at N% identity" so it reads as weaker
       than a within-group confirmation. Do not let it become the anchor.
 
-7. **Literature concordance pass — build queries from the family, not the identifier.**
-   **Check the cache first.** Call `get_literature(og=…, accession=…)` before touching
-   `pubmed`/`biorxiv`. If it returns entries, a prior pass on *this run* already scraped and
-   judged this candidate — reuse those entries (they carry `stance` + `summary` + `cite` +
-   `url`) and skip the web search entirely. The cache is run-scoped, so a genuinely fresh run
-   returns nothing here and you scrape as normal. Only when it comes back empty (or you are
-   deliberately redoing the pass) do the searches below.
+7. **Literature pass — three stages, two independent scales.** A paper's *relevance* and its
+   *agreement* are different questions. Conflating them (the retired single `stance` field)
+   made a tangential paper that happened to agree look like corroboration. So grade both.
 
-   Search `pubmed` / `biorxiv` for the family's known function and which lineages it has
-   actually been studied in. Construct each query from the most specific *recognizable*
-   terms — not from identifiers a database won't index. Run several complementary queries,
-   don't rely on one:
+   **Stage 1 — build the data packet.** Call
+   `build_literature_packet(og, domain, accession)`. It returns the finding in searchable
+   form: genus/species, family identity (protein name, gene, Pfam/InterPro, any UniProt
+   FUNCTION text), the region and its span, which properties moved and by how much, the
+   specific residue changes with Grantham distances, recurrence across species, a
+   `packet_hash`, and `suggested_queries` derived from those fields. **Use those queries**
+   rather than improvising: it is what makes a pass repeatable and a *negative* result
+   meaningful. Note `known_function: null` when it appears — an unreviewed family with no
+   annotation is a fact the brief must state, not paper over.
 
-   - **Lead with the family.** EC number + the conserved `protein_name` (strip strain
-     suffixes), plus the Pfam/InterPro family if you have it. This is the highest-yield
-     entry point and should almost always be your first query.
-   - **Use the lineage as a filter, both ways.** Run it once scoped to the clade
-     (`… Aspergillus`, `… fungal`) for lineage-specific work, and once unscoped for the
-     mechanism in any organism. Sparse clade-scoped hits beside a rich unscoped literature
-     is itself a signal — a well-studied family that is unstudied in this genus (a NOVEL/GAP
-     lead).
-   - **Name the within-OG reference.** If a characterized OG member supplied the annotation
-     (step 6a), search its protein/gene name too — it is a closer reference than human.
-   - **Let the driver shape the query.** Add the moved property as a mechanism term
-     (a charge/pI shift → `electrostatic`/`substrate binding`/`pH optimum`; a GRAVY shift →
-     `membrane`/`interface`; a stability shift → `thermostability`) so you find work on the
-     *kind* of change flagged, not just the family in general.
-   - **Human ortholog: a labelled fallback only**, when the above return little. Search the
-     human gene's biology then, and report it as "via human ortholog." Do NOT default to the
-     human gene — the `get_human_ortholog` tool's own blurb overstates this; treat human as
-     last, per step 6.
-   - **Don't** query by a raw UniProt accession or by a single strain name alone — PubMed
-     rarely indexes either, so you'll get false silence and mistake it for novelty.
+   **Check the cache first.** `get_literature(og=…, accession=…, packet_hash=…)` returns what
+   is already known, joined to its papers, plus `searched` (queries already run) and a derived
+   `novelty` line. Anything marked `stale: true` was judged against a *different version of
+   this finding* — the paper still counts, the verdict must be re-made. The cache is **not**
+   run-scoped: curated literature survives a new `run_id`, so a fresh run is not a reason to
+   re-scrape.
 
-   Then label each candidate, reading the result BOTH ways:
+   **Stage 2 — grade specificity (1-5), derived not asserted.** Run the packet's queries
+   against `pubmed` / `biorxiv`, then for each hit call
+   `grade_paper(packet_hash, text, og, domain, accession)` with the abstract. It mechanically
+   finds the family name, genus, species and each residue in several notations (`Y113F`,
+   `Y113`, `Tyr113`, `tyrosine 113`) and returns proposed `matched_on` **with the sentence
+   justifying each hit** — those snippets become the entry's `evidence`.
 
-   - **CONFIRMED** — literature/annotation corroborates the *specific* signal, ideally a
-     divergent-conserved position overlapping a known functional element (via step 5/6a).
-   - **SUPPORTED** — the family/phenomenon is studied and consistent, but not at the
-     specific level flagged.
-   - **NOVEL / GAP** — clear, concordant, or recurrent signal with sparse literature for
-     this family in this lineage. High-value scoping target.
-   - **CONTRADICTED** — literature argues against the signal (e.g. the position is reported
-     invariant / essential and unlikely to tolerate the change); route to the
-     model-confidence check as likely-artifact.
-   - **UNCLEAR** — ambiguous; state why.
+   It proposes; **you decide**. Two things it cannot do:
+   - **Residue numbering is not portable.** A paper may use precursor, mature or construct
+     numbering, so a real match can be missed and an unrelated protein's `Y113` can hit.
+     Always read the text before concluding a paper is *not* a 5.
+   - **`region` and `property_class` are judgement.** Does "the ATP pocket" mean this domain?
+     Is "a more hydrophobic surface" the same class of change? Decide, and quote the line.
 
-   State the reference frame and level achieved (residue / family / via-human). A CONFIRMED
-   finding is a credibility anchor and validation lead; a NOVEL/GAP finding is a
-   new-question lead. Report both — they are equally useful outputs.
+   The ladder (each rung is one thing; `grade_from_matches` computes it, so never hand-assign):
 
-   **Persist the results** so the pass is not repeated. When you scraped (i.e. it was not a
-   cache hit), call `save_literature(entries=[…])` once with the concordance results — the
-   same entries you will put in the brief's `literature` field, each with `og` (and
-   `accession`/`domain` where specific), `stance`, a one-line `summary`, `cite`, and `url`
-   (DOI/PMID). They are stamped with the current run and merged into the sidecar keyed by
-   paper, so re-running the brief on this run reuses them instead of re-scraping. (Pass
-   `replace_scope=True` only when redoing a candidate from scratch, to drop papers you
-   dropped.)
+   | Grade | Matched | Meaning |
+   |---|---|---|
+   | 5 | + residue | Names one of the same residue changes |
+   | 4 | + region | Same family, taxon, and the same domain/region |
+   | 3 | family + genus/species | The family in this taxon, elsewhere in the protein |
+   | 2 | family alone, or organism alone | Same family in another organism, or another protein here |
+   | 1 | anything less | Tangential |
+
+   **Abstract first, full text at grade 3+.** Abstracts almost never name residues, so grade
+   every hit on its abstract, then fetch full text (`get_full_text_article`, after
+   `get_copyright_status`) only for those already at 3 and re-grade. Record
+   `evidence_source: abstract | full_text`; a grade 5 resting on an abstract alone is allowed
+   but flagged. Cap the effort: run the derived queries, take ~5 hits each, assess at most
+   ~15 papers, and record every search.
+
+   **Stage 3 — assess concordance, and declare what the claim is ABOUT.** Every verdict
+   carries a `claim_scope`, because the two kinds of claim need different evidence:
+
+   | `claim_scope` | Requires | Because |
+   |---|---|---|
+   | `finding` | specificity ≥ 3 | A claim about THIS domain in THIS taxon needs taxon + region |
+   | `family` | `family` in `matched_on` (any organism) | "This family does X" is taxon-portable: a yeast paper settles it |
+
+   The `family` gate is `family` in `matched_on`, **not** grade ≥ 2 — grade 2 also covers
+   "same organism, different protein", which says nothing about the family.
+
+   Why this exists: gating everything at ≥ 3 made the most valuable negative result
+   unrecordable. A model-organism paper showing the substituted residues are catalytically
+   essential **CONTRADICTS** the finding's premise, and it arrives at grade 2. It has to be
+   sayable. Conversely a well-characterised family with zero genus-level literature would
+   otherwise produce a literature section with no verdicts at all, reading as "nothing is
+   known" when the truth is "nothing is known *here*".
+
+   The verdicts:
+
+   - **SUPPORTS** — independently backs the claim.
+   - **CONTRADICTS** — incompatible with it (e.g. the position is reported invariant or
+     essential); route to the model-confidence check as a likely artifact.
+   - **ORTHOGONAL** — specific enough to be relevant but silent on this claim. Use it
+     honestly: a paper on the *host* GSK-3 matches family and genus yet says nothing about a
+     fungal substitution.
+   - **INSUFFICIENT** — bears on the claim, evidence too weak to call.
+
+   Leave `concordance` null when no honest claim attaches (an archaeal paralog matched the
+   family but speaks to neither scope). A paper at grade ≥ 3 **must** be judged, though: that
+   specific and unassessed is an omission.
+
+   Every verdict carries `claim_assessed`, the specific assertion it bears on. "Agrees" is
+   meaningless without naming what it agrees with, and it is the check that catches a
+   same-name-different-molecule hit the rubric cannot. Scope the claim to what the paper can
+   actually settle: `family` for "the family is functionally characterised", `finding` for
+   "this substitution alters inhibitor affinity".
+
+   **Novelty is derived, not declared.** There is no NOVEL/GAP verdict any more.
+   `novelty_statement` reports the best finding-scope grade *and*, separately, how many papers
+   were assessed at family level — so "novel in this lineage" and "the family is documented"
+   can both be true at once. It also names the searches behind the claim, which is why you must
+   `record_search(packet_hash, source, query, n_hits, max_grade)` for every query including the
+   fruitless ones. Otherwise "nothing published" is an assumption a reader cannot audit.
+
+   **Persist once.** `save_literature(papers=[…], assessments=[…])`. Papers carry `cite`
+   (required — PubMed/bioRxiv terms) plus a `doi` or `pmid` as key; assessments carry `paper`,
+   `packet_hash`, `matched_on`, `specificity`, `evidence` (+`evidence_source` at ≥4), and where
+   a verdict is given, `concordance` + `claim_scope` + `claim_assessed`. Papers are stored once
+   and reused across candidates in the same family, graded differently per finding. An invalid
+   batch is rejected whole with reasons, so fix and re-call rather than half-writing.
+   `replace_packet=<hash>` when redoing a finding from scratch.
+
+   **Still true from before:** lead with the family (EC number + conserved `protein_name`,
+   strip strain suffixes), run the clade-scoped and unscoped forms of each query (a
+   well-studied family unstudied in this genus is itself the signal), search a characterized
+   within-OG member's name when step 6a supplied one, let the moved property shape a mechanism
+   term, treat the human ortholog as a labelled last resort, and never query a raw UniProt
+   accession or a lone strain name — PubMed indexes neither, so you get false silence and
+   mistake it for novelty.
 
 8. **Write each candidate study area** as: the outlier evidence (signature, axes, drivers,
    recurrence, divergent-conserved positions), what is already known (from the reference

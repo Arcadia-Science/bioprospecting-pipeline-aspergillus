@@ -738,7 +738,32 @@ def _init_brief(detail, out_path):
             {"check": "Recurrence", "result": "TODO"},
         ],
         "mechanism": "TODO — tie the residues to the driver.",
-        "literature": [{"stance": "SUPPORTED", "summary": "TODO", "cite": "TODO", "url": ""}],
+        # Two-axis schema (see asp_core.literature). The scaffold used to emit the
+        # retired `stance` field, which the renderer now rejects — so filling in the
+        # TODOs produced a brief that refused to build, and the error told you to
+        # re-run the literature pass when the real fault was here.
+        #
+        # `specificity` must equal what `matched_on` implies (grade_from_matches):
+        #   5 residue named · 4 + region · 3 family + genus/species · 2 family or
+        #   organism alone · 1 tangential.
+        # A verdict needs `claim_scope`: "finding" requires specificity >= 3,
+        # "family" requires `family` in matched_on (any organism). Drop
+        # concordance/claim_scope/claim_assessed entirely when no honest claim
+        # attaches; a paper at grade >= 3 must be judged.
+        "literature": [
+            {
+                "cite": "TODO — authors, title, journal, year, PMID",
+                "url": "TODO — https://doi.org/…",
+                "summary": "TODO — one line on what the paper shows",
+                "matched_on": ["family"],
+                "specificity": 2,
+                "evidence": "TODO — the sentence justifying the strongest match",
+                "evidence_source": "abstract",
+                "concordance": "TODO — SUPPORTS | CONTRADICTS | ORTHOGONAL | INSUFFICIENT",
+                "claim_scope": "TODO — family | finding",
+                "claim_assessed": "TODO — the specific claim this bears on",
+            }
+        ],
         "protocol": [
             "TODO — express ...",
             "TODO — assay ...",
