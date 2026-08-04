@@ -11,6 +11,9 @@ ignored — a deliberate design choice, D2 in the plan):
 
     search  -> foldseek easy-search of every structure vs CATH50 (3Di structural align)
     assign  -> greedy trim-or-reject tiling into non-overlapping segments per protein
+    merge   -> per-OG: fold superfamilies that contend for one resolved region (contained
+               hits within `competing_bits`) into a composite `cath` id (see
+               merge_competing_superfamilies)
     subtype -> structural subtyping within each CATH-H (foldseek all-vs-all TM + clustering)
 
 See ``METHODOLOGY.md`` in the upstream repo for the full rationale. The one substantive
@@ -24,7 +27,7 @@ import logging
 import shutil
 import subprocess
 import tempfile
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -60,6 +63,7 @@ class Params:
     ambig_margin: float = 0.10  # supersplit: flag ambiguous if best−2nd slot TM gap < this
     foldseek_sensitivity: float = 9.5  # subtyping all-vs-all foldseek -s
     foldseek_max_evalue: float = 1000.0  # subtyping all-vs-all foldseek -e
+    competing_bits: float = 50.0  # bit gap within which contained rival superfamilies merge
 
 
 def _params_from_cfg(cfg: Config) -> Params:
@@ -352,6 +356,83 @@ def assign_domains(
         columns=["accession", "length", "mean_plddt", "low_confidence", "n_hits", "n_segments"],
     )
     return domains, proteins
+
+
+# ---------------------------------------------------------------------------
+# Competing-superfamily merge — collapse CATH superfamilies that contend for the
+# same resolved region into one composite domain id, scoped to the OG.
+# ---------------------------------------------------------------------------
+
+
+def _uf_find(parent: dict[str, str], x: str) -> str:
+    """Union-find root of `x` with path compression (`parent` grows in place)."""
+    parent.setdefault(x, x)
+    root = x
+    while parent[root] != root:
+        root = parent[root]
+    while parent[x] != root:
+        parent[x], x = root, parent[x]
+    return root
+
+
+def _uf_union(parent: dict[str, str], a: str, b: str) -> None:
+    parent[_uf_find(parent, a)] = _uf_find(parent, b)
+
+
+def merge_competing_superfamilies(
+    domains: pd.DataFrame, hits: pd.DataFrame, params: Params
+) -> pd.DataFrame:
+    """Relabel `domains['cath']` to per-OG composite ids where CATH superfamilies compete.
+
+    A resolved segment's competitors are the hits fully CONTAINED in its
+    ``[start, end]`` query span whose ``bits`` sit within ``params.competing_bits``
+    of the segment's best contained hit. Superfamilies co-occurring in any such
+    window are unioned — transitively, so a shared member chains two windows into
+    one group. Each group of >1 superfamily is renamed to ``'-'.join(sorted(members))``
+    (alphanumeric) and every segment carrying any member takes that composite id.
+
+    Scope is the passed frames (one OG): a superfamily merges only where its
+    competitors co-occur, so the identical CATH code stays plain in another OG
+    where they do not. Containment (not mere overlap) excludes multi-domain bleed
+    and boundary-straddling hits. Non-competing OGs are returned unchanged.
+    """
+    if domains.empty:
+        return domains
+    h = hits.assign(_acc=hits["query"].map(_pdb_query_to_accession))
+    parent: dict[str, str] = {}
+    for seg in domains.itertuples():
+        contained = h[
+            (h["_acc"] == seg.accession) & (h["qstart"] >= seg.start) & (h["qend"] <= seg.end)
+        ]
+        if contained.empty:
+            continue
+        top = contained["bits"].max()
+        fams = sorted(
+            set(
+                contained.loc[contained["bits"] >= top - params.competing_bits, "cath"]
+                .dropna()
+                .astype(str)
+            )
+        )
+        for other in fams[1:]:
+            _uf_union(parent, fams[0], other)
+    if not parent:
+        return domains
+
+    groups: dict[str, set[str]] = defaultdict(set)
+    for fam in list(parent):
+        groups[_uf_find(parent, fam)].add(fam)
+    composite = {
+        m: "-".join(sorted(members))
+        for members in groups.values()
+        if len(members) > 1
+        for m in members
+    }
+    if not composite:
+        return domains
+    domains = domains.copy()
+    domains["cath"] = domains["cath"].astype(str).map(lambda c: composite.get(c, c))
+    return domains
 
 
 # ---------------------------------------------------------------------------
@@ -820,7 +901,9 @@ def process_orthogroup_cath(
     Structured members only (D2): members without an AlphaFold model are skipped and
     reported in the coverage log, not projected. Produces the domain manifest,
     per-domain FASTAs, sliced domain PDBs, and complete-members TSV,
-    with `domain_label = domainN[_copyK]` (D1) plus `cath`/`struct_subtype` provenance.
+    with `domain_label = domainN[_copyK]` (D1) plus `cath`/`struct_subtype` provenance —
+    where `cath` is a per-OG composite (`a.b.c.d-e.f.g.h`) when superfamilies compete for
+    one region (see :func:`merge_competing_superfamilies`).
     """
     if cfg is None:
         cfg = load_config()
@@ -892,6 +975,12 @@ def process_orthogroup_cath(
             logger.info("%s: no domain segments survived tiling", og)
             ds.write_domain_manifest(og, pd.DataFrame(), cfg=cfg)
             return _skip_summary(og, len(full_seqs), "no_clusters")
+
+        # Collapse CATH superfamilies that contend for the same resolved region
+        # within THIS OG into one composite `cath` id (a.b.c.d-e.f.g.h), so a
+        # domain that fits >1 superfamily at competing scores is treated as one
+        # domain from here on (subtyping, labels, gate, every downstream reader).
+        domains_raw = merge_competing_superfamilies(domains_raw, hits, params)
 
         domains, _panels = assign_subtypes(
             domains_raw,

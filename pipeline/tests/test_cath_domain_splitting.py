@@ -96,6 +96,84 @@ def test_tile_drops_hits_below_min_hit_length():
 
 
 # ---------------------------------------------------------------------------
+# Competing-superfamily merge
+# ---------------------------------------------------------------------------
+
+
+def _mh(query, qs, qe, bits, c):
+    return {"query": query, "qstart": qs, "qend": qe, "bits": bits, "cath": c}
+
+
+def _seg(acc, c, start, end):
+    return {
+        "accession": acc,
+        "target": "t",
+        "cath": c,
+        "start": start,
+        "end": end,
+        "raw_start": start,
+        "raw_end": end,
+    }
+
+
+def test_merge_competes_within_threshold():
+    domains = pd.DataFrame([_seg("A", "3.40.605.10", 1, 200)])
+    hits = pd.DataFrame(
+        [
+            _mh("A", 1, 200, 300, "3.40.605.10"),
+            _mh("A", 1, 200, 270, "3.30.300.30"),  # 30 below max, contained -> competes
+        ]
+    )
+    out = cath.merge_competing_superfamilies(domains, hits, cath.Params())
+    assert out["cath"].tolist() == ["3.30.300.30-3.40.605.10"]  # sorted, joined
+
+
+def test_merge_ignores_beyond_threshold():
+    domains = pd.DataFrame([_seg("A", "3.40.605.10", 1, 200)])
+    hits = pd.DataFrame(
+        [
+            _mh("A", 1, 200, 300, "3.40.605.10"),
+            _mh("A", 1, 200, 200, "3.30.300.30"),  # 100 below -> no merge
+        ]
+    )
+    out = cath.merge_competing_superfamilies(domains, hits, cath.Params())
+    assert out["cath"].tolist() == ["3.40.605.10"]
+
+
+def test_merge_requires_containment_not_overlap():
+    domains = pd.DataFrame([_seg("A", "3.40.605.10", 1, 200)])
+    hits = pd.DataFrame(
+        [
+            _mh("A", 1, 200, 300, "3.40.605.10"),
+            _mh("A", 150, 350, 290, "3.30.300.30"),  # within 50 but qend 350 > 200 -> not contained
+        ]
+    )
+    out = cath.merge_competing_superfamilies(domains, hits, cath.Params())
+    assert out["cath"].tolist() == ["3.40.605.10"]
+
+
+def test_merge_transitive_across_segments():
+    domains = pd.DataFrame([_seg("A", "1.20.1050.130", 1, 200), _seg("B", "3.40.50.1460", 1, 200)])
+    hits = pd.DataFrame(
+        [
+            _mh("A", 1, 200, 300, "1.20.1050.130"),
+            _mh("A", 1, 200, 270, "3.40.50.1460"),  # A: X vs Y
+            _mh("B", 1, 200, 300, "3.40.50.1460"),
+            _mh("B", 1, 200, 260, "3.40.50.2300"),  # B: Y vs Z -> chains to X-Y-Z
+        ]
+    )
+    out = cath.merge_competing_superfamilies(domains, hits, cath.Params())
+    assert set(out["cath"]) == {"1.20.1050.130-3.40.50.1460-3.40.50.2300"}
+
+
+def test_merge_leaves_noncompeting_unchanged():
+    domains = pd.DataFrame([_seg("A", "3.40.50.720", 1, 200)])
+    hits = pd.DataFrame([_mh("A", 1, 200, 500, "3.40.50.720")])  # sole superfamily
+    out = cath.merge_competing_superfamilies(domains, hits, cath.Params())
+    assert out["cath"].tolist() == ["3.40.50.720"]
+
+
+# ---------------------------------------------------------------------------
 # Clustering + MDS
 # ---------------------------------------------------------------------------
 
