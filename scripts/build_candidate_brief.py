@@ -37,9 +37,11 @@ interpreter before assuming the alignment artifact is absent on S3.
 from __future__ import annotations
 import argparse
 import csv as _csv
+import functools as _ft
 import hashlib
 import io as _io
 import json
+import os
 import random
 import sys
 from pathlib import Path
@@ -50,7 +52,10 @@ sys.path.insert(0, "pipeline")
 import boto3  # noqa: E402
 import render_candidate_brief as rcb  # noqa: E402
 
-_PIPE = "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/" "{run_id}"
+# The run's S3 root + every artifact key come from `asp_core.layout` — one
+# definition, shared with the pipeline's paths.py and mcp/server.py.
+from asp_core import layout  # noqa: E402
+
 # The core (prop, short label, full description) definitions come from ONE source â
 # the pipeline package's `lib/figures._PHYS_DRIVER_FEATURES` (the gallery's per-outlier
 # driver panel) â so the brief and the gallery can't drift. The brief-only one-line
@@ -144,7 +149,7 @@ def resolve_protein_arch(og, acc, pipe, pdb_text) -> dict | None:
     """The focal protein's full domain architecture for the section-1 schematic:
     every annotated domain (label/start/end) from the per-OG manifest, plus the
     chain length. None when there's nothing to draw (no manifest domains)."""
-    man = _s3_text(f"{pipe}/domain_splitting/manifests/{og}_domains.tsv")
+    man = _s3_text(layout.join(pipe, layout.domain_manifest_key(og)))
     domains = []
     if man:
         for r in _tsv_rows(man):
@@ -167,26 +172,68 @@ def _accession_from_header(h: str) -> str:
 
 
 def _resolve_run_id(args) -> str:
+    """The run this brief is built from: --run-id, else OUTLIER_RUN_ID (the same
+    variable that points the MCP server at a run, so the tool you scoped with and
+    the tool you report with cannot disagree), else the local gallery's sidecar,
+    else the run lock."""
     if args.run_id:
         return args.run_id
-    meta = Path("data/figures/outlier_summary.meta.json")
+    env_run = (os.environ.get("OUTLIER_RUN_ID") or "").strip()
+    if env_run:
+        return env_run
+    meta = Path(_LOCAL_SUMMARY_META)
     if meta.exists():
         return json.loads(meta.read_text()).get("run_id", "")
     lock = Path("data/summaries/pipeline.lock")
     if lock.exists():
         return json.loads(lock.read_text()).get("run_id", "")
-    raise SystemExit("Could not resolve run_id; pass --run-id.")
+    raise SystemExit("Could not resolve run_id; pass --run-id or set OUTLIER_RUN_ID.")
 
 
-def _summary_row(og, domain, accession):
-    """The outlier_summary.csv row for this domain (local, written by `make figures`)."""
-    p = Path("data/figures/outlier_summary.csv")
-    if not p.exists():
-        raise SystemExit("data/figures/outlier_summary.csv not found — run `make figures` first.")
-    for r in _csv.DictReader(p.open()):
+_LOCAL_SUMMARY_CSV = "data/figures/outlier_summary.csv"
+_LOCAL_SUMMARY_META = "data/figures/outlier_summary.meta.json"
+
+
+@_ft.cache
+def _summary_rows(run_id: str) -> tuple[dict, ...]:
+    """Every `outlier_summary.csv` row FOR THIS RUN (z-scores, drivers, spans).
+
+    Uses the local `data/figures/` copy only when its `.meta.json` records the
+    same run_id; otherwise reads the run's own copy from S3. This used to read the
+    local CSV unconditionally while every other input followed `--run-id`, so
+    naming a run whose table wasn't the one on disk silently produced a brief that
+    MIXED runs — stats and domain spans from the local run, sequences/structures
+    from the requested one. Spans in particular are recomputed per run, so the
+    figure could plot one run's coordinates against another's sequence."""
+    local_csv, local_meta = Path(_LOCAL_SUMMARY_CSV), Path(_LOCAL_SUMMARY_META)
+    local_run = None
+    if local_meta.exists():
+        try:
+            local_run = json.loads(local_meta.read_text()).get("run_id")
+        except Exception:  # noqa: BLE001
+            local_run = None
+    if local_csv.exists() and local_run == run_id:
+        return tuple(_csv.DictReader(local_csv.open()))
+
+    uri = layout.uri(run_id, layout.outlier_summary_key())
+    text = _s3_text(uri)
+    if text is None:
+        raise SystemExit(
+            f"No outlier_summary.csv for run_id={run_id!r}.\n"
+            f"  local {_LOCAL_SUMMARY_CSV} records run_id={local_run!r}\n"
+            f"  and {uri} was not readable.\n"
+            "  Has the run's triage/figures stage finished? Check the run_id and AWS access."
+        )
+    print(f"  (outlier_summary for {run_id} read from S3)")
+    return tuple(_csv_rows(text))
+
+
+def _summary_row(og, domain, accession, run_id: str):
+    """The `outlier_summary` row for this domain, from THIS run's table."""
+    for r in _summary_rows(run_id):
         if r.get("og") == og and r.get("domain") == domain and r.get("accession") == accession:
             return r
-    raise SystemExit(f"{accession} / {og} / {domain} not in outlier_summary.csv.")
+    raise SystemExit(f"{accession} / {og} / {domain} not in outlier_summary.csv for {run_id}.")
 
 
 def _plddt_over_span(pdb_text: str, s0: int, s1: int) -> dict | None:
@@ -294,7 +341,7 @@ def _aln_rows(pipe: str, og: str, n: int, cache) -> dict:
     text = (
         p.read_text()
         if p.exists()
-        else _s3_text(f"{pipe}/domain_tree_analysis/domain_alignments/{og}_domain{n}.aln")
+        else _s3_text(layout.join(pipe, layout.domain_alignment_key(og, n)))
     )
     if not text:
         return {}
@@ -308,13 +355,10 @@ def _aln_rows(pipe: str, og: str, n: int, cache) -> dict:
     return {a: "".join(v) for a, v in rows.items()}
 
 
-def _spans_by_domain(og: str) -> dict:
-    """{domain_number: {accession: (start, end)}} from the local outlier_summary."""
-    p = Path("data/figures/outlier_summary.csv")
+def _spans_by_domain(og: str, run_id: str) -> dict:
+    """{domain_number: {accession: (start, end)}} from THIS run's outlier_summary."""
     out: dict = {}
-    if not p.exists():
-        return out
-    for r in _csv.DictReader(p.open()):
+    for r in _summary_rows(run_id):
         if r.get("og") != og:
             continue
         nd = "".join(ch for ch in (r.get("domain") or "") if ch.isdigit())
@@ -337,7 +381,7 @@ def _pick_func_ref(og: str, brief_n: int, pipe: str, cache) -> str | None:
     return None
 
 
-def resolve_functional_sites(og, acc, brief_n, brief_span, pipe, cache, func_ref):
+def resolve_functional_sites(og, acc, brief_n, brief_span, pipe, cache, func_ref, run_id):
     """Functional sites for THIS outlier, preferring its OWN UniProt annotations.
 
     Order:
@@ -389,7 +433,7 @@ def resolve_functional_sites(og, acc, brief_n, brief_span, pipe, cache, func_ref
     feats, _ = _uniprot_func_features(ref)
     if not feats:
         return [], [], ref
-    spans = _spans_by_domain(og)
+    spans = _spans_by_domain(og, run_id)
     aln_cache: dict = {}
 
     def rows_for(n):
@@ -576,7 +620,7 @@ def build_struct(struct_rows, accession, og, domain) -> dict:
 def _load_domain_distmat(pipe: str, og: str, n: int) -> dict[str, dict[str, float]] | None:
     """Per-domain patristic distance matrix from the run (the domain-specific tree),
     as {row_accession: {col_accession: distance}}. None if unavailable."""
-    txt = _s3_text(f"{pipe}/domain_tree_analysis/domain_matrices/{og}_domain{n}_distmat.csv")
+    txt = _s3_text(layout.join(pipe, layout.domain_patristic_matrix_key(og, n)))
     if not txt:
         return None
     lines = txt.splitlines()
@@ -769,19 +813,19 @@ def main() -> int:
     og, dom, acc = args.og, args.domain, args.accession
     n = "".join(ch for ch in dom if ch.isdigit())
     run_id = _resolve_run_id(args)
-    pipe = _PIPE.format(run_id=run_id)
+    pipe = layout.run_root(run_id)
     cache = Path(args.cache_dir)
     cache.mkdir(parents=True, exist_ok=True)
     print(f"run_id={run_id}  {og}/{dom}/{acc}")
 
-    row = _summary_row(og, dom, acc)
+    row = _summary_row(og, dom, acc, run_id)
     span = [_fint(row.get("domain_start")), _fint(row.get("domain_end"))]
 
     # --- pull the run artifacts -------------------------------------------------
-    aln_text = _s3_text(f"{pipe}/domain_tree_analysis/domain_alignments/{og}_domain{n}.aln")
-    div_text = _s3_text(f"{pipe}/domain_scoping/{og}_domain{n}_divergent.csv")
-    sdiv_text = _s3_text(f"{pipe}/domain_scoping/{og}_domain{n}_struct_divergent.csv")
-    scons_text = _s3_text(f"{pipe}/domain_scoping/{og}_domain{n}_struct_conservation.csv")
+    aln_text = _s3_text(layout.join(pipe, layout.domain_alignment_key(og, n)))
+    div_text = _s3_text(layout.join(pipe, layout.domain_divergent_positions_key(og, n)))
+    sdiv_text = _s3_text(layout.join(pipe, layout.domain_structural_divergent_key(og, n)))
+    scons_text = _s3_text(layout.join(pipe, layout.domain_structural_conservation_key(og, n)))
     if not aln_text or not div_text:
         raise SystemExit("Missing MSA or divergent table on S3 — has the domain_scoping stage run?")
     aln_path = cache / f"{og}_domain{n}.aln"
@@ -826,7 +870,7 @@ def main() -> int:
     # second viewer (older runs / og_structural_alignment step not run).
     og_align_full = None
     if lib_js and not args.no_structure:
-        align_text = _s3_text(f"{pipe}/structural_alignment/results/{og}_alignment.json")
+        align_text = _s3_text(layout.join(pipe, layout.og_structural_alignment_key(og)))
         if align_text and not _og_deps_ok():
             print(
                 "  [WARN] OG structural-alignment viewer (section 5) SKIPPED — Biopython "
@@ -962,7 +1006,7 @@ def main() -> int:
     fsites_track, fsites_viewer, fref = [], [], None
     if (args.func_ref or "").lower() != "none":
         fsites_track, fsites_viewer, fref = resolve_functional_sites(
-            og, acc, int(n) if n else 0, span, pipe, cache, args.func_ref
+            og, acc, int(n) if n else 0, span, pipe, cache, args.func_ref, run_id
         )
         if fref:
             print(

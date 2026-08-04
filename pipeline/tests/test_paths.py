@@ -6,11 +6,16 @@ falls under `cfg.local_results_dir/summaries/`.
 """
 
 from __future__ import annotations
+import inspect
 from pathlib import Path
 
 import pytest
+from asp_core import layout
 from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import load_config
+
+OG = "OG0001778"
+ACC = "A0A1L9RJ34"
 
 
 @pytest.fixture(scope="module")
@@ -248,3 +253,181 @@ def test_storage_class_dispatch():
     assert not paths.is_s3(Path("/tmp/foo"))
     assert paths.storage_class("s3://foo/bar") == "s3"
     assert paths.storage_class("/tmp/foo") == "local"
+
+
+# --------------------------------------------------------------------------- #
+# asp_core.layout parity.
+#
+# The layout used to be spelled out by hand in four places (paths.py, the MCP
+# server, verify_divergence.py, build_candidate_brief.py). It now has ONE
+# definition in `asp_core.layout`, which the MCP and the scripts read directly
+# because they cannot import the pipeline package (separate conda env). These
+# tests are the guard on that seam: every resolver must equal its layout key,
+# and layout's defaults must match `pipeline.yaml`. If either drifts, the
+# out-of-band readers silently resolve to objects that aren't there.
+# --------------------------------------------------------------------------- #
+#: (resolver, args, layout key builder, key args). Every S3 resolver appears here.
+LAYOUT_PARITY = [
+    (
+        paths.result_s3,
+        ("summaries", "domain_index.csv"),
+        layout.result_key,
+        ("summaries", "domain_index.csv"),
+    ),
+    (paths.domain_fasta, (OG, 2), layout.domain_fasta_key, (OG, 2)),
+    (paths.domain_fasta_dir, (), layout.domain_fastas_dir_key, ()),
+    (paths.domain_pdb, (OG, ACC, 2), layout.domain_pdb_key, (OG, ACC, 2)),
+    (
+        paths.domain_pdb,
+        (OG, ACC, "domain3_copy1"),
+        layout.domain_pdb_key,
+        (OG, ACC, "domain3_copy1"),
+    ),
+    (paths.domain_manifest, (OG,), layout.domain_manifest_key, (OG,)),
+    (paths.domain_hits, (OG,), layout.domain_hits_key, (OG,)),
+    (paths.domain_gate, (OG,), layout.domain_gate_key, (OG,)),
+    (paths.complete_members, (OG,), layout.complete_members_key, (OG,)),
+    (paths.domain_property_table, (OG, 1), layout.domain_property_table_key, (OG, 1)),
+    (paths.domain_outlier_table, (OG, 1), layout.domain_outlier_table_key, (OG, 1)),
+    (paths.domain_presence, (OG,), layout.domain_presence_key, (OG,)),
+    (paths.domain_cross_outliers, (OG,), layout.domain_cross_outliers_key, (OG,)),
+    (paths.domain_conservation, (OG, 1), layout.domain_conservation_key, (OG, 1)),
+    (paths.domain_divergent_positions, (OG, 1), layout.domain_divergent_positions_key, (OG, 1)),
+    (
+        paths.domain_structural_conservation,
+        (OG, 1),
+        layout.domain_structural_conservation_key,
+        (OG, 1),
+    ),
+    (paths.domain_structural_divergent, (OG, 1), layout.domain_structural_divergent_key, (OG, 1)),
+    (paths.msa_complexity, (OG,), layout.msa_complexity_key, (OG,)),
+    (paths.patristic_peripherality, (OG,), layout.patristic_peripherality_key, (OG,)),
+    (paths.structural_peripherality, (OG,), layout.structural_peripherality_key, (OG,)),
+    (paths.domain_tm_pairs, (OG, 1), layout.domain_tm_pairs_key, (OG, 1)),
+    (paths.domain_alignment, (OG, 1), layout.domain_alignment_key, (OG, 1)),
+    (paths.domain_tree, (OG, 1), layout.domain_tree_key, (OG, 1)),
+    (paths.domain_patristic_matrix, (OG, 1), layout.domain_patristic_matrix_key, (OG, 1)),
+    (paths.domain_patristic_long, (OG, 1), layout.domain_patristic_long_key, (OG, 1)),
+    (paths.domain_rf_summary, (OG,), layout.domain_rf_summary_key, (OG,)),
+    (paths.tm_pairs, (OG,), layout.tm_pairs_key, (OG,)),
+    (paths.tm_plot, (OG,), layout.tm_plot_key, (OG,)),
+    (paths.og_structural_alignment, (OG,), layout.og_structural_alignment_key, (OG,)),
+    (paths.og_superposed_bundle, (OG,), layout.og_superposed_bundle_key, (OG,)),
+    (paths.patristic_csv, (OG, "original"), layout.patristic_csv_key, (OG, "original")),
+    (paths.patristic_combined, ("original",), layout.patristic_combined_key, ("original",)),
+    (paths.pair_discordance, (), layout.pair_discordance_key, ()),
+    (paths.properties_outlier_table, (OG,), layout.properties_outlier_table_key, (OG,)),
+    (paths.properties_pca_plot, (OG,), layout.properties_pca_plot_key, (OG,)),
+    (paths.figure_aggregate, ("counts.png",), layout.figure_aggregate_key, ("counts.png",)),
+    (paths.figure_per_og, (OG, "pca.png"), layout.figure_per_og_key, (OG, "pca.png")),
+    (paths.uniprot_cache_s3, (), layout.uniprot_cache_key, ()),
+    (
+        paths.triage_table,
+        ("cross_modality.csv",),
+        layout.triage_key,
+        ("cross_modality.csv",),
+    ),
+]
+
+
+@pytest.mark.parametrize("resolver,args,key_fn,key_args", LAYOUT_PARITY)
+def test_resolver_matches_layout_key(cfg, resolver, args, key_fn, key_args):
+    assert resolver(*args, cfg=cfg) == layout.join(_s3_root(cfg).rstrip("/"), key_fn(*key_args))
+
+
+def test_physchem_peripherality_matches_layout_key(cfg):
+    """Keyword-only `by_domain`, so it can't ride the parametrized table."""
+    root = _s3_root(cfg).rstrip("/")
+    for by_domain in (False, True):
+        assert paths.physchem_peripherality(OG, by_domain=by_domain, cfg=cfg) == layout.join(
+            root, layout.physchem_peripherality_key(OG, by_domain=by_domain)
+        )
+
+
+def test_layout_parity_covers_every_s3_resolver():
+    """No S3 resolver may exist without a parity assertion — otherwise a new
+    artifact can drift from the layout module unnoticed."""
+    covered = {fn.__name__ for fn, _, _, _ in LAYOUT_PARITY} | {"physchem_peripherality"}
+    declared = {
+        name
+        for name in dir(paths)
+        if not name.startswith("_")
+        and callable(getattr(paths, name))
+        and getattr(paths, name).__module__ == paths.__name__
+        and "return _uri(" in inspect.getsource(getattr(paths, name))
+    }
+    assert declared - covered == set(), f"S3 resolvers missing layout parity: {declared - covered}"
+
+
+def test_layout_defaults_match_pipeline_yaml(cfg):
+    """`asp_core.layout.run_root` hardcodes the bucket/prefix so the MCP and the
+    scripts can resolve a run without loading pipeline.yaml. If the YAML moves,
+    those readers must move with it."""
+    assert layout.DEFAULT_BUCKET == cfg.s3_bucket
+    assert layout.PREFIX_TEMPLATE.format(run_id=cfg.run_id) == cfg.s3_prefix
+    assert layout.run_root(cfg.run_id) == _s3_root(cfg).rstrip("/")
+
+
+# --------------------------------------------------------------------------- #
+# Triage output lives on S3.
+#
+# Triage runs as a Nextflow reduce (on Batch for a Batch run), so `data/triage/`
+# is only the working copy of whichever run last ran on THIS machine. Reading it
+# blind serves a previous run's shortlist — a different OG set, so different FDR
+# and different candidates. `fetch_triage_table` resolves the run's own copy.
+# --------------------------------------------------------------------------- #
+TRIAGE_TABLES = [
+    (paths.triage_cross_modality, "cross_modality.csv"),
+    (paths.triage_physchem_top, "physchem_top.csv"),
+    (paths.triage_patristic_top, "patristic_top.csv"),
+    (paths.triage_structural_top, "structural_top.csv"),
+    (paths.triage_rf_top, "rf_top.csv"),
+    (paths.triage_summary, "summary.txt"),
+]
+
+
+@pytest.mark.parametrize("resolver,name", TRIAGE_TABLES)
+def test_triage_tables_resolve_to_the_runs_s3_prefix(cfg, resolver, name):
+    uri = resolver(cfg=cfg)
+    assert uri == layout.join(_s3_root(cfg).rstrip("/"), layout.triage_key(name))
+    assert paths.is_s3(uri)
+
+
+def test_fetch_triage_table_reuses_the_local_copy_only_when_stamped(cfg, tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "triage_dir", lambda *, cfg=None: tmp_path)
+    (tmp_path / "cross_modality.csv").write_text("og\nOG1\n")
+
+    def _boom(uri):
+        raise AssertionError(f"must not touch S3 when stamped for this run: {uri}")
+
+    # Unstamped -> the local file is NOT trusted (it belongs to some other run).
+    from aspergillus_bioutility import io as bio_io
+
+    monkeypatch.setattr(bio_io, "exists", lambda uri: False)
+    assert paths.fetch_triage_table("cross_modality.csv", cfg=cfg) is None
+
+    # Stamped with a DIFFERENT run -> still not trusted.
+    (tmp_path / ".run_id").write_text("some_other_run")
+    assert paths.fetch_triage_table("cross_modality.csv", cfg=cfg) is None
+
+    # Stamped with THIS run -> reused in place, no S3 access at all.
+    (tmp_path / ".run_id").write_text(cfg.run_id)
+    monkeypatch.setattr(bio_io, "exists", _boom)
+    got = paths.fetch_triage_table("cross_modality.csv", cfg=cfg)
+    assert got == tmp_path / "cross_modality.csv"
+
+
+def test_fetch_triage_table_caches_per_run_without_touching_flat_files(cfg, tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "triage_dir", lambda *, cfg=None: tmp_path / "triage")
+    from aspergillus_bioutility import io as bio_io
+
+    src = tmp_path / "remote.csv"
+    src.write_text("og\nOG9\n")
+    monkeypatch.setattr(bio_io, "exists", lambda uri: True)
+    monkeypatch.setattr(bio_io, "open_for_read", lambda uri, mode="r": open(src, mode))
+    got = paths.fetch_triage_table("cross_modality.csv", cfg=cfg)
+    assert got is not None and got.read_text() == "og\nOG9\n"
+    # cached under _runs/<run_id>/, NOT written over the flat working copy: a
+    # mixed directory plus one stamp would let a stale run's tables be served.
+    assert got == tmp_path / "triage" / "_runs" / cfg.run_id / "cross_modality.csv"
+    assert not (tmp_path / "triage" / "cross_modality.csv").exists()

@@ -12,6 +12,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
+from asp_core import layout
+
 from aspergillus_bioutility.config import Config, load_config
 
 
@@ -28,8 +30,16 @@ def _get_cfg(cfg: Config | None) -> Config:
     return load_config()
 
 
-def _s3(cfg: Config, *parts: str) -> str:
-    return f"s3://{cfg.s3_bucket}/{cfg.s3_prefix}/" + "/".join(parts)
+def _root(cfg: Config) -> str:
+    """This run's S3 root. Config-driven (so a run can be pointed elsewhere);
+    `asp_core.layout.run_root`'s defaults must agree with `pipeline.yaml` —
+    asserted by `test_paths.py::test_layout_defaults_match_pipeline_yaml`."""
+    return f"s3://{cfg.s3_bucket}/{cfg.s3_prefix}"
+
+
+def _uri(cfg: Config, key: str) -> str:
+    """Resolve one `asp_core.layout` key against this run's root."""
+    return layout.join(_root(cfg), key)
 
 
 def _local(cfg: Config, *parts: str) -> Path:
@@ -42,7 +52,7 @@ def result_s3(subdir: str, name: str, *, cfg: Config | None = None) -> str:
     summaries / triage / gallery survive the (ephemeral) head node they were
     written on. See `io.mirror_file`."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, subdir, name)
+    return _uri(cfg, layout.result_key(subdir, name))
 
 
 # ---------------------------------------------------------------------------
@@ -52,7 +62,7 @@ def result_s3(subdir: str, name: str, *, cfg: Config | None = None) -> str:
 
 def domain_fasta(og: str, domain: int, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_splitting", "domain_fastas", f"{og}_domain{domain}.fa")
+    return _uri(cfg, layout.domain_fasta_key(og, domain))
 
 
 def domain_pdb(og: str, accession: str, domain: int | str, *, cfg: Config | None = None) -> str:
@@ -63,13 +73,12 @@ def domain_pdb(og: str, accession: str, domain: int | str, *, cfg: Config | None
     fold-redundancy detection.
     """
     cfg = _get_cfg(cfg)
-    label = f"domain{domain}" if isinstance(domain, int) else str(domain)
-    return _s3(cfg, "domain_splitting", "domain_pdbs", f"{og}_{accession}_{label}.pdb")
+    return _uri(cfg, layout.domain_pdb_key(og, accession, domain))
 
 
 def domain_manifest(og: str, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_splitting", "manifests", f"{og}_domains.tsv")
+    return _uri(cfg, layout.domain_manifest_key(og))
 
 
 def domain_hits(og: str, *, cfg: Config | None = None) -> str:
@@ -78,19 +87,19 @@ def domain_hits(og: str, *, cfg: Config | None = None) -> str:
     The tiler's only input, surfaced for audit: the search runs in a tempdir that
     is gone by the time anyone asks why a domain was (or wasn't) called."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_splitting", "hits", f"{og}_cath50_hits.tsv.gz")
+    return _uri(cfg, layout.domain_hits_key(og))
 
 
 def domain_gate(og: str, *, cfg: Config | None = None) -> str:
     """Durable per-OG early-stop decision written by domain_splitting: whether any
     single domain is shared by enough members for the OG to be worth analysing."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_splitting", "gate", f"{og}_gate.json")
+    return _uri(cfg, layout.domain_gate_key(og))
 
 
 def complete_members(og: str, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_splitting", "complete_members", f"{og}_complete_members.tsv")
+    return _uri(cfg, layout.complete_members_key(og))
 
 
 def domain_index_local(*, cfg: Config | None = None) -> Path:
@@ -106,17 +115,17 @@ def domain_index_local(*, cfg: Config | None = None) -> Path:
 def domain_fasta_dir(*, cfg: Config | None = None) -> str:
     """S3 prefix that holds every OG's domain FASTAs (flat layout)."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_splitting", "domain_fastas")
+    return _uri(cfg, layout.domain_fastas_dir_key())
 
 
 def domain_property_table(og: str, domain: int, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_properties", f"{og}_domain{domain}_properties.tsv")
+    return _uri(cfg, layout.domain_property_table_key(og, domain))
 
 
 def domain_outlier_table(og: str, domain: int, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_properties", f"{og}_domain{domain}_outliers.tsv")
+    return _uri(cfg, layout.domain_outlier_table_key(og, domain))
 
 
 # ---------------------------------------------------------------------------
@@ -130,7 +139,7 @@ def domain_conservation(og: str, domain: int, *, cfg: Config | None = None) -> s
     """Per-alignment-column consensus / conservation / occupancy / residue
     counts for one domain's MSA (computed over all members)."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_scoping", f"{og}_domain{domain}_conservation.csv")
+    return _uri(cfg, layout.domain_conservation_key(og, domain))
 
 
 def domain_divergent_positions(og: str, domain: int, *, cfg: Config | None = None) -> str:
@@ -138,7 +147,7 @@ def domain_divergent_positions(og: str, domain: int, *, cfg: Config | None = Non
     member breaks an otherwise-conserved column, at a few thresholds, with the
     member's own chain residue anchored."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_scoping", f"{og}_domain{domain}_divergent.csv")
+    return _uri(cfg, layout.domain_divergent_positions_key(og, domain))
 
 
 def domain_scoping_index_local(*, cfg: Config | None = None) -> Path:
@@ -153,7 +162,7 @@ def domain_structural_conservation(og: str, domain: int, *, cfg: Config | None =
     pLDDT. Written by lib/domain_scoping.py (best-effort: needs the sliced
     PDBs + numpy)."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_scoping", f"{og}_domain{domain}_struct_conservation.csv")
+    return _uri(cfg, layout.domain_structural_conservation_key(og, domain))
 
 
 def domain_structural_divergent(og: str, domain: int, *, cfg: Config | None = None) -> str:
@@ -163,19 +172,19 @@ def domain_structural_divergent(og: str, domain: int, *, cfg: Config | None = No
     sequence positions, on the same alignment-column index. Written by
     lib/domain_scoping.py (best-effort)."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_scoping", f"{og}_domain{domain}_struct_divergent.csv")
+    return _uri(cfg, layout.domain_structural_divergent_key(og, domain))
 
 
 def domain_presence(og: str, *, cfg: Config | None = None) -> str:
     """Per-OG table of `parent_protein -> n_domains_present + domain_poor` flag."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_properties", f"{og}_domain_presence.csv")
+    return _uri(cfg, layout.domain_presence_key(og))
 
 
 def domain_cross_outliers(og: str, *, cfg: Config | None = None) -> str:
     """Per-OG cross-domain consensus: one row per (parent, flagging-domain)."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_properties", f"{og}_cross_domain_outliers.tsv")
+    return _uri(cfg, layout.domain_cross_outliers_key(og))
 
 
 def physchem_peripherality(og: str, *, by_domain: bool = False, cfg: Config | None = None) -> str:
@@ -185,8 +194,7 @@ def physchem_peripherality(og: str, *, by_domain: bool = False, cfg: Config | No
     `by_domain=True`:  one row per (domain, protein) pre-rollup.
     """
     cfg = _get_cfg(cfg)
-    suffix = "_by_domain" if by_domain else ""
-    return _s3(cfg, "domain_properties", f"{og}_physchem_peripherality{suffix}.csv")
+    return _uri(cfg, layout.physchem_peripherality_key(og, by_domain=by_domain))
 
 
 def domain_consensus_outliers_local(*, cfg: Config | None = None) -> Path:
@@ -204,7 +212,7 @@ def msa_complexity(og: str, *, cfg: Config | None = None) -> str:
     """Per-OG MSA-complexity metrics (raw components; one row). The composite
     difficulty is added at aggregate time, not here — see lib/msa_complexity."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "msa_complexity", f"{og}_msa_complexity.csv")
+    return _uri(cfg, layout.msa_complexity_key(og))
 
 
 def msa_complexity_index_local(*, cfg: Config | None = None) -> Path:
@@ -216,7 +224,7 @@ def msa_complexity_index_local(*, cfg: Config | None = None) -> Path:
 def patristic_peripherality(og: str, *, cfg: Config | None = None) -> str:
     """Per-OG patristic peripherality z-scores. One row per (domain, leaf)."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "patristic_peripherality", f"{og}_patristic_peripherality.csv")
+    return _uri(cfg, layout.patristic_peripherality_key(og))
 
 
 def patristic_peripherality_index_local(*, cfg: Config | None = None) -> Path:
@@ -234,7 +242,7 @@ def patristic_peripherality_index_local(*, cfg: Config | None = None) -> Path:
 def structural_peripherality(og: str, *, cfg: Config | None = None) -> str:
     """Per-OG structural peripherality z-scores. One row per (domain, accession)."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "structural_peripherality", f"{og}_structural_peripherality.csv")
+    return _uri(cfg, layout.structural_peripherality_key(og))
 
 
 def domain_tm_pairs(og: str, domain: int, *, cfg: Config | None = None) -> str:
@@ -245,7 +253,7 @@ def domain_tm_pairs(og: str, domain: int, *, cfg: Config | None = None) -> str:
     `structural_peripherality` step (one file per (OG, domain) alongside the
     per-OG peripherality summary)."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "structural_peripherality", "pairs", f"{og}_domain{domain}_pairs.csv")
+    return _uri(cfg, layout.domain_tm_pairs_key(og, domain))
 
 
 def structural_peripherality_index_local(*, cfg: Config | None = None) -> Path:
@@ -261,38 +269,28 @@ def structural_peripherality_index_local(*, cfg: Config | None = None) -> Path:
 
 def domain_alignment(og: str, domain: int, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_tree_analysis", "domain_alignments", f"{og}_domain{domain}.aln")
+    return _uri(cfg, layout.domain_alignment_key(og, domain))
 
 
 def domain_tree(og: str, domain: int, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_tree_analysis", "domain_trees", f"{og}_domain{domain}.nwk")
+    return _uri(cfg, layout.domain_tree_key(og, domain))
 
 
 def domain_patristic_matrix(og: str, domain: int, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
-    return _s3(
-        cfg,
-        "domain_tree_analysis",
-        "domain_matrices",
-        f"{og}_domain{domain}_distmat.csv",
-    )
+    return _uri(cfg, layout.domain_patristic_matrix_key(og, domain))
 
 
 def domain_patristic_long(og: str, domain: int, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
-    return _s3(
-        cfg,
-        "domain_tree_analysis",
-        "domain_patristic",
-        f"{og}_domain{domain}_patristic.csv.gz",
-    )
+    return _uri(cfg, layout.domain_patristic_long_key(og, domain))
 
 
 def domain_rf_summary(og: str, *, cfg: Config | None = None) -> str:
     """Per-OG RF summary (one file per OG; per-OG fan-out)."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "domain_tree_analysis", "domain_vs_og_rf", f"{og}_domain_rf_summary.csv")
+    return _uri(cfg, layout.domain_rf_summary_key(og))
 
 
 def domain_rf_combined_local(*, cfg: Config | None = None) -> Path:
@@ -307,12 +305,12 @@ def domain_rf_combined_local(*, cfg: Config | None = None) -> Path:
 
 def tm_pairs(og: str, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "tm_scores", "results", f"{og}_pairs.csv")
+    return _uri(cfg, layout.tm_pairs_key(og))
 
 
 def tm_plot(og: str, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "tm_scores", "plots", f"{og}_tm_vs_seqid.png")
+    return _uri(cfg, layout.tm_plot_key(og))
 
 
 def og_structural_alignment(og: str, *, cfg: Config | None = None) -> str:
@@ -320,14 +318,14 @@ def og_structural_alignment(og: str, *, cfg: Config | None = None) -> str:
     per-member 4x4 transform onto the reference frame + TM-to-reference + mean
     pLDDT + manifest domain spans. Drives the OG structural-alignment 3D viewer."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "structural_alignment", "results", f"{og}_alignment.json")
+    return _uri(cfg, layout.og_structural_alignment_key(og))
 
 
 def og_superposed_bundle(og: str, *, cfg: Config | None = None) -> str:
     """Per-OG tar.gz of every member's pre-superposed full PDB + a view.pml —
     the download for inspecting all members together in PyMOL."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "structural_alignment", "bundles", f"{og}_superposed.tar.gz")
+    return _uri(cfg, layout.og_superposed_bundle_key(og))
 
 
 def tm_run_summary_local(*, cfg: Config | None = None) -> Path:
@@ -349,17 +347,17 @@ TreeSet = Literal["original", "time_calibrated"]
 
 def patristic_csv(og: str, tree_set: TreeSet, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "patristic", tree_set, f"{og}.csv.gz")
+    return _uri(cfg, layout.patristic_csv_key(og, tree_set))
 
 
 def patristic_combined(tree_set: TreeSet, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "patristic", f"{tree_set}_all.csv.gz")
+    return _uri(cfg, layout.patristic_combined_key(tree_set))
 
 
 def pair_discordance(*, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "patristic", "pair_discordance.csv.gz")
+    return _uri(cfg, layout.pair_discordance_key())
 
 
 def og_discordance_summary_local(*, cfg: Config | None = None) -> Path:
@@ -374,12 +372,12 @@ def og_discordance_summary_local(*, cfg: Config | None = None) -> Path:
 
 def properties_outlier_table(og: str, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "properties_outliers", f"{og}_outliers.tsv")
+    return _uri(cfg, layout.properties_outlier_table_key(og))
 
 
 def properties_pca_plot(og: str, *, cfg: Config | None = None) -> str:
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "properties_outliers", "plots", f"{og}_pca.png")
+    return _uri(cfg, layout.properties_pca_plot_key(og))
 
 
 def properties_outlier_index_local(*, cfg: Config | None = None) -> Path:
@@ -395,7 +393,7 @@ def properties_outlier_index_local(*, cfg: Config | None = None) -> Path:
 def figure_aggregate(name: str, *, cfg: Config | None = None) -> str:
     """S3 URI for one of the 6 corpus-level summary figures."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "figures", "aggregate", name)
+    return _uri(cfg, layout.figure_aggregate_key(name))
 
 
 def figure_per_og(og: str, name: str, *, cfg: Config | None = None) -> str:
@@ -403,7 +401,7 @@ def figure_per_og(og: str, name: str, *, cfg: Config | None = None) -> str:
     is responsible for prefixing with the OG ID if the legacy notebook
     convention `<OG>_<plot>.png` is wanted)."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "figures", "per_og", og, name)
+    return _uri(cfg, layout.figure_per_og_key(og, name))
 
 
 def figure_gallery_local(*, cfg: Config | None = None) -> Path:
@@ -413,12 +411,53 @@ def figure_gallery_local(*, cfg: Config | None = None) -> Path:
 
 
 # ---------------------------------------------------------------------------
-# Triage — local-only post-processing outputs
+# Triage.
+#
+# Triage runs as a Nextflow reduce (on Batch for a Batch run), so **S3 is where a
+# run's triage output lives** — `<run_prefix>/triage/*`. The step also writes the
+# local `data/triage/` tree, but that is only the working copy of whichever run
+# last ran on THIS machine: after a Batch run it is absent, and after an earlier
+# local run it belongs to a different run_id. Readers must therefore resolve the
+# S3 URI for the run (`triage_*` below) and treat the local file as a cache, not
+# as the source of truth. Use `triage_table(name)` / `fetch_triage_table(name)`.
 # ---------------------------------------------------------------------------
 
 
+def triage_table(name: str, *, cfg: Config | None = None) -> str:
+    """S3 URI of one triage output for this run, e.g. ``cross_modality.csv``."""
+    cfg = _get_cfg(cfg)
+    return _uri(cfg, layout.triage_key(name))
+
+
+def triage_cross_modality(*, cfg: Config | None = None) -> str:
+    """The shortlist on S3: proteins flagged by >=2 modalities, ranked."""
+    return triage_table("cross_modality.csv", cfg=cfg)
+
+
+def triage_physchem_top(*, cfg: Config | None = None) -> str:
+    return triage_table("physchem_top.csv", cfg=cfg)
+
+
+def triage_patristic_top(*, cfg: Config | None = None) -> str:
+    return triage_table("patristic_top.csv", cfg=cfg)
+
+
+def triage_structural_top(*, cfg: Config | None = None) -> str:
+    return triage_table("structural_top.csv", cfg=cfg)
+
+
+def triage_rf_top(*, cfg: Config | None = None) -> str:
+    return triage_table("rf_top.csv", cfg=cfg)
+
+
+def triage_summary(*, cfg: Config | None = None) -> str:
+    return triage_table("summary.txt", cfg=cfg)
+
+
 def triage_dir(*, cfg: Config | None = None) -> Path:
-    """Local directory for the post-pipeline triage step's outputs."""
+    """Local working copy of the triage outputs — the step's write target and the
+    download destination for :func:`fetch_triage_table`. NOT a source of truth:
+    see the section note. Read via `triage_*` (S3) instead."""
     cfg = _get_cfg(cfg)
     return _local(cfg, "triage")
 
@@ -453,6 +492,44 @@ def triage_summary_local(*, cfg: Config | None = None) -> Path:
     return triage_dir(cfg=cfg) / "summary.txt"
 
 
+def fetch_triage_table(name: str, *, cfg: Config | None = None) -> Path | None:
+    """Local path to one of this run's triage outputs, downloading it from S3 if
+    needed. None when the run has no such object (triage skipped / not finished).
+
+    S3 is authoritative. The flat `data/triage/*` files are reused only when the
+    triage step wrote them for THIS run, which it records in a `.run_id` stamp;
+    otherwise they belong to whichever run last ran here and would silently
+    supply a different OG set's shortlist (different FDR, different candidates).
+
+    A fetched copy is cached under `data/triage/_runs/<run_id>/`, never on top of
+    the flat files. Writing into them would leave the directory holding a mix of
+    runs while the single stamp claimed one of them — and the stamp would then
+    authorise serving the *other* run's tables.
+
+    Imports `io` lazily: `io` imports `paths`, so a module-level import would be
+    circular.
+    """
+    from aspergillus_bioutility import io as bio_io
+
+    cfg = _get_cfg(cfg)
+    out_dir = triage_dir(cfg=cfg)
+    local = out_dir / name
+    stamp = out_dir / ".run_id"
+    if local.exists() and stamp.exists() and stamp.read_text().strip() == cfg.run_id:
+        return local
+
+    cached = out_dir / "_runs" / cfg.run_id / name
+    if cached.exists() and cached.stat().st_size > 0:
+        return cached
+    uri = triage_table(name, cfg=cfg)
+    if not bio_io.exists(uri):
+        return None
+    cached.parent.mkdir(parents=True, exist_ok=True)
+    with bio_io.open_for_read(uri, mode="rb") as fh:
+        cached.write_bytes(fh.read())
+    return cached
+
+
 def uniprot_cache_local(*, cfg: Config | None = None) -> Path:
     """Cached `{accession: {gene_primary, protein_name, organism}}` from UniProt."""
     cfg = _get_cfg(cfg)
@@ -465,7 +542,7 @@ def uniprot_cache_s3(*, cfg: Config | None = None) -> str:
     seeds it from here before the run and mirrors it back after, so the head node
     and Batch share one accumulating cache within a run."""
     cfg = _get_cfg(cfg)
-    return _s3(cfg, "cache", "uniprot_genes.json")
+    return _uri(cfg, layout.uniprot_cache_key())
 
 
 # ---------------------------------------------------------------------------

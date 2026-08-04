@@ -85,7 +85,10 @@ figures:
 
 # Triage step — turn per-modality outlier scores into a ranked candidate
 # shortlist annotated with UniProt gene names. Reads local summaries + per-OG
-# S3 artifacts. Writes data/triage/*.csv.
+# S3 artifacts. Writes data/triage/*.csv AND mirrors them to <run_prefix>/triage/ —
+# S3 is where a run's triage output lives (a Batch run leaves nothing on this machine).
+# Consumers resolve it with paths.fetch_triage_table(); the local tree is just a cache,
+# stamped with the run_id it belongs to.
 #
 # Thresholds (top_n, per-modality z, RF, FDR) live in pipeline.yaml
 # (analysis.thresholds) — edit there, no Make/CLI flag. Operational-only toggles
@@ -124,7 +127,11 @@ triage-clean:
 # it for any brief shared on the web. Omit for the legacy `default` look. e.g.
 #   make brief OG=… DOMAIN=… ACC=… BRIEF=briefs/content.json BRIEF_FLAGS="--style arcadia_accessible"
 #
-# RUN_ID defaults to data/figures/outlier_summary.meta.json; override if needed.
+# RUN_ID resolution: RUN_ID=… wins, else the OUTLIER_RUN_ID env var (the same one that
+# points the MCP server at a run, so scoping and reporting can't disagree), else the
+# run recorded in data/figures/outlier_summary.meta.json, else data/summaries/pipeline.lock.
+# The candidate's stats/spans come from THAT run's outlier_summary (fetched from S3 when
+# the local copy belongs to a different run) — never mixed across runs.
 OG ?=
 DOMAIN ?=
 ACC ?=

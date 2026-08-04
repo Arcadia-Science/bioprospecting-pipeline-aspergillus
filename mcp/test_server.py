@@ -10,6 +10,7 @@ the pLDDT summarisation in ``_fetch_structure_confidence``.
 
 from __future__ import annotations
 import io
+import json
 import os
 import sys
 
@@ -184,3 +185,188 @@ def test_domain_divergence_stale_csv_hard_stops(monkeypatch, _triage_loaded):
     )
     with pytest.raises(ValueError):
         server.analyze_domain_divergence("ACC1", "OG1", "domain2")
+
+
+# --------------------------------------------------------------------------- #
+# Run targeting (OUTLIER_RUN_ID + S3 Tier-1 fetch).
+#
+# The pipeline runs on AWS Batch and writes only to S3, so the local data/figures
+# tree is often a DIFFERENT (older) run than the one being asked about. Naming the
+# run must win over whatever happens to be on disk — silently answering from the
+# wrong run is the failure these tests exist to prevent.
+# --------------------------------------------------------------------------- #
+_CSV_HEADER = (
+    "og,domain,accession,species,protein_domain_signature,physchem_outlier,"
+    "patristic_outlier,structural_outlier\n"
+)
+_CSV_ROW = "OG0001778,domain1,ACC1,A. niger,---,False,False,False\n"
+
+
+@pytest.fixture(autouse=True)
+def _isolate_env(monkeypatch, tmp_path):
+    """Every load-path test starts from a clean env + private cache dir."""
+    for var in (
+        "OUTLIER_RUN_ID",
+        "OUTLIER_CSV_PATH",
+        "OUTLIER_JSON_PATH",
+        "OUTLIER_HTML_PATH",
+        "OUTLIER_LITERATURE_PATH",
+    ):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("OUTLIER_CACHE_DIR", str(tmp_path / "cache"))
+    server._FILE_CACHE.clear()
+    server._LATEST_RUN.clear()
+    yield
+    server._FILE_CACHE.clear()
+    server._LATEST_RUN.clear()
+
+
+def _write_local_run(tmp_path, run_id: str | None) -> str:
+    """A local outlier_summary.csv (+ sidecar when run_id is given)."""
+    d = tmp_path / "figures"
+    d.mkdir(parents=True, exist_ok=True)
+    csv = d / "outlier_summary.csv"
+    csv.write_text(_CSV_HEADER + _CSV_ROW)
+    if run_id is not None:
+        (d / "outlier_summary.meta.json").write_text(json.dumps({"run_id": run_id}))
+    return str(csv)
+
+
+def _s3_key_for(run_id: str, key: str) -> str:
+    """The bucket-relative key `_fetch_tier1_for_run` will ask for."""
+    return f"{server.layout.PREFIX_TEMPLATE.format(run_id=run_id)}/{key}"
+
+
+def _fake_downloader(objects: dict[str, bytes]):
+    """boto3 stand-in whose download_file serves `objects` keyed by S3 key."""
+
+    class _Client:
+        def download_file(self, Bucket, Key, Filename):  # noqa: N803
+            if Key not in objects:
+                raise RuntimeError(f"NoSuchKey: {Key}")
+            with open(Filename, "wb") as fh:
+                fh.write(objects[Key])
+
+    return lambda service: _Client()
+
+
+def test_requested_run_id_treats_blank_as_unset(monkeypatch):
+    assert server._requested_run_id() is None
+    monkeypatch.setenv("OUTLIER_RUN_ID", "   ")
+    assert server._requested_run_id() is None
+    monkeypatch.setenv("OUTLIER_RUN_ID", " 2026_08_trial40 ")
+    assert server._requested_run_id() == "2026_08_trial40"
+
+
+def test_local_source_used_when_its_sidecar_matches_the_request(monkeypatch, tmp_path):
+    csv = _write_local_run(tmp_path, "2026_08_trial40")
+    monkeypatch.setenv("OUTLIER_CSV_PATH", csv)
+    monkeypatch.setenv("OUTLIER_RUN_ID", "2026_08_trial40")
+    # No S3 client available: proves the local file was used, not a download.
+    monkeypatch.setattr(boto3, "client", _fake_downloader({}))
+    assert server._load_data()["metadata"]["run_id"] == "2026_08_trial40"
+
+
+def test_local_source_for_a_different_run_is_not_served(monkeypatch, tmp_path):
+    """The regression that matters: July's table on disk, August's run requested."""
+    csv = _write_local_run(tmp_path, "2026_07_cleanroom")
+    monkeypatch.setenv("OUTLIER_CSV_PATH", csv)
+    monkeypatch.setenv("OUTLIER_RUN_ID", "2026_08_trial40")
+    key = _s3_key_for("2026_08_trial40", server.layout.outlier_summary_key())
+    body = (_CSV_HEADER + _CSV_ROW).encode()
+    monkeypatch.setattr(boto3, "client", _fake_downloader({key: body}))
+    data = server._load_data()
+    assert data["metadata"]["run_id"] == "2026_08_trial40"  # NOT cleanroom
+
+
+def test_missing_sidecar_on_s3_is_synthesized_from_the_request(monkeypatch, tmp_path):
+    """trial40's exact situation: the pipeline mirrors the CSV but not the sidecar.
+    Without synthesis the table loads with no run_id and Tier-2 hard-stops."""
+    monkeypatch.setenv("OUTLIER_HTML_PATH", str(tmp_path / "nope" / "index.html"))
+    monkeypatch.setenv("OUTLIER_RUN_ID", "2026_08_trial40")
+    key = _s3_key_for("2026_08_trial40", server.layout.outlier_summary_key())
+    body = (_CSV_HEADER + _CSV_ROW).encode()
+    monkeypatch.setattr(boto3, "client", _fake_downloader({key: body}))
+    assert server._load_data()["metadata"]["run_id"] == "2026_08_trial40"
+    # ... and that run_id is what Tier-2 URIs are built from
+    assert "2026_08_trial40" in server._domain_pdb_uri(
+        "OG1", "ACC1", "domain1", server._current_run_id()
+    )
+
+
+def test_fetch_falls_back_to_the_gallery_html(monkeypatch, tmp_path):
+    """Older runs mirrored index.html but not the CSV; the gallery carries the
+    same data (and its own run_id) in an embedded JSON blob."""
+    monkeypatch.setenv("OUTLIER_HTML_PATH", str(tmp_path / "nope" / "index.html"))
+    monkeypatch.setenv("OUTLIER_RUN_ID", "2026_08_trial40")
+    blob = json.dumps({"metadata": {"run_id": "2026_08_trial40"}, "triage": []})
+    html = f'<script id="gallery-data" type="application/json">{blob}</script>'.encode()
+    key = _s3_key_for("2026_08_trial40", server.layout.figure_gallery_key())
+    monkeypatch.setattr(boto3, "client", _fake_downloader({key: html}))
+    assert server._load_data()["metadata"]["run_id"] == "2026_08_trial40"
+
+
+def test_unfetchable_run_raises_an_actionable_error(monkeypatch, tmp_path):
+    monkeypatch.setenv("OUTLIER_HTML_PATH", str(tmp_path / "nope" / "index.html"))
+    monkeypatch.setenv("OUTLIER_RUN_ID", "2026_08_nonexistent")
+    monkeypatch.setattr(boto3, "client", _fake_downloader({}))  # nothing on S3
+    with pytest.raises(FileNotFoundError, match="2026_08_nonexistent"):
+        server._load_data()
+
+
+def test_no_run_id_discovers_the_newest_run_on_s3(monkeypatch, tmp_path):
+    """With no OUTLIER_RUN_ID the server asks S3 which run is newest. It must NOT
+    fall back to an unproven local tree: `data/` holds whatever run last executed
+    on this machine, a different OG set with a different FDR."""
+    _write_local_run(tmp_path, None)  # a local table with no sidecar == unknown run
+    monkeypatch.setenv("OUTLIER_HTML_PATH", str(tmp_path / "figures" / "index.html"))
+    monkeypatch.setattr(server, "_discover_latest_run_id", lambda: "2026_08_trial40")
+    key = _s3_key_for("2026_08_trial40", server.layout.outlier_summary_key())
+    body = (_CSV_HEADER + _CSV_ROW).encode()
+    monkeypatch.setattr(boto3, "client", _fake_downloader({key: body}))
+    assert server._load_data()["metadata"]["run_id"] == "2026_08_trial40"
+
+
+def test_explicit_csv_override_loses_to_an_explicitly_named_run(monkeypatch, tmp_path):
+    csv = _write_local_run(tmp_path, "2026_07_cleanroom")
+    monkeypatch.setenv("OUTLIER_CSV_PATH", csv)
+    monkeypatch.setenv("OUTLIER_RUN_ID", "2026_08_trial40")
+    key = _s3_key_for("2026_08_trial40", server.layout.outlier_summary_key())
+    body = (_CSV_HEADER + _CSV_ROW).encode()
+    monkeypatch.setattr(boto3, "client", _fake_downloader({key: body}))
+    assert server._load_data()["metadata"]["run_id"] == "2026_08_trial40"
+
+
+def test_explicit_csv_override_is_honoured_when_no_run_is_named(monkeypatch, tmp_path):
+    csv = _write_local_run(tmp_path, "2026_07_cleanroom")
+    monkeypatch.setenv("OUTLIER_CSV_PATH", csv)
+    monkeypatch.setattr(
+        server, "_discover_latest_run_id", lambda: pytest.fail("should not need S3")
+    )
+    assert server._load_data()["metadata"]["run_id"] == "2026_07_cleanroom"
+
+
+def test_discovery_picks_the_most_recently_published_run(monkeypatch):
+    """Newest by the LastModified of each run's Tier-1 object — run_ids are not
+    lexically ordered (2026_08_trial40 vs 2026_08_e5920fa)."""
+    import datetime as dt
+
+    server._LATEST_RUN.clear()
+    runs = {"2026_08_e5920fa": dt.datetime(2026, 8, 1), "2026_08_trial40": dt.datetime(2026, 8, 2)}
+
+    class _Client:
+        def get_paginator(self, _op):
+            class _P:
+                def paginate(self, **kw):
+                    return [{"CommonPrefixes": [{"Prefix": f"{kw['Prefix']}{r}/"} for r in runs]}]
+
+            return _P()
+
+        def head_object(self, Bucket, Key):  # noqa: N803
+            for r, when in runs.items():
+                if f"/{r}/" in f"/{Key}":
+                    return {"LastModified": when}
+            raise RuntimeError("NoSuchKey")
+
+    monkeypatch.setattr(boto3, "client", lambda service: _Client())
+    assert server._discover_latest_run_id() == "2026_08_trial40"

@@ -246,6 +246,15 @@ regenerating the per-domain transforms requires `force=True` (see the step CLI `
 
 Rule of thumb: anything that scales with the number of OGs (or O(N²) per OG) goes to S3. Aggregated tables (one row per OG, or per OG-pair where the joint set is bounded) and the curated figures for the report stay local.
 
+**One definition of the layout.** The key shapes below live in `asp_core.layout` (one builder
+per artifact, plus `run_root(run_id)`); `paths.py` resolves them against the config-driven root
+(`cfg.s3_bucket` / `cfg.s3_prefix`), so `pipeline.yaml` stays authoritative for the pipeline. The
+MCP server and the brief/verify scripts read `asp_core.layout` directly — they run in a separate
+conda env and cannot import the pipeline package — which is why the layout is shared vocabulary
+rather than a pipeline-private detail. `pipeline/tests/test_paths.py` asserts every resolver equals
+its layout key (and fails if a new resolver is added without a parity assertion), plus that
+layout's defaults match `pipeline.yaml`.
+
 | Step | Artifact | Storage | Why |
 |---|---|---|---|
 | Domain splitting | `domain_fastas/<OG>_domain<N>.fa`, `domain_pdbs/<OG>_domain<N>.pdb` | **S3** | Tens of thousands of files at full scale. |

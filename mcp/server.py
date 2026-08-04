@@ -54,6 +54,7 @@ import os
 import re
 from typing import Any
 
+from asp_core import layout
 from asp_core.features import (
     PHYS_FEATURE_KEYS as _PHYS_FEATURE_KEYS,
 )
@@ -232,30 +233,184 @@ def _read_html(path: str) -> dict:
         return _extract_gallery_json(fh.read())
 
 
+def _requested_run_id() -> str | None:
+    """The run this server was pointed at via OUTLIER_RUN_ID, or None.
+
+    Without it, the loaded run is whatever the local Tier-1 file happens to be —
+    which is the wrong run whenever the pipeline ran on AWS Batch and its outputs
+    live only on S3. Set it to name the run explicitly; Tier-1 is then fetched
+    from that run's S3 prefix if no local source matches. Blank counts as unset."""
+    return (os.environ.get("OUTLIER_RUN_ID") or "").strip() or None
+
+
+def _local_run_id(csv_path: str) -> str | None:
+    """run_id recorded in a local CSV's `.meta.json` sidecar, if any."""
+    meta_path = re.sub(r"\.csv$", ".meta.json", csv_path)
+    try:
+        with open(meta_path, encoding="utf-8") as fh:
+            return json.load(fh).get("run_id")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+_LATEST_RUN: list = []  # process-lifetime memo for _discover_latest_run_id
+
+
+def _discover_latest_run_id() -> str | None:
+    """The most recently published run on S3, or None if S3 is unreachable.
+
+    This server serves RUN OUTPUT, which lives on S3 — the pipeline's reduces run
+    on Batch and leave nothing on the machine you are sitting at. So with no
+    explicit OUTLIER_RUN_ID we ask S3 which run is newest rather than reading a
+    local tree, whose contents are whatever run last happened to execute here.
+
+    Cheap: one delimited listing to enumerate run prefixes, then one HEAD per run
+    against its Tier-1 object (runs number in the tens). Memoised per process;
+    `reload()` clears it."""
+    if _LATEST_RUN:
+        return _LATEST_RUN[0]
+    try:
+        import boto3
+    except ImportError:
+        return None
+    # run_root("") -> "s3://<bucket>/<prefix-with-empty-run-id>"; strip to the parent.
+    bucket, _, prefix = layout.run_root("").removeprefix("s3://").partition("/")
+    root = prefix.rstrip("/") + "/"
+    client = boto3.client("s3")
+    newest, newest_run = None, None
+    try:
+        pages = client.get_paginator("list_objects_v2").paginate(
+            Bucket=bucket, Prefix=root, Delimiter="/"
+        )
+        candidates = [
+            cp["Prefix"].rstrip("/").rsplit("/", 1)[-1]
+            for page in pages
+            for cp in page.get("CommonPrefixes", [])
+        ]
+    except Exception:  # noqa: BLE001
+        return None
+    for run in candidates:
+        key = f"{root}{run}/{layout.outlier_summary_key()}"
+        try:
+            head = client.head_object(Bucket=bucket, Key=key)
+        except Exception:  # noqa: BLE001  (run never finished triage/figures)
+            continue
+        if newest is None or head["LastModified"] > newest:
+            newest, newest_run = head["LastModified"], run
+    if newest_run:
+        _LATEST_RUN.append(newest_run)
+    return newest_run
+
+
+def _fetch_tier1_for_run(run_id: str) -> str | None:
+    """Download a run's Tier-1 source from S3 into the cache; return its path.
+
+    Tries `figures/outlier_summary.csv` first (the structured handoff), then the
+    `figures/index.html` gallery, mirroring the local load order. Cached per
+    run_id, so the download happens once; `reload()` clears it.
+
+    The `.meta.json` sidecar is NOT mirrored to S3 by the pipeline today, and
+    `_load_from_csv` reads the run_id from that sidecar — so when it's absent we
+    write one from `run_id`, which we already know because the caller named it.
+    Without this the fetched table would load with no run_id and every Tier-2
+    tool would hard-stop."""
+    try:
+        import boto3
+    except ImportError:
+        return None
+    client = boto3.client("s3")
+    dest_dir = os.path.join(_cache_dir(), "runs", run_id)
+    os.makedirs(dest_dir, exist_ok=True)
+    root = layout.run_root(run_id)
+
+    for key, basename in (
+        (layout.outlier_summary_key(), "outlier_summary.csv"),
+        (layout.figure_gallery_key(), "index.html"),
+    ):
+        dest = os.path.join(dest_dir, basename)
+        if not (os.path.exists(dest) and os.path.getsize(dest) > 0):
+            bucket, _, s3_key = layout.join(root, key).removeprefix("s3://").partition("/")
+            tmp = dest + ".tmp"
+            try:
+                client.download_file(bucket, s3_key, tmp)
+                os.replace(tmp, dest)
+            except Exception:  # noqa: BLE001  (missing object / no creds -> try the next)
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+                continue
+        if basename == "outlier_summary.csv":
+            meta_dest = os.path.join(dest_dir, "outlier_summary.meta.json")
+            if not os.path.exists(meta_dest):
+                sidecar = layout.join(root, layout.outlier_summary_meta_key())
+                bucket, _, s3_key = sidecar.removeprefix("s3://").partition("/")
+                try:
+                    client.download_file(bucket, s3_key, meta_dest)
+                except Exception:  # noqa: BLE001  (not mirrored yet — synthesize it)
+                    with open(meta_dest, "w", encoding="utf-8") as fh:
+                        json.dump({"run_id": run_id, "source": "s3-fetch"}, fh)
+        return dest
+    return None
+
+
 def _load_data() -> dict:
-    """Load the gallery-data object, re-reading only when the source file
-    changes. Priority: explicit JSON export, then the structured
-    outlier_summary.csv (explicit OUTLIER_CSV_PATH or a sibling of the HTML),
-    then scraping the HTML index."""
+    """Load the gallery-data object for the run being served.
+
+    **Run output is read from S3, never from this machine by default.** The
+    pipeline's triage/figures reduces run on Batch, so a local `data/` tree holds
+    whatever run last executed here — a different OG set, hence different FDR and
+    different candidates. Serving that silently is the failure this order prevents.
+
+    Resolution order:
+      1. `OUTLIER_JSON_PATH` / `OUTLIER_CSV_PATH` — explicit human overrides. Only
+         these can point at a local file, and only because someone said so.
+      2. The run: `OUTLIER_RUN_ID`, else the newest run on S3
+         (:func:`_discover_latest_run_id`). Tier-1 comes from that run's own S3
+         prefix, cached under `OUTLIER_CACHE_DIR`. A local file is reused only when
+         its `.meta.json` proves it IS that run.
+      3. `OUTLIER_HTML_PATH`, if explicitly set — a legacy local escape hatch, last.
+    """
     json_path = os.environ.get("OUTLIER_JSON_PATH")
     if json_path and os.path.exists(json_path):
         return _load_cached(json_path, _read_json)
 
-    html_path = os.environ.get("OUTLIER_HTML_PATH", "index.html")
+    # An explicit CSV override loses to an explicitly named run when the two
+    # disagree: naming a run is the more specific instruction, and serving the
+    # override anyway would answer every question from the wrong run's table.
+    requested = _requested_run_id()
     csv_path = os.environ.get("OUTLIER_CSV_PATH")
-    if not csv_path:  # auto-detect a sibling of the HTML index
-        sibling = os.path.join(os.path.dirname(html_path), "outlier_summary.csv")
-        if os.path.exists(sibling):
-            csv_path = sibling
     if csv_path and os.path.exists(csv_path):
-        return _load_cached(csv_path, _load_from_csv)
+        if requested is None or _local_run_id(csv_path) == requested:
+            return _load_cached(csv_path, _load_from_csv)
 
-    if os.path.exists(html_path):
+    run_id = requested or _discover_latest_run_id()
+    if run_id:
+        # A local copy counts only if it proves it is this run (sidecar run_id).
+        local = os.path.join(
+            os.path.dirname(os.environ.get("OUTLIER_HTML_PATH", "")), "outlier_summary.csv"
+        )
+        if os.path.exists(local) and _local_run_id(local) == run_id:
+            return _load_cached(local, _load_from_csv)
+        fetched = _fetch_tier1_for_run(run_id)
+        if fetched is not None:
+            loader = _load_from_csv if fetched.endswith(".csv") else _read_html
+            return _load_cached(fetched, loader)
+
+    html_path = os.environ.get("OUTLIER_HTML_PATH")
+    if html_path and os.path.exists(html_path):
         return _load_cached(html_path, _read_html)
 
     raise FileNotFoundError(
-        "No data source. Set OUTLIER_CSV_PATH, OUTLIER_JSON_PATH or "
-        f"OUTLIER_HTML_PATH (looked for HTML at '{html_path}')."
+        "No run data. Expected this run's Tier-1 output on S3"
+        + (
+            f" at {layout.run_root(run_id)}/{layout.outlier_summary_key()}"
+            if run_id
+            else f" under {layout.run_root('<run_id>')}"
+        )
+        + ". Check AWS credentials, that a run has finished its triage/figures stage, and "
+        "set OUTLIER_RUN_ID to name one explicitly (OUTLIER_CSV_PATH / OUTLIER_JSON_PATH "
+        "override with a local file if you really want one)."
     )
 
 
@@ -276,12 +431,14 @@ def _literature_path() -> str | None:
     path = os.environ.get("OUTLIER_LITERATURE_PATH")
     if path:
         return path
-    base = (
-        os.environ.get("OUTLIER_CSV_PATH")
-        or os.environ.get("OUTLIER_JSON_PATH")
-        or os.environ.get("OUTLIER_HTML_PATH", "index.html")
-    )
-    return os.path.join(os.path.dirname(base), "literature.json")
+    base = os.environ.get("OUTLIER_CSV_PATH") or os.environ.get("OUTLIER_JSON_PATH")
+    if base:
+        return os.path.join(os.path.dirname(base), "literature.json")
+    # Curated notes are hand/agent-authored, NOT run output, so they stay on this
+    # machine and are deliberately not resolved against the run's S3 prefix or the
+    # per-run fetch cache (which is disposable). Anchored to a fixed local path so
+    # dropping the local Tier-1 pointer doesn't scatter them into the cwd.
+    return os.path.join("data", "figures", "literature.json")
 
 
 def _load_literature() -> list[dict]:
@@ -421,23 +578,27 @@ def _compact(row: dict, fdr: bool = True) -> dict:
 
 
 # ----------------------------------------------------------------------------
-# Data loading — Tier 2 (heavy, lazy, S3). Stubbed: fill in the bucket layout.
+# Data loading — Tier 2 (heavy, lazy, S3).
+#
+# The S3 tree is NOT spelled out here: `asp_core.layout` is its one definition,
+# shared with the pipeline's `paths.py` (which this env cannot import — separate
+# conda env, by design) and with the brief/verify scripts. Parity between layout
+# and the pipeline resolvers is asserted in `pipeline/tests/test_paths.py`; the
+# literal URIs are additionally pinned in `test_server.py` as an independent
+# oracle. The OUTLIER_*_URI_TEMPLATE env vars still win when set, so a copy of
+# the outputs at a non-standard location stays reachable without a code change.
 # ----------------------------------------------------------------------------
 def _domain_pdb_uri(og: str, accession: str, domain: str, run_id: str) -> str:
     """The per-domain sliced PDB written by domain_splitting (one slice per
     OG/member/domain). Its B-factor column carries per-residue pLDDT and the
     slice already spans exactly the domain, so it is the natural source for
-    model confidence. Layout matches `paths.domain_pdb` (pipeline.yaml's
-    `s3.bucket` / `s3.prefix`); `domain` is the full label, e.g. 'domain2' or
+    model confidence. `domain` is the full label, e.g. 'domain2' or
     'domain3_copy1'. Override with OUTLIER_DOMAIN_PDB_URI_TEMPLATE (placeholders
     {run_id} {og} {accession} {label})."""
-    tmpl = os.environ.get(
-        "OUTLIER_DOMAIN_PDB_URI_TEMPLATE",
-        "s3://alphafold-v6-aspergillus-structures/"
-        "aspergillus_bioutility_pipeline/{run_id}/"
-        "domain_splitting/domain_pdbs/{og}_{accession}_{label}.pdb",
-    )
-    return tmpl.format(run_id=run_id, og=og, accession=accession, label=domain)
+    tmpl = os.environ.get("OUTLIER_DOMAIN_PDB_URI_TEMPLATE")
+    if tmpl:
+        return tmpl.format(run_id=run_id, og=og, accession=accession, label=domain)
+    return layout.uri(run_id, layout.domain_pdb_key(og, accession, domain))
 
 
 def _fetch_structure_confidence(accession: str, og: str, domain: str) -> dict | None:
@@ -1061,13 +1222,10 @@ def _domain_scoping_uri(kind: str, og: str, domain: str, run_id: str) -> str | N
     n = _domain_number(domain)
     if n is None:
         return None
-    tmpl = os.environ.get(
-        "OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE",
-        "s3://alphafold-v6-aspergillus-structures/"
-        "aspergillus_bioutility_pipeline/{run_id}/"
-        "domain_scoping/{og}_domain{n}_{kind}.csv",
-    )
-    return tmpl.format(run_id=run_id, og=og, n=n, kind=kind)
+    tmpl = os.environ.get("OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE")
+    if tmpl:
+        return tmpl.format(run_id=run_id, og=og, n=n, kind=kind)
+    return layout.uri(run_id, layout.domain_scoping_key(og, n, kind))
 
 
 def _read_csv_rows(uri: str) -> list[dict] | None:
@@ -1502,15 +1660,36 @@ def save_literature(entries: list[dict], replace_scope: bool = False) -> dict:
 
 
 @mcp.tool
-def reload() -> dict:
+def reload(refetch: bool = False) -> dict:
     """Force a re-read of the triage source + literature sidecar on the next
     call. The data normally auto-reloads when the source file's mtime/size
     changes; use this only to force a refresh after an in-place rewrite that kept
-    the same mtime, or to confirm which run is loaded."""
+    the same mtime, or to confirm which run is loaded.
+
+    `refetch=True` additionally discards the S3-fetched Tier-1 copy for the
+    targeted run (see OUTLIER_RUN_ID), so the next call re-downloads it. Needed
+    when a run's figures/triage stage was re-run and rewrote the objects on S3 —
+    the local cache is keyed by run_id alone and would otherwise serve the old
+    copy forever."""
+    run_id = _requested_run_id()
+    refetched = None
+    if refetch and run_id:
+        cached = os.path.join(_cache_dir(), "runs", run_id)
+        for name in ("outlier_summary.csv", "outlier_summary.meta.json", "index.html"):
+            path = os.path.join(cached, name)
+            _FILE_CACHE.pop(path, None)
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        refetched = run_id
     _FILE_CACHE.clear()
+    _LATEST_RUN.clear()  # re-ask S3 which run is newest
     meta = _load_data().get("metadata", {})
     return {
         "reloaded": True,
+        "refetched": refetched,
+        "requested_run_id": run_id,
         "run_id": meta.get("run_id"),
         "n_domains": len(_load_data().get("triage", [])),
     }

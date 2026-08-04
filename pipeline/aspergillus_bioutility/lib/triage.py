@@ -1236,6 +1236,11 @@ def reduce(
     (head-node tree or the S3 mirror for Batch)."""
     out_dir = paths.triage_dir(cfg=cfg)
     out_dir.mkdir(parents=True, exist_ok=True)
+    # Stamp the local tree with the run it belongs to. `paths.fetch_triage_table`
+    # reuses these files only when the stamp matches, so a later run reading
+    # triage output re-fetches from S3 instead of silently serving this run's
+    # shortlist (different OG set -> different FDR -> different candidates).
+    bio_io.atomic_write_text(out_dir / ".run_id", cfg.run_id)
 
     physchem_full = gathered.physchem
     if not physchem_full.empty:

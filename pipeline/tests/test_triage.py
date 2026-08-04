@@ -867,6 +867,22 @@ def test_cli_runs_end_to_end_with_skip_gene_lookup(local_cfg, monkeypatch, moto_
     rc = step.main(["--config", str(cfg_path), "--skip-gene-lookup"])
     assert rc == 0
 
+    # BOTH the outlier_summary CSV and its `.meta.json` must reach S3. The MCP
+    # server reads the run_id out of that sidecar and keys every Tier-2 artifact
+    # (structures, MSAs, scoping tables) off it — and the sidecar is written
+    # *beside* the CSV rather than returned by export_outlier_summary, so it used
+    # to miss the mirror loop entirely and every S3-only run landed without the one
+    # file that says which run it is.
+    keys = {
+        o["Key"]
+        for o in boto3.client("s3", endpoint_url=moto_endpoint)
+        .list_objects_v2(Bucket=local_cfg.s3_bucket)
+        .get("Contents", [])
+    }
+    csv_key = f"{local_cfg.s3_prefix}/figures/outlier_summary.csv"
+    assert csv_key in keys, f"fixture produced no summary CSV; assertions vacuous. keys={keys}"
+    assert csv_key.replace(".csv", ".meta.json") in keys, keys
+
 
 # ---------------------------------------------------------------------------
 # FDR / BH machinery
