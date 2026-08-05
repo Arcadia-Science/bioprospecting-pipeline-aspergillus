@@ -153,7 +153,7 @@ A `run:` / `analysis:` change alters the config fingerprint, so reusing a prior 
 
 ## Running on AWS Batch
 
-The `-profile aws` path runs the per-OG fan-out on AWS Batch for runs too large for one machine (the full ~16,500-OG corpus). Nextflow stays on your machine as the orchestrator; each per-OG task runs in a baked worker image on a spot instance against the same S3 buckets. Every process runs on Batch under an S3 work directory (Nextflow forbids mixing `local` and `awsbatch` executors under one S3 `workDir`), so the profile skips the two repo-coupled reduces; run those locally afterward.
+The `-profile aws` path runs the per-OG fan-out on AWS Batch for runs too large for one machine (the full ~16,500-OG corpus). Nextflow stays on your machine as the orchestrator; each per-OG task runs in a baked worker image on a spot instance against the same S3 buckets. Every process runs on Batch under an S3 work directory (Nextflow forbids mixing `local` and `awsbatch` executors under one S3 `workDir`) — **including the triage and figure reduces**, which are S3-native and run on Batch like every other step (no local `make` follow-up needed). The lone deliberate exception: the aws profile sets `triage_skip_uniprot=true`, so triage skips the external UniProt gene-name lookup (flaky from workers) — `organism` still resolves from the NovelTree MSA headers, and a local re-run is only needed if you want the UniProt `gene_primary`/`protein_name` columns (see the optional step below).
 
 You need the ambient AWS credential chain, Docker with `buildx`, and the Batch infrastructure deployed once.
 
@@ -166,12 +166,17 @@ aws cloudformation deploy --template-file infra/cloudformation/asp-batch.yaml \
 #    envs/dev.yml, or the baked reference data changes.
 ./build_push_aws_image.sh
 
-# 3. Run the DAG on Batch, pinning the digest.
+# 3. Run the FULL DAG on Batch — per-OG fan-out, aggregates, AND the triage +
+#    figure reduces — pinning the digest. Every output mirrors to S3 (see below).
 make nextflow NF_PROFILE=aws RUN_ID=2026_07_full OG_SPEC=all MODE=full \
   NFFLAGS="--batch_image <acct>.dkr.ecr.us-west-1.amazonaws.com/asp-bioutility@sha256:<digest>"
 
-# 4. Run the reduces locally on the published summaries. Pass the SAME run_id —
-#    a Batch run writes no local pipeline.lock, so the reduces can't infer it.
+# 4. (Optional) Two things the aws profile intentionally omits, if you want them:
+#    - triage's UniProt gene-name columns (gene_primary/protein_name): the lookup is
+#      skipped on Batch (flaky from workers); `organism` is present either way.
+#    - the full Arcadia *fonts* in figures: Batch renders the Arcadia palette only.
+#    Re-run locally on the published summaries with the SAME run_id (a Batch run
+#    writes no local pipeline.lock, so it can't otherwise be inferred):
 make triage  RUN_ID=2026_07_full
 make figures RUN_ID=2026_07_full
 ```
