@@ -1,8 +1,13 @@
 """Acquire the CATH50 foldseek reference DB + CATH domain list.
 
-Rebuilds from source: ``foldseek databases CATH50`` + a curl of
-``cath-domain-list.txt`` (the manual steps in ``data/reference/README.md``) into
-``data/reference/``. Required by the CATH domain-splitting method.
+Rebuilds from source: ``foldseek databases CATH50`` + a curl of the
+``cath-domain-list`` for the *same CATH release as the DB* (read back from the
+DB's ``<db>.version`` file, e.g. ``v4.3.0``) into ``data/reference/``. Pinning
+the list to the DB release keeps them from drifting: the two are versioned
+independently upstream, and a newer ``latest-release`` list can drop classic
+domain ids that the older DB still references, silently stranding the hits
+``resolve_cath`` needs (it raises on any classic target it cannot map).
+Required by the CATH domain-splitting method.
 Idempotent: skips when the local files already exist unless ``--force``.
 
 Usage::
@@ -23,9 +28,9 @@ from aspergillus_bioutility.config import load_config
 
 logger = logging.getLogger(__name__)
 
-CATH_DOMAIN_LIST_URL = (
-    "http://download.cathdb.info/cath/releases/latest-release/"
-    "cath-classification-data/cath-domain-list.txt"
+CATH_DOMAIN_LIST_URL_TEMPLATE = (
+    "https://download.cathdb.info/cath/releases/all-releases/{release}/"
+    "cath-classification-data/cath-domain-list-{release}.txt"
 )
 
 
@@ -48,8 +53,10 @@ def rebuild_cath(cfg, *, force: bool = False) -> None:
         logger.info("CATH50 DB already present at %s — skipping (use --force)", db)
 
     if force or not dl.exists():
-        logger.info("downloading CATH domain list -> %s", dl)
-        subprocess.run(["curl", "-L", "-o", str(dl), CATH_DOMAIN_LIST_URL], check=True)
+        release = (db.parent / f"{db.name}.version").read_text().strip().replace(".", "_")
+        url = CATH_DOMAIN_LIST_URL_TEMPLATE.format(release=release)
+        logger.info("downloading CATH domain list (%s) -> %s", release, dl)
+        subprocess.run(["curl", "-fL", "-o", str(dl), url], check=True)
     else:
         logger.info("CATH domain list already present at %s — skipping", dl)
 
