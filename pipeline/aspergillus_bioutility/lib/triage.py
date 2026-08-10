@@ -253,6 +253,19 @@ def _candidate_ogs_for_physchem(cfg: Config, *, driver_source: str = "local") ->
     Pulled from the consensus CSV (one row per OG, includes the
     `n_parent_proteins_flagged` counter) — the head-node results tree or the run's
     S3 mirror per `driver_source`.
+
+    NOT for anything that gets re-scored. This list is selected on the outcome of
+    the fixed z >= 3.5 cut, so any OG whose best protein fell short is absent
+    entirely — every member of it, not just the sub-threshold ones. Feeding it to a
+    scoring family truncates that family non-randomly (see `gather`, which used to
+    do exactly this). Only safe for a consumer that never looks below the same cut.
+
+    The one remaining caller, `physchem_top`, does not strictly satisfy that: it
+    takes `.head(n_top)` of the z-sorted frame, so it reads below 3.5 whenever fewer
+    than `n_top` rows clear the cut. It is off the live path — `reduce` writes
+    `physchem_top.csv` from the `gather` frame, not from `physchem_top()` — so this
+    is latent, not active. Fix it (or delete the function) before putting it back on
+    the live path or raising `n_top` past the number of rows above threshold.
     """
     consensus = _read_csv_uri(
         _driver_summary_uri(cfg, "domain_consensus_outliers.csv", driver_source)
@@ -1177,11 +1190,21 @@ def gather(cfg: Config, *, driver_source: str = "local") -> GatheredData:
     per-(OG, domain, accession) frame exactly once (the top-N table and the
     cross_modality input are both derived from it in `reduce`). `driver_source`
     selects where the candidate-OG summaries are read (head-node tree or the S3
-    mirror for Batch); the per-OG artifacts themselves always stream from S3."""
+    mirror for Batch); the per-OG artifacts themselves always stream from S3.
+
+    All three modalities use `_candidate_ogs_for_tree_modalities` (every OG in
+    domain_index). Physchem must NOT use `_candidate_ogs_for_physchem` here: that
+    list keeps only OGs with `n_parent_proteins_flagged > 0`, i.e. OGs that already
+    contained a z >= 3.5 protein, which drops whole OGs from the frame that `reduce`
+    turns into the BH family. Because BH flags physchem well below 3.5 (q <= 0.05
+    reached z ~2.87 in the 430-OG run), pre-filtering on the fixed cut hides rows
+    the FDR route would have flagged, and shrinks the family so the surviving q
+    values come out anti-conservative. Selecting on the outcome of one scheme
+    before applying the other is the bug; see testbed/remediation/gold_tier_impact.py."""
     physchem = _load_modality_per_domain(
         cfg,
         modality="physchem",
-        candidate_ogs=_candidate_ogs_for_physchem(cfg, driver_source=driver_source),
+        candidate_ogs=_candidate_ogs_for_tree_modalities(cfg, driver_source=driver_source),
         path_resolver=lambda og, *, cfg: paths.physchem_peripherality(
             og,
             by_domain=True,

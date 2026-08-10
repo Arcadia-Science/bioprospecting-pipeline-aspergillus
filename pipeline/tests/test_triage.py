@@ -276,6 +276,52 @@ def test_physchem_top_aggregates_per_og(local_cfg, monkeypatch):
     assert "domain" in result.columns
 
 
+def test_gather_does_not_prefilter_physchem_to_flagged_ogs(local_cfg, monkeypatch):
+    """All three modalities must gather over the same OG set: every OG in
+    domain_index.
+
+    Regression. `gather` used to build physchem's candidate list from
+    `_candidate_ogs_for_physchem`, which keeps only OGs with
+    `n_parent_proteins_flagged > 0` — i.e. OGs that already held a z >= 3.5 protein.
+    That drops such an OG's rows *entirely*, so `reduce`'s BH family is truncated on
+    the outcome of the fixed cut. Since BH flags physchem well below 3.5, rows the
+    FDR route would have caught were never in the frame, and the smaller family made
+    the surviving q values anti-conservative. In the 430-OG run that hid 120 rows
+    across 70 OGs and shrank the family from 44,508 to 33,681.
+    """
+    pd.DataFrame(
+        [
+            {"orthogroup": "OG1", "n_domains": 1},
+            {"orthogroup": "OG2", "n_domains": 1},
+            {"orthogroup": "OG3", "n_domains": 1},
+        ]
+    ).to_csv(local_cfg.local_results_dir / "summaries" / "domain_index.csv", index=False)
+    # only OG1 cleared the fixed cut; OG2/OG3 are the ones the old code discarded
+    _write_consensus(
+        local_cfg,
+        [
+            {"orthogroup": "OG1", "n_parent_proteins_flagged": 2},
+            {"orthogroup": "OG2", "n_parent_proteins_flagged": 0},
+            {"orthogroup": "OG3", "n_parent_proteins_flagged": 0},
+        ],
+    )
+    _write_rf(local_cfg, [])
+
+    seen: dict[str, list[str]] = {}
+
+    def fake_load(cfg, *, modality, candidate_ogs, **kwargs):
+        seen[modality] = list(candidate_ogs)
+        return pd.DataFrame()
+
+    monkeypatch.setattr(lib, "_load_modality_per_domain", fake_load)
+    # the RF frame is unrelated to the candidate-OG question and streams from S3
+    monkeypatch.setattr(lib, "_load_rf_per_domain", lambda cfg, **k: pd.DataFrame())
+    lib.gather(local_cfg)
+
+    assert seen["physchem"] == ["OG1", "OG2", "OG3"]
+    assert seen["physchem"] == seen["patristic"] == seen["structural"]
+
+
 def test_patristic_top_filters_and_normalizes(local_cfg, monkeypatch):
     """patristic_top reads `paths.patristic_peripherality(og)` per OG and emits
     `(orthogroup, domain, accession, patristic_z, is_patristic_outlier)`."""
