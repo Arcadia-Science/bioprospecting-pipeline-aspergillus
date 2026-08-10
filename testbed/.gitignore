@@ -1,0 +1,7 @@
+data/
+results/
+*.parquet
+*.png
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
