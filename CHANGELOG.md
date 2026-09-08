@@ -2,6 +2,51 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-09-08 — structural z rescale + p-value and effect-size reporting
+
+Outcome of the `testbed/` z-score audit (branch `rdk/make-stats-testbed`). **Only the first item
+below changes any output number**; the rest are reporting and diagnostics. Method details in
+`METHODS.md` §3 and §"Cross-modality integration and FDR control"; full audit in `testbed/README.md`.
+
+- **Structural peripherality now MAD-z's `log(1 − mean_tm)`, not `−mean_tm`.** TM is bounded at 1
+  and conserved families crowd the bound (half of all members above 0.98), so the within-family MAD
+  collapsed and the z reported how *uniform* a family is rather than how *unusual* a member is: max
+  z 1,807, 9.3% of a median domain flagged, against 1.3% for physchem. The log-distance scale gives
+  max z 444 and 6.3% flagged, with dispersion-of-dispersions 3.04 → 2.56. **Measured cost: clade-drop
+  candidate retention falls 92% → 82%** — the members whose ordering the transform newly resolves are
+  the tightly-bunched ones whose ordering is least robust. An improvement, not a repair; structural
+  still sits at ~1.8× physchem's spread. `STRUCTURAL_Z_SCALE = "neg_tm"` is a one-line revert.
+- **Reported p-values censored at `P_CENSOR_Z = 8`** (p floored at ≈ 6.2e-16, before BH so the
+  q-values inherit it), with `<modality>_p_censored` marking affected rows. Nine orders of magnitude
+  below the Bonferroni bound α/N ≈ 1.1e-6, so no flag or q can change; `_apply_fdr` raises if the
+  constant is ever lowered into the range where it could, and the flags are pinned by test against
+  the uncensored implementation. This also repairs the `p == 0.0` underflow `erfc` hits above z ≈ 39
+  (554 structural, 64 patristic rows in `2026_08_human473`) — that region lies entirely above the
+  threshold. **Censored rows tie by design** and must be ranked by z or `<modality>_effect`;
+  `cross_modality` sorts on `max_z`, and `min_q` is a reported column, not a ranking key.
+  *A log-space p/BH implementation (`_bh_log_qvalues`, `_log_p`/`_log_q`, `min_log_q`) was built to
+  preserve ordering among those rows and then removed before landing: censoring runs first, so the
+  ordering it recovered was erased a line later, and once p is floored the linear BH cannot underflow
+  anyway. Recorded in `testbed/README.md` §"Correction, 2026-09-08" so it isn't re-attempted.*
+- **New `<modality>_raw`, `<modality>_effect`, `<modality>_degenerate_scale` in `cross_modality.csv`.**
+  `_effect` is distance from the family median in the raw statistic's own units, oriented so
+  peripheral is positive — a z of 400 in a tight family and a z of 4 in a loose one can describe the
+  same physical difference. `_degenerate_scale` marks families whose MAD is under 1% of the corpus
+  median (real case: patristic `OG0001458 domain1`, MAD 3e-6 vs 2.4e-2, z = 49,092); **marked, never
+  dropped**, since dropping would shrink the BH denominator and loosen the threshold for every other
+  row. The MAD is taken on the scale the z divides by (`_Z_BASIS`) — `log(1 − mean_tm)` for
+  structural, raw otherwise; measuring it on raw TM re-introduces the cap-crowding artefact the
+  rescale removed (the two scales differ ~400× for a cap-crowded family).
+- **`domain_properties` per-member CSV now carries `iso_score`** alongside
+  `physchem_peripherality_z`. Without it physchem — the reference modality — was the one with no
+  effect size, since the column the z is derived from was being dropped after use.
+- **Documented limitations of the FDR layer** (`METHODS.md`): the standard-normal null is too narrow
+  at every threshold in use, and under a realistic heavy tail BH begins passing at z ≈ 2.7–3.2,
+  *below* the z ≥ 3.5 rule — so `is_*_outlier_fdr` passes essentially everything the z rule passes
+  and the "gold tier" reduces to the z rule in practice. Its real contribution is at the modality
+  level (a pure-noise modality correctly yields zero passes). An empirical null is the planned fix
+  (`testbed/PLAN_EMPIRICAL_NULL.md`).
+
 ## 2026-07-23 — asp-core: single-source shared vocabulary + contract
 
 - **New `asp-core` package (stdlib-only).** The concepts multiple consumers had to agree on were
