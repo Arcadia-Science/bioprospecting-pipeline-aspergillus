@@ -60,7 +60,7 @@ import json
 import logging
 import re
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -107,6 +107,7 @@ from aspergillus_bioutility.lib.peripherality_common import (  # noqa: E402
 )
 from aspergillus_bioutility.lib.structural_peripherality import (  # noqa: E402
     DEFAULT_STRUCTURAL_Z_THRESHOLD,
+    _structural_z_input,
 )
 
 DEFAULT_PHYSCHEM_Z_THRESHOLD = _CANONICAL_Z
@@ -124,6 +125,31 @@ DEFAULT_RF_THRESHOLD = 0.5
 #: outlier flag (lives alongside the existing z-threshold flag — "gold tier"
 #: is when BOTH agree).
 DEFAULT_FDR_ALPHA = 0.05
+
+#: z beyond which the p-value is CENSORED rather than reported — `p` is floored at
+#: its value here and `<modality>_p_censored` is set.
+#:
+#: Rationale, and note it is about decisions, not about statistics. The smallest
+#: p any decision in this corpus depends on is the Bonferroni bound α/N ≈ 1.1e-6
+#: (α = 0.05, N ≈ 45,000 rows per modality). A floor at z = 8 is p ≈ 6.2e-16 —
+#: nine orders of magnitude below that — so **no flag or q-value can be affected
+#: by censoring here**, which is asserted in `_apply_fdr` and tested. What it does
+#: remove is the reporting of numbers the experiment cannot resolve, including the
+#: `p == 0.0` underflow above z ≈ 39 (554 structural, 64 patristic rows in run
+#: 2026_08_human473) — that region lies entirely above this threshold.
+#:
+#: **Censored rows tie, and that is the intended behaviour.** Every row above
+#: z = 8 shares one p and one q, so `p`/`q`/`min_q` cannot rank them; use `z` or
+#: `<modality>_effect` for that (`cross_modality` already sorts on `max_z`). A
+#: log-space p/BH implementation was tried in order to preserve that ordering and
+#: removed again: censoring runs first, so the ordering it recovered was erased
+#: one line later, and once p is floored the linear BH cannot underflow anyway.
+#: See `testbed/README.md` §"Correction, 2026-09-08".
+#:
+#: This does NOT make the retained p-values correct — see the module docstring on
+#: the standard-normal null being too narrow at every threshold we use. It stops
+#: us quoting precision we do not have; it does not supply precision we lack.
+P_CENSOR_Z: float = 8.0
 
 #: Top-N kept per modality table (the cross-modality joins across these).
 DEFAULT_TOP_N = 500
@@ -189,18 +215,32 @@ def _bh_qvalues(p_values: np.ndarray) -> np.ndarray:
 
 
 def _apply_fdr(df: pd.DataFrame, z_col: str, alpha: float = DEFAULT_FDR_ALPHA) -> pd.DataFrame:
-    """Add `<modality>_p`, `<modality>_q`, and `is_<modality>_outlier_fdr`
-    columns to `df` based on `z_col`. The modality name is derived by
-    stripping the trailing `_z` (e.g., `physchem_z` → `physchem`).
+    """Add `<modality>_p`, `<modality>_p_censored`, `<modality>_q` and
+    `is_<modality>_outlier_fdr` columns to `df` based on `z_col`. The modality
+    name is derived by stripping the trailing `_z` (e.g., `physchem_z` →
+    `physchem`).
 
     Statistics:
-      * `p`: one-sided upper-tail of the standard normal evaluated at z.
-        Peripherality is directional — only HIGH z represents an outlier —
-        so the test is one-sided.
+      * `p`: one-sided upper-tail of the standard normal evaluated at z,
+        FLOORED at `P_CENSOR_Z` (see that constant). Peripherality is
+        directional — only HIGH z represents an outlier — so the test is
+        one-sided.
+      * `<modality>_p_censored`: True where z exceeded `P_CENSOR_Z` and the
+        reported p is a floor rather than a computed value. Anything ranking or
+        comparing rows must use `z` or `<modality>_effect` among these, NOT p or
+        q — censoring makes them tie, deliberately, because the differences it
+        erases are differences the standard-normal null cannot support.
       * `q`: Benjamini-Hochberg adjusted p across the whole modality column.
         Interpretation: "of all rows flagged at q ≤ α, an expected fraction
         α are false discoveries."
       * `is_<modality>_outlier_fdr`: `q ≤ alpha`. NaN q's flag False.
+        Unchanged by the censoring — see `P_CENSOR_Z`, and the test that pins
+        it against the pre-censoring implementation.
+
+    Note the floor also repairs the `p == 0.0` underflow that the plain
+    `erfc` upper tail hits above z ≈ 39 (554 structural, 64 patristic rows in
+    run 2026_08_human473): that whole region sits above `P_CENSOR_Z`, so it is
+    censored anyway and no separate log-space computation is needed.
     """
     from scipy.special import erfc
 
@@ -213,11 +253,147 @@ def _apply_fdr(df: pd.DataFrame, z_col: str, alpha: float = DEFAULT_FDR_ALPHA) -
     # scipy.special.erfc is vectorised in C; NaN inputs propagate to NaN
     # outputs, so no explicit mask is needed.
     with np.errstate(invalid="ignore"):
-        p_values = 0.5 * erfc(z / np.sqrt(2))
+        raw_p = 0.5 * erfc(z / np.sqrt(2))
+
+    floor = float(0.5 * erfc(P_CENSOR_Z / np.sqrt(2)))
+    n_tests = int(np.isfinite(raw_p).sum())
+    if n_tests and floor >= alpha / n_tests:
+        # Would put the floor at or above the Bonferroni bound, where censoring
+        # could change a decision. Never true for the shipped P_CENSOR_Z; guards
+        # against someone lowering it without re-deriving the argument.
+        raise ValueError(
+            f"P_CENSOR_Z={P_CENSOR_Z} floors p at {floor:.3e}, which is not "
+            f"safely below the Bonferroni bound alpha/N={alpha / n_tests:.3e} for "
+            f"{modality} (N={n_tests}). Censoring there could change flags."
+        )
+    # Applied BEFORE BH so the adjusted values inherit the floor.
+    with np.errstate(invalid="ignore"):
+        p_values = np.maximum(raw_p, floor)
+    censored = np.isfinite(raw_p) & (raw_p < floor)
     q_values = _bh_qvalues(p_values)
     df[f"{modality}_p"] = p_values
+    df[f"{modality}_p_censored"] = censored
     df[f"{modality}_q"] = q_values
     df[f"is_{modality}_outlier_fdr"] = pd.Series(q_values, index=df.index).fillna(1.0) <= alpha
+    return df
+
+
+#: A group whose MAD is below this fraction of the corpus median MAD for its
+#: modality is marked `<modality>_degenerate_scale`. At 1% the group's internal
+#: spread is two orders of magnitude tighter than a typical family's, so the MAD
+#: divisor is not measuring the same kind of quantity it does elsewhere and the z
+#: is not comparable to any other group's. One real case in run 2026_08_human473:
+#: patristic OG0001458 domain1, 42 members, MAD 3e-6 against a corpus median of
+#: 2.4e-2 (0.012%), which produces z = 49,092 and 20 of that modality's 58 rows
+#: above z = 39.
+#:
+#: Marked, never dropped. Dropping would silently shrink the BH denominator and
+#: so loosen the threshold for every other row in the modality.
+DEGENERATE_MAD_FRACTION: float = 0.01
+
+
+def _identity_basis(s: pd.Series) -> pd.Series:
+    """Physchem and patristic MAD-z their raw statistic directly."""
+    return pd.to_numeric(s, errors="coerce")
+
+
+def _structural_basis(s: pd.Series) -> pd.Series:
+    """Structural MAD-z's `log(1 - mean_tm)`, not `mean_tm`."""
+    vals = pd.to_numeric(s, errors="coerce").to_numpy()
+    return pd.Series(_structural_z_input(vals), index=s.index)
+
+
+#: The scale each modality's z-score is actually computed on. A MAD only means
+#: something on the scale it will be used as a divisor for, so the
+#: `<modality>_degenerate_scale` test has to transform first. Physchem
+#: (`_mad_z(iso_score)`) and patristic (`_mad_z(mean_dist)`) work on their raw
+#: statistic; structural does NOT — it z-scores `log(1 - mean_tm)` (see
+#: `structural_peripherality.STRUCTURAL_Z_SCALE`), and the two scales differ by
+#: a factor of ~400 for a family crowded against the TM cap. Keep this in step
+#: with whatever the modality libs actually feed to `_mad_z`.
+_Z_BASIS: dict[str, Callable[[pd.Series], pd.Series]] = {
+    "physchem": _identity_basis,
+    "patristic": _identity_basis,
+    "structural": _structural_basis,
+}
+
+
+def _add_effect_and_scale_flags(df: pd.DataFrame) -> pd.DataFrame:
+    """Add `<modality>_effect` and `<modality>_degenerate_scale` per modality.
+
+    `_effect` is the member's distance from its own family's median, in the raw
+    statistic's own units, oriented so peripheral is POSITIVE. It answers "by how
+    much?", which z cannot: a z of 400 in a very tight family and a z of 4 in a
+    loose one can describe the same physical difference.
+
+    `_degenerate_scale` marks groups whose internal spread is so small that the
+    MAD divisor is not comparable to any other group's. It is measured on the
+    scale the z-score divides by (`_Z_BASIS`), which for structural is
+    `log(1 - mean_tm)` and not the raw TM.
+
+    Both are reported, neither filters anything. Where an interpretability floor
+    should sit (e.g. the TM gap below which two structures are indistinguishable)
+    is a domain judgement, not a statistical one — `testbed/diagnostics/effect_size.py`
+    quantifies the trade-off so someone can make it.
+
+    A modality whose source CSVs carry no raw statistic gets `_effect = NaN` and
+    `_degenerate_scale = False` rather than no column at all.
+    """
+    if df.empty or not {"orthogroup", "domain"} <= set(df.columns):
+        return df
+    df = df.copy()
+    for modality, (_src, raw_high) in _RAW_STATISTIC.items():
+        raw_col = f"{modality}_raw"
+        if raw_col not in df.columns:
+            # Source CSVs for this modality carry no raw statistic. Emit the
+            # columns as all-NaN / all-False rather than omitting them, so a
+            # consumer sees "not measured" instead of a KeyError.
+            df[f"{modality}_effect"] = float("nan")
+            df[f"{modality}_degenerate_scale"] = False
+            continue
+        raw = pd.to_numeric(df[raw_col], errors="coerce")
+        grp = df.groupby(["orthogroup", "domain"], dropna=False)[raw_col]
+        med = grp.transform("median")
+        # Orient so that "more peripheral" is a larger positive number. Stays in
+        # the RAW statistic's own units — that interpretability is the point.
+        df[f"{modality}_effect"] = (raw - med) if raw_high else (med - raw)
+
+        # Degenerate-scale detection. The MAD must be taken on the scale the
+        # z-score actually divides by, which is NOT the raw statistic for every
+        # modality — see `_Z_BASIS`. Measuring it on raw TM would re-introduce
+        # exactly the cap-crowding artefact the structural rescale removed:
+        # a family bunched at TM≈0.9985 has a raw MAD ~1e-4 (degenerate by this
+        # test) but a log-scale MAD of ~0.07 and an unremarkable top z.
+        basis_col = df[raw_col].pipe(_Z_BASIS.get(modality, _identity_basis))
+        mad = basis_col.groupby([df["orthogroup"], df["domain"]], dropna=False).transform(
+            lambda s: (s - s.median()).abs().median()
+        )
+        corpus_median_mad = float(
+            df.assign(_m=mad)
+            .drop_duplicates(subset=["orthogroup", "domain"])["_m"]
+            .median(skipna=True)
+        )
+        if np.isfinite(corpus_median_mad) and corpus_median_mad > 0:
+            degenerate = mad < (DEGENERATE_MAD_FRACTION * corpus_median_mad)
+            df[f"{modality}_degenerate_scale"] = degenerate.fillna(False).astype(bool)
+            n_bad = int(
+                df.loc[degenerate.fillna(False), ["orthogroup", "domain"]]
+                .drop_duplicates()
+                .shape[0]
+            )
+            if n_bad:
+                logger.warning(
+                    "%s: %d (OG, domain) group(s) have a MAD below %.0f%% of the corpus "
+                    "median (%.3g) — their z-scores are not comparable to other groups' "
+                    "and are marked %s_degenerate_scale",
+                    modality,
+                    n_bad,
+                    100 * DEGENERATE_MAD_FRACTION,
+                    corpus_median_mad,
+                    modality,
+                )
+        else:
+            df[f"{modality}_degenerate_scale"] = False
     return df
 
 
@@ -289,6 +465,19 @@ def _candidate_ogs_for_tree_modalities(cfg: Config, *, driver_source: str = "loc
     return idx["orthogroup"].dropna().astype(str).unique().tolist()
 
 
+#: Per-modality raw statistic carried through alongside z, and whether HIGH values
+#: mean peripheral. This is what `<modality>_effect` is derived from: the z alone
+#: says a member is unusual for its family, never by how much, and on the structural
+#: axis those two come apart badly — `README.md` §6 found the raw TM gap barely moves
+#: as z climbs from 3.5 to over 100. Reporting them side by side is the one design
+#: lesson that survived `SCORING_OPTIONS.md`.
+_RAW_STATISTIC: dict[str, tuple[str, bool]] = {
+    "physchem": ("iso_score", True),  # higher isolation-forest score = more anomalous
+    "patristic": ("mean_dist", True),  # further from the rest of the tree
+    "structural": ("mean_tm", False),  # LOWER mean TM = more structurally divergent
+}
+
+
 def _load_modality_per_domain(
     cfg: Config,
     *,
@@ -302,7 +491,8 @@ def _load_modality_per_domain(
     """Concatenate every OG's per-(OG, domain, accession) modality CSV from S3.
 
     Normalizes column names to:
-        orthogroup, domain, accession, {modality}_z, is_{modality}_outlier
+        orthogroup, domain, accession, {modality}_z, is_{modality}_outlier,
+        {modality}_raw
 
     The original sources use slightly different schemas (physchem calls it
     `parent_protein`, patristic uses `leaf`, structural uses `accession`).
@@ -346,8 +536,15 @@ def _load_modality_per_domain(
         flag_col: f"is_{modality}_outlier",
         accession_col: "accession",
     }
+    raw_src, _raw_high = _RAW_STATISTIC.get(modality, (None, True))
+    if raw_src and raw_src in combined.columns:
+        rename[raw_src] = f"{modality}_raw"
     combined = combined.rename(columns={k: v for k, v in rename.items() if k in combined.columns})
     keep = ["orthogroup", "domain", "accession", f"{modality}_z", f"is_{modality}_outlier"]
+    # Raw statistic for the effect size. Absent from older per-OG CSVs, so its
+    # presence is optional throughout and `_effect` simply comes out NaN.
+    if f"{modality}_raw" in combined.columns:
+        keep.append(f"{modality}_raw")
     # Structural emits a `length_filtered` flag so consumers can tell why a
     # structural z came back NaN (length-outlier exclusion vs. missing PDB
     # vs. tiny domain). Carry it through for that modality only.
@@ -365,6 +562,7 @@ def _load_modality_per_domain(
         present_z = f"{modality}_z" in combined.columns
         present_flag = f"is_{modality}_outlier" in combined.columns
         present_len = "length_filtered" in combined.columns
+        present_raw = f"{modality}_raw" in combined.columns
         # Require every grouping key actually exists before the groupby — a
         # malformed source CSV missing `orthogroup` or `accession` would have
         # KeyErrored deep inside pandas otherwise.
@@ -379,6 +577,12 @@ def _load_modality_per_domain(
                 # filtered, propagate that — readers can then see that the
                 # base-domain row's z was computed on a length-filtered subset.
                 agg["length_filtered"] = "any"
+            if present_raw:
+                # Take the raw value from the same end as `z="max"`, so the kept
+                # z and raw describe the SAME sub-domain copy rather than being
+                # mixed from two. "max" z pairs with the most peripheral raw,
+                # which is the max or the min depending on the modality.
+                agg[f"{modality}_raw"] = "max" if _raw_high else "min"
             combined = combined.groupby(key, as_index=False, sort=False, dropna=False).agg(agg)
             if present_flag:
                 combined[f"is_{modality}_outlier"] = (
@@ -635,6 +839,10 @@ def cross_modality(
             out[fdr_flag_col] = False
         out[fdr_flag_col] = out[fdr_flag_col].fillna(False).astype(bool)
 
+    # Effect size and degenerate-scale marking, from the raw statistics carried
+    # through `_gather`. Purely additive: nothing below reads these.
+    out = _add_effect_and_scale_flags(out)
+
     out["n_modalities_flagging"] = (
         out["is_physchem_outlier"].astype(int)
         + out["is_patristic_outlier"].astype(int)
@@ -656,6 +864,11 @@ def cross_modality(
     out["max_z"] = out[["physchem_z", "patristic_z", "structural_z"]].max(axis=1, skipna=True)
     # Smallest q across modalities (lowest = strongest evidence). NaN-aware
     # min: if any modality has a real q, that wins; otherwise NaN.
+    #
+    # Every row censored at `P_CENSOR_Z` shares one q, so `min_q` ties across
+    # them and must not be used to rank them — the sort below uses `max_z`, and
+    # `<modality>_effect` is the other honest ordering. `min_q` is a reported
+    # column, displayed by the gallery and the MCP layer, not a ranking key.
     out["min_q"] = out[["physchem_q", "patristic_q", "structural_q"]].min(axis=1, skipna=True)
 
     return out.sort_values(

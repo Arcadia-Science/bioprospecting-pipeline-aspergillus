@@ -959,6 +959,185 @@ def test_bh_qvalues_propagates_nan():
     assert q[0] < q[2] < q[3]  # monotone in p (ignoring NaN positions)
 
 
+def test_censoring_alone_removes_the_p_underflow():
+    """Why no log-space p/BH is needed. The `erfc` upper tail underflows to
+    exactly 0.0 above z ~ 39, but that whole region sits above `P_CENSOR_Z`, so
+    the floor already repairs it — and the floored p is far from underflowing
+    even after BH multiplies it by N."""
+    import numpy as np
+    from scipy.special import erfc
+
+    z = np.array([40.0, 100.0, 444.0, 1807.0])
+    assert (0.5 * erfc(z / np.sqrt(2)) == 0.0).all(), "expected the raw p to underflow here"
+
+    out = lib._apply_fdr(
+        pd.DataFrame({"structural_z": np.concatenate([z, [0.0, 1.0, 2.0]])}), "structural_z"
+    )
+    assert (out["structural_p"] > 0).all()
+    assert (out.loc[out["structural_z"] > lib.P_CENSOR_Z, "structural_q"] > 0).all()
+
+
+def test_apply_fdr_censors_p_without_changing_any_flag():
+    """The censoring contract, and the one property that must never break.
+    `P_CENSOR_Z` floors p nine orders of magnitude below the Bonferroni bound, so
+    it must remove the underflow and the false precision while leaving every
+    decision exactly where it was. The oracle is the pre-censoring
+    implementation: plain `erfc` + linear BH."""
+    import numpy as np
+    from scipy.special import erfc
+
+    rng = np.random.default_rng(1)
+    z = np.concatenate([rng.normal(0, 1, 2000), rng.uniform(3, 60, 80), [444.0, 1807.0]])
+    out = lib._apply_fdr(pd.DataFrame({"structural_z": z}), "structural_z")
+
+    assert (out["structural_p"] > 0).all(), "censoring must eliminate p == 0.0"
+    assert out.loc[out["structural_z"] > lib.P_CENSOR_Z, "structural_p_censored"].all()
+    assert not out.loc[out["structural_z"] < lib.P_CENSOR_Z, "structural_p_censored"].any()
+
+    # Identical flags to the uncensored original.
+    p_uncensored = 0.5 * erfc(z / np.sqrt(2))
+    expected = pd.Series(lib._bh_qvalues(p_uncensored)).fillna(1.0) <= lib.DEFAULT_FDR_ALPHA
+    assert (out["is_structural_outlier_fdr"].to_numpy() == expected.to_numpy()).all()
+
+    # And p is untouched below the threshold — censoring is a tail-only edit.
+    below = out["structural_z"] < lib.P_CENSOR_Z
+    assert np.allclose(out.loc[below, "structural_p"], p_uncensored[below.to_numpy()], rtol=1e-12)
+
+
+def test_apply_fdr_rejects_a_censor_ceiling_that_could_change_decisions(monkeypatch):
+    """The guard on `P_CENSOR_Z`. Lowering it near the Bonferroni bound would let
+    censoring unflag rows, which is the one thing it must never do — so that is a
+    loud failure rather than a silent change in results."""
+    import numpy as np
+
+    monkeypatch.setattr(lib, "P_CENSOR_Z", 0.5)
+    with pytest.raises(ValueError, match="Bonferroni"):
+        lib._apply_fdr(pd.DataFrame({"structural_z": np.linspace(-2, 5, 500)}), "structural_z")
+
+
+def test_effect_size_is_oriented_so_peripheral_is_positive():
+    """Structural is inverted relative to the other two — LOW mean TM means
+    divergent — so a fixed sign convention here is load-bearing."""
+    df = pd.DataFrame(
+        {
+            "orthogroup": ["OG1"] * 4,
+            "domain": ["domain1"] * 4,
+            "accession": list("abcd"),
+            "structural_raw": [0.99, 0.98, 0.98, 0.60],  # 'd' is the divergent one
+            "patristic_raw": [0.10, 0.11, 0.11, 0.90],  # 'd' is the distant one
+        }
+    )
+    out = lib._add_effect_and_scale_flags(df)
+    # 'd' must be most peripheral on both, despite opposite raw directions.
+    assert out["structural_effect"].idxmax() == 3
+    assert out["patristic_effect"].idxmax() == 3
+    assert out.loc[3, "structural_effect"] == pytest.approx(0.98 - 0.60)
+    assert out.loc[3, "patristic_effect"] == pytest.approx(0.90 - 0.11)
+
+
+def test_degenerate_scale_marks_only_the_pathologically_tight_group():
+    """A group two orders of magnitude tighter than typical gets marked; ordinary
+    tight groups do not. Marked, never dropped — every row survives."""
+    normal = [
+        {"orthogroup": f"OG{i}", "domain": "domain1", "accession": a, "patristic_raw": v}
+        for i in range(6)
+        for a, v in zip("abcd", [1.0, 1.1, 1.2, 1.5], strict=True)
+    ]
+    # MAD ~1e-6 against the others' ~0.15
+    degenerate = [
+        {"orthogroup": "OGbad", "domain": "domain1", "accession": a, "patristic_raw": v}
+        for a, v in zip("abcd", [1.0, 1.000001, 1.000002, 1.000003], strict=True)
+    ]
+    out = lib._add_effect_and_scale_flags(pd.DataFrame(normal + degenerate))
+
+    assert len(out) == len(normal) + len(degenerate), "must not drop rows"
+    assert out.loc[out.orthogroup == "OGbad", "patristic_degenerate_scale"].all()
+    assert not out.loc[out.orthogroup != "OGbad", "patristic_degenerate_scale"].any()
+
+
+def test_structural_degenerate_scale_is_judged_on_the_log_scale_not_raw_tm():
+    """The structural z divides by the MAD of `log(1 - mean_tm)`, so the
+    degenerate-scale test has to use that scale too. A family crowded against the
+    TM cap has a minuscule RAW MAD but a perfectly ordinary LOG MAD — judging it
+    on raw TM would re-flag exactly the families the rescale was adopted to fix.
+    """
+    import numpy as np
+    from aspergillus_bioutility.lib.structural_peripherality import _structural_z_input
+
+    # Ordinary families: mean_tm spread widely enough to set the corpus scale.
+    rows = [
+        {"orthogroup": f"OG{i}", "domain": "domain1", "accession": a, "structural_raw": v}
+        for i in range(8)
+        for a, v in zip("abcdef", [0.94, 0.90, 0.86, 0.82, 0.78, 0.74], strict=True)
+    ]
+    # Cap-crowded family: tight in raw TM, one genuinely divergent member.
+    crowded = [0.9984, 0.99845, 0.9985, 0.9985, 0.99855, 0.9986, 0.72]
+    rows += [
+        {"orthogroup": "OGcap", "domain": "domain1", "accession": a, "structural_raw": v}
+        for a, v in zip("abcdefg", crowded, strict=True)
+    ]
+    out = lib._add_effect_and_scale_flags(pd.DataFrame(rows))
+
+    def mad(x):
+        x = np.asarray(x, dtype=float)
+        return float(np.median(np.abs(x - np.median(x))))
+
+    ordinary_raw = [0.94, 0.90, 0.86, 0.82, 0.78, 0.74]
+    # Guard that this fixture actually exercises the distinction: on the raw
+    # scale the crowded family IS below the degenerate cutoff, so a regression
+    # to raw would be caught rather than passing trivially.
+    assert mad(crowded) < lib.DEGENERATE_MAD_FRACTION * mad(ordinary_raw)
+    # ...but on the scale the z is really computed on, it is not.
+    assert mad(_structural_z_input(np.array(crowded))) > (
+        lib.DEGENERATE_MAD_FRACTION * mad(_structural_z_input(np.array(ordinary_raw)))
+    )
+
+    assert not out[
+        "structural_degenerate_scale"
+    ].any(), "a family crowded at the TM cap is not degenerate on the log scale the z uses"
+
+
+def test_effect_columns_exist_even_when_the_source_carries_no_raw_statistic():
+    """Physchem's per-OG CSVs historically carried no `iso_score`, and older
+    CSVs for any modality still may. The columns must be present-but-empty so
+    consumers get NaN rather than a KeyError."""
+    df = pd.DataFrame(
+        {
+            "orthogroup": ["OG1", "OG1"],
+            "domain": ["domain1", "domain1"],
+            "accession": ["a", "b"],
+            "patristic_raw": [0.1, 0.9],
+        }
+    )
+    out = lib._add_effect_and_scale_flags(df)
+
+    for modality in ("physchem", "structural"):
+        assert f"{modality}_effect" in out.columns
+        assert out[f"{modality}_effect"].isna().all()
+        assert not out[f"{modality}_degenerate_scale"].any()
+    # The modality that DID have a raw statistic still works.
+    assert out["patristic_effect"].notna().all()
+
+
+def test_physchem_per_member_table_carries_iso_score_for_the_effect_size():
+    """`_RAW_STATISTIC` maps physchem to `iso_score`, so the per-member CSV
+    triage reads has to actually contain it — otherwise physchem, the reference
+    modality, silently ends up with no effect size."""
+    from aspergillus_bioutility.lib import domain_properties as dp
+
+    table = pd.DataFrame(
+        {
+            "protein_id": ["P1_domain1", "P2_domain1", "P3_domain1"],
+            "iso_score": [0.60, 0.42, 0.41],
+        }
+    )
+    per_member, _ = dp.compute_physchem_peripherality({1: {"table": table}}, "OG1")
+
+    raw_src, _high = lib._RAW_STATISTIC["physchem"]
+    assert raw_src in per_member.columns
+    assert per_member[raw_src].tolist() == [0.60, 0.42, 0.41]
+
+
 def test_apply_fdr_adds_pqf_columns():
     """`_apply_fdr` produces `<modality>_p`, `<modality>_q`,
     `is_<modality>_outlier_fdr` from a `<modality>_z` column."""
