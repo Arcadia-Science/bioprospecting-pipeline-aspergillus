@@ -165,9 +165,9 @@ We outer-joined the three per-`(OG, domain, accession)` modality tables (collaps
 
 **P-values for the FDR step** were derived from z under the standard-normal null via `p = ½ · erfc(z/√2)` using `scipy.special.erfc` (vectorised in C). The test is **one-sided** (upper tail) because peripherality is directional. P-values were then **BH-adjusted within each modality independently** across all `(OG, domain, accession)` rows that had a finite z; NaN p-values (modalities where the domain did not meet the minimum sample size) passed through as NaN and are not counted toward `n_modalities_flagging_fdr`.
 
-**Reported p-values are censored at z = 8** (`P_CENSOR_Z`), i.e. floored at p ≈ 6.2 × 10⁻¹⁶, with `<modality>_p_censored` marking the affected rows, and the floor applied before BH so the q-values inherit it. This is a reporting decision, not a statistical one: the smallest p any decision in this corpus depends on is the Bonferroni bound α/N ≈ 1.1 × 10⁻⁶ (N ≈ 45,000 rows per modality), nine orders of magnitude above the floor, so no flag or q-value changes — an assertion enforced at runtime in `_apply_fdr` and pinned by test against the uncensored implementation. What it removes is the quotation of precision the experiment cannot resolve, including the `p == 0.0` underflow that `erfc` reaches above z ≈ 39 (554 structural and 64 patristic rows in run `2026_08_human473`); that whole region lies above the censoring threshold, so the floor repairs it. **Rows above the threshold tie, deliberately, and must be ranked by z or by `<modality>_effect`, never by p or q** — `cross_modality` sorts on `max_z` accordingly, and `min_q` is a reported column rather than a ranking key.
+**Reported p-values are censored at z = 8** (`P_CENSOR_Z`), i.e. floored at p ≈ 6.2 × 10⁻¹⁶, with `<modality>_p_censored` marking the affected rows, and the floor applied before BH so the q-values inherit it. This is a reporting decision, not a statistical one: the smallest p any decision in this corpus depends on is the Bonferroni bound α/N ≈ 1.1 × 10⁻⁶ (N ≈ 45,000 rows per modality), nine orders of magnitude above the floor, so no flag or q-value changes — an assertion enforced at runtime in `_apply_fdr` and pinned by test against the uncensored implementation. What it removes is the quotation of precision the experiment cannot resolve, including the `p == 0.0` underflow that `erfc` reaches above z ≈ 39 (554 structural and 64 patristic rows in run `2026_08_human473`); that whole region lies above the censoring threshold, so the floor repairs it. **Rows above the threshold tie, deliberately, and must never be ranked by p or q** — `min_q` is a reported column, not a ranking key. See *Shortlist ordering* below for what the sort actually uses.
 
-**Two important limitations of the FDR layer.** First, the standard-normal null is too narrow at every threshold in use — a z of 444 is not possible under a standard normal, so the thousands of rows clearing `q ≤ 0.05` are evidence about the null rather than about the biology. Censoring stops us over-reporting this; it does not correct it. Second, under a realistic heavy tail, BH at α = 0.05 begins passing rows at z ≈ 2.7–3.2, i.e. *below* the z ≥ 3.5 threshold, so `is_<modality>_outlier_fdr` passes essentially everything the z-threshold rule passes and the "gold tier" (both schemes agreeing) reduces in practice to the z-threshold rule. The FDR layer's genuine contribution is at the modality level: on a modality that is pure noise it correctly passes zero rows where the z-threshold rule still passes some. An **empirical null** is the planned fix for both (`testbed/PLAN_EMPIRICAL_NULL.md`).
+**Two important limitations of the FDR layer.** First, the standard-normal null is too narrow at every threshold in use — a z of 444 is not possible under a standard normal, so the thousands of rows clearing `q ≤ 0.05` are evidence about the null rather than about the biology. Censoring stops us over-reporting this; it does not correct it. Second, under a realistic heavy tail, BH at α = 0.05 begins passing rows at z ≈ 2.7–3.2, i.e. *below* the z ≥ 3.5 threshold, so `is_<modality>_outlier_fdr` passes essentially everything the z-threshold rule passes and the "gold tier" (both schemes agreeing) reduces in practice to the z-threshold rule. The FDR layer's genuine contribution is at the modality level: on a modality that is pure noise it correctly passes zero rows where the z-threshold rule still passes some. Both limitations are now recorded rather than repaired: as of 2026-09-08 the FDR layer no longer orders the shortlist and is not shown in the gallery or in candidate briefs. `testbed/PLAN_EMPIRICAL_NULL.md` records why the empirical-null-as-p-value project was dropped — nothing downstream acts on a probability, and its direct construction proved circular. The simulation built for it survives in a different role, as the calibrated score below.
 
 ### Effect size and scale diagnostics
 
@@ -183,7 +183,33 @@ Separately, the per-OG **MSA-difficulty covariate** from `msa_complexity` is joi
 
 A **gold-tier** candidate satisfies both schemes simultaneously (`n_modalities_flagging ≥ 2` AND `n_modalities_flagging_fdr ≥ 2`). Under approximately Gaussian per-domain noise at N ≈ 30 leaves, the z = 3.5 threshold corresponds to the top ≈ 0.05% per modality; coincident two-of-three flagging under the null is therefore improbable, and three-of-three is extremely improbable.
 
-**Display vs statistics.** Per-modality top-500 shortlists (`DEFAULT_TOP_N = 500`, ranked by z) are written for human inspection. **All counts in the run summary use the untruncated `*_full` frames**, not the top-500 tables, so the z-threshold and FDR counts share the same denominator.
+### Shortlist ordering
+
+Ordering is separate from flagging, and changed on 2026-09-08. The sort key in `cross_modality` is:
+
+```
+[n_modalities_flagging, max_effect_pct, max_calibrated]   (all descending)
+```
+
+**Agreement count first, unchanged.** Three independent modalities agreeing is the strongest evidence in the system and none of this affects it.
+
+**The tie-break inside an agreement tier is no longer `max_z`.** A z is a difference divided by its own family's spread, and because that spread varies enormously between families, z ranks how tightly conserved a family is as much as how unusual the member is. Measured on the cached corpus (`testbed/scorers/ranking_compare.py`), ranking each modality by the raw size of the difference instead keeps only 45% / 24% / 22% of the z-ranked top 100 for physchem / patristic / structural, and the rows it keeps carry differences 1.1× / 1.5× / 2.8× larger. Across rows where at least two modalities flag, `max_z` selects the structural axis as the winner 73% of the time — a consequence of that axis's inflated scale, not of where the signal is:
+
+| tie-break | physchem | patristic | structural |
+|---|---|---|---|
+| `max_z` (pre-2026-09) | 3% | 24% | 73% |
+| `max_effect` (raw units) | 39% | 60% | 1% |
+| `max_effect_pct` (adopted) | 42% | 42% | 16% |
+
+`max_effect` on raw units is not usable: the three effects are in incommensurable units (TM, substitutions per site, isolation-forest score), so a bare maximum is won by whichever modality has the largest numeric scale. The **within-modality percentile** is unit-free and monotone in the effect, so it combines across modalities without disturbing any within-modality ordering.
+
+**`n_modalities_flagging_fdr` is no longer part of the key** either, for the reasons in the FDR limitations above — it passed essentially everything the z rule passed.
+
+**`<modality>_calibrated`** breaks percentile ties: each z re-expressed as `-log10(tail)` against a null simulated at that family's own size (`lib/null_reference.py`, table at `aspergillus_bioutility/reference/null_quantiles.csv`, generated by `testbed/diagnostics/n_dependence.py --emit-table`). This restores the family- and size-context that a raw effect discards. It is a comparability yardstick and **not a p-value** — it saturates at the simulation's resolution (~10⁻⁵·³), shared across all family sizes so that no size is advantaged by how many draws it received, and 8.4% of structural rows sit at that ceiling. Which is why it is a tie-break and not the primary key.
+
+**Reverting** means restoring `["n_modalities_flagging_fdr", "n_modalities_flagging", "max_z"]` in `cross_modality` and in `_top`; no row content changes.
+
+**Display vs statistics.** Per-modality top-500 shortlists (`DEFAULT_TOP_N = 500`, ordered by that modality's effect with the calibrated score as tie-break — no percentile needed, since within one modality the effect is already in consistent units) are written for human inspection. **All counts in the run summary use the untruncated `*_full` frames**, not the top-500 tables, so the z-threshold and FDR counts share the same denominator.
 
 UniProt annotations (gene primary, gene synonyms, protein name, organism) were joined in via batched queries to `https://rest.uniprot.org/uniprotkb/search` (batch size 75 accessions, ≤ ~3 KB URL length) and cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json` for reproducibility.
 

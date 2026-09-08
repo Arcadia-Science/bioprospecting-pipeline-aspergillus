@@ -337,10 +337,25 @@ if you want to link either separately.
   structural-RMSF row, the real slice, and/or the focus cards — render it incomplete and it
   no longer matches the standalone figure. If a struct table is genuinely absent (the run's
   structural step didn't produce one), say so in `caveats` rather than quietly omitting it.
-- **q-values are run-relative.** The `*_q` values and the modality `signature` come from a
-  Benjamini–Hochberg correction pooled over every domain in the run, so they depend on which
-  OG set was triaged — the z-scores are intrinsic, the q/signature are not. Two rules: (1)
-  compare candidates only across runs that triaged the **same OG set**; (2) add a one-line
-  `caveats` entry to the brief noting the signature is FDR-relative to this run's OG set
-  (and that z-scores are reproducible once IQ-TREE is seeded). Don't present the signature as
-  an immutable property of the protein.
+- **Do not put q-values in the evidence table.** As of 2026-09-08 the FDR layer no longer
+  orders the shortlist and must not appear in anything a person reads. The null it assumes was
+  measured as **3× too permissive at the z ≥ 3.5 threshold and 1,434× at z = 6.31**, so a
+  printed `q=0.0006` claims a confidence the experiment cannot support. The columns remain in
+  `cross_modality.csv` for anyone who asks; they are not brief material.
+  **State the size of the difference instead, in its own units** — `structural_effect` is a
+  TM gap, `patristic_effect` is substitutions per site, `physchem_effect` is isolation-forest
+  score. So: `"result": "structural — fold sits 0.27 TM from the family median (98th pct
+  within modality)"`, not `"result": "structural q=3e-9"`. Quote `*_effect` for the magnitude
+  and `*_effect_pct` for where it sits among that modality's candidates.
+- **A high z is not by itself evidence.** z divides the difference by the family's own spread,
+  so a large z in a tightly conserved family can describe a physically tiny difference — 29%
+  of structural flags rest on a TM gap below 0.01, which is not a structural distinction.
+  Always sanity-check `*_effect` before writing a modality up as strong, and if the effect is
+  small say so rather than leaning on the z.
+- **`signature` is run-relative.** The modality `signature` comes from a Benjamini–Hochberg
+  correction pooled over every domain in the run, so it depends on which OG set was triaged —
+  the z-scores and effects are intrinsic, the signature is not. Two rules: (1) compare
+  candidates only across runs that triaged the **same OG set**; (2) add a one-line `caveats`
+  entry noting the signature is FDR-relative to this run's OG set (and that z-scores are
+  reproducible once IQ-TREE is seeded). Don't present the signature as an immutable property
+  of the protein.

@@ -30,7 +30,9 @@ brief.json schema (all keys optional except `title`):
       "title":     "<the verdict headline>",
       "thesis":    "<one-line lede>",
       "provenance":[ "A0A5N6UAI6 · Aspergillus tamarii", "OG0000554 · domain2", ... ],
-      "evidence":  [ {"check": "Signature", "result": "physchem q=0.0006 ..."}, ... ],
+      "evidence":  [ {"check": "Structural", "result": "fold sits 0.27 TM from the
+                      family median (98th pct)"}, ... ],   # size of the difference,
+                      # in its own units - NOT a q-value, see the candidate-brief skill
       "mechanism": "<prose paragraph shown above the residue panel>",
       "literature":[ {"stance": "NOVEL/GAP", "summary": "...",
                       "cite": "Author (year). Title. Journal", "url": "..."} ],
