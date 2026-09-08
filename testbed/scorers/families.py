@@ -131,9 +131,7 @@ def members_of(og: str, domain: str, df: pd.DataFrame | None = None) -> list[str
     return sorted(df[(df.orthogroup == og) & (df.domain == domain)].member.unique())
 
 
-def load_sample(
-    per_stratum: int = 12, seed: int = 0, verbose: bool = True
-) -> list[dict]:
+def load_sample(per_stratum: int = 12, seed: int = 0, verbose: bool = True) -> list[dict]:
     """Sample families and load each one's distance matrix. Skips are reported, not silent."""
     df = family_table()
     picked = sample_families(per_stratum=per_stratum, seed=seed)
@@ -176,3 +174,105 @@ def current_z(D: np.ndarray, scale: str = "log1m") -> np.ndarray:
 
 def flags(z: np.ndarray, threshold: float = Z_THRESHOLD) -> np.ndarray:
     return np.asarray(z) >= threshold
+
+
+# ---------------------------------------------------------------------------
+# The two candidate rankings
+# ---------------------------------------------------------------------------
+#
+# Both obey the same `D -> per-member score, higher = more peripheral` contract as
+# `current_z`, so `ranking_compare.py` can put all three through one code path and
+# any difference comes from the method rather than the plumbing.
+
+
+def effect(D: np.ndarray) -> np.ndarray:
+    """Distance from the family's median, in the raw statistic's own units.
+
+    For structural that is a TM gap: 0.3 means "this fold sits 0.3 of TM away from
+    what this family typically looks like". Oriented so peripheral is positive —
+    LOW mean TM means divergent, so the gap is `median - value`.
+
+    **No divisor.** That is the entire point: `current_z` divides by the family's own
+    spread, and because that spread varies enormously between families it ends up
+    driving the ordering more than the difference does. A TM gap of 0.3 is a TM gap
+    of 0.3 in every family, so this is comparable by construction and immune to the
+    tight-family artefact.
+
+    Its mirror-image weakness, which is why `calibrated` exists alongside it: it
+    ignores whether a family is normally tight or sprawling, so a 0.05 gap in a
+    family whose members all sit within 0.005 of each other scores the same as a
+    0.05 gap in a family spread over 0.3.
+    """
+    n = len(D)
+    if n < 2:
+        return np.full(n, np.nan)
+    mean_tm = (1.0 - D).sum(1) / (n - 1)  # excludes the zero diagonal
+    return float(np.median(mean_tm)) - mean_tm
+
+
+def _null_table() -> pd.DataFrame:
+    """The simulated null lookup table, loaded once. Built by `n_dependence.py`."""
+    global _NULL_TABLE
+    if _NULL_TABLE is None:
+        path = RESULTS / "null_quantiles.csv"
+        if not path.exists():
+            raise SystemExit(
+                f"missing {path} — build it with:\n"
+                "  python testbed/diagnostics/n_dependence.py "
+                "--draws-per-size 5000000 --emit-table"
+            )
+        _NULL_TABLE = pd.read_csv(path)
+    return _NULL_TABLE
+
+
+_NULL_TABLE: pd.DataFrame | None = None
+
+
+def calibrate(
+    z: np.ndarray, n: int, table: pd.DataFrame | None = None, shape: str = "normal"
+) -> np.ndarray:
+    """Observed z -> `-log10(tail)`: how far into the null for a family of size `n`.
+
+    A COMPARABILITY yardstick, not a significance claim. It answers "where does this
+    sit among what an ordinary family of this size produces", which puts families of
+    different tightness AND different size on one scale — the two things raw z fails
+    at. It is deliberately not called a p-value: `PLAN_EMPIRICAL_NULL.md`'s abandoned
+    direction established that this project does not need one, and reading this as
+    evidence-of-significance would reintroduce the overclaiming the audit found.
+
+    Interpolates linearly in (z, log10 tail) between the ladder rungs recorded for the
+    two bracketing sizes. **Saturates at a ceiling shared by every size.** That shared
+    ceiling matters: each size is simulated with the same number of member draws, but
+    resolution still varies a little, and letting each size saturate at its own limit
+    would rank a maxed-out member of one family above a maxed-out member of another on
+    nothing but how many draws we happened to make — a ranking artefact of exactly the
+    kind this score exists to remove.
+    """
+    t = table if table is not None else _null_table()
+    t = t[t["shape"] == shape]
+    if t.empty:
+        raise ValueError(f"null table has no shape {shape!r}")
+    ceiling = -np.log10(t.groupby("n")["tail"].min().max())
+    sizes = np.sort(t["n"].unique())
+    lo, hi = sizes[sizes <= n], sizes[sizes >= n]
+    picks = [lo[-1] if len(lo) else sizes[0], hi[0] if len(hi) else sizes[-1]]
+
+    curves = []
+    for s in dict.fromkeys(picks):  # dedupe, preserve order
+        g = t[t["n"] == s].sort_values("z")
+        # np.interp needs increasing x; z increases as the tail shrinks. Clip to the
+        # shared ceiling BEFORE blending so a saturated member stays saturated at
+        # every size rather than the blend reintroducing a size dependence.
+        curves.append(
+            np.minimum(np.interp(z, g["z"].to_numpy(), -np.log10(g["tail"].to_numpy())), ceiling)
+        )
+    if len(curves) == 1:
+        return curves[0]
+    n_lo, n_hi = picks[0], picks[1]
+    w = 0.0 if n_hi == n_lo else (n - n_lo) / (n_hi - n_lo)
+    return curves[0] * (1 - w) + curves[1] * w
+
+
+def calibrated(D: np.ndarray, scale: str = "log1m") -> np.ndarray:
+    """`current_z` re-expressed on the simulated null for this family's size."""
+    return calibrate(current_z(D, scale), len(D))

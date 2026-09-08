@@ -22,6 +22,13 @@ results/*
 !results/stability.csv
 !results/structural_transform_summary.csv
 !results/written_up_recheck.csv
+!results/n_dependence.csv
+!results/null_quantiles.csv
+!results/ranking_compare.csv
+!results/written_up_ranks.csv
+!results/cross_modality_rankings.csv
+!results/patristic_transform_summary.csv
+!results/patristic_written_up_recheck.csv
 
 *.parquet
 *.png

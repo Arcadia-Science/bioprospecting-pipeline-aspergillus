@@ -236,6 +236,60 @@ architecture (still reduce-step, but more parameters to carry). This is the long
 "n-dependence" open item and this is where it gets settled. **Check it before fitting anything**,
 because the answer determines what "the null" even means.
 
+#### ANSWERED, 2026-09-08 — one null. `diagnostics/n_dependence.py`, `results/n_dependence.csv`
+
+Simulated groups containing no real outlier at 14 sizes spanning the observed range, scored with
+the pipeline's own `_mad_z`, 20,000 groups per size:
+
+    n      95th   99th   99.9th   med max z   % of null groups flagging
+    10     1.88   3.31     6.08        1.61        7.2%
+    35     1.72   2.58     3.72        2.12        4.8%
+    75     1.68   2.45     3.37        2.40        5.0%
+    175    1.66   2.38     3.21        2.68        6.9%
+
+**The spurious-flag rate is flat in n at ~5%, and it is 3x the 1.6% normal theory predicts.** So
+the null is wrong, but wrong *uniformly* rather than size-dependently. At small n two effects
+cancel: the noisy MAD divisor fattens the tail while `_mad_z`'s MAD=0 fallback caps z near
+sqrt(n-1). The extreme *quantiles* do move with n (99.9th: 6.08 at n=10 vs 3.37 at n=75), which
+matters for pricing a tail p-value rather than for thresholding — but weighted by the corpus's own
+size distribution (median 75, 5th-95th 15-105) only **1.9% of rows** sit where that shift reaches
+0.5 z. **No stratification. One null fitted at the corpus median, with n-dependence recorded as a
+caveat to revisit if groups smaller than ~15 are ever admitted.**
+
+Keep one number from this: a group containing **no outlier at all** reached **z = 16.54**, which
+the shipped null prices at p ~ 9e-62.
+
+#### AND A PROBLEM WITH N1/N2 AS WRITTEN — fitting "to the bulk" is circular
+
+Both N1 and N2 say to fit the null to the central mass of the observed z. Attempting it exposed
+why that cannot work here. Learning the within-family shape means standardising each family and
+pooling across families — and the pooled result is not a null:
+
+    physchem     pooled sd   1.15   skew   2.69
+    patristic    pooled sd 552.95   skew  27.37     99.9th pct = 11,552
+    structural   pooled sd   8.55   skew  43.89     99.9th pct = 53
+
+Two of those numbers were our own bugs and are fixed (trimming the wrong end for structural, since
+LOW `mean_tm` is peripheral; and not excluding the degenerate groups `DEGENERATE_MAD_FRACTION`
+marks). **The residual failure is structural to the approach.** Dividing each family by its own MAD
+and pooling means the pool is dominated by the tightest families, because the MAD divisor varies
+enormously between families — which is precisely the comparability fan this testbed exists to
+measure. **We cannot learn the null by dividing by the thing that is broken.** `n_dependence.py`
+now refuses to emit a verdict from `--shape empirical` and says why, so the artefact cannot be
+mistaken for a result.
+
+What survives, and what this leaves:
+
+* **A usable null exists today without any shape fitting.** The simulation above IS the exact
+  distribution of our estimator under no signal. It needs only the input draws, not a fitted shape,
+  and it already yields a defensible operating point: ~5% of groups throw a flag under pure null,
+  not 1.6%.
+* **N1 and N2 need re-specifying, not re-running.** Any route that standardises per-family first
+  inherits the circularity. The candidates that do not are: fit on a scale that does not use each
+  family's own MAD, or model the between-family MAD variation explicitly as part of the null.
+* **N3 (peaks-over-threshold) is unaffected by this particular objection** but still has the
+  dependence problem it was always going to have.
+
 **Output:** `testbed/scorers/empirical_null.py`, per-modality fits, and a calibration plot per
 modality showing observed vs. fitted tail.
 
