@@ -16,9 +16,38 @@ domain — a true estimate, not a sample.
 2. All-vs-all upper-triangle TM-align in parallel (joblib over the inner pair
    loop; one (OG, domain) is one pipeline job).
 3. `mean_tm[i] = mean(M[i, j] for j != i)`. Lower mean = more divergent.
-4. MAD-z within the domain on `-mean_tm` so peripherality z is POSITIVE for
-   structurally divergent proteins. High z (one-sided) = unusual structure relative
-   to the rest of the family.
+4. MAD-z within the domain on `log(1 − mean_tm)` so peripherality z is POSITIVE
+   for structurally divergent proteins. High z (one-sided) = unusual structure
+   relative to the rest of the family.
+
+**Why `log(1 − mean_tm)` and not `−mean_tm`.** TM is capped at 1 and conserved
+families bunch hard against that cap — half of all members sit above 0.98. In
+such a family the MAD is minuscule, so dividing by it manufactures enormous z:
+the old scale produced a maximum of 1,807 and flagged 9.3% of a median domain,
+against 1.3% for the physchem axis. The score was largely reporting how uniform
+the family is rather than how unusual the member is. Working on the distance
+`1 − TM` in log space stretches the squashed region near the cap and brings the
+axis materially closer to its sister modalities:
+
+    scale            A3 fan   max z   % of median domain flagged
+    −mean_tm (old)     3.04   1,807         9.3%
+    log(1 − mean_tm)   2.56     444         6.3%
+    physchem (ref)     1.40      32         1.3%
+
+**The cost, which is real and was measured after adoption.** Candidate retention
+under clade-drop resampling falls from 92% to 82%. Stretching the region near the
+cap is what buys the better fan, and it necessarily makes the score more
+sensitive to which members are present — the members whose ordering it newly
+resolves are precisely the tightly-bunched ones, whose ordering is least robust.
+Both are consequences of the same change; take the trade knowingly. If
+reproducibility of the shortlist matters more than cross-family comparability for
+some downstream use, `"neg_tm"` is the more stable choice.
+
+Established in `testbed/README.md` §6 (A3 re-plotted); `logit` scored the same
+to two decimals and lost on simplicity. This is an improvement, NOT a fix —
+structural still sits at ~1.8× physchem's fan and 70% of domains remain
+asymmetric, so the resolution gate and empirical null are still required. Revert
+by setting `STRUCTURAL_Z_SCALE = "neg_tm"`.
 
 **Length-outlier exclusion.** Sequences whose ungapped domain length falls
 outside `mean ± (length_sd·SD + length_pad_aa)` (from config) are excluded
@@ -95,10 +124,36 @@ DEFAULT_STRUCTURAL_Z_THRESHOLD = _CANONICAL_THRESHOLD
 #: passes `threads` through (per `step_cpus`) so this is usually overridden.
 DEFAULT_THREADS = 4
 
+#: Which quantity gets MAD-z'd. `"log1m"` is the adopted scale (see the module
+#: docstring for the evidence); `"neg_tm"` is the pre-2026-08 behaviour, kept as
+#: a one-line revert rather than deleted.
+STRUCTURAL_Z_SCALE: str = "log1m"
+
+#: TM is clipped into `[EPS, 1 − EPS]` before the log so an exact 1.0 (identical
+#: structures, which TM-align does return) cannot produce `log(0) = −inf`. At
+#: 1e-6 the clip binds only on genuinely-identical pairs and floors their
+#: contribution at log(1e-6) ≈ −13.8, well below any real family's spread.
+_TM_EPS: float = 1e-6
+
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _structural_z_input(mean_tm: np.ndarray, scale: str = STRUCTURAL_Z_SCALE) -> np.ndarray:
+    """The quantity to MAD-z, oriented so that LOW mean TM gives HIGH z.
+
+    Both scales are monotone decreasing in `mean_tm`, so they agree on the
+    ORDER of members within a domain and differ only in spacing — which is the
+    whole point, since the spacing is what MAD divides by. NaNs pass through.
+    """
+    t = np.clip(np.asarray(mean_tm, dtype=float), _TM_EPS, 1.0 - _TM_EPS)
+    if scale == "log1m":
+        return np.log(1.0 - t)
+    if scale == "neg_tm":
+        return -t
+    raise ValueError(f"unknown STRUCTURAL_Z_SCALE {scale!r}; expected 'log1m' or 'neg_tm'")
 
 
 def _domain_pdb_uris_for_og(og: str, *, cfg: Config) -> dict[str, list[tuple[str, str]]]:
@@ -487,9 +542,10 @@ def compute_for_domain(
         mean_tms = np.nanmean(mat_kept_cols, axis=1)
         median_tms = np.nanmedian(mat_kept_cols, axis=1)
 
-    # Robust z on the kept members' mean TMs. Lower mean_tm = more divergent,
-    # so we z-score `-mean_tm` to make peripherality POSITIVE for divergent
-    # proteins (consistent with the physchem + patristic sister modalities).
+    # Robust z on the kept members' mean TMs, via `_structural_z_input` —
+    # `log(1 - mean_tm)` by default. Lower mean_tm = more divergent, and the
+    # scale is oriented so peripherality is POSITIVE for divergent proteins
+    # (consistent with the physchem + patristic sister modalities).
     #
     # Survivorship caveat: members with zero successful pairs against the kept
     # set have `mean_tm=NaN` and are also excluded. If many fail the survivors'
@@ -510,7 +566,7 @@ def compute_for_domain(
         )
         zs = np.full(n, np.nan)
     else:
-        z_valid = _mad_z(-mean_tms[scoring_mask])
+        z_valid = _mad_z(_structural_z_input(mean_tms[scoring_mask]))
         zs = np.full(n, np.nan)
         zs[scoring_mask] = z_valid
 
