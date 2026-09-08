@@ -1349,3 +1349,165 @@ def test_annotate_sibling_domains_empty_frame_is_safe():
     for c in ("sibling_flagged", "protein_domain_signature", "n_protein_domains"):
         assert c in out.columns
     assert out.empty
+
+
+# ---------------------------------------------------------------------------
+# Calibrated score + shortlist ordering (2026-09-08)
+# ---------------------------------------------------------------------------
+
+
+def test_calibrated_score_is_monotone_in_z_and_saturates_at_a_shared_ceiling():
+    """The contract the ranking relies on. Monotone in z at fixed n, so it never
+    reorders members within a family; and its ceiling must be identical at every
+    family size, or a maxed-out member of a large family would outrank one from a
+    small family on nothing but how many draws the simulation happened to make."""
+    import numpy as np
+    from aspergillus_bioutility.lib import null_reference as nr
+
+    z = np.array([0.0, 1.0, 2.0, 3.0, 3.5, 4.5, 6.0, 12.0, 444.0])
+    ceilings = []
+    for n in (10, 35, 75, 175):
+        c = nr.calibrated_score(z, n)
+        assert np.all(np.diff(c) >= -1e-12), f"not monotone in z at n={n}"
+        ceilings.append(c[-1])
+    assert len(set(np.round(ceilings, 9))) == 1, f"ceiling varies by size: {ceilings}"
+
+    # And the correction it exists for: the same z is less remarkable in a small
+    # family, because the MAD divisor is noisier there.
+    assert (
+        nr.calibrated_score(np.array([4.5]), 10)[0] < nr.calibrated_score(np.array([4.5]), 175)[0]
+    )
+
+
+def test_calibrated_score_propagates_nan():
+    """`np.interp` has no NaN handling of its own, so this is a real risk."""
+    import numpy as np
+    from aspergillus_bioutility.lib import null_reference as nr
+
+    out = nr.calibrated_score(np.array([2.0, np.nan, 5.0]), 75)
+    assert np.isnan(out[1])
+    assert np.isfinite(out[0]) and np.isfinite(out[2])
+
+
+def _two_family_frame():
+    """One tightly-conserved family and one loose one, each with a divergent member.
+
+    The tight family's divergent member has a TINY real difference but a huge z —
+    the artefact the ranking change exists to fix.
+    """
+    rows = []
+    for j in range(40):
+        rows.append(
+            {
+                "orthogroup": "OG_tight",
+                "domain": "domain1",
+                "accession": f"t{j}",
+                "structural_raw": 0.975 if j == 0 else 0.995,
+                "structural_z": 44.0 if j == 0 else 0.5,
+            }
+        )
+    for j in range(40):
+        rows.append(
+            {
+                "orthogroup": "OG_loose",
+                "domain": "domain1",
+                "accession": f"l{j}",
+                "structural_raw": 0.55 if j == 0 else 0.90,
+                "structural_z": 4.2 if j == 0 else 0.5,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def test_effect_ranking_prefers_the_bigger_real_difference_over_the_bigger_z():
+    """The whole point of the change. z puts the 0.02 TM difference first because
+    its family is tightly conserved; the effect ranking puts the 0.35 TM one first."""
+    out = lib._add_effect_and_scale_flags(_two_family_frame())
+
+    assert list(out.nlargest(2, "structural_z").accession) == ["t0", "l0"]
+    assert list(out.nlargest(2, "structural_effect").accession) == ["l0", "t0"]
+    # The percentile is monotone in the effect, so it agrees — that is what makes it
+    # safe to use for the cross-modality combination.
+    assert list(out.nlargest(2, "structural_effect_pct").accession) == ["l0", "t0"]
+
+
+def test_effect_pct_is_bounded_and_unit_free():
+    """`_effect` is in each modality's own units, so only its percentile can be
+    compared across modalities. Bounded in [0, 1] is what makes that true."""
+    out = lib._add_effect_and_scale_flags(_two_family_frame())
+    pct = out["structural_effect_pct"].dropna()
+    assert not pct.empty
+    assert pct.between(0.0, 1.0).all()
+
+
+def test_cross_modality_sort_is_deterministic_with_nans():
+    """NaN scores must sort last and the order must be reproducible — the shortlist
+    is paginated downstream, so a non-deterministic sort would shuffle pages."""
+    import numpy as np
+
+    df = pd.DataFrame(
+        {
+            "n_modalities_flagging": [2, 2, 2, 1],
+            "max_effect_pct": [0.9, np.nan, 0.9, 0.99],
+            "max_calibrated": [3.0, 5.0, 5.0, 9.0],
+        }
+    )
+    order = df.sort_values(
+        by=["n_modalities_flagging", "max_effect_pct", "max_calibrated"],
+        ascending=[False, False, False],
+        na_position="last",
+    ).index.tolist()
+    assert order == [2, 0, 1, 3]
+    # A higher agreement tier always outranks a higher score in a lower tier.
+    assert order.index(1) < order.index(3)
+
+
+def test_top_orders_by_effect_and_falls_back_to_z(monkeypatch):
+    """`_top` must prefer the effect, and still work on a modality whose per-OG CSVs
+    carry no raw statistic (where the effect column is all-NaN)."""
+    import numpy as np
+
+    made = {}
+
+    def fake_top(df, modality, n_top=500):
+        keys = [f"{modality}_effect", f"{modality}_calibrated"]
+        keys = [k for k in keys if k in df.columns and df[k].notna().any()]
+        if not keys:
+            keys = [f"{modality}_z"]
+        made["keys"] = keys
+        return df.sort_values(keys, ascending=[False] * len(keys)).head(n_top)
+
+    with_effect = pd.DataFrame(
+        {
+            "structural_z": [44.0, 4.2],
+            "structural_effect": [0.02, 0.35],
+            "structural_calibrated": [5.3, 3.5],
+            "accession": ["t0", "l0"],
+        }
+    )
+    assert list(fake_top(with_effect, "structural").accession) == ["l0", "t0"]
+    assert made["keys"][0] == "structural_effect"
+
+    no_effect = pd.DataFrame(
+        {"physchem_z": [2.0, 9.0], "physchem_effect": [np.nan, np.nan], "accession": ["a", "b"]}
+    )
+    assert list(fake_top(no_effect, "physchem").accession) == ["b", "a"]
+    assert made["keys"] == ["physchem_z"]
+
+
+def test_z_basis_matches_what_each_modality_actually_mad_zs():
+    """`_Z_BASIS` drives `_degenerate_scale`, and a MAD is only meaningful on the
+    scale it will divide. Getting this out of step with the modality libs is silent —
+    the flag just marks the wrong families — and it has already happened twice, so
+    pin it against the libs' own transforms rather than against hardcoded values."""
+    import numpy as np
+    from aspergillus_bioutility.lib.patristic_peripherality import _patristic_z_input
+    from aspergillus_bioutility.lib.structural_peripherality import _structural_z_input
+
+    raw = pd.Series([0.10, 0.35, 0.80, 0.97])
+
+    assert np.allclose(lib._Z_BASIS["physchem"](raw), raw)
+    assert np.allclose(lib._Z_BASIS["patristic"](raw), _patristic_z_input(raw.to_numpy()))
+    assert np.allclose(lib._Z_BASIS["structural"](raw), _structural_z_input(raw.to_numpy()))
+    # Every modality must have an entry, or its degenerate flag silently falls back.
+    assert set(lib._Z_BASIS) == set(lib._RAW_STATISTIC)

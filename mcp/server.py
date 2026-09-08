@@ -187,6 +187,12 @@ def _load_from_csv(csv_path: str) -> dict:
                     "n_mod_fdr": _csv_int(r.get("n_mod_fdr")) or 0,
                     "max_z": _csv_float(r.get("max_z")),
                     "min_q": _csv_float(r.get("min_q")),
+                    # The ranking keys as of 2026-09-08. `max_effect_pct` is the
+                    # within-modality percentile of the raw difference, which is what
+                    # can be compared across modalities; `max_calibrated` breaks its
+                    # ties. `max_z` stays for the `min_max_z` filter and for display.
+                    "max_effect_pct": _csv_float(r.get("max_effect_pct")),
+                    "max_calibrated": _csv_float(r.get("max_calibrated")),
                     "phys_drivers": drivers,
                     "phys_drivers_attr_share": drivers_attr,
                     # Cross-domain (sibling) context: the 3-state per-domain glyph
@@ -569,6 +575,41 @@ def _current_run_id() -> str | None:
         return None
 
 
+def _sort_shortlist(rows: list[dict]) -> None:
+    """Sort `rows` in place into shortlist order, matching `triage.cross_modality`.
+
+    The choice of key is made ONCE for the whole list, not per row. Deciding per row
+    would compare `-max_z` against `-max_effect_pct` — different scales entirely —
+    and since z runs to hundreds while a percentile is bounded by 1, any row lacking
+    the new columns would sort straight to the top.
+
+    `max_effect_pct` is the within-modality percentile of the raw difference (the raw
+    values are in incommensurable units — TM, substitutions per site, isolation-forest
+    score — so they cannot be compared directly). `max_calibrated` separates rows the
+    percentile ties.
+
+    Why not z: a z is a difference divided by its own family's spread, and because
+    that spread varies enormously between families it ranks the tightness of the
+    family as much as the unusualness of the member. Measured on the corpus, `max_z`
+    picks the structural axis as the winning modality for 73% of multi-flag rows,
+    which reflects that axis's inflated scale rather than where the signal is.
+
+    `max_z` remains the key for triage CSVs written before 2026-09-08, which carry
+    neither new column, so an older run still paginates in its original order.
+    """
+    modern = any(
+        r.get("max_effect_pct") is not None or r.get("max_calibrated") is not None for r in rows
+    )
+    keys = ("max_effect_pct", "max_calibrated") if modern else ("max_z",)
+    rows.sort(key=lambda r: tuple(_rank_desc(r, k) for k in keys))
+
+
+def _rank_desc(r: dict, key: str) -> float:
+    """`key` negated so a plain ascending sort puts high values first; None last."""
+    v = r.get(key)
+    return -v if v is not None else float("inf")
+
+
 def _signature(row: dict, fdr: bool = True) -> str:
     """Modality signature class from the three axes. fdr=True uses q<=0.05 flags;
     fdr=False uses the |z|>=3.5 flags. Delegates to `asp_core.classify_signature`
@@ -790,6 +831,7 @@ def query_outlier_domains(
     og: str | None = None,
     organism: str | None = None,
     min_max_z: float | None = None,
+    min_effect_pct: float | None = None,
     has_human_ortholog: bool | None = None,
     fdr: bool = True,
     limit: int = 40,
@@ -797,10 +839,21 @@ def query_outlier_domains(
 ) -> dict:
     """Filtered, paginated, compact list of outlier domains.
 
+    Ordered by how much each protein differs from its family (see `_sort_shortlist`), not
+    by z — z is inflated in tightly conserved families.
+
     signature: one of the modality signatures, e.g. 'physchem_only' (functional
         novelty), 'all_three', 'structural_only', 'patristic_only',
         'physchem+structural', 'patristic+physchem', 'patristic+structural'.
-    fdr: True ranks/flags by BH q<=0.05; False uses |z|>=3.5.
+    min_effect_pct: keep only rows whose largest per-modality difference sits at or
+        above this percentile within its modality (0-1). This is the filter that
+        matches the ordering; prefer it to `min_max_z`.
+    min_max_z: kept for compatibility — it still filters on z, which is not the
+        ranking any more. A high `min_max_z` selects tightly conserved families as
+        much as genuinely divergent proteins.
+    fdr: True flags by BH q<=0.05; False uses |z|>=3.5. Note the FDR flags rest on a
+        null measured as 3x too permissive at the threshold, and no longer affect
+        ordering.
     Returns at most `limit` rows plus a `total_matched` count for paging."""
     data = _load_data()
     rows = data["triage"]
@@ -815,13 +868,17 @@ def query_outlier_domains(
             return False
         if min_max_z is not None and (r["max_z"] is None or r["max_z"] < min_max_z):
             return False
+        if min_effect_pct is not None:
+            v = r.get("max_effect_pct")
+            if v is None or v < min_effect_pct:
+                return False
         if has_human_ortholog is not None:
             if (r["og"] in humans) != has_human_ortholog:
                 return False
         return True
 
     matched = [r for r in rows if keep(r)]
-    matched.sort(key=lambda r: -(r["max_z"] if r["max_z"] is not None else float("-inf")))
+    _sort_shortlist(matched)
     page = matched[offset : offset + limit]
     return {
         "total_matched": len(matched),
@@ -955,7 +1012,7 @@ def get_orthogroup_context(
     if not rows:
         return {"error": f"No orthogroup '{og}' in triage set."}
     flagged = [r for r in rows if (r.get("n_mod_fdr" if fdr else "n_mod") or 0) > 0]
-    flagged.sort(key=lambda r: -(r["max_z"] if r["max_z"] is not None else float("-inf")))
+    _sort_shortlist(flagged)
     sig_counts: dict[str, int] = {}
     for r in flagged:
         s = _signature(r, fdr)

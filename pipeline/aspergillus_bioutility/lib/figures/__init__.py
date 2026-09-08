@@ -420,6 +420,13 @@ def _load_triage_rows(triage_csv_path: Path | None) -> list[dict]:
                 "n_mod_fdr": _safe_int(r.get("n_modalities_flagging_fdr")),
                 "max_z": _safe_float(r.get("max_z")),
                 "min_q": _safe_float(r.get("min_q")),
+                # Ranking keys as of 2026-09-08 — see `triage.cross_modality`.
+                "max_effect_pct": _safe_float(r.get("max_effect_pct")),
+                "max_calibrated": _safe_float(r.get("max_calibrated")),
+                **{
+                    f"{m}_effect": _safe_float(r.get(f"{m}_effect"))
+                    for m in ("physchem", "patristic", "structural")
+                },
                 # Cross-domain context (from lib.triage.annotate_sibling_domains):
                 # does this protein have OTHER flagged domains, same/different modality?
                 "sibling_flagged": _safe_bool(r.get("sibling_flagged", False)),
@@ -744,14 +751,14 @@ const COL = {{
     N_MOD:          11,
     N_MOD_FDR:      12,
     MAX_Z:          13,
-    MIN_Q:          14,
+    EFFECT_PCT:     14,
     SPARKLINE:      15,
     PHYS_DRIVERS:   16,
     FLAGS_INDEX:    17,  // hidden — searchable text index of modality flags
 }};
 const NUMERIC_COLS = [
     COL.PATRISTIC_Z, COL.PHYSCHEM_Z, COL.STRUCTURAL_Z,
-    COL.N_MOD, COL.N_MOD_FDR, COL.MAX_Z, COL.MIN_Q,
+    COL.N_MOD, COL.N_MOD_FDR, COL.MAX_Z, COL.EFFECT_PCT,
 ];
 
 // Physchem driver features — display order, short label, hover tooltip.
@@ -872,6 +879,10 @@ function driverSparkline(row) {{
     ).join("");
     return `<span class="sparkline">` + cells + `</span>`;
 }}
+// Retained for ad-hoc use only. The FDR layer no longer orders the shortlist and is
+// not displayed: its null was measured 3x too permissive at the z>=3.5 threshold and
+// 1,434x at z=6.31, so a printed q claims confidence the experiment cannot support.
+// The columns remain in cross_modality.csv for anyone who wants them.
 function fmtQ(q) {{
     if (q === null || q === undefined || isNaN(q)) return '—';
     if (q < 1e-3) return q.toExponential(1);
@@ -880,6 +891,21 @@ function fmtQ(q) {{
 function fmtZ(z) {{
     if (z === null || z === undefined || isNaN(z)) return '—';
     return z.toFixed(2);
+}}
+// The within-modality percentile of the raw difference — the shortlist's sort key.
+// Rendered as a percentile rather than the raw effect because the three modalities
+// measure in different units (TM, substitutions/site, isolation-forest score), so a
+// single column of raw values would not be comparable down the page.
+// The raw difference from the family median, in that modality's own units (TM,
+// substitutions/site, isolation-forest score) — hence no unit suffix. This is what
+// the shortlist is ordered by, so it belongs beside each modality's z.
+function fmtEffect(e) {{
+    if (e === null || e === undefined || isNaN(e)) return '—';
+    return Math.abs(e) < 0.01 ? e.toExponential(1) : e.toFixed(3);
+}}
+function fmtPct(p) {{
+    if (p === null || p === undefined || isNaN(p)) return '—';
+    return (100 * p).toFixed(1);
 }}
 function fmtSpan(start, end) {{
     if (start === null || start === undefined || end === null || end === undefined) {{
@@ -915,7 +941,7 @@ $(document).ready(function() {{
                 r.gene, r.protein_name, r.organism,
                 humanGeneCell(r.og),
                 fmtZ(r.patristic_z), fmtZ(r.physchem_z), fmtZ(r.structural_z),
-                r.n_mod, r.n_mod_fdr, fmtZ(r.max_z), fmtQ(r.min_q),
+                r.n_mod, r.n_mod_fdr, fmtZ(r.max_z), fmtPct(r.max_effect_pct),
                 sparkline(r), driverSparkline(r),
                 // Hidden field for filtering — searchable index of the modalities flagged.
                 (r.is_physchem_outlier ? 'physchem ' : '') +
@@ -927,9 +953,13 @@ $(document).ready(function() {{
             data: tableData,
             pageLength: 25,
             lengthMenu: [10, 25, 50, 100, 250],
-            // Default sort: n_mod_fdr desc (FDR-confirmed strongest first),
-            // then n_mod desc (z-threshold tiebreaker), then max_z desc.
-            order: [[COL.N_MOD_FDR, 'desc'], [COL.N_MOD, 'desc'], [COL.MAX_Z, 'desc']],
+            // Default sort, matching `triage.cross_modality`: agreement count
+            // first, then how much the protein actually differs from its family.
+            // NOT max_z — z divides by each family's own spread, so it ranks how
+            // tightly conserved a family is as much as how unusual the member is.
+            // NOT n_mod_fdr either: BH on this corpus starts passing below the
+            // z>=3.5 line, so it passed nearly everything the z rule passed.
+            order: [[COL.N_MOD, 'desc'], [COL.EFFECT_PCT, 'desc']],
             columnDefs: [
                 // Make the OG cell a link that scrolls to + opens that OG's
                 // per-OG section. Raw string is preserved for sort/search;
@@ -1026,9 +1056,9 @@ function openDetail(og, domain, accession) {{
         html.push(`<p class="panel-meta">${{accLine}}${{parts.length ? ' · ' + parts.join(' · ') : ''}}</p>`);
         // Z summary with sparkline
         html.push('<div class="z-summary">');
-        html.push(`<div class="z-item">${{zCell(r.patristic_z, r.is_patristic_outlier, r.is_patristic_outlier_fdr, r.patristic_q)}}<span>patristic ${{fmtZ(r.patristic_z)}} (q=${{fmtQ(r.patristic_q)}})</span></div>`);
-        html.push(`<div class="z-item">${{zCell(r.physchem_z, r.is_physchem_outlier, r.is_physchem_outlier_fdr, r.physchem_q)}}<span>physchem ${{fmtZ(r.physchem_z)}} (q=${{fmtQ(r.physchem_q)}})</span></div>`);
-        html.push(`<div class="z-item">${{zCell(r.structural_z, r.is_structural_outlier, r.is_structural_outlier_fdr, r.structural_q)}}<span>structural ${{fmtZ(r.structural_z)}} (q=${{fmtQ(r.structural_q)}})</span></div>`);
+        html.push(`<div class="z-item">${{zCell(r.patristic_z, r.is_patristic_outlier, r.is_patristic_outlier_fdr, r.patristic_q)}}<span>patristic ${{fmtZ(r.patristic_z)}} (Δ ${{fmtEffect(r.patristic_effect)}})</span></div>`);
+        html.push(`<div class="z-item">${{zCell(r.physchem_z, r.is_physchem_outlier, r.is_physchem_outlier_fdr, r.physchem_q)}}<span>physchem ${{fmtZ(r.physchem_z)}} (Δ ${{fmtEffect(r.physchem_effect)}})</span></div>`);
+        html.push(`<div class="z-item">${{zCell(r.structural_z, r.is_structural_outlier, r.is_structural_outlier_fdr, r.structural_q)}}<span>structural ${{fmtZ(r.structural_z)}} (Δ ${{fmtEffect(r.structural_effect)}})</span></div>`);
         html.push('</div>');
         html.push(`<p style="font-size:12px;color:var(--muted);margin:0 0 8px 0"><strong>${{r.n_mod}}</strong>/3 modalities flagged</p>`);
         // Per-property physchem driver breakdown — same split-square sparkline as
@@ -1333,6 +1363,8 @@ def write_outlier_summary_csv(
             "n_mod_fdr": r.get("n_mod_fdr"),
             "max_z": r.get("max_z"),
             "min_q": r.get("min_q"),
+            "max_effect_pct": r.get("max_effect_pct"),
+            "max_calibrated": r.get("max_calibrated"),
             # Cross-domain (sibling) context — the `protein_domain_signature` 3-state
             # glyph is the canonical carrier the MCP + brief parse (o/-/·).
             "sibling_flagged": bool(r.get("sibling_flagged")),
@@ -1597,7 +1629,7 @@ def generate_gallery(
         "<th>patristic</th><th>physchem</th><th>structural</th>"
         '<th title="modalities flagging at z >= 3.5 (effect-size threshold)">z-sig-mod</th>'
         '<th title="modalities flagging at BH q <= 0.05 (FDR-controlled)">fdr-sig-mod</th>'
-        "<th>max z</th><th>min q</th><th>modalities</th>"
+        "<th>max z</th><th>effect pct</th><th>modalities</th>"
         '<th title="per-physchem-feature drivers — split square: top-right = marginal z (red higher / blue lower, dot at |z| ≥ 2), bottom-left = IsolationForest attribution share (greyscale, darker = larger, dot at ≥ 15%)">physchem drivers</th>'
         '<th class="hidden-col">flags</th>'
         "</tr></thead><tbody></tbody></table></section>"

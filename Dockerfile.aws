@@ -72,9 +72,18 @@ RUN pip install -e /opt/asp/asp-core && pip install -e /opt/asp/pipeline
 # runtime HOME.
 ENV MPLCONFIGDIR=/opt/asp/.cache/matplotlib \
     NUMBA_CACHE_DIR=/opt/asp/.cache/numba
+# The `null_reference._table()` call is a BUILD-TIME ASSERTION, not a cache warm:
+# the null lookup table ships inside the package and is read lazily, so a COPY or
+# .dockerignore change that dropped it would not surface until the TRIAGE reduce
+# ran on Batch — after every per-OG task had already completed. Reading it here
+# fails the build instead. Importing the module alone is not enough; the read is
+# behind an lru_cache and only happens on first use.
 RUN python -c "import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot; \
 import numba, llvmlite, shap, sklearn, scipy, numpy, pandas, Bio, ete3, tmtools; \
-import aspergillus_bioutility.lib.dispatch; print('caches warmed')"
+import aspergillus_bioutility.lib.dispatch; \
+from aspergillus_bioutility.lib import null_reference; \
+assert len(null_reference._table()) > 0, 'null_quantiles.csv missing or empty'; \
+print('caches warmed')"
 
 # Bake the trimmed CATH50 reference (~341 MB) + per-proteome present-genes lists
 # (~3 MB) at the base dir. ASP_BASE_DIR anchors config.py's relative reference
