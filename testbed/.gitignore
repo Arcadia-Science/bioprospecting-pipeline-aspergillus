@@ -1,5 +1,27 @@
 data/
-results/
+
+# Diagnostic output. Regenerable from the cached run, so the bulk stays out of
+# the repo: the per-row tables (divisor_*, group_z_stats_*, shape_<modality>,
+# local_structure), the *.csv.gz dumps, and every plot.
+#
+# The SUMMARY tables are the exception and are tracked deliberately. They are
+# the recorded before/after that PLAN_EMPIRICAL_NULL.md §1 rule 3 requires for
+# every production scoring change — the evidence a shipping decision rested on.
+# Ignoring them put that audit trail outside version control while the code it
+# justifies was inside it. ~7 KB in total; keep new summary tables in this list.
+#
+# NOTE: this must be `results/*`, not `results/` — git does not descend into an
+# excluded directory, so the negations below would not apply.
+results/*
+!results/effect_size.csv
+!results/gold_tier_impact.csv
+!results/lof_vs_current.csv
+!results/null_reference_stats.csv
+!results/rank_sum_vs_current.csv
+!results/shape_summary.csv
+!results/stability.csv
+!results/structural_transform_summary.csv
+
 *.parquet
 *.png
 __pycache__/

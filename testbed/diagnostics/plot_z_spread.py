@@ -35,6 +35,7 @@ Design notes, per the dataviz procedure:
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 import matplotlib
@@ -76,6 +77,17 @@ INK = "#292825"
 MUTED = "#8F8885"
 GRID = "#DBD1C3"
 
+#: Set by --structural-scale. "current" reads the pipeline's own z from data/; anything else
+#: reads that scale's recomputed z out of results/structural_rescored.csv.gz and appends a
+#: suffix to every output, so a re-plot sits BESIDE the baseline instead of overwriting it —
+#: the two have to be compared side by side to settle B1.
+STRUCTURAL_SCALE = "current"
+
+
+def _out(stem: str, ext: str = "png") -> Path:
+    suffix = "" if STRUCTURAL_SCALE == "current" else f"_struct-{STRUCTURAL_SCALE}"
+    return RESULTS / f"{stem}{suffix}.{ext}"
+
 
 def style() -> None:
     try:
@@ -107,6 +119,28 @@ def style() -> None:
 
 
 def load(m: str) -> pd.DataFrame:
+    """The modality's per-member z. For structural under a non-`current` scale this reads the
+    rescored table instead, so the figures test the transform rather than the shipped z.
+
+    The rescored table only carries rows the pipeline actually scored, and `rescore` skips
+    groups with fewer than 4 scored members, so a rescored column has strictly fewer non-null
+    rows than the baseline. `main` reports the difference rather than letting the comparison
+    quietly rest on different group sets.
+    """
+    if m == "structural" and STRUCTURAL_SCALE != "current":
+        p = RESULTS / "structural_rescored.csv.gz"
+        if not p.exists():
+            raise SystemExit(
+                f"missing {p} — run:\n"
+                "  python testbed/remediation/structural_transform.py --emit-z"
+            )
+        df = pd.read_csv(p, low_memory=False)
+        col = f"z_{STRUCTURAL_SCALE}"
+        if col not in df.columns:
+            raise SystemExit(f"{p} has no column {col!r} (has {sorted(df.columns)})")
+        df = df.drop(columns=["z"]).rename(columns={col: "z"})
+        return df[df.z.notna()]
+
     p = DATA / f"{m}.csv.gz"
     if not p.exists():
         raise SystemExit(f"missing {p} — run testbed/extract/fetch_modality_tables.py first")
@@ -237,7 +271,7 @@ def fig_spread_by_group(stats: dict[str, pd.DataFrame], frames: dict[str, pd.Dat
         fontsize=8,
         color=MUTED,
     )
-    out = RESULTS / "z_spread_by_group.png"
+    out = _out("z_spread_by_group")
     fig.savefig(out)
     plt.close(fig)
     return out
@@ -285,7 +319,7 @@ def fig_spread_summary(stats: dict[str, pd.DataFrame]) -> Path:
         color=INK,
         y=1.0,
     )
-    out = RESULTS / "z_spread_summary.png"
+    out = _out("z_spread_summary")
     fig.savefig(out)
     plt.close(fig)
     return out
@@ -324,7 +358,7 @@ def fig_z_vs_quantile(frames: dict[str, pd.DataFrame]) -> Path:
         fontsize=8,
         color=MUTED,
     )
-    out = RESULTS / "z_vs_quantile.png"
+    out = _out("z_vs_quantile")
     fig.savefig(out)
     plt.close(fig)
     return out
@@ -383,7 +417,7 @@ def fig_exceedance(frames: dict[str, pd.DataFrame]) -> Path:
         fontsize=8,
         color=MUTED,
     )
-    out = RESULTS / "z_exceedance_fraction.png"
+    out = _out("z_exceedance_fraction")
     fig.savefig(out)
     plt.close(fig)
     for m in MODALITIES:
@@ -396,10 +430,39 @@ def fig_exceedance(frames: dict[str, pd.DataFrame]) -> Path:
 
 
 def main() -> int:
+    global STRUCTURAL_SCALE
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument(
+        "--structural-scale",
+        default="current",
+        choices=("current", "logit", "log1m"),
+        help="which structural z to plot: the pipeline's own ('current', the default) or a "
+        "rescored column from results/structural_rescored.csv.gz. Non-default scales suffix "
+        "every output so the baseline figures are preserved for comparison.",
+    )
+    STRUCTURAL_SCALE = ap.parse_args().structural_scale
+
     style()
     RESULTS.mkdir(parents=True, exist_ok=True)
     frames = {m: load(m) for m in MODALITIES}
     stats = {m: group_stats(df) for m, df in frames.items()}
+
+    if STRUCTURAL_SCALE != "current":
+        # Guard the comparison: if the rescored structural covers a different set of groups
+        # than the baseline, a narrower fan could be attrition rather than the transform.
+        base = group_stats(pd.read_csv(DATA / "structural.csv.gz", low_memory=False).pipe(
+            lambda d: d[d.z.notna()]
+        ))
+        new = stats["structural"]
+        base_keys = set(map(tuple, base[["orthogroup", "domain"]].values))
+        new_keys = set(map(tuple, new[["orthogroup", "domain"]].values))
+        print(
+            f"  [scale] structural = {STRUCTURAL_SCALE!r}\n"
+            f"  [scale] groups: baseline {len(base_keys):,} -> rescored {len(new_keys):,} "
+            f"(dropped {len(base_keys - new_keys):,}, gained {len(new_keys - base_keys):,})\n"
+            f"  [scale] members: baseline {int(base.n.sum()):,} -> "
+            f"rescored {int(new.n.sum()):,}"
+        )
 
     for m in MODALITIES:
         s = stats[m]
@@ -408,7 +471,7 @@ def main() -> int:
             f"IQR span={s.iqr.min():.3g}–{s.iqr.max():.3g}  "
             f"max z span={s.z_max.min():.2f}–{s.z_max.max():,.0f}"
         )
-        s.to_csv(RESULTS / f"group_z_stats_{m}.csv", index=False)
+        s.to_csv(_out(f"group_z_stats_{m}", "csv"), index=False)
 
     for f in (
         fig_spread_by_group(stats, frames),

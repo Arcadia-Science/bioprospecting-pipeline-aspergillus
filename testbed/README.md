@@ -8,6 +8,77 @@ code and this plan are tracked.
 
 ---
 
+## 0. Plain-language summary
+
+**Read this first.** Everything below is the detailed version.
+
+### Why we're doing this
+
+The pipeline's job is to say "this protein is unusual for its family." It does that by scoring
+every protein against its own family, then flagging anything that scores above **3.5**. That
+one cutoff is used for every family in the run.
+
+For that to be fair, a score of 3.5 has to mean the same thing everywhere — as unusual in a
+family of rigidly conserved enzymes as in a sprawling, variable one. If it doesn't, the cutoff
+quietly picks on some families and lets others off, and the candidate list we pull lab work
+from is skewed. **That fairness is the only thing this testbed is checking.** Whether the
+biology is interesting is a separate question we're not touching here.
+
+### How we're checking it
+
+Three checks, each on one link in the chain, each done separately for the three scoring
+methods (never mixed together):
+
+| | What it asks | Plain version |
+|---|---|---|
+| **A1** | Is the data the right shape to score this way? | Is it lopsided, or piled against a ceiling? |
+| **A2** | Is the yardstick usable? | Is the "typical spread" we divide by big enough to mean anything? |
+| **A3** | Do scores mean the same thing across families? | Does 3.5 pick out the top 1% everywhere, or the top 1% here and the top 10% there? |
+| **A4** | Is the score→probability conversion right? | When we say "1 in 4,300", is it? |
+
+### What we've found
+
+- **Physicochemical scoring is broadly sound.** It's the reference for what "working" looks
+  like. Keep it.
+- **Structural scoring is broken, and we know exactly why.** Its raw measure (TM-score) is
+  capped at 1, and conserved families all bunch above 0.98. The yardstick is the family's own
+  typical spread — so in a tight family that yardstick is almost zero, and dividing by almost
+  zero gives huge scores. **The result is a score that measures how uniform the family is, not
+  how unusual the member is.** Proof: as scores climb from 3.5 to over 100, the actual
+  structural difference barely moves (0.037 → 0.102, where anything above 0.5 is still the same
+  fold), while the family's own average *rises*.
+- **Patristic scoring is different — its ranking is real, its numbers are nonsense.** Unlike
+  structural, the real differences do grow as the score grows. So the ordering can be trusted;
+  the magnitudes (up to 49,092) cannot.
+- **Rescaling structural helps but doesn't fix it.** Stretching out the squashed region near 1
+  brings the worst score from 1,807 down to 444 and makes families more comparable, but
+  structural is still about twice as unfair as physicochemical.
+- **One thing rescaling can never fix.** Converting a score to a probability uses a formula
+  that returns *exactly zero* above about 39. A probability of zero automatically passes the
+  significance filter, no questions asked. **252 results currently pass that way.** No amount
+  of rescaling helps, because the fault is in the conversion step, not the score.
+- **A side effect worth knowing:** every method's data is somewhat lopsided, physicochemical
+  included. So the fix for that last point applies to all three, not just as a rescue for
+  structural.
+
+### What this changes in practice
+
+Adopting the structural rescale moves the top-confidence ("gold tier") count from **1,533 to
+1,371**. All 162 that drop out are ones that only passed because of the zero-probability
+loophole. **None of the candidates written up so far changes status.**
+
+### The handful of terms worth knowing
+
+| Term | What it means here |
+|---|---|
+| **z-score** | How far a member sits from its family's middle, measured in units of that family's typical spread. |
+| **MAD** | The "typical spread" we divide by — the typical distance from the middle. Chosen over standard deviation because it isn't thrown off by the very outliers we're hunting. |
+| **TM-score** | Structural similarity, 0 to 1. Above 0.5 means "same fold". |
+| **FDR / BH** | The filter that controls how many flagged results are false alarms. It's what the broken probability conversion feeds. |
+| **Skew** | How lopsided a distribution is — a long tail one way. |
+
+---
+
 ## Ground rules
 
 1. **Every analysis is per modality.** Three separate tables, three separate fits, three
@@ -84,7 +155,8 @@ diagnostics match what the pipeline actually did.
 
 ### `extract/fetch_modality_tables.py`
 Pull the three artifact families for all orthogroups in a run, normalise into three tidy
-parquet files under `data/`, one per modality. Columns: identifiers, raw statistic, pipeline z,
+gzipped CSVs under `data/`, one per modality (pyarrow is not in the pipeline env and this
+did not warrant adding a dependency). Columns: identifiers, raw statistic, pipeline z,
 group size, plus per-modality extras (`length_filtered`, `n_valid_members`, `is_domain_poor`).
 Idempotent and cached; a re-run should be a no-op. ~430 OGs × ~3 files.
 
@@ -136,7 +208,7 @@ and a fix for one can worsen the other:
   decided by whether ties are *exact* or merely close, which is not a scientifically meaningful
   distinction.
 
-### A3 — `diagnostics/comparability.py`
+### A3 — `diagnostics/plot_z_spread.py`
 **Question:** does z = 3.5 mean the same thing in every group? This is the assumption the
 corpus-wide threshold and the pooled BH-FDR both rest on.
 
@@ -284,7 +356,7 @@ Non-negotiable, because these thresholds are load-bearing for conclusions alread
 
 | Step | Output | Blocking? |
 |---|---|---|
-| 1 | `extract/fetch_modality_tables.py` → three parquet tables | yes, everything depends on it |
+| 1 | `extract/fetch_modality_tables.py` → three gzipped CSVs | yes, everything depends on it |
 | 2 | A2 divisor census — the cheapest diagnostic with the clearest expected signal | no |
 | 3 | A1 shape + A3 comparability — the pair that decides whether B1 is needed | no |
 | 4 | A4 calibration + empirical-null fit — decides B3 | no |
@@ -534,7 +606,167 @@ physchem is proportionate throughout (top 0.74 against a median 0.30, on a stati
 Every claim about whether a z is trustworthy has to be checked against the raw statistic in
 its own units.
 
-### Still to do
-A1 (shape, formally — though the skew column above already indicates a fail for all three),
-A4 (calibration and the empirical-null fit), n-dependence, modality-specific checks, and the
-quarantined independence test.
+### A1 (shape) — done. `diagnostics/shape.py`
+
+MAD-z's constant 0.6745 makes MAD estimate the SD *of a normal*, and `p = ½erfc(z/√2)` then
+reads z off a standard normal. Both steps assume a roughly symmetric, unimodal group. Two skew
+measures, because at n = 40–130 they fail differently: **moment skew** is raised by the very
+outliers we want to find, so a high value is not by itself a standardisation problem; **Bowley
+skew** — `((q75−q50)−(q50−q25))/(q75−q25)`, bounded [−1,1] — describes the *bulk* and is blind
+to the tails, so it is the one that bears on whether MAD (itself a bulk statistic) is estimating
+what the z→p step assumes.
+
+| scale | moment skew | Bowley | % groups \|Bowley\| > 0.2 | excess kurtosis |
+|---|---|---|---|---|
+| physchem | 1.01 | 0.176 | 50.6% | 0.67 |
+| patristic | 1.21 | 0.236 | 64.4% | 1.14 |
+| structural | 2.49 | 0.368 | 73.8% | 6.70 |
+| structural `logit` | 1.65 | 0.306 | 70.3% | 2.59 |
+| structural `log1m` | 1.61 | 0.302 | 70.1% | 2.46 |
+
+**The advance prediction that A1 fails for all three is confirmed** — every modality's *bulk* is
+right-skewed in at least half its groups, physchem included. That matters for B3: the z→p step
+is not merely wrong for the two bad axes, it is somewhat wrong everywhere, so an empirical null
+is warranted for physchem too, not just as a rescue for structural.
+
+`log1m` improves structural on every shape statistic (kurtosis 6.70 → 2.46 is the biggest move)
+but leaves it worse than physchem, with 70% of groups still asymmetric.
+
+*Row-filter note:* the transformed scales must be computed on the same rows as the baseline
+(`z.notna() & raw.notna()`). Filtering on `raw` alone admits 4 groups the pipeline never scored
+and inflates the transformed skew — 1.61 becomes 2.04 — which would have understated the
+transform. The 1.61 here independently reproduces `structural_transform.py`'s median skew.
+
+### A3 re-plotted on the rescored structural — `plot_z_spread.py --structural-scale log1m`
+
+The stated adopt/reject gate for B1. Group set is unchanged (623 → 623, none dropped), so the
+comparison is not confounded by attrition. Fan metric = per-group IQR p90/p10 — how much the
+within-group scale differs across groups:
+
+| scale | A3 fan | median max z | max z | median % of group flagged | groups flagging nothing |
+|---|---|---|---|---|---|
+| **physchem (reference)** | **1.40** | 3.71 | 32 | 1.32% | 42% |
+| structural current | 3.04 | 14.44 | 1,807 | 9.3% | 8% |
+| structural `logit` | 2.57 | 6.86 | 460 | 6.58% | 19% |
+| structural `log1m` | 2.56 | 6.68 | 444 | 6.25% | 20% |
+
+`logit` and `log1m` are indistinguishable (2.57 vs 2.56); `log1m` wins on simplicity.
+
+**Verdict: adopt `log1m`, but B1 is not the single fix the plan expected.** It clears the gate —
+the fan narrows and A1 symmetry improves — and it compresses the pathological magnitudes (max z
+1,807 → 444), which drops the rows whose `p = ½erfc(z/√2)` underflows to exactly 0 from **554 to
+188**. That is a 66% reduction, **not** elimination: `erfc` underflows above z ≈ 39, and 188
+structural rows plus patristic's untouched 64 still auto-pass BH on a p of exactly zero. The
+gold-tier effect is 1,533 → 1,371, the 162 rows that rode the underflow, none gained.
+
+**This is the argument for B3 being mandatory rather than optional.** No transform that leaves z
+above 39 can fix the underflow, because the failure is in the p-value function, not the scale.
+
+But structural still sits at 1.8× physchem's fan, z ≥ 3.5 still selects 6.25% of a median
+group against physchem's 1.32%, and 70% of groups remain asymmetric. Read the *width* of the
+bundle in `z_vs_quantile_struct-log1m.png`, not its height: the vertical extent shrinks a lot,
+the width at the 3.5 line only modestly.
+
+So **B2 (resolution gate) and B3 (empirical null) are still required for structural** — the
+plan's §4 framing of B1 as "the most likely single fix" and "highest-expected-value change" was
+half right: highest-value, not sufficient. Recording that as a failed prediction, per §5.
+
+### Shipped, 2026-08-27
+
+**B1 (`log1m`) is now the production structural scale.**
+`lib/structural_peripherality.py` MAD-z's `log(1 − mean_tm)` instead of `−mean_tm`, via
+`_structural_z_input`. TM is clipped to `[1e-6, 1−1e-6]` so an exact 1.0 cannot produce
+`log(0)`. `STRUCTURAL_Z_SCALE = "neg_tm"` reverts it in one line, and that path was verified
+to reproduce the shipped z bit-for-bit (max 1,807.0 on both). The adopted scale reproduces the
+testbed figures exactly: max z 443.9, median max-z 6.68, median domain flag rate 9.33% → 6.25%.
+
+*Newly measured cost, recorded in `SCORING_OPTIONS.md` §5.1:* the rescale is less stable than the
+scale it replaces — clade-drop retention falls 92% → 82%, because compressing the extremes moves
+members closer to the fixed 3.5 line. The comparability and underflow gains are larger, so this
+is not a reason to revert, but it strengthens the case for replacing the fixed cutoff.
+
+**A4 partially addressed — the p-value is now computed in log space.**
+`lib/triage.py` uses `log_ndtr(-z)` and runs Benjamini-Hochberg on log p
+(`_bh_log_qvalues`), emitting `<modality>_log_p`, `<modality>_log_q` and `min_log_q` alongside
+the existing linear columns.
+
+**This does NOT fix the free pass, and an earlier note here implying it would was wrong.**
+Verified across all three modalities on the cached run: **zero** BH pass/fail decisions change,
+and `p` matches the old `erfc` values to 1×10⁻¹³ relative. The 554 structural and 64 patristic
+rows that underflow pass either way, because under the normal model their p genuinely *is*
+astronomically small — log p reaches −1.6×10⁶. The underflow is a *marker* of the model failing
+at those z, not the mechanism by which those rows pass. Only an empirical null fixes the pass.
+
+What log space does buy is ordering. Those 554 rows were a single tie at `p = 0`, so `min_q` —
+which the briefs and the MCP layer display — could not rank them at all. All 554 now separate.
+
+### Shipped, 2026-08-28 — p censored, effect size reported, degenerate groups marked
+
+Completes the underflow work. `lib/triage.py` now floors p at `P_CENSOR_Z = 8`, emitting
+`<modality>_p_censored`. The justification is about decisions rather than statistics: the smallest
+p any decision depends on is α/N ≈ 1.1×10⁻⁶, and z = 8 sits nine orders of magnitude below that,
+so censoring cannot move a flag — verified across all three modalities, zero decisions changed,
+and no row retains `p == 0.0`. A guard raises if the constant is lowered to where it could matter.
+
+Also added: `<modality>_effect` (raw gap from the family median, oriented so peripheral is
+positive) and `<modality>_degenerate_scale` (MAD under 1% of the corpus median; 4 patristic
+groups, 1 structural, 0 physchem — marked, never dropped).
+
+**Two hypotheses were tested and refuted on the way**, both recorded in
+`PLAN_EMPIRICAL_NULL.md` §4.1: there is no measurement-precision floor to gate on (TM-align
+resolves to 3×10⁻⁹, far below any group MAD), and a minimum effect size does not remove the
+pathological rows (they have *large* effects — median 0.056 TM — and are real outliers in tight
+families).
+
+**Correction, 2026-09-08 — censoring cancels the ordering the 2026-08-27 entry claims.** Those two
+entries were written a day apart and conflict; this one wins, because it describes what the code
+does. Censoring is applied *before* BH, and BH cannot break a tie it was not given, so every row
+above z = 8 now shares one `log_q` — a **wider** set than the 554 that underflowed at z ≈ 39. The
+"all 554 now separate" claim above no longer holds, and `min_log_q`'s comment in `lib/triage.py`
+("keeps them ordered") is false. Confirmed on a 45k-row simulation: 8 distinct `log_q` among the
+extreme rows uncensored, 1 censored.
+
+The redundancy also runs the other way. Once p is floored at 6.2×10⁻¹⁶, the smallest quantity BH
+computes is ≈ 2.8×10⁻¹¹, nowhere near underflow — so plain `_bh_qvalues` on censored p returns
+results identical to `exp(_bh_log_qvalues(·))` to 1×10⁻⁹ relative. **The log-space machinery is
+solving a problem the censoring already removed.** The two changes point in opposite directions on
+the same rows (preserve the distinctions / erase them as meaningless), and the second one wins.
+
+**Resolved the same day.** Kept censoring, deleted `_bh_log_qvalues` / `_log_p` / `_log_q` /
+`min_log_q`, and reverted the p computation to plain `0.5 · erfc(z/√2)` — the underflow region sits
+entirely above `P_CENSOR_Z`, so the floor repairs it and no log-space path is needed. The extreme
+tail is ranked by z or `_effect`, which is what `P_CENSOR_Z`'s docstring already instructed and what
+`cross_modality` already sorted by (`max_z`, never `min_q`). Net effect on the p-value layer versus
+the last committed state: one constant, one boolean column, and a guard. Flags pinned by test
+against the uncensored implementation; nothing downstream sorts on q.
+
+**A further reason it is low stakes: the FDR layer is not filtering anything.** Simulated on
+realistic heavy tails, BH at α = 0.05 begins passing rows at z ≈ 2.7 (structural-like, 6.3% tail)
+and z ≈ 3.2 (physchem-like, 1.3% tail) — *below* the z ≥ 3.5 line. So `is_<modality>_outlier_fdr`
+passes everything the z rule passes plus a few more, and the "gold tier" (both schemes agreeing)
+reduces in practice to the z rule alone. This is the same too-narrow-null result seen from the other
+side: BH is adaptive, so a null that over-produces small p makes the procedure *more* permissive,
+not less. The one thing it does genuinely buy is a modality-level guard — on a pure-noise column it
+correctly passes 0 rows where z ≥ 3.5 still passes ~10. Recorded in `METHODS.md`.
+
+**And the calibration question got a real answer.** `diagnostics/effect_size.py`: z ≥ 3.5 selects
+2.40% / 5.22% / 9.10% of rows against the 0.023% a standard normal implies, and the *shoulders* —
+not just the tails — are wide on all three axes, physchem included. That cannot be real signal.
+**The null is too narrow everywhere we use it**, which makes the empirical null necessary rather
+than optional. Separately, 29% of structural flags rest on a TM gap below 0.01, which is not a
+structural distinction worth claiming.
+
+### Still to do → now planned in `PLAN_EMPIRICAL_NULL.md`
+
+A4 proper (the empirical-null fit) — needed for all three modalities, not just structural, and
+now the only remaining route to the underflowing rows; the patristic rescale (`log(mean_dist)`);
+B2's resolution gate for the degenerate groups a transform cannot help (OG0001458 domain1: 42
+leaves, MAD 2.6×10⁻⁶, z = 49,092); n-dependence; modality-specific checks; and the quarantined
+independence test.
+
+All of the above are now sequenced in **`PLAN_EMPIRICAL_NULL.md`**, which is the plan of record
+for the next phase. Two things there change the shape of this list: the resolution gate moves
+*ahead* of the null fit (degenerate groups would otherwise contaminate it), and the plan is
+explicit that **no ground-truth benchmark is coming**, so every criterion we decide on is
+self-referential. That is a permanent property of the project now, not a temporary gap — see
+that document's §3 for what it costs and §1 for the shipping rule that replaces it.

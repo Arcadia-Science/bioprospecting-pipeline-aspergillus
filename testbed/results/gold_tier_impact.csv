@@ -1,0 +1,4 @@
+scale,rows,per_axis_z,per_axis_fdr,cross_z,cross_fdr,triple_z,gold,p_underflow
+z_current,45816,"{'physchem': 1070, 'patristic': 2379, 'structural': 5247}","{'physchem': 1828, 'patristic': 3797, 'structural': 6897}",1533,2535,384,1533,"{'physchem': 0, 'patristic': 64, 'structural': 554}"
+z_logit,45816,"{'physchem': 1070, 'patristic': 2379, 'structural': 4093}","{'physchem': 1828, 'patristic': 3797, 'structural': 5603}",1378,2321,358,1378,"{'physchem': 0, 'patristic': 64, 'structural': 192}"
+z_log1m,45816,"{'physchem': 1070, 'patristic': 2379, 'structural': 4051}","{'physchem': 1828, 'patristic': 3797, 'structural': 5541}",1371,2303,356,1371,"{'physchem': 0, 'patristic': 64, 'structural': 188}"
