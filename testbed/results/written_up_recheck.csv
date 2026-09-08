@@ -1,0 +1,7 @@
+candidate,orthogroup,domain,member,in_scored_subset,z_current,z_logit,z_log1m,status_current,status_logit,status_log1m,status_changed
+APRT (A. sclerotialis),OG0005043,domain1,A0A3A2Z9P2,True,-0.035228508768738745,-0.03417539956474361,-0.03422129181669092,clean,clean,clean,False
+Thr deaminase (A. rambellii),OG0002921,domain2,A0A0F8X9N6,True,0.3816415882854155,0.37814240358577406,0.37816538313879183,clean,clean,clean,False
+ITPase (A. terreus),OG0001086,domain1,A0A5M3YLF9,True,0.795416450782359,0.6745,0.6745,clean,clean,clean,False
+aminopeptidase P (A. bertholletiae),OG0003018,domain1,A0A5N7B2M9,True,-0.7332103079203253,-0.7512534428496174,-0.7512667199573813,clean,clean,clean,False
+acyl-CoA DH (A. neoniger),OG0004084,domain3,A0A318YDI2,True,0.15868871760798578,0.1591788997992689,0.15919369992832663,clean,clean,clean,False
+MR/MLE catalytic (A. tanneri),OG0002039,domain1,A0A4S3JV82,True,46.47037596526028,22.47000818478568,22.242481824104413,flag,flag,flag,False

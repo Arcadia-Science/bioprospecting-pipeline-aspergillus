@@ -21,6 +21,7 @@ results/*
 !results/shape_summary.csv
 !results/stability.csv
 !results/structural_transform_summary.csv
+!results/written_up_recheck.csv
 
 *.parquet
 *.png

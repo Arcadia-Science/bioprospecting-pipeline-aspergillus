@@ -175,12 +175,19 @@ def main() -> int:
               f"(was {int((base & both).sum()):,})   gained {gained:,}  lost {lost:,}")
 
     # ---- the written-up candidates
+    #
+    # PLAN_EMPIRICAL_NULL.md §1 rule 4 requires this recheck to be *reported*, so
+    # it is written out and not only printed — a status change that exists solely
+    # in a terminal scrollback is not a recorded finding.
     print("\n[candidates] structural z for the briefs written this month")
     print(f"{'candidate':>36} {'current':>9} {'logit':>9} {'log1m':>9}  flag change")
     key = out.set_index(["orthogroup", "domain", "member"])
+    recheck = []
     for k, label in WRITTEN_UP.items():
         if k not in key.index:
             print(f"{label:>36}   (not in the scored subset)")
+            recheck.append({"candidate": label, "orthogroup": k[0], "domain": k[1],
+                            "member": k[2], "in_scored_subset": False})
             continue
         r = key.loc[k]
         r = r.iloc[0] if isinstance(r, pd.DataFrame) else r
@@ -190,6 +197,18 @@ def main() -> int:
         changed = "" if (was == now_l == now_m) else f"  <-- {was} -> {now_l}/{now_m}"
         print(f"{label:>36} {r.z_current:>9.2f} {r.z_logit:>9.2f} {r.z_log1m:>9.2f}"
               f"  {was}{changed}")
+        recheck.append({
+            "candidate": label, "orthogroup": k[0], "domain": k[1], "member": k[2],
+            "in_scored_subset": True,
+            "z_current": r.z_current, "z_logit": r.z_logit, "z_log1m": r.z_log1m,
+            "status_current": was, "status_logit": now_l, "status_log1m": now_m,
+            "status_changed": was != now_m,
+        })
+    recheck_df = pd.DataFrame(recheck)
+    recheck_df.to_csv(RESULTS / "written_up_recheck.csv", index=False)
+    n_changed = int(recheck_df.get("status_changed", pd.Series(dtype=bool)).sum())
+    print(f"\n  {n_changed} of {len(recheck_df)} written-up candidate(s) change status under log1m")
+    print(f"  -> {(RESULTS / 'written_up_recheck.csv').relative_to(REPO)}")
 
     if args.emit_z:
         keep = ["orthogroup", "domain", "member", "raw", "n_group", "z", *cols]
