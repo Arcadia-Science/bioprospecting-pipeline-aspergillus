@@ -9,9 +9,39 @@ For each domain tree we already write (in `domain_rf`):
   * `paths.domain_patristic_long(og, domain)` — long-form `(gene_a, gene_b, dist)`
 
 Each leaf's `mean_dist = matrix.mean(axis=1)` is a per-protein "how far am I from
-the rest of this domain's family" metric. We then MAD-z it (Iglewicz-Hoaglin
-robust z-score) within the domain, exactly mirroring `domain_properties._mad_z`.
-High z (one-sided) = the leaf sits unusually far from the cluster — a phylogenetic outlier.
+the rest of this domain's family" metric. We then MAD-z **`sqrt(mean_dist)`**
+(Iglewicz-Hoaglin robust z-score) within the domain, mirroring
+`domain_properties._mad_z`. High z (one-sided) = the leaf sits unusually far from
+the cluster — a phylogenetic outlier.
+
+**Why `sqrt(mean_dist)` and not `mean_dist`.** Unlike TM this statistic has no upper
+bound to crowd against, so it never suffered structural's cap-crowding — but its
+within-group distribution is right-skewed (median skew 1.21, 64% of groups asymmetric)
+and it is less comparable across families than the physchem axis (A3 fan 1.81 against
+1.40). A mild compression of the right tail moves every statistic toward the simulated
+ideal from `testbed/diagnostics/null_reference.py`:
+
+    scale        med max z   med skew   % of median group flagged   % groups flagging   fan
+    TARGET            3.90       0.60                        1.5%               59.0%  1.40
+    mean_dist         4.55       1.21                        2.6%               67.3%  1.81
+    sqrt (adopted)    3.88       1.00                        1.3%               57.3%  1.73
+    log               3.32       0.81                        0.0%               46.4%  1.66
+
+**Why `sqrt` rather than `log`,** which is the direct analogue of what structural
+adopted: `log` is better on symmetry and comparability but **overshoots the flag
+rate** — under it the median family flags nothing at all, and only 46% of groups flag
+against the ~59% the simulated ideal implies. That overshoot costs more here than it
+would have for structural, because `triage.cross_modality` sorts on
+`n_modalities_flagging` first, so every flag this axis loses moves a row down an
+agreement tier. On mean relative distance from the five targets: `sqrt` 0.21, `log`
+0.38, current 0.47. Established in `testbed/remediation/patristic_transform.py`.
+
+Purely subtractive, like the structural rescale: 2,379 flags → 1,889, with 490 lost
+and **none gained**, so it retracts over-flagging rather than discovering anything new.
+None of the six written-up candidates changes status. It does NOT fix the degenerate
+groups — `OG0001458 domain1` still reaches z = 26,065 (from 49,092), because a MAD of
+3e-6 is not something a monotone rescale can repair; `triage`'s
+`patristic_degenerate_scale` marks those. Revert with `PATRISTIC_Z_SCALE = "raw"`.
 
 **Small-N behaviour.** Domains with fewer than the configured minimum number of
 leaves (`cfg.analysis.filters.min_members.patristic`) get one row per leaf with
@@ -60,6 +90,34 @@ MODES: set[str] = {"full", "domain_only"}
 #: as the physchem and structural sister modalities.
 #: Modality-specific alias of the canonical threshold (see peripherality_common).
 DEFAULT_PATRISTIC_Z_THRESHOLD = _CANONICAL_THRESHOLD
+
+#: Which quantity gets MAD-z'd. `"sqrt"` is the adopted scale (see the module
+#: docstring for the evidence); `"raw"` is the pre-2026-09 behaviour, kept as a
+#: one-line revert rather than deleted — mirrors `STRUCTURAL_Z_SCALE`.
+PATRISTIC_Z_SCALE: str = "sqrt"
+
+#: `mean_dist` is a patristic distance and cannot be negative, but a zero-length
+#: tree can produce an exact 0.0, which `log` would send to -inf. Clipped so the
+#: `"log"` option stays defined; at 1e-12 the clip binds only on genuine zeros,
+#: which are degenerate groups the resolution gate marks anyway.
+_DIST_EPS: float = 1e-12
+
+
+def _patristic_z_input(mean_dist: np.ndarray, scale: str = PATRISTIC_Z_SCALE) -> np.ndarray:
+    """The quantity to MAD-z. Peripheral is HIGH `mean_dist` on every scale here.
+
+    All three options are monotone increasing in `mean_dist`, so they agree on the
+    ORDER of leaves within a domain and differ only in spacing — which is the point,
+    since the spacing is what the MAD divides by. NaNs pass through.
+    """
+    v = np.clip(np.asarray(mean_dist, dtype=float), _DIST_EPS, None)
+    if scale == "raw":
+        return v
+    if scale == "sqrt":
+        return np.sqrt(v)
+    if scale == "log":
+        return np.log(v)
+    raise ValueError(f"unknown PATRISTIC_Z_SCALE {scale!r}; expected 'sqrt', 'log' or 'raw'")
 
 
 #: Filename pattern for per-(OG, domain) patristic matrices written by
@@ -174,7 +232,9 @@ def compute_for_og(og: str, *, cfg: Config) -> pd.DataFrame:
             # leaves for MAD-z to be statistically meaningful.
             zs = np.full(n_leaves, np.nan)
         else:
-            zs = _mad_z(mean_dist.to_numpy())
+            # `sqrt(mean_dist)` by default — see the module docstring. Monotone,
+            # so the within-domain ordering is identical to the raw scale.
+            zs = _mad_z(_patristic_z_input(mean_dist.to_numpy()))
 
         dom_label = f"domain{d}"
         for leaf, mdist, medd, z in zip(matrix.index, mean_dist, median_dist, zs, strict=True):

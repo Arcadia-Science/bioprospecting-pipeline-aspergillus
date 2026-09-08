@@ -1,0 +1,7 @@
+candidate,z_current,z_log,z_sqrt,status_current,status_log,status_sqrt,status_changed
+APRT (A. sclerotialis),1.5576691230864,1.3496765450473522,1.4495409263764707,clean,clean,clean,False
+Thr deaminase (A. rambellii),1.123000707922513,1.062375172909377,1.1089351368565277,clean,clean,clean,False
+ITPase (A. terreus),1.1490586060507062,1.079217408731797,1.1070169154895761,clean,clean,clean,False
+aminopeptidase P (A. bertholletiae),-0.2063873872453687,-0.1977823785058504,-0.20206775898473273,clean,clean,clean,False
+acyl-CoA DH (A. neoniger),-0.028282720495626846,-0.030324761957271,-0.029419877886766106,clean,clean,clean,False
+MR/MLE catalytic (A. tanneri),27.073177720237418,10.158521074864057,16.147169959626666,flag,flag,flag,False
