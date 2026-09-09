@@ -49,8 +49,11 @@ from aspergillus_bioutility.lib.structural_peripherality import (  # noqa: E402
 
 Z_THRESHOLD = 3.5
 #: raw statistic, and whether HIGH means peripheral — mirrors triage._RAW_STATISTIC
-MODALITIES = {"physchem": ("iso", True), "patristic": ("subs/site", True),
-              "structural": ("TM", False)}
+MODALITIES = {
+    "physchem": ("iso", True),
+    "patristic": ("subs/site", True),
+    "structural": ("TM", False),
+}
 STRUCTURAL_FLOORS = (0.01, 0.02, 0.05, 0.10)
 
 
@@ -75,25 +78,38 @@ def scored(modality: str) -> pd.DataFrame:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--threshold", type=float, default=Z_THRESHOLD)
     args = ap.parse_args()
 
     rows = []
     print("1. EFFECT SIZE AMONG FLAGGED ROWS (raw units, family median to member)\n")
-    print(f"   {'modality':<11} {'unit':>10} {'flags':>7} {'p10':>9} {'median':>9} "
-          f"{'p90':>9} {'max':>9}")
+    print(
+        f"   {'modality':<11} {'unit':>10} {'flags':>7} {'p10':>9} {'median':>9} "
+        f"{'p90':>9} {'max':>9}"
+    )
     tables = {}
     for m, (unit, _) in MODALITIES.items():
         t = scored(m)
         tables[m] = t
         f = t[t.z >= args.threshold]
-        print(f"   {m:<11} {unit:>10} {len(f):>7,} {f.effect.quantile(.10):>9.4f} "
-              f"{f.effect.median():>9.4f} {f.effect.quantile(.90):>9.4f} {f.effect.max():>9.4f}")
-        rows.append(dict(modality=m, unit=unit, n_flagged=len(f),
-                         effect_p10=f.effect.quantile(.10), effect_median=f.effect.median(),
-                         effect_p90=f.effect.quantile(.90), effect_max=f.effect.max()))
+        print(
+            f"   {m:<11} {unit:>10} {len(f):>7,} {f.effect.quantile(.10):>9.4f} "
+            f"{f.effect.median():>9.4f} {f.effect.quantile(.90):>9.4f} {f.effect.max():>9.4f}"
+        )
+        rows.append(
+            dict(
+                modality=m,
+                unit=unit,
+                n_flagged=len(f),
+                effect_p10=f.effect.quantile(0.10),
+                effect_median=f.effect.median(),
+                effect_p90=f.effect.quantile(0.90),
+                effect_max=f.effect.max(),
+            )
+        )
 
     f = tables["structural"][tables["structural"].z >= args.threshold]
     print("\n   Structural is the one with interpretable units. TM > 0.5 = same fold;")
@@ -102,12 +118,16 @@ def main() -> int:
     for fl in STRUCTURAL_FLOORS:
         n = int((f.effect >= fl).sum())
         print(f"   {fl:>16.2f} {f'{n:,} / {len(f):,}':>18} {100 * n / len(f):>7.0f}%")
-    print(f"\n   -> {100 * (f.effect < STRUCTURAL_FLOORS[0]).mean():.0f}% of structural flags rest "
-          f"on a TM gap below {STRUCTURAL_FLOORS[0]}.")
+    print(
+        f"\n   -> {100 * (f.effect < STRUCTURAL_FLOORS[0]).mean():.0f}% of structural flags rest "
+        f"on a TM gap below {STRUCTURAL_FLOORS[0]}."
+    )
 
     print("\n\n2. IS THE STANDARD NORMAL NULL DEFENSIBLE AT THE THRESHOLD?\n")
-    print(f"   Under N(0,1), z >= {args.threshold} selects "
-          f"{100 * norm.sf(args.threshold):.3f}% of rows. Observed:\n")
+    print(
+        f"   Under N(0,1), z >= {args.threshold} selects "
+        f"{100 * norm.sf(args.threshold):.3f}% of rows. Observed:\n"
+    )
     print(f"   {'modality':<11} {'selected':>9} {'ratio to null':>14}")
     for m, t in tables.items():
         obs = float((t.z >= args.threshold).mean())
@@ -116,13 +136,23 @@ def main() -> int:
     print("\n   Observed quantiles vs the normal's. The IQR is near-normal BY CONSTRUCTION")
     print("   (MAD-z calibrates the inner half), so the shoulders are the real test:\n")
     print(f"   {'modality':<11} {'IQR':>7} {'q90':>8} {'q95':>8} {'q99':>8}")
-    print(f"   {'N(0,1)':<11} {norm.ppf(.75) - norm.ppf(.25):>7.2f} {norm.ppf(.90):>8.2f} "
-          f"{norm.ppf(.95):>8.2f} {norm.ppf(.99):>8.2f}")
+    print(
+        f"   {'N(0,1)':<11} {norm.ppf(.75) - norm.ppf(.25):>7.2f} {norm.ppf(.90):>8.2f} "
+        f"{norm.ppf(.95):>8.2f} {norm.ppf(.99):>8.2f}"
+    )
     for m, t in tables.items():
         q25, q75, q90, q95, q99 = np.percentile(t.z.to_numpy(), [25, 75, 90, 95, 99])
         print(f"   {m:<11} {q75 - q25:>7.2f} {q90:>8.2f} {q95:>8.2f} {q99:>8.2f}")
-        rows.append(dict(modality=m, selected_pct=100 * float((t.z >= args.threshold).mean()),
-                         iqr=q75 - q25, q90=q90, q95=q95, q99=q99))
+        rows.append(
+            dict(
+                modality=m,
+                selected_pct=100 * float((t.z >= args.threshold).mean()),
+                iqr=q75 - q25,
+                q90=q90,
+                q95=q95,
+                q99=q99,
+            )
+        )
 
     print("\n   The shoulders are wide on ALL THREE axes, physchem included. That cannot be")
     print("   explained as real signal — it would require ~10% of every family to be genuine")

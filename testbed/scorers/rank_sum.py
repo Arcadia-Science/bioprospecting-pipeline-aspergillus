@@ -104,11 +104,13 @@ def rank_frac(D: np.ndarray) -> np.ndarray:
 
 def fan(per_group_z: list[np.ndarray]) -> float:
     """A3 comparability: p90/p10 of the per-family IQR of z. 1.0 = perfectly comparable."""
-    iqrs = np.array([
-        np.subtract(*np.percentile(z[np.isfinite(z)], [75, 25]))
-        for z in per_group_z
-        if np.isfinite(z).sum() >= 4
-    ])
+    iqrs = np.array(
+        [
+            np.subtract(*np.percentile(z[np.isfinite(z)], [75, 25]))
+            for z in per_group_z
+            if np.isfinite(z).sum() >= 4
+        ]
+    )
     iqrs = iqrs[iqrs > 0]
     if len(iqrs) < 10:
         return float("nan")
@@ -116,8 +118,9 @@ def fan(per_group_z: list[np.ndarray]) -> float:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--per-stratum", type=int, default=12)
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--seed", type=int, default=0)
@@ -136,10 +139,15 @@ def main() -> int:
     print("   SD of rank-sum z within a family; should be ~1.0 if the Wilcoxon")
     print("   variance applies. Anything else means the shared-endpoint dependence")
     print("   breaks it and B1b needs an empirical null after all.\n")
-    print(f"     median {np.median(ratios):.3f}   IQR {np.percentile(ratios, 25):.3f}"
-          f"-{np.percentile(ratios, 75):.3f}   range {ratios.min():.3f}-{ratios.max():.3f}")
-    verdict = ("null is USABLE" if 0.8 <= np.median(ratios) <= 1.25
-               else "null is WRONG — needs empirical calibration")
+    print(
+        f"     median {np.median(ratios):.3f}   IQR {np.percentile(ratios, 25):.3f}"
+        f"-{np.percentile(ratios, 75):.3f}   range {ratios.min():.3f}-{ratios.max():.3f}"
+    )
+    verdict = (
+        "null is USABLE"
+        if 0.8 <= np.median(ratios) <= 1.25
+        else "null is WRONG — needs empirical calibration"
+    )
     print(f"     -> {verdict}\n")
 
     # ---- Comparability (§5.3) ----------------------------------------------
@@ -173,25 +181,38 @@ def main() -> int:
     print("4. STABILITY (§5.1) — same resampling as stability.py, same threshold rule")
     print(f"   {'scorer':>12} {'resampling':>12} {'retained':>9} {'new flags':>10} {'overlap':>9}")
     rows = []
-    for name, scorer, thr in (("current", current_z, Z_THRESHOLD),
-                              ("rank sum", rank_sum_z, float(cut))):
+    for name, scorer, thr in (
+        ("current", current_z, Z_THRESHOLD),
+        ("rank sum", rank_sum_z, float(cut)),
+    ):
         for scheme in ("random10", "clade"):
             r = run_scheme(fams, scheme, scorer, thr, args.reps, args.seed)
             if not r:
                 continue
             r["scorer"] = name
             rows.append(r)
-            print(f"   {name:>12} {scheme:>12} {r['retention']:>8.0f}% "
-                  f"{r['new_flag']:>9.1f}% {r['jaccard']:>8.0f}%")
+            print(
+                f"   {name:>12} {scheme:>12} {r['retention']:>8.0f}% "
+                f"{r['new_flag']:>9.1f}% {r['jaccard']:>8.0f}%"
+            )
 
     RESULTS.mkdir(parents=True, exist_ok=True)
     summary = pd.DataFrame(rows)
     summary.to_csv(RESULTS / "rank_sum_vs_current.csv", index=False)
-    per_member = pd.concat([
-        pd.DataFrame(dict(orthogroup=f["orthogroup"], domain=f["domain"],
-                          member=f["members"], z_current=zc, z_ranksum=zr))
-        for f, zc, zr in zip(fams, cur, rsz, strict=False)
-    ])
+    per_member = pd.concat(
+        [
+            pd.DataFrame(
+                dict(
+                    orthogroup=f["orthogroup"],
+                    domain=f["domain"],
+                    member=f["members"],
+                    z_current=zc,
+                    z_ranksum=zr,
+                )
+            )
+            for f, zc, zr in zip(fams, cur, rsz, strict=False)
+        ]
+    )
     per_member.to_csv(RESULTS / "rank_sum_per_member.csv.gz", index=False)
     print("\n  -> testbed/results/rank_sum_vs_current.csv")
     print("  -> testbed/results/rank_sum_per_member.csv.gz")

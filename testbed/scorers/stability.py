@@ -107,8 +107,9 @@ def evaluate(D: np.ndarray, drop: np.ndarray, scorer, threshold: float) -> dict 
     )
 
 
-def run_scheme(fams: list[dict], scheme: str, scorer, threshold: float,
-               reps: int, seed: int) -> dict:
+def run_scheme(
+    fams: list[dict], scheme: str, scorer, threshold: float, reps: int, seed: int
+) -> dict:
     rng = np.random.default_rng(seed)
     acc = []
     for f in fams:
@@ -139,27 +140,36 @@ def run_scheme(fams: list[dict], scheme: str, scorer, threshold: float,
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--per-stratum", type=int, default=12)
     ap.add_argument("--reps", type=int, default=5, help="replicates per family per scheme")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--threshold", type=float, default=Z_THRESHOLD)
-    ap.add_argument("--scales", nargs="+", default=["neg_tm", "log1m"],
-                    help="neg_tm reproduces the pre-rescale numbers; log1m is what ships now")
+    ap.add_argument(
+        "--scales",
+        nargs="+",
+        default=["neg_tm", "log1m"],
+        help="neg_tm reproduces the pre-rescale numbers; log1m is what ships now",
+    )
     args = ap.parse_args()
 
     fams = load_sample(per_stratum=args.per_stratum, seed=args.seed)
     if not fams:
         raise SystemExit("no families loaded — check S3 access")
-    print(f"{len(fams)} families, {sum(len(f['members']) for f in fams)} members, "
-          f"z >= {args.threshold}\n")
+    print(
+        f"{len(fams)} families, {sum(len(f['members']) for f in fams)} members, "
+        f"z >= {args.threshold}\n"
+    )
 
     rows = []
     for scale in args.scales:
         print(f"scale = {scale}")
-        print(f"  {'resampling':>14} {'reps':>5} {'flagged':>8} {'retained':>9} "
-              f"{'new flags':>10} {'set overlap':>12}")
+        print(
+            f"  {'resampling':>14} {'reps':>5} {'flagged':>8} {'retained':>9} "
+            f"{'new flags':>10} {'set overlap':>12}"
+        )
         scorer = (lambda s: lambda D: current_z(D, s))(scale)
         for scheme in ("random10", "random20", "clade"):
             r = run_scheme(fams, scheme, scorer, args.threshold, args.reps, args.seed)
@@ -167,8 +177,10 @@ def main() -> int:
                 continue
             r["scale"] = scale
             rows.append(r)
-            print(f"  {scheme:>14} {r['replicates']:>5} {r['n_flagged_tested']:>8} "
-                  f"{r['retention']:>8.0f}% {r['new_flag']:>9.1f}% {r['jaccard']:>11.0f}%")
+            print(
+                f"  {scheme:>14} {r['replicates']:>5} {r['n_flagged_tested']:>8} "
+                f"{r['retention']:>8.0f}% {r['new_flag']:>9.1f}% {r['jaccard']:>11.0f}%"
+            )
         print()
 
     print("Read retention and set-overlap as different claims: retention is whether an")

@@ -28,7 +28,6 @@ spans and the thickness and symmetry of the density ribbon.
 """
 
 from __future__ import annotations
-
 import argparse
 import sys
 from pathlib import Path
@@ -129,8 +128,12 @@ def panel(ax, m: str, df: pd.DataFrame, yedges: np.ndarray, row: str) -> pd.Data
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--contamination", type=float, default=0.02,
-                    help="per-member probability of being a genuine outlier in row 3")
+    ap.add_argument(
+        "--contamination",
+        type=float,
+        default=0.02,
+        help="per-member probability of being a genuine outlier in row 3",
+    )
     ap.add_argument("--shift", type=float, default=4.0, help="how far those members are shifted")
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
@@ -138,9 +141,7 @@ def main() -> int:
     style()
     RESULTS.mkdir(parents=True, exist_ok=True)
     observed = {m: load(m) for m in MODALITIES}
-    sizes = {
-        m: observed[m].groupby(["orthogroup", "domain"]).size().tolist() for m in MODALITIES
-    }
+    sizes = {m: observed[m].groupby(["orthogroup", "domain"]).size().tolist() for m in MODALITIES}
 
     fig, axes = plt.subplots(3, 3, figsize=(15.4, 11.2))
     fig.subplots_adjust(wspace=0.34, hspace=0.30, bottom=0.13)
@@ -218,8 +219,14 @@ def main() -> int:
             index=False,
             float_format=lambda v: f"{v:,.2f}",
             columns=[
-                "modality", "row", "groups", "max_z_min", "max_z_max",
-                "median_max_z", "pct_groups_flagged", "median_within_group_skew",
+                "modality",
+                "row",
+                "groups",
+                "max_z_min",
+                "max_z_max",
+                "median_max_z",
+                "pct_groups_flagged",
+                "median_within_group_skew",
             ],
         )
     )

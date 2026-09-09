@@ -30,8 +30,6 @@ for the other two (where it is a no-op).
 """
 
 from __future__ import annotations
-
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -124,38 +122,48 @@ def report(modality: str, gp: pd.DataFrame, df: pd.DataFrame) -> None:
     # ---- 1. correctness of the reimplementation
     err = gp.max_abs_err.dropna()
     bad = gp[gp.max_abs_err > 1e-6]
-    print(f"\n  [check] recomputed z vs pipeline z: max abs error {err.max():.2e}"
-          f"   groups disagreeing >1e-6: {len(bad)} of {len(gp)}")
+    print(
+        f"\n  [check] recomputed z vs pipeline z: max abs error {err.max():.2e}"
+        f"   groups disagreeing >1e-6: {len(bad)} of {len(gp)}"
+    )
     if len(bad):
         print("          worst offenders (investigate before trusting anything below):")
         for _, r in bad.nlargest(3, "max_abs_err").iterrows():
-            print(f"            {r.orthogroup} {r.domain}: err={r.max_abs_err:.3g} branch={r.branch}")
+            print(
+                f"            {r.orthogroup} {r.domain}: err={r.max_abs_err:.3g} branch={r.branch}"
+            )
 
     # ---- 2. which branch did each group take
     print("\n  [branch] which arm of the _mad_z fallback chain:")
     for b, sub in gp.groupby("branch"):
         rows = int(sub.n.sum())
-        print(f"            {b:12s} groups={len(sub):5,d} ({len(sub)/len(gp)*100:5.1f}%)   "
-              f"rows={rows:7,d}   z_max range [{sub.z_max.min():.2f}, {sub.z_max.max():,.1f}]")
+        print(
+            f"            {b:12s} groups={len(sub):5,d} ({len(sub)/len(gp)*100:5.1f}%)   "
+            f"rows={rows:7,d}   z_max range [{sub.z_max.min():.2f}, {sub.z_max.max():,.1f}]"
+        )
 
     # ---- 3. the divisor itself
     ls = gp.mad_over_median.replace([np.inf, -np.inf], np.nan).dropna()
-    print(f"\n  [scale] MAD/|median| across groups:")
+    print("\n  [scale] MAD/|median| across groups:")
     for q in (0.01, 0.05, 0.25, 0.50, 0.75):
         print(f"            {int(q*100):>3d}th pct {ls.quantile(q):.3e}")
     for t in (1e-2, 1e-3, 1e-4, 1e-5):
         sub = gp[gp.mad_over_median < t]
         if len(sub):
-            print(f"            MAD/|median| < {t:.0e}: groups={len(sub):4,d}  "
-                  f"rows={int(sub.n.sum()):6,d}  max z reached {sub.z_max.max():,.1f}")
+            print(
+                f"            MAD/|median| < {t:.0e}: groups={len(sub):4,d}  "
+                f"rows={int(sub.n.sum()):6,d}  max z reached {sub.z_max.max():,.1f}"
+            )
 
     # ---- 4. the exploding tail
-    print(f"\n  [explode] groups by max z reached:")
+    print("\n  [explode] groups by max z reached:")
     for t in (10, 50, 100, 1000):
         sub = gp[gp.z_max >= t]
         if len(sub):
-            print(f"            z_max >= {t:5d}: groups={len(sub):4,d}  rows={int(sub.n.sum()):6,d}  "
-                  f"median MAD/|median|={sub.mad_over_median.median():.2e}")
+            print(
+                f"            z_max >= {t:5d}: groups={len(sub):4,d}  rows={int(sub.n.sum()):6,d}  "
+                f"median MAD/|median|={sub.mad_over_median.median():.2e}"
+            )
 
     # ---- 5. the capped tail: groups where the threshold is unreachable
     cap = gp[gp.branch == "sd_fallback"].copy()
@@ -163,19 +171,25 @@ def report(modality: str, gp: pd.DataFrame, df: pd.DataFrame) -> None:
         cap["ceiling"] = (cap.n - 1) / np.sqrt(cap.n)
         unreachable = cap[cap.ceiling < Z_THRESHOLD]
         print(f"\n  [capped] SD-fallback groups: {len(cap)}")
-        print(f"            of these, geometric ceiling < {Z_THRESHOLD}: {len(unreachable)}  "
-              f"-> no member can ever be flagged, whatever the biology")
+        print(
+            f"            of these, geometric ceiling < {Z_THRESHOLD}: {len(unreachable)}  "
+            f"-> no member can ever be flagged, whatever the biology"
+        )
         if len(unreachable):
-            print(f"            N range in that set: {int(unreachable.n.min())}–{int(unreachable.n.max())}")
+            print(
+                f"            N range in that set: {int(unreachable.n.min())}–{int(unreachable.n.max())}"
+            )
     else:
-        print(f"\n  [capped] no group took the SD fallback (no exact-tie degeneracy)")
+        print("\n  [capped] no group took the SD fallback (no exact-tie degeneracy)")
 
     # ---- 6. does the scale estimate predict the blow-up
     ok = gp[(gp.mad_over_median > 0) & np.isfinite(gp.mad_over_median) & (gp.z_max > 0)]
     if len(ok) > 10:
         r = np.corrcoef(np.log10(ok.mad_over_median), np.log10(ok.z_max))[0, 1]
-        print(f"\n  [relation] corr(log10 MAD/|median|, log10 z_max) = {r:+.3f}"
-              "   (strongly negative = the divisor, not the biology, sets the magnitude)")
+        print(
+            f"\n  [relation] corr(log10 MAD/|median|, log10 z_max) = {r:+.3f}"
+            "   (strongly negative = the divisor, not the biology, sets the magnitude)"
+        )
 
 
 def main() -> int:

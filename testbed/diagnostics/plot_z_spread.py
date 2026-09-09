@@ -34,7 +34,6 @@ Design notes, per the dataviz procedure:
 """
 
 from __future__ import annotations
-
 import argparse
 from pathlib import Path
 
@@ -42,9 +41,9 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
+from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 RESULTS = Path(__file__).resolve().parents[1] / "results"
@@ -67,10 +66,7 @@ RAMP = {
     "structural": ["#7A77AB", "#54448C", "#341E60"],
 }
 
-CMAP = {
-    m: LinearSegmentedColormap.from_list(f"asp_{m}", hexes)
-    for m, hexes in RAMP.items()
-}
+CMAP = {m: LinearSegmentedColormap.from_list(f"asp_{m}", hexes) for m, hexes in RAMP.items()}
 
 Z_THRESHOLD = 3.5
 INK = "#292825"
@@ -227,12 +223,9 @@ def fig_spread_by_group(stats: dict[str, pd.DataFrame], frames: dict[str, pd.Dat
         )
         # the extreme itself, as a neutral mark: a different thing from a density value,
         # so it must not borrow the ramp's hue
-        ax.scatter(np.arange(len(s)), s.z_max, s=2.0, color=INK, alpha=0.5,
-                   zorder=3, linewidths=0)
+        ax.scatter(np.arange(len(s)), s.z_max, s=2.0, color=INK, alpha=0.5, zorder=3, linewidths=0)
         _symlog(ax, s.z_min.min(), s.z_max.max())
-        ax.set_title(
-            f"{m}\n{len(s):,} groups · max z {s.z_max.max():,.0f}", color=INK, loc="left"
-        )
+        ax.set_title(f"{m}\n{len(s):,} groups · max z {s.z_max.max():,.0f}", color=INK, loc="left")
         ax.set_xlabel("orthogroup–domain group, ranked by its own max z")
         ax.set_xlim(-len(s) * 0.02, len(s) * 1.02)
 
@@ -450,9 +443,9 @@ def main() -> int:
     if STRUCTURAL_SCALE != "current":
         # Guard the comparison: if the rescored structural covers a different set of groups
         # than the baseline, a narrower fan could be attrition rather than the transform.
-        base = group_stats(pd.read_csv(DATA / "structural.csv.gz", low_memory=False).pipe(
-            lambda d: d[d.z.notna()]
-        ))
+        base = group_stats(
+            pd.read_csv(DATA / "structural.csv.gz", low_memory=False).pipe(lambda d: d[d.z.notna()])
+        )
         new = stats["structural"]
         base_keys = set(map(tuple, base[["orthogroup", "domain"]].values))
         new_keys = set(map(tuple, new[["orthogroup", "domain"]].values))

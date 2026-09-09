@@ -33,7 +33,9 @@ for m, unit, note in (
         )
     s = pd.DataFrame(rows)
     print(f"\n=== {m}   ({unit}; {note}) ===")
-    print(f"{'max z band':>14} {'groups':>7} {'median |delta|':>15} {'top value':>22} {'group median':>14}")
+    print(
+        f"{'max z band':>14} {'groups':>7} {'median |delta|':>15} {'top value':>22} {'group median':>14}"
+    )
     for lo, hi in ((3.5, 10), (10, 50), (50, 100), (100, 1e9)):
         sub = s[(s.z >= lo) & (s.z < hi)]
         if not len(sub):

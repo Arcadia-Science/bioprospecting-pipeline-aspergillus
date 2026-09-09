@@ -14,16 +14,14 @@ import pandas as pd
 REPO = Path(__file__).resolve().parents[2]
 DATA = REPO / "testbed" / "data"
 sys.path.insert(0, str(REPO / "pipeline"))
-from aspergillus_bioutility.lib.peripherality_common import _mad_z
+from aspergillus_bioutility.lib.peripherality_common import _mad_z  # noqa: E402
 
 T = 3.5
 obs = {
     m: pd.read_csv(DATA / f"{m}.csv.gz", low_memory=False)
     for m in ("physchem", "patristic", "structural")
 }
-sizes = (
-    obs["structural"].dropna(subset=["z"]).groupby(["orthogroup", "domain"]).size().tolist()
-)
+sizes = obs["structural"].dropna(subset=["z"]).groupby(["orthogroup", "domain"]).size().tolist()
 
 
 def run(sizes, cont, shift, seed=0, hetero=False):
@@ -43,7 +41,9 @@ def run(sizes, cont, shift, seed=0, hetero=False):
 
 
 print("Does MORE genuine variation explain a high max z?  group sizes matched to structural")
-print(f"{'contamination':>14} {'shift':>7} {'median max z':>13} {'largest':>10} {'% grp flagged':>14}")
+print(
+    f"{'contamination':>14} {'shift':>7} {'median max z':>13} {'largest':>10} {'% grp flagged':>14}"
+)
 for cont in (0.0, 0.02, 0.05, 0.10, 0.20, 0.30, 0.45):
     med, mx, pf = run(sizes, cont, 4.0)
     print(f"{cont:>13.0%} {4.0:>7.1f} {med:>13.2f} {mx:>10.1f} {pf:>13.1f}%")
@@ -54,8 +54,10 @@ for shift in (2.0, 4.0, 8.0, 16.0, 32.0):
     print(f"{'5%':>13} {shift:>7.1f} {med:>13.2f} {mx:>10.1f} {pf:>13.1f}%")
 
 med, mx, pf = run(sizes, None, 4.0, hetero=True)
-print(f"\n{'heterogeneous':>13} {4.0:>7.1f} {med:>13.2f} {mx:>10.1f} {pf:>13.1f}%"
-      "   each group its own rate (mean ~10%, long tail)")
+print(
+    f"\n{'heterogeneous':>13} {4.0:>7.1f} {med:>13.2f} {mx:>10.1f} {pf:>13.1f}%"
+    "   each group its own rate (mean ~10%, long tail)"
+)
 
 print("\nOBSERVED:")
 for m, df in obs.items():

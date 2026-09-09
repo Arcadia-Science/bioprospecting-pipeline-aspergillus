@@ -60,6 +60,18 @@ extend-exclude = ["notebooks/"]
 # (inside triple-quoted f-strings) are legitimately longer than the code limit —
 # wrapping them would inject newlines into the rendered output.
 "pipeline/aspergillus_bioutility/lib/figures/__init__.py" = ["E501"]
+# `testbed/` is the statistical audit (see testbed/README.md): analysis scripts whose
+# output IS the deliverable, not library code the pipeline imports. Two idioms there
+# collide with the line limit for the same reason the renderers above do:
+#   * figure captions and axis annotations built as long f-strings and rendered INTO
+#     the plot — wrapping them injects newlines into the caption;
+#   * `print()` rows whose column alignment is the whole point of the line.
+# B007 covers `for key, sub in df.groupby(...)` loops that use only `sub`, which is
+# the same exploratory idiom already exempted for notebooks above.
+# Deliberately narrow: F, UP, W and the rest of B stay enforced here, because these
+# scripts produce the evidence behind production scoring changes and a real bug in
+# one of them would mislead a decision.
+"testbed/**" = ["E501", "B007"]
 
 [tool.ruff.lint]
 select = [

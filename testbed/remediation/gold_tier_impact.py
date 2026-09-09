@@ -49,8 +49,6 @@ scales is internally consistent regardless.
 """
 
 from __future__ import annotations
-
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -148,16 +146,22 @@ def main() -> int:
     print(f"  GOLD TIER            {cur['gold']:,}")
     print(f"  p underflow to 0     {cur['p_underflow']}  <- these auto-pass BH")
 
-    print(f"\n{'scale':>10} {'struct z-flags':>15} {'struct FDR':>11} {'cross z>=2':>11} "
-          f"{'cross FDR>=2':>13} {'GOLD':>7} {'p underflow (struct)':>21}")
+    print(
+        f"\n{'scale':>10} {'struct z-flags':>15} {'struct FDR':>11} {'cross z>=2':>11} "
+        f"{'cross FDR>=2':>13} {'GOLD':>7} {'p underflow (struct)':>21}"
+    )
     for scale, c in out.items():
-        print(f"{scale.removeprefix('z_'):>10} {c['per_axis_z']['structural']:>15,} "
-              f"{c['per_axis_fdr']['structural']:>11,} {c['cross_z']:>11,} "
-              f"{c['cross_fdr']:>13,} {c['gold']:>7,} {c['p_underflow']['structural']:>21,}")
+        print(
+            f"{scale.removeprefix('z_'):>10} {c['per_axis_z']['structural']:>15,} "
+            f"{c['per_axis_fdr']['structural']:>11,} {c['cross_z']:>11,} "
+            f"{c['cross_fdr']:>13,} {c['gold']:>7,} {c['p_underflow']['structural']:>21,}"
+        )
 
     g_cur, g_new = out["z_current"]["gold_mask"], out["z_log1m"]["gold_mask"]
-    print(f"\n[gold-tier churn, current -> log1m]  lost {int((g_cur & ~g_new).sum()):,}   "
-          f"gained {int((~g_cur & g_new).sum()):,}   retained {int((g_cur & g_new).sum()):,}")
+    print(
+        f"\n[gold-tier churn, current -> log1m]  lost {int((g_cur & ~g_new).sum()):,}   "
+        f"gained {int((~g_cur & g_new).sum()):,}   retained {int((g_cur & g_new).sum()):,}"
+    )
 
     pd.DataFrame(
         [{k: v for k, v in dict(scale=s, **c).items() if k != "gold_mask"} for s, c in out.items()]

@@ -35,7 +35,6 @@ to those the pipeline actually scored, so the comparison is like-for-like.
 """
 
 from __future__ import annotations
-
 import argparse
 import sys
 from pathlib import Path
@@ -51,9 +50,8 @@ DATA = REPO / "testbed" / "data"
 RESULTS = REPO / "testbed" / "results"
 sys.path.insert(0, str(REPO / "pipeline"))
 
-from aspergillus_bioutility.lib.peripherality_common import _mad_z  # noqa: E402
-
 import asp_core.layout as layout  # noqa: E402
+from aspergillus_bioutility.lib.peripherality_common import _mad_z  # noqa: E402
 
 RUN_ID = "2026_08_human473"
 Z_THRESHOLD = 3.5
@@ -98,8 +96,9 @@ def separation(D: np.ndarray) -> float:
     if a.sum() < 2 or b.sum() < 2:
         return 1.0
     between = D[np.ix_(a, b)].mean()
-    within = np.concatenate([squareform(D[np.ix_(a, a)], checks=False),
-                             squareform(D[np.ix_(b, b)], checks=False)]).mean()
+    within = np.concatenate(
+        [squareform(D[np.ix_(a, a)], checks=False), squareform(D[np.ix_(b, b)], checks=False)]
+    ).mean()
     return float(between / within) if within > 0 else 1.0
 
 
@@ -115,8 +114,9 @@ def score_family(D: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--per-stratum", type=int, default=12,
-                    help="families to sample from each flag-rate stratum")
+    ap.add_argument(
+        "--per-stratum", type=int, default=12, help="families to sample from each flag-rate stratum"
+    )
     args = ap.parse_args()
 
     df = pd.read_csv(DATA / "structural.csv.gz", low_memory=False).dropna(subset=["z"])
@@ -138,8 +138,10 @@ def main() -> int:
         take = sub.iloc[rng.choice(len(sub), min(args.per_stratum, len(sub)), replace=False)]
         for _, r in take.iterrows():
             picked.append((name, r.orthogroup, r.domain, int(r.n)))
-    print(f"sampling {len(picked)} families across {len(strata)} strata "
-          f"(n >= {MIN_MEMBERS} members)\n")
+    print(
+        f"sampling {len(picked)} families across {len(strata)} strata "
+        f"(n >= {MIN_MEMBERS} members)\n"
+    )
 
     rows = []
     for i, (stratum, og, dom, n) in enumerate(picked, 1):
@@ -153,9 +155,18 @@ def main() -> int:
             print(f"  [{i}/{len(picked)}] {og} {dom}: incomplete pair coverage, skipped")
             continue
         z, lof = score_family(D)
-        rows.append(dict(stratum=stratum, orthogroup=og, domain=dom, n=len(members),
-                         sep=separation(D), n_flag_current=int((z >= Z_THRESHOLD).sum()),
-                         lof=lof, z=z))
+        rows.append(
+            dict(
+                stratum=stratum,
+                orthogroup=og,
+                domain=dom,
+                n=len(members),
+                sep=separation(D),
+                n_flag_current=int((z >= Z_THRESHOLD).sum()),
+                lof=lof,
+                z=z,
+            )
+        )
         if i % 10 == 0:
             print(f"  [{i}/{len(picked)}] ...")
 
@@ -168,27 +179,37 @@ def main() -> int:
     alllof = np.concatenate(R.lof.to_numpy())
     cut = np.sort(alllof)[::-1][total - 1] if total < len(alllof) else alllof.min()
     R["n_flag_lof"] = [int((v >= cut).sum()) for v in R.lof]
-    print(f"\nLOF threshold calibrated to match total flags: {cut:.3f} "
-          f"({total} current vs {int(R.n_flag_lof.sum())} LOF)\n")
+    print(
+        f"\nLOF threshold calibrated to match total flags: {cut:.3f} "
+        f"({total} current vs {int(R.n_flag_lof.sum())} LOF)\n"
+    )
 
-    print(f"{'stratum':>14} {'fams':>5} {'members':>8} {'separation':>11} "
-          f"{'flags now':>10} {'flags LOF':>10}")
+    print(
+        f"{'stratum':>14} {'fams':>5} {'members':>8} {'separation':>11} "
+        f"{'flags now':>10} {'flags LOF':>10}"
+    )
     for s in strata:
         sub = R[R.stratum == s]
         if not len(sub):
             continue
-        print(f"{s:>14} {len(sub):>5} {int(sub.n.sum()):>8} {sub.sep.median():>11.2f} "
-              f"{int(sub.n_flag_current.sum()):>10} {int(sub.n_flag_lof.sum()):>10}")
+        print(
+            f"{s:>14} {len(sub):>5} {int(sub.n.sum()):>8} {sub.sep.median():>11.2f} "
+            f"{int(sub.n_flag_current.sum()):>10} {int(sub.n_flag_lof.sum()):>10}"
+        )
 
     # ---- the falsifiable bit: does the flag change track subfamily structure?
     R["delta"] = R.n_flag_lof - R.n_flag_current
     hi = R[R.sep >= R.sep.median()]
     lo = R[R.sep < R.sep.median()]
     print(f"\nsubfamily separation, split at the median ({R.sep.median():.2f}):")
-    print(f"  MORE split families ({len(hi)}): flags {int(hi.n_flag_current.sum())} -> "
-          f"{int(hi.n_flag_lof.sum())}   ({hi.delta.sum():+d})")
-    print(f"  LESS split families ({len(lo)}): flags {int(lo.n_flag_current.sum())} -> "
-          f"{int(lo.n_flag_lof.sum())}   ({lo.delta.sum():+d})")
+    print(
+        f"  MORE split families ({len(hi)}): flags {int(hi.n_flag_current.sum())} -> "
+        f"{int(hi.n_flag_lof.sum())}   ({hi.delta.sum():+d})"
+    )
+    print(
+        f"  LESS split families ({len(lo)}): flags {int(lo.n_flag_current.sum())} -> "
+        f"{int(lo.n_flag_lof.sum())}   ({lo.delta.sum():+d})"
+    )
     print("\nPrediction: flags move OUT of the more-split families and INTO the less-split.")
     print("If both move the same way, the subfamily mechanism is NOT what LOF is fixing.")
 

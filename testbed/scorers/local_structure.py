@@ -109,8 +109,9 @@ def clade_drops(D: np.ndarray, target: float = 0.11, tol: float = 0.6, max_k: in
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--per-stratum", type=int, default=12)
     ap.add_argument("--reps", type=int, default=4)
     ap.add_argument("--top", type=int, default=5, help="shortlist size for the overlap metric")
@@ -129,8 +130,10 @@ def main() -> int:
         n = len(D)
         base = statistics(D)
         sep = separation(D)
-        drops = [("random10", rng.choice(n, max(1, round(0.10 * n)), replace=False))
-                 for _ in range(args.reps)]
+        drops = [
+            ("random10", rng.choice(n, max(1, round(0.10 * n)), replace=False))
+            for _ in range(args.reps)
+        ]
         drops += [("clade", d) for d in clade_drops(D)[: args.reps]]
         for scheme, drop in drops:
             keep = np.setdiff1d(np.arange(n), np.asarray(drop))
@@ -144,15 +147,24 @@ def main() -> int:
                 t = min(args.top, len(keep) // 3)
                 b_top = set(np.argsort(-b)[:t])
                 s_top = set(np.argsort(-s)[:t])
-                acc.append(dict(stat=k, scheme=scheme, n=n, sep=sep,
-                                rho=spearmanr(b, s).statistic,
-                                overlap=len(b_top & s_top) / t))
+                acc.append(
+                    dict(
+                        stat=k,
+                        scheme=scheme,
+                        n=n,
+                        sep=sep,
+                        rho=spearmanr(b, s).statistic,
+                        overlap=len(b_top & s_top) / t,
+                    )
+                )
     A = pd.DataFrame(acc)
 
     print("\n1. RANK STABILITY — does the ordering survive losing members?\n")
     print(f"   {'statistic':>10} | {'random 10%':^22} | {'whole clade':^22}")
-    print(f"   {'':>10} | {'rank rho':>10} {'top-5 kept':>11} |"
-          f" {'rank rho':>10} {'top-5 kept':>11}")
+    print(
+        f"   {'':>10} | {'rank rho':>10} {'top-5 kept':>11} |"
+        f" {'rank rho':>10} {'top-5 kept':>11}"
+    )
     for k in keys:
         row = f"   {k:>10} |"
         for scheme in ("random10", "clade"):
@@ -173,8 +185,9 @@ def main() -> int:
                 disag.append(1 - spearmanr(s["mean"], s[k]).statistic)
                 seps.append(sep)
         r = spearmanr(disag, seps)
-        verdict = ("tracks structure" if r.statistic > 0.25 and r.pvalue < 0.05
-                   else "no relationship")
+        verdict = (
+            "tracks structure" if r.statistic > 0.25 and r.pvalue < 0.05 else "no relationship"
+        )
         print(f"   {k:>10} {r.statistic:>25.3f} (p={r.pvalue:.3f}) {verdict:>22}")
 
     RESULTS.mkdir(parents=True, exist_ok=True)

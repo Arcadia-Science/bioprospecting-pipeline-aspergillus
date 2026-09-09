@@ -40,7 +40,6 @@ from the fully assembled frame).
 """
 
 from __future__ import annotations
-
 import argparse
 import io
 import json
@@ -83,9 +82,7 @@ def list_prefix(uri: str) -> list[str]:
     """Every object key under `uri`, paginated. Returns keys relative to the prefix."""
     bucket, prefix = _split(uri.rstrip("/") + "/")
     out: list[str] = []
-    for page in _client().get_paginator("list_objects_v2").paginate(
-        Bucket=bucket, Prefix=prefix
-    ):
+    for page in _client().get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
         for obj in page.get("Contents", []) or []:
             rel = obj["Key"][len(prefix) :]
             if rel and "/" not in rel:  # skip nested dirs (e.g. structural pairs/)
@@ -167,7 +164,8 @@ def build_physchem(pipe: str, workers: int) -> pd.DataFrame:
         if df.empty or "iso_score" not in df.columns:
             continue
         cols = ["protein_id", "iso_score"] + [
-            c for c in ("pc1", "pc2", "flagged", "mahalanobis", "maha_outlier_ref")
+            c
+            for c in ("pc1", "pc2", "flagged", "mahalanobis", "maha_outlier_ref")
             if c in df.columns
         ]
         sub = df[cols].copy()
@@ -187,8 +185,17 @@ def build_physchem(pipe: str, workers: int) -> pd.DataFrame:
     df["z"] = pd.to_numeric(df.get("physchem_peripherality_z"), errors="coerce")
     df["n_group"] = df.groupby(["orthogroup", "domain"]).member.transform("size")
     extras = [
-        c for c in ("protein_id", "pc1", "pc2", "flagged", "mahalanobis",
-                    "maha_outlier_ref", "is_domain_poor") if c in df.columns
+        c
+        for c in (
+            "protein_id",
+            "pc1",
+            "pc2",
+            "flagged",
+            "mahalanobis",
+            "maha_outlier_ref",
+            "is_domain_poor",
+        )
+        if c in df.columns
     ]
     return df[CORE + extras]
 
@@ -242,7 +249,8 @@ def build_structural(pipe: str, workers: int) -> pd.DataFrame:
     df["z"] = pd.to_numeric(df.structural_peripherality_z, errors="coerce")
     df["n_group"] = pd.to_numeric(df.n_valid_members, errors="coerce")
     extras = [
-        c for c in ("median_tm", "n_members", "length_filtered", "is_structural_outlier")
+        c
+        for c in ("median_tm", "n_members", "length_filtered", "is_structural_outlier")
         if c in df.columns
     ]
     return df[CORE + extras]
@@ -264,8 +272,9 @@ def summarise(name: str, df: pd.DataFrame) -> None:
     z = df.z.dropna()
     print(
         f"  {name:11s} rows={len(df):7,d}  groups={g:5,d}  OGs={df.orthogroup.nunique():4,d}  "
-        f"z non-null={len(z):7,d}  z max={z.max():,.1f}" if len(z) else
-        f"  {name:11s} rows={len(df):7,d}  groups={g:5,d}  (no z)"
+        f"z non-null={len(z):7,d}  z max={z.max():,.1f}"
+        if len(z)
+        else f"  {name:11s} rows={len(df):7,d}  groups={g:5,d}  (no z)"
     )
     raw = df.raw.dropna()
     if len(raw):
@@ -278,8 +287,12 @@ def summarise(name: str, df: pd.DataFrame) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--run-id", default=None)
-    ap.add_argument("--modality", action="append", choices=sorted(BUILDERS),
-                    help="restrict to one modality (repeatable); default all three")
+    ap.add_argument(
+        "--modality",
+        action="append",
+        choices=sorted(BUILDERS),
+        help="restrict to one modality (repeatable); default all three",
+    )
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--force", action="store_true", help="re-fetch even if the table exists")
     args = ap.parse_args()

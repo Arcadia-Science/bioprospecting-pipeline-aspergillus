@@ -37,7 +37,6 @@ A transform that does not also narrow the A3 comparability fan is not worth adop
 """
 
 from __future__ import annotations
-
 import argparse
 import sys
 from pathlib import Path
@@ -125,8 +124,9 @@ def per_group_metrics(out: pd.DataFrame, col: str) -> pd.DataFrame:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--emit-z", action="store_true",
-                    help="write the rescored table for re-plotting the A3 fan")
+    ap.add_argument(
+        "--emit-z", action="store_true", help="write the rescored table for re-plotting the A3 fan"
+    )
     args = ap.parse_args()
 
     RESULTS.mkdir(parents=True, exist_ok=True)
@@ -139,9 +139,13 @@ def main() -> int:
     print(f"[check] reimplemented 'current' vs pipeline z: max abs error {err:.2e}\n")
 
     cols = ["z_current", "z_logit", "z_log1m"]
-    print(f"{'scale':>10} {'med MAD/|med|':>14} {'med max z':>10} {'max z':>10} "
-          f"{'med skew':>9} {'med % flagged':>14} {'% groups flag':>14}")
-    print(f"{'TARGET':>10} {'~1e-2':>14} {'~3.9':>10} {'~8':>10} {'~0.6':>9} {'~1-2%':>14} {'~59%':>14}")
+    print(
+        f"{'scale':>10} {'med MAD/|med|':>14} {'med max z':>10} {'max z':>10} "
+        f"{'med skew':>9} {'med % flagged':>14} {'% groups flag':>14}"
+    )
+    print(
+        f"{'TARGET':>10} {'~1e-2':>14} {'~3.9':>10} {'~8':>10} {'~0.6':>9} {'~1-2%':>14} {'~59%':>14}"
+    )
     summary = []
     for c in cols:
         gm = per_group_metrics(out, c)
@@ -156,9 +160,11 @@ def main() -> int:
             groups=len(gm),
         )
         summary.append(row)
-        print(f"{row['scale']:>10} {row['med_mad_over_median']:>14.2e} {row['med_max_z']:>10.2f} "
-              f"{row['max_z']:>10,.0f} {row['med_skew']:>9.2f} {row['med_pct_flagged']:>13.2f}% "
-              f"{row['pct_groups_flagging']:>13.1f}%")
+        print(
+            f"{row['scale']:>10} {row['med_mad_over_median']:>14.2e} {row['med_max_z']:>10.2f} "
+            f"{row['max_z']:>10,.0f} {row['med_skew']:>9.2f} {row['med_pct_flagged']:>13.2f}% "
+            f"{row['pct_groups_flagging']:>13.1f}%"
+        )
     pd.DataFrame(summary).to_csv(RESULTS / "structural_transform_summary.csv", index=False)
 
     # ---- churn: how many structural flags change state.
@@ -171,8 +177,10 @@ def main() -> int:
         both = out.z_current.notna() & out[c].notna()
         gained = int((new & ~base & both).sum())
         lost = int((~new & base & both).sum())
-        print(f"          {c.removeprefix('z_'):>6}: flagged now {int((new & both).sum()):,} "
-              f"(was {int((base & both).sum()):,})   gained {gained:,}  lost {lost:,}")
+        print(
+            f"          {c.removeprefix('z_'):>6}: flagged now {int((new & both).sum()):,} "
+            f"(was {int((base & both).sum()):,})   gained {gained:,}  lost {lost:,}"
+        )
 
     # ---- the written-up candidates
     #
@@ -186,8 +194,15 @@ def main() -> int:
     for k, label in WRITTEN_UP.items():
         if k not in key.index:
             print(f"{label:>36}   (not in the scored subset)")
-            recheck.append({"candidate": label, "orthogroup": k[0], "domain": k[1],
-                            "member": k[2], "in_scored_subset": False})
+            recheck.append(
+                {
+                    "candidate": label,
+                    "orthogroup": k[0],
+                    "domain": k[1],
+                    "member": k[2],
+                    "in_scored_subset": False,
+                }
+            )
             continue
         r = key.loc[k]
         r = r.iloc[0] if isinstance(r, pd.DataFrame) else r
@@ -195,15 +210,26 @@ def main() -> int:
         now_l = "flag" if r.z_logit >= Z_THRESHOLD else "clean"
         now_m = "flag" if r.z_log1m >= Z_THRESHOLD else "clean"
         changed = "" if (was == now_l == now_m) else f"  <-- {was} -> {now_l}/{now_m}"
-        print(f"{label:>36} {r.z_current:>9.2f} {r.z_logit:>9.2f} {r.z_log1m:>9.2f}"
-              f"  {was}{changed}")
-        recheck.append({
-            "candidate": label, "orthogroup": k[0], "domain": k[1], "member": k[2],
-            "in_scored_subset": True,
-            "z_current": r.z_current, "z_logit": r.z_logit, "z_log1m": r.z_log1m,
-            "status_current": was, "status_logit": now_l, "status_log1m": now_m,
-            "status_changed": was != now_m,
-        })
+        print(
+            f"{label:>36} {r.z_current:>9.2f} {r.z_logit:>9.2f} {r.z_log1m:>9.2f}"
+            f"  {was}{changed}"
+        )
+        recheck.append(
+            {
+                "candidate": label,
+                "orthogroup": k[0],
+                "domain": k[1],
+                "member": k[2],
+                "in_scored_subset": True,
+                "z_current": r.z_current,
+                "z_logit": r.z_logit,
+                "z_log1m": r.z_log1m,
+                "status_current": was,
+                "status_logit": now_l,
+                "status_log1m": now_m,
+                "status_changed": was != now_m,
+            }
+        )
     recheck_df = pd.DataFrame(recheck)
     recheck_df.to_csv(RESULTS / "written_up_recheck.csv", index=False)
     n_changed = int(recheck_df.get("status_changed", pd.Series(dtype=bool)).sum())
