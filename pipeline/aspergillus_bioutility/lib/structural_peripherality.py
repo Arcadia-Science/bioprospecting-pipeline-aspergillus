@@ -49,7 +49,15 @@ discards the local copy at end.
 `paths.structural_peripherality(og)` — one CSV per OG with columns:
 
   orthogroup, domain, accession, n_members, n_valid_members, mean_tm,
-  median_tm, structural_peripherality_z, is_structural_outlier, length_filtered
+  median_tm, structural_peripherality_z, is_structural_outlier,
+  structural_peripherality_z_rescaled, is_structural_outlier_rescaled,
+  length_filtered
+
+`structural_peripherality_z` is MAD-z of `-mean_tm` and is the unchanged
+original. `structural_peripherality_z_rescaled` is a SECOND, additive z over the
+same members on `STRUCTURAL_Z_SCALE` (`log(1 - mean_tm)`); it replaces nothing
+and carries its own flag. See `STRUCTURAL_Z_SCALE` for why the rescale exists
+and what it costs.
 
 `length_filtered=True` means the row was excluded from MAD-z because its
 ungapped domain length sat outside the per-domain length window (see
@@ -91,9 +99,67 @@ MODES: set[str] = {"full", "domain_only"}
 #: Modality-specific alias of the canonical threshold (see peripherality_common).
 DEFAULT_STRUCTURAL_Z_THRESHOLD = _CANONICAL_THRESHOLD
 
+#: Scale of the RESCALED z column (`structural_peripherality_z_rescaled`) ONLY.
+#:
+#: It does NOT decide what `structural_peripherality_z` is — that column is
+#: always MAD-z of `-mean_tm` and is deliberately left untouched. Setting this
+#: back to `"neg_tm"` therefore does not "revert" anything; it merely makes the
+#: two columns identical. The real revert is dropping the rescaled column.
+#:
+#: WHY THE RESCALE EXISTS. TM is bounded above by 1 and conserved families crowd
+#: that bound — corpus median `mean_tm` is 0.9803 and 50.5% of members sit above
+#: 0.98. The within-family MAD then collapses, and dividing by it manufactures
+#: enormous z: the score reports how UNIFORM a family is rather than how UNUSUAL
+#: a member is. 92% of families were in the affected regime, so no threshold or
+#: filter could patch it — the scale itself had to change. On `log1m` the corpus
+#: max z falls 1,807 -> 444 and cross-family comparability 3.04 -> 2.56 (the
+#: physchem reference is 1.40). A `logit` transform scored identically to two
+#: decimals and was rejected on simplicity.
+#:
+#: THE COST, WHICH IS REAL. Candidate retention under clade-drop resampling falls
+#: 92% -> 82%. Stretching the crowded region is what buys the comparability, and
+#: the members whose ordering it newly resolves are the tightly packed ones whose
+#: ordering is least stable — both effects come from the same change. It is an
+#: improvement, not a repair: structural still spreads ~1.8x wider than physchem
+#: and 70% of families remain skewed.
+STRUCTURAL_Z_SCALE: str = "log1m"
+
+#: TM is clipped into `[EPS, 1 - EPS]` INSIDE THE `log1m` BRANCH ONLY, so an exact
+#: 1.0 (identical structures, which TM-align does return) cannot produce
+#: `log(0) = -inf`. At 1e-6 the clip binds only on genuinely-identical pairs and
+#: floors their contribution at log(1e-6) ~ -13.8, well below any real family's
+#: spread.
+#:
+#: It must NOT apply to `neg_tm`. That branch reproduces `structural_peripherality_z`,
+#: which the additive design requires to be unchanged BY CONSTRUCTION, not merely
+#: unchanged on the corpus that happens to be in front of us. The code this replaced
+#: did `_mad_z(-mean_tms)` with no clip; clipping there would shift an exact TM of 1.0
+#: by 1e-6, and in a MAD-collapsed family — exactly the population this work exists
+#: for — that perturbation is not small next to the divisor.
+_TM_EPS: float = 1e-6
+
 #: Default TM-align worker threads for the inner pair loop. The orchestrator
 #: passes `threads` through (per `step_cpus`) so this is usually overridden.
 DEFAULT_THREADS = 4
+
+
+def _structural_z_input(mean_tm: np.ndarray, scale: str = STRUCTURAL_Z_SCALE) -> np.ndarray:
+    """The quantity to MAD-z, oriented so that LOW mean TM gives HIGH z.
+
+    Both scales are monotone decreasing in `mean_tm`, so they agree on the
+    ORDER of members within a domain and differ only in spacing — which is the
+    whole point, since the spacing is what MAD divides by. NaNs pass through
+    (`np.clip` preserves them and `1 - t` stays positive, so no log warnings).
+
+    `neg_tm` is deliberately NOT clipped — see `_TM_EPS`. It has to be the exact
+    arithmetic the original z was always computed with.
+    """
+    t = np.asarray(mean_tm, dtype=float)
+    if scale == "log1m":
+        return np.log(1.0 - np.clip(t, _TM_EPS, 1.0 - _TM_EPS))
+    if scale == "neg_tm":
+        return -t
+    raise ValueError(f"unknown STRUCTURAL_Z_SCALE {scale!r}; expected 'log1m' or 'neg_tm'")
 
 
 # ---------------------------------------------------------------------------
@@ -363,6 +429,8 @@ def compute_for_domain(
                 "median_tm": float("nan"),
                 "structural_peripherality_z": float("nan"),
                 "is_structural_outlier": False,
+                "structural_peripherality_z_rescaled": float("nan"),
+                "is_structural_outlier_rescaled": False,
                 # No length filter applied — population is below MAD-z threshold,
                 # so a length window from <min_members sequences isn't meaningful.
                 "length_filtered": False,
@@ -509,10 +577,21 @@ def compute_for_domain(
             int(length_outlier_mask.sum()),
         )
         zs = np.full(n, np.nan)
+        zs_rescaled = np.full(n, np.nan)
     else:
-        z_valid = _mad_z(-mean_tms[scoring_mask])
+        # TWO MAD-z passes over the same members, not one. The first reproduces
+        # today's `structural_peripherality_z` exactly — the scale is now named
+        # explicitly instead of implied, and nothing about its value changes.
+        # The second is the ADDITIONAL rescaled column (`STRUCTURAL_Z_SCALE`).
+        # Both travel to triage and each gets its own >= 3.5 flag; no existing
+        # column is overwritten.
+        tm = mean_tms[scoring_mask]
+        z_valid = _mad_z(_structural_z_input(tm, scale="neg_tm"))
+        z_valid_rescaled = _mad_z(_structural_z_input(tm))  # STRUCTURAL_Z_SCALE
         zs = np.full(n, np.nan)
         zs[scoring_mask] = z_valid
+        zs_rescaled = np.full(n, np.nan)
+        zs_rescaled[scoring_mask] = z_valid_rescaled
 
     rows = []
     for i in range(n):
@@ -529,6 +608,12 @@ def compute_for_domain(
                 "median_tm": float(median_tms[i]) if not np.isnan(median_tms[i]) else float("nan"),
                 "structural_peripherality_z": float(zs[i]) if not np.isnan(zs[i]) else float("nan"),
                 "is_structural_outlier": bool(not np.isnan(zs[i]) and zs[i] >= z_thr),
+                "structural_peripherality_z_rescaled": (
+                    float(zs_rescaled[i]) if not np.isnan(zs_rescaled[i]) else float("nan")
+                ),
+                "is_structural_outlier_rescaled": bool(
+                    not np.isnan(zs_rescaled[i]) and zs_rescaled[i] >= z_thr
+                ),
                 "length_filtered": bool(length_outlier_mask[i]),
             }
         )

@@ -492,10 +492,11 @@ def compute_physchem_peripherality(
     for domain_num, result in sorted(outlier_results.items()):
         t = result["table"]
         ids = t["protein_id"].tolist()
-        iso_z = _mad_z(t["iso_score"].values)
+        iso_scores = t["iso_score"].to_numpy()
+        iso_z = _mad_z(iso_scores)
         # strict=True catches any future divergence between `ids` and `iso_z`;
         # they're built from the same row set today but the safety is free.
-        for pid, pz in zip(ids, iso_z, strict=True):
+        for pid, raw, pz in zip(ids, iso_scores, iso_z, strict=True):
             parent = parse_parent_protein_id(pid)
             rows.append(
                 {
@@ -503,6 +504,11 @@ def compute_physchem_peripherality(
                     "domain": f"domain{domain_num}",
                     "protein_id": pid,
                     "parent_protein": parent,
+                    # The un-z'd iForest score this row's z was computed from.
+                    # Carried so triage can derive `physchem_effect` ("by how
+                    # much?", which z cannot answer) — without it physchem, the
+                    # reference modality, is the one with no effect size.
+                    "iso_score": float(raw),
                     "physchem_peripherality_z": float(pz),
                     "is_domain_poor": parent in dp,
                 }

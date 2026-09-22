@@ -276,6 +276,52 @@ def test_physchem_top_aggregates_per_og(local_cfg, monkeypatch):
     assert "domain" in result.columns
 
 
+def test_gather_does_not_prefilter_physchem_to_flagged_ogs(local_cfg, monkeypatch):
+    """All three modalities must gather over the same OG set: every OG in
+    domain_index.
+
+    Regression. `gather` used to build physchem's candidate list from
+    `_candidate_ogs_for_physchem`, which keeps only OGs with
+    `n_parent_proteins_flagged > 0` — i.e. OGs that already held a z >= 3.5 protein.
+    That drops such an OG's rows *entirely*, so `reduce`'s BH family is truncated on
+    the outcome of the fixed cut. Since BH flags physchem well below 3.5, rows the
+    FDR route would have caught were never in the frame, and the smaller family made
+    the surviving q values anti-conservative. In the 430-OG run that hid 120 rows
+    across 70 OGs and shrank the family from 44,508 to 33,681.
+    """
+    pd.DataFrame(
+        [
+            {"orthogroup": "OG1", "n_domains": 1},
+            {"orthogroup": "OG2", "n_domains": 1},
+            {"orthogroup": "OG3", "n_domains": 1},
+        ]
+    ).to_csv(local_cfg.local_results_dir / "summaries" / "domain_index.csv", index=False)
+    # only OG1 cleared the fixed cut; OG2/OG3 are the ones the old code discarded
+    _write_consensus(
+        local_cfg,
+        [
+            {"orthogroup": "OG1", "n_parent_proteins_flagged": 2},
+            {"orthogroup": "OG2", "n_parent_proteins_flagged": 0},
+            {"orthogroup": "OG3", "n_parent_proteins_flagged": 0},
+        ],
+    )
+    _write_rf(local_cfg, [])
+
+    seen: dict[str, list[str]] = {}
+
+    def fake_load(cfg, *, modality, candidate_ogs, **kwargs):
+        seen[modality] = list(candidate_ogs)
+        return pd.DataFrame()
+
+    monkeypatch.setattr(lib, "_load_modality_per_domain", fake_load)
+    # the RF frame is unrelated to the candidate-OG question and streams from S3
+    monkeypatch.setattr(lib, "_load_rf_per_domain", lambda cfg, **k: pd.DataFrame())
+    lib.gather(local_cfg)
+
+    assert seen["physchem"] == ["OG1", "OG2", "OG3"]
+    assert seen["physchem"] == seen["patristic"] == seen["structural"]
+
+
 def test_patristic_top_filters_and_normalizes(local_cfg, monkeypatch):
     """patristic_top reads `paths.patristic_peripherality(og)` per OG and emits
     `(orthogroup, domain, accession, patristic_z, is_patristic_outlier)`."""
@@ -1124,3 +1170,692 @@ def test_annotate_sibling_domains_empty_frame_is_safe():
     for c in ("sibling_flagged", "protein_domain_signature", "n_protein_domains"):
         assert c in out.columns
     assert out.empty
+
+
+# ---------------------------------------------------------------------------
+# Effect size — the absolute-value columns (notes §2)
+# ---------------------------------------------------------------------------
+
+
+def _two_family_frame():
+    """One tightly-conserved family and one loose one, each with a divergent member.
+
+    The tight family's divergent member has a TINY real difference but a huge z —
+    the artefact the effect columns exist to make visible.
+    """
+    rows = []
+    for j in range(40):
+        rows.append(
+            {
+                "orthogroup": "OG_tight",
+                "domain": "domain1",
+                "accession": f"t{j}",
+                "structural_raw": 0.975 if j == 0 else 0.995,
+                "structural_z": 44.0 if j == 0 else 0.5,
+            }
+        )
+    for j in range(40):
+        rows.append(
+            {
+                "orthogroup": "OG_loose",
+                "domain": "domain1",
+                "accession": f"l{j}",
+                "structural_raw": 0.55 if j == 0 else 0.90,
+                "structural_z": 4.2 if j == 0 else 0.5,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def test_effect_size_is_oriented_so_peripheral_is_positive():
+    """Structural is inverted relative to the other two — LOW mean TM means
+    divergent — so a fixed sign convention here is load-bearing."""
+    df = pd.DataFrame(
+        {
+            "orthogroup": ["OG1"] * 4,
+            "domain": ["domain1"] * 4,
+            "accession": list("abcd"),
+            "structural_raw": [0.99, 0.98, 0.98, 0.60],  # 'd' is the divergent one
+            "patristic_raw": [0.10, 0.11, 0.11, 0.90],  # 'd' is the distant one
+        }
+    )
+    out = lib._add_effect_and_scale_flags(df)
+    # 'd' must be most peripheral on both, despite opposite raw directions.
+    assert out["structural_effect"].idxmax() == 3
+    assert out["patristic_effect"].idxmax() == 3
+    assert out.loc[3, "structural_effect"] == pytest.approx(0.98 - 0.60)
+    assert out.loc[3, "patristic_effect"] == pytest.approx(0.90 - 0.11)
+
+
+def test_effect_ranking_prefers_the_bigger_real_difference_over_the_bigger_z():
+    """z puts the 0.02 TM difference first because its family is tightly
+    conserved; the effect ranking puts the 0.35 TM one first."""
+    out = lib._add_effect_and_scale_flags(_two_family_frame())
+
+    assert list(out.nlargest(2, "structural_z").accession) == ["t0", "l0"]
+    assert list(out.nlargest(2, "structural_effect").accession) == ["l0", "t0"]
+    # The percentile is monotone in the effect, so it agrees — that is what makes it
+    # safe to use for the cross-modality combination.
+    assert list(out.nlargest(2, "structural_effect_pct").accession) == ["l0", "t0"]
+
+
+def test_effect_pct_is_bounded_and_unit_free():
+    """`_effect` is in each modality's own units, so only its percentile can be
+    compared across modalities. Bounded in [0, 1] is what makes that true."""
+    out = lib._add_effect_and_scale_flags(_two_family_frame())
+    pct = out["structural_effect_pct"].dropna()
+    assert not pct.empty
+    assert pct.between(0.0, 1.0).all()
+
+
+def test_effect_columns_exist_even_when_the_source_carries_no_raw_statistic():
+    """Physchem's per-OG CSVs historically carried no `iso_score`, and older
+    CSVs for any modality still may. The columns must be present-but-empty so
+    consumers get NaN rather than a KeyError."""
+    df = pd.DataFrame(
+        {
+            "orthogroup": ["OG1", "OG1"],
+            "domain": ["domain1", "domain1"],
+            "accession": ["a", "b"],
+            "patristic_raw": [0.1, 0.9],
+        }
+    )
+    out = lib._add_effect_and_scale_flags(df)
+
+    for modality in ("physchem", "structural"):
+        assert f"{modality}_effect" in out.columns
+        assert out[f"{modality}_effect"].isna().all()
+        assert f"{modality}_effect_pct" in out.columns
+        assert out[f"{modality}_effect_pct"].isna().all()
+        # False, not missing — "not measured" must not read as "degenerate".
+        assert f"{modality}_degenerate_scale" in out.columns
+        assert not out[f"{modality}_degenerate_scale"].any()
+    # The modality that DID have a raw statistic still works.
+    assert out["patristic_effect"].notna().all()
+
+
+def test_physchem_per_member_table_carries_iso_score_for_the_effect_size():
+    """`_RAW_STATISTIC` maps physchem to `iso_score`, so the per-member CSV
+    triage reads has to actually contain it — otherwise physchem, the reference
+    modality, silently ends up with no effect size."""
+    from aspergillus_bioutility.lib import domain_properties as dp
+
+    table = pd.DataFrame(
+        {
+            "protein_id": ["P1_domain1", "P2_domain1", "P3_domain1"],
+            "iso_score": [0.60, 0.42, 0.41],
+        }
+    )
+    per_member, _ = dp.compute_physchem_peripherality({1: {"table": table}}, "OG1")
+
+    raw_src, _high = lib._RAW_STATISTIC["physchem"]
+    assert raw_src in per_member.columns
+    assert per_member[raw_src].tolist() == [0.60, 0.42, 0.41]
+
+
+def test_copy_collapse_keeps_raw_from_the_same_copy_as_the_kept_z(local_cfg, monkeypatch):
+    """When `domainN_copyK` rows collapse, the kept z and the kept raw must
+    describe the SAME sub-domain copy.
+
+    Structural is the inverted modality (LOWER mean TM = more divergent), so
+    pairing `z="max"` with `raw="max"` would report the most peripheral z next to
+    the LEAST peripheral TM — a row whose two halves come from different copies.
+    The aggregation end has to follow `_RAW_STATISTIC`'s orientation, not a
+    blanket "max".
+    """
+    pd.DataFrame([{"orthogroup": "OG1", "n_domains": 1}]).to_csv(
+        local_cfg.local_results_dir / "summaries" / "domain_index.csv", index=False
+    )
+    real_read = lib._read_csv_uri
+
+    def fake_read(uri, **k):
+        s = str(uri)
+        if "structural_peripherality" in s:
+            return pd.DataFrame(
+                [
+                    {
+                        "orthogroup": "OG1",
+                        "domain": "domain1",
+                        "accession": "A1",
+                        "structural_peripherality_z": 2.0,
+                        "mean_tm": 0.99,  # the conserved copy
+                        "is_structural_outlier": False,
+                    },
+                    {
+                        "orthogroup": "OG1",
+                        "domain": "domain1_copy2",
+                        "accession": "A1",
+                        "structural_peripherality_z": 4.0,
+                        "mean_tm": 0.40,  # the divergent copy — this z is the one kept
+                        "is_structural_outlier": True,
+                    },
+                ]
+            )
+        return real_read(uri, **k)
+
+    monkeypatch.setattr(lib, "_read_csv_uri", fake_read)
+    result = lib.structural_top(local_cfg, n_top=10, z_threshold=lib.DEFAULT_STRUCTURAL_Z_THRESHOLD)
+
+    assert len(result) == 1
+    row = result.iloc[0]
+    assert row["structural_z"] == pytest.approx(4.0)
+    # The raw must come from that same copy — the MIN tm, since low tm is peripheral.
+    assert row["structural_raw"] == pytest.approx(0.40)
+
+
+def test_patristic_copy_collapse_takes_the_max_raw_because_high_is_peripheral(
+    local_cfg, monkeypatch
+):
+    """The mirror of the structural case: patristic's raw is oriented the other
+    way (further = more peripheral), so its collapse must take the MAX."""
+    pd.DataFrame([{"orthogroup": "OG1", "n_domains": 1}]).to_csv(
+        local_cfg.local_results_dir / "summaries" / "domain_index.csv", index=False
+    )
+    real_read = lib._read_csv_uri
+
+    def fake_read(uri, **k):
+        s = str(uri)
+        if "patristic_peripherality" in s:
+            return pd.DataFrame(
+                [
+                    {
+                        "orthogroup": "OG1",
+                        "domain": "domain1",
+                        "leaf": "A1",
+                        "patristic_peripherality_z": 1.0,
+                        "mean_dist": 0.10,
+                        "is_patristic_outlier": False,
+                    },
+                    {
+                        "orthogroup": "OG1",
+                        "domain": "domain1_copy2",
+                        "leaf": "A1",
+                        "patristic_peripherality_z": 5.0,
+                        "mean_dist": 0.90,
+                        "is_patristic_outlier": True,
+                    },
+                ]
+            )
+        return real_read(uri, **k)
+
+    monkeypatch.setattr(lib, "_read_csv_uri", fake_read)
+    result = lib.patristic_top(local_cfg, n_top=10, z_threshold=lib.DEFAULT_PATRISTIC_Z_THRESHOLD)
+
+    assert len(result) == 1
+    row = result.iloc[0]
+    assert row["patristic_z"] == pytest.approx(5.0)
+    assert row["patristic_raw"] == pytest.approx(0.90)
+
+
+# ---------------------------------------------------------------------------
+# Degenerate scale + the _Z_BASIS map (notes §2.5, §3.1)
+# ---------------------------------------------------------------------------
+
+
+def test_z_basis_matches_what_each_modality_actually_mad_zs():
+    """`_Z_BASIS` drives `_degenerate_scale`, and a MAD is only meaningful on the
+    scale it will divide. Getting this out of step with the modality libs is silent —
+    the flag just marks the wrong families — and it has already happened twice, so
+    pin it against the libs' own transforms rather than against hardcoded values."""
+    import numpy as np
+    from aspergillus_bioutility.lib.patristic_peripherality import _patristic_z_input
+    from aspergillus_bioutility.lib.structural_peripherality import _structural_z_input
+
+    raw = pd.Series([0.10, 0.35, 0.80, 0.97])
+
+    assert np.allclose(lib._Z_BASIS["physchem"](raw), raw)
+    assert np.allclose(lib._Z_BASIS["patristic"](raw), _patristic_z_input(raw.to_numpy()))
+    assert np.allclose(lib._Z_BASIS["structural"](raw), _structural_z_input(raw.to_numpy()))
+    # Every modality must have an entry, or its degenerate flag silently falls back.
+    assert set(lib._Z_BASIS) == set(lib._RAW_STATISTIC)
+
+
+def test_degenerate_scale_marks_only_the_pathologically_tight_group():
+    """A group two orders of magnitude tighter than typical gets marked; ordinary
+    tight groups do not. Marked, never dropped — every row survives."""
+    normal = [
+        {"orthogroup": f"OG{i}", "domain": "domain1", "accession": a, "patristic_raw": v}
+        for i in range(6)
+        for a, v in zip("abcd", [1.0, 1.1, 1.2, 1.5], strict=True)
+    ]
+    # MAD ~1e-6 against the others' ~0.15
+    degenerate = [
+        {"orthogroup": "OGbad", "domain": "domain1", "accession": a, "patristic_raw": v}
+        for a, v in zip("abcd", [1.0, 1.000001, 1.000002, 1.000003], strict=True)
+    ]
+    out = lib._add_effect_and_scale_flags(pd.DataFrame(normal + degenerate))
+
+    assert len(out) == len(normal) + len(degenerate), "must not drop rows"
+    assert out.loc[out.orthogroup == "OGbad", "patristic_degenerate_scale"].all()
+    assert not out.loc[out.orthogroup != "OGbad", "patristic_degenerate_scale"].any()
+
+
+def test_structural_degenerate_scale_is_judged_on_the_log_scale_not_raw_tm():
+    """The structural rescaled z divides by the MAD of `log(1 - mean_tm)`, so the
+    degenerate-scale test has to use that scale too. A family crowded against the
+    TM cap has a minuscule RAW MAD but a perfectly ordinary LOG MAD — judging it
+    on raw TM would re-flag exactly the families the rescale was adopted to fix.
+    """
+    import numpy as np
+    from aspergillus_bioutility.lib.structural_peripherality import _structural_z_input
+
+    # Ordinary families: mean_tm spread widely enough to set the corpus scale.
+    rows = [
+        {"orthogroup": f"OG{i}", "domain": "domain1", "accession": a, "structural_raw": v}
+        for i in range(8)
+        for a, v in zip("abcdef", [0.94, 0.90, 0.86, 0.82, 0.78, 0.74], strict=True)
+    ]
+    # Cap-crowded family: tight in raw TM, one genuinely divergent member.
+    crowded = [0.9984, 0.99845, 0.9985, 0.9985, 0.99855, 0.9986, 0.72]
+    rows += [
+        {"orthogroup": "OGcap", "domain": "domain1", "accession": a, "structural_raw": v}
+        for a, v in zip("abcdefg", crowded, strict=True)
+    ]
+    out = lib._add_effect_and_scale_flags(pd.DataFrame(rows))
+
+    def mad(x):
+        x = np.asarray(x, dtype=float)
+        return float(np.median(np.abs(x - np.median(x))))
+
+    ordinary_raw = [0.94, 0.90, 0.86, 0.82, 0.78, 0.74]
+    # Guard that this fixture actually exercises the distinction: on the raw
+    # scale the crowded family IS below the degenerate cutoff, so a regression
+    # to raw would be caught rather than passing trivially.
+    assert mad(crowded) < lib.DEGENERATE_MAD_FRACTION * mad(ordinary_raw)
+    # ...but on the scale the rescaled z is really computed on, it is not.
+    assert mad(_structural_z_input(np.array(crowded))) > (
+        lib.DEGENERATE_MAD_FRACTION * mad(_structural_z_input(np.array(ordinary_raw)))
+    )
+
+    assert not out[
+        "structural_degenerate_scale"
+    ].any(), "a family crowded at the TM cap is not degenerate on the log scale the z uses"
+
+
+# ---------------------------------------------------------------------------
+# The additive dual-z contract at the cross_modality level (notes §0, §1.3, §1.4)
+# ---------------------------------------------------------------------------
+
+
+def _dual_z_frames():
+    """Per-modality loader output carrying BOTH z columns, as gather now returns."""
+    physchem = pd.DataFrame(
+        {
+            "orthogroup": ["OG1", "OG1"],
+            "domain": ["domain1", "domain1"],
+            "accession": ["P1", "P2"],
+            "physchem_z": [4.2, 0.3],
+            "is_physchem_outlier": [True, False],
+            "physchem_raw": [0.90, 0.10],
+        }
+    )
+    patristic = pd.DataFrame(
+        {
+            "orthogroup": ["OG1", "OG1"],
+            "domain": ["domain1", "domain1"],
+            "accession": ["P1", "P2"],
+            "patristic_z": [9.0, 0.5],
+            "is_patristic_outlier": [True, False],
+            "patristic_z_rescaled": [3.1, 0.4],
+            "is_patristic_outlier_rescaled": [False, False],
+            "patristic_raw": [1.20, 0.10],
+        }
+    )
+    structural = pd.DataFrame(
+        {
+            "orthogroup": ["OG1", "OG1"],
+            "domain": ["domain1", "domain1"],
+            "accession": ["P1", "P2"],
+            "structural_z": [120.0, 0.2],
+            "is_structural_outlier": [True, False],
+            "structural_z_rescaled": [22.0, 0.2],
+            "is_structural_outlier_rescaled": [True, False],
+            "structural_raw": [0.60, 0.99],
+        }
+    )
+    return physchem, patristic, structural
+
+
+def test_cross_modality_emits_both_z_columns_per_modality():
+    """The additive design: every modality carries its original z AND a rescaled
+    z, so all three layers sit side by side in the one output file."""
+    out = lib.cross_modality(*_dual_z_frames())
+    for m in ("physchem", "patristic", "structural"):
+        assert f"{m}_z" in out.columns
+        assert f"{m}_z_rescaled" in out.columns
+        assert f"is_{m}_outlier" in out.columns
+        assert f"is_{m}_outlier_rescaled" in out.columns
+    # The originals are untouched by the presence of the rescaled columns.
+    row = out[out.accession == "P1"].iloc[0]
+    assert row["patristic_z"] == pytest.approx(9.0)
+    assert row["structural_z"] == pytest.approx(120.0)
+
+
+def test_physchem_rescaled_is_an_explicit_copy_of_the_original():
+    """Physchem has no rescale, so its rescaled column is DEFINED as a copy.
+
+    That keeps every downstream aggregate free of special-casing, and makes
+    physchem a free internal control: if these two ever disagree, a rescale has
+    leaked into an axis that has none."""
+    out = lib.cross_modality(*_dual_z_frames())
+    assert (out["physchem_z_rescaled"] == out["physchem_z"]).all()
+    assert (out["is_physchem_outlier_rescaled"] == out["is_physchem_outlier"]).all()
+
+
+def test_neither_rescale_ever_gains_a_flag():
+    """Both rescales are purely SUBTRACTIVE across the corpus — they remove
+    flags, never add one. With both flags on the same row this is a one-liner,
+    and it is the strongest single check on the reimplementation."""
+    out = lib.cross_modality(*_dual_z_frames())
+    for m in ("physchem", "patristic", "structural"):
+        gained = out[f"is_{m}_outlier_rescaled"] & ~out[f"is_{m}_outlier"]
+        assert not gained.any(), f"{m} gained a flag under the rescale"
+
+
+def test_cross_modality_tolerates_a_modality_with_no_rescaled_column():
+    """Older per-OG CSVs predate the rescale. The column must still exist (NaN /
+    False) so consumers see "not measured" rather than a KeyError."""
+    physchem, patristic, structural = _dual_z_frames()
+    patristic = patristic.drop(columns=["patristic_z_rescaled", "is_patristic_outlier_rescaled"])
+    out = lib.cross_modality(physchem, patristic, structural)
+    assert "patristic_z_rescaled" in out.columns
+    assert out["patristic_z_rescaled"].isna().all()
+    assert not out["is_patristic_outlier_rescaled"].any()
+
+
+# ---------------------------------------------------------------------------
+# Switchable ordering (notes §0.2)
+# ---------------------------------------------------------------------------
+
+
+def _orderable_frame():
+    """Four rows where the three orderings genuinely disagree.
+
+    `hi_z` is the tight-family artefact: the biggest z but a small real effect.
+    `hi_eff` is the opposite. If the orderings did not disagree the checkpoint
+    below would pass trivially.
+    """
+    physchem = pd.DataFrame(
+        {
+            "orthogroup": ["OG1"] * 4,
+            "domain": ["domain1"] * 4,
+            "accession": ["hi_z", "hi_eff", "mid", "low"],
+            "physchem_z": [1.0, 1.0, 1.0, 1.0],
+            "is_physchem_outlier": [False] * 4,
+            "physchem_raw": [0.5, 0.5, 0.5, 0.5],
+        }
+    )
+    structural = pd.DataFrame(
+        {
+            "orthogroup": ["OG1"] * 4,
+            "domain": ["domain1"] * 4,
+            "accession": ["hi_z", "hi_eff", "mid", "low"],
+            "structural_z": [400.0, 5.0, 40.0, 0.1],
+            "is_structural_outlier": [True, True, True, False],
+            "structural_z_rescaled": [12.0, 4.0, 30.0, 0.1],
+            "is_structural_outlier_rescaled": [True, True, True, False],
+            # hi_eff has by far the biggest real TM gap despite the smallest z.
+            "structural_raw": [0.970, 0.400, 0.950, 0.985],
+        }
+    )
+    return physchem, None, structural
+
+
+def test_sort_by_z_is_the_default_and_reproduces_the_pre_change_ordering():
+    """CHECKPOINT from the design note: on a corpus that HAS all the new columns,
+    `sort_by="z"` must reproduce the pre-change ordering row for row. If it does
+    not, one of the new aggregates has leaked into the default key."""
+    physchem, patristic, structural = _orderable_frame()
+    out = lib.cross_modality(physchem, patristic, structural)
+
+    # The key that shipped before any of the new columns existed.
+    expected = out.sort_values(
+        by=["n_modalities_flagging_fdr", "n_modalities_flagging", "max_z"],
+        ascending=[False, False, False],
+        na_position="last",
+    ).reset_index(drop=True)
+
+    assert out["accession"].tolist() == expected["accession"].tolist()
+    # And the default really is "z".
+    assert (
+        lib.cross_modality(physchem, patristic, structural, sort_by="z")["accession"].tolist()
+        == out["accession"].tolist()
+    )
+
+
+def test_each_sort_by_uses_its_own_tie_break():
+    """All three orderings come out of one run, and they genuinely differ —
+    that is the point of emitting every column side by side."""
+    physchem, patristic, structural = _orderable_frame()
+
+    by_z = lib.cross_modality(physchem, patristic, structural, sort_by="z")
+    by_res = lib.cross_modality(physchem, patristic, structural, sort_by="z_rescaled")
+    by_eff = lib.cross_modality(physchem, patristic, structural, sort_by="effect")
+
+    # z is won by the tight-family artefact; the rescaled z reorders it below
+    # `mid`; the effect ordering puts the big real TM gap first.
+    assert by_z["accession"].tolist()[0] == "hi_z"
+    assert by_res["accession"].tolist()[0] == "mid"
+    assert by_eff["accession"].tolist()[0] == "hi_eff"
+    # Every ordering is a permutation of the same rows — nothing is filtered.
+    assert set(by_z.accession) == set(by_res.accession) == set(by_eff.accession)
+    # And every column is present regardless of which ordering was asked for.
+    for frame in (by_z, by_res, by_eff):
+        for col in ("max_z", "max_z_rescaled", "max_effect_pct", "n_modalities_flagging_rescaled"):
+            assert col in frame.columns
+
+
+def test_cross_modality_rejects_an_unknown_sort_by():
+    physchem, patristic, structural = _orderable_frame()
+    with pytest.raises(ValueError, match="unknown sort_by"):
+        lib.cross_modality(physchem, patristic, structural, sort_by="nonsense")
+
+
+def test_agreement_tier_always_outranks_the_tie_break():
+    """The two agreement counters lead EVERY ordering. A higher-scoring row in a
+    lower tier must never overtake a lower-scoring row in a higher tier."""
+    physchem = pd.DataFrame(
+        {
+            "orthogroup": ["OG1", "OG1"],
+            "domain": ["domain1", "domain1"],
+            "accession": ["two_hits", "one_hit"],
+            "physchem_z": [4.0, 0.1],
+            "is_physchem_outlier": [True, False],
+        }
+    )
+    structural = pd.DataFrame(
+        {
+            "orthogroup": ["OG1", "OG1"],
+            "domain": ["domain1", "domain1"],
+            "accession": ["two_hits", "one_hit"],
+            "structural_z": [4.0, 900.0],
+            "is_structural_outlier": [True, True],
+        }
+    )
+    out = lib.cross_modality(physchem, None, structural)
+    # `one_hit` has a far bigger max_z but only one flag, so it must come second.
+    assert out["accession"].tolist() == ["two_hits", "one_hit"]
+
+
+# ---------------------------------------------------------------------------
+# p-value censoring (notes §3.5)
+# ---------------------------------------------------------------------------
+
+
+def test_censoring_alone_removes_the_p_underflow():
+    """Why no log-space p/BH is needed. The `erfc` upper tail underflows to
+    exactly 0.0 above z ~ 39, but that whole region sits above `P_CENSOR_Z`, so
+    the floor already repairs it — and the floored p is far from underflowing
+    even after BH multiplies it by N."""
+    import numpy as np
+    from scipy.special import erfc
+
+    z = np.array([40.0, 100.0, 444.0, 1807.0])
+    assert (0.5 * erfc(z / np.sqrt(2)) == 0.0).all(), "expected the raw p to underflow here"
+
+    out = lib._apply_fdr(
+        pd.DataFrame({"structural_z": np.concatenate([z, [0.0, 1.0, 2.0]])}), "structural_z"
+    )
+    assert (out["structural_p"] > 0).all()
+    assert (out.loc[out["structural_z"] > lib.P_CENSOR_Z, "structural_q"] > 0).all()
+
+
+def test_apply_fdr_censors_p_without_changing_any_flag():
+    """The censoring contract, and the one property that must never break.
+    `P_CENSOR_Z` floors p nine orders of magnitude below the Bonferroni bound, so
+    it must remove the underflow and the false precision while leaving every
+    decision exactly where it was. The oracle is the pre-censoring
+    implementation: plain `erfc` + linear BH."""
+    import numpy as np
+    from scipy.special import erfc
+
+    rng = np.random.default_rng(1)
+    z = np.concatenate([rng.normal(0, 1, 2000), rng.uniform(3, 60, 80), [444.0, 1807.0]])
+    out = lib._apply_fdr(pd.DataFrame({"structural_z": z}), "structural_z")
+
+    assert (out["structural_p"] > 0).all(), "censoring must eliminate p == 0.0"
+    assert out.loc[out["structural_z"] > lib.P_CENSOR_Z, "structural_p_censored"].all()
+    assert not out.loc[out["structural_z"] < lib.P_CENSOR_Z, "structural_p_censored"].any()
+
+    # Identical flags to the uncensored original.
+    p_uncensored = 0.5 * erfc(z / np.sqrt(2))
+    expected = pd.Series(lib._bh_qvalues(p_uncensored)).fillna(1.0) <= lib.DEFAULT_FDR_ALPHA
+    assert (out["is_structural_outlier_fdr"].to_numpy() == expected.to_numpy()).all()
+
+    # And p is untouched below the threshold — censoring is a tail-only edit.
+    below = out["structural_z"] < lib.P_CENSOR_Z
+    assert np.allclose(out.loc[below, "structural_p"], p_uncensored[below.to_numpy()], rtol=1e-12)
+
+
+def test_apply_fdr_rejects_a_censor_ceiling_that_could_change_decisions(monkeypatch):
+    """The guard on `P_CENSOR_Z`. Lowering it near the Bonferroni bound would let
+    censoring unflag rows, which is the one thing it must never do — so that is a
+    loud failure rather than a silent change in results."""
+    import numpy as np
+
+    monkeypatch.setattr(lib, "P_CENSOR_Z", 0.5)
+    with pytest.raises(ValueError, match="Bonferroni"):
+        lib._apply_fdr(pd.DataFrame({"structural_z": np.linspace(-2, 5, 500)}), "structural_z")
+
+
+# ---------------------------------------------------------------------------
+# Regressions found in review of the uncommitted tree
+# ---------------------------------------------------------------------------
+
+
+def test_triage_output_has_no_merge_suffixed_columns(local_cfg, monkeypatch):
+    """The written cross_modality.csv must carry ONE authoritative copy of each
+    effect column — no `_x` / `_y`.
+
+    Regression. `_add_effect_and_scale_flags` emits every modality's columns, and
+    `reduce` calls it on all three per-modality frames before `cross_modality`
+    outer-joins those same frames. Emitting all three everywhere therefore
+    collided nine columns three ways and pandas renamed them, shipping a CSV in
+    which 31% of the schema was junk and a reader could not tell which copy was
+    authoritative. The values were right; the schema was not.
+
+    This goes through `triage()` — gather, enrich, join, write — because the bug
+    lived only in the composition. Every unit test passed with it present.
+    """
+    _write_consensus(local_cfg, [{"orthogroup": "OG0000001", "n_parent_proteins_flagged": 2}])
+    pd.DataFrame([{"orthogroup": "OG0000001", "n_domains": 1}]).to_csv(
+        local_cfg.local_results_dir / "summaries" / "domain_index.csv", index=False
+    )
+    real_read = lib._read_csv_uri
+
+    def fake_read(uri, **k):
+        s = str(uri)
+        if "physchem_peripherality" in s and "by_domain" in s:
+            return pd.DataFrame(
+                [
+                    {
+                        "orthogroup": "OG0000001",
+                        "domain": "domain1",
+                        "parent_protein": a,
+                        "physchem_peripherality_z": z,
+                        "iso_score": r,
+                    }
+                    for a, z, r in (("A1", 4.2, 0.91), ("A2", -0.4, 0.10), ("A3", 0.2, 0.15))
+                ]
+            )
+        if "patristic_peripherality" in s:
+            return pd.DataFrame(
+                [
+                    {
+                        "orthogroup": "OG0000001",
+                        "domain": "domain1",
+                        "leaf": a,
+                        "patristic_peripherality_z": z,
+                        "is_patristic_outlier": z >= 3.5,
+                        "mean_dist": r,
+                    }
+                    for a, z, r in (("A1", 5.0, 1.20), ("A2", 0.3, 0.11), ("A3", 0.1, 0.10))
+                ]
+            )
+        if "structural_peripherality" in s:
+            return pd.DataFrame(
+                [
+                    {
+                        "orthogroup": "OG0000001",
+                        "domain": "domain1",
+                        "accession": a,
+                        "structural_peripherality_z": z,
+                        "is_structural_outlier": z >= 3.5,
+                        "mean_tm": r,
+                    }
+                    for a, z, r in (("A1", 6.0, 0.40), ("A2", 0.2, 0.98), ("A3", 0.1, 0.99))
+                ]
+            )
+        return real_read(uri, **k)
+
+    monkeypatch.setattr(lib, "_read_csv_uri", fake_read)
+    out_paths = lib.triage(local_cfg, skip_gene_lookup=True)
+    cross = pd.read_csv(out_paths["cross_modality"])
+
+    suffixed = [c for c in cross.columns if c.endswith("_x") or c.endswith("_y")]
+    assert not suffixed, f"merge-suffixed columns in the shipped CSV: {suffixed}"
+    # And exactly one copy of each, actually populated.
+    for m in ("physchem", "patristic", "structural"):
+        assert list(cross.columns).count(f"{m}_effect") == 1
+        assert list(cross.columns).count(f"{m}_effect_pct") == 1
+    assert cross["max_effect_pct"].notna().any()
+
+
+def test_per_modality_enrichment_is_scoped_to_that_modality():
+    """A modality's own table carries only its own effect columns — that scoping
+    is what keeps the later outer-join collision-free."""
+    df = pd.DataFrame(
+        {
+            "orthogroup": ["OG1", "OG1"],
+            "domain": ["domain1", "domain1"],
+            "accession": ["a", "b"],
+            "patristic_raw": [0.1, 0.9],
+        }
+    )
+    out = lib._add_effect_and_scale_flags(df, ["patristic"])
+    assert "patristic_effect" in out.columns
+    for foreign in ("physchem", "structural"):
+        assert f"{foreign}_effect" not in out.columns
+        assert f"{foreign}_degenerate_scale" not in out.columns
+    # Default is still all three, for the joined frame.
+    assert "physchem_effect" in lib._add_effect_and_scale_flags(df).columns
+    with pytest.raises(ValueError, match="unknown modalities"):
+        lib._add_effect_and_scale_flags(df, ["nonsense"])
+
+
+def test_effect_columns_survive_a_non_numeric_raw_column():
+    """The all-NaN contract has to hold for a junk dtype too. Grouping the
+    uncoerced column raised `TypeError: dtype 'str' does not support operation
+    'median'`, which is precisely the KeyError-equivalent the contract forbids."""
+    df = pd.DataFrame(
+        {
+            "orthogroup": ["OG1", "OG1"],
+            "domain": ["domain1", "domain1"],
+            "accession": ["a", "b"],
+            "patristic_raw": ["not", "numeric"],
+        }
+    )
+    out = lib._add_effect_and_scale_flags(df)
+    assert out["patristic_effect"].isna().all()
+    assert out["patristic_effect_pct"].isna().all()
+    assert not out["patristic_degenerate_scale"].any()

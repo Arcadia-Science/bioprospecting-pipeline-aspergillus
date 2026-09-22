@@ -273,3 +273,103 @@ def test_domain_pdb_uris_skips_ambiguous_segments(local_cfg, monkeypatch):
     accs = {acc for lst in out.values() for acc, _ in lst}
     assert accs == {"A", "B"}
     assert "C" not in accs
+
+
+def test_dual_z_adds_a_rescaled_column_without_moving_the_original(
+    local_cfg, monkeypatch, tmp_path
+):
+    """The rescale is ADDITIVE: `structural_peripherality_z` must stay bit-identical
+    to MAD-z of `-mean_tm`, and the log1m scale must land in a SECOND column.
+
+    Overwriting the original is the one mistake the additive design exists to
+    prevent, and it is exactly the mistake a passing suite would NOT otherwise
+    catch — the old branch's rescale replaced the z and every test still passed.
+    """
+    import numpy as np
+
+    # Distinct per-member TMs crowded against the cap, plus one divergent member.
+    # Spread matters: with tied values `_mad_z` falls back to SD, where `neg_tm`
+    # and `log1m` collapse onto the same answer and the test would prove nothing.
+    n_members = 20
+    members = [(f"A{i}", f"s3://fake/A{i}.pdb") for i in range(n_members)]
+    per_member_tm = {f"A{i}": 0.99 - 0.004 * i for i in range(n_members)}
+    per_member_tm[f"A{n_members - 1}"] = 0.45  # the divergent one
+
+    def fake_download(uri, dest, *, cfg):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.touch()
+        return dest
+
+    def fake_all_vs_all(pdb_paths, threads=1, want_transform=False):
+        rows = []
+        for i, j in combinations(range(len(pdb_paths)), 2):
+            # Sliced domain PDBs are named `{accession}_{domain_label}.pdb`.
+            ai = Path(str(pdb_paths[i])).stem.split("_")[0]
+            aj = Path(str(pdb_paths[j])).stem.split("_")[0]
+            score = min(per_member_tm[ai], per_member_tm[aj])
+            rows.append((i, j, TMComparison(score, score, score, 1.5)))
+        return rows
+
+    monkeypatch.setattr(lib, "_download_pdb_to", fake_download)
+    monkeypatch.setattr(lib, "all_vs_all_tm", fake_all_vs_all)
+    monkeypatch.setattr(lib, "_load_domain_alignment", lambda *a, **k: None)
+
+    workdir = tmp_path / "workdir"
+    workdir.mkdir()
+    peri_df, _ = lib.compute_for_domain(
+        "OG0000001", "domain1", members, workdir, cfg=local_cfg, threads=1
+    )
+
+    scored = peri_df["structural_peripherality_z"].notna()
+    tm = peri_df.loc[scored, "mean_tm"].to_numpy(float)
+    expected_old = lib._mad_z(-tm)
+    expected_new = lib._mad_z(np.log(1.0 - tm))
+
+    assert np.allclose(
+        peri_df.loc[scored, "structural_peripherality_z"].to_numpy(float), expected_old
+    )
+    assert np.allclose(
+        peri_df.loc[scored, "structural_peripherality_z_rescaled"].to_numpy(float), expected_new
+    )
+    # The two columns must actually differ, or the fixture is not exercising it.
+    assert not np.allclose(expected_old, expected_new)
+    # Purely subtractive: the rescale may never GAIN a flag.
+    gained = peri_df["is_structural_outlier_rescaled"] & ~peri_df["is_structural_outlier"]
+    assert not gained.any()
+
+
+def test_structural_z_input_scales_are_monotone_and_handle_the_tm_cap():
+    """Both scales must be monotone DECREASING in mean_tm (low TM = peripheral),
+    and the clip must keep an exact TM of 1.0 — which TM-align does return for
+    identical structures — from producing log(0) = -inf."""
+    import numpy as np
+
+    v = np.array([0.30, 0.60, 0.90, 1.0, np.nan])
+    for scale in ("neg_tm", "log1m"):
+        out = lib._structural_z_input(v, scale=scale)
+        assert np.isnan(out[-1]), f"{scale} must pass NaN through"
+        finite = out[:-1]
+        assert np.all(np.isfinite(finite)), f"{scale} must stay finite at TM=1.0"
+        assert np.all(np.diff(finite) < 0), f"{scale} must be monotone decreasing"
+    with pytest.raises(ValueError):
+        lib._structural_z_input(v, scale="nope")
+
+
+def test_neg_tm_is_unclipped_so_the_original_z_is_exact_by_construction():
+    """The original-scale branch must be the EXACT arithmetic the z was always
+    computed with — `-mean_tm`, with no clip.
+
+    Regression. The clip was applied before the branch, so it also touched
+    `neg_tm`, whose predecessor (`_mad_z(-mean_tms)`) never clipped. It happened
+    to bind on no row of the current corpus (max mean_tm 0.9996), which is why
+    verification passed — but TM-align returns exactly 1.0 for identical
+    structures, and in a MAD-collapsed family a 1e-6 shift is not small next to
+    the divisor. "No existing column changes value" has to hold by construction,
+    not by which corpus is in front of us.
+    """
+    import numpy as np
+
+    tm = np.array([1.0, 0.9999999, 0.5, 0.0])
+    assert np.array_equal(lib._structural_z_input(tm, scale="neg_tm"), -tm)
+    # The rescaled branch still clips, because log(0) is -inf.
+    assert np.all(np.isfinite(lib._structural_z_input(tm)))
