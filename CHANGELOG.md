@@ -2,6 +2,62 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-09-22 — additive dual-z scoring, effect sizes, p-value censoring
+
+- **Two z-scores per modality, side by side — nothing existing changed value.** `<modality>_z` keeps
+  today's numbers exactly; `<modality>_z_rescaled` is a SECOND MAD-z over the same members on a
+  better-behaved scale (`log(1 - mean_tm)` for structural via `STRUCTURAL_Z_SCALE`,
+  `sqrt(mean_dist)` for patristic via `PATRISTIC_Z_SCALE`), each with its own 3.5 flag and its own
+  agreement counter. TM is bounded above by 1 and conserved families crowd the bound, collapsing the
+  MAD — the score was reporting how *uniform* a family is rather than how *unusual* a member is, in
+  92% of families. Corpus max z 1,807 → 443.9 structural, 49,092 → 26,065 patristic; **zero rows
+  gain a flag** on either axis. Patristic uses `sqrt` and not `log` because `log` overshoots: under
+  it the median family flags nothing. Physchem has no rescale, so `physchem_z_rescaled` is an
+  explicit copy — it keeps the aggregates free of special-casing and acts as a built-in control.
+  Addresses the long-standing `FUTURE_WORK.md` entry on implausible structural z; see there for what
+  remains open.
+- **Effect sizes — "by how much", which z cannot answer.** Each modality carries the raw statistic
+  it was scored from (`<modality>_raw`) plus `<modality>_effect` (distance from the family median in
+  that statistic's own units) and `<modality>_effect_pct` (its within-modality percentile). The
+  percentile is what makes cross-modality comparison meaningful: the three raw units are
+  incommensurable, so a bare max over them is won by whichever has the largest numeric scale. Also
+  `<modality>_degenerate_scale`, marking families whose MAD is below 1% of the corpus median —
+  measured on the scale the rescaled z actually divides by, and **marked, never dropped**, since
+  dropping shrinks the BH denominator.
+- **Physchem data-loss fix.** `compute_physchem_peripherality` computed `iso_score` and then
+  discarded it, so physchem — the reference modality — was the one axis with no effect size.
+- **p-values censored at z = 8 before BH** (`P_CENSOR_Z`), with `<modality>_p_censored` marking
+  affected rows. Removes the `erfc` underflow to exactly 0.0 above z ≈ 39 (554 structural, 64
+  patristic rows), which was passing BH unconditionally. The floor sits nine orders of magnitude
+  below the Bonferroni bound so **no flag or q changes**; `_apply_fdr` raises if the constant is
+  lowered into the range where it could. The FDR layer stays on the original z only.
+- **Ordering is a parameter, not a rewrite.** `sort_by` on `cross_modality` / `reduce` takes `"z"`
+  (default, bit-for-bit the previous key), `"z_rescaled"` or `"effect"`; new aggregates
+  `n_modalities_flagging_rescaled`, `max_z_rescaled`, `max_effect_pct` are emitted alongside the
+  untouched `max_z` / `min_q`. The gallery gained matching columns without displacing `min_q` or
+  changing its default sort.
+- **Also:** `gather` now reads physchem over every OG rather than only pre-flagged ones (was
+  stranded on an unmerged branch) — selecting on the outcome of the z-cut before applying BH
+  truncated the FDR family and made surviving q values anti-conservative.
+- **Migration.** Per-OG structural and patristic CSVs gained `*_z_rescaled` / `is_*_outlier_rescaled`,
+  and the physchem per-member CSV gained `iso_score`. All are optional on read, so **stale CSVs do
+  not break** — the rescaled columns come back NaN/False and the effect columns NaN, per the
+  documented "not measured" contract. But the new columns are only populated by re-running the
+  per-OG scoring steps; a triage-only re-run over old artifacts will emit them empty.
+- **Not implemented, deliberately:** the calibrated score and `null_reference.py`. It saturates
+  (8.4% of structural rows at the ceiling; its top 500 holds two distinct values), so it is a
+  tie-break rather than a primary key. Derived family size and `max_calibrated` are omitted with it
+  — they were its only consumers.
+- **Verification.** Checked against `aspergillus_rescale_ground_truth.tsv` (1,686 rows) over run
+  `2026_08_human473`: every corpus checksum exact, `z_old` unmoved on every row, `z_new` exact,
+  0 flags gained, physchem identical, and the set of rows changing state is exactly the expected set.
+- **Tests / lint.** 515 passed, 4 deselected (baseline 484). New coverage for the dual-z invariant,
+  the `_Z_BASIS` map pinned against the modality libs' own transforms, degenerate-scale on the log
+  scale vs raw TM, effect orientation and percentile bounds, censoring parity against the uncensored
+  implementation, the `sort_by` default reproducing the previous ordering, and an end-to-end
+  `triage()` test asserting the shipped CSV carries no merge-suffixed columns. `ruff check` and
+  `ruff format --check` clean.
+
 ## 2026-07-23 — asp-core: single-source shared vocabulary + contract
 
 - **New `asp-core` package (stdlib-only).** The concepts multiple consumers had to agree on were
