@@ -6,30 +6,22 @@ Exposes a domain-level comparative-proteomics outlier triage set to an MCP
 client (e.g. Claude Code) so an agent can scope study areas by combining the
 outlier signal with literature / knowledge lookups.
 
-Each domain in an orthogroup (OG) is scored on three independent axes:
+Each domain in an orthogroup (OG) is scored on three complementary axes:
   - patristic_z   : sequence-tree divergence (patristic distance)
   - physchem_z    : biochemical divergence across 7 physicochemical features
   - structural_z  : structural divergence (all-pairwise TM-score)
 
-Each axis is flagged two ways: a z-threshold flag (|z| >= 3.5) and a
-Benjamini-Hochberg FDR flag (q <= 0.05). The *combination* of which axes fire
-is the interpretive key, captured here as a "modality signature".
-
-REPRODUCIBILITY NOTE — the q-values (and hence the FDR flags and the modality
-signature) are RUN-RELATIVE: BH is applied across all domains in the run, so a
-domain's q depends on which OTHER orthogroups were triaged alongside it. The
-z-scores and raw p-values are intrinsic to the domain (and reproducible across
-runs once IQ-TREE is seeded; see lib/domain_rf.run_iqtree). The q / FDR-flag /
-signature are stable across runs ONLY when the same OG set is triaged each time
-— always triage the same set when comparing runs.
+Each axis is flagged using its configured one-sided score cutoff. These are
+screening rules, not statistical significance tests. The selected original or
+rescaled score basis is recorded per row. Modality agreement is descriptive.
+Legacy p/q fields are ignored when reading older outputs.
 
 PRIORITY SIGNAL — functional novelty
 -------------------------------------
 physchem_only  = physchem outlier AND NOT patristic AND NOT structural.
-These domains sit in their expected tree position with a conserved fold but
-have shifted biochemistry => candidate functional novelty (altered binding /
-specificity / stability / localization), NOT mere "different on every axis".
-This is treated as a first-class, high-priority class.
+The shortlist requires all three modalities to be scored. Unflagged structural
+and patristic comparisons do not establish conservation; this is a candidate
+class for functional follow-up, not a demonstrated functional change.
 
 DATA TIERING (to keep agent context cheap)
 ------------------------------------------
@@ -51,6 +43,7 @@ Configuration (env vars, highest priority first):
 from __future__ import annotations
 import hashlib
 import json
+import math
 import os
 import re
 from typing import Any
@@ -81,7 +74,6 @@ from asp_core.modality import (
     GLYPH_LEGEND,
     SIGNATURE_NOTES,
     build_sibling_context,
-    classify_signature,
     parse_protein_signature,
 )
 from asp_core.modality import (
@@ -89,6 +81,16 @@ from asp_core.modality import (
 )
 from asp_core.modality import (
     OUTLIER_GLYPH as _OUTLIER_GLYPH,
+)
+from asp_core.scoping import require_scoping_bound
+from asp_core.selection import (
+    evidence_fields,
+    is_probability_field,
+    ranking_key,
+    score_suffix,
+    selected_flag,
+    selected_score,
+    selection_fields,
 )
 from asp_core.thresholds import (
     DRIVER_ATTR_SHARE_THRESHOLD,
@@ -125,6 +127,29 @@ def _csv_bool(v) -> bool:
 def _csv_int(v):
     f = _csv_float(v)
     return int(f) if f is not None else None
+
+
+def _copy_source_fields(row: dict) -> dict:
+    """Retain score provenance; missing legacy fields remain unknown."""
+    sources = {
+        f"{m}_{suffix}": row.get(f"{m}_{suffix}") or None
+        for m in ("physchem", "patristic", "structural")
+        for suffix in ("source_domain", "rescaled_source_domain")
+    }
+    sources.update(
+        {
+            f"physchem_{suffix}": row.get(f"physchem_{suffix}") or None
+            for suffix in ("source_protein_id", "rescaled_source_protein_id")
+        }
+    )
+    sources.update(
+        {
+            f"{m}_domain_{end}": _csv_int(row.get(f"{m}_domain_{end}"))
+            for m in ("physchem", "patristic", "structural")
+            for end in ("start", "end")
+        }
+    )
+    return sources
 
 
 def _load_from_csv(csv_path: str) -> dict:
@@ -172,21 +197,30 @@ def _load_from_csv(csv_path: str) -> dict:
                     "physchem_z": _csv_float(r.get("physchem_z")),
                     "patristic_z": _csv_float(r.get("patristic_z")),
                     "structural_z": _csv_float(r.get("structural_z")),
-                    "physchem_q": _csv_float(r.get("physchem_q")),
-                    "patristic_q": _csv_float(r.get("patristic_q")),
-                    "structural_q": _csv_float(r.get("structural_q")),
                     "is_physchem_outlier": _csv_bool(r.get("is_physchem_outlier")),
                     "is_patristic_outlier": _csv_bool(r.get("is_patristic_outlier")),
                     "is_structural_outlier": _csv_bool(r.get("is_structural_outlier")),
-                    "is_physchem_outlier_fdr": _csv_bool(r.get("is_physchem_outlier_fdr")),
-                    "is_patristic_outlier_fdr": _csv_bool(r.get("is_patristic_outlier_fdr")),
-                    "is_structural_outlier_fdr": _csv_bool(r.get("is_structural_outlier_fdr")),
                     # Coerce the modality counts to 0 (never None) — a blank cell
                     # must not crash the `> 0` comparisons in the summary/context tools.
                     "n_mod": _csv_int(r.get("n_mod")) or 0,
-                    "n_mod_fdr": _csv_int(r.get("n_mod_fdr")) or 0,
                     "max_z": _csv_float(r.get("max_z")),
-                    "min_q": _csv_float(r.get("min_q")),
+                    "score_basis": r.get("score_basis") or "z",
+                    "sort_by": r.get("sort_by") or "z",
+                    "max_z_rescaled": _csv_float(r.get("max_z_rescaled")),
+                    "max_effect_pct": _csv_float(r.get("max_effect_pct")),
+                    **{
+                        f"{m}_{suffix}": _csv_float(r.get(f"{m}_{suffix}"))
+                        for m in _MODALITY_GLYPH_ORDER
+                        for suffix in ("z_rescaled", "effect", "effect_pct")
+                    },
+                    **{
+                        f"is_{m}_outlier_rescaled": _csv_bool(r.get(f"is_{m}_outlier_rescaled"))
+                        for m in _MODALITY_GLYPH_ORDER
+                    },
+                    **{
+                        f"{m}_degenerate_scale": _csv_bool(r.get(f"{m}_degenerate_scale"))
+                        for m in _MODALITY_GLYPH_ORDER
+                    },
                     "phys_drivers": drivers,
                     "phys_drivers_attr_share": drivers_attr,
                     # Cross-domain (sibling) context: the 3-state per-domain glyph
@@ -194,6 +228,7 @@ def _load_from_csv(csv_path: str) -> dict:
                     "protein_domain_signature": r.get("protein_domain_signature", "") or "",
                     "domain_start": _csv_int(r.get("domain_start")),
                     "domain_end": _csv_int(r.get("domain_end")),
+                    **_copy_source_fields(r),
                 }
             )
             if og not in human_orthologs and _csv_bool(r.get("has_human_ortholog")):
@@ -232,6 +267,13 @@ def _load_cached(path: str, loader):
     if hit is not None and hit[:2] == key:
         return hit[2]
     value = loader(path)
+    if isinstance(value, dict) and "triage" in value:
+        for row in value["triage"]:
+            for key in list(row):
+                if is_probability_field(key):
+                    del row[key]
+            row.update(selection_fields(row))
+        value["triage"].sort(key=ranking_key, reverse=True)
     _FILE_CACHE[path] = (*key, value)
     return value
 
@@ -372,7 +414,7 @@ def _load_data() -> dict:
 
     **Run output is read from S3, never from this machine by default.** The
     pipeline's triage/figures reduces run on Batch, so a local `data/` tree holds
-    whatever run last executed here — a different OG set, hence different FDR and
+    whatever run last executed here — a different OG set, hence different effect percentiles and
     different candidates. Serving that silently is the failure this order prevents.
 
     Resolution order:
@@ -384,14 +426,16 @@ def _load_data() -> dict:
          its `.meta.json` proves it IS that run.
       3. `OUTLIER_HTML_PATH`, if explicitly set — a legacy local escape hatch, last.
     """
+    requested = _requested_run_id()
     json_path = os.environ.get("OUTLIER_JSON_PATH")
     if json_path and os.path.exists(json_path):
-        return _load_cached(json_path, _read_json)
+        data = _load_cached(json_path, _read_json)
+        if requested is None or data.get("metadata", {}).get("run_id") == requested:
+            return data
 
     # An explicit CSV override loses to an explicitly named run when the two
     # disagree: naming a run is the more specific instruction, and serving the
     # override anyway would answer every question from the wrong run's table.
-    requested = _requested_run_id()
     csv_path = os.environ.get("OUTLIER_CSV_PATH")
     if csv_path and os.path.exists(csv_path):
         if requested is None or _local_run_id(csv_path) == requested:
@@ -408,11 +452,15 @@ def _load_data() -> dict:
         fetched = _fetch_tier1_for_run(run_id)
         if fetched is not None:
             loader = _load_from_csv if fetched.endswith(".csv") else _read_html
-            return _load_cached(fetched, loader)
+            data = _load_cached(fetched, loader)
+            if data.get("metadata", {}).get("run_id") == run_id:
+                return data
 
     html_path = os.environ.get("OUTLIER_HTML_PATH")
     if html_path and os.path.exists(html_path):
-        return _load_cached(html_path, _read_html)
+        data = _load_cached(html_path, _read_html)
+        if requested is None or data.get("metadata", {}).get("run_id") == requested:
+            return data
 
     raise FileNotFoundError(
         "No run data. Expected this run's Tier-1 output on S3"
@@ -423,7 +471,7 @@ def _load_data() -> dict:
         )
         + ". Check AWS credentials, that a run has finished its triage/figures stage, and "
         "set OUTLIER_RUN_ID to name one explicitly (OUTLIER_CSV_PATH / OUTLIER_JSON_PATH "
-        "override with a local file if you really want one)."
+        "select local files; these must identify the explicitly requested run)."
     )
 
 
@@ -569,16 +617,22 @@ def _current_run_id() -> str | None:
         return None
 
 
-def _signature(row: dict, fdr: bool = True) -> str:
-    """Modality signature class from the three axes. fdr=True uses q<=0.05 flags;
-    fdr=False uses the |z|>=3.5 flags. Delegates to `asp_core.classify_signature`
-    so the MCP and the pipeline's CSV `signature` column share one classifier."""
-    suffix = "_fdr" if fdr else ""
-    return classify_signature(
-        bool(row.get(f"is_patristic_outlier{suffix}")),
-        bool(row.get(f"is_physchem_outlier{suffix}")),
-        bool(row.get(f"is_structural_outlier{suffix}")),
-    )
+def _finite_score(value) -> bool:
+    try:
+        return math.isfinite(float(value))
+    except (TypeError, ValueError):
+        return False
+
+
+def _interpretation(row: dict) -> str:
+    if not all(selected_score(row, m) is not None for m in _MODALITY_GLYPH_ORDER):
+        return "Incomplete modality evidence; unscored comparisons do not establish conservation."
+    return SIGNATURE_NOTES.get(_signature(row), "")
+
+
+def _signature(row: dict) -> str:
+    """Modality signature on the row's selected score basis."""
+    return selection_fields(row)["signature"]
 
 
 def _protein_domain_context(
@@ -617,7 +671,11 @@ def _protein_domain_context(
             d = str(r.get("domain", ""))
             if d and d not in states:
                 states[d] = {
-                    m: (_OUTLIER_GLYPH if bool(r.get(f"is_{m}_outlier")) else _CLEAN_GLYPH)
+                    m: (
+                        _OUTLIER_GLYPH
+                        if selected_flag(r, m)
+                        else (_CLEAN_GLYPH if selected_score(r, m) is not None else "·")
+                    )
                     for m in _MODALITY_GLYPH_ORDER
                 }
 
@@ -631,8 +689,8 @@ def _top_phys_drivers(
     `z` (marginal deviation) and `attr_share` (IsolationForest attribution — the
     feature's share of the toward-outlier signal, 0..1, or None on older runs).
 
-    Ranks by iForest attribution when available (it answers "what actually made
-    this domain an outlier"), falling back to |z| when no attribution is present.
+    Ranks by iForest attribution when available (it describes the forest
+    path-length attribution), falling back to |z| when no attribution is present.
     """
     drivers = row.get("phys_drivers") or {}
     attr = row.get("phys_drivers_attr_share") or {}
@@ -643,7 +701,7 @@ def _top_phys_drivers(
     ]
     has_attr = any(d["attr_share"] is not None for d in present)
     if has_attr:
-        # Rank by attribution share (the "true" driver signal); those below the
+        # Rank by attribution share (the model attribution signal); those below the
         # share floor drop behind, then sort the remainder by |z| as a tiebreak.
         present.sort(key=lambda d: (-(d["attr_share"] or 0.0), -abs(d["z"])))
         scored = [d for d in present if (d["attr_share"] or 0.0) >= DRIVER_ATTR_SHARE_THRESHOLD]
@@ -664,7 +722,7 @@ def _r(x: Any, n: int = 2) -> Any:
         return None
 
 
-def _compact(row: dict, fdr: bool = True) -> dict:
+def _compact(row: dict) -> dict:
     """Small per-row payload for list/query results."""
     return {
         "og": row["og"],
@@ -672,14 +730,15 @@ def _compact(row: dict, fdr: bool = True) -> dict:
         "accession": row["accession"],
         "organism": row["organism"],
         "protein_name": row["protein_name"],
-        "signature": _signature(row, fdr),
+        **evidence_fields(row),
+        **selection_fields(row),
+        "sort_by": row.get("sort_by", "z"),
         "patristic_z": _r(row["patristic_z"]),
         "physchem_z": _r(row["physchem_z"]),
         "structural_z": _r(row["structural_z"]),
-        "n_mod": row["n_mod"],
-        "n_mod_fdr": row["n_mod_fdr"],
         "domain_start": row.get("domain_start"),
         "domain_end": row.get("domain_end"),
+        **_copy_source_fields(row),
         "has_human_ortholog": row["og"] in _load_data().get("human_orthologs", {}),
     }
 
@@ -766,20 +825,20 @@ def get_outlier_summary() -> dict:
     Start here, then narrow with query_outlier_domains."""
     data = _load_data()
     triage = data["triage"]
-    by_sig_fdr: dict[str, int] = {}
+    by_sig: dict[str, int] = {}
     by_og: dict[str, int] = {}
     for r in triage:
-        sig = _signature(r, fdr=True)
-        by_sig_fdr[sig] = by_sig_fdr.get(sig, 0) + 1
-        if (r.get("n_mod_fdr") or 0) > 0:
+        sig = _signature(r)
+        by_sig[sig] = by_sig.get(sig, 0) + 1
+        if (selection_fields(r)["n_mod"] or 0) > 0:
             by_og[r["og"]] = by_og.get(r["og"], 0) + 1
     return {
         "metadata": data.get("metadata", {}),
         "n_domains": len(triage),
         "n_orthogroups": len({r["og"] for r in triage}),
         "n_with_human_ortholog_map": len(data.get("human_orthologs", {})),
-        "signature_counts_fdr": dict(sorted(by_sig_fdr.items(), key=lambda kv: -kv[1])),
-        "flagged_domains_per_og_fdr": dict(sorted(by_og.items(), key=lambda kv: -kv[1])),
+        "signature_counts": dict(sorted(by_sig.items(), key=lambda kv: -kv[1])),
+        "flagged_domains_per_og": dict(sorted(by_og.items(), key=lambda kv: -kv[1])),
         "signature_notes": SIGNATURE_NOTES,
     }
 
@@ -791,7 +850,6 @@ def query_outlier_domains(
     organism: str | None = None,
     min_max_z: float | None = None,
     has_human_ortholog: bool | None = None,
-    fdr: bool = True,
     limit: int = 40,
     offset: int = 0,
 ) -> dict:
@@ -800,20 +858,24 @@ def query_outlier_domains(
     signature: one of the modality signatures, e.g. 'physchem_only' (functional
         novelty), 'all_three', 'structural_only', 'patristic_only',
         'physchem+structural', 'patristic+physchem', 'patristic+structural'.
-    fdr: True ranks/flags by BH q<=0.05; False uses |z|>=3.5.
+    Flags and min_max_z use the recorded score basis (rescaled for new runs;
+    original for legacy files without a recorded basis).
     Returns at most `limit` rows plus a `total_matched` count for paging."""
     data = _load_data()
     rows = data["triage"]
     humans = data.get("human_orthologs", {})
 
     def keep(r: dict) -> bool:
-        if signature and _signature(r, fdr) != signature:
+        if signature and _signature(r) != signature:
             return False
         if og and r["og"] != og:
             return False
         if organism and organism.lower() not in r["organism"].lower():
             return False
-        if min_max_z is not None and (r["max_z"] is None or r["max_z"] < min_max_z):
+        if min_max_z is not None and (
+            selection_fields(r)["max_selected_z"] is None
+            or selection_fields(r)["max_selected_z"] < min_max_z
+        ):
             return False
         if has_human_ortholog is not None:
             if (r["og"] in humans) != has_human_ortholog:
@@ -821,30 +883,35 @@ def query_outlier_domains(
         return True
 
     matched = [r for r in rows if keep(r)]
-    matched.sort(key=lambda r: -(r["max_z"] if r["max_z"] is not None else float("-inf")))
+    matched.sort(key=ranking_key, reverse=True)
     page = matched[offset : offset + limit]
     return {
         "total_matched": len(matched),
         "offset": offset,
         "limit": limit,
         "returned": len(page),
-        "domains": [_compact(r, fdr) for r in page],
+        "domains": [_compact(r) for r in page],
     }
 
 
 @mcp.tool
-def list_functional_novelty_candidates(fdr: bool = True, limit: int = 40, offset: int = 0) -> dict:
-    """Convenience: the priority class. physchem-outlier domains that are NOT
-    patristic or structural outliers — conserved fold + expected tree position +
-    shifted biochemistry => candidate functional novelty. Each row includes the
+def list_functional_novelty_candidates(limit: int = 40, offset: int = 0) -> dict:
+    """Physchem outliers with scored, unflagged patristic and structural comparisons.
+    This suggests candidates for follow-up, not proof of conservation or novelty.
+    Each row includes the
     top physicochemical drivers so you can say *which* properties moved."""
     data = _load_data()
-    cand = [r for r in data["triage"] if _signature(r, fdr) == "physchem_only"]
-    cand.sort(key=lambda r: -(r["physchem_z"] if r["physchem_z"] is not None else float("-inf")))
+    cand = [
+        r
+        for r in data["triage"]
+        if _signature(r) == "physchem_only"
+        and all(selected_score(r, m) is not None for m in _MODALITY_GLYPH_ORDER)
+    ]
+    cand.sort(key=ranking_key, reverse=True)
     page = cand[offset : offset + limit]
     out = []
     for r in page:
-        c = _compact(r, fdr)
+        c = _compact(r)
         c["top_phys_drivers"] = _top_phys_drivers(r)
         out.append(c)
     return {
@@ -859,7 +926,7 @@ def list_functional_novelty_candidates(fdr: bool = True, limit: int = 40, offset
 
 @mcp.tool
 def get_domain_detail(accession: str, og: str | None = None, domain: str | None = None) -> dict:
-    """Full evidence for ONE domain: all three z-scores AND their q-values, the
+    """Full evidence for ONE domain: both score scales and original-copy effects, the
     modality signature with interpretation, the full per-feature physicochemical
     driver breakdown, **cross-domain context** (`protein_domains` — every analysed
     domain of this protein with a 3-char modality-outlier glyph, plus a
@@ -867,7 +934,8 @@ def get_domain_detail(accession: str, og: str | None = None, domain: str | None 
     or a different modality signal), the human ortholog (if any), and structure
     confidence (Tier-2 S3: mean/min pLDDT + coverage from the domain's sliced
     model; null only if S3/boto3 is unavailable) so you can discount low-confidence
-    structural outliers. Disambiguate with og/domain if accession repeats."""
+    structural outliers. Score cutoffs are screening rules. Copy source fields identify which
+    original domain supplied each score. Disambiguate with og/domain if accession repeats."""
     data = _load_data()
     matches = [
         r
@@ -886,7 +954,7 @@ def get_domain_detail(accession: str, og: str | None = None, domain: str | None 
             "candidates": [{"og": r["og"], "domain": r["domain"]} for r in matches],
         }
     r = matches[0]
-    sig = _signature(r, fdr=True)
+    sig = _signature(r)
     drivers = r.get("phys_drivers") or {}
     attr_share = r.get("phys_drivers_attr_share") or {}
     return {
@@ -897,27 +965,21 @@ def get_domain_detail(accession: str, og: str | None = None, domain: str | None 
         "protein_name": r["protein_name"],
         "organism": r["organism"],
         "domain_span": {"start": r.get("domain_start"), "end": r.get("domain_end")},
+        **_copy_source_fields(r),
         "signature": sig,
-        "interpretation": SIGNATURE_NOTES.get(sig, ""),
+        "interpretation": _interpretation(r),
+        "score_basis": selection_fields(r)["score_basis"],
         "axes": {
-            "patristic": {
-                "z": r["patristic_z"],
-                "q": r["patristic_q"],
-                "outlier_z": r["is_patristic_outlier"],
-                "outlier_fdr": r["is_patristic_outlier_fdr"],
-            },
-            "physchem": {
-                "z": r["physchem_z"],
-                "q": r["physchem_q"],
-                "outlier_z": r["is_physchem_outlier"],
-                "outlier_fdr": r["is_physchem_outlier_fdr"],
-            },
-            "structural": {
-                "z": r["structural_z"],
-                "q": r["structural_q"],
-                "outlier_z": r["is_structural_outlier"],
-                "outlier_fdr": r["is_structural_outlier_fdr"],
-            },
+            m: {
+                "z": selected_score(r, m),
+                "z_original": r.get(f"{m}_z"),
+                "z_rescaled": r.get(f"{m}_z_rescaled"),
+                "effect": r.get(f"{m}_effect"),
+                "effect_pct": r.get(f"{m}_effect_pct"),
+                "degenerate_scale": r.get(f"{m}_degenerate_scale"),
+                "outlier_z": selected_flag(r, m),
+            }
+            for m in _MODALITY_GLYPH_ORDER
         },
         # Both driver signals per feature: `z` = univariate marginal deviation;
         # `attr_share` = IsolationForest attribution (share of the toward-outlier
@@ -930,14 +992,17 @@ def get_domain_detail(accession: str, og: str | None = None, domain: str | None 
             data["triage"], r["og"], r["accession"], r["domain"]
         ),
         "human_ortholog": data.get("human_orthologs", {}).get(r["og"]),
-        "structure_confidence": _fetch_structure_confidence(r["accession"], r["og"], r["domain"]),
+        "structure_confidence": _fetch_structure_confidence(
+            r["accession"],
+            r["og"],
+            r.get(f"structural{score_suffix(r)}_source_domain") or r["domain"],
+        ),
     }
 
 
 @mcp.tool
 def get_orthogroup_context(
     og: str,
-    fdr: bool = True,
     limit: int = 40,
     offset: int = 0,
     include_figures: bool = False,
@@ -947,18 +1012,18 @@ def get_orthogroup_context(
     which are far harder to dismiss as artifacts than a single flagged domain.
 
     The `signature_counts` / `organisms_flagged` summary already shows recurrence
-    without paging rows. `flagged_domains` is sorted by max_z and paginated
+    without paging rows. `flagged_domains` follows the selected ranking and paginated
     (`limit`/`offset`); `n_flagged` is the full count. Per-OG figure URLs (large
     presigned S3 links) are omitted unless `include_figures=True`."""
     data = _load_data()
     rows = [r for r in data["triage"] if r["og"] == og]
     if not rows:
         return {"error": f"No orthogroup '{og}' in triage set."}
-    flagged = [r for r in rows if (r.get("n_mod_fdr" if fdr else "n_mod") or 0) > 0]
-    flagged.sort(key=lambda r: -(r["max_z"] if r["max_z"] is not None else float("-inf")))
+    flagged = [r for r in rows if (selection_fields(r)["n_mod"] or 0) > 0]
+    flagged.sort(key=ranking_key, reverse=True)
     sig_counts: dict[str, int] = {}
     for r in flagged:
-        s = _signature(r, fdr)
+        s = _signature(r)
         sig_counts[s] = sig_counts.get(s, 0) + 1
     page = flagged[offset : offset + limit]
     out = {
@@ -971,7 +1036,7 @@ def get_orthogroup_context(
         "signature_counts": sig_counts,
         "organisms_flagged": sorted({r["organism"] for r in flagged}),
         "human_ortholog": data.get("human_orthologs", {}).get(og),
-        "flagged_domains": [_compact(r, fdr) for r in page],
+        "flagged_domains": [_compact(r) for r in page],
     }
     if include_figures:
         out["figures"] = data.get("per_og_figures", {}).get(og)
@@ -1063,7 +1128,7 @@ def list_orthogroup_members(
     confirm with get_uniprot_features. The human ortholog is a LAST resort, to
     be labelled with its distance, not the default anchor.
 
-    One row per protein (domains collapsed; `n_domains` and `is_outlier_fdr`
+    One row per protein (domains collapsed; `n_domains` and `is_outlier`
     aggregate across them), sorted then paginated (`limit`/`offset`); `n_members`
     is the full unique-accession count. A large OG can have hundreds of
     members — page rather than raising `limit`."""
@@ -1087,15 +1152,15 @@ def list_orthogroup_members(
                 "organism": r["organism"],
                 "protein_name": r["protein_name"],
                 "n_domains": 1,
-                "is_outlier_fdr": r["n_mod_fdr"] > 0,
+                "is_outlier": selection_fields(r)["n_mod"] > 0,
                 "likely_reviewed": likely_reviewed(r["accession"]),
             }
         else:
             m["n_domains"] += 1
-            m["is_outlier_fdr"] = m["is_outlier_fdr"] or r["n_mod_fdr"] > 0
+            m["is_outlier"] = m["is_outlier"] or selection_fields(r)["n_mod"] > 0
     members = list(by_acc.values())
     if annotated_first:
-        members.sort(key=lambda m: (not m["likely_reviewed"], m["is_outlier_fdr"]))
+        members.sort(key=lambda m: (not m["likely_reviewed"], m["is_outlier"]))
     page = members[offset : offset + limit]
     return {
         "og": og,
@@ -1369,10 +1434,10 @@ def _fetch_precomputed_divergence(
     hard-stop. A member with no divergent positions returns a valid empty result.
     `grantham`/`driver_divergence` are read from the persisted columns.
 
-    The table tags each position by the conservation threshold it was generated at
-    (domain_scoping.CONS_THRESHOLDS); a position's conservation value is identical
-    across its tags, so we dedup by alignment_col and re-filter by the requested
-    threshold. Raises if the CSV predates the grantham columns, or if the request
+    Position rows can recur across generation thresholds; deduplicate by
+    alignment_col and filter by the requested threshold. Generation bounds come
+    from the independent .meta.csv sidecar, including for empty tables. Raises if
+    the CSV predates the grantham columns, or if the request
     is MORE inclusive than the most inclusive precomputed threshold (the CSV can't
     answer it and there is no recompute)."""
     run_id = _load_data().get("metadata", {}).get("run_id")
@@ -1395,13 +1460,7 @@ def _fetch_precomputed_divergence(
             return None
 
     acc_rows = [r for r in rows if r.get("accession") == accession]
-    tags = [fnum(r.get("threshold")) for r in acc_rows if fnum(r.get("threshold")) is not None]
-    if tags and threshold < min(tags) - 1e-9:
-        raise ValueError(
-            f"Requested conservation_threshold={threshold} is below the most inclusive "
-            f"precomputed threshold ({min(tags)}) for {og} {domain}; re-run domain_scoping "
-            "with a lower threshold (there is no on-the-fly recompute)."
-        )
+    require_scoping_bound(_read_csv_rows(div_uri + ".meta.csv"), "conservation_min", threshold)
 
     positions, bases, seen = [], [], set()
     for r in acc_rows:
@@ -1543,6 +1602,8 @@ def _fetch_precomputed_struct_divergence(
     rows = _read_csv_rows(uri) if uri else None
     if rows is None:
         return None
+    metadata = _read_csv_rows(uri + ".meta.csv")
+    require_scoping_bound(metadata, "min_deviation", min_deviation)
 
     def fnum(v):
         try:
@@ -1584,6 +1645,7 @@ def _fetch_precomputed_struct_divergence(
         "n_structural_divergent": len(positions),
         "positions": positions,
         "source": "precomputed_domain_scoping",
+        "generation_bounds": metadata[0],
     }
     if len(positions) > max_positions:
         result["truncated_to"] = max_positions
@@ -1659,13 +1721,14 @@ def _packet_hash(packet: dict) -> str:
     question "does this paper bear on this finding" turns on the family, the
     taxon, the region and which residues/properties moved. So re-running the
     pipeline does not invalidate curated literature, but a genuinely different
-    finding (new residues, different drivers) does."""
+    finding (new residues, different drivers/directions or modality signature) does."""
     material = {
         "family": sorted(packet["family"]["codes"]),
         "protein_name": (packet["family"].get("protein_name") or "").lower(),
         "species": packet["taxon"].get("species"),
         "region": [packet["region"].get("start"), packet["region"].get("end")],
-        "drivers": sorted(d["feature"] for d in packet["finding"]["drivers"]),
+        "signature": packet["finding"].get("signature"),
+        "drivers": sorted((d["feature"], d["direction"]) for d in packet["finding"]["drivers"]),
         "residues": sorted(r["label"] for r in packet["residues"]),
     }
     blob = json.dumps(material, sort_keys=True, separators=(",", ":"))
@@ -1823,7 +1886,7 @@ def build_literature_packet(og: str, domain: str, accession: str) -> dict:
         },
         "finding": {
             "signature": sig,
-            "signature_plain": SIGNATURE_NOTES.get(sig, ""),
+            "signature_plain": _interpretation(focal),
             "modality_z": {
                 "physchem": _r(focal.get("physchem_z")),
                 "patristic": _r(focal.get("patristic_z")),
@@ -2520,7 +2583,7 @@ if __name__ == "__main__":
         s = get_outlier_summary()
         print("metadata:", s["metadata"])
         print("n_domains:", s["n_domains"], "n_ogs:", s["n_orthogroups"])
-        print("signature_counts_fdr:", json.dumps(s["signature_counts_fdr"]))
+        print("signature_counts:", json.dumps(s["signature_counts"]))
         fn = list_functional_novelty_candidates(limit=5)
         print(
             f"\nfunctional-novelty candidates (physchem_only): "

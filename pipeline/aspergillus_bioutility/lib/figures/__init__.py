@@ -25,7 +25,14 @@ from pathlib import Path
 import pandas as pd
 from asp_core import colors as _colors
 from asp_core.features import PHYS_DRIVER_FEATURES as _PHYS_DRIVER_FEATURES
-from asp_core.modality import MODALITY_ORDER, classify_signature
+from asp_core.modality import MODALITY_ORDER
+from asp_core.selection import (
+    evidence_fields,
+    ranking_key,
+    score_suffix,
+    selected_score,
+    selection_fields,
+)
 from asp_core.thresholds import (
     ATTR_SHARE_VMAX,
     DRIVER_ATTR_SHARE_THRESHOLD,
@@ -187,60 +194,67 @@ def _load_human_orthologs(tsv_path: Path | None) -> dict[str, list[dict]]:
 def _load_domain_spans(
     triage_rows: list[dict],
     cfg,
-) -> dict[tuple[str, str, str], tuple[int, int]]:
-    """Per-(OG, base_domain, accession) `(start, end)` residue positions in
-    the parent protein, looked up from each OG's `paths.domain_manifest`
-    TSV. Reads each OG's manifest at most once per call. Missing manifests
-    / rows are tolerated silently (the row's span renders as empty).
+) -> dict[tuple[str, str, str], dict[str, int | None]]:
+    """Resolve scored copies' spans; a shared span exists only when they agree.
 
-    The manifest's `domain_label` can carry `_copyN` suffixes after
-    fold-redundancy merging; we collapse to the base domain via
-    `domain_splitting.base_domain` so the lookup matches what the triage
-    CSV stores in its `domain` column.
+    Legacy rows without source labels are usable only when the manifest has one
+    matching slice. An envelope spanning several copies is not a domain slice.
     """
     from aspergillus_bioutility.lib.domain_common import base_domain
 
-    # Group rows by OG so we read each manifest once.
-    by_og: dict[str, set[tuple[str, str]]] = {}
-    for r in triage_rows:
-        og = r.get("og") or ""
-        dom = str(r.get("domain") or "")
-        acc = r.get("accession") or ""
-        if not og or not dom or not acc:
-            continue
-        by_og.setdefault(og, set()).add((dom, acc))
-
-    out: dict[tuple[str, str, str], tuple[int, int]] = {}
-    for og, keys in by_og.items():
-        uri = paths.domain_manifest(og, cfg=cfg)
+    by_og: dict[str, list[dict]] = {}
+    for row in triage_rows:
+        if row.get("og") and row.get("domain") and row.get("accession"):
+            by_og.setdefault(row["og"], []).append(row)
+    out = {}
+    for og, rows in by_og.items():
         try:
-            with bio_io.open_for_read(uri, mode="r") as fh:
+            with bio_io.open_for_read(paths.domain_manifest(og, cfg=cfg), mode="r") as fh:
                 df = pd.read_csv(fh, sep="\t", comment="#")
         except FileNotFoundError:
             continue
         except Exception as exc:  # noqa: BLE001
             logger.warning(
-                "domain manifest unreadable for %s (%s); spans omitted",
-                og,
-                type(exc).__name__,
+                "domain manifest unreadable for %s (%s); spans omitted", og, type(exc).__name__
             )
             continue
         if df.empty or not {"accession", "domain_label", "start", "end"} <= set(df.columns):
             continue
-        df["start"] = pd.to_numeric(df["start"], errors="coerce")
-        df["end"] = pd.to_numeric(df["end"], errors="coerce")
+        for col in ("start", "end"):
+            df[col] = pd.to_numeric(df[col], errors="coerce")
         df = df.dropna(subset=["start", "end"]).copy()
-        df["start"] = df["start"].astype(int)
-        df["end"] = df["end"].astype(int)
         df["_base"] = df["domain_label"].astype(str).map(base_domain)
-        for dom, acc in keys:
+        for row in rows:
+            dom, acc = str(row["domain"]), row["accession"]
             sub = df[(df["_base"] == dom) & (df["accession"].astype(str) == acc)]
-            if sub.empty:
-                continue
-            # If a protein has multiple manifest rows for the same base domain
-            # (e.g. a rare multi-copy case where both copies hit the same
-            # protein), report the outer envelope.
-            out[(og, dom, acc)] = (int(sub["start"].min()), int(sub["end"].max()))
+            spans = []
+            fields = {"domain_start": None, "domain_end": None}
+            for modality in ("physchem", "patristic", "structural"):
+                span = None
+                if selected_score(row, modality) is not None:
+                    label = row.get(f"{modality}{score_suffix(row)}_source_domain")
+                    match = sub[sub["domain_label"] == label] if label else sub
+                    # A base label from an old score is not evidence for which
+                    # copy was scored; only an unambiguous manifest can fill it.
+                    if match.empty and (not label or label == dom) and len(sub) == 1:
+                        match = sub
+                    unidentified_copy = label == dom and (
+                        modality == "patristic"
+                        or (modality == "physchem" and not row.get("physchem_source_protein_id"))
+                    )
+                    if len(match) == 1 and not (unidentified_copy and len(sub) > 1):
+                        span = (int(match.iloc[0]["start"]), int(match.iloc[0]["end"]))
+                    spans.append(span)
+                fields[f"{modality}_domain_start"] = span[0] if span else None
+                fields[f"{modality}_domain_end"] = span[1] if span else None
+            if spans and spans[0] is not None and all(s == spans[0] for s in spans):
+                fields["domain_start"], fields["domain_end"] = spans[0]
+            elif not spans and len(sub) == 1:
+                fields["domain_start"], fields["domain_end"] = (
+                    int(sub.iloc[0]["start"]),
+                    int(sub.iloc[0]["end"]),
+                )
+            out[(og, dom, acc)] = fields
     return out
 
 
@@ -306,8 +320,18 @@ def _load_phys_drivers(
         if df.empty or "protein_id" not in df.columns:
             continue
         dom_label = f"domain{d}"
-        for _, row in df.iterrows():
-            acc = parse_parent_protein_id(str(row["protein_id"]))
+        df["_accession"] = df["protein_id"].astype(str).map(parse_parent_protein_id)
+        for triage_row in triage_rows:
+            if triage_row.get("og") != og or triage_row.get("domain") != dom_label:
+                continue
+            acc = triage_row.get("accession")
+            source_id = triage_row.get("physchem_source_protein_id")
+            matches = (
+                df[df["protein_id"] == source_id] if source_id else df[df["_accession"] == acc]
+            )
+            if len(matches) != 1:
+                continue  # Legacy copy ambiguity cannot identify the score's drivers.
+            row = matches.iloc[0]
             z_vec: dict[str, float] = {}
             attr_vec: dict[str, float] = {}
             for prop in props:
@@ -361,6 +385,18 @@ def reconcile_run_id_with_gallery_meta(cfg):
     return cfg, note
 
 
+_COPY_SOURCE_FIELDS = tuple(
+    f"{modality}_{suffix}"
+    for modality in ("physchem", "patristic", "structural")
+    for suffix in ("source_domain", "rescaled_source_domain")
+) + ("physchem_source_protein_id", "physchem_rescaled_source_protein_id")
+_COPY_SPAN_FIELDS = tuple(
+    f"{modality}_domain_{end}"
+    for modality in ("physchem", "patristic", "structural")
+    for end in ("start", "end")
+)
+
+
 def _load_triage_rows(triage_csv_path: Path | None) -> list[dict]:
     """Read `cross_modality.csv` and return a list of JSON-ready dicts.
 
@@ -392,6 +428,7 @@ def _load_triage_rows(triage_csv_path: Path | None) -> list[dict]:
                 "og": _safe_str(r.get("orthogroup")),
                 "domain": _safe_str(r.get("domain")),
                 "accession": _safe_str(r.get("accession")),
+                **{field: _safe_str(r.get(field)) for field in _COPY_SOURCE_FIELDS},
                 "gene": (str(r.get("gene_primary", "")) or "")
                 if pd.notna(r.get("gene_primary"))
                 else "",
@@ -407,19 +444,31 @@ def _load_triage_rows(triage_csv_path: Path | None) -> list[dict]:
                 "is_physchem_outlier": _safe_bool(r.get("is_physchem_outlier", False)),
                 "is_patristic_outlier": _safe_bool(r.get("is_patristic_outlier", False)),
                 "is_structural_outlier": _safe_bool(r.get("is_structural_outlier", False)),
-                # FDR-controlled flags + q-values (BH across the whole modality).
-                # `_safe_bool` returns False for NaN; backward-compat with
-                # cross_modality CSVs from before the FDR machinery was added.
-                "is_physchem_outlier_fdr": _safe_bool(r.get("is_physchem_outlier_fdr", False)),
-                "is_patristic_outlier_fdr": _safe_bool(r.get("is_patristic_outlier_fdr", False)),
-                "is_structural_outlier_fdr": _safe_bool(r.get("is_structural_outlier_fdr", False)),
-                "physchem_q": _safe_float(r.get("physchem_q")),
-                "patristic_q": _safe_float(r.get("patristic_q")),
-                "structural_q": _safe_float(r.get("structural_q")),
-                "n_mod": _safe_int(r.get("n_modalities_flagging")),
-                "n_mod_fdr": _safe_int(r.get("n_modalities_flagging_fdr")),
+                "score_basis": _safe_str(r.get("score_basis")) or "z",
+                "sort_by": _safe_str(r.get("sort_by")) or "z",
                 "max_z": _safe_float(r.get("max_z")),
-                "min_q": _safe_float(r.get("min_q")),
+                **{
+                    f"{m}_z_rescaled": _safe_float(r.get(f"{m}_z_rescaled"))
+                    for m in ("physchem", "patristic", "structural")
+                },
+                **{
+                    f"is_{m}_outlier_rescaled": _safe_bool(r.get(f"is_{m}_outlier_rescaled", False))
+                    for m in ("physchem", "patristic", "structural")
+                },
+                **{
+                    f"{m}_effect_pct": _safe_float(r.get(f"{m}_effect_pct"))
+                    for m in ("physchem", "patristic", "structural")
+                },
+                **{
+                    f"{m}_degenerate_scale": _safe_bool(r.get(f"{m}_degenerate_scale", False))
+                    for m in ("physchem", "patristic", "structural")
+                },
+                "max_z_rescaled": _safe_float(r.get("max_z_rescaled")),
+                "max_effect_pct": _safe_float(r.get("max_effect_pct")),
+                **{
+                    f"{m}_effect": _safe_float(r.get(f"{m}_effect"))
+                    for m in ("physchem", "patristic", "structural")
+                },
                 # Cross-domain context (from lib.triage.annotate_sibling_domains):
                 # does this protein have OTHER flagged domains, same/different modality?
                 "sibling_flagged": _safe_bool(r.get("sibling_flagged", False)),
@@ -428,6 +477,9 @@ def _load_triage_rows(triage_csv_path: Path | None) -> list[dict]:
                 "protein_domain_signature": _safe_str(r.get("protein_domain_signature")),
             }
         )
+    for row in rows:
+        row.update(selection_fields(row))
+    rows.sort(key=ranking_key, reverse=True)
     return rows
 
 
@@ -579,20 +631,7 @@ a.og-link::after {{ content: " ↓"; font-size: 10px; opacity: 0.5; }}
 .three-mod-row td {{ background: var(--hi-3) !important; font-weight: 500; }}
 .sparkline {{ display: inline-flex; gap: 2px; align-items: center; vertical-align: middle; }}
 .spark-cell {{ width: 13px; height: 13px; border-radius: 2px; display: inline-block; }}
-/* Significant-modality outlier: black outline. `outline` (not `border`) so the
- * cell's pixel size doesn't change — keeps the row vertical rhythm consistent
- * and makes "above threshold" visually obvious vs. "near-significant". */
-/* Outline encodes WHICH test fired:
- *   .z-only    red    — z >= 3.5 but BH q > 0.05 (fixed-threshold flag only)
- *   .q-only    blue   — BH q <= 0.05 but z < 3.5 (FDR-only)
- *   .both      purple — both fired (the strong signal; "gold tier")
- *   (neither)         — no outline
- * Same scheme used for tree-tip rings in cell 22 of make_figures.ipynb. */
-.spark-cell.z-only {{ outline: 2px solid #d62728; outline-offset: 0; }}   /* red */
-.spark-cell.q-only {{ outline: 2px solid #1f77b4; outline-offset: 0; }}   /* blue */
-.spark-cell.both   {{ outline: 2px solid #7e2eb1; outline-offset: 0; }}   /* purple */
-/* Legacy class name kept for older HTML snapshots — same as `.both`. */
-.spark-cell.outlier {{ outline: 2px solid #7e2eb1; outline-offset: 0; }}
+.spark-cell.outlier {{ outline: 2px solid #d62728; outline-offset: 0; }}
 .spark-cell.nan {{ background: #e5e7eb; }}
 /* Diagonally-split physchem-driver cell: TOP-RIGHT triangle = univariate z
  * (marginal deviation), BOTTOM-LEFT triangle = IsolationForest SHAP attribution
@@ -663,9 +702,11 @@ details.og-section[open] summary::before {{ content: "▾ "; }}
 .detail-panel h3 {{ margin: 0 0 4px 0; font-size: 14px; font-weight: 600; font-family: ui-monospace, monospace; }}
 .detail-panel .panel-meta {{ font-size: 11px; color: var(--muted); margin: 0 0 12px 0; font-family: ui-monospace, monospace; }}
 .detail-panel .panel-meta strong {{ color: var(--fg); font-weight: 600; }}
-.detail-panel .z-summary {{ display: flex; gap: 12px; margin: 8px 0 12px 0; padding: 8px 10px; background: #f9fafb; border-radius: 4px; font-size: 12px; }}
-.detail-panel .z-summary .z-item {{ display: flex; align-items: center; gap: 6px; }}
-.detail-panel .z-summary .spark-cell {{ width: 16px; height: 16px; }}
+.detail-panel .score-comparison {{ width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12px; }}
+.score-comparison th, .score-comparison td {{ padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }}
+.score-comparison th:first-child {{ text-align: left; }}
+.score-comparison .active-score {{ background: #f0f4ff; font-weight: 600; }}
+.score-comparison .score-flagged {{ outline: 2px solid #d62728; outline-offset: -2px; }}
 .detail-panel .caption {{ font-size: 11px; color: var(--muted); margin: 8px 0 2px 0; font-family: ui-monospace, monospace; }}
 .detail-panel img {{ width: 100%; height: auto; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }}
 .empty-state {{ text-align: center; color: var(--muted); padding: 40px; font-style: italic; }}
@@ -680,22 +721,15 @@ details.og-section[open] summary::before {{ content: "▾ "; }}
 <header>
     <h1>{title}</h1>
     <p class="meta">{meta}</p>
+    <p class="meta">Score cutoffs are screening rules, not statistical significance tests. Modality agreement is descriptive. Each row records its score basis.</p>
     <div class="filter-bar">
-        <strong>FDR filter (modalities at q ≤ 0.05):</strong>
+        <strong>Filter by number of flagged modalities:</strong>
         <button class="chip active" data-filter="all">All</button>
         <button class="chip" data-filter="3">3-of-3</button>
         <button class="chip" data-filter="2">2-of-3</button>
         <button class="chip" data-filter="1">1-of-3</button>
         <button class="chip" data-filter="0">0</button>
-        <span style="margin-left:16px;font-size:11px;color:var(--muted)">
-            sparkline outline:
-            <span style="display:inline-block;width:11px;height:11px;border-radius:2px;background:#fff;outline:2px solid #d62728;vertical-align:middle"></span>
-            z-only ·
-            <span style="display:inline-block;width:11px;height:11px;border-radius:2px;background:#fff;outline:2px solid #1f77b4;vertical-align:middle"></span>
-            q-only ·
-            <span style="display:inline-block;width:11px;height:11px;border-radius:2px;background:#fff;outline:2px solid #7e2eb1;vertical-align:middle"></span>
-            both
-        </span>
+        <span>Red outlines mark the selected score cutoff.</span>
     </div>
 </header>
 
@@ -742,16 +776,17 @@ const COL = {{
     PHYSCHEM_Z:      9,
     STRUCTURAL_Z:   10,
     N_MOD:          11,
-    N_MOD_FDR:      12,
-    MAX_Z:          13,
-    MIN_Q:          14,
+    MAX_Z:          12,
+    MAX_Z_RESCALED: 13,
+    EFFECT_PCT:     14,
     SPARKLINE:      15,
     PHYS_DRIVERS:   16,
     FLAGS_INDEX:    17,  // hidden — searchable text index of modality flags
 }};
 const NUMERIC_COLS = [
     COL.PATRISTIC_Z, COL.PHYSCHEM_Z, COL.STRUCTURAL_Z,
-    COL.N_MOD, COL.N_MOD_FDR, COL.MAX_Z, COL.MIN_Q,
+    COL.N_MOD, COL.MAX_Z,
+    COL.MAX_Z_RESCALED, COL.EFFECT_PCT,
 ];
 
 // Physchem driver features — display order, short label, hover tooltip.
@@ -771,35 +806,22 @@ function zColor(z) {{
     if (z >= 0) return `rgba(${{CONST.colors.zPos}}, ${{alpha}})`;
     return `rgba(${{CONST.colors.zNeg}}, ${{alpha}})`;
 }}
-function zCell(z, isZFlag, isQFlag, qValue) {{
+function zCell(z, isFlag) {{
     if (z === null || z === undefined || isNaN(z)) {{
         return '<span class="spark-cell nan" title="n/a"></span>';
     }}
-    // Outline color encodes which test(s) flagged this cell:
-    //   red    z-only  (z ≥ 3.5 but q > 0.05)
-    //   blue   q-only  (q ≤ 0.05 but z < 3.5)
-    //   purple both    (the "gold tier" signal)
-    let cls = "spark-cell";
-    if (isZFlag && isQFlag) cls = "spark-cell both";
-    else if (isZFlag)       cls = "spark-cell z-only";
-    else if (isQFlag)       cls = "spark-cell q-only";
-    let tip = `z=${{z.toFixed(2)}}`;
-    if (qValue !== null && qValue !== undefined && !isNaN(qValue)) {{
-        tip += `  q=${{qValue.toExponential(2)}}`;
-    }}
-    if (isZFlag && isQFlag) tip += "  [z+q]";
-    else if (isZFlag)       tip += "  [z-only]";
-    else if (isQFlag)       tip += "  [q-only]";
+    const cls = isFlag ? "spark-cell outlier" : "spark-cell";
+    const tip = `z=${{z.toFixed(2)}}${{isFlag ? ' [above screening cutoff]' : ''}}`;
     return `<span class="${{cls}}" style="background:${{zColor(z)}}" title="${{tip}}"></span>`;
 }}
 function sparkline(row) {{
     // Same modality order as the multi-modality tree: patristic (closest to
     // tree) → physchem (middle) → structural (closest to label). Outline
-    // color per cell follows the (z, q) combination above.
+    // outlines mark the selected score cutoff.
     return `<span class="sparkline">` +
-        zCell(row.patristic_z,  row.is_patristic_outlier,  row.is_patristic_outlier_fdr,  row.patristic_q) +
-        zCell(row.physchem_z,   row.is_physchem_outlier,   row.is_physchem_outlier_fdr,   row.physchem_q) +
-        zCell(row.structural_z, row.is_structural_outlier, row.is_structural_outlier_fdr, row.structural_q) +
+        zCell(row.selected_patristic_z, row.selected_patristic_outlier) +
+        zCell(row.selected_physchem_z, row.selected_physchem_outlier) +
+        zCell(row.selected_structural_z, row.selected_structural_outlier) +
         `</span>`;
 }}
 
@@ -872,14 +894,24 @@ function driverSparkline(row) {{
     ).join("");
     return `<span class="sparkline">` + cells + `</span>`;
 }}
-function fmtQ(q) {{
-    if (q === null || q === undefined || isNaN(q)) return '—';
-    if (q < 1e-3) return q.toExponential(1);
-    return q.toFixed(3);
-}}
 function fmtZ(z) {{
     if (z === null || z === undefined || isNaN(z)) return '—';
     return z.toFixed(2);
+}}
+// The raw difference from the family median, in that modality's own units (TM,
+// substitutions/site, isolation-forest score) — hence no unit suffix. It answers
+// "by how much?", which z cannot: a z of 400 in a tightly conserved family and a
+// z of 4 in a loose one can describe the same physical difference.
+function fmtEffect(e) {{
+    if (e === null || e === undefined || isNaN(e)) return '—';
+    return Math.abs(e) < 0.01 ? e.toExponential(1) : e.toFixed(3);
+}}
+// The within-modality percentile of that difference. Shown as a percentile
+// because the three modalities measure in different units, so a single column of
+// raw effects would not be comparable down the page.
+function fmtPct(p) {{
+    if (p === null || p === undefined || isNaN(p)) return '—';
+    return (100 * p).toFixed(1);
 }}
 function fmtSpan(start, end) {{
     if (start === null || start === undefined || end === null || end === undefined) {{
@@ -914,22 +946,22 @@ $(document).ready(function() {{
                 fmtSpan(r.domain_start, r.domain_end),
                 r.gene, r.protein_name, r.organism,
                 humanGeneCell(r.og),
-                fmtZ(r.patristic_z), fmtZ(r.physchem_z), fmtZ(r.structural_z),
-                r.n_mod, r.n_mod_fdr, fmtZ(r.max_z), fmtQ(r.min_q),
+                r.selected_patristic_z, r.selected_physchem_z, r.selected_structural_z,
+                r.n_mod, r.max_selected_z,
+                r.max_z_rescaled, r.max_effect_pct,
                 sparkline(r), driverSparkline(r),
                 // Hidden field for filtering — searchable index of the modalities flagged.
-                (r.is_physchem_outlier ? 'physchem ' : '') +
-                (r.is_patristic_outlier ? 'patristic ' : '') +
-                (r.is_structural_outlier ? 'structural ' : '')
+                (r.selected_physchem_outlier ? 'physchem ' : '') +
+                (r.selected_patristic_outlier ? 'patristic ' : '') +
+                (r.selected_structural_outlier ? 'structural ' : '')
             ];
         }});
         dt = $('#triage-table').DataTable({{
             data: tableData,
             pageLength: 25,
             lengthMenu: [10, 25, 50, 100, 250],
-            // Default sort: n_mod_fdr desc (FDR-confirmed strongest first),
-            // then n_mod desc (z-threshold tiebreaker), then max_z desc.
-            order: [[COL.N_MOD_FDR, 'desc'], [COL.N_MOD, 'desc'], [COL.MAX_Z, 'desc']],
+            // Preserve the selected ranking from the exported table.
+            order: [],
             columnDefs: [
                 // Make the OG cell a link that scrolls to + opens that OG's
                 // per-OG section. Raw string is preserved for sort/search;
@@ -947,6 +979,13 @@ $(document).ready(function() {{
                 // are sortable but NOT searchable — otherwise typing e.g. "3"
                 // matched every z-score row, drowning out name hits.
                 {{ targets: NUMERIC_COLS, className: 'num', searchable: false }},
+                // Sort the original numbers; rounding is for display only.
+                {{ targets: [COL.PATRISTIC_Z, COL.PHYSCHEM_Z, COL.STRUCTURAL_Z, COL.MAX_Z, COL.MAX_Z_RESCALED], type: 'num', render: function(data, type) {{
+                    return type === 'display' ? fmtZ(data) : data;
+                }} }},
+                {{ targets: [COL.EFFECT_PCT], type: 'num', render: function(data, type) {{
+                    return type === 'display' ? fmtPct(data) : data;
+                }} }},
                 {{ targets: [COL.SPARKLINE, COL.PHYS_DRIVERS], orderable: false, searchable: false }},
                 // Domain-span cell — monospace, searchable (so the user can
                 // type a start residue), but NOT orderable; the display
@@ -960,10 +999,9 @@ $(document).ready(function() {{
                 {{ targets: [COL.PATRISTIC_Z, COL.PHYSCHEM_Z, COL.STRUCTURAL_Z], visible: false }},
             ],
             createdRow: function(row, data) {{
-                const nMod = data[COL.N_MOD], nModFdr = data[COL.N_MOD_FDR];
-                // Gold tier: 3-of-3 FDR-flagged (the highest-confidence signal).
-                if (nModFdr === 3) $(row).addClass('three-mod-row');
-                else if (nModFdr >= 2 || nMod >= 2) $(row).addClass('outlier-row');
+                const nMod = data[COL.N_MOD];
+                if (nMod === 3) $(row).addClass('three-mod-row');
+                else if (nMod >= 2) $(row).addClass('outlier-row');
             }},
             language: {{
                 search: "Search:",
@@ -991,16 +1029,35 @@ $(document).ready(function() {{
         $(this).addClass('active');
         if (!dt) return;
         const f = $(this).data('filter');
-        // n_mod_fdr (FDR-controlled count). Filtering on the FDR variant
-        // rather than the raw z-threshold count surfaces the
-        // statistically-defensible candidates first.
-        if (f === 'all') dt.column(COL.N_MOD_FDR).search('').draw();
-        else dt.column(COL.N_MOD_FDR).search('^' + f + '$', true, false).draw();
+        if (f === 'all') dt.column(COL.N_MOD).search('').draw();
+        else dt.column(COL.N_MOD).search('^' + f + '$', true, false).draw();
     }});
     renderPerOgSections();
 }});
 
 // ---------- Detail panel ----------
+function scoreComparison(r) {{
+    const rescaled = r.score_basis === 'z_rescaled';
+    const originalClass = rescaled ? '' : 'active-score';
+    const rescaledClass = rescaled ? 'active-score' : '';
+    function scoreCell(z, flag, activeClass) {{
+        const flagged = Number.isFinite(z) && flag === true;
+        return `<td class="${{activeClass}}${{flagged ? ' score-flagged' : ''}}"` +
+            `${{flagged ? ' title="At or above the configured z cutoff"' : ''}}>${{fmtZ(z)}}</td>`;
+    }}
+    const rows = ['patristic', 'physchem', 'structural'].map(m =>
+        `<tr><th scope="row">${{m}}</th>` +
+        scoreCell(r[m + '_z'], r['is_' + m + '_outlier'], originalClass) +
+        scoreCell(r[m + '_z_rescaled'], r['is_' + m + '_outlier_rescaled'], rescaledClass) +
+        `<td>${{fmtEffect(r[m + '_effect'])}}</td></tr>`
+    ).join('');
+    return `<table class="score-comparison"><thead><tr><th scope="col">Modality</th>` +
+        `<th scope="col" class="${{originalClass}}">Original z${{rescaled ? '' : ' (active)'}}</th>` +
+        `<th scope="col" class="${{rescaledClass}}">Rescaled z${{rescaled ? ' (active)' : ''}}</th>` +
+        `<th scope="col">Effect</th></tr></thead><tbody>${{rows}}</tbody></table>` +
+        `<p class="panel-meta">Red outline = at or above the configured z cutoff, independently for each scale. These are screening flags, not statistical significance tests. The active column drives the main table’s flag counts and sparkline.</p>` +
+        `<p class="panel-meta">Effects use each modality’s own units and follow the copy selected by original z; rescaled z can select a different copy. — = unavailable.</p>`;
+}}
 function findTriageRow(og, domain, accession) {{
     return DATA.triage.find(r =>
         r.og === og && r.domain === domain && r.accession === accession
@@ -1024,13 +1081,8 @@ function openDetail(og, domain, accession) {{
         const span = fmtSpan(r.domain_start, r.domain_end);
         const accLine = span ? `${{accession}} · <code>${{span}}</code>` : accession;
         html.push(`<p class="panel-meta">${{accLine}}${{parts.length ? ' · ' + parts.join(' · ') : ''}}</p>`);
-        // Z summary with sparkline
-        html.push('<div class="z-summary">');
-        html.push(`<div class="z-item">${{zCell(r.patristic_z, r.is_patristic_outlier, r.is_patristic_outlier_fdr, r.patristic_q)}}<span>patristic ${{fmtZ(r.patristic_z)}} (q=${{fmtQ(r.patristic_q)}})</span></div>`);
-        html.push(`<div class="z-item">${{zCell(r.physchem_z, r.is_physchem_outlier, r.is_physchem_outlier_fdr, r.physchem_q)}}<span>physchem ${{fmtZ(r.physchem_z)}} (q=${{fmtQ(r.physchem_q)}})</span></div>`);
-        html.push(`<div class="z-item">${{zCell(r.structural_z, r.is_structural_outlier, r.is_structural_outlier_fdr, r.structural_q)}}<span>structural ${{fmtZ(r.structural_z)}} (q=${{fmtQ(r.structural_q)}})</span></div>`);
-        html.push('</div>');
-        html.push(`<p style="font-size:12px;color:var(--muted);margin:0 0 8px 0"><strong>${{r.n_mod}}</strong>/3 modalities flagged</p>`);
+        html.push(scoreComparison(r));
+        html.push(`<p style="font-size:12px;color:var(--muted);margin:0 0 8px 0">${{sparkline(r)}} <strong>${{r.n_mod}}</strong>/3 modalities flagged on the active scale</p>`);
         // Per-property physchem driver breakdown — same split-square sparkline as
         // in the table row, plus a labelled list below it for every property that
         // qualifies on EITHER signal: a marginal z driver (|z| >= threshold) OR an
@@ -1051,7 +1103,7 @@ function openDetail(og, domain, accession) {{
         html.push('<p style="font-size:11px;color:var(--muted);margin:0 0 6px 0">'
             + '◥ top-right = marginal z (red = higher, blue = lower, dot = |z| ≥ 2) · '
             + '◣ bottom-left = IsolationForest attribution (greyscale, darker = larger '
-            + 'share, dot = ≥ 15%). Hover a square for exact values.</p>');
+            + 'positive path-length attribution, dot = ≥ 15%). Hover a square for exact values.</p>');
         if (drivers.length > 0) {{
             html.push('<ul style="margin:0 0 8px 0;padding-left:18px;font-size:12px">');
             for (const [, label, tip, z, share] of drivers) {{
@@ -1222,8 +1274,8 @@ def phys_attr_share(attr_by_feature: dict[str, float]) -> dict[str, float]:
     """Normalise an iForest-attribution vector to each feature's SHARE of the
     member's POSITIVE (toward-outlier) attribution mass.
 
-    A feature's share reads directly as "this property accounts for X of why the
-    forest flagged this domain". Features with non-positive attribution (they
+    A feature's share is its fraction of positive, sign-oriented isolation-path-
+    length attribution. It is not a fraction of the anomaly score or a causal effect. Features with non-positive attribution (they
     pulled toward the bulk) get 0.0. Returns `{}` if there is no positive mass
     or no attribution at all — so a run without the `*_attr` columns yields an
     empty share map and the lower-left triangles render hollow.
@@ -1257,18 +1309,6 @@ def _gallery_constants_json() -> str:
     return json.dumps(consts, ensure_ascii=False).replace("</", "<\\/")
 
 
-def _row_signature(row: dict, fdr: bool = True) -> str:
-    """Modality signature class from the three axis flags. Delegates to
-    `asp_core.classify_signature` so the CSV `signature` column and the MCP
-    server share one classifier."""
-    sfx = "_fdr" if fdr else ""
-    return classify_signature(
-        bool(row.get(f"is_patristic_outlier{sfx}")),
-        bool(row.get(f"is_physchem_outlier{sfx}")),
-        bool(row.get(f"is_structural_outlier{sfx}")),
-    )
-
-
 def write_outlier_summary_csv(
     triage_rows: list[dict],
     human_orthologs: dict[str, list[dict]],
@@ -1283,8 +1323,8 @@ def write_outlier_summary_csv(
     than the HTML's coloured circles:
 
       * identity (og, domain, accession, gene, protein_name, organism, span);
-      * modality `signature` (FDR) and `signature_z` (|z|>=3.5), plus each
-        axis's z, q, and both flag flavours;
+      * selected modality `signature`, score basis, both z scales and flags,
+        original-copy effects, effect percentiles and scale-quality indicators;
       * every physchem driver in BOTH signals: the univariate `{feature}_z` +
         binarised `{feature}_dir` (+1 red / 0 hollow / -1 blue — the marginal
         circle, as a number), AND the IsolationForest `{feature}_attr` (raw SHAP
@@ -1315,24 +1355,13 @@ def write_outlier_summary_csv(
             "organism": r.get("organism", ""),
             "domain_start": r.get("domain_start"),
             "domain_end": r.get("domain_end"),
-            "signature": _row_signature(r, fdr=True),
-            "signature_z": _row_signature(r, fdr=False),
-            "patristic_z": r.get("patristic_z"),
-            "physchem_z": r.get("physchem_z"),
-            "structural_z": r.get("structural_z"),
-            "patristic_q": r.get("patristic_q"),
-            "physchem_q": r.get("physchem_q"),
-            "structural_q": r.get("structural_q"),
-            "is_patristic_outlier": bool(r.get("is_patristic_outlier")),
-            "is_physchem_outlier": bool(r.get("is_physchem_outlier")),
-            "is_structural_outlier": bool(r.get("is_structural_outlier")),
-            "is_patristic_outlier_fdr": bool(r.get("is_patristic_outlier_fdr")),
-            "is_physchem_outlier_fdr": bool(r.get("is_physchem_outlier_fdr")),
-            "is_structural_outlier_fdr": bool(r.get("is_structural_outlier_fdr")),
-            "n_mod": r.get("n_mod"),
-            "n_mod_fdr": r.get("n_mod_fdr"),
+            **{field: r.get(field) for field in (*_COPY_SOURCE_FIELDS, *_COPY_SPAN_FIELDS)},
+            **selection_fields(r),
+            **evidence_fields(r),
+            "sort_by": r.get("sort_by", "z"),
             "max_z": r.get("max_z"),
-            "min_q": r.get("min_q"),
+            "max_z_rescaled": r.get("max_z_rescaled"),
+            "max_effect_pct": r.get("max_effect_pct"),
             # Cross-domain (sibling) context — the `protein_domain_signature` 3-state
             # glyph is the canonical carrier the MCP + brief parse (o/-/·).
             "sibling_flagged": bool(r.get("sibling_flagged")),
@@ -1367,7 +1396,7 @@ def write_outlier_summary_csv(
         "mode": effective_mode,
         "config_hash": cfg.fingerprint(),
         "n_rows": len(records),
-        "schema_version": 1,
+        "schema_version": 2,
     }
     bio_io.atomic_write_text(csv_path.with_suffix(".meta.json"), json.dumps(meta, indent=2))
     logger.info("wrote outlier summary CSV: %s (%d rows)", csv_path, len(records))
@@ -1419,9 +1448,7 @@ def _assemble_triage_rows(
             d = drivers_by_key.get(key, {})
             r["phys_drivers"] = d.get("z", {})  # marginal z (per-property)
             r["phys_drivers_attr"] = d.get("attr", {})  # iForest SHAP attribution
-            span = spans_by_key.get(key)
-            r["domain_start"] = span[0] if span else None
-            r["domain_end"] = span[1] if span else None
+            r.update(spans_by_key.get(key, {"domain_start": None, "domain_end": None}))
     if human_orthologs_tsv is None and _DEFAULT_HUMAN_ORTHOLOG_TSV.exists():
         human_orthologs_tsv = _DEFAULT_HUMAN_ORTHOLOG_TSV
     return rows, _load_human_orthologs(human_orthologs_tsv)
@@ -1573,10 +1600,10 @@ def generate_gallery(
         "Each square carries TWO signals. "
         "<strong>◥ Top-right triangle = univariate z</strong> (how unusual this one property is on "
         "its own): filled continuously — red = higher than the length-matched bulk, blue = lower, "
-        "deeper = more extreme; a <strong>dot</strong> marks |z| ≥ 2 (marginally significant). "
-        "<strong>◣ Bottom-left triangle = IsolationForest attribution</strong> (how much the fitted "
-        "outlier model actually used this property to flag the domain, as its share of the "
-        "toward-outlier signal): a <strong>greyscale</strong> intensity, darker = larger share "
+        "deeper = more extreme; a <strong>dot</strong> marks |z| ≥ 2 (marginally extreme). "
+        "<strong>◣ Bottom-left triangle = IsolationForest attribution</strong> (share of positive "
+        "isolation-path-length attribution, not an additive anomaly-score contribution "
+        "or a biochemical causal effect): a <strong>greyscale</strong> intensity, darker = larger share "
         "(magnitude only, no direction); a <strong>dot</strong> marks share ≥ 15% (a driver). "
         "The two can disagree: a dotted top-right with an undotted bottom-left is a property that "
         "<em>looks</em> unusual on its own but did not drive the model; a dotted bottom-left with an "
@@ -1595,9 +1622,11 @@ def generate_gallery(
         "<th>gene</th><th>protein name</th><th>organism</th>"
         "<th>human gene</th>"
         "<th>patristic</th><th>physchem</th><th>structural</th>"
-        '<th title="modalities flagging at z >= 3.5 (effect-size threshold)">z-sig-mod</th>'
-        '<th title="modalities flagging at BH q <= 0.05 (FDR-controlled)">fdr-sig-mod</th>'
-        "<th>max z</th><th>min q</th><th>modalities</th>"
+        '<th title="modalities above the configured cutoff on the selected score basis">flagged modalities</th>'
+        "<th>max selected z</th>"
+        '<th title="max z across modalities on the rescaled basis (structural log(1-TM), patristic sqrt)">max z (rescaled)</th>'
+        '<th title="within-modality percentile of the raw difference from the family median, maxed across modalities — unit-free, so it is comparable across the three axes">effect %</th>'
+        "<th>modalities</th>"
         '<th title="per-physchem-feature drivers — split square: top-right = marginal z (red higher / blue lower, dot at |z| ≥ 2), bottom-left = IsolationForest attribution share (greyscale, darker = larger, dot at ≥ 15%)">physchem drivers</th>'
         '<th class="hidden-col">flags</th>'
         "</tr></thead><tbody></tbody></table></section>"

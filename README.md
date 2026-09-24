@@ -1,6 +1,6 @@
 # 2026-aspergillus-bioutility
 
-A high-throughput pipeline for finding proteins with putative **bio-utility** across the Aspergillus tree of life. It takes the ~16,500 orthogroups from a NovelTree Aspergillus run and produces, per orthogroup, a set of structural, phylogenetic, and physicochemical outlier scores. A post-pipeline triage step fuses those into a single cross-modality candidate list: proteins flagged by two or more independent modalities, annotated with UniProt gene names, for *in silico* bioprospecting.
+A high-throughput pipeline for finding proteins with putative **bio-utility** across the Aspergillus tree of life. It takes the ~16,500 orthogroups from a NovelTree Aspergillus run and produces, per orthogroup, a set of structural, phylogenetic, and physicochemical outlier scores. A post-pipeline triage step fuses those into a single cross-modality candidate list: proteins flagged by two or more complementary modalities, annotated with UniProt gene names, for *in silico* bioprospecting.
 
 Scientific methods and tool/version provenance live in `METHODS.md`; design rationale, storage strategy, and the decisions log in `ARCHITECTURE.md`; delivery history in `CHANGELOG.md`.
 
@@ -135,10 +135,10 @@ Every scientific and per-run execution knob lives in `pipeline/pipeline.yaml` un
 | `run.supersplit` | Give a within-protein-recurrent subtype its own `domainN` slot instead of pooling copies. |
 | `run.gating.{min_domain_members, max_og_members}` | Drop an OG whose largest domain has fewer than `min_domain_members` members; hard-stop the whole run if any OG exceeds `max_og_members` (the O(N²) all-vs-all TM ceiling). |
 | `analysis.domain_splitting.{..., foldseek}` | fold-CATH tiling and subtyping: overlap/coverage/pLDDT gates, the TM merge cut, and the foldseek e-value/sensitivity flags. |
-| `analysis.thresholds.{...}` | Outlier and triage cutoffs: `peripherality_z` (shared by physchem/patristic/structural), `fdr_alpha`, `rf`, `top_n`, `min_shared_leaves`, `iforest_mad_k`, `maha_alpha`, the surface/salt-bridge distances, and the `msa_complexity` / `domain_scoping` sub-blocks. |
+| `analysis.thresholds.{...}` | Outlier and triage cutoffs: `peripherality_z` (shared by physchem/patristic/structural), `rf`, `top_n`, `min_shared_leaves`, `iforest_mad_k`, `maha_alpha`, the surface/salt-bridge distances, and the `msa_complexity` / `domain_scoping` sub-blocks. |
 | `analysis.models.{...}` | MAFFT args, IQ-TREE model + flags, PCA variance target, IsolationForest tree count. |
 | `analysis.filters.{...}` | Length-outlier window (`length_sd`, `length_pad_aa`) and the per-modality `min_members` floors. |
-| `analysis.presentation.{...}` | Figure style and the per-OG plot cap. |
+| `analysis.presentation.{...}` | Figure style, the per-OG plot cap, and `triage_sort_by` (`z`, `z_rescaled`, or `effect`). |
 
 To retune a run, edit `pipeline.yaml` in place (permanent) or copy it and pass the copy with `--config`, the same mechanism as the dataset recipe above:
 
@@ -215,8 +215,38 @@ properties_outlier_index.csv           # properties_outliers  (full only)
 
 Sidecars also appear here: `pipeline.lock` (config hash + run_id + mode), `*.s3_pair.ok` (successful S3 sidecar write), `*.incomplete` (fewer fragments aggregated than expected).
 
-**Figures** are written to `data/figures/` and mirrored to the run's S3 `figures/` prefix for durable, shareable copies; the local `data/figures/index.html` gallery links the on-disk PNGs via relative paths (no credentials, nothing expires) and embeds a sortable candidate table built from `cross_modality.csv`. To browse a different run whose figures are only on S3, `scripts/build_gallery_for_run.py <run_id>` downloads them and renders a local gallery. **Triage** runs as a Nextflow reduce (on Batch for a Batch run), so its outputs live at `<run_prefix>/triage/` on S3 — `cross_modality.csv` plus per-modality `*_top.csv` and `summary.txt`. The local `data/triage/` tree is a working copy of whichever run last ran on *this* machine, stamped with that run's id; resolve a run's shortlist with `paths.fetch_triage_table(...)` rather than reading the local path, or a Batch run will serve an earlier local run's candidates. Gene names are cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json`, so re-runs are free. Note the Batch profile sets `triage_skip_uniprot=true` (uncertain VPC egress), so gene/protein names are filled by a follow-up head-node `make triage RUN_ID=<id>`. See `METHODS.md` for the scoring columns (raw-z vs FDR flags, cross-domain context).
+**Figures** are written to `data/figures/` and mirrored to the run's S3 `figures/` prefix for durable, shareable copies; the local `data/figures/index.html` gallery links the on-disk PNGs via relative paths (no credentials, nothing expires) and embeds a sortable candidate table built from `cross_modality.csv`. To browse a different run whose figures are only on S3, `scripts/build_gallery_for_run.py <run_id>` downloads them and renders a local gallery. **Triage** runs as a Nextflow reduce (on Batch for a Batch run), so its outputs live at `<run_prefix>/triage/` on S3 — `cross_modality.csv` plus per-modality `*_top.csv` and `summary.txt`. The local `data/triage/` tree is a working copy of whichever run last ran on *this* machine, stamped with that run's id; resolve a run's shortlist with `paths.fetch_triage_table(...)` rather than reading the local path, or a Batch run will serve an earlier local run's candidates. Gene names are cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json`, so re-runs are free. Note the Batch profile sets `triage_skip_uniprot=true` (uncertain VPC egress), so gene/protein names are filled by a follow-up head-node `make triage RUN_ID=<id>`. Each row carries **two z-scores per modality** — the original `<m>_z` and an additive `<m>_z_rescaled` on a better-behaved scale — plus the raw statistic and an effect size (`<m>_effect`, in that statistic's own units) so a candidate can be read as "by how much" and not only "how unusual for its family". Ordering is selectable via `analysis.presentation.triage_sort_by` (`z_rescaled` by default, `z`, or `effect`) for both local and Batch runs. For a one-off override use `make triage TRIAGE_FLAGS="--sort-by effect"`. Every column is present whichever ordering you pick. See `METHODS.md` for the scoring columns (both z-scales, effect sizes, score-cutoff flags, cross-domain context).
+
+**Statistical interpretation:** p/q values and FDR flags have been removed. Original and rescaled z-scores, effects and scale-quality indicators remain. Cutoffs are screening choices, not significance tests or false discovery guarantees. `z` ranks by original flag count then max z; `z_rescaled` uses matching rescaled flags/scores; `effect` ranks directly by within-modality effect percentile, with original flags as context. Re-run triage and regenerate figures to refresh saved outputs. See `METHODS.md` for schema and legacy-file handling.
 
 ## Contributing
 
 See how we recognize [feedback and contributions to our code](https://github.com/Arcadia-Science/arcadia-software-handbook/blob/main/guides-and-standards/guide--credit-for-contributions.md). When changing a knob or path, update the corresponding entry in the "Decisions" table in `ARCHITECTURE.md`.
+
+## Reproducing the scoring review comparison
+
+The comparison replays existing measurements from `2026_08_human473` against the
+pre-review implementation at commit `867cd5e`. It checks all 430 gate-passing OGs
+from the 473 inputs and writes before/after CSVs and `comparison.json`, including
+input hashes. Copy handling has synthetic regression coverage because this cohort
+contains no copy rows. This does not rerun alignments, trees, or annotation lookups.
+
+With the pipeline environment installed and read access to the run's S3 bucket:
+
+```bash
+python scripts/verify_triage_scoring.py --fetch \
+  --cache-dir /tmp/triage-review-inputs --output-dir /tmp/triage-review-results
+```
+
+Omit `--fetch` to replay the downloaded cache offline. The fetch also recovers the
+physchem raw measurements from the archived per-domain outlier TSVs, so a clean
+checkout does not require the author's untracked testbed files. If the baseline
+commit is absent from local history, first run
+`git fetch origin 867cd5ee776e3ebbd06cbc343afa524865316440`.
+
+
+### Review fixes: existing-run recovery
+
+Acquisition distinguishes confirmed AlphaFold DB absence from unresolved transfers. Structure download/upload errors and transient sequence-fetch errors stop completion while preserving successful checkpoints. Inspect `<UPID>_download_log.csv` and retry. Older inventories that recorded transfer failures as absence need a forced acquisition rerun (`--acquire_force` in Nextflow).
+
+For existing results, re-run physicochemical scoring to regenerate flags using the shared zero-MAD fallback and to record unscorable constant-feature families. Re-run structural peripherality with force where copy pair tables may have been overwritten. Re-run domain scoping to create generation-bound `.meta.csv` sidecars required by MCP and briefs; older tables without those sidecars are rejected. Regenerate downstream triage/figures after affected upstream outputs change. These code fixes do not automatically rewrite archived runs.

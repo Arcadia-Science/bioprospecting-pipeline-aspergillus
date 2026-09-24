@@ -10,8 +10,8 @@
 //   * Aggregates concat the collected fragments -> a canonical summary published to
 //     data/summaries/ (+ mirrored to S3). The reduces (TRIAGE + the FIGURE_OG /
 //     FIGURES_AGGREGATE fan-out) are S3-native: they read their driver tables
-//     from the local data/ tree OR the S3 mirror per `driver_source`, so they run
-//     either on the head node (`local`) or on Batch (`s3`). Ordered via sentinels.
+//     from the run's S3 mirror in every profile. Ordered via sentinels; local
+//     publishDir copies are for inspection, not downstream process inputs.
 
 // Resolve the OG list once (handles "all" via the S3 listing, or a file path).
 process RESOLVE_OGS {
@@ -68,7 +68,7 @@ process RUN_STEP {
         """
         python -m aspergillus_bioutility.steps.run_step \\
             --step ${step} --og ${og} \\
-            --config ${params.run_step_config} --run-id ${params.run_id} \\
+            --config ${params.config} --run-id ${params.run_id} \\
             --mode ${params.mode} --threads ${task.cpus} \\
             --base-dir ${params.run_step_base_dir} \\
             --out \$PWD/${og}.csv
@@ -138,8 +138,8 @@ process AGGREGATE_DISCORDANCE {
 // Triage reduce. S3-native: reads the summary driver tables (domain_index,
 // domain_consensus_outliers, msa_complexity_index) + per-OG artifacts per
 // `driver_source`, writes cross_modality (+ the shortlist tables) and mirrors
-// them to S3 — the FDR overlays the per-OG figures need. `summaries` gates
-// ordering. Corpus-global (BH-FDR + top-N ranking), so it stays one task.
+// them to S3 — the selected-score overlays the per-OG figures need. `summaries` gates
+// ordering. Corpus-global (effect percentiles + top-N ranking), so it stays one task.
 process TRIAGE {
     tag "triage"
     input:
@@ -151,7 +151,7 @@ process TRIAGE {
         def skip_uniprot = params.triage_skip_uniprot ? "--skip-uniprot" : ""
         """
         python -m aspergillus_bioutility.steps.triage_outliers \\
-            --config ${params.run_step_config} --run-id ${params.run_id} \\
+            --config ${params.config} --run-id ${params.run_id} \\
             --base-dir ${params.run_step_base_dir} \\
             --driver-source ${params.driver_source} ${local_dir} ${skip_uniprot}
         touch triage.done
@@ -178,7 +178,7 @@ process FIGURE_OG {
         """
         python -m aspergillus_bioutility.steps.figure_og \\
             --og ${og} --run-id ${params.run_id} \\
-            --config ${params.run_step_config} --base-dir ${params.run_step_base_dir} \\
+            --config ${params.config} --base-dir ${params.run_step_base_dir} \\
             --driver-source ${params.driver_source} ${local_dir}
         touch figure_og_${og}.done
         """
@@ -202,7 +202,7 @@ process FIGURES_AGGREGATE {
         """
         python -m aspergillus_bioutility.steps.figures_aggregate \\
             --run-id ${params.run_id} \\
-            --config ${params.run_step_config} --base-dir ${params.run_step_base_dir} \\
+            --config ${params.config} --base-dir ${params.run_step_base_dir} \\
             --driver-source ${params.driver_source} ${local_dir}
         touch figures_aggregate.done
         """

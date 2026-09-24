@@ -112,3 +112,69 @@ def test_compute_for_og_handles_multi_slot_domain_gaps(local_cfg, monkeypatch):
 
     df = lib.compute_for_og("OG0000099", cfg=local_cfg)
     assert set(df["domain"]) == {"domain1", "domain2", "domain6"}
+
+
+def test_dual_z_adds_a_rescaled_column_without_moving_the_original(local_cfg, monkeypatch):
+    """The rescale is ADDITIVE: `patristic_peripherality_z` must stay bit-identical
+    to MAD-z of the raw `mean_dist`, and the sqrt scale must land in a SECOND
+    column. Overwriting the original is the one mistake the design exists to
+    prevent, and a passing suite would not otherwise catch it."""
+    # An additive distance matrix d[i,j] = b[i] + b[j] gives every leaf a
+    # DISTINCT mean_dist with real spread, so the MAD is non-zero and `raw` and
+    # `sqrt` genuinely disagree. A matrix of tied distances would send `_mad_z`
+    # down its SD fallback, where the two scales collapse onto the same answer
+    # and the test would prove nothing.
+    n = 20
+    leaves = [f"L{i}" for i in range(1, n + 1)]
+    b = np.linspace(0.05, 0.6, n)
+    b[-1] = 4.0  # one genuinely distant leaf
+    arr = b[:, None] + b[None, :]
+    np.fill_diagonal(arr, 0.0)
+    m = pd.DataFrame(arr, index=leaves, columns=leaves)
+
+    monkeypatch.setattr(lib, "_find_domain_matrix_numbers", lambda og, *, cfg: [1])
+    monkeypatch.setattr(lib, "_load_matrix", lambda uri: m)
+    df = lib.compute_for_og("OG0000001", cfg=local_cfg).set_index("leaf")
+
+    # Recompute both independently from the persisted raw statistic.
+    dist = df["mean_dist"].to_numpy(float)
+    expected_old = lib._mad_z(dist)
+    expected_new = lib._mad_z(np.sqrt(dist))
+
+    assert np.allclose(df["patristic_peripherality_z"].to_numpy(float), expected_old)
+    assert np.allclose(df["patristic_peripherality_z_rescaled"].to_numpy(float), expected_new)
+    # The two columns must actually differ, or the test proves nothing.
+    assert not np.allclose(
+        df["patristic_peripherality_z"].to_numpy(float),
+        df["patristic_peripherality_z_rescaled"].to_numpy(float),
+    )
+    # Purely subtractive: the rescale may never GAIN a flag.
+    gained = df["is_patristic_outlier_rescaled"] & ~df["is_patristic_outlier"]
+    assert not gained.any()
+
+
+def test_patristic_z_input_scales_are_monotone_and_pass_nan():
+    """All three options must agree on the ORDER of leaves and differ only in
+    spacing — that is what makes the rescale a re-standardisation rather than a
+    different ranking."""
+    v = np.array([0.01, 0.25, 1.0, 4.0, np.nan])
+    for scale in ("raw", "sqrt", "log"):
+        out = lib._patristic_z_input(v, scale=scale)
+        assert np.isnan(out[-1]), f"{scale} must pass NaN through"
+        finite = out[:-1]
+        assert np.all(np.diff(finite) > 0), f"{scale} must be monotone increasing"
+    with pytest.raises(ValueError):
+        lib._patristic_z_input(v, scale="nope")
+
+
+def test_raw_is_unclipped_so_the_original_z_is_exact_by_construction():
+    """The `raw` branch must be the exact `mean_dist` the z was always computed
+    from. Same regression as structural's `neg_tm`: the clip sat before the
+    branch and silently touched the column the additive design promises to leave
+    alone."""
+    d = np.array([0.0, 1e-15, 0.25, 4.0])
+    assert np.array_equal(lib._patristic_z_input(d, scale="raw"), d)
+    # sqrt needs no clip either — the root of a non-negative is always defined.
+    assert np.allclose(lib._patristic_z_input(d, scale="sqrt"), np.sqrt(d))
+    # log still clips, because log(0) is -inf.
+    assert np.all(np.isfinite(lib._patristic_z_input(d, scale="log")))

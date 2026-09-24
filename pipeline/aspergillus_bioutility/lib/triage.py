@@ -60,7 +60,7 @@ import json
 import logging
 import re
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -76,10 +76,13 @@ from asp_core.modality import (
 from asp_core.modality import (
     MODALITY_ORDER as MODALITY_GLYPH_ORDER,
 )
+from asp_core.selection import is_probability_field, selected_flag, selected_score
 
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import Config
+from aspergillus_bioutility.lib.patristic_peripherality import _patristic_z_input
+from aspergillus_bioutility.lib.structural_peripherality import _structural_z_input
 
 logger = logging.getLogger(__name__)
 
@@ -117,14 +120,6 @@ DEFAULT_PHYSCHEM_Z_THRESHOLD = _CANONICAL_Z
 #: peripherality (patristic_z) as the tree-side signal.
 DEFAULT_RF_THRESHOLD = 0.5
 
-#: FDR target for Benjamini-Hochberg control. The peripherality z-scores are
-#: converted to one-sided upper-tail p-values under the standard normal null
-#: (z ≥ 3.5 → p ≈ 2.3e-4) and BH-adjusted across all (OG, domain, accession)
-#: rows of a given modality. `q ≤ DEFAULT_FDR_ALPHA` is the FDR-controlled
-#: outlier flag (lives alongside the existing z-threshold flag — "gold tier"
-#: is when BOTH agree).
-DEFAULT_FDR_ALPHA = 0.05
-
 #: Top-N kept per modality table (the cross-modality joins across these).
 DEFAULT_TOP_N = 500
 
@@ -146,79 +141,6 @@ _UNIPROT_FIELDS = "accession,gene_primary,gene_names,protein_name,organism_name"
 #: anything that isn't plain uppercase-alphanumeric (all real UniProt accessions
 #: are; the placeholder/genome ids that break the query are not).
 _UNIPROT_ACC_RE = re.compile(r"^[A-Z0-9]+$")
-
-
-# ---------------------------------------------------------------------------
-# FDR control
-# ---------------------------------------------------------------------------
-
-
-def _bh_qvalues(p_values: np.ndarray) -> np.ndarray:
-    """Benjamini-Hochberg adjusted p-values (= q-values) for a 1-D array.
-
-    NaN p-values pass through as NaN (treated as untestable). Non-NaN entries
-    are corrected as a single family; the BH rank is computed over them only,
-    so missing modality data doesn't dilute the multiple-testing burden of
-    the proteins we actually tested.
-
-    The implementation is the standard step-up:
-        sort p ascending → rank 1..n
-        raw_q_i = p_i * n / rank_i
-        enforce monotonicity from the right: q_i = min(raw_q_i, raw_q_{i+1}, ...)
-        clamp to [0, 1]
-    Equivalent to `scipy.stats.false_discovery_control(..., method='bh')` but
-    avoids a scipy>=1.11 hard dependency.
-    """
-    out = np.full_like(p_values, np.nan, dtype=float)
-    mask = np.isfinite(p_values)
-    if not mask.any():
-        return out
-    p = p_values[mask]
-    n = len(p)
-    order = np.argsort(p)
-    ranked = p[order]
-    raw = ranked * n / np.arange(1, n + 1)
-    # Monotonicity from the right
-    monotone = np.minimum.accumulate(raw[::-1])[::-1]
-    q_sorted = np.minimum(monotone, 1.0)
-    # Restore original order
-    q = np.empty_like(q_sorted)
-    q[order] = q_sorted
-    out[mask] = q
-    return out
-
-
-def _apply_fdr(df: pd.DataFrame, z_col: str, alpha: float = DEFAULT_FDR_ALPHA) -> pd.DataFrame:
-    """Add `<modality>_p`, `<modality>_q`, and `is_<modality>_outlier_fdr`
-    columns to `df` based on `z_col`. The modality name is derived by
-    stripping the trailing `_z` (e.g., `physchem_z` → `physchem`).
-
-    Statistics:
-      * `p`: one-sided upper-tail of the standard normal evaluated at z.
-        Peripherality is directional — only HIGH z represents an outlier —
-        so the test is one-sided.
-      * `q`: Benjamini-Hochberg adjusted p across the whole modality column.
-        Interpretation: "of all rows flagged at q ≤ α, an expected fraction
-        α are false discoveries."
-      * `is_<modality>_outlier_fdr`: `q ≤ alpha`. NaN q's flag False.
-    """
-    from scipy.special import erfc
-
-    if df.empty or z_col not in df.columns:
-        return df
-    modality = z_col[:-2] if z_col.endswith("_z") else z_col
-    df = df.copy()
-    z = pd.to_numeric(df[z_col], errors="coerce").to_numpy()
-    # One-sided upper-tail p-value of the standard normal: 0.5 * erfc(z/√2).
-    # scipy.special.erfc is vectorised in C; NaN inputs propagate to NaN
-    # outputs, so no explicit mask is needed.
-    with np.errstate(invalid="ignore"):
-        p_values = 0.5 * erfc(z / np.sqrt(2))
-    q_values = _bh_qvalues(p_values)
-    df[f"{modality}_p"] = p_values
-    df[f"{modality}_q"] = q_values
-    df[f"is_{modality}_outlier_fdr"] = pd.Series(q_values, index=df.index).fillna(1.0) <= alpha
-    return df
 
 
 # ---------------------------------------------------------------------------
@@ -253,6 +175,19 @@ def _candidate_ogs_for_physchem(cfg: Config, *, driver_source: str = "local") ->
     Pulled from the consensus CSV (one row per OG, includes the
     `n_parent_proteins_flagged` counter) — the head-node results tree or the run's
     S3 mirror per `driver_source`.
+
+    NOT for anything that gets re-scored. This list is selected on the outcome of
+    the fixed z >= 3.5 cut, so any OG whose best protein fell short is absent
+    entirely — every member of it, not just the sub-threshold ones. Feeding it to a
+    scoring family truncates that family non-randomly (see `gather`, which used to
+    do exactly this). Only safe for a consumer that never looks below the same cut.
+
+    The one remaining caller, `physchem_top`, does not strictly satisfy that: it
+    takes `.head(n_top)` of the z-sorted frame, so it reads below 3.5 whenever fewer
+    than `n_top` rows clear the cut. It is off the live path — `reduce` writes
+    `physchem_top.csv` from the `gather` frame, not from `physchem_top()` — so this
+    is latent, not active. Fix it (or delete the function) before putting it back on
+    the live path or raising `n_top` past the number of rows above threshold.
     """
     consensus = _read_csv_uri(
         _driver_summary_uri(cfg, "domain_consensus_outliers.csv", driver_source)
@@ -276,6 +211,270 @@ def _candidate_ogs_for_tree_modalities(cfg: Config, *, driver_source: str = "loc
     return idx["orthogroup"].dropna().astype(str).unique().tolist()
 
 
+#: Per-modality raw statistic carried through alongside z, and whether HIGH values
+#: mean peripheral. This is what `<modality>_effect` is derived from: the z alone
+#: says a member is unusual for its family, never by how much, and on the structural
+#: axis those two come apart badly — the raw TM gap barely moves as z climbs from
+#: 3.5 to over 100. Reporting them side by side is the point.
+_RAW_STATISTIC: dict[str, tuple[str, bool]] = {
+    "physchem": ("iso_score", True),  # higher isolation-forest score = more anomalous
+    "patristic": ("mean_dist", True),  # further from the rest of the tree
+    "structural": ("mean_tm", False),  # LOWER mean TM = more structurally divergent
+}
+
+
+#: A family whose MAD falls below this fraction of the corpus median MAD for its
+#: modality is marked `<modality>_degenerate_scale`. Its z is not comparable to
+#: anything: patristic OG0001458 domain1 has 20 of its 42 leaves at an IDENTICAL
+#: distance, giving a MAD of 2.6e-6 and a top z of 49,092 (26,065 after the sqrt
+#: rescale — no monotone transform can create spread where there is none).
+#:
+#: Mark degenerate scales without dropping their raw effects or quality indicators.
+DEGENERATE_MAD_FRACTION: float = 0.01
+
+
+def _identity_basis(s: pd.Series) -> pd.Series:
+    """Physchem MAD-z's its raw statistic (`iso_score`) directly."""
+    return pd.to_numeric(s, errors="coerce")
+
+
+def _structural_basis(s: pd.Series) -> pd.Series:
+    """Structural's RESCALED z MAD-z's `log(1 - mean_tm)`, not `mean_tm`."""
+    vals = pd.to_numeric(s, errors="coerce").to_numpy()
+    return pd.Series(_structural_z_input(vals), index=s.index)
+
+
+def _patristic_basis(s: pd.Series) -> pd.Series:
+    """Patristic's RESCALED z MAD-z's `sqrt(mean_dist)`, not `mean_dist`."""
+    vals = pd.to_numeric(s, errors="coerce").to_numpy()
+    return pd.Series(_patristic_z_input(vals), index=s.index)
+
+
+#: The scale each modality's RESCALED z-score is actually computed on. A MAD only
+#: means something on the scale it will be used as a divisor for, so the
+#: `<modality>_degenerate_scale` test has to transform FIRST.
+#:
+#: WHICH z? The RESCALED one. There are two z columns per modality and this map
+#: names the basis of the rescaled column, because that is the divisor whose
+#: collapse the flag exists to detect. Calling `_structural_z_input` /
+#: `_patristic_z_input` with no `scale=` argument gives exactly that — which is
+#: why the dual-z scoring sites pass the OLD scale explicitly and leave the new
+#: one implicit.
+#:
+#: **Keep this in step with whatever the modality libs actually feed to `_mad_z`.**
+#: Getting it wrong is SILENT: the flag simply marks the wrong families. It has
+#: already happened twice — structural was measured on raw TM until it was caught,
+#: and patristic was then left on raw `mean_dist` when its own rescale landed hours
+#: later. Concrete false positive on the raw basis: a family bunched at TM ~0.9985
+#: has a raw MAD of 1.0e-4 (flagged degenerate) but a log-scale MAD of 0.067 and a
+#: top z of 52.9 — perfectly ordinary. That is precisely the population the rescale
+#: exists to rescue, being re-condemned by the flag.
+_Z_BASIS: dict[str, Callable[[pd.Series], pd.Series]] = {
+    "physchem": _identity_basis,
+    "patristic": _patristic_basis,
+    "structural": _structural_basis,
+}
+
+
+def _add_effect_and_scale_flags(
+    df: pd.DataFrame, modalities: Iterable[str] | None = None
+) -> pd.DataFrame:
+    """Add `<modality>_effect` and `<modality>_effect_pct` per modality.
+
+    `_effect` is the member's distance from its own family's median, in the raw
+    statistic's own units, oriented so peripheral is POSITIVE. It answers "by how
+    much?", which z cannot: a z of 400 in a very tight family and a z of 4 in a
+    loose one can describe the same physical difference. Its units differ per
+    modality — a TM gap, substitutions per site, isolation-forest units.
+
+    `_effect_pct` is that effect's within-modality percentile. `_effect` is
+    directly comparable BETWEEN families within a modality (a TM gap of 0.3 is
+    0.3 anywhere) but NOT between modalities: a bare max() across them compares
+    incommensurable quantities and is won by whichever has the largest numeric
+    scale. The percentile is unit-free and monotone in the effect, so it combines
+    across modalities without disturbing any within-modality ordering.
+
+    `_degenerate_scale` marks groups whose internal spread is so small that the
+    MAD divisor is not comparable to any other group's. It is measured on the
+    scale the z-score divides by (`_Z_BASIS`), which for structural is
+    `log(1 - mean_tm)` and NOT the raw TM — see that map for why this matters.
+
+    All are reported, none filter anything. Where an interpretability floor
+    should sit (e.g. the TM gap below which two structures are indistinguishable)
+    is a domain judgement, not a statistical one.
+
+    CONTRACT: any of these that cannot be computed — a modality whose source CSVs
+    carry no raw statistic — is emitted as an all-NaN / all-False column rather
+    than omitted, so a consumer sees "not measured" instead of a KeyError.
+
+    `modalities` limits which modalities get columns; the default is all three.
+    Pass a SINGLE modality when enriching one modality's own table, because those
+    tables are later outer-joined by `cross_modality`: emitting all three
+    everywhere makes the same nine columns collide on the join and pandas renames
+    them `_x` / `_y`, which leaves a reader of the CSV no way to tell which copy is
+    authoritative. Compute before collapsing copies and preserve through the join.
+    """
+    if df.empty or not {"orthogroup", "domain"} <= set(df.columns):
+        return df
+    wanted = set(_RAW_STATISTIC) if modalities is None else set(modalities)
+    unknown = wanted - set(_RAW_STATISTIC)
+    if unknown:
+        raise ValueError(f"unknown modalities {sorted(unknown)}; expected {sorted(_RAW_STATISTIC)}")
+    df = df.copy()
+    for modality, (_src, raw_high) in _RAW_STATISTIC.items():
+        if modality not in wanted:
+            continue
+        raw_col = f"{modality}_raw"
+        if raw_col not in df.columns:
+            for suffix in ("effect", "effect_pct"):
+                df[f"{modality}_{suffix}"] = float("nan")
+            df[f"{modality}_degenerate_scale"] = False
+            continue
+        raw = pd.to_numeric(df[raw_col], errors="coerce")
+        z = pd.to_numeric(
+            df.get(f"{modality}_z", pd.Series(np.nan, index=df.index)), errors="coerce"
+        )
+        scored = np.isfinite(z) & np.isfinite(raw)
+        raw = raw.where(scored)
+        # Group the COERCED series, not `df[raw_col]`. Grouping the raw column
+        # defeats the coercion one line above: on an object/str dtype pandas
+        # raises `TypeError: dtype 'str' does not support operation 'median'`,
+        # breaking the all-NaN contract promised in the docstring.
+        med = raw.groupby([df["orthogroup"], df["domain"]], dropna=False).transform("median")
+        # Orient so that "more peripheral" is a larger positive number. Stays in
+        # the RAW statistic's own units — that interpretability is the point.
+        df[f"{modality}_effect"] = (raw - med) if raw_high else (med - raw)
+
+        # Degenerate-scale detection. The MAD must be taken on the scale the
+        # z-score actually divides by, which is NOT the raw statistic for every
+        # modality — see `_Z_BASIS`. Measuring it on raw TM would re-introduce
+        # exactly the cap-crowding artefact the structural rescale removes:
+        # a family bunched at TM~0.9985 has a raw MAD ~1e-4 (degenerate by this
+        # test) but a log-scale MAD of ~0.07 and an unremarkable top z.
+        basis_col = raw.pipe(_Z_BASIS.get(modality, _identity_basis))
+        mad = basis_col.groupby([df["orthogroup"], df["domain"]], dropna=False).transform(
+            lambda x: (x - x.median()).abs().median()
+        )
+        corpus_median_mad = float(
+            df.assign(_m=mad)
+            .drop_duplicates(subset=["orthogroup", "domain"])["_m"]
+            .median(skipna=True)
+        )
+        if np.isfinite(corpus_median_mad) and corpus_median_mad > 0:
+            degenerate = mad < (DEGENERATE_MAD_FRACTION * corpus_median_mad)
+            df[f"{modality}_degenerate_scale"] = (degenerate & scored).fillna(False).astype(bool)
+            n_bad = int(
+                df.loc[degenerate.fillna(False), ["orthogroup", "domain"]]
+                .drop_duplicates()
+                .shape[0]
+            )
+            if n_bad:
+                logger.warning(
+                    "%s: %d (OG, domain) group(s) have a MAD below %.0f%% of the corpus "
+                    "median (%.3g) — their z-scores are not comparable to other groups' "
+                    "and are marked %s_degenerate_scale",
+                    modality,
+                    n_bad,
+                    100 * DEGENERATE_MAD_FRACTION,
+                    corpus_median_mad,
+                    modality,
+                )
+        else:
+            df[f"{modality}_degenerate_scale"] = False
+
+        df[f"{modality}_effect_pct"] = df[f"{modality}_effect"].rank(pct=True)
+    return df
+
+
+def _prepare_modality(df: pd.DataFrame, modality: str) -> pd.DataFrame:
+    """Enrich original families, then collapse copies without mixing baselines.
+
+    Raw/effect/length status follow the original-z winner. Rescaled z and its
+    scale diagnostic follow the independently selected rescaled-z winner.
+    Already prepared frames must retain their pre-collapse effects on joining.
+    """
+    enrichment = [f"{modality}_{s}" for s in ("effect", "effect_pct", "degenerate_scale")]
+    if df.empty or all(c in df.columns for c in enrichment):
+        return df.copy()
+    out = _add_effect_and_scale_flags(df, [modality])
+    out["_source_domain"] = out["domain"].astype(str)
+    source_domain = f"{modality}_source_domain"
+    source_id = f"{modality}_source_protein_id"
+    out[source_domain] = out["_source_domain"]
+    if source_id in out.columns:
+        # Physchem scores copies together in a base-domain family. The header
+        # identifies the individual slice; it must not change that baseline.
+        labels = (
+            out[source_id]
+            .astype("string")
+            .str.extract(r"(?:^|\|)(domain\d+(?:_copy\d+)?)(?:\||$)", expand=False)
+        )
+        out[source_domain] = labels.fillna(out[source_domain])
+    provenance = [source_domain] + ([source_id] if source_id in out.columns else [])
+    for col in provenance:
+        res_source = col.replace("_source_", "_rescaled_source_")
+        res_z = out.get(
+            f"{modality}_z_rescaled",
+            out[f"{modality}_z"] if modality == "physchem" else pd.Series(np.nan, index=out.index),
+        )
+        out[res_source] = out[col].where(np.isfinite(res_z))
+    out["domain"] = out["_source_domain"].map(base_domain)
+    key = ["orthogroup", "domain", "accession"]
+    if out.duplicated(key).any():
+        order = pd.MultiIndex.from_frame(out[key].drop_duplicates())
+
+        def winners(z_col: str) -> pd.DataFrame:
+            # Stable sorting keeps input order as the final tie-break. Selecting
+            # whole rows also handles groups whose scores are all missing.
+            return (
+                out.sort_values("_source_domain", kind="stable")
+                .sort_values(z_col, ascending=False, na_position="last", kind="stable")
+                .drop_duplicates(key)
+                .set_index(key)
+                .reindex(order)
+            )
+
+        original = winners(f"{modality}_z")
+        res_col = f"{modality}_z_rescaled"
+        if res_col in out.columns:
+            rescaled = winners(res_col)
+            original[res_col] = rescaled[res_col]
+            for col in provenance:
+                res_source = col.replace("_source_", "_rescaled_source_")
+                original[res_source] = rescaled[res_source]
+            diagnostic = f"{modality}_degenerate_scale"
+            # Older CSVs may lack rescaled z while still providing enough raw
+            # data to diagnose its scale. Keep the original winner's diagnostic
+            # when no rescaled winner exists, including in mixed-version runs.
+            original[diagnostic] = rescaled[diagnostic].where(
+                np.isfinite(rescaled[res_col]), original[diagnostic]
+            )
+            flag = f"is_{modality}_outlier_rescaled"
+            if flag in out.columns:
+                original[flag] = rescaled[flag]
+        out = original.reset_index()
+    out = out.drop(columns="_source_domain")
+    out[f"{modality}_effect_pct"] = out[f"{modality}_effect"].rank(pct=True)
+    return out
+
+
+def _threshold_modality(df: pd.DataFrame, modality: str, threshold: float) -> pd.DataFrame:
+    """Apply the caller's threshold to both score versions, including old CSVs."""
+    out = df.copy()
+    if out.empty:
+        return out
+    z = f"{modality}_z"
+    res = f"{z}_rescaled"
+    if modality == "physchem":
+        out[res] = out[z]
+    elif res not in out.columns:
+        out[res] = np.nan
+    for suffix in ("", "_rescaled"):
+        score = pd.to_numeric(out[f"{z}{suffix}"], errors="coerce")
+        out[f"is_{modality}_outlier{suffix}"] = np.isfinite(score) & (score >= threshold)
+    return out
+
+
 def _load_modality_per_domain(
     cfg: Config,
     *,
@@ -295,15 +494,9 @@ def _load_modality_per_domain(
     `parent_protein`, patristic uses `leaf`, structural uses `accession`).
     This standardizes them for the cross-modality join.
 
-    Also normalizes the `domain` column to its BASE label (strips `_copyN`
-    suffixes via `domain_splitting.base_domain`). Structural peripherality
-    can emit rows keyed `domain1` AND `domain1_copy2` for a single protein
-    when fold-redundancy detection has split a domain into copies; physchem
-    and patristic only emit the base label. Without this normalization the
-    outer-join in `cross_modality` silently drops the copy rows into
-    n_modalities_flagging=1 (or duplicates them as orphan rows). Multiple
-    copies are collapsed to one row per (OG, base_domain, accession): max z
-    (the most outlier-y copy wins) and OR-ed flag.
+    Retains original domain labels, including `_copyN`: each copy has its own
+    scoring baseline. `_prepare_modality` enriches these families before
+    collapsing to base labels for the cross-modality join.
     """
     logger.info("%s: fetching per-OG peripherality CSVs for %d OG(s)", modality, len(candidate_ogs))
     rows: list[pd.DataFrame] = []
@@ -333,8 +526,28 @@ def _load_modality_per_domain(
         flag_col: f"is_{modality}_outlier",
         accession_col: "accession",
     }
+    raw_src, _raw_high = _RAW_STATISTIC.get(modality, (None, True))
+    if raw_src and raw_src in combined.columns:
+        rename[raw_src] = f"{modality}_raw"
+    # The SECOND, additive z on the rescaled basis, and its own flag. The source
+    # columns are the originals' names with `_rescaled` appended. Absent from
+    # older per-OG CSVs (and from physchem, which has no rescale), so optional
+    # throughout — `cross_modality` closes the set for whatever is missing.
+    rename[f"{z_col}_rescaled"] = f"{modality}_z_rescaled"
+    rename[f"{flag_col}_rescaled"] = f"is_{modality}_outlier_rescaled"
+    if modality == "physchem" and "protein_id" in combined.columns:
+        rename["protein_id"] = "physchem_source_protein_id"
     combined = combined.rename(columns={k: v for k, v in rename.items() if k in combined.columns})
     keep = ["orthogroup", "domain", "accession", f"{modality}_z", f"is_{modality}_outlier"]
+    if "physchem_source_protein_id" in combined.columns:
+        keep.append("physchem_source_protein_id")
+    for c in (f"{modality}_z_rescaled", f"is_{modality}_outlier_rescaled"):
+        if c in combined.columns:
+            keep.append(c)
+    # Raw statistic for the effect size. Absent from older per-OG CSVs, so its
+    # presence is optional throughout and `_effect` simply comes out NaN.
+    if f"{modality}_raw" in combined.columns:
+        keep.append(f"{modality}_raw")
     # Structural emits a `length_filtered` flag so consumers can tell why a
     # structural z came back NaN (length-outlier exclusion vs. missing PDB
     # vs. tiny domain). Carry it through for that modality only.
@@ -342,37 +555,6 @@ def _load_modality_per_domain(
         keep.append("length_filtered")
     combined = combined[[c for c in keep if c in combined.columns]].copy()
 
-    if "domain" in combined.columns:
-        combined["domain"] = combined["domain"].astype(str).map(base_domain)
-        # Aggregate copies to base. Only applies when the modality actually
-        # emitted multiple rows per (OG, base_domain, accession) — which today
-        # is only structural; physchem/patristic are no-ops because their
-        # source CSVs already key on base labels.
-        key = ["orthogroup", "domain", "accession"]
-        present_z = f"{modality}_z" in combined.columns
-        present_flag = f"is_{modality}_outlier" in combined.columns
-        present_len = "length_filtered" in combined.columns
-        # Require every grouping key actually exists before the groupby — a
-        # malformed source CSV missing `orthogroup` or `accession` would have
-        # KeyErrored deep inside pandas otherwise.
-        if all(k in combined.columns for k in key) and (present_z or present_flag):
-            agg: dict[str, str] = {}
-            if present_z:
-                agg[f"{modality}_z"] = "max"
-            if present_flag:
-                agg[f"is_{modality}_outlier"] = "any"
-            if present_len:
-                # If ANY copy of this (OG, base_domain, accession) was length-
-                # filtered, propagate that — readers can then see that the
-                # base-domain row's z was computed on a length-filtered subset.
-                agg["length_filtered"] = "any"
-            combined = combined.groupby(key, as_index=False, sort=False, dropna=False).agg(agg)
-            if present_flag:
-                combined[f"is_{modality}_outlier"] = (
-                    combined[f"is_{modality}_outlier"].fillna(False).astype(bool)
-                )
-            if present_len:
-                combined["length_filtered"] = combined["length_filtered"].fillna(False).astype(bool)
     return combined
 
 
@@ -402,10 +584,7 @@ def physchem_top(
     )
     if df.empty:
         return df
-    # The source CSV doesn't have `is_physchem_outlier` — compute from z (one-sided).
-    # One-sided: peripherality is directional — only the positive tail represents
-    # "peripheral" proteins. Negative z = unusually central / inlier, not an outlier.
-    df["is_physchem_outlier"] = df["physchem_z"] >= z_threshold
+    df = _threshold_modality(_prepare_modality(df, "physchem"), "physchem", z_threshold)
     return (
         df.sort_values("physchem_z", ascending=False, na_position="last")
         .head(n_top)
@@ -437,9 +616,7 @@ def patristic_top(
     )
     if df.empty:
         return df
-    # The source's flag uses its own threshold (DEFAULT_PATRISTIC_Z_THRESHOLD).
-    # Re-apply the caller's threshold for consistency.
-    df["is_patristic_outlier"] = df["patristic_z"] >= z_threshold
+    df = _threshold_modality(_prepare_modality(df, "patristic"), "patristic", z_threshold)
     return (
         df.sort_values("patristic_z", ascending=False, na_position="last")
         .head(n_top)
@@ -471,7 +648,7 @@ def structural_top(
     )
     if df.empty:
         return df
-    df["is_structural_outlier"] = df["structural_z"] >= z_threshold
+    df = _threshold_modality(_prepare_modality(df, "structural"), "structural", z_threshold)
     return (
         df.sort_values("structural_z", ascending=False, na_position="last")
         .head(n_top)
@@ -550,31 +727,34 @@ def rf_top(
 # ---------------------------------------------------------------------------
 
 
+#: Descending cross-modality ranking keys. Each score view uses matching flags;
+#: effect ranking uses the within-modality percentile directly.
+SORT_KEYS: dict[str, tuple[str, ...]] = {
+    "z": ("n_modalities_flagging", "max_z"),
+    "z_rescaled": ("n_modalities_flagging_rescaled", "max_z_rescaled"),
+    "effect": ("max_effect_pct",),
+}
+
+
 def cross_modality(
     physchem: pd.DataFrame,
     patristic: pd.DataFrame,
     structural: pd.DataFrame,
+    *,
+    sort_by: str = "z_rescaled",
 ) -> pd.DataFrame:
-    """Per-(OG, accession, domain) view across all THREE modalities.
+    """Combine modality scores, effects and flags, with an explicit score basis.
 
-    Outer-joins the three per-domain modality frames on `(orthogroup, domain,
-    accession)`. The `domain` column is already base-normalized in
-    `_load_modality_per_domain` so structural's copy-suffixed rows collapse
-    onto the same key as physchem/patristic. Each protein-domain row carries:
-
-      * `physchem_z` + `is_physchem_outlier`   (chemistry of the sequence)
-      * `patristic_z` + `is_patristic_outlier` (position in the domain tree)
-      * `structural_z` + `is_structural_outlier` (TM-align vs sampled reps)
-      * `n_modalities_flagging`  (0-3, sum of the three z-threshold booleans)
-      * `n_modalities_flagging_fdr` (0-3, sum of the three BH-FDR booleans)
-
-    Sorted by `n_modalities_flagging_fdr` desc, then `n_modalities_flagging`
-    desc, then `max_z` desc. FDR-confirmed candidates float to the top.
-
-    All three inputs should be the **per-domain** loader output (columns
-    `orthogroup, domain, accession, <metric>_z, is_<metric>_outlier`), not
-    a per-protein rollup.
+    Original/rescaled views rank by their own flag count, then maximum score.
+    Effect ordering ranks by within-modality effect percentile, retaining original
+    score flags as context. Raw effects from different modalities are not pooled.
     """
+    physchem, patristic, structural = (
+        _prepare_modality(df, modality) if df is not None else df
+        for modality, df in zip(
+            ("physchem", "patristic", "structural"), (physchem, patristic, structural), strict=True
+        )
+    )
     frames = [df for df in (physchem, patristic, structural) if df is not None and not df.empty]
     if not frames:
         return pd.DataFrame()
@@ -606,50 +786,83 @@ def cross_modality(
     # Guarantee every modality column exists; missing-data rows are "not flagged".
     for modality in ("physchem", "patristic", "structural"):
         z_col, flag_col = f"{modality}_z", f"is_{modality}_outlier"
-        fdr_flag_col = f"is_{modality}_outlier_fdr"
-        q_col = f"{modality}_q"
         if z_col not in out.columns:
             out[z_col] = float("nan")
         if flag_col not in out.columns:
             out[flag_col] = False
-        out[flag_col] = out[flag_col].fillna(False).astype(bool)
-        # FDR columns are optional — only present when triage() ran
-        # `_apply_fdr`. When missing, treat the FDR flag as False so the
-        # `_fdr` aggregates still compute cleanly.
-        if q_col not in out.columns:
-            out[q_col] = float("nan")
-        if fdr_flag_col not in out.columns:
-            out[fdr_flag_col] = False
-        out[fdr_flag_col] = out[fdr_flag_col].fillna(False).astype(bool)
+        out[flag_col] = out[flag_col].fillna(False).astype(bool) & np.isfinite(out[z_col])
+        # The rescaled pair. Physchem has NO rescale, so its rescaled column is
+        # defined as an explicit copy of its original rather than being omitted.
+        # Two reasons: every aggregate below can then sum/max across all three
+        # modalities with no special-casing, and physchem becomes a free internal
+        # control — if these two columns ever disagree, a rescale has leaked into
+        # an axis that has none.
+        z_res_col = f"{modality}_z_rescaled"
+        flag_res_col = f"is_{modality}_outlier_rescaled"
+        if modality == "physchem":
+            out[z_res_col] = out[z_col]
+            out[flag_res_col] = out[flag_col]
+        else:
+            if z_res_col not in out.columns:
+                out[z_res_col] = float("nan")
+            if flag_res_col not in out.columns:
+                out[flag_res_col] = False
+        out[flag_res_col] = out[flag_res_col].fillna(False).astype(bool) & np.isfinite(
+            out[z_res_col]
+        )
+
+    # Prepared effects retain their original copy baselines. Only fill columns
+    # for absent modalities; recomputing after the join would mix copy families.
+    for modality in _RAW_STATISTIC:
+        for suffix in ("effect", "effect_pct", "degenerate_scale"):
+            col = f"{modality}_{suffix}"
+            if col not in out.columns:
+                out[col] = False if suffix == "degenerate_scale" else np.nan
+            elif suffix == "degenerate_scale":
+                out[col] = out[col].fillna(False).astype(bool)
 
     out["n_modalities_flagging"] = (
         out["is_physchem_outlier"].astype(int)
         + out["is_patristic_outlier"].astype(int)
         + out["is_structural_outlier"].astype(int)
     )
-    # FDR-controlled counterpart: how many modalities have q ≤ alpha for this
-    # row? Equivalent in spirit to `n_modalities_flagging` but using the BH
-    # threshold instead of the per-modality z-threshold. The "gold tier"
-    # candidate has BOTH counters at their max.
-    out["n_modalities_flagging_fdr"] = (
-        out["is_physchem_outlier_fdr"].astype(int)
-        + out["is_patristic_outlier_fdr"].astype(int)
-        + out["is_structural_outlier_fdr"].astype(int)
+    # Maximum original score (one-sided: larger means more peripheral).
+    out["max_z"] = (
+        out[["physchem_z", "patristic_z", "structural_z"]]
+        .replace([np.inf, -np.inf], np.nan)
+        .max(axis=1, skipna=True)
     )
-    # Tie-break the n=N rows by the maximum z across modalities (one-sided,
-    # since peripherality is directional — negative z is "central", not an
-    # outlier). A protein with extreme physchem AND tree position lands above
-    # one with marginal flags in all three.
-    out["max_z"] = out[["physchem_z", "patristic_z", "structural_z"]].max(axis=1, skipna=True)
-    # Smallest q across modalities (lowest = strongest evidence). NaN-aware
-    # min: if any modality has a real q, that wins; otherwise NaN.
-    out["min_q"] = out[["physchem_q", "patristic_q", "structural_q"]].min(axis=1, skipna=True)
+    # --- the rescaled counterparts, emitted ALONGSIDE the originals ---
+    out["n_modalities_flagging_rescaled"] = (
+        out["is_physchem_outlier_rescaled"].astype(int)
+        + out["is_patristic_outlier_rescaled"].astype(int)
+        + out["is_structural_outlier_rescaled"].astype(int)
+    )
+    out["max_z_rescaled"] = (
+        out[["physchem_z_rescaled", "patristic_z_rescaled", "structural_z_rescaled"]]
+        .replace([np.inf, -np.inf], np.nan)
+        .max(axis=1, skipna=True)
+    )
+    # The three effects are in incommensurable units, so this maxes the
+    # PERCENTILES, not the raw effects — a bare max over the raw effects is won
+    # by whichever modality has the largest numeric scale. See
+    # `_add_effect_and_scale_flags`.
+    pct_cols = [f"{m}_effect_pct" for m in ("physchem", "patristic", "structural")]
+    present_pct = [c for c in pct_cols if c in out.columns]
+    out["max_effect_pct"] = (
+        out[present_pct].max(axis=1, skipna=True) if present_pct else float("nan")
+    )
 
-    return out.sort_values(
-        by=["n_modalities_flagging_fdr", "n_modalities_flagging", "max_z"],
-        ascending=[False, False, False],
-        na_position="last",
-    ).reset_index(drop=True)
+    if sort_by not in SORT_KEYS:
+        raise ValueError(f"unknown sort_by {sort_by!r}; expected one of {sorted(SORT_KEYS)}")
+    out["score_basis"] = "z_rescaled" if sort_by == "z_rescaled" else "z"
+    out["sort_by"] = sort_by
+    # Legacy inputs can carry retired probability columns; never re-export them.
+    out = out.drop(columns=[c for c in out if is_probability_field(c)])
+    by = list(SORT_KEYS[sort_by])
+    return out.sort_values(by=by, ascending=False, na_position="last", kind="stable").reset_index(
+        drop=True
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -742,9 +955,9 @@ def annotate_sibling_domains(
             d = str(r["domain"])
             st = {}
             for m in MODALITY_GLYPH_ORDER:
-                if bool(r.get(f"is_{m}_outlier")):
+                if selected_flag(r, m):
                     st[m] = OUTLIER_GLYPH
-                elif pd.notna(r.get(f"{m}_z")):
+                elif selected_score(r, m) is not None:
                     st[m] = CLEAN_GLYPH
                 else:
                     st[m] = UNSCORED_GLYPH
@@ -1098,11 +1311,11 @@ def triage(
     patristic_z_threshold: float | None = None,
     structural_z_threshold: float | None = None,
     rf_threshold: float | None = None,
-    fdr_alpha: float | None = None,
     skip_gene_lookup: bool = False,
     skip_uniprot: bool = False,
     refresh_genes: bool = False,
     driver_source: str = "local",
+    sort_by: str | None = None,
 ) -> dict[str, Path]:
     """Run the full triage pass. Returns a dict mapping output name → local Path.
 
@@ -1123,6 +1336,9 @@ def triage(
                                 Sorted strongest-first.
       * `summary.txt`          counts + thresholds used
     """
+    sort_by = cfg.analysis.presentation.triage_sort_by if sort_by is None else sort_by
+    if sort_by not in SORT_KEYS:
+        raise ValueError(f"unknown sort_by {sort_by!r}; expected one of {sorted(SORT_KEYS)}")
     # Thresholds come from the config unless a caller passed an explicit override
     # (tests do). One canonical peripherality_z is shared by all three modalities.
     th = cfg.analysis.thresholds
@@ -1137,7 +1353,6 @@ def triage(
         th.peripherality_z if structural_z_threshold is None else structural_z_threshold
     )
     rf_threshold = th.rf if rf_threshold is None else rf_threshold
-    fdr_alpha = th.fdr_alpha if fdr_alpha is None else fdr_alpha
 
     return reduce(
         cfg,
@@ -1147,20 +1362,21 @@ def triage(
         patristic_z_threshold=patristic_z_threshold,
         structural_z_threshold=structural_z_threshold,
         rf_threshold=rf_threshold,
-        fdr_alpha=fdr_alpha,
         skip_gene_lookup=skip_gene_lookup,
         skip_uniprot=skip_uniprot,
         refresh_genes=refresh_genes,
         driver_source=driver_source,
+        sort_by=sort_by,
     )
 
 
 @dataclass(frozen=True)
 class GatheredData:
     """The gather stage's output: the concatenated, normalized per-(OG, domain,
-    accession) modality frames + the per-(OG, domain) RF frame. `reduce`
+    accession) modality frames, retaining original copy labels, plus the RF
+    frame. Effects must be computed before copies are collapsed. `reduce`
     consumes it. Splitting gather (per-OG S3 reads, parallelizable) from reduce
-    (corpus-global FDR + ranking) is what lets the reads fan out one OG per Batch
+    (corpus-global effect percentiles + ranking) is what lets the reads fan out one OG per Batch
     task while the reduce stays a single small step."""
 
     physchem: pd.DataFrame
@@ -1177,11 +1393,15 @@ def gather(cfg: Config, *, driver_source: str = "local") -> GatheredData:
     per-(OG, domain, accession) frame exactly once (the top-N table and the
     cross_modality input are both derived from it in `reduce`). `driver_source`
     selects where the candidate-OG summaries are read (head-node tree or the S3
-    mirror for Batch); the per-OG artifacts themselves always stream from S3."""
+    mirror for Batch); the per-OG artifacts themselves always stream from S3.
+
+    All three modalities gather every OG in domain_index, including OGs with
+    no currently flagged proteins, so effect ranking and missing-score context
+    use the complete available dataset."""
     physchem = _load_modality_per_domain(
         cfg,
         modality="physchem",
-        candidate_ogs=_candidate_ogs_for_physchem(cfg, driver_source=driver_source),
+        candidate_ogs=_candidate_ogs_for_tree_modalities(cfg, driver_source=driver_source),
         path_resolver=lambda og, *, cfg: paths.physchem_peripherality(
             og,
             by_domain=True,
@@ -1222,65 +1442,63 @@ def reduce(
     patristic_z_threshold: float,
     structural_z_threshold: float,
     rf_threshold: float,
-    fdr_alpha: float,
     skip_gene_lookup: bool = False,
     skip_uniprot: bool = False,
     refresh_genes: bool = False,
     driver_source: str = "local",
+    sort_by: str | None = None,
 ) -> dict[str, Path]:
-    """Reduce stage: apply per-modality z-threshold + BH-FDR flags, take the
+    """Reduce stage: apply per-modality score flags, take the
     top-N per modality, build the cross-modality join, annotate, and write the
-    triage tables. Corpus-global — it needs every OG's rows together for the BH
-    FDR and the top-N ranking, so it stays a single step (see `gather`).
+    triage tables. Every OG's rows are needed together for effect percentiles
+    and top-N ranking, so this stays a single step (see `gather`).
     `driver_source` selects where the msa_complexity_index covariate is read
-    (head-node tree or the S3 mirror for Batch)."""
+    (head-node tree or the S3 mirror for Batch).
+
+    `sort_by` chooses the ordering for both the per-modality top-N tables and the
+    cross-modality table and the active score basis (see `SORT_KEYS`). Both
+    score versions are emitted regardless of the selection."""
+    sort_by = cfg.analysis.presentation.triage_sort_by if sort_by is None else sort_by
     out_dir = paths.triage_dir(cfg=cfg)
     out_dir.mkdir(parents=True, exist_ok=True)
     # Stamp the local tree with the run it belongs to. `paths.fetch_triage_table`
     # reuses these files only when the stamp matches, so a later run reading
     # triage output re-fetches from S3 instead of silently serving this run's
-    # shortlist (different OG set -> different FDR -> different candidates).
+    # shortlist (different OG set -> different comparison population -> different candidates).
     bio_io.atomic_write_text(out_dir / ".run_id", cfg.run_id)
 
-    physchem_full = gathered.physchem
-    if not physchem_full.empty:
-        physchem_full = physchem_full.copy()
-        physchem_full["is_physchem_outlier"] = physchem_full["physchem_z"] >= physchem_z_threshold
-        # FDR-controlled flag lives alongside the z-threshold flag — the "gold
-        # tier" candidate is one where BOTH agree. BH is applied within the
-        # modality (= 42k tests = 42k p-values); cross-modality multiple
-        # testing isn't compounded since the modalities are scientifically
-        # distinct hypotheses, not multiple comparisons of the same hypothesis.
-        physchem_full = _apply_fdr(physchem_full, "physchem_z", alpha=fdr_alpha)
+    def prepare(df: pd.DataFrame, modality: str, threshold: float) -> pd.DataFrame:
+        df = _threshold_modality(_prepare_modality(df, modality), modality, threshold)
+        return df.drop(columns=[c for c in df if is_probability_field(c)])
 
-    patristic_full = gathered.patristic
-    if not patristic_full.empty:
-        patristic_full = patristic_full.copy()
-        patristic_full["is_patristic_outlier"] = (
-            patristic_full["patristic_z"] >= patristic_z_threshold
-        )
-        patristic_full = _apply_fdr(patristic_full, "patristic_z", alpha=fdr_alpha)
+    physchem_full = prepare(gathered.physchem, "physchem", physchem_z_threshold)
+    patristic_full = prepare(gathered.patristic, "patristic", patristic_z_threshold)
+    structural_full = prepare(gathered.structural, "structural", structural_z_threshold)
 
-    structural_full = gathered.structural
-    if not structural_full.empty:
-        structural_full = structural_full.copy()
-        structural_full["is_structural_outlier"] = (
-            structural_full["structural_z"] >= structural_z_threshold
-        )
-        structural_full = _apply_fdr(structural_full, "structural_z", alpha=fdr_alpha)
+    if sort_by not in SORT_KEYS:
+        raise ValueError(f"unknown sort_by {sort_by!r}; expected one of {sorted(SORT_KEYS)}")
 
-    def _top(df: pd.DataFrame, z_col: str) -> pd.DataFrame:
+    def _top(df: pd.DataFrame, modality: str) -> pd.DataFrame:
+        """Top-N on the requested scale; unavailable scores remain missing."""
         if df.empty:
             return df
+        wanted = {
+            "z": [f"{modality}_z"],
+            "z_rescaled": [f"{modality}_z_rescaled"],
+            "effect": [f"{modality}_effect_pct"],
+        }[sort_by]
+        keys = [c for c in wanted if c in df.columns and df[c].notna().any()]
+        if not keys:
+            return df.iloc[:0].copy()
         return (
-            df.sort_values(z_col, ascending=False, na_position="last")
+            df.sort_values(keys, ascending=[False] * len(keys), na_position="last")
             .head(n_top)
             .reset_index(drop=True)
         )
 
-    physchem = _top(physchem_full, "physchem_z")
-    patristic = _top(patristic_full, "patristic_z")
-    structural = _top(structural_full, "structural_z")
+    physchem = _top(physchem_full, "physchem")
+    patristic = _top(patristic_full, "patristic")
+    structural = _top(structural_full, "structural")
 
     # RF stays as a per-(OG, domain) informational side table — NOT joined
     # into cross_modality (patristic peripherality is the per-protein
@@ -1304,6 +1522,7 @@ def reduce(
         physchem=physchem_full,
         patristic=patristic_full,
         structural=structural_full,
+        sort_by=sort_by,
     )
 
     # Per-protein AlphaFold availability, so a NaN `structural_z` can be read
@@ -1388,47 +1607,21 @@ def reduce(
         return int(df.get(col, pd.Series(dtype=bool)).sum()) if not df.empty else 0
 
     # Count over the *_full frames (every (OG, domain, accession) row, before
-    # top-N truncation) so the z-threshold and FDR counts share the same
+    # top-N truncation) so reported flag counts use the full
     # denominator. Counting z-outliers in the truncated `physchem` / `patristic`
     # / `structural` top tables would undercount any row ranked below the cutoff,
-    # making the two numbers in the summary refer to different row sets.
-    n_phys = _count(physchem_full, "is_physchem_outlier")
-    n_pat = _count(patristic_full, "is_patristic_outlier")
-    n_str = _count(structural_full, "is_structural_outlier")
+    # Summary counts cover all scored members, before top-N selection.
+    suffix = "_rescaled" if sort_by == "z_rescaled" else ""
+    n_phys = _count(physchem_full, "is_physchem_outlier" + suffix)
+    n_pat = _count(patristic_full, "is_patristic_outlier" + suffix)
+    n_str = _count(structural_full, "is_structural_outlier" + suffix)
     n_rf = _count(rf, "is_rf_outlier")
-    n_phys_fdr = _count(physchem_full, "is_physchem_outlier_fdr")
-    n_pat_fdr = _count(patristic_full, "is_patristic_outlier_fdr")
-    n_str_fdr = _count(structural_full, "is_structural_outlier_fdr")
-    n_cross = (
-        int((cross.get("n_modalities_flagging", pd.Series(dtype=int)) >= 2).sum())
-        if not cross.empty
-        else 0
+    count_col = (
+        "n_modalities_flagging_rescaled" if sort_by == "z_rescaled" else "n_modalities_flagging"
     )
-    n_three = (
-        int((cross.get("n_modalities_flagging", pd.Series(dtype=int)) >= 3).sum())
-        if not cross.empty
-        else 0
-    )
-    n_cross_fdr = (
-        int((cross.get("n_modalities_flagging_fdr", pd.Series(dtype=int)) >= 2).sum())
-        if not cross.empty
-        else 0
-    )
-    n_three_fdr = (
-        int((cross.get("n_modalities_flagging_fdr", pd.Series(dtype=int)) >= 3).sum())
-        if not cross.empty
-        else 0
-    )
-    n_gold = (
-        int(
-            (
-                (cross.get("n_modalities_flagging", pd.Series(dtype=int)) >= 2)
-                & (cross.get("n_modalities_flagging_fdr", pd.Series(dtype=int)) >= 2)
-            ).sum()
-        )
-        if not cross.empty
-        else 0
-    )
+    counts = cross.get(count_col, pd.Series(dtype=int))
+    n_cross = int((counts >= 2).sum())
+    n_three = int((counts >= 3).sum())
     n_high_diff = (
         int(cross.get("in_high_difficulty_alignment", pd.Series(dtype=bool)).sum())
         if not cross.empty
@@ -1443,17 +1636,12 @@ def reduce(
         f"  structural outliers (z >= {structural_z_threshold}): {n_str}",
         f"  RF discordant domains (norm_rf >= {rf_threshold}):  {n_rf}",
         "",
-        f"FDR-controlled flagging (Benjamini-Hochberg, q ≤ {fdr_alpha:.3g}):",
-        f"  physchem   outliers (q ≤ {fdr_alpha:.3g}):   {n_phys_fdr}",
-        f"  patristic  outliers (q ≤ {fdr_alpha:.3g}):  {n_pat_fdr}",
-        f"  structural outliers (q ≤ {fdr_alpha:.3g}): {n_str_fdr}",
-        "",
-        "Cross-modality counts:",
-        f"  CROSS-MODALITY z-only       (n_modalities_flagging     >=2):  {n_cross}",
-        f"  TRIPLE-FLAG    z-only       (n_modalities_flagging     >=3):  {n_three}",
-        f"  CROSS-MODALITY FDR-controlled (n_modalities_flagging_fdr >=2): {n_cross_fdr}",
-        f"  TRIPLE-FLAG    FDR-controlled (n_modalities_flagging_fdr >=3): {n_three_fdr}",
-        f"  GOLD TIER (≥2 z-flagged modalities AND ≥2 FDR-flagged modalities): {n_gold}",
+        "Score cutoffs are screening rules, not statistical significance tests.",
+        f"Selected score basis: {'rescaled' if sort_by == 'z_rescaled' else 'original'}; "
+        f"ordering: {sort_by}",
+        "Cross-modality counts (descriptive agreement on the selected basis):",
+        f"  At least two modalities flagged: {n_cross}",
+        f"  All three modalities flagged: {n_three}",
         "",
         "MSA-difficulty covariate (contextual, NOT counted as a modality):",
         f"  cross-modality rows in high-difficulty alignments (composite z >= "

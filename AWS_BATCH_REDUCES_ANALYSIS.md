@@ -1,5 +1,7 @@
 # Moving the triage & figures reduces onto AWS Batch: timing analysis and difficulties
 
+> Historical design note: p/q and FDR were subsequently removed. The global reduce still computes effect percentiles and rankings; plots now use score-cutoff flags. See METHODS.md for current behavior.
+
 ## Background
 
 In the AWS Batch pipeline, the heavy per-orthogroup (per-OG) analysis runs as a fan-out on Batch under an S3 work directory. The two finishing "reduce" steps — **triage** (fuses per-modality outlier scores into a cross-modality candidate list) and **figures** (renders the plots + browsable gallery) — are *not* on Batch. They're skipped in the Nextflow DAG on the `aws` profile and run afterward as local commands (`make triage`, `make figures`) on the head node, against the summaries the Batch run published.

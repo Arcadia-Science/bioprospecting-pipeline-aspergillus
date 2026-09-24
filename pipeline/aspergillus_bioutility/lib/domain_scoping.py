@@ -1,6 +1,6 @@
 """Per-(OG, domain) scoping precomputes computed on every pipeline run.
 
-Two artifacts per domain, written to S3 under ``domain_scoping/``:
+Artifacts per domain, written to S3 under ``domain_scoping/``:
 
   * ``{og}_domain{n}_conservation.csv`` — per-alignment-column consensus,
     conservation, occupancy, and the full residue-count distribution (computed
@@ -11,6 +11,9 @@ Two artifacts per domain, written to S3 under ``domain_scoping/``:
     otherwise-conserved column, at a couple of thresholds, with the member's
     own chain residue anchored. Makes the MCP ``analyze_domain_divergence`` a
     lookup instead of an on-the-fly MSA scan.
+
+Divergence CSVs have independent ``.meta.csv`` generation bounds, including for
+empty hit tables. Consumers reject queries outside those bounds or without them.
 
 The conservation / divergence definitions mirror ``mcp/server.py`` and
 ``scripts/verify_divergence.py`` exactly (0-based ``alignment_col``;
@@ -469,7 +472,10 @@ def process_orthogroup(
         div_uri = paths.domain_divergent_positions(og, domain_num, cfg=cfg)
         struct_uri = paths.domain_structural_conservation(og, domain_num, cfg=cfg)
         struct_div_uri = paths.domain_structural_divergent(og, domain_num, cfg=cfg)
-        if not force and bio_io.exists(cons_uri) and bio_io.exists(div_uri):
+        if not force and all(
+            bio_io.exists(u)
+            for u in (cons_uri, div_uri, div_uri + ".meta.csv", struct_div_uri + ".meta.csv")
+        ):
             n_ok += 1
             continue
         try:
@@ -510,10 +516,42 @@ def process_orthogroup(
             with bio_io.open_for_write(struct_uri, mode="w") as fh:
                 pd.DataFrame(struct_rows).to_csv(fh, index=False)
             written.append(struct_uri)
-        if struct_div_rows:
+        if struct_rows:
             with bio_io.open_for_write(struct_div_uri, mode="w") as fh:
-                pd.DataFrame(struct_div_rows).to_csv(fh, index=False)
+                pd.DataFrame(
+                    struct_div_rows,
+                    columns=[
+                        "orthogroup",
+                        "domain",
+                        "accession",
+                        "alignment_col",
+                        "domain_local_residue",
+                        "chain_residue",
+                        "coordinate_basis",
+                        "target_deviation",
+                        "background_rmsf",
+                        "deviation_ratio",
+                        "n_background",
+                        "target_plddt",
+                    ],
+                ).to_csv(fh, index=False)
             written.append(struct_div_uri)
+        thresholds = cfg.analysis.thresholds.domain_scoping
+        # Independent of hit rows: an empty table still has known query bounds.
+        for uri, metadata in (
+            (div_uri, {"conservation_min": min(thresholds.conservation), "available": True}),
+            (
+                struct_div_uri,
+                {
+                    "min_deviation": thresholds.struct_dev_min,
+                    "background_rmsf_max": thresholds.struct_bg_rmsf_max,
+                    "available": bool(struct_rows),
+                },
+            ),
+        ):
+            with bio_io.open_for_write(uri + ".meta.csv", mode="w") as fh:
+                pd.DataFrame([metadata]).to_csv(fh, index=False)
+            written.append(uri + ".meta.csv")
         n_ok += 1
 
     return {

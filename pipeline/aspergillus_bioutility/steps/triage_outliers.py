@@ -1,7 +1,7 @@
 """CLI driver for the post-pipeline triage step.
 
 Runs AFTER the per-modality pipeline finishes. The figures step consumes triage's
-`cross_modality.csv` (for the FDR-flag overlays), so run triage BEFORE `make figures` —
+`cross_modality.csv` (for the selected-score overlays), so run triage BEFORE `make figures` —
 the Nextflow port wires it that way (TRIAGE -> FIGURES); figures degrade gracefully if
 triage output is absent. Reads only local summary CSVs + per-OG S3 artifacts;
 no bioinformatics tools needed. Writes a small set of CSVs under `cfg.local_results_dir / "triage"`
@@ -18,15 +18,16 @@ Usage::
 
     python -m aspergillus_bioutility.steps.triage_outliers --config pipeline/pipeline.yaml
 
-All thresholds (top-N, per-modality z, RF, FDR alpha) come from the
+All thresholds (top-N, per-modality z, RF) come from the
 `analysis.thresholds` block of `pipeline.yaml`; there are no threshold CLI flags.
-The triage step re-thresholds patristic + structural from raw z, so editing the
+The triage step re-thresholds all modalities on both score scales, so editing the
 config is enough to refresh the boolean flags without re-running the per-modality
 steps.
 
 `cross_modality.csv` is the outer join of all three modalities per
-(OG, domain, accession). Filter on `n_modalities_flagging >= 2` for the
-shortlist. Gene names from UniProt + species from MSA headers are joined
+(OG, domain, accession). `score_basis` identifies the selected flags; use
+`n_modalities_flagging` or `n_modalities_flagging_rescaled` accordingly.
+Gene names from UniProt + species from MSA headers are joined
 in automatically (pass `--skip-gene-lookup` to disable).
 """
 
@@ -97,6 +98,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "local data/ tree), 'local' on the head node.",
     )
     p.add_argument(
+        "--sort-by",
+        choices=tuple(lib.SORT_KEYS),
+        default=None,
+        help="Ranking override (default: analysis.presentation.triage_sort_by from config).",
+    )
+    p.add_argument(
         "--skip-gene-lookup",
         action="store_true",
         help="Skip ALL annotation (no MSA species lookup, no UniProt). Offline runs.",
@@ -155,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
         skip_uniprot=args.skip_uniprot,
         refresh_genes=args.refresh_genes,
         driver_source=args.driver_source,
+        sort_by=args.sort_by,
     )
 
     if uses_uniprot:

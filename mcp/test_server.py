@@ -158,6 +158,8 @@ def _triage_loaded(monkeypatch):
 
 def test_domain_divergence_reads_grantham_from_csv(monkeypatch, _triage_loaded):
     def fake_read(uri):
+        if uri.endswith(".meta.csv"):
+            return [{"conservation_min": 0.7}]
         if "divergent" in uri:
             return [dict(_DIV_ROW)]
         if "conservation" in uri:
@@ -393,9 +395,9 @@ _PACKET_ROW = {
     "physchem_z": 13.05,
     "patristic_z": 0.33,
     "structural_z": 0.19,
-    "is_physchem_outlier_fdr": True,
-    "is_patristic_outlier_fdr": False,
-    "is_structural_outlier_fdr": False,
+    "is_physchem_outlier": True,
+    "is_patristic_outlier": False,
+    "is_structural_outlier": False,
     "phys_drivers": {"molar_ext_coeff_reduced": -4.9, "gravy_kyte_doolittle": 1.37},
     "phys_drivers_attr_share": {"molar_ext_coeff_reduced": 0.41, "gravy_kyte_doolittle": 0.18},
     "protein_domain_signature": "domain1:o--|domain2:-o-",
@@ -885,3 +887,183 @@ def test_doi_url_prefix_is_stripped_on_both_sides(_sidecar):
     paper = {"cite": "X et al.", "doi": "https://doi.org/10.1/ABC"}
     out = server.save_literature([paper], [_assessment(paper="10.1/abc")])
     assert out.get("saved_assessments") == 1, out
+
+
+def test_copy_sources_survive_csv_and_detail_without_shared_span(tmp_path, monkeypatch):
+    import csv
+
+    row = {
+        "og": "OG1",
+        "domain": "domain1",
+        "accession": "ACC1",
+        "physchem_source_domain": "domain1_copy2",
+        "physchem_rescaled_source_domain": "domain1_copy2",
+        "physchem_source_protein_id": "ACC1|domain1_copy2|101-150",
+        "physchem_rescaled_source_protein_id": "ACC1|domain1_copy2|101-150",
+        "physchem_domain_start": "101",
+        "physchem_domain_end": "150",
+        "structural_source_domain": "domain1_copy1",
+        "structural_rescaled_source_domain": "domain1_copy2",
+        "structural_domain_start": "10",
+        "structural_domain_end": "59",
+        "aromaticity_z": "4.5",
+    }
+    path = tmp_path / "outlier_summary.csv"
+    with path.open("w") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(row))
+        writer.writeheader()
+        writer.writerow(row)
+    data = server._load_from_csv(str(path))
+    monkeypatch.setattr(server, "_load_data", lambda: data)
+    requested = []
+    monkeypatch.setattr(server, "_fetch_structure_confidence", lambda *args: requested.append(args))
+    detail = server.get_domain_detail("ACC1", "OG1", "domain1")
+    assert detail["domain_span"] == {"start": None, "end": None}
+    assert detail["physchem_source_protein_id"] == row["physchem_source_protein_id"]
+    assert (
+        detail["physchem_rescaled_source_protein_id"] == row["physchem_rescaled_source_protein_id"]
+    )
+    assert detail["physchem_domain_start"] == 101
+    assert detail["structural_domain_end"] == 59
+    assert detail["structural_source_domain"] == "domain1_copy1"
+    assert detail["structural_rescaled_source_domain"] == "domain1_copy2"
+    assert detail["patristic_source_domain"] is None
+    assert detail["phys_drivers"]["aromaticity"]["z"] == 4.5
+    assert requested == [("ACC1", "OG1", "domain1_copy1")]
+    compact = server._compact(data["triage"][0])
+    assert compact["domain_start"] is None
+    assert compact["physchem_source_domain"] == "domain1_copy2"
+
+
+@pytest.mark.parametrize("kind", ["HTML", "JSON"])
+@pytest.mark.parametrize("embedded", ["OLD", None, "NEW"])
+def test_explicit_run_checks_all_local_formats(monkeypatch, tmp_path, kind, embedded):
+    data = {"metadata": {"run_id": embedded}, "triage": []}
+    path = tmp_path / ("index.html" if kind == "HTML" else "data.json")
+    body = json.dumps(data)
+    path.write_text(f'<script id="gallery-data">{body}</script>' if kind == "HTML" else body)
+    monkeypatch.setenv("OUTLIER_RUN_ID", "NEW")
+    monkeypatch.setenv(f"OUTLIER_{kind}_PATH", str(path))
+    monkeypatch.setattr(server, "_fetch_tier1_for_run", lambda run: None)
+    if embedded == "NEW":
+        assert server._load_data()["metadata"]["run_id"] == "NEW"
+    else:
+        with pytest.raises(FileNotFoundError):
+            server._load_data()
+
+
+@pytest.mark.parametrize("missing", [None, float("nan"), float("inf")])
+def test_novelty_requires_scored_comparisons(monkeypatch, missing):
+    row = dict(_PACKET_ROW, structural_z=missing, n_mod=1, n_mod_fdr=1)
+    monkeypatch.setattr(server, "_load_data", lambda: {"triage": [row]})
+    assert server.list_functional_novelty_candidates()["total_matched"] == 0
+    assert "Incomplete" in server._interpretation(row)
+    row["structural_z"] = 0.1
+    assert server.list_functional_novelty_candidates()["total_matched"] == 1
+    assert "does not establish conservation" in server._interpretation(row)
+
+
+@pytest.mark.parametrize(
+    "kind,field,floor,requested",
+    [
+        ("divergent", "conservation_min", 0.7, 0.6),
+        ("struct_divergent", "min_deviation", 2.0, 1.0),
+    ],
+)
+def test_empty_scoping_tables_enforce_generation_bounds(
+    monkeypatch, _triage_loaded, kind, field, floor, requested
+):
+    metadata = [{field: floor}]
+    monkeypatch.setattr(
+        server, "_read_csv_rows", lambda uri: metadata if uri.endswith(".meta.csv") else []
+    )
+
+    def query(value):
+        if kind == "divergent":
+            return server._fetch_precomputed_divergence("OG1", "domain2", "ACC1", value)
+        return server._fetch_precomputed_struct_divergence("OG1", "domain2", "ACC1", value, 60)
+
+    with pytest.raises(ValueError, match="precomputed floor"):
+        query(requested)
+    assert query(floor)["positions"] == []
+    metadata.clear()
+    with pytest.raises(ValueError, match="generation bounds"):
+        query(floor)
+
+
+def test_packet_hash_tracks_direction_and_signature(_packet_env):
+    import copy
+
+    packet = server.build_literature_packet("OG1", "domain2", "ACC1")
+    original = server._packet_hash(packet)
+    reverse = copy.deepcopy(packet)
+    reverse["finding"]["drivers"][0]["direction"] = "higher"
+    assert server._packet_hash(reverse) != original
+    changed = copy.deepcopy(packet)
+    changed["finding"]["signature"] = "all_three"
+    assert server._packet_hash(changed) != original
+    packet["finding"]["drivers"][0]["z"] -= 0.001
+    assert server._packet_hash(packet) == original
+
+
+@pytest.mark.parametrize("kind", ["json", "csv", "html"])
+def test_legacy_probability_fields_do_not_drive_loaded_queries(tmp_path, monkeypatch, kind):
+    import csv
+
+    from asp_core.selection import is_probability_field
+
+    row = dict(
+        _PACKET_ROW,
+        physchem_q=1.0,
+        is_physchem_outlier_fdr=False,
+        structural_q=0.0,
+        is_structural_outlier_fdr=True,
+        n_mod=3,
+        n_mod_fdr=3,
+        signature="all_three",
+    )
+    source = tmp_path / f"legacy.{kind}"
+    if kind == "csv":
+        with source.open("w") as f:
+            writer = csv.DictWriter(f, fieldnames=list(row))
+            writer.writeheader()
+            writer.writerow(row)
+        loader = server._load_from_csv
+    else:
+        payload = json.dumps({"triage": [row]})
+        source.write_text(
+            payload
+            if kind == "json"
+            else f'<script id="gallery-data" type="application/json">{payload}</script>'
+        )
+        loader = server._read_json if kind == "json" else server._read_html
+    data = server._load_cached(str(source), loader)
+    loaded = data["triage"][0]
+    assert loaded["signature"] == "physchem_only"
+    assert loaded["n_mod"] == 1
+    assert not any(is_probability_field(k) for k in loaded)
+    monkeypatch.setattr(server, "_load_data", lambda: data)
+    assert server.query_outlier_domains(signature="physchem_only")["total_matched"] == 1
+    assert server.get_outlier_summary()["signature_counts"] == {"physchem_only": 1}
+
+
+def test_rescaled_query_and_detail_use_selected_scores_and_copy(monkeypatch):
+    row = dict(
+        _PACKET_ROW,
+        score_basis="z_rescaled",
+        sort_by="z_rescaled",
+        structural_z_rescaled=5,
+        is_structural_outlier_rescaled=True,
+        structural_source_domain="domain2_copy1",
+        structural_rescaled_source_domain="domain2_copy2",
+    )
+    monkeypatch.setattr(server, "_load_data", lambda: {"triage": [row]})
+    monkeypatch.setattr(server, "_fetch_structure_confidence", lambda acc, og, domain: domain)
+    assert server.query_outlier_domains(min_max_z=6)["total_matched"] == 0
+    compact = server.query_outlier_domains(signature="structural_only")["domains"][0]
+    assert compact["n_mod"] == 1
+    detail = server.get_domain_detail(row["accession"])
+    assert detail["axes"]["structural"]["z"] == 5
+    assert detail["axes"]["physchem"]["z"] is None
+    assert detail["structure_confidence"] == "domain2_copy2"
+    assert "Incomplete" in detail["interpretation"]

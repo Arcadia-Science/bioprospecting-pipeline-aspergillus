@@ -36,6 +36,15 @@ include {
 
 
 workflow {
+    if (params.run_step_config != null) {
+        error "--run_step_config is retired; use --config for every pipeline stage. " +
+              "The config path must be accessible inside each worker."
+    }
+    if (params.driver_source != 's3') {
+        error "Nextflow reductions require --driver_source s3: local publishDir copies " +
+              "are asynchronous and may belong to an earlier run. " +
+              "Standalone triage/figure CLIs still support local driver tables."
+    }
     if (!params.run_id) {
         error "--run_id is REQUIRED (no sticky pipeline.lock on ephemeral tasks). " +
               "e.g. --run_id 2026_07_abc1234"
@@ -117,7 +126,7 @@ workflow {
     agg_specs = Channel.empty().mix(
         ds.map      { o, f -> f }.collect().map { tuple('domain_splitting',         'domain_index.csv', it) }.combine(og_list),
         dp.map      { o, f -> f }.collect().map { tuple('domain_properties',        'domain_consensus_outliers.csv', it) }.combine(passed_og_list),
-        rf.map      { o, f -> f }.collect().map { tuple('domain_rf',                'domain_rf_combined.csv', it) }.combine(passed_og_list),
+        rf.map      { o, f -> f }.collect().map { tuple('domain_rf',                'domain_vs_og_rf.csv', it) }.combine(passed_og_list),
         scoping.map { o, f -> f }.collect().map { tuple('domain_scoping',           'domain_scoping_index.csv', it) }.combine(passed_og_list),
         pperi.map   { o, f -> f }.collect().map { tuple('patristic_peripherality',  'patristic_peripherality_index.csv', it) }.combine(passed_og_list),
         mc.map      { o, f -> f }.collect().map { tuple('msa_complexity',           'msa_complexity_index.csv', it) }.combine(passed_og_list),
@@ -141,7 +150,7 @@ workflow {
     }
 
     // ---- reduces: triage -> per-OG figure fan-out -> figures aggregate ----
-    // triage writes cross_modality (the FDR overlays the per-OG figures need).
+    // triage writes cross_modality (the selected-score overlays the per-OG figures need).
     if (params.skip_triage) {
         // triage skipped: figures gate on the summaries; cross_modality is
         // assumed already on S3 from a prior triage (q-views degrade to z-only

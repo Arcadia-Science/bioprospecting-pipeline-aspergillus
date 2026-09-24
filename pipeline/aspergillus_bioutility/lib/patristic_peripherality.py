@@ -61,6 +61,60 @@ MODES: set[str] = {"full", "domain_only"}
 #: Modality-specific alias of the canonical threshold (see peripherality_common).
 DEFAULT_PATRISTIC_Z_THRESHOLD = _CANONICAL_THRESHOLD
 
+#: Scale of the RESCALED z column (`patristic_peripherality_z_rescaled`) ONLY.
+#:
+#: As with `STRUCTURAL_Z_SCALE`, it does NOT decide what
+#: `patristic_peripherality_z` is — that column is always MAD-z of the raw
+#: `mean_dist`. Setting this to `"raw"` makes the two columns identical rather
+#: than reverting anything.
+#:
+#: WHY sqrt AND NOT log. `mean_dist` has no upper bound so it never had
+#: structural's crowding, but it is right-skewed (median within-family skew 1.21,
+#: 64% of families asymmetric) and less comparable across families than physchem
+#: (1.81 vs 1.40). `log` is the direct analogue of what structural adopted and was
+#: the original plan, but it OVERSHOOTS — under `log` the median family flags
+#: NOTHING, which makes it worse than the current scale on the composite:
+#:
+#:     scale   med max z  med skew  % of family flagged  % families flagging  fan
+#:     target       3.90      0.60                 1.5%                59.0%  1.40
+#:     before       4.55      1.21                 2.6%                67.3%  1.81
+#:     log          3.32      0.81                 0.0%                46.4%  1.66
+#:     sqrt         3.88      1.00                 1.3%                57.3%  1.73
+#:
+#: Mean relative distance from the five targets: sqrt 0.21, log 0.38, raw 0.47.
+PATRISTIC_Z_SCALE: str = "sqrt"
+
+#: `mean_dist` is a patristic distance and cannot be negative, but a zero-length
+#: tree can produce an exact 0.0, which `log` would send to -inf. Clipped INSIDE THE
+#: `log` BRANCH ONLY so that option stays defined; at 1e-12 the clip binds only on
+#: genuine zeros, which are degenerate groups the degenerate-scale flag marks anyway.
+#:
+#: It must NOT apply to `raw`, which reproduces `patristic_peripherality_z` and has to
+#: be unchanged BY CONSTRUCTION (see `STRUCTURAL_Z_SCALE`'s `_TM_EPS` for the same
+#: argument). `sqrt` needs no clip either — the square root of a non-negative is
+#: always defined.
+_DIST_EPS: float = 1e-12
+
+
+def _patristic_z_input(mean_dist: np.ndarray, scale: str = PATRISTIC_Z_SCALE) -> np.ndarray:
+    """The quantity to MAD-z. Peripheral is HIGH `mean_dist` on every scale here.
+
+    All three options are monotone increasing in `mean_dist`, so they agree on the
+    ORDER of leaves within a domain and differ only in spacing — which is the point,
+    since the spacing is what the MAD divides by. NaNs pass through.
+
+    `raw` is deliberately NOT clipped — see `_DIST_EPS`. It has to be the exact
+    arithmetic the original z was always computed with.
+    """
+    v = np.asarray(mean_dist, dtype=float)
+    if scale == "raw":
+        return v
+    if scale == "sqrt":
+        return np.sqrt(v)
+    if scale == "log":
+        return np.log(np.clip(v, _DIST_EPS, None))
+    raise ValueError(f"unknown PATRISTIC_Z_SCALE {scale!r}; expected 'sqrt', 'log' or 'raw'")
+
 
 #: Filename pattern for per-(OG, domain) patristic matrices written by
 #: `domain_rf` — `{og}_domain<N>_distmat.csv`. Used for domain discovery
@@ -133,7 +187,13 @@ def compute_for_og(og: str, *, cfg: Config) -> pd.DataFrame:
 
     Returns columns:
         orthogroup, domain, leaf, mean_dist, median_dist, n_leaves,
-        patristic_peripherality_z, is_patristic_outlier
+        patristic_peripherality_z, is_patristic_outlier,
+        patristic_peripherality_z_rescaled, is_patristic_outlier_rescaled
+
+    `patristic_peripherality_z` is MAD-z of the raw `mean_dist` and is the
+    unchanged original. `patristic_peripherality_z_rescaled` is a SECOND,
+    additive z over the same leaves on `PATRISTIC_Z_SCALE` (`sqrt(mean_dist)`);
+    it replaces nothing and carries its own flag.
 
     One row per (OG, domain, leaf). `is_patristic_outlier` uses
     `cfg.analysis.thresholds.peripherality_z`; downstream callers can re-threshold.
@@ -173,11 +233,21 @@ def compute_for_og(og: str, *, cfg: Config) -> pd.DataFrame:
             # Compute the metrics anyway but mark them with z=NaN — too few
             # leaves for MAD-z to be statistically meaningful.
             zs = np.full(n_leaves, np.nan)
+            zs_rescaled = np.full(n_leaves, np.nan)
         else:
-            zs = _mad_z(mean_dist.to_numpy())
+            # TWO MAD-z passes over the same leaves, not one. The first
+            # reproduces today's `patristic_peripherality_z` exactly — the scale
+            # is now named explicitly instead of implied. The second is the
+            # ADDITIONAL rescaled column (`PATRISTIC_Z_SCALE`). Both travel to
+            # triage and each gets its own >= 3.5 flag; nothing is overwritten.
+            dist = mean_dist.to_numpy()
+            zs = _mad_z(_patristic_z_input(dist, scale="raw"))
+            zs_rescaled = _mad_z(_patristic_z_input(dist))  # PATRISTIC_Z_SCALE
 
         dom_label = f"domain{d}"
-        for leaf, mdist, medd, z in zip(matrix.index, mean_dist, median_dist, zs, strict=True):
+        for leaf, mdist, medd, z, z_res in zip(
+            matrix.index, mean_dist, median_dist, zs, zs_rescaled, strict=True
+        ):
             rows.append(
                 {
                     "orthogroup": og,
@@ -188,6 +258,10 @@ def compute_for_og(og: str, *, cfg: Config) -> pd.DataFrame:
                     "n_leaves": n_leaves,
                     "patristic_peripherality_z": float(z) if pd.notna(z) else float("nan"),
                     "is_patristic_outlier": bool(pd.notna(z) and z >= z_thr),
+                    "patristic_peripherality_z_rescaled": (
+                        float(z_res) if pd.notna(z_res) else float("nan")
+                    ),
+                    "is_patristic_outlier_rescaled": bool(pd.notna(z_res) and z_res >= z_thr),
                 }
             )
 
@@ -202,6 +276,8 @@ def compute_for_og(og: str, *, cfg: Config) -> pd.DataFrame:
                 "n_leaves",
                 "patristic_peripherality_z",
                 "is_patristic_outlier",
+                "patristic_peripherality_z_rescaled",
+                "is_patristic_outlier_rescaled",
             ]
         )
     return pd.DataFrame(rows)

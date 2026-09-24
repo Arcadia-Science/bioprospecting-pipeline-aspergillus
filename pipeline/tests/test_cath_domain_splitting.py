@@ -413,6 +413,28 @@ def test_assign_slots_splits_lobes_and_flags_ambiguous():
     assert not any(ambiguous[:5])
 
 
+@pytest.mark.parametrize("order", [[0, 1, 2, 3], [3, 2, 1, 0]])
+def test_assign_slots_does_not_swap_the_only_complete_seed(order):
+    # A supplies the only two-slot seed; B and C match its first/second lobes.
+    # Every TM is above the subtype threshold, so all can share one subtype.
+    accs = ["A", "A", "B", "C"]
+    starts = [10, 200, 10, 10]
+    tm = np.array(
+        [[1, 0.60, 0.95, 0.60], [0.60, 1, 0.60, 0.95], [0.95, 0.60, 1, 0.60], [0.60, 0.95, 0.60, 1]]
+    )
+    slots, ambiguous = cath._assign_slots(
+        [accs[i] for i in order],
+        [starts[i] for i in order],
+        tm[np.ix_(order, order)],
+        k=2,
+        ambig_margin=0.10,
+    )
+    restored = {i: (slots[j], ambiguous[j]) for j, i in enumerate(order)}
+    # Anchors retain their positions but are unscored without independent refs.
+    # The lone homologs can still be assigned against the structural anchors.
+    assert restored == {0: (0, True), 1: (1, True), 2: (0, False), 3: (1, False)}
+
+
 def test_to_labelled_carries_ambiguous():
     dom = _domains_frame().assign(ambiguous=[False, False, True, False, False])
     dom = cath.map_subtypes_to_labels(dom)

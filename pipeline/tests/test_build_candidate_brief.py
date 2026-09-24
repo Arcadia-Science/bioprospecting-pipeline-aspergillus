@@ -125,3 +125,58 @@ def test_blank_env_is_ignored(monkeypatch, local_summary):
     monkeypatch.setenv("OUTLIER_RUN_ID", "   ")
     local_summary("2026_07_cleanroom")
     assert bcb._resolve_run_id(_Args()) == "2026_07_cleanroom"
+
+
+def test_detail_preserves_distinct_score_sources_without_combining_spans():
+    row = {
+        "og": "OG1",
+        "domain": "domain1",
+        "accession": "ACC1",
+        "physchem_source_domain": "domain1_copy2",
+        "physchem_rescaled_source_domain": "domain1_copy2",
+        "physchem_source_protein_id": "ACC1|domain1_copy2|101-150",
+        "physchem_rescaled_source_protein_id": "ACC1|domain1_copy2|101-150",
+        "physchem_domain_start": "101",
+        "physchem_domain_end": "150",
+        "structural_source_domain": "domain1_copy1",
+        "structural_rescaled_source_domain": "domain1_copy2",
+        "structural_domain_start": "10",
+        "structural_domain_end": "59",
+        "aromaticity_z": "4.5",
+    }
+    detail = bcb.build_detail(row, [None, None], None)
+    assert detail["domain_span"] == {"start": None, "end": None}
+    assert detail["physchem_source_protein_id"] == row["physchem_source_protein_id"]
+    assert (
+        detail["physchem_rescaled_source_protein_id"] == row["physchem_rescaled_source_protein_id"]
+    )
+    assert detail["physchem_domain_start"] == 101
+    assert detail["structural_domain_end"] == 59
+    assert detail["structural_source_domain"] == "domain1_copy1"
+    assert detail["structural_rescaled_source_domain"] == "domain1_copy2"
+    assert detail["patristic_source_domain"] is None
+    assert detail["phys_drivers"]["aromaticity"]["z"] == 4.5
+
+
+def test_unknown_shared_span_does_not_compute_whole_chain_confidence():
+    assert bcb._plddt_over_span("ATOM      1  CA  MET A   1", None, None) is None
+
+
+def test_brief_rejects_unknown_or_more_inclusive_bounds():
+    with pytest.raises(ValueError, match="generation bounds"):
+        bcb.build_divergence([], "P1", "OG1", "domain1", 0.7, 10)
+    metadata = [{"conservation_min": 0.7}]
+    with pytest.raises(ValueError, match="precomputed floor"):
+        bcb.build_divergence([], "P1", "OG1", "domain1", 0.6, 10, metadata=metadata)
+    assert (
+        bcb.build_divergence([], "P1", "OG1", "domain1", 0.7, 10, metadata=metadata)["positions"]
+        == []
+    )
+    with pytest.raises(ValueError, match="generation bounds"):
+        bcb.build_struct([], "P1", "OG1", "domain1")
+    assert (
+        bcb.build_struct([], "P1", "OG1", "domain1", metadata=[{"min_deviation": 2.0}])[
+            "min_deviation"
+        ]
+        == 2.0
+    )

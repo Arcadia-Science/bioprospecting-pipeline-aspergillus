@@ -32,7 +32,7 @@ def _build_default_sty() -> dict:
     return {
         "nonoutlier": "lightsteelblue",
         "outlier_z": "red",
-        "outlier_q": "tab:blue",
+        "outlier_secondary": "tab:blue",
         "outlier_both": "purple",
         "hist_kept": "black",
         "hist_excluded": "0.6",
@@ -102,7 +102,7 @@ def _build_arcadia_sty() -> dict:
     return {
         "nonoutlier": _h(apc.denim),
         "outlier_z": _h(apc.dragon),
-        "outlier_q": _h(apc.aegean),
+        "outlier_secondary": _h(apc.aegean),
         "outlier_both": _h(apc.aster),
         "hist_kept": _h(apc.black),
         "hist_excluded": _h(apc.marine),

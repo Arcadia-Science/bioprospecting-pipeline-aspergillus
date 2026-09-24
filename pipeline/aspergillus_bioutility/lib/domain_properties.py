@@ -105,14 +105,10 @@ OUTLIER_FEATURE_EXCLUDE = frozenset(
 
 PERIPHERALITY_AGG = "max"
 
-#: Per-feature weights applied (as sqrt, on the standardized matrix) to the
-#: PCA + IsolationForest detection ONLY — the reported per-feature z drivers stay
-#: unweighted. Rationale (see the feature-set review): the original 7 features
-#: collapse to ~3-4 independent axes. `isoelectric_point` is near-collinear with
-#: `charge_at_pH_7`, and `molar_ext_coeff_reduced` tracks `aromaticity`, so each
-#: pair was effectively double-counting one axis; `instability_index` and
-#: `flexibility_mean` are weak sequence heuristics. Down-weighting de-biases the
-#: composite toward independent signal. Anything not listed gets weight 1.0.
+#: Fixed variance weights for PCA visualization and the PC-space Mahalanobis
+#: reference only. Their scientific benefit has not been validated. Positive
+#: feature scaling does not down-weight IsolationForest splits; detection and
+#: its explanations use the unweighted standardized features.
 FEATURE_WEIGHTS = {
     "isoelectric_point": 0.5,  # collinear with charge_at_pH_7
     "molar_ext_coeff_reduced": 0.5,  # collinear with aromaticity
@@ -206,22 +202,18 @@ def _format_drivers(z_row: pd.Series, top_n: int, z_threshold: float) -> str:
 
 
 def iforest_attributions(iso, X: np.ndarray, feature_cols: list[str]) -> pd.DataFrame | None:
-    """Per-feature SHAP attribution of each member's IsolationForest anomaly score.
+    """Per-feature SHAP attribution of the forest's expected isolation path length.
 
     Returns a DataFrame (one row per member, columns = ``feature_cols``) where a
     POSITIVE value means "this feature's value pushed this member TOWARD being an
     outlier"; negative means it pulled toward the bulk. Units are the forest's raw
-    isolation-score units; SHAP is additive so a member's values sum to
-    (its anomaly score − the baseline).
-
-    Computed on the SAME weighted matrix ``X`` the forest was fit on, so the
-    per-feature FEATURE_WEIGHTS down-weighting is already baked in (unlike the
-    unweighted univariate z drivers, deliberately — see the module docstring on
-    the two-signal design).
+    path-length units (with sign oriented toward anomalousness), not additive
+    anomaly-score units. Positive shares describe model attribution, not
+    biochemical causation. Uses the same standardized matrix as the forest.
 
     Sign is oriented EMPIRICALLY (correlate the SHAP reconstruction with the
     anomaly score and flip if needed) so it stays correct across shap versions,
-    which disagree on whether TreeExplainer explains the normal or anomaly score.
+    without changing the explained quantity into anomaly-score units.
 
     Returns None (callers fall back to absent ``*_attr`` columns) if shap is
     unavailable or errors — attribution is explanatory, never gating.
@@ -259,8 +251,9 @@ def _format_drivers_iforest(attr_row: pd.Series, top_n: int, share_threshold: fl
 
     Only positive attributions (features that pushed TOWARD outlier) count, and a
     feature must carry ``>= share_threshold`` of that positive mass to be listed.
-    Reports the share as a percent so it reads as "this feature accounts for X%
-    of why the forest flagged this domain". Empty string if nothing qualifies.
+    Reports the percent of positive path-length attribution assigned to each feature.
+    These shares do not partition the anomaly score or establish biochemical causation.
+    Empty string if nothing qualifies.
     """
     pos = attr_row[attr_row > 0]
     total = float(pos.sum())
@@ -392,14 +385,28 @@ def run_outlier_analysis(
         X_raw = X_raw[:, keep]
         P = len(feature_cols)
 
+    if P == 0:
+        logger.info("%s: no varying features; leaving members unscored", label)
+        table = pd.DataFrame(
+            {
+                "protein_id": ids,
+                "pc1": np.nan,
+                "pc2": np.nan,
+                "iso_score": np.nan,
+                "flagged": False,
+                "top_drivers": "",
+                "top_drivers_iforest": "",
+                "mahalanobis": np.nan,
+                "maha_outlier_ref": False,
+                "score_status": "no_feature_variation",
+            }
+        )
+        return {"label": label, "table": table, "K_PCS": 0, "feature_cols": []}
+
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(X_raw)  # the per-property z-matrix (UNWEIGHTED)
 
-    # Decorrelation / down-weighting (FEATURE_WEIGHTS): scale each column's
-    # variance by its weight for the PCA + iForest detection ONLY. sqrt on the
-    # std-scaled matrix makes the variance contribution linear in the weight.
-    # The reported per-feature z drivers (z_df below) stay UNWEIGHTED so they
-    # still describe the true standardized shift.
+    # Weight PCA's input variance only; keep the detector and drivers unweighted.
     w = np.array([FEATURE_WEIGHTS.get(c, 1.0) for c in feature_cols])
     X = X_scaled * np.sqrt(w)
 
@@ -422,22 +429,20 @@ def run_outlier_analysis(
     maha_threshold = chi2.ppf(1 - maha_alpha, df=K_PCS)
     maha_flag = maha_sq > maha_threshold
 
-    iso = IsolationForest(contamination="auto", n_estimators=iso_trees, random_state=0).fit(X)
-    iso_score = -iso.score_samples(X)
-    med = np.median(iso_score)
-    mad = np.median(np.abs(iso_score - med))
-    iso_threshold = med + mad_k * 1.4826 * mad
-    iso_flag = iso_score > iso_threshold
+    iso = IsolationForest(contamination="auto", n_estimators=iso_trees, random_state=0).fit(
+        X_scaled
+    )
+    iso_score = -iso.score_samples(X_scaled)
+    iso_flag = _mad_z(iso_score) >= mad_k
 
     z_df = pd.DataFrame(X_scaled, columns=feature_cols).add_suffix("_z")
     drivers = [_format_drivers(z_df.iloc[i], DRIVER_TOP_N, DRIVER_Z_THRESHOLD) for i in range(N)]
 
-    # "True" per-feature attribution of the iForest decision (see the two-signal
-    # design note on DRIVER_Z_THRESHOLD): computed on the SAME weighted matrix X
+    # Per-feature path-length attribution: computed on the SAME standardized matrix
     # the forest was fit on. Explanatory-only — a None fallback (shap missing /
     # error) leaves the *_attr columns absent and the drivers_iforest blank; the
     # z drivers and the flag are unaffected.
-    attr_raw = iforest_attributions(iso, X, feature_cols)
+    attr_raw = iforest_attributions(iso, X_scaled, feature_cols)
     if attr_raw is not None:
         attr_df = attr_raw.add_suffix("_attr")
         drivers_iforest = [
@@ -463,6 +468,7 @@ def run_outlier_analysis(
             "top_drivers_iforest": drivers_iforest,
             "mahalanobis": maha,
             "maha_outlier_ref": maha_flag,
+            "score_status": "scored",
         }
     )
     table = pd.concat([table, z_df, attr_df], axis=1)
@@ -492,10 +498,14 @@ def compute_physchem_peripherality(
     for domain_num, result in sorted(outlier_results.items()):
         t = result["table"]
         ids = t["protein_id"].tolist()
-        iso_z = _mad_z(t["iso_score"].values)
+        iso_scores = t["iso_score"].to_numpy()
+        scored = np.isfinite(iso_scores)
+        iso_z = np.full(len(iso_scores), np.nan)
+        if scored.any():
+            iso_z[scored] = _mad_z(iso_scores[scored])
         # strict=True catches any future divergence between `ids` and `iso_z`;
         # they're built from the same row set today but the safety is free.
-        for pid, pz in zip(ids, iso_z, strict=True):
+        for pid, raw, pz in zip(ids, iso_scores, iso_z, strict=True):
             parent = parse_parent_protein_id(pid)
             rows.append(
                 {
@@ -503,6 +513,11 @@ def compute_physchem_peripherality(
                     "domain": f"domain{domain_num}",
                     "protein_id": pid,
                     "parent_protein": parent,
+                    # The un-z'd iForest score this row's z was computed from.
+                    # Carried so triage can derive `physchem_effect` ("by how
+                    # much?", which z cannot answer) — without it physchem, the
+                    # reference modality, is the one with no effect size.
+                    "iso_score": float(raw),
                     "physchem_peripherality_z": float(pz),
                     "is_domain_poor": parent in dp,
                 }
@@ -519,10 +534,15 @@ def compute_physchem_peripherality(
         return per_member, pd.DataFrame(columns=parent_cols)
     aggfun = "max" if agg == "max" else "mean"
     per_parent = (
-        per_member.groupby(["orthogroup", "parent_protein"])
+        per_member.assign(
+            _scored_domain=per_member["domain"].where(
+                per_member["physchem_peripherality_z"].notna()
+            )
+        )
+        .groupby(["orthogroup", "parent_protein"])
         .agg(
             physchem_peripherality_z=("physchem_peripherality_z", aggfun),
-            n_domains_scored=("domain", "nunique"),
+            n_domains_scored=("_scored_domain", "nunique"),
             # `groupby(...).agg(("is_domain_poor", "any"))` preserves the bool
             # dtype; `"max"` here would coerce to int because the bool column's
             # max is computed numerically. Downstream code (gallery, triage)

@@ -216,7 +216,7 @@ def test_run_outlier_analysis_handles_nan_structure_columns(cfg):
 
 
 def test_driver_z_is_unweighted(cfg):
-    """FEATURE_WEIGHTS scale the PCA+iForest detection, NOT the reported
+    """FEATURE_WEIGHTS scale PCA inputs, NOT the detector or reported
     per-feature z drivers — so a down-weighted feature's `_z` column must stay
     standardized (std ~ 1), not shrunk by sqrt(weight)."""
     assert lib.FEATURE_WEIGHTS.get("instability_index", 1.0) < 1.0
@@ -392,3 +392,47 @@ def test_process_orthogroup_local_integration(
     # Re-run hits the skip path
     result2 = lib.process_orthogroup(og, cfg=cfg_local, fasta_dir=fasta_dir)
     assert result2["skipped"] is True
+
+
+def test_pca_weights_do_not_enter_detector(cfg, monkeypatch):
+    rng = np.random.default_rng(41)
+    df = pd.DataFrame(
+        {
+            "protein_id": [f"P{i}" for i in range(80)],
+            "instability_index": rng.normal(size=80),
+            "aromaticity": rng.normal(size=80),
+        }
+    )
+    monkeypatch.setattr(lib, "iforest_attributions", lambda *a: None)
+    weighted = lib.run_outlier_analysis(df, cfg=cfg)["table"].set_index("protein_id")
+    monkeypatch.setattr(lib, "FEATURE_WEIGHTS", {})
+    unweighted = lib.run_outlier_analysis(df, cfg=cfg)["table"].set_index("protein_id")
+    pd.testing.assert_series_equal(weighted.iso_score, unweighted.iso_score)
+    assert not np.allclose(weighted.pc1, unweighted.pc1)
+
+
+@pytest.mark.parametrize("value", [1.0, np.nan])
+def test_no_features_remains_unscored(cfg, value):
+    df = pd.DataFrame({"protein_id": [f"P{i}" for i in range(10)], "aromaticity": value})
+    result = lib.run_outlier_analysis(df, cfg=cfg)
+    assert result["table"].score_status.eq("no_feature_variation").all()
+    assert result["table"].iso_score.isna().all()
+    members, parents = lib.compute_physchem_peripherality({1: result}, "OG1")
+    assert members.physchem_peripherality_z.isna().all()
+    assert parents.n_domains_scored.eq(0).all()
+
+
+def test_zero_mad_flags_match_rollup(cfg, monkeypatch):
+    monkeypatch.setattr(lib, "iforest_attributions", lambda *a: None)
+    df = pd.DataFrame(
+        {"protein_id": [f"P{i}" for i in range(10)], "aromaticity": [0.1] * 9 + [0.8]}
+    )
+    result = lib.run_outlier_analysis(df, cfg=cfg)
+    members, _ = lib.compute_physchem_peripherality({1: result}, "OG1")
+    flags = result["table"].set_index("protein_id").flagged
+    expected = (
+        members.set_index("protein_id").physchem_peripherality_z
+        >= cfg.analysis.thresholds.iforest_mad_k
+    )
+    pd.testing.assert_series_equal(flags, expected, check_names=False)
+    assert not flags.any()

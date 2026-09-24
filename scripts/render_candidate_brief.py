@@ -30,7 +30,7 @@ brief.json schema (all keys optional except `title`):
       "title":     "<the verdict headline>",
       "thesis":    "<one-line lede>",
       "provenance":[ "A0A5N6UAI6 · Aspergillus tamarii", "OG0000554 · domain2", ... ],
-      "evidence":  [ {"check": "Signature", "result": "physchem q=0.0006 ..."}, ... ],
+      "evidence":  [ {"check": "Signature", "result": "physchem z=4.1, effect=0.03 ..."}, ... ],
       "mechanism": "<prose paragraph shown above the residue panel>",
       "literature":[ {"stance": "NOVEL/GAP", "summary": "...",
                       "cite": "Author (year). Title. Journal", "url": "..."} ],
@@ -625,7 +625,8 @@ def _phys_drivers(
             "Each box carries two signals. The <b>top-right triangle</b> is the univariate "
             "z-score (how unusual the property is on its own, red higher, blue lower, opacity "
             "ramping with |z|). The <b>bottom-left triangle</b> is the IsolationForest attribution "
-            "(how much the fitted outlier model used that property to flag this domain), shown as "
+            "(share of positive isolation-path-length attribution, not an additive anomaly-score "
+            "contribution or a biochemical causal effect), shown as "
             "a greyscale intensity, darker = larger share. A dot marks a triangle that crosses the "
             "driver threshold (|z| &ge; 2, or 15% attribution). Hover any box for the exact values; "
             "the list at right ranks properties by that attribution."

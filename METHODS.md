@@ -49,7 +49,11 @@ references (optimal one-per-protein matching), so a lone domain is placed by **s
 chain position**. A segment that fails to *prefer* one slot — the gap between its best and
 second-best slot TM is below `ambig_margin` (default 0.10) — is flagged **`ambiguous`** (a
 genuine near-tie; the absolute similarity to the second slot is deliberately not used, since
-folds within a superfamily are broadly similar). Ambiguous segments are recorded in the manifest
+folds within a superfamily are broadly similar). If only one protein carries all `k` slots,
+its seed segments also remain ambiguous: excluding self-matches leaves no independent
+same-slot reference to validate them. The seed still provides positional anchors for
+assigning other proteins, whose segments can be scored when independently distinguishable.
+Ambiguous segments are recorded in the manifest
 for visibility but **excluded from all scored artifacts** (per-domain FASTAs, sliced PDBs,
 complete-members) so they never enter any outlier baseline (median / MAD / PCA / IsolationForest).
 Over-*long* segments are handled separately by the per-domain length window (above), not this flag.
@@ -69,7 +73,11 @@ a corpus-scale design would search all structures against CATH50 once and partit
 
 ## Per-domain outlier modalities
 
-For each `(orthogroup, domain)` we computed three independent modalities at per-`(orthogroup, domain, accession)` granularity. All three return a MAD-based z-score with the matrix diagonal excluded from row-wise means and medians, and treat peripherality as **directional** — only the upper tail (high z) is tested.
+For each `(orthogroup, domain)` we computed three complementary modalities at per-`(orthogroup, domain, accession)` granularity. All three return a MAD-based z-score with the matrix diagonal excluded from row-wise means and medians, and treat peripherality as **directional** — only the upper tail (high z) is tested.
+
+**Two z-scores per modality, reported side by side.** A MAD-z divides by the family's own spread, so it measures how *unusual* a member is only to the extent that the family's spread is itself a meaningful ruler. On two of the three axes it is not (see below), so each of those axes reports a **second, rescaled z** computed over the same members on a transformed statistic. The two columns are **additive, never substitutive**: `<modality>_z` is the original and is unchanged, `<modality>_z_rescaled` sits beside it, and each carries its own `z ≥ 3.5` flag and its own agreement counter. Physchem has no rescale, so `physchem_z_rescaled` is defined as an explicit copy of `physchem_z` — which keeps every downstream aggregate free of special-casing and makes physchem a built-in control, since the two columns disagreeing would mean a rescale had leaked onto an axis that has none.
+
+Both rescales are **purely subtractive** on this corpus: neither adds a single flag anywhere (structural 5,247 → 4,051; patristic 2,379 → 1,889; physchem 1,070 either way), and no existing column changes value.
 
 ### 1. Physicochemical peripherality (`domain_properties`)
 
@@ -84,11 +92,11 @@ The complete feature inventory and the data source for each:
 |---|---|---|---|
 | `aromaticity` | domain sequence | ✅ | |
 | `charge_at_pH_7` | domain sequence | ✅ | net charge at neutral pH |
-| `isoelectric_point` | domain sequence | ✅ (down-weighted) | collinear with charge |
+| `isoelectric_point` | domain sequence | ✅ (PCA weight 0.5) | collinear with charge |
 | `gravy_kyte_doolittle` | domain sequence | ✅ | mean hydropathy |
-| `instability_index` | domain sequence | ✅ (down-weighted) | weak Guruprasad heuristic |
-| `flexibility_mean` | domain sequence | ✅ (down-weighted) | weak Vihinen heuristic |
-| `molar_ext_coeff_reduced` | domain sequence | ✅ (down-weighted) | collinear with aromaticity |
+| `instability_index` | domain sequence | ✅ (PCA weight 0.5) | weak Guruprasad heuristic |
+| `flexibility_mean` | domain sequence | ✅ (PCA weight 0.5) | weak Vihinen heuristic |
+| `molar_ext_coeff_reduced` | domain sequence | ✅ (PCA weight 0.5) | collinear with aromaticity |
 | `acid_charge_shift` | domain sequence | ✅ | charge(pH 3) − charge(pH 7): acid-range titration |
 | `cys_fraction` | domain sequence | ✅ | cysteine content (disulfide proxy) |
 | `glyc_sequon_density` | domain sequence | ✅ | N-glycosylation sequons N-X-[S/T] (X≠P) per 100 aa |
@@ -101,13 +109,17 @@ The complete feature inventory and the data source for each:
 
 Sequences shorter than **10 amino acids** were dropped (`ProtParam` is unreliable below this); cleaned sequences had non-standard residues (X, B, Z, U, O, J) and gap characters removed.
 
-**Outlier detection** uses every feature marked ✅ above — the original 7 plus the three added sequence features (10 in total), plus the four structure features when the sliced PDB was available (up to 14). Features were standardised (`StandardScaler`). To de-bias the composite — the original set effectively collapses to ~3–4 independent axes (`isoelectric_point`≈`charge_at_pH_7`; `molar_ext_coeff_reduced`≈`aromaticity`) and two weak heuristics — per-feature weights (`FEATURE_WEIGHTS`, 0.5 for the four annotated features above, 1.0 otherwise) scale each column's variance (as √weight on the standardised matrix) **for the PCA + IsolationForest detection only**; the reported per-feature z drivers stay unweighted. Structure-feature columns that are entirely NaN (a no-PDB run) are dropped, and partial NaNs (a member whose sliced PDB was missing) are median-imputed so that member is still scored on the remaining features. The weighted, standardised matrix was passed through PCA, retaining the leading components needed to reach **90% cumulative variance** (clamped to `[1, min(10, N−1, P)]`). IsolationForest with `n_estimators=200`, `contamination="auto"`, `random_state=0` produced a per-protein anomaly score; the **outlier flag was `score > median + 3.5 · 1.4826 · MAD`**, i.e. a MAD-z threshold of 3.5. A Mahalanobis distance in PC space was reported alongside as an informational reference (χ² quantile, α = 0.01) but **not used for flagging**. Per-protein peripherality z-scores (`physchem_peripherality_z`) were computed by aggregating across a protein's domains with `max`.
+**Outlier detection** uses every feature marked ✅ above (up to 14, including four structure features when available). Entirely missing and constant columns are removed; partial missing values are median-imputed. A family with no varying features is persisted with `score_status=no_feature_variation`, missing scores and false flags; it is not counted as scored. Features are standardized with `StandardScaler`. IsolationForest (`n_estimators=200`, `contamination="auto"`, `random_state=0`) operates directly on these unweighted standardized features. It does not use PCA coordinates or explicitly correct for correlated features. Positive feature scaling does not implement feature weighting for this detector.
+
+**PCA reference outputs** retain the existing fixed `FEATURE_WEIGHTS`: 0.5 for the four annotated features, 1.0 otherwise, applied as √weight to standardized columns. These weights change the PCA geometry; their scientific benefit has not been validated. PCA coordinates feed the scatter plots and an informational Mahalanobis distance using the leading components reaching 90% weighted variance, capped at `min(10, N−1, P)`. The reference χ² flag (α = 0.01) does not determine the primary outlier flag.
+
+**Physicochemical flags** use the same `_mad_z` calculation as the peripherality rollup: `0.6745 × (score − median) / MAD`, falling back to `(score − median) / SD` when MAD is zero, and zero when all scores are identical. The detector flags `z >= analysis.thresholds.iforest_mad_k` (default 3.5). Triage applies its separately configurable `peripherality_z` threshold (also 3.5); agreement requires matching thresholds. Protein-level peripherality aggregates domain z-scores with `max`. These remain heuristic scores, not calibrated significance tests.
 
 **Per-feature explainers ("drivers")** are reported in **two complementary signals**, because the IsolationForest flag is multivariate and non-linear and no single number both flags and explains it:
 
-1. **Univariate z** — a feature is a *marginal* driver when its standardised value exceeds **|z| ≥ 2.0** (two-sided; `DRIVER_Z_THRESHOLD`). This answers "how unusual is this one property on its own", independent of the model. It is deliberately **unweighted** (the `FEATURE_WEIGHTS` down-weighting applies to detection only), so it describes the true standardised shift.
+1. **Univariate z** — a feature is a *marginal* driver when its standardised value exceeds **|z| ≥ 2.0** (two-sided; `DRIVER_Z_THRESHOLD`). This answers "how unusual is this one property on its own", independent of the model. It is deliberately **unweighted** (the fixed `FEATURE_WEIGHTS` apply only to PCA reference outputs), so it describes the true standardised shift.
 
-2. **IsolationForest attribution** — a feature's *causal* contribution to the flag, computed as **SHAP** values (`shap.TreeExplainer`, shap 0.51.0) over the fitted forest, on the **same weighted matrix the forest was trained on** (so the per-feature weighting is reflected, unlike the z signal). SHAP is additive — a member's attributions sum to (its anomaly score − the ensemble baseline). Sign is oriented empirically (the SHAP reconstruction is correlated against the anomaly score and flipped if needed) so "positive = pushed toward outlier" holds regardless of the shap version's internal convention. Each feature is reported as its **share of the member's positive (toward-outlier) attribution mass**; a feature is an attribution driver at **share ≥ 0.15** (`DRIVER_ATTR_SHARE_THRESHOLD`). Attribution is **explanatory only** — a shap failure/absence leaves the `{feature}_attr` columns empty and never affects the flag.
+2. **IsolationForest attribution** — SHAP (`shap.TreeExplainer`, shap 0.51.0) explains the fitted forest's expected isolation path length on the same unweighted standardized features used for fitting. Contributions are sign-oriented toward anomalousness. They are **path-length contributions, not additive anomaly-score units or biochemical causal effects**: the anomaly score is a nonlinear transformation of path length. Each feature is reported as its share of positive model attribution; the driver threshold is share ≥ 0.15 (`DRIVER_ATTR_SHARE_THRESHOLD`). Attribution is explanatory only: a SHAP failure/absence leaves `{feature}_attr` empty and never affects the flag.
 
 The two can disagree, which is the point: a property can be marginally extreme (high z) yet contribute little to the model's decision, or the forest can isolate a member on a *combination* of features where none is marginally extreme (a **multivariate-only** driver, surfaced with high attribution share but |z| < 2). Both signals are persisted per feature (`{feature}_z`, `{feature}_attr`, `{feature}_attr_share`) and rendered side-by-side in the gallery and candidate briefs (a diagonally-split square: top-right = z, bottom-left = attribution). This is a different concept from the outlier flag itself: an outlier at composite z = 4 may have three or four individual features at z = 2 each, all contributing.
 
@@ -117,11 +129,17 @@ Orthogroups with fewer than **10 length-filtered members** (`MIN_N_FOR_OUTLIER =
 
 A per-domain alignment was built with MAFFT 7.525 (`--auto`) and a maximum-likelihood tree with IQ-TREE 3.1.2 under the **LG substitution model** with the `-fast` option (no bootstrap; full invocation `iqtree -s ALN -m LG -nt T -pre PREFIX -redo -quiet -fast`). We computed each leaf's mean and median patristic distance to every other leaf (off-diagonal only) and MAD-z-scored both within the domain. Domains with **fewer than 4 leaves** (`MIN_LEAVES_FOR_PERIPHERALITY = 4`) were not scored (z = NaN). High z indicates a leaf on a long, lonely branch.
 
+`patristic_peripherality_z` is the MAD-z of the **raw** `mean_dist`. Alongside it we report `patristic_peripherality_z_rescaled`, the MAD-z of **`sqrt(mean_dist)`** (`PATRISTIC_Z_SCALE = "sqrt"`). `mean_dist` has no upper bound so it never had structural's crowding problem, but it is right-skewed (median within-family skew 1.21; 64% of families asymmetric) and less comparable across families than physchem (fan 1.81 vs 1.40). We evaluated `log` as the direct analogue of structural's transform and **rejected it**: it overshoots, leaving the median family flagging nothing, which makes it worse than the untransformed scale (mean relative distance from five target statistics: sqrt 0.21, log 0.38, raw 0.47). Under `sqrt` the corpus max z falls 49,092 → 26,065 — still absurd, because that row belongs to a degenerate family (below) that no monotone transform can repair.
+
 ### 3. Structural peripherality (`structural_peripherality`)
 
 **All-vs-all (no sampling)** TM-align (`tmtools` 0.3.0) over the sliced domain PDBs produced a symmetric TM-score matrix; the **per-row mean off-diagonal TM-score (computed over length-matched neighbours only) was MAD-z-scored** across the length-matched subset of the domain. We used the symmetric `0.5 · (tm_norm_chain1 + tm_norm_chain2)` definition. Domains with **fewer than 4 length-matched members** (`MIN_MEMBERS = 4`) were not scored. **Length-outlier exclusion**: sequences whose ungapped domain length sits outside `mean ± (2·SD + 5 aa)` are dropped from both the MAD-z baseline AND from receiving a z-score (mirrors the hard length filter in `domain_properties`). TM-align is strongly length-sensitive, so without this step a size outlier would (a) score low against the bulk regardless of fold similarity and (b) drag the bulk's baseline mean down. Excluded rows carry `length_filtered=True` in the per-OG CSV and are silently excluded from `is_structural_outlier`. The all-vs-all pair CSV is unchanged — per-pair analyses still see every pair (with `outlier_a` / `outlier_b` flags on length-outlier pairs).
 
-*Justification*: the three signals are deliberately independent — physicochemistry is sequence-content-only, patristic peripherality is phylogenetic-tree-only, structural peripherality is 3D-fold-only. Agreement across modalities is more informative than any single modality because each can be misled by orthogonal artefacts (low-complexity regions inflate physchem peripherality but not structural; alignment errors inflate patristic but not physchem). Structural peripherality is **exhaustive** (no sampling, unlike fold-redundancy detection above) because the z-score is the per-row mean of the OFF-diagonal — sampling here would directly degrade the statistic.
+`structural_peripherality_z` is the MAD-z of **`-mean_tm`**. Alongside it we report `structural_peripherality_z_rescaled`, the MAD-z of **`log(1 - mean_tm)`** (`STRUCTURAL_Z_SCALE = "log1m"`; `mean_tm` clipped into `[1e-6, 1-1e-6]` so that an exact TM of 1.0, which TM-align does return for identical structures, cannot produce `log(0)`). TM is bounded above by 1 and conserved families crowd that bound — the corpus median `mean_tm` is 0.9803 and 50.5% of members sit above 0.98 — so the within-family MAD collapses and dividing by it manufactures very large z. In that regime the score reports how *uniform* a family is rather than how *unusual* a member is; 92% of families were affected, so no threshold or filter could patch it and the scale itself had to change. On the log scale the corpus max z falls 1,806.99 → 443.88, the median family's flagged fraction 9.3% → 6.3%, within-family skew 2.49 → 1.61, and cross-family comparability 3.04 → 2.56 (physchem reference: 1.40). A `logit` transform scored identically to two decimals and was rejected on simplicity.
+
+This is **an improvement, not a repair, and it has a real cost**: candidate retention under clade-drop resampling falls from 92% to 82%. Stretching the crowded region is what buys the comparability, and the members whose ordering it newly resolves are the tightly packed ones whose ordering is least stable — both effects follow from the same change. Structural still spreads ~1.8× wider than physchem and 70% of families remain skewed.
+
+*Justification*: the three signals measure different properties: sequence and structure chemistry, phylogenetic-tree distance, and 3D-fold similarity. They share sequences, domain boundaries, structures, and evolutionary history, so their errors and flags are not assumed statistically independent. Agreement is descriptive support for prioritisation; it does not establish a joint false-positive probability. Structural peripherality is **exhaustive** (no sampling, unlike fold-redundancy detection above) because the z-score is the per-row mean of the OFF-diagonal — sampling here would directly degrade the statistic.
 
 ### Domain-vs-protein tree discordance (`domain_rf`)
 
@@ -147,29 +165,79 @@ Two superpositions are computed:
 
 The candidate brief's embedded 3D viewer consumes the **focal-domain** transform for the domain being scoped whenever it is available (falling back to the whole-protein frame otherwise), with a "domain only" toggle that collapses each chain to just the focal domain for a clean overlay. This is the direct visual readout of the equivalence the fold-CATH subtyping establishes: the same domain, from many proteins, laid on top of itself.
 
-## Cross-modality integration and FDR control (`triage_outliers`)
+## Cross-modality integration and score-based screening (`triage_outliers`)
 
-We outer-joined the three per-`(OG, domain, accession)` modality tables (collapsing structural `domainN_copyK` rows to their base `domainN` label by `max`-aggregating z and OR-ing the flags) and computed two complementary flagging schemes:
+We outer-joined the three per-`(OG, domain, accession)` modality tables, collapsing structural `domainN_copyK` rows to their base `domainN` label after computing each copy family's statistics. The original and rescaled z-scores each retain their independent maximum across copies. The original-z winner supplies the raw measurement, effect, and length-filter status; the rescaled-z winner supplies the degenerate-scale diagnostic. Each score retains its original domain label (`<modality>_source_domain` / `<modality>_rescaled_source_domain`); physchem also retains the source protein IDs so driver values can follow the same winner. Exports carry per-modality residue spans and leave the shared span blank when a single span cannot represent all scored modalities. If older files lack a rescaled score, the original-z winner's raw measurements still supply the diagnostic on the rescaled basis. Ties use the original domain label, then input order. Both sets of flags are recalculated from the corresponding scores using the current triage threshold (3.5 by default), including when source CSVs were produced with a different threshold. Missing scores remain unflagged. Flags are screening rules, not statistical significance tests:
 
-### Significance is determined two ways
+### Score cutoffs
 
-| Scheme | Per-modality rule | Per-row summary | Threshold |
-|---|---|---|---|
-| **Z-threshold** | `z ≥ 3.5` (one-sided upper tail) | `n_modalities_flagging ∈ {0,1,2,3}` | `DEFAULT_PHYSCHEM_Z_THRESHOLD = DEFAULT_PATRISTIC_Z_THRESHOLD = DEFAULT_STRUCTURAL_Z_THRESHOLD = 3.5` |
-| **FDR-controlled (BH)** | `q ≤ 0.05` after Benjamini–Hochberg within the modality | `n_modalities_flagging_fdr ∈ {0,1,2,3}`; `min_q` is the per-row minimum across modalities | `DEFAULT_FDR_ALPHA = 0.05` (overridable via `--fdr-alpha`) |
-| **Domain–protein tree discordance** (side table) | `norm_rf ≥ 0.5` | not joined into the cross-modality count | `DEFAULT_RF_THRESHOLD = 0.5` |
+Each modality flags finite scores at or above `analysis.thresholds.peripherality_z`
+(default 3.5). Original flags (`is_<modality>_outlier`) and rescaled flags
+(`is_<modality>_outlier_rescaled`) are calculated separately from their matching
+scores. Missing scores are unflagged, and are not evidence of conservation.
+Domain–protein tree discordance remains a separate side table (`norm_rf ≥ 0.5`).
 
-**P-values for the FDR step** were derived from z under the standard-normal null via `p = ½ · erfc(z/√2)` using `scipy.special.erfc` (vectorised in C). The test is **one-sided** (upper tail) because peripherality is directional. P-values were then **BH-adjusted within each modality independently** across all `(OG, domain, accession)` rows that had a finite z; NaN p-values (modalities where the domain did not meet the minimum sample size) passed through as NaN and are not counted toward `n_modalities_flagging_fdr`.
+**Why p/q were removed.** A median/MAD score estimated within a finite family
+is not a calibrated standard-normal test statistic. Skew, shared ancestry,
+and selecting maxima across copies add further calibration requirements.
+Converting these scores to normal-tail p-values and applying Benjamini–Hochberg
+did not establish a 5% false discovery rate. Neither original nor rescaled scores
+now produces p/q values, censor flags, or FDR flags. Score cutoffs also provide
+no error-rate guarantee; read them alongside effects and family context.
+Modality agreement is descriptive and does not establish independent evidence.
 
-Separately, the per-OG **MSA-difficulty covariate** from `msa_complexity` is joined on (`composite_difficulty`, `composite_zscore`, and the boolean `in_high_difficulty_alignment` at `composite_zscore ≥ 1.0`). It is **contextual, not counted** toward `n_modalities_flagging` or the FDR count — it flags outliers that sit in hypervariable / gappy alignments (more likely alignment artifacts) rather than adding a modality.
+Separately, the per-OG **MSA-difficulty covariate** from `msa_complexity` is joined on (`composite_difficulty`, `composite_zscore`, and the boolean `in_high_difficulty_alignment` at `composite_zscore ≥ 1.0`). It is **contextual, not counted** toward `n_modalities_flagging` — it flags outliers that sit in hypervariable / gappy alignments (more likely alignment artifacts) rather than adding a modality.
 
-A **gold-tier** candidate satisfies both schemes simultaneously (`n_modalities_flagging ≥ 2` AND `n_modalities_flagging_fdr ≥ 2`). Under approximately Gaussian per-domain noise at N ≈ 30 leaves, the z = 3.5 threshold corresponds to the top ≈ 0.05% per modality; coincident two-of-three flagging under the null is therefore improbable, and three-of-three is extremely improbable.
+### Effect sizes, and what orders the output
 
-**Display vs statistics.** Per-modality top-500 shortlists (`DEFAULT_TOP_N = 500`, ranked by z) are written for human inspection. **All counts in the run summary use the untruncated `*_full` frames**, not the top-500 tables, so the z-threshold and FDR counts share the same denominator.
+A z says a member is unusual *for its family*; it never says by how much. Because the MAD divisor differs per family, a z of 400 in a tightly conserved family and a z of 4 in a loose one can describe the same physical difference. Each modality therefore also reports the raw statistic it was scored from (`<modality>_raw`) and an **effect size** in that statistic's own units:
+
+`<modality>_effect` is the member's distance from its family's median, oriented so peripheral is positive — a TM gap for structural, substitutions/site for patristic, isolation-forest units for physchem. The median and effects use only members with finite z and finite raw measurements, within the original copy family. Unscored members retain their raw measurements for inspection but receive no effect or percentile. On the 430 gate-passing OGs from `2026_08_human473`, 32% of structural flags have a TM gap below 0.01; the effect makes these small differences visible alongside their z-scores.
+
+Because those units are incommensurable, combining across modalities uses `<modality>_effect_pct`, the **within-modality percentile** of finite effects across the complete collapsed table, before top-N selection. A bare maximum over the raw effects is won by whichever axis has the largest numeric scale. On rows where ≥ 2 modalities flag, the winning modality's share is: by `max_z` — physchem 3%, patristic 24%, structural 73%; by raw `max_effect` — 39% / 60% / 1%; by `max_effect_pct` — 42% / 42% / 16%. The percentile is unit-free and monotone in the effect, so it combines across modalities without disturbing any within-modality ordering.
+
+**Degenerate scales.** MADs use the same scored members as effects, with one contribution per original copy family to the corpus reference before copies are collapsed. Unscored rows receive no degenerate-scale flag. A family whose MAD falls below 1% of the corpus median MAD for that modality (`DEGENERATE_MAD_FRACTION = 0.01`) is marked `<modality>_degenerate_scale`; its z is not comparable to anything. The clearest case is patristic `OG0001458 domain1`, which has 20 of its 42 leaves at an identical distance, giving a MAD of 2.6 × 10⁻⁶ and a top z of 49,092 (26,065 after the sqrt rescale). Such families are **marked, never dropped**, so their raw effects and scale-quality context remain available. Critically, this MAD is measured on the scale the rescaled z actually divides by (`log(1 - mean_tm)`, `sqrt(mean_dist)`), not on the raw statistic: judged on raw TM, a family bunched at TM ≈ 0.9985 has a MAD of 1.0 × 10⁻⁴ and looks degenerate, yet its log-scale MAD is 0.067 and its top z an unremarkable 52.9 — precisely the population the rescale exists to rescue.
+
+**Display vs statistics.** Per-modality top-500 shortlists (`DEFAULT_TOP_N = 500`) are written for human inspection. **All counts in the run summary use the untruncated `*_full` frames**, not the top-500 tables, so counts are not capped by the display limit.
+
+**Ordering and score basis.** `analysis.presentation.triage_sort_by` selects:
+
+| Setting | Cross-modality ranking, descending | Flags and displayed scores |
+|---|---|---|
+| `z` | original flag count, then `max_z` | original |
+| `z_rescaled` (default) | rescaled flag count, then `max_z_rescaled` | rescaled |
+| `effect` | `max_effect_pct` | original flags as context |
+
+Effect ranking does not put flagged rows ahead of larger effects. Percentiles
+are relative ranks in the observed modality dataset, not probabilities or
+calibrated evidence of biological importance. Ties retain input order; missing
+ranking values sort last. Per-modality top-N tables rank by that modality's
+selected score or effect percentile; an entirely unavailable scale has no
+shortlist. Both score scales and effects remain in the complete cross-modality
+table. `score_basis` and `sort_by` travel with each row through the gallery,
+CSV export and MCP tools. Copy spans and structural confidence follow the
+selected score's source; effects remain attached to the **original-z winner**,
+which can be a different copy from the rescaled winner.
+
+The gallery's domain detail panel displays original z, rescaled z and effect
+side by side for each modality, with the active score column marked. A red outline
+marks each original or rescaled score independently using its corresponding
+cutoff flag. These are screening flags, not statistical significance tests.
+Unavailable values display as `—` without an outline; the active scale determines
+the main table's flag counts and sparkline, not which comparison cells are outlined.
+
+**Migration.** Re-run triage and regenerate figures to replace saved outputs.
+Old CSV/JSON/HTML data are readable: their p/q and FDR fields are ignored,
+signatures/counts are recomputed from finite original scores and their flags,
+and ranking uses the current rules. New runs default to rescaled scores; older configs that omit `triage_sort_by`
+also receive this default. An explicit `z` setting still selects original scores.
+Old output files without `score_basis` continue to be read as original scores. Export schema version is now 2; the MCP `fdr` option and
+FDR-specific result keys have been removed. The retired `fdr_alpha` YAML key
+has no effect. Existing static HTML/PNGs do not change until regenerated.
 
 UniProt annotations (gene primary, gene synonyms, protein name, organism) were joined in via batched queries to `https://rest.uniprot.org/uniprotkb/search` (batch size 75 accessions, ≤ ~3 KB URL length) and cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json` for reproducibility.
 
-*Justification*: a fixed z-threshold is interpretable but does not account for corpus size; BH-FDR controls the family-wise discovery rate but is sensitive to the null assumption. Reporting both makes the trade-off explicit, lets reviewers refilter without re-running the pipeline, and keeps the eventual shortlist robust to either concern.
+*Justification*: scores describe within-family extremeness; effects describe the magnitude of the measured difference. Both require family context and independent validation.
 
 ## Whole-protein modalities (`full` mode)
 
@@ -177,7 +245,7 @@ For each orthogroup we additionally computed:
 
 - **All-vs-all TM-align** (no sampling) over full-length AlphaFold structures using the same symmetric TM-score definition as structural peripherality, paired with three sequence-similarity metrics extracted from the MSA columns: **column identity** (matches / columns where at least one side is a residue), **shorter-sequence identity** (matches normalised by `min(len_a, len_b)`), and **BLOSUM62-normalised** (sum of BLOSUM62 over both-residue columns, divided by the matching maximum-self score).
 - **Pairwise patristic distances** against both NovelTree tree sets (original sequence-divergence and time-calibrated) and a **per-orthogroup linear regression of original on time-calibrated distance forced through the origin**. The regression requires at least **5 pairs** (`MIN_PAIRS_FOR_REGRESSION = 5`); below this the OG's slope, residual SD, and r² are reported as NaN. Within an OG, per-pair residual z-scores flag rate departures.
-- **Whole-protein PCA + IsolationForest + Mahalanobis** using identical hyperparameters as the per-domain physchem step (`n_estimators=200`, `random_state=0`, MAD-z flag at 3.5, 90% PCA variance retention), restricted to the "complete members" subset defined by `domain_splitting`'s length-window filter. The feature set is held in **parity with the per-domain stage** (`_enrich_with_new_features`): NovelTree's per-orthogroup whole-protein property table (the classic ProtParam descriptors) is augmented with the same three added sequence features (`SEQUENCE_EXTRA_PROPERTIES`, computed from each full-protein sequence) and the four structure features (`STRUCTURE_PROPERTIES`) — here computed over the **whole-protein AlphaFold model** (the third data source: *full-protein structure*, as opposed to the sliced-domain PDB used per domain), again via SASA. Structure features are best-effort (NaN, then dropped/imputed, when a model is unavailable; `--no-structure` skips the fetch). The same `FEATURE_WEIGHTS` decorrelation applies, since the scoring core is shared with the domain stage; note this means the weights also down-weight the matching NovelTree columns (`isoelectric_point`, `molar_ext_coeff_reduced`, `instability_index`, `flexibility_mean`) in the whole-protein composite.
+- **Whole-protein PCA + IsolationForest + Mahalanobis** using identical hyperparameters as the per-domain physchem step (`n_estimators=200`, `random_state=0`, MAD-z flag at 3.5, 90% PCA variance retention), restricted to the "complete members" subset defined by `domain_splitting`'s length-window filter. The feature set is held in **parity with the per-domain stage** (`_enrich_with_new_features`): NovelTree's per-orthogroup whole-protein property table (the classic ProtParam descriptors) is augmented with the same three added sequence features (`SEQUENCE_EXTRA_PROPERTIES`, computed from each full-protein sequence) and the four structure features (`STRUCTURE_PROPERTIES`) — here computed over the **whole-protein AlphaFold model** (the third data source: *full-protein structure*, as opposed to the sliced-domain PDB used per domain), again via SASA. Structure features are best-effort (NaN, then dropped/imputed, when a model is unavailable; `--no-structure` skips the fetch). The shared scoring core applies the same unweighted IsolationForest, fixed PCA reference weights, no-variation handling and MAD fallback as the domain stage.
 
 These signals act as a whole-protein sanity check for the per-domain candidates, now measuring the same chemistry (surface electrostatics, salt bridges, acid-pH titration, Cys, glycosylation) at whole-protein scale.
 
@@ -191,9 +259,11 @@ The pipeline was implemented as a **Nextflow** DAG with one process per step and
 
 | Parameter | Value | Where used |
 |---|---|---|
-| **Significance — outlier flags** | | |
-| Per-modality z threshold (one-sided) | **3.5** | physchem, patristic, structural peripherality |
-| Per-modality FDR target (BH q) | **0.05** | cross-modality FDR flagging |
+| **Heuristic outlier flags** | | |
+| Per-modality z threshold (one-sided) | **3.5** | physchem, patristic, structural peripherality — applied to the original z AND, independently, to the rescaled z |
+| Structural rescaled-z scale | **`log(1 - mean_tm)`** (`STRUCTURAL_Z_SCALE = "log1m"`, clip 1e-6) | `structural_peripherality_z_rescaled` only |
+| Patristic rescaled-z scale | **`sqrt(mean_dist)`** (`PATRISTIC_Z_SCALE = "sqrt"`, clip 1e-12) | `patristic_peripherality_z_rescaled` only |
+| Degenerate-scale mark | **MAD < 1% of corpus median MAD** (`DEGENERATE_MAD_FRACTION = 0.01`) | marked on the rescaled basis, never dropped |
 | Domain–protein RF discordance | **`norm_rf ≥ 0.5`** | RF side table |
 | MSA-difficulty covariate (`in_high_difficulty_alignment`) | **`composite_zscore ≥ 1.0`** | triage covariate (contextual, not a modality) |
 | Per-feature explainer ("driver") z | `|z| ≥ 2.0` (two-sided) | physchem driver column (not flag) |
@@ -228,6 +298,15 @@ The pipeline was implemented as a **Nextflow** DAG with one process per step and
 
 ## Software versions
 
-Python 3.12.0. Versions below were captured at time of writing; the conda environment (`envs/dev.yml`) does not pin these libraries, so an updated environment may resolve newer compatible releases. MAFFT 7.525 (`--auto`); IQ-TREE 3.1.2 (model LG, `-fast`, no bootstrap); `tmtools` 0.3.0 (Python bindings for TM-align); **foldseek 9.427df8a** (pinned in `envs/dev.yml`; `easy-search` vs CATH50, the domain-splitting structural search). BioPython 1.87 (`Bio.SeqUtils.ProtParam.ProteinAnalysis`, `Bio.Align.substitution_matrices.BLOSUM62`); scikit-learn 1.8.0 (`PCA`, `IsolationForest(n_estimators=200, contamination="auto", random_state=0)`, `StandardScaler`); SciPy 1.17.1 (`scipy.special.erfc` for FDR p-values, `scipy.stats.chi2.ppf` for the Mahalanobis informational reference); NumPy 2.3.5; pandas 3.0.2; ete3 3.1.3 (`robinson_foulds` for RF computation); fsspec / s3fs 2026.4.0; boto3 1.42.96.
+Python 3.12.0. Versions below were captured at time of writing; the conda environment (`envs/dev.yml`) does not pin these libraries, so an updated environment may resolve newer compatible releases. MAFFT 7.525 (`--auto`); IQ-TREE 3.1.2 (model LG, `-fast`, no bootstrap); `tmtools` 0.3.0 (Python bindings for TM-align); **foldseek 9.427df8a** (pinned in `envs/dev.yml`; `easy-search` vs CATH50, the domain-splitting structural search). BioPython 1.87 (`Bio.SeqUtils.ProtParam.ProteinAnalysis`, `Bio.Align.substitution_matrices.BLOSUM62`); scikit-learn 1.8.0 (`PCA`, `IsolationForest(n_estimators=200, contamination="auto", random_state=0)`, `StandardScaler`); SciPy 1.17.1 (`scipy.special.erfc` for normal-tail heuristic scores, `scipy.stats.chi2.ppf` for the Mahalanobis informational reference); NumPy 2.3.5; pandas 3.0.2; ete3 3.1.3 (`robinson_foulds` for RF computation); fsspec / s3fs 2026.4.0; boto3 1.42.96.
 
 Reference databases: CATH50 (foldseek `databases CATH50`, ~195k structural domain representatives; the domain-splitting search target — see `data/reference/README.md`); NovelTree run snapshot `output_2026_04_20`.
+
+
+### Evidence completeness and persisted query bounds
+
+Structural TM pair tables preserve full domain labels, including `_copyN`, and include a `domain` column. Figures select the matching family; ambiguous legacy base-only tables are omitted when copies exist. Re-run structural peripherality with `--force` to replace previously overwritten evidence.
+
+Domain-scoping divergence tables have one-row `.meta.csv` sidecars recording the conservation floor, or structural deviation floor and background RMSF ceiling, independently of hit rows. Empty supported results are valid; requests below the generation floor and tables without valid metadata are rejected by MCP and candidate briefs. Structural results report their generation bounds. Re-run `domain_scoping` to upgrade older tables (missing metadata invalidates the completion check). Structural evidence can remain unavailable when structures cannot be analyzed.
+
+The MCP functional-novelty shortlist requires finite scores for all three modalities, a physicochemical flag, and no structural or patristic flag. An unflagged comparison does not establish conservation or equivalence. Incomplete rows remain accessible through general queries and receive an incomplete-evidence interpretation.

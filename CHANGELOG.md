@@ -2,6 +2,187 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-09-24 — compare both score scales; default to rescaled z
+
+- Domain details show original z, rescaled z and effect side by side. Each score
+  gets a red outline when its own cutoff flag is set, independent of the active
+  column. Missing scores have no outline.
+- New runs default to rescaled flags and ranking. Explicit original/effect
+  settings remain available; legacy outputs without a score basis retain their
+  original-score interpretation. Regenerate triage and figures to apply this.
+
+## 2026-09-24 — retire uncalibrated p/q selection
+
+- Remove normal-tail p, BH q, censoring, FDR flags/counts, and their configuration.
+  Original/rescaled scores, effects and scale diagnostics remain unchanged.
+- Original/rescaled views rank by their matching flag count and maximum score;
+  effect view ranks directly by effect percentile. Cutoffs are screening rules.
+- Gallery, plots, briefs and MCP use the recorded score basis. Legacy probability
+  fields are ignored; exports use schema 2. Regenerate triage and figures to
+  refresh saved artifacts. MCP's `fdr` option and FDR-specific keys are retired.
+- Cached 430-OG replay: all 45,816 rows preserve scores, effects and score flags.
+  Top-50 overlap with the preceding commit: 50/50 original, 50/50 rescaled,
+  24/50 effect. Top-500 overlap: 403, 370 and 210 respectively.
+
+## 2026-09-24 — remaining review fixes
+
+- IsolationForest and SHAP now use unweighted standardized features. Fixed
+  weights remain confined to PCA plots and the Mahalanobis reference. Methods
+  no longer claim that scaling corrects correlated detector features.
+- Constant/all-missing feature families persist explicit unscorable rows with
+  missing scores. Initial physchem flags and rollups share the MAD/SD fallback.
+- Acquisition distinguishes confirmed absence from transfer errors, retains
+  successful checkpoints, and retries failed work. Sequence transfer errors
+  also block completion; failed forced refreshes invalidate old completion lists.
+- Structural pair filenames and their domain column preserve copy labels;
+  plots read each family's evidence and omit ambiguous legacy copy tables.
+- MCP validates explicit run identity for JSON/HTML as well as CSV, requires
+  scored comparison modalities for the functional-novelty shortlist, and labels
+  missing evidence explicitly. Unflagged comparisons do not prove conservation.
+- Scoping tables persist generation bounds in `.meta.csv` sidecars, even for
+  zero hits. MCP and briefs reject unknown or unsupported query bounds; old
+  tables need a domain-scoping rerun. Empty structural results retain headers.
+- Literature packet hashes include driver directions and modality signatures;
+  previous assessments become stale when the finding changes.
+- SHAP descriptions and display legends identify signed isolation-path-length
+  contributions and shares of positive attribution, without anomaly-score
+  additivity or biochemical causal claims.
+- Nextflow RF reduction uses the filename expected by the status-plot reader.
+- Validation: 572 pipeline/core tests, 76 MCP tests, and 3 actual Nextflow
+  workflow tests passed; Ruff and formatting checks passed. Gallery layout
+  tests no longer depend on live S3 or test ordering. A comparison against the
+  preceding implementation on 15 synthetic families found identical anomaly
+  scores, PCA coordinates and Mahalanobis distances. Zero-MAD flag corrections
+  are covered separately. No full biological rerun or archived artifact update
+  was performed; raw cohort feature matrices were not cached locally.
+
+## 2026-09-24 — critical review fixes
+
+- Normal-tail/BH values are explicitly **uncalibrated heuristics** in methods,
+  triage summaries, the gallery, and MCP descriptions. The existing scores,
+  flags, schema names, and ranking rules are retained; no 5% FDR guarantee or
+  independence-based confidence claim is made. Calibrating a biological null
+  remains future work.
+- Supersplit keeps a sole complete protein's positional seed assignments and
+  marks those segments ambiguous/unscored because no independent same-slot
+  reference exists. Partial proteins still use the structural anchors; the
+  sole seed's lobes can no longer swap families unnoticed.
+- Triage retains original and rescaled winner provenance. Gallery, MCP, and
+  briefs carry copy-specific sources and per-modality spans; physicochemical
+  drivers come from the exact winning protein ID. A shared span is emitted only
+  when the scored modalities agree; ambiguous legacy copy matches remain unknown.
+- Limited acquisition no longer publishes full-proteome completion lists or
+  replaces the full sequence collection. Full completion lists follow sequence
+  upload. Old truncated smoke-run lists require one forced acquisition rerun.
+- Domain-tree execution failures propagate and remain retryable. Existing
+  summaries containing error rows are retried; legitimate insufficient-data
+  skips remain reusable.
+- Every Nextflow stage uses `--config`. The old `--run_step_config` override is
+  rejected; custom Batch config paths must be accessible in the workers.
+- Nextflow reductions read the current run's S3 summaries after synchronous
+  aggregate uploads. The unsafe `--driver_source local` workflow override is
+  rejected; standalone Python CLIs still support local inputs.
+- Verification: **556 offline pipeline/core tests**, **64 MCP tests**, and
+  **3 actual Nextflow workflow tests** passed. The Nextflow tests replace
+  biological/network work at task boundaries and verify rendered commands and
+  preflight rejection; AWS configuration was also evaluated without submitting jobs.
+- Replayed all 430 gate-passing OGs and compared with the preceding corrected
+  output: all existing columns and row order are exact across 45,816 joined rows
+  under each of the three orderings. This replay uses existing measurements;
+  it does not rerun domain splitting or other biological computations.
+
+## 2026-09-23 — triage review fixes
+
+- Effects, percentiles, and scale diagnostics now use scored members with finite raw measurements.
+  Unscored rows remain visible with their raw measurements, but no effect or percentile.
+- Original copy families are enriched before collapsing domain labels. Raw measurement, effect,
+  and length-filter status follow the original-z winner; rescaled z and its scale diagnostic
+  follow the independent rescaled-z winner. The join preserves these original family baselines.
+- Triage and standalone top-table functions reapply the requested threshold to both score versions.
+  Physchem mirrors its original score; absent rescaled scores remain unflagged.
+- Mixed old/new scoring files retain scale diagnostics even when other families contain copies.
+  Without a rescaled score, the original-z winner supplies the diagnostic on the rescaled basis.
+- Gallery sorting uses full numeric precision; rounding is applied only to displayed values.
+- `analysis.presentation.triage_sort_by` now reaches local and Batch triage; `--sort-by` overrides
+  it for one invocation (`make triage TRIAGE_FLAGS="--sort-by effect"`). The default remains `z`.
+- Corrected censoring documentation: FDR decisions and uncensored q-values are unchanged;
+  censored q-values increase and tie.
+- Validation: **542 offline tests passed, 4 deselected**, including regressions through gather,
+  reduce, and written CSVs for copy baselines, excluded members, and changed thresholds.
+  Includes CLI/config ranking selection and executed gallery JavaScript sorting regressions.
+- Compared pre-fix and corrected triage using `testbed/data/{physchem,patristic,structural}.csv.gz`
+  from `2026_08_human473`, reconstructing rescaled scores with the production transforms. The
+  run's S3 `summaries/domain_index.csv` confirms that all **430 gate-passing OGs** are covered;
+  the other 43 of the 473 input OGs had closed gates. Compared all 45,816 joined rows under each
+  ordering, with annotation and structure-availability lookups skipped in both runs. Original
+  and rescaled z, p/q, flags, agreement counts, and both z-based row orderings match exactly.
+  Physchem and patristic effects also match. Structural rows incorrectly receiving an effect
+  fall **1,049 → 0**; unscored rows among the 50 largest structural effects fall **39 → 0**.
+  With corrected structural effects/percentiles, the cross-modality effect ordering retains
+  43 of the prior top 50 and 496 of the prior top 500. This is a triage replay of existing
+  measurements, not a rerun of alignments or trees. Cached data contain no copy rows; copy
+  behavior is covered by synthetic regressions.
+- `scripts/verify_triage_scoring.py` reproduces the comparison from a pinned Git baseline,
+  with an optional read-only S3 fetch that rebuilds the input cache (including archived
+  physchem raw scores). See the README command; no external author-specific script is needed.
+
+## 2026-09-22 — additive dual-z scoring, effect sizes, p-value censoring
+
+- **Two z-scores per modality, side by side — nothing existing changed value.** `<modality>_z` keeps
+  today's numbers exactly; `<modality>_z_rescaled` is a SECOND MAD-z over the same members on a
+  better-behaved scale (`log(1 - mean_tm)` for structural via `STRUCTURAL_Z_SCALE`,
+  `sqrt(mean_dist)` for patristic via `PATRISTIC_Z_SCALE`), each with its own 3.5 flag and its own
+  agreement counter. TM is bounded above by 1 and conserved families crowd the bound, collapsing the
+  MAD — the score was reporting how *uniform* a family is rather than how *unusual* a member is, in
+  92% of families. Corpus max z 1,807 → 443.9 structural, 49,092 → 26,065 patristic; **zero rows
+  gain a flag** on either axis. Patristic uses `sqrt` and not `log` because `log` overshoots: under
+  it the median family flags nothing. Physchem has no rescale, so `physchem_z_rescaled` is an
+  explicit copy — it keeps the aggregates free of special-casing and acts as a built-in control.
+  Addresses the long-standing `FUTURE_WORK.md` entry on implausible structural z; see there for what
+  remains open.
+- **Effect sizes — "by how much", which z cannot answer.** Each modality carries the raw statistic
+  it was scored from (`<modality>_raw`) plus `<modality>_effect` (distance from the family median in
+  that statistic's own units) and `<modality>_effect_pct` (its within-modality percentile). The
+  percentile is what makes cross-modality comparison meaningful: the three raw units are
+  incommensurable, so a bare max over them is won by whichever has the largest numeric scale. Also
+  `<modality>_degenerate_scale`, marking families whose MAD is below 1% of the corpus median —
+  measured on the scale the rescaled z actually divides by, and **marked, never dropped**, since
+  dropping shrinks the BH denominator.
+- **Physchem data-loss fix.** `compute_physchem_peripherality` computed `iso_score` and then
+  discarded it, so physchem — the reference modality — was the one axis with no effect size.
+- **p-values censored at z = 8 before BH** (`P_CENSOR_Z`), with `<modality>_p_censored` marking
+  affected rows. Removes the `erfc` underflow to exactly 0.0 above z ≈ 39 (554 structural, 64
+  patristic rows), which was passing BH unconditionally. The floor sits nine orders of magnitude
+  below the Bonferroni bound so **FDR flags and uncensored q-values are unchanged**; censored
+  q-values increase and tie; `_apply_fdr` raises if the constant is
+  lowered into the range where it could. The FDR layer stays on the original z only.
+- **Ordering is a parameter, not a rewrite.** `sort_by` on `cross_modality` / `reduce` takes `"z"`
+  (default, bit-for-bit the previous key), `"z_rescaled"` or `"effect"`; new aggregates
+  `n_modalities_flagging_rescaled`, `max_z_rescaled`, `max_effect_pct` are emitted alongside the
+  untouched `max_z` / `min_q`. The gallery gained matching columns without displacing `min_q` or
+  changing its default sort.
+- **Also:** `gather` now reads physchem over every OG rather than only pre-flagged ones (was
+  stranded on an unmerged branch) — selecting on the outcome of the z-cut before applying BH
+  truncated the FDR family and made surviving q values anti-conservative.
+- **Migration.** Per-OG structural and patristic CSVs gained `*_z_rescaled` / `is_*_outlier_rescaled`,
+  and the physchem per-member CSV gained `iso_score`. All are optional on read, so **stale CSVs do
+  not break** — the rescaled columns come back NaN/False and the effect columns NaN, per the
+  documented "not measured" contract. But the new columns are only populated by re-running the
+  per-OG scoring steps; a triage-only re-run over old artifacts will emit them empty.
+- **Not implemented, deliberately:** the calibrated score and `null_reference.py`. It saturates
+  (8.4% of structural rows at the ceiling; its top 500 holds two distinct values), so it is a
+  tie-break rather than a primary key. Derived family size and `max_calibrated` are omitted with it
+  — they were its only consumers.
+- **Verification.** Checked against `aspergillus_rescale_ground_truth.tsv` (1,686 rows) over run
+  `2026_08_human473`: every corpus checksum exact, `z_old` unmoved on every row, `z_new` exact,
+  0 flags gained, physchem identical, and the set of rows changing state is exactly the expected set.
+- **Tests / lint.** 515 passed, 4 deselected (baseline 484). New coverage for the dual-z invariant,
+  the `_Z_BASIS` map pinned against the modality libs' own transforms, degenerate-scale on the log
+  scale vs raw TM, effect orientation and percentile bounds, censoring parity against the uncensored
+  implementation, the `sort_by` default reproducing the previous ordering, and an end-to-end
+  `triage()` test asserting the shipped CSV carries no merge-suffixed columns. `ruff check` and
+  `ruff format --check` clean.
+
 ## 2026-07-23 — asp-core: single-source shared vocabulary + contract
 
 - **New `asp-core` package (stdlib-only).** The concepts multiple consumers had to agree on were

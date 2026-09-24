@@ -6,11 +6,58 @@ from pathlib import Path
 
 import boto3
 import numpy as np
+import pandas as pd
 import pytest
 import yaml
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import domain_rf as lib
 from ete3 import Tree
+
+# ---------------------------------------------------------------------------
+# Completion and retry behavior (without external tools)
+# ---------------------------------------------------------------------------
+
+
+def test_execution_failure_does_not_publish_completion(tmp_path, monkeypatch):
+    cfg = load_config(run_id_override="2026_09_test")
+    summary = tmp_path / "rf.csv"
+    monkeypatch.setattr(lib.paths, "domain_rf_summary", lambda *a, **kw: str(summary))
+    monkeypatch.setattr(lib, "find_domain_fastas", lambda *a, **kw: [(1, "unused.fa")])
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("IQ-TREE interrupted")
+
+    monkeypatch.setattr(lib, "process_one_domain", fail)
+    with pytest.raises(RuntimeError, match="IQ-TREE interrupted"):
+        lib.process_orthogroup("OG0000001", cfg=cfg)
+    assert not summary.exists()
+
+
+@pytest.mark.parametrize("prior_status", ["error:RuntimeError", "ok", "skip(<5 seqs)"])
+def test_existing_summary_retries_execution_errors_only(tmp_path, monkeypatch, prior_status):
+    cfg = load_config(run_id_override="2026_09_test")
+    summary = tmp_path / "rf.csv"
+    pd.DataFrame([{"orthogroup": "OG0000001", "domain": "domain1", "status": prior_status}]).to_csv(
+        summary, index=False
+    )
+    monkeypatch.setattr(lib.paths, "domain_rf_summary", lambda *a, **kw: str(summary))
+    monkeypatch.setattr(lib, "find_domain_fastas", lambda *a, **kw: [(1, "unused.fa")])
+    calls = []
+
+    def succeed(*args, **kwargs):
+        calls.append(args)
+        return {"orthogroup": "OG0000001", "domain": "domain1", "status": "ok"}
+
+    monkeypatch.setattr(lib, "process_one_domain", succeed)
+    result = lib.process_orthogroup("OG0000001", cfg=cfg)
+    should_retry = prior_status.startswith("error:")
+    assert result["skipped"] is not should_retry
+    assert len(calls) == int(should_retry)
+    assert pd.read_csv(summary).iloc[0]["status"] == ("ok" if should_retry else prior_status)
+    # A repaired summary now supports the ordinary completion skip.
+    assert lib.process_orthogroup("OG0000001", cfg=cfg)["skipped"]
+    assert len(calls) == int(should_retry)
+
 
 # ---------------------------------------------------------------------------
 # Unit tests for the pure helpers

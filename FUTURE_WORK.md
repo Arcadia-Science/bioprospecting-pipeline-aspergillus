@@ -1,6 +1,12 @@
 # Future work 
 ## Open items
 
+- **Calibrate the outlier null before introducing statistical tests.** Uncalibrated
+  normal-tail p/q values and FDR flags have been removed. Any future test must
+  account for finite-family median/MAD estimation, skew, shared ancestry and copy
+  selection, and validate its error rates. Changing the multiple-testing
+  correction alone cannot calibrate its inputs.
+
 - **Domain splitting drops structureless members.** The fold-CATH method is structure-only:
   members without an AlphaFold model are skipped, so low-coverage OGs under-cover their members.
   Currently made **loud** — `cath_domain_splitting` warns the dropped count / % / taxa. Optional
@@ -36,7 +42,7 @@
   **1224.8**. For scale, the other two modalities top out at 24.8 (physchem, 2 rows > 20) and 36.7
   (patristic, 5 rows > 20). Worst-affected orthogroups: OG0004358 (16 rows), OG0004356 (8),
   OG0004853 (8), OG0002333 (6), OG0001759 (6). A z of 1224 is not a signal, and these rows enter the
-  BH pool and the cross-modality shortlist: trial40 z-flags 466 structural rows against 101 physchem
+  cross-modality shortlist: trial40 z-flags 466 structural rows against 101 physchem
   and 167 patristic, so the structural modality plausibly dominates the shortlist on the strength of
   a numerical artifact.
 
@@ -50,13 +56,36 @@
   range from 4-84 to 28-116, which would make the length-matched baseline small and its TM spread
   degenerate.
 
-  Options, if picked up:
-  1. Floor the scale estimate before dividing (e.g. relative to the data range or a TM-resolution
-     epsilon) so a tight bulk cannot produce unbounded z.
-  2. Flag the row instead of scoring it, in the spirit of the existing `length_filtered` column, so
-     downstream consumers can exclude degenerate baselines rather than silently ranking on them.
-  3. Add a regression fixture: a tight TM cluster plus one true outlier, asserting z stays within a
-     sane bound. The existing tests never exercise a near-degenerate baseline.
+  **SUBSTANTIALLY ADDRESSED (2026-09-22), but not closed.** The diagnosis above was right, and the
+  cause was more specific than "tight clusters": TM is bounded above by 1 and conserved families
+  crowd that bound, so the MAD collapses and the score reports how *uniform* a family is rather than
+  how *unusual* a member is. 92% of families sat in the affected regime, so no threshold or filter
+  could patch it. What landed, against the three options listed here:
 
-  Until then, treat `structural_z` above roughly 20 as suspect and check the modality's baseline N
-  before building on any `structural_only` or `*+structural` candidate.
+  1. Not a floor — a **scale change**, which is the same idea applied to the divisor's cause rather
+     than its symptom. `structural_peripherality_z_rescaled` is a second MAD-z on
+     `log(1 - mean_tm)`, reported *alongside* the unchanged `structural_peripherality_z`. Corpus max
+     z falls 1,807 → 443.9 and cross-family comparability 3.04 → 2.56 (physchem reference 1.40).
+     Patristic gained the same treatment on `sqrt(mean_dist)`.
+  2. Done, as option 2 describes — `<modality>_degenerate_scale` marks a family whose MAD is below
+     1% of the corpus median, **marked and never dropped**, to retain their raw effects and quality context. Measured on the scale the rescaled z
+     actually divides by, not on raw TM.
+  3. Done — `test_degenerate_scale_marks_only_the_pathologically_tight_group` and
+     `test_structural_degenerate_scale_is_judged_on_the_log_scale_not_raw_tm` are exactly that
+     fixture, the second asserting the distinction would be *lost* if measured on raw TM.
+
+  **What remains.** It is an improvement, not a repair. Structural still spreads ~1.8x wider than
+  physchem and 70% of families remain skewed; the rescaled max is still 443.9, and the worst
+  patristic family still scores 26,065 because it has 20 of 42 leaves at an identical distance and
+  no monotone transform can create spread where there is none. The rescale also costs something
+  real: candidate retention under clade-drop resampling falls 92% → 82%.
+
+  New runs now default to rescaled flag count followed by `max_z_rescaled`;
+  original z and effect-percentile ranking remain available. Cross-family scale
+  differences still warrant scrutiny. The **inconsistent domain tiling** hypothesised above (OG0004356 domain2 spanning 4-84 to 28-116) was never
+  investigated; it remains a plausible contributor.
+
+  Revised advice: rather than treating `structural_z > 20` as suspect, check
+  `structural_degenerate_scale` and read `structural_effect` — the TM gap in real units — alongside
+  the z. With effects restricted to scored members, 32% of structural flags in
+  `2026_08_human473` have a TM gap below 0.01; inspect these small differences alongside z.

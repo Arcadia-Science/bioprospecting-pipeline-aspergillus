@@ -245,11 +245,11 @@ def structural_peripherality(og: str, *, cfg: Config | None = None) -> str:
     return _uri(cfg, layout.structural_peripherality_key(og))
 
 
-def domain_tm_pairs(og: str, domain: int, *, cfg: Config | None = None) -> str:
+def domain_tm_pairs(og: str, domain: int | str, *, cfg: Config | None = None) -> str:
     """Per-(OG, domain) all-vs-all TM-align + sequence-identity pair CSV.
 
-    Mirrors the legacy notebook's `<og>_<base>_pairs.csv` shape so any
-    TM-vs-sequence-divergence plotting code carries over. Written by the
+    Accepts a domain integer or full label including `_copyN`; base-domain
+    filenames retain the legacy shape. Written by the
     `structural_peripherality` step (one file per (OG, domain) alongside the
     per-OG peripherality summary)."""
     cfg = _get_cfg(cfg)
@@ -499,7 +499,7 @@ def fetch_triage_table(name: str, *, cfg: Config | None = None) -> Path | None:
     S3 is authoritative. The flat `data/triage/*` files are reused only when the
     triage step wrote them for THIS run, which it records in a `.run_id` stamp;
     otherwise they belong to whichever run last ran here and would silently
-    supply a different OG set's shortlist (different FDR, different candidates).
+    supply a different OG set's shortlist (different effect percentiles, different candidates).
 
     A fetched copy is cached under `data/triage/_runs/<run_id>/`, never on top of
     the flat files. Writing into them would leave the directory holding a mix of

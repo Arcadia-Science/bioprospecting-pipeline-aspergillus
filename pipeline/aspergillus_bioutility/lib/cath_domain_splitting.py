@@ -560,6 +560,8 @@ def _assign_slots(
       define per-slot structural reference sets.
     * Assign each protein's segments to distinct slots by mean TM to each slot's refs
       (optimal one-per-protein matching); lone segments go to their best-matching slot.
+      A sole complete seed keeps its positional slots but is marked ambiguous:
+      there are no independent same-slot references to validate its assignment.
     * Flag a segment **ambiguous** when it fails to *prefer* one slot: the gap between its
       best and second-best slot score is below `ambig_margin`. Absolute similarity to the
       second slot is deliberately NOT used — folds within one superfamily are all broadly
@@ -573,11 +575,11 @@ def _assign_slots(
     for i, a in enumerate(accs):
         by_acc.setdefault(a, []).append(i)
 
+    complete = [idxs for idxs in by_acc.values() if len(idxs) == k]
     slot_seed: list[list[int]] = [[] for _ in range(k)]
-    for idxs in by_acc.values():
-        if len(idxs) == k:
-            for slot, i in enumerate(sorted(idxs, key=lambda j: starts[j])):
-                slot_seed[slot].append(i)
+    for idxs in complete:
+        for slot, i in enumerate(sorted(idxs, key=lambda j: starts[j])):
+            slot_seed[slot].append(i)
     if all(not s for s in slot_seed):  # no complete protein — seed by global start rank
         for r, i in enumerate(sorted(range(n), key=lambda j: starts[j])):
             slot_seed[min(r, k - 1)].append(i)
@@ -589,6 +591,13 @@ def _assign_slots(
     slot_of = [0] * n
     ambiguous = [False] * n
     for idxs in by_acc.values():
+        if len(complete) == 1 and len(idxs) == k:
+            # Leave-one-out empties every own-slot reference for the sole seed.
+            # Keep the anchors, but exclude these unvalidated segments from scoring.
+            for slot, i in enumerate(sorted(idxs, key=lambda j: starts[j])):
+                slot_of[i] = slot
+                ambiguous[i] = True
+            continue
         S = np.array([[score(i, s) for s in range(k)] for i in idxs])
         if len(idxs) == 1:
             slot_of[idxs[0]] = int(np.argmax(S[0]))
@@ -686,7 +695,7 @@ def assign_subtypes(
         # supersplit: a subtype whose segments recur within one protein is really
         # >1 domain (e.g. two RecA lobes). Split it into positional/structural slots
         # so each becomes its own struct_subtype -> its own domainN (no _copy pooling),
-        # and flag mis-tiled chunks that span >1 slot as ambiguous.
+        # and flag near-ties or unsupported seed assignments as ambiguous.
         if supersplit:
             for sub in sorted(set(labels)):
                 members = [i for i, lab in enumerate(labels) if lab == sub]
@@ -995,7 +1004,7 @@ def process_orthogroup_cath(
         domains = map_subtypes_to_labels(domains)
         labelled = _to_labelled(domains)
 
-        # Ambiguous segments (mis-tiled chunks spanning >1 slot, supersplit only) are
+        # Ambiguous segments (near-ties or unsupported seeds, supersplit only) are
         # RECORDED in the manifest (highlighted) but EXCLUDED from every scored artifact —
         # FASTAs, sliced PDBs, complete-members — so they never enter any outlier baseline
         # (median / MAD / PCA / IsolationForest). `scored` is the non-ambiguous subset.
@@ -1064,7 +1073,7 @@ def process_orthogroup_cath(
         paths_written.append(ds.write_domain_manifest(og, labelled, cfg=cfg))
         if n_ambiguous:
             logger.info(
-                "%s: %d segment(s) flagged ambiguous (span >1 slot) — recorded in the "
+                "%s: %d segment(s) have ambiguous slot assignments — recorded in the "
                 "manifest but excluded from outlier detection",
                 og,
                 n_ambiguous,

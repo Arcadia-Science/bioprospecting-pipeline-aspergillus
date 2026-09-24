@@ -10,7 +10,7 @@ whole table into its context.
 
 **Run output is read from S3, not from your machine.** The pipeline's triage/figures reduces
 run on Batch, so a local `data/` tree holds whatever run last executed *here* — a different
-OG set, hence a different FDR and different candidates. Serving that silently is the failure
+OG set, hence different effect percentiles and candidates. Serving that silently is the failure
 this order prevents:
 
 1. `OUTLIER_JSON_PATH` / `OUTLIER_CSV_PATH` — explicit human overrides, the only way to point
@@ -113,11 +113,11 @@ For a read-only look at a run without changing what the server serves, `scripts/
 
 - `get_outlier_summary()` — run metadata + counts by modality signature and by OG. Start here.
 - `list_functional_novelty_candidates()` — the priority class: physchem-only domains
-  (conserved fold + tree position, shifted chemistry) with their top driver features.
+  (all modalities scored; physicochemical flag with no structural or patristic flag) with their top driver features.
 - `query_outlier_domains(signature, og, organism, min_max_z, has_human_ortholog, fdr, limit, offset)`
   — filtered, paginated, compact rows.
 - `get_domain_detail(accession, og?, domain?)` — full evidence for one domain: all three
-  z-scores + q-values, signature + interpretation, full physicochemical driver breakdown,
+  both score scales + original-copy effects, signature + interpretation, full physicochemical driver breakdown,
   human ortholog, and a `structure_confidence` slot for the artifact check.
 - `get_orthogroup_context(og)` — all flagged domains in an OG with signatures; surfaces
   recurrence across species.
@@ -193,3 +193,25 @@ larger export. Things to wire when you're ready:
    results. (If a future run has discontiguous domains, switch these to a list of spans.)
 4. **Knowledge wrappers (optional).** Add InterPro / KEGG tools if you want annotation
    grounding beyond UniProt features + literature; cache them locally.
+
+### Interpreting outlier flags
+
+New runs default to `z_rescaled`. Tools use the row's recorded `score_basis`
+(`z` or `z_rescaled`), falling back to original scores for older files without it. Cutoffs are screening rules; modality agreement is
+descriptive, and neither establishes a false discovery probability.
+
+The `fdr` tool argument, `*_fdr` result keys, and p/q values have been removed.
+Use `signature_counts`, `flagged_domains_per_og`, and reference-member
+`is_outlier`. Details include both score scales and effects; `axes.*.z` and
+`outlier_z` follow the selected basis. Lists follow the selected ranking, and
+`min_max_z` tests the maximum score on that basis. Legacy p/q fields and stored
+signatures/counts are ignored and recomputed when loading older files.
+Regenerate the triage export and figures to refresh saved artifacts.
+
+### Evidence contracts
+
+- An explicit `OUTLIER_RUN_ID` must match the metadata of CSV, JSON and HTML inputs. Mismatched or unidentified local fallbacks cannot satisfy that request.
+- Functional-novelty candidates require three finite modality scores. Missing comparisons are incomplete evidence; an unflagged comparison does not prove conservation.
+- SHAP values are signed isolation-path-length contributions. Displayed shares represent positive model attribution, not fractions of a biochemical effect or additive anomaly scores.
+- Divergence queries require the table's `.meta.csv` generation bounds, including for empty tables. More inclusive thresholds are rejected. Older tables require a `domain_scoping` rerun; structural results also expose the fixed background RMSF ceiling.
+- Literature packet hashes include driver direction and modality signature. Existing assessments with older hashes become stale; papers remain stored. Small score changes within a direction do not invalidate assessments.

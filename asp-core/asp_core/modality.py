@@ -21,8 +21,9 @@ UNSCORED_GLYPH = "·"
 
 SIGNATURE_NOTES: dict[str, str] = {
     "physchem_only": (
-        "FUNCTIONAL NOVELTY candidate: conserved fold and expected tree "
-        "position, but shifted biochemistry. Prioritize."
+        "Physicochemical outlier with no flagged structural or patristic signal. "
+        "Candidate for functional follow-up only when both comparisons were scored; "
+        "absence of a flag does not establish conservation."
     ),
     "all_three": (
         "Strongly diverged on every axis: neofunctionalization candidate, "

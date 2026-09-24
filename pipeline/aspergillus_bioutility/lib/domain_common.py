@@ -494,8 +494,8 @@ def write_domain_manifest(og: str, labelled: pd.DataFrame, *, cfg: Config) -> st
         "target_name",
     ]
     # Provenance columns emitted by the CATH splitter. `ambiguous` flags segments
-    # that span >1 supersplit slot — recorded here but excluded from the scored
-    # artifacts.
+    # with uncertain supersplit assignments — recorded here but excluded from
+    # the scored artifacts.
     if "ambiguous" in df.columns:
         df["ambiguous"] = df["ambiguous"].fillna(False).astype(bool)
     for extra in ("cath", "struct_subtype", "ambiguous"):

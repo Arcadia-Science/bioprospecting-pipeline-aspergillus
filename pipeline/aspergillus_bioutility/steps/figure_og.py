@@ -24,6 +24,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import matplotlib
+from asp_core.selection import score_suffix, selected_flag, selected_score
 
 matplotlib.use("Agg")  # headless
 
@@ -112,24 +113,21 @@ def _read_driver_csv(uri: str) -> pd.DataFrame | None:
         return None
 
 
-def _load_qflags(cfg: Config, driver_source: str) -> dict:
-    """Build the (og, domain, accession, modality) -> True FDR-flag lookup from
-    triage's cross_modality table (empty when it's absent — figures degrade to
-    the z-only encoding)."""
-    qflags: dict = {}
+def _load_selection(cfg: Config, driver_source: str) -> dict:
+    """Selected scores and flags, including unflagged and unscored rows."""
     cm = _read_driver_csv(_driver_uri(cfg, "triage", "cross_modality.csv", driver_source))
     if cm is None:
-        logger.info("cross_modality.csv missing (%s); q-views degrade to z-only", driver_source)
-        return qflags
-    for _, r in cm.iterrows():
-        og = str(r.get("orthogroup", ""))
-        dom = str(r.get("domain", ""))
-        acc = str(r.get("accession", ""))
-        for mod in ("patristic", "physchem", "structural"):
-            col = f"is_{mod}_outlier_fdr"
-            if col in cm.columns and bool(r.get(col, False)):
-                qflags[(og, dom, acc, mod)] = True
-    return qflags
+        logger.info("cross_modality.csv missing (%s); using original-score figures", driver_source)
+        return {}
+    return {
+        (str(r["orthogroup"]), str(r["domain"]), str(r["accession"]), mod): (
+            selected_score(r, mod),
+            selected_flag(r, mod),
+            r.get(f"{mod}{score_suffix(r)}_source_domain", str(r["domain"])),
+        )
+        for _, r in cm.iterrows()
+        for mod in ("patristic", "physchem", "structural")
+    }
 
 
 def render_og_figures(
@@ -145,10 +143,10 @@ def render_og_figures(
     ogs_df = _read_driver_csv(_driver_uri(cfg, "summaries", "domain_index.csv", driver_source))
     if ogs_df is None:
         raise FileNotFoundError(f"domain_index.csv not found via driver_source={driver_source!r}")
-    qflags = _load_qflags(cfg, driver_source)
+    selection = _load_selection(cfg, driver_source)
     saver, written = _make_saver(cfg)
     mode = _effective_mode(cfg, driver_source)
-    plots.render_og(og, cfg, sty, ogs_df, _read_csv_uri, saver, qflags, mode)
+    plots.render_og(og, cfg, sty, ogs_df, _read_csv_uri, saver, selection, mode)
     logger.info("figure_og %s: wrote %d PNG(s)", og, len(written))
     return written
 
