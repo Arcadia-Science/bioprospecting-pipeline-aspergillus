@@ -1117,7 +1117,7 @@ function openDetail(og, domain, accession) {{
         html.push('<p style="font-size:11px;color:var(--muted);margin:0 0 6px 0">'
             + '◥ top-right = marginal z (red = higher, blue = lower, dot = |z| ≥ 2) · '
             + '◣ bottom-left = IsolationForest attribution (greyscale, darker = larger '
-            + 'share, dot = ≥ 15%). Hover a square for exact values.</p>');
+            + 'positive path-length attribution, dot = ≥ 15%). Hover a square for exact values.</p>');
         if (drivers.length > 0) {{
             html.push('<ul style="margin:0 0 8px 0;padding-left:18px;font-size:12px">');
             for (const [, label, tip, z, share] of drivers) {{
@@ -1288,8 +1288,8 @@ def phys_attr_share(attr_by_feature: dict[str, float]) -> dict[str, float]:
     """Normalise an iForest-attribution vector to each feature's SHARE of the
     member's POSITIVE (toward-outlier) attribution mass.
 
-    A feature's share reads directly as "this property accounts for X of why the
-    forest flagged this domain". Features with non-positive attribution (they
+    A feature's share is its fraction of positive, sign-oriented isolation-path-
+    length attribution. It is not a fraction of the anomaly score or a causal effect. Features with non-positive attribution (they
     pulled toward the bulk) get 0.0. Returns `{}` if there is no positive mass
     or no attribution at all — so a run without the `*_attr` columns yields an
     empty share map and the lower-left triangles render hollow.
@@ -1640,10 +1640,10 @@ def generate_gallery(
         "Each square carries TWO signals. "
         "<strong>◥ Top-right triangle = univariate z</strong> (how unusual this one property is on "
         "its own): filled continuously — red = higher than the length-matched bulk, blue = lower, "
-        "deeper = more extreme; a <strong>dot</strong> marks |z| ≥ 2 (marginally significant). "
-        "<strong>◣ Bottom-left triangle = IsolationForest attribution</strong> (how much the fitted "
-        "outlier model actually used this property to flag the domain, as its share of the "
-        "toward-outlier signal): a <strong>greyscale</strong> intensity, darker = larger share "
+        "deeper = more extreme; a <strong>dot</strong> marks |z| ≥ 2 (marginally extreme). "
+        "<strong>◣ Bottom-left triangle = IsolationForest attribution</strong> (share of positive "
+        "isolation-path-length attribution, not an additive anomaly-score contribution "
+        "or a biochemical causal effect): a <strong>greyscale</strong> intensity, darker = larger share "
         "(magnitude only, no direction); a <strong>dot</strong> marks share ≥ 15% (a driver). "
         "The two can disagree: a dotted top-right with an undotted bottom-left is a property that "
         "<em>looks</em> unusual on its own but did not drive the model; a dotted bottom-left with an "

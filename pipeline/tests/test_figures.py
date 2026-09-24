@@ -41,6 +41,13 @@ def cfg_local(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+@pytest.fixture
+def empty_triage(monkeypatch):
+    """Layout-only gallery tests must not resolve a live S3 run."""
+    monkeypatch.setattr(fig_lib.paths, "fetch_triage_table", lambda *a, **k: None)
+
+
+@pytest.mark.usefixtures("empty_triage")
 def test_generate_gallery_produces_well_formed_html(tmp_path, cfg_local):
     """Local figure paths become relative <img src> paths; the JSON data block
     carries the per-OG figure lists."""
@@ -289,6 +296,7 @@ def test_write_outlier_summary_csv_carries_both_driver_signals(tmp_path, cfg_loc
     assert float(r["aromaticity_attr_share"]) == pytest.approx(0.1)
 
 
+@pytest.mark.usefixtures("empty_triage")
 def test_gallery_embeds_split_driver_viz(tmp_path, cfg_local):
     """The gallery ships the diagonally-split driver cell (JS + CSS) and a legend
     that explains BOTH signals — the marginal z and the iForest attribution."""
@@ -313,6 +321,7 @@ def test_gallery_embeds_split_driver_viz(tmp_path, cfg_local):
     assert "const PHYS_DRIVER_Z_THRESHOLD = 2.0;" not in html  # no transcribed literal
 
 
+@pytest.mark.usefixtures("empty_triage")
 def test_gallery_embeds_cross_domain_context(tmp_path, cfg_local):
     """The detail panel ships the cross-domain (sibling) context block + legend."""
     out = tmp_path / "data" / "figures" / "index.html"
@@ -330,6 +339,7 @@ def test_gallery_embeds_cross_domain_context(tmp_path, cfg_local):
     assert "patristic, physicochemical, structural" in html  # glyph legend
 
 
+@pytest.mark.usefixtures("empty_triage")
 def test_generate_gallery_handles_no_figures(tmp_path, cfg_local):
     """An empty pipeline run shouldn't make the gallery generator crash."""
     out = tmp_path / "data" / "figures" / "index.html"
@@ -463,3 +473,40 @@ def test_legacy_copy_enrichment_requires_unambiguous_source(cfg_local, monkeypat
     assert spans["domain_start"] is None
     assert spans["physchem_domain_start"] is None
     assert spans["patristic_domain_start"] is None
+
+
+@pytest.mark.parametrize("labeled", [True, False])
+def test_tm_plots_use_copy_evidence_and_reject_ambiguous_legacy(cfg_local, monkeypatch, labeled):
+    import pandas as pd
+    from aspergillus_bioutility.lib.figures import plots
+
+    families = pd.DataFrame({"domain": ["domain1", "domain1_copy2"]})
+
+    def read(uri):
+        if uri == plots.paths.structural_peripherality("OG1", cfg=cfg_local):
+            return families
+        for label, tm in (("domain1", 0.9), ("domain1_copy2", 0.2)):
+            if uri == plots.paths.domain_tm_pairs("OG1", label, cfg=cfg_local):
+                if not labeled and "copy" in label:
+                    return None
+                row = {"acc_a": "P1", "acc_b": "P2", "tm_avg": tm, "column_identity": 0.8}
+                if labeled:
+                    row["domain"] = label
+                return pd.DataFrame([row])
+        return None
+
+    monkeypatch.setattr(plots, "_tmseq_outlier_accessions", lambda *a: (set(), set()))
+    saved = []
+
+    def save(og, name):
+        y = plots.plt.gcf().axes[0].collections[0].get_offsets()[0, 1]
+        saved.append((name, y))
+
+    sty = {k: "#333333" for k in ("tm_kept", "tm_length", "outlier_z", "outlier_q", "outlier_both")}
+    count = plots.tm_vs_seq_divergence(
+        "OG1", cfg_local, sty, pd.DataFrame([{"orthogroup": "OG1", "n_clusters": 1}]), read, save
+    )
+    assert count == (2 if labeled else 0)
+    assert saved == (
+        [("domain1_tm_vs_seq.png", 0.9), ("domain1_copy2_tm_vs_seq.png", 0.2)] if labeled else []
+    )

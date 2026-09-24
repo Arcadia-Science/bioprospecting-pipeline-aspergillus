@@ -373,3 +373,31 @@ def test_neg_tm_is_unclipped_so_the_original_z_is_exact_by_construction():
     assert np.array_equal(lib._structural_z_input(tm, scale="neg_tm"), -tm)
     # The rescaled branch still clips, because log(0) is -inf.
     assert np.all(np.isfinite(lib._structural_z_input(tm)))
+
+
+def test_copy_pair_tables_preserve_family_identity(local_cfg, monkeypatch):
+    writes = {}
+    monkeypatch.setattr(lib.bio_io, "exists", lambda uri: False)
+    monkeypatch.setattr(
+        lib,
+        "_domain_pdb_uris_for_og",
+        lambda *a, **k: {"domain1": [("P1", "a")], "domain1_copy2": [("P1", "b")]},
+    )
+
+    def compute(og, label, *a, **k):
+        return (
+            pd.DataFrame([{"domain": label, "accession": "P1", "is_structural_outlier": False}]),
+            pd.DataFrame(
+                [{"acc_a": "P1", "acc_b": "P2", "tm_avg": 0.9 if label == "domain1" else 0.2}]
+            ),
+        )
+
+    monkeypatch.setattr(lib, "compute_for_domain", compute)
+    monkeypatch.setattr(lib, "_write_csv", lambda df, uri: writes.update({uri: df.copy()}))
+    lib.process_orthogroup("OG1", cfg=local_cfg)
+    pairs = {uri: df for uri, df in writes.items() if uri.endswith("_pairs.csv")}
+    assert len(pairs) == 2
+    for label, score in (("domain1", 0.9), ("domain1_copy2", 0.2)):
+        df = pairs[lib.paths.domain_tm_pairs("OG1", label, cfg=local_cfg)]
+        assert df.domain.tolist() == [label]
+        assert df.tm_avg.tolist() == [score]

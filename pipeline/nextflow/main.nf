@@ -126,7 +126,7 @@ workflow {
     agg_specs = Channel.empty().mix(
         ds.map      { o, f -> f }.collect().map { tuple('domain_splitting',         'domain_index.csv', it) }.combine(og_list),
         dp.map      { o, f -> f }.collect().map { tuple('domain_properties',        'domain_consensus_outliers.csv', it) }.combine(passed_og_list),
-        rf.map      { o, f -> f }.collect().map { tuple('domain_rf',                'domain_rf_combined.csv', it) }.combine(passed_og_list),
+        rf.map      { o, f -> f }.collect().map { tuple('domain_rf',                'domain_vs_og_rf.csv', it) }.combine(passed_og_list),
         scoping.map { o, f -> f }.collect().map { tuple('domain_scoping',           'domain_scoping_index.csv', it) }.combine(passed_og_list),
         pperi.map   { o, f -> f }.collect().map { tuple('patristic_peripherality',  'patristic_peripherality_index.csv', it) }.combine(passed_og_list),
         mc.map      { o, f -> f }.collect().map { tuple('msa_complexity',           'msa_complexity_index.csv', it) }.combine(passed_og_list),

@@ -680,15 +680,13 @@ def process_orthogroup(
             )
             if not peri_df.empty:
                 all_rows.append(peri_df)
-            # Write the per-(OG, domain) pair CSV — same per-pair schema the
-            # legacy notebook produced (`<og>_<base>_pairs.csv`). Downstream
-            # plotting / analysis can read these directly without re-running
-            # TM-align.
+            # Preserve the full family label in both filename and rows so
+            # repeated domain copies cannot overwrite each other's evidence.
             if not pairs_df.empty:
                 m = _DOMAIN_NUM_RE.search(domain_label)
                 if m:
-                    d_num = int(m.group(1))
-                    pair_uri = paths.domain_tm_pairs(og, d_num, cfg=cfg)
+                    pair_uri = paths.domain_tm_pairs(og, domain_label, cfg=cfg)
+                    pairs_df = pairs_df.assign(domain=domain_label)
                     _write_csv(pairs_df, pair_uri)
                     paths_written.append(pair_uri)
 

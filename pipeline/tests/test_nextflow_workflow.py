@@ -78,6 +78,12 @@ def test_custom_config_reaches_every_stage_and_drivers_are_run_scoped(tmp_path):
             assert args[args.index("--config") + 1] == str(custom)
         if "--driver-source" in args:
             assert args[args.index("--driver-source") + 1] == "s3"
+    rf_reduce = next(
+        args
+        for args in records
+        if "domain_rf" in args and "aspergillus_bioutility.steps.aggregate_step" in args
+    )
+    assert Path(rf_reduce[rf_reduce.index("--out") + 1]).name == "domain_vs_og_rf.csv"
     resolver = next((tmp_path / "work").rglob("resolver.py")).read_text()
     assert f'load_config("{custom}"' in resolver
 

@@ -27,3 +27,43 @@ def test_divergent_positions_feed_persisted_physchem_columns():
     phys = ac.physchem_divergence(hit["consensus_aa"], hit["target_aa"])
     assert phys["grantham"] is not None and phys["grantham"] > 0
     assert phys["driver_divergence"] is not None and phys["driver_divergence"] > 0
+
+
+def test_empty_hits_persist_bounds_and_skip_only_complete_outputs(tmp_path, monkeypatch):
+    import pandas as pd
+    from aspergillus_bioutility.config import load_config
+
+    cfg = load_config()
+    monkeypatch.setattr(ds, "find_domain_fastas", lambda *a, **k: [(1, "unused")])
+    for name in (
+        "domain_conservation",
+        "domain_divergent_positions",
+        "domain_structural_conservation",
+        "domain_structural_divergent",
+    ):
+        monkeypatch.setattr(
+            ds.paths, name, lambda *a, _name=name, **k: str(tmp_path / (_name + ".csv"))
+        )
+    calls = []
+
+    def compute(*args):
+        calls.append(1)
+        return ([{"alignment_col": 0}], [], [{"alignment_col": 0}], [])
+
+    monkeypatch.setattr(ds, "_process_one_domain", compute)
+    ds.process_orthogroup("OG1", cfg=cfg)
+    div = tmp_path / "domain_divergent_positions.csv"
+    struct = tmp_path / "domain_structural_divergent.csv"
+    assert pd.read_csv(div).empty and pd.read_csv(struct).empty
+    assert pd.read_csv(str(div) + ".meta.csv").iloc[0].conservation_min == min(
+        cfg.analysis.thresholds.domain_scoping.conservation
+    )
+    assert (
+        pd.read_csv(str(struct) + ".meta.csv").iloc[0].min_deviation
+        == cfg.analysis.thresholds.domain_scoping.struct_dev_min
+    )
+    ds.process_orthogroup("OG1", cfg=cfg)
+    assert len(calls) == 1
+    (tmp_path / "domain_divergent_positions.csv.meta.csv").unlink()
+    ds.process_orthogroup("OG1", cfg=cfg)
+    assert len(calls) == 2

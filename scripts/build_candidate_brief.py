@@ -121,8 +121,8 @@ def _s3_text(uri: str) -> str | None:
     return raw.decode() if raw is not None else None
 
 
-def _csv_rows(text: str) -> list[dict]:
-    return list(_csv.DictReader(_io.StringIO(text)))
+def _csv_rows(text: str | None) -> list[dict]:
+    return list(_csv.DictReader(_io.StringIO(text or "")))
 
 
 def _tsv_rows(text: str) -> list[dict]:
@@ -564,7 +564,10 @@ def build_detail(row, span, plddt) -> dict:
     }
 
 
-def build_divergence(div_rows, accession, og, domain, threshold, n_seqs) -> dict:
+def build_divergence(div_rows, accession, og, domain, threshold, n_seqs, *, metadata=None) -> dict:
+    from asp_core.scoping import require_scoping_bound
+
+    require_scoping_bound(metadata, "conservation_min", threshold)
     acc_rows = [r for r in div_rows if r.get("accession") == accession]
     positions, seen = [], set()
     for r in acc_rows:
@@ -607,7 +610,10 @@ def build_divergence(div_rows, accession, og, domain, threshold, n_seqs) -> dict
     }
 
 
-def build_struct(struct_rows, accession, og, domain) -> dict:
+def build_struct(struct_rows, accession, og, domain, *, metadata=None) -> dict:
+    from asp_core.scoping import require_scoping_bound
+
+    floor = require_scoping_bound(metadata, "min_deviation", None)
     pos = []
     for r in struct_rows:
         if r.get("accession") != accession:
@@ -630,6 +636,8 @@ def build_struct(struct_rows, accession, og, domain) -> dict:
         "domain": domain,
         "positions": pos,
         "source": "precomputed_domain_scoping",
+        "min_deviation": floor,
+        "generation_bounds": metadata[0],
     }
 
 
@@ -892,9 +900,25 @@ def main() -> int:
     if not args.brief:
         raise SystemExit("Pass --brief briefs/content.json (or --init-brief to scaffold one).")
 
-    div = build_divergence(_csv_rows(div_text), acc, og, dom, args.threshold, n_seqs)
+    div_meta = _csv_rows(
+        _s3_text(layout.join(pipe, layout.domain_divergent_positions_key(og, n)) + ".meta.csv")
+    )
+    div = build_divergence(
+        _csv_rows(div_text), acc, og, dom, args.threshold, n_seqs, metadata=div_meta
+    )
     div["domain_span"] = span  # the figure places domain-track ticks within this span
-    struct = build_struct(_csv_rows(sdiv_text), acc, og, dom) if sdiv_text else None
+    struct_meta = (
+        _csv_rows(
+            _s3_text(layout.join(pipe, layout.domain_structural_divergent_key(og, n)) + ".meta.csv")
+        )
+        if sdiv_text
+        else None
+    )
+    struct = (
+        build_struct(_csv_rows(sdiv_text), acc, og, dom, metadata=struct_meta)
+        if sdiv_text
+        else None
+    )
     struct_cons = _csv_rows(scons_text) if scons_text else None
     members, slice_groups = pick_slice_members(aln_text, acc, og=og, n=n, pipe=pipe)
     slice_species = _species_for_members(og, members, cfg)

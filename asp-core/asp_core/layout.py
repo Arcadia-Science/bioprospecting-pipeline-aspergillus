@@ -169,8 +169,12 @@ def structural_peripherality_key(og: str) -> str:
     return f"structural_peripherality/{og}_structural_peripherality.csv"
 
 
-def domain_tm_pairs_key(og: str, domain: int) -> str:
-    return f"structural_peripherality/pairs/{og}_domain{domain}_pairs.csv"
+def domain_tm_pairs_key(og: str, domain: int | str) -> str:
+    """Preserve full domain labels, including copy suffixes; integers stay compatible."""
+    label = str(domain)
+    if not label.startswith("domain"):
+        label = f"domain{label}"
+    return f"structural_peripherality/pairs/{og}_{label}_pairs.csv"
 
 
 # ---------------------------------------------------------------------------

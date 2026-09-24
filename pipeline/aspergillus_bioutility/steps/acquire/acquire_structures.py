@@ -468,6 +468,7 @@ async def fetch_sequences_to_s3(
                 except Exception as e:
                     return acc, "", f"{type(e).__name__}: {e}"
 
+        failures = []
         with out_path.open("a") as fasta_fp:
             async with httpx.AsyncClient(limits=limits, timeout=timeout, http2=True) as client:
                 chunk_size = concurrency * 5
@@ -477,7 +478,11 @@ async def fetch_sequences_to_s3(
                     for _acc, fa, err in await asyncio.gather(*tasks):
                         if fa and not err:
                             fasta_fp.write(fa)
+                        elif err != "HTTP 404":
+                            failures.append(f"{_acc}: {err}")
                     fasta_fp.flush()
+        if failures:
+            raise RuntimeError(f"[{up_id}] unresolved sequence transfers: {', '.join(failures)}")
 
     s3 = boto3.client("s3")
     s3_key = f"{cfg.sequences_prefix}{up_id}.fasta"
@@ -514,7 +519,22 @@ async def process_proteome(
         )
         return {"up_id": up_id, "present": present_count, "missing": missing_count, "skipped": True}
 
+    if force and limit is None:
+        # A failed forced refresh must not leave an old completion claim reusable.
+        pres_path.unlink(missing_ok=True)
+        miss_path.unlink(missing_ok=True)
     df = await download_proteome(cfg, up_id, limit=limit)
+    cfg.present_genes_dir.mkdir(parents=True, exist_ok=True)
+    log_path = cfg.present_genes_dir / f"{up_id}_download_log.csv"
+    df.to_csv(log_path, mode="a", header=not log_path.exists(), index=False)
+    unresolved = df[
+        ~df["found"] & (df.get("error", pd.Series("", index=df.index)) != "not_in_afdb")
+    ]
+    if not unresolved.empty:
+        raise RuntimeError(
+            f"[{up_id}] unresolved structure transfers for {len(unresolved)} accession(s); "
+            f"retry acquisition (successful checkpoints retained); see {log_path}"
+        )
     present = df[df["found"]]["accession"].tolist()
     missing = df[~df["found"]]["accession"].tolist()
 
@@ -530,9 +550,6 @@ async def process_proteome(
         pres_path.write_text("\n".join(sorted(present)) + ("\n" if present else ""))
         miss_path.write_text("\n".join(sorted(missing)) + ("\n" if missing else ""))
 
-    cfg.present_genes_dir.mkdir(parents=True, exist_ok=True)
-    log_path = cfg.present_genes_dir / f"{up_id}_download_log.csv"
-    df.to_csv(log_path, mode="a", header=not log_path.exists(), index=False)
     if cleanup:
         _cleanup_local(cfg, up_id)
     return {

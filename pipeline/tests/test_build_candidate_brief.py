@@ -160,3 +160,23 @@ def test_detail_preserves_distinct_score_sources_without_combining_spans():
 
 def test_unknown_shared_span_does_not_compute_whole_chain_confidence():
     assert bcb._plddt_over_span("ATOM      1  CA  MET A   1", None, None) is None
+
+
+def test_brief_rejects_unknown_or_more_inclusive_bounds():
+    with pytest.raises(ValueError, match="generation bounds"):
+        bcb.build_divergence([], "P1", "OG1", "domain1", 0.7, 10)
+    metadata = [{"conservation_min": 0.7}]
+    with pytest.raises(ValueError, match="precomputed floor"):
+        bcb.build_divergence([], "P1", "OG1", "domain1", 0.6, 10, metadata=metadata)
+    assert (
+        bcb.build_divergence([], "P1", "OG1", "domain1", 0.7, 10, metadata=metadata)["positions"]
+        == []
+    )
+    with pytest.raises(ValueError, match="generation bounds"):
+        bcb.build_struct([], "P1", "OG1", "domain1")
+    assert (
+        bcb.build_struct([], "P1", "OG1", "domain1", metadata=[{"min_deviation": 2.0}])[
+            "min_deviation"
+        ]
+        == 2.0
+    )

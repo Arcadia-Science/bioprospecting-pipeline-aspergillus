@@ -113,7 +113,7 @@ For a read-only look at a run without changing what the server serves, `scripts/
 
 - `get_outlier_summary()` — run metadata + counts by modality signature and by OG. Start here.
 - `list_functional_novelty_candidates()` — the priority class: physchem-only domains
-  (conserved fold + tree position, shifted chemistry) with their top driver features.
+  (all modalities scored; physicochemical flag with no structural or patristic flag) with their top driver features.
 - `query_outlier_domains(signature, og, organism, min_max_z, has_human_ortholog, fdr, limit, offset)`
   — filtered, paginated, compact rows.
 - `get_domain_detail(accession, og?, domain?)` — full evidence for one domain: all three
@@ -200,3 +200,12 @@ The legacy `fdr` option and `*_fdr` fields select heuristic normal-tail/BH flags
 The underlying scores are uncalibrated: `q <= 0.05` does not establish a 5% false
 discovery rate. Modality agreement is descriptive support for prioritisation; the
 modalities are not assumed statistically independent. See `METHODS.md`.
+
+
+### Evidence contracts
+
+- An explicit `OUTLIER_RUN_ID` must match the metadata of CSV, JSON and HTML inputs. Mismatched or unidentified local fallbacks cannot satisfy that request.
+- Functional-novelty candidates require three finite modality scores. Missing comparisons are incomplete evidence; an unflagged comparison does not prove conservation.
+- SHAP values are signed isolation-path-length contributions. Displayed shares represent positive model attribution, not fractions of a biochemical effect or additive anomaly scores.
+- Divergence queries require the table's `.meta.csv` generation bounds, including for empty tables. More inclusive thresholds are rejected. Older tables require a `domain_scoping` rerun; structural results also expose the fixed background RMSF ceiling.
+- Literature packet hashes include driver direction and modality signature. Existing assessments with older hashes become stale; papers remain stored. Small score changes within a direction do not invalidate assessments.

@@ -121,3 +121,5 @@ Smoke acquisition retains uploaded structures and accession checkpoints but does
 not write full-proteome completion lists. A later full acquisition resumes the
 remaining members. If a smoke run from an older version already wrote truncated
 completion lists, rerun acquisition with `--acquire_force` once to repair them.
+
+The RF reduction writes `domain_vs_og_rf.csv`, matching the aggregate status-plot reader.

@@ -158,6 +158,8 @@ def _triage_loaded(monkeypatch):
 
 def test_domain_divergence_reads_grantham_from_csv(monkeypatch, _triage_loaded):
     def fake_read(uri):
+        if uri.endswith(".meta.csv"):
+            return [{"conservation_min": 0.7}]
         if "divergent" in uri:
             return [dict(_DIV_ROW)]
         if "conservation" in uri:
@@ -931,3 +933,74 @@ def test_copy_sources_survive_csv_and_detail_without_shared_span(tmp_path, monke
     compact = server._compact(data["triage"][0])
     assert compact["domain_start"] is None
     assert compact["physchem_source_domain"] == "domain1_copy2"
+
+
+@pytest.mark.parametrize("kind", ["HTML", "JSON"])
+@pytest.mark.parametrize("embedded", ["OLD", None, "NEW"])
+def test_explicit_run_checks_all_local_formats(monkeypatch, tmp_path, kind, embedded):
+    data = {"metadata": {"run_id": embedded}, "triage": []}
+    path = tmp_path / ("index.html" if kind == "HTML" else "data.json")
+    body = json.dumps(data)
+    path.write_text(f'<script id="gallery-data">{body}</script>' if kind == "HTML" else body)
+    monkeypatch.setenv("OUTLIER_RUN_ID", "NEW")
+    monkeypatch.setenv(f"OUTLIER_{kind}_PATH", str(path))
+    monkeypatch.setattr(server, "_fetch_tier1_for_run", lambda run: None)
+    if embedded == "NEW":
+        assert server._load_data()["metadata"]["run_id"] == "NEW"
+    else:
+        with pytest.raises(FileNotFoundError):
+            server._load_data()
+
+
+@pytest.mark.parametrize("missing", [None, float("nan"), float("inf")])
+def test_novelty_requires_scored_comparisons(monkeypatch, missing):
+    row = dict(_PACKET_ROW, structural_z=missing, n_mod=1, n_mod_fdr=1)
+    monkeypatch.setattr(server, "_load_data", lambda: {"triage": [row]})
+    assert server.list_functional_novelty_candidates()["total_matched"] == 0
+    assert "Incomplete" in server._interpretation(row)
+    row["structural_z"] = 0.1
+    assert server.list_functional_novelty_candidates()["total_matched"] == 1
+    assert "does not establish conservation" in server._interpretation(row)
+
+
+@pytest.mark.parametrize(
+    "kind,field,floor,requested",
+    [
+        ("divergent", "conservation_min", 0.7, 0.6),
+        ("struct_divergent", "min_deviation", 2.0, 1.0),
+    ],
+)
+def test_empty_scoping_tables_enforce_generation_bounds(
+    monkeypatch, _triage_loaded, kind, field, floor, requested
+):
+    metadata = [{field: floor}]
+    monkeypatch.setattr(
+        server, "_read_csv_rows", lambda uri: metadata if uri.endswith(".meta.csv") else []
+    )
+
+    def query(value):
+        if kind == "divergent":
+            return server._fetch_precomputed_divergence("OG1", "domain2", "ACC1", value)
+        return server._fetch_precomputed_struct_divergence("OG1", "domain2", "ACC1", value, 60)
+
+    with pytest.raises(ValueError, match="precomputed floor"):
+        query(requested)
+    assert query(floor)["positions"] == []
+    metadata.clear()
+    with pytest.raises(ValueError, match="generation bounds"):
+        query(floor)
+
+
+def test_packet_hash_tracks_direction_and_signature(_packet_env):
+    import copy
+
+    packet = server.build_literature_packet("OG1", "domain2", "ACC1")
+    original = server._packet_hash(packet)
+    reverse = copy.deepcopy(packet)
+    reverse["finding"]["drivers"][0]["direction"] = "higher"
+    assert server._packet_hash(reverse) != original
+    changed = copy.deepcopy(packet)
+    changed["finding"]["signature"] = "all_three"
+    assert server._packet_hash(changed) != original
+    packet["finding"]["drivers"][0]["z"] -= 0.001
+    assert server._packet_hash(packet) == original

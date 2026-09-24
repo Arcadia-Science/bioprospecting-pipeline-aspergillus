@@ -541,10 +541,23 @@ def tm_vs_seq_divergence(
     if not (1 <= n_dom <= 12):
         return 0
     drawn = 0
-    for d in range(1, n_dom + 1):
-        domain_label = f"domain{d}"
-        pairs_df = read_csv(paths.domain_tm_pairs(og, d, cfg=cfg))
+    structural = read_csv(paths.structural_peripherality(og, cfg=cfg))
+    labels = (
+        sorted(structural["domain"].dropna().unique())
+        if structural is not None and "domain" in structural.columns
+        else [f"domain{d}" for d in range(1, n_dom + 1)]
+    )
+    has_copies = any("_copy" in label for label in labels)
+    for domain_label in labels:
+        pairs_df = read_csv(paths.domain_tm_pairs(og, domain_label, cfg=cfg))
         if pairs_df is None or pairs_df.empty or "tm_avg" not in pairs_df.columns:
+            continue
+        # Old base-only files may have been overwritten by another copy.
+        if "domain" in pairs_df.columns:
+            pairs_df = pairs_df[pairs_df["domain"] == domain_label]
+        elif has_copies:
+            continue
+        if pairs_df.empty:
             continue
         if not ({"column_identity", "shorter_identity"} & set(pairs_df.columns)):
             # No sequence-identity columns -> no useful comparison plot.
@@ -644,9 +657,9 @@ def tm_vs_seq_divergence(
             ax.grid(alpha=0.25)
             ax.legend(loc="lower right", fontsize=7, frameon=False)
         ax1.set_ylabel("TM-score (avg of both normalisations)")
-        fig.suptitle(f"{og} — domain{d} · TM vs sequence divergence", fontsize=11)
+        fig.suptitle(f"{og} — {domain_label} · TM vs sequence divergence", fontsize=11)
         plt.tight_layout(rect=(0, 0, 1, 0.96))
-        save(og, f"domain{d}_tm_vs_seq.png")
+        save(og, f"{domain_label}_tm_vs_seq.png")
         plt.close(fig)
         drawn += 1
     return drawn

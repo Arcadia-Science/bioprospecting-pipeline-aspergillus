@@ -28,10 +28,9 @@ signature are stable across runs ONLY when the same OG set is triaged each time
 PRIORITY SIGNAL — functional novelty
 -------------------------------------
 physchem_only  = physchem outlier AND NOT patristic AND NOT structural.
-These domains sit in their expected tree position with a conserved fold but
-have shifted biochemistry => candidate functional novelty (altered binding /
-specificity / stability / localization), NOT mere "different on every axis".
-This is treated as a first-class, high-priority class.
+The shortlist requires all three modalities to be scored. Unflagged structural
+and patristic comparisons do not establish conservation; this is a candidate
+class for functional follow-up, not a demonstrated functional change.
 
 DATA TIERING (to keep agent context cheap)
 ------------------------------------------
@@ -53,6 +52,7 @@ Configuration (env vars, highest priority first):
 from __future__ import annotations
 import hashlib
 import json
+import math
 import os
 import re
 from typing import Any
@@ -92,6 +92,7 @@ from asp_core.modality import (
 from asp_core.modality import (
     OUTLIER_GLYPH as _OUTLIER_GLYPH,
 )
+from asp_core.scoping import require_scoping_bound
 from asp_core.thresholds import (
     DRIVER_ATTR_SHARE_THRESHOLD,
     DRIVER_TOP_N,
@@ -410,14 +411,16 @@ def _load_data() -> dict:
          its `.meta.json` proves it IS that run.
       3. `OUTLIER_HTML_PATH`, if explicitly set — a legacy local escape hatch, last.
     """
+    requested = _requested_run_id()
     json_path = os.environ.get("OUTLIER_JSON_PATH")
     if json_path and os.path.exists(json_path):
-        return _load_cached(json_path, _read_json)
+        data = _load_cached(json_path, _read_json)
+        if requested is None or data.get("metadata", {}).get("run_id") == requested:
+            return data
 
     # An explicit CSV override loses to an explicitly named run when the two
     # disagree: naming a run is the more specific instruction, and serving the
     # override anyway would answer every question from the wrong run's table.
-    requested = _requested_run_id()
     csv_path = os.environ.get("OUTLIER_CSV_PATH")
     if csv_path and os.path.exists(csv_path):
         if requested is None or _local_run_id(csv_path) == requested:
@@ -434,11 +437,15 @@ def _load_data() -> dict:
         fetched = _fetch_tier1_for_run(run_id)
         if fetched is not None:
             loader = _load_from_csv if fetched.endswith(".csv") else _read_html
-            return _load_cached(fetched, loader)
+            data = _load_cached(fetched, loader)
+            if data.get("metadata", {}).get("run_id") == run_id:
+                return data
 
     html_path = os.environ.get("OUTLIER_HTML_PATH")
     if html_path and os.path.exists(html_path):
-        return _load_cached(html_path, _read_html)
+        data = _load_cached(html_path, _read_html)
+        if requested is None or data.get("metadata", {}).get("run_id") == requested:
+            return data
 
     raise FileNotFoundError(
         "No run data. Expected this run's Tier-1 output on S3"
@@ -449,7 +456,7 @@ def _load_data() -> dict:
         )
         + ". Check AWS credentials, that a run has finished its triage/figures stage, and "
         "set OUTLIER_RUN_ID to name one explicitly (OUTLIER_CSV_PATH / OUTLIER_JSON_PATH "
-        "override with a local file if you really want one)."
+        "select local files; these must identify the explicitly requested run)."
     )
 
 
@@ -595,6 +602,19 @@ def _current_run_id() -> str | None:
         return None
 
 
+def _finite_score(value) -> bool:
+    try:
+        return math.isfinite(float(value))
+    except (TypeError, ValueError):
+        return False
+
+
+def _interpretation(row: dict, fdr: bool = True) -> str:
+    if not all(_finite_score(row.get(f"{m}_z")) for m in _MODALITY_GLYPH_ORDER):
+        return "Incomplete modality evidence; unscored comparisons do not establish conservation."
+    return SIGNATURE_NOTES.get(_signature(row, fdr), "")
+
+
 def _signature(row: dict, fdr: bool = True) -> str:
     """Modality signature class from the three axes. fdr=True uses q<=0.05 flags;
     fdr=False uses the |z|>=3.5 flags. Delegates to `asp_core.classify_signature`
@@ -657,8 +677,8 @@ def _top_phys_drivers(
     `z` (marginal deviation) and `attr_share` (IsolationForest attribution — the
     feature's share of the toward-outlier signal, 0..1, or None on older runs).
 
-    Ranks by iForest attribution when available (it answers "what actually made
-    this domain an outlier"), falling back to |z| when no attribution is present.
+    Ranks by iForest attribution when available (it describes the forest
+    path-length attribution), falling back to |z| when no attribution is present.
     """
     drivers = row.get("phys_drivers") or {}
     attr = row.get("phys_drivers_attr_share") or {}
@@ -669,7 +689,7 @@ def _top_phys_drivers(
     ]
     has_attr = any(d["attr_share"] is not None for d in present)
     if has_attr:
-        # Rank by attribution share (the "true" driver signal); those below the
+        # Rank by attribution share (the model attribution signal); those below the
         # share floor drop behind, then sort the remainder by |z| as a tiebreak.
         present.sort(key=lambda d: (-(d["attr_share"] or 0.0), -abs(d["z"])))
         scored = [d for d in present if (d["attr_share"] or 0.0) >= DRIVER_ATTR_SHARE_THRESHOLD]
@@ -862,12 +882,17 @@ def query_outlier_domains(
 
 @mcp.tool
 def list_functional_novelty_candidates(fdr: bool = True, limit: int = 40, offset: int = 0) -> dict:
-    """Convenience: the priority class. physchem-outlier domains that are NOT
-    patristic or structural outliers — conserved fold + expected tree position +
-    shifted biochemistry => candidate functional novelty. Each row includes the
+    """Physchem outliers with scored, unflagged patristic and structural comparisons.
+    This suggests candidates for follow-up, not proof of conservation or novelty.
+    Each row includes the
     top physicochemical drivers so you can say *which* properties moved."""
     data = _load_data()
-    cand = [r for r in data["triage"] if _signature(r, fdr) == "physchem_only"]
+    cand = [
+        r
+        for r in data["triage"]
+        if _signature(r, fdr) == "physchem_only"
+        and all(_finite_score(r.get(f"{m}_z")) for m in _MODALITY_GLYPH_ORDER)
+    ]
     cand.sort(key=lambda r: -(r["physchem_z"] if r["physchem_z"] is not None else float("-inf")))
     page = cand[offset : offset + limit]
     out = []
@@ -929,7 +954,7 @@ def get_domain_detail(accession: str, og: str | None = None, domain: str | None 
         "domain_span": {"start": r.get("domain_start"), "end": r.get("domain_end")},
         **_copy_source_fields(r),
         "signature": sig,
-        "interpretation": SIGNATURE_NOTES.get(sig, ""),
+        "interpretation": _interpretation(r),
         "axes": {
             "patristic": {
                 "z": r["patristic_z"],
@@ -1402,10 +1427,10 @@ def _fetch_precomputed_divergence(
     hard-stop. A member with no divergent positions returns a valid empty result.
     `grantham`/`driver_divergence` are read from the persisted columns.
 
-    The table tags each position by the conservation threshold it was generated at
-    (domain_scoping.CONS_THRESHOLDS); a position's conservation value is identical
-    across its tags, so we dedup by alignment_col and re-filter by the requested
-    threshold. Raises if the CSV predates the grantham columns, or if the request
+    Position rows can recur across generation thresholds; deduplicate by
+    alignment_col and filter by the requested threshold. Generation bounds come
+    from the independent .meta.csv sidecar, including for empty tables. Raises if
+    the CSV predates the grantham columns, or if the request
     is MORE inclusive than the most inclusive precomputed threshold (the CSV can't
     answer it and there is no recompute)."""
     run_id = _load_data().get("metadata", {}).get("run_id")
@@ -1428,13 +1453,7 @@ def _fetch_precomputed_divergence(
             return None
 
     acc_rows = [r for r in rows if r.get("accession") == accession]
-    tags = [fnum(r.get("threshold")) for r in acc_rows if fnum(r.get("threshold")) is not None]
-    if tags and threshold < min(tags) - 1e-9:
-        raise ValueError(
-            f"Requested conservation_threshold={threshold} is below the most inclusive "
-            f"precomputed threshold ({min(tags)}) for {og} {domain}; re-run domain_scoping "
-            "with a lower threshold (there is no on-the-fly recompute)."
-        )
+    require_scoping_bound(_read_csv_rows(div_uri + ".meta.csv"), "conservation_min", threshold)
 
     positions, bases, seen = [], [], set()
     for r in acc_rows:
@@ -1576,6 +1595,8 @@ def _fetch_precomputed_struct_divergence(
     rows = _read_csv_rows(uri) if uri else None
     if rows is None:
         return None
+    metadata = _read_csv_rows(uri + ".meta.csv")
+    require_scoping_bound(metadata, "min_deviation", min_deviation)
 
     def fnum(v):
         try:
@@ -1617,6 +1638,7 @@ def _fetch_precomputed_struct_divergence(
         "n_structural_divergent": len(positions),
         "positions": positions,
         "source": "precomputed_domain_scoping",
+        "generation_bounds": metadata[0],
     }
     if len(positions) > max_positions:
         result["truncated_to"] = max_positions
@@ -1692,13 +1714,14 @@ def _packet_hash(packet: dict) -> str:
     question "does this paper bear on this finding" turns on the family, the
     taxon, the region and which residues/properties moved. So re-running the
     pipeline does not invalidate curated literature, but a genuinely different
-    finding (new residues, different drivers) does."""
+    finding (new residues, different drivers/directions or modality signature) does."""
     material = {
         "family": sorted(packet["family"]["codes"]),
         "protein_name": (packet["family"].get("protein_name") or "").lower(),
         "species": packet["taxon"].get("species"),
         "region": [packet["region"].get("start"), packet["region"].get("end")],
-        "drivers": sorted(d["feature"] for d in packet["finding"]["drivers"]),
+        "signature": packet["finding"].get("signature"),
+        "drivers": sorted((d["feature"], d["direction"]) for d in packet["finding"]["drivers"]),
         "residues": sorted(r["label"] for r in packet["residues"]),
     }
     blob = json.dumps(material, sort_keys=True, separators=(",", ":"))
@@ -1856,7 +1879,7 @@ def build_literature_packet(og: str, domain: str, accession: str) -> dict:
         },
         "finding": {
             "signature": sig,
-            "signature_plain": SIGNATURE_NOTES.get(sig, ""),
+            "signature_plain": _interpretation(focal),
             "modality_z": {
                 "physchem": _r(focal.get("physchem_z")),
                 "patristic": _r(focal.get("patristic_z")),

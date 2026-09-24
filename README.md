@@ -243,3 +243,10 @@ physchem raw measurements from the archived per-domain outlier TSVs, so a clean
 checkout does not require the author's untracked testbed files. If the baseline
 commit is absent from local history, first run
 `git fetch origin 867cd5ee776e3ebbd06cbc343afa524865316440`.
+
+
+### Review fixes: existing-run recovery
+
+Acquisition distinguishes confirmed AlphaFold DB absence from unresolved transfers. Structure download/upload errors and transient sequence-fetch errors stop completion while preserving successful checkpoints. Inspect `<UPID>_download_log.csv` and retry. Older inventories that recorded transfer failures as absence need a forced acquisition rerun (`--acquire_force` in Nextflow).
+
+For existing results, re-run physicochemical scoring to regenerate flags using the shared zero-MAD fallback and to record unscorable constant-feature families. Re-run structural peripherality with force where copy pair tables may have been overwritten. Re-run domain scoping to create generation-bound `.meta.csv` sidecars required by MCP and briefs; older tables without those sidecars are rejected. Regenerate downstream triage/figures after affected upstream outputs change. These code fixes do not automatically rewrite archived runs.

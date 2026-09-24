@@ -2,6 +2,38 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-09-24 — remaining review fixes
+
+- IsolationForest and SHAP now use unweighted standardized features. Fixed
+  weights remain confined to PCA plots and the Mahalanobis reference. Methods
+  no longer claim that scaling corrects correlated detector features.
+- Constant/all-missing feature families persist explicit unscorable rows with
+  missing scores. Initial physchem flags and rollups share the MAD/SD fallback.
+- Acquisition distinguishes confirmed absence from transfer errors, retains
+  successful checkpoints, and retries failed work. Sequence transfer errors
+  also block completion; failed forced refreshes invalidate old completion lists.
+- Structural pair filenames and their domain column preserve copy labels;
+  plots read each family's evidence and omit ambiguous legacy copy tables.
+- MCP validates explicit run identity for JSON/HTML as well as CSV, requires
+  scored comparison modalities for the functional-novelty shortlist, and labels
+  missing evidence explicitly. Unflagged comparisons do not prove conservation.
+- Scoping tables persist generation bounds in `.meta.csv` sidecars, even for
+  zero hits. MCP and briefs reject unknown or unsupported query bounds; old
+  tables need a domain-scoping rerun. Empty structural results retain headers.
+- Literature packet hashes include driver directions and modality signatures;
+  previous assessments become stale when the finding changes.
+- SHAP descriptions and display legends identify signed isolation-path-length
+  contributions and shares of positive attribution, without anomaly-score
+  additivity or biochemical causal claims.
+- Nextflow RF reduction uses the filename expected by the status-plot reader.
+- Validation: 572 pipeline/core tests, 76 MCP tests, and 3 actual Nextflow
+  workflow tests passed; Ruff and formatting checks passed. Gallery layout
+  tests no longer depend on live S3 or test ordering. A comparison against the
+  preceding implementation on 15 synthetic families found identical anomaly
+  scores, PCA coordinates and Mahalanobis distances. Zero-MAD flag corrections
+  are covered separately. No full biological rerun or archived artifact update
+  was performed; raw cohort feature matrices were not cached locally.
+
 ## 2026-09-24 — critical review fixes
 
 - Normal-tail/BH values are explicitly **uncalibrated heuristics** in methods,
