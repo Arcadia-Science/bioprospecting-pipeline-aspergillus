@@ -10,7 +10,7 @@ whole table into its context.
 
 **Run output is read from S3, not from your machine.** The pipeline's triage/figures reduces
 run on Batch, so a local `data/` tree holds whatever run last executed *here* — a different
-OG set, hence a different FDR and different candidates. Serving that silently is the failure
+OG set, hence different effect percentiles and candidates. Serving that silently is the failure
 this order prevents:
 
 1. `OUTLIER_JSON_PATH` / `OUTLIER_CSV_PATH` — explicit human overrides, the only way to point
@@ -117,7 +117,7 @@ For a read-only look at a run without changing what the server serves, `scripts/
 - `query_outlier_domains(signature, og, organism, min_max_z, has_human_ortholog, fdr, limit, offset)`
   — filtered, paginated, compact rows.
 - `get_domain_detail(accession, og?, domain?)` — full evidence for one domain: all three
-  z-scores + q-values, signature + interpretation, full physicochemical driver breakdown,
+  both score scales + original-copy effects, signature + interpretation, full physicochemical driver breakdown,
   human ortholog, and a `structure_confidence` slot for the artifact check.
 - `get_orthogroup_context(og)` — all flagged domains in an OG with signatures; surfaces
   recurrence across species.
@@ -196,11 +196,17 @@ larger export. Things to wire when you're ready:
 
 ### Interpreting outlier flags
 
-The legacy `fdr` option and `*_fdr` fields select heuristic normal-tail/BH flags.
-The underlying scores are uncalibrated: `q <= 0.05` does not establish a 5% false
-discovery rate. Modality agreement is descriptive support for prioritisation; the
-modalities are not assumed statistically independent. See `METHODS.md`.
+Tools use the row's `score_basis` (`z` or `z_rescaled`), defaulting to original
+scores for older files. Cutoffs are screening rules; modality agreement is
+descriptive, and neither establishes a false discovery probability.
 
+The `fdr` tool argument, `*_fdr` result keys, and p/q values have been removed.
+Use `signature_counts`, `flagged_domains_per_og`, and reference-member
+`is_outlier`. Details include both score scales and effects; `axes.*.z` and
+`outlier_z` follow the selected basis. Lists follow the selected ranking, and
+`min_max_z` tests the maximum score on that basis. Legacy p/q fields and stored
+signatures/counts are ignored and recomputed when loading older files.
+Regenerate the triage export and figures to refresh saved artifacts.
 
 ### Evidence contracts
 

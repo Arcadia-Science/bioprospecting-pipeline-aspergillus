@@ -13,8 +13,8 @@ plotting logic is shared verbatim with no duplication:
 * ``read_csv(uri, **kwargs) -> DataFrame | None`` — read a local/S3 CSV.
 * ``save(og, name) -> None`` — persist the current figure (savefig + S3 mirror
   + gallery-URI tracking); mirrors are no-ops under ``ASP_NO_S3_MIRROR``.
-* ``qflags[(og, domain, accession, modality)] -> bool`` — FDR-flag lookup from
-  triage's cross_modality table (empty dict degrades to z-only encoding).
+* ``selection[(og, domain, accession, modality)] -> (score, flag, source_domain)`` from
+  triage (empty dict uses original scores).
 """
 
 from __future__ import annotations
@@ -39,9 +39,6 @@ from aspergillus_bioutility import paths
 from aspergillus_bioutility.config import Config
 from aspergillus_bioutility.lib import domain_common as _ds
 from aspergillus_bioutility.lib.patristic_distances import _find_tree_uri
-from aspergillus_bioutility.lib.peripherality_common import (
-    DEFAULT_PERIPHERALITY_Z_THRESHOLD as PERIPHERALITY_Z_THRESHOLD,
-)
 
 ReadCsv = Callable[..., "pd.DataFrame | None"]
 SaveOG = Callable[[str, str], None]
@@ -226,7 +223,7 @@ def domain_outlier_pca(
     ogs_df: pd.DataFrame,
     read_csv: ReadCsv,
     save: SaveOG,
-    qflags: dict,
+    selection: dict,
 ) -> bool:
     len_n_sd = cfg.analysis.filters.length_sd
     len_pad = cfg.analysis.filters.length_pad_aa
@@ -262,9 +259,6 @@ def domain_outlier_pca(
             if flag_col in df.columns
             else pd.Series([False] * len(df), index=df.index)
         )
-        # FDR q-flag lookup from cross_modality.csv (passed in as `qflags`).
-        # Falls back to all-False when cross_modality isn't available — PCA
-        # degrades to the old z-only view.
         id_col = (
             "protein_id" if "protein_id" in df.columns else ("id" if "id" in df.columns else None)
         )
@@ -275,21 +269,14 @@ def domain_outlier_pca(
             s = str(raw_id)
             return s.split("|", 1)[0] if "|" in s else s
 
-        if id_col is not None:
-            # Default-arg binding of the loop vars (og/dom_label) — the apply runs
-            # immediately, so this is behaviour-identical and silences B023.
-            q_mask = df[id_col].apply(
-                lambda raw, _og=og, _dl=dom_label: qflags.get(
-                    (_og, _dl, _accession_of(raw), "physchem"), False
-                )
+        if selection and id_col is not None:
+            z_mask = df[id_col].apply(
+                lambda raw, _og=og, _dl=dom_label: selection.get(
+                    (_og, _dl, _accession_of(raw), "physchem"), (None, False)
+                )[1]
             )
-        else:
-            q_mask = pd.Series([False] * len(df), index=df.index)
-        # Partition into the 4 categories (matches the tree-ring scheme).
         kind = pd.Series("none", index=df.index)
-        kind[z_mask & ~q_mask] = "z"
-        kind[~z_mask & q_mask] = "q"
-        kind[z_mask & q_mask] = "both"
+        kind[z_mask] = "z"
         # Non-outliers: default blue cloud.
         none_idx = kind == "none"
         ax.scatter(
@@ -301,15 +288,14 @@ def domain_outlier_pca(
             edgecolor="white",
             linewidth=0.4,
         )
-        # Outlier groups: red (z-only), tab:blue (q-only), purple (both).
-        # Same convention as the multi-modality tree rings + sparkline outlines.
-        kind_colors = {"z": sty["outlier_z"], "q": sty["outlier_q"], "both": sty["outlier_both"]}
+        # Selected-score flags use the same red outline as tree rings.
+        kind_colors = {"z": sty["outlier_z"]}
         for k, kcolor in kind_colors.items():
             idx = kind == k
             n_k = int(idx.sum())
             if n_k == 0:
                 continue
-            label = {"z": "z-only", "q": "q-only", "both": "z+q"}[k]
+            label = "above screening cutoff"
             ax.scatter(
                 df.loc[idx, "pc1"],
                 df.loc[idx, "pc2"],
@@ -488,11 +474,21 @@ def _tmseq_regression_annot(ax, x, y, *, color, label=None) -> None:
 
 
 def _tmseq_outlier_accessions(
-    og: str, domain_label: str, cfg: Config, read_csv: ReadCsv
+    og: str, domain_label: str, cfg: Config, read_csv: ReadCsv, selection: dict | None = None
 ) -> tuple[set, set]:
     """Return (structural_outliers, patristic_outliers) accession sets for one
     (OG, domain), reading the per-OG peripherality CSVs. Missing modality or
     missing rows → empty set (no recolour applied)."""
+    if selection:
+
+        def hits(modality):
+            return {
+                acc
+                for (row_og, _, acc, mod), (_, flag, source) in selection.items()
+                if row_og == og and mod == modality and source == domain_label and flag
+            }
+
+        return hits("structural"), hits("patristic")
     struct_out: set[str] = set()
     patr_out: set[str] = set()
 
@@ -526,7 +522,13 @@ def _tmseq_outlier_accessions(
 
 
 def tm_vs_seq_divergence(
-    og: str, cfg: Config, sty: dict, ogs_df: pd.DataFrame, read_csv: ReadCsv, save: SaveOG
+    og: str,
+    cfg: Config,
+    sty: dict,
+    ogs_df: pd.DataFrame,
+    read_csv: ReadCsv,
+    save: SaveOG,
+    selection: dict | None = None,
 ) -> int:
     """Per-(OG, domain) TM-score vs sequence-divergence scatter, coloured by
     structural / patristic outlier membership. Returns the number of (OG, domain)
@@ -534,7 +536,7 @@ def tm_vs_seq_divergence(
     color_kept = sty["tm_kept"]
     color_length = sty["tm_length"]
     color_struct = sty["outlier_z"]
-    color_patr = sty["outlier_q"]
+    color_patr = sty["outlier_secondary"]
     color_both = sty["outlier_both"]
 
     n_dom = int(ogs_df.loc[ogs_df["orthogroup"] == og, "n_clusters"].iloc[0])
@@ -570,7 +572,7 @@ def tm_vs_seq_divergence(
             length_pair = np.zeros(len(pairs_df), dtype=bool)
 
         # Modality outlier sets for this (OG, domain)
-        struct_out, patr_out = _tmseq_outlier_accessions(og, domain_label, cfg, read_csv)
+        struct_out, patr_out = _tmseq_outlier_accessions(og, domain_label, cfg, read_csv, selection)
 
         # Per-pair: does either member sit in the structural/patristic outlier set?
         acc_a = pairs_df["acc_a"].astype(str).to_numpy()
@@ -704,9 +706,15 @@ def _arch_color_for_labels(labels: list[str], sty: dict) -> dict[str, tuple]:
     return out
 
 
-def _arch_outlier_proteins(og: str, cfg: Config, read_csv: ReadCsv) -> set[str]:
-    """Union of accessions whose z > threshold in ANY domain, across ALL THREE
+def _arch_outlier_proteins(
+    og: str, cfg: Config, read_csv: ReadCsv, selection: dict | None = None
+) -> set[str]:
+    """Union of accessions whose z >= threshold in ANY domain, across ALL THREE
     modalities (physchem, patristic, structural)."""
+    if selection:
+        return {
+            acc for (row_og, _, acc, _), (_, flag, _) in selection.items() if row_og == og and flag
+        }
     flagged: set[str] = set()
     modalities = [
         (
@@ -730,18 +738,26 @@ def _arch_outlier_proteins(og: str, cfg: Config, read_csv: ReadCsv) -> set[str]:
         if df is None or df.empty or acc_col not in df.columns or z_col not in df.columns:
             continue
         z = pd.to_numeric(df[z_col], errors="coerce")
-        hits = df.loc[z > PERIPHERALITY_Z_THRESHOLD, acc_col].dropna().unique()
+        hits = df.loc[z >= cfg.analysis.thresholds.peripherality_z, acc_col].dropna().unique()
         flagged.update(map(str, hits))
     return flagged
 
 
 def _arch_domain_outlier_flags(
-    og: str, cfg: Config, read_csv: ReadCsv
+    og: str, cfg: Config, read_csv: ReadCsv, selection: dict | None = None
 ) -> dict[tuple[str, str], tuple[bool, bool, bool]]:
     """For each (accession, domain_label), per-modality outlier flags in the
     SAME ORDER as the multi-modality tree (patristic, physchem, structural)."""
-    threshold = PERIPHERALITY_Z_THRESHOLD
+    threshold = cfg.analysis.thresholds.peripherality_z
     flags: dict[tuple[str, str], list[bool]] = {}
+
+    if selection:
+        for (row_og, _, acc, mod), (_, flag, source) in selection.items():
+            if row_og == og and flag and isinstance(source, str):
+                flags.setdefault((acc, source), [False, False, False])[
+                    MODALITY_ORDER.index(mod)
+                ] = True
+        return {k: tuple(v) for k, v in flags.items()}
 
     def _mark(acc_col: str, z_col: str, uri: str, modality_idx: int):
         df = read_csv(uri)
@@ -750,7 +766,7 @@ def _arch_domain_outlier_flags(
         if acc_col not in df.columns or z_col not in df.columns:
             return
         z = pd.to_numeric(df[z_col], errors="coerce")
-        hits = df.loc[z > threshold]
+        hits = df.loc[z >= threshold]
         for _, r in hits.iterrows():
             key = (str(r[acc_col]), str(r.get("domain", "")))
             flags.setdefault(key, [False, False, False])[modality_idx] = True
@@ -823,7 +839,9 @@ def _arch_draw_protein_row(
         placed.append(mid)
 
 
-def architecture(og: str, cfg: Config, sty: dict, read_csv: ReadCsv, save: SaveOG) -> bool:
+def architecture(
+    og: str, cfg: Config, sty: dict, read_csv: ReadCsv, save: SaveOG, selection: dict | None = None
+) -> bool:
     manifest = read_csv(paths.domain_manifest(og, cfg=cfg), sep="\t", comment="#")
     if manifest is None or manifest.empty or "accession" not in manifest.columns:
         return False
@@ -863,8 +881,8 @@ def architecture(og: str, cfg: Config, sty: dict, read_csv: ReadCsv, save: SaveO
     all_labels = sorted(manifest["domain_label"].astype(str).unique())
     colors = _arch_color_for_labels(all_labels, sty)
 
-    outlier_accs = _arch_outlier_proteins(og, cfg, read_csv)
-    outlier_flags = _arch_domain_outlier_flags(og, cfg, read_csv)
+    outlier_accs = _arch_outlier_proteins(og, cfg, read_csv, selection)
+    outlier_flags = _arch_domain_outlier_flags(og, cfg, read_csv, selection)
 
     fig, ax = plt.subplots(figsize=(14, max(2.0, 0.30 * n)))
     bar_height = 0.7
@@ -1089,7 +1107,7 @@ def _draw_annotated_tree_multi(
     tip_marker_size: int = 30,
 ):
     """Render the domain tree with N (1-3) modality dots per tip, each coloured
-    on its own diverging scale and ringed (red=z-only, blue=q-only, purple=both)
+    on its own diverging scale and ringed red when above the selected score cutoff
     when flagged. Modalities are drawn left-to-right in the order given."""
     t, leaves, xof, yof = _tree_layout(tree)
     n_leaves = len(leaves)
@@ -1162,8 +1180,6 @@ def _draw_annotated_tree_multi(
             if ring_kind is not None:
                 ring_colors = {
                     "z": sty["outlier_z"],
-                    "q": sty["outlier_q"],
-                    "both": sty["outlier_both"],
                 }
                 ax.plot(
                     xi,
@@ -1240,7 +1256,7 @@ def domain_trees(
     ogs_df: pd.DataFrame,
     read_csv: ReadCsv,
     save: SaveOG,
-    qflags: dict,
+    selection: dict,
 ) -> int:
     """Per-(OG, domain) multi-modality annotated trees. Returns the number of
     domain trees drawn for this OG."""
@@ -1259,7 +1275,15 @@ def domain_trees(
     # Load all three modality frames once per OG.
     modality_frames: dict[str, tuple[pd.DataFrame, str, str]] = {}
     for name in MODALITY_ORDER:
-        df, acc_col, z_col = _load_modality_zmap(og, name, cfg, read_csv)
+        if selection:
+            records = [
+                {"domain": dom, "accession": acc, "z": z}
+                for (row_og, dom, acc, mod), (z, _, _) in selection.items()
+                if row_og == og and mod == name
+            ]
+            df, acc_col, z_col = pd.DataFrame(records), "accession", "z"
+        else:
+            df, acc_col, z_col = _load_modality_zmap(og, name, cfg, read_csv)
         if df is None or df.empty or acc_col not in df.columns or z_col not in df.columns:
             continue
         modality_frames[name] = (df, acc_col, z_col)
@@ -1323,17 +1347,14 @@ def domain_trees(
                             strict=False,
                         )
                     )
-                    # `outlier_kind[acc]` → 'z' | 'q' | 'both' depending on which
-                    # test fired. Missing key means not an outlier.
                     for acc, z in zmap.items():
-                        z_flag = pd.notna(z) and z > PERIPHERALITY_Z_THRESHOLD
-                        q_flag = qflags.get((og, dom_label, str(acc), name), False)
-                        if z_flag and q_flag:
-                            outlier_kind[acc] = "both"
-                        elif z_flag:
+                        if selection:
+                            flag = selection.get((og, dom_label, str(acc), name), (None, False))[1]
+                        else:
+                            threshold = cfg.analysis.thresholds.peripherality_z
+                            flag = pd.notna(z) and z >= threshold
+                        if flag:
                             outlier_kind[acc] = "z"
-                        elif q_flag:
-                            outlier_kind[acc] = "q"
             vmin, vmax = og_vrange.get(name, (-1.0, 1.0))
             modalities_for_domain.append(
                 {
@@ -1345,6 +1366,7 @@ def domain_trees(
                     "vmin": vmin,
                     "vmax": vmax,
                     "cbar_label": MODALITY_LABELS[name]
+                    + (" (selected basis)" if selection else "")
                     + (no_data_reason if not has_data_here else ""),
                 }
             )
@@ -1437,7 +1459,9 @@ def _layout_species_tree_with_rows(species_tree, accs_by_species):
     return t, x_of, y_of, protein_rows
 
 
-def species_architecture(og: str, cfg: Config, sty: dict, read_csv: ReadCsv, save: SaveOG) -> bool:
+def species_architecture(
+    og: str, cfg: Config, sty: dict, read_csv: ReadCsv, save: SaveOG, selection: dict | None = None
+) -> bool:
     manifest = read_csv(paths.domain_manifest(og, cfg=cfg), sep="\t", comment="#")
     if manifest is None or manifest.empty or "accession" not in manifest.columns:
         return False
@@ -1479,8 +1503,8 @@ def species_architecture(og: str, cfg: Config, sty: dict, read_csv: ReadCsv, sav
     fig, ax = plt.subplots(figsize=(18, max(3.0, 0.25 * n)))
     all_labels = sorted(manifest["domain_label"].astype(str).unique())
     colors = _arch_color_for_labels(all_labels, sty)
-    outlier_accs = _arch_outlier_proteins(og, cfg, read_csv)
-    outlier_flags = _arch_domain_outlier_flags(og, cfg, read_csv)
+    outlier_accs = _arch_outlier_proteins(og, cfg, read_csv, selection)
+    outlier_flags = _arch_domain_outlier_flags(og, cfg, read_csv, selection)
 
     arch_max_len = max(full_lengths.get(acc, 1) for acc, _, _ in protein_rows)
     raw_xmax_tree = max(x_of.values()) if x_of else 1.0
@@ -1679,7 +1703,7 @@ def _layout_gene_tree_with_rows(tree, accessions_in_og):
 
 
 def gene_tree_architecture(
-    og: str, cfg: Config, sty: dict, read_csv: ReadCsv, save: SaveOG
+    og: str, cfg: Config, sty: dict, read_csv: ReadCsv, save: SaveOG, selection: dict | None = None
 ) -> bool:
     manifest = read_csv(paths.domain_manifest(og, cfg=cfg), sep="\t", comment="#")
     if manifest is None or manifest.empty or "accession" not in manifest.columns:
@@ -1725,8 +1749,8 @@ def gene_tree_architecture(
     fig, ax = plt.subplots(figsize=(18, max(3.0, 0.25 * n)))
     all_labels = sorted(manifest["domain_label"].astype(str).unique())
     colors = _arch_color_for_labels(all_labels, sty)
-    outlier_accs = _arch_outlier_proteins(og, cfg, read_csv)
-    outlier_flags = _arch_domain_outlier_flags(og, cfg, read_csv)
+    outlier_accs = _arch_outlier_proteins(og, cfg, read_csv, selection)
+    outlier_flags = _arch_domain_outlier_flags(og, cfg, read_csv, selection)
 
     arch_max_len = max(full_lengths.get(acc, 1) for acc, _, _ in protein_rows)
     raw_xmax_tree = max(x_of.values()) if x_of else 1.0
@@ -1881,7 +1905,7 @@ def render_og(
     ogs_df: pd.DataFrame,
     read_csv: ReadCsv,
     save: SaveOG,
-    qflags: dict,
+    selection: dict,
     effective_mode: str,
 ) -> None:
     """Render every per-OG figure for one orthogroup, in the notebook's cell
@@ -1889,13 +1913,13 @@ def render_og(
     (tm_vs_seqid, patristic_orig_vs_time, tm_vs_seq_divergence) are gated on
     ``effective_mode``. This is the unit the Batch per-OG figure step fans out —
     one call per task."""
-    domain_outlier_pca(og, cfg, sty, ogs_df, read_csv, save, qflags)
+    domain_outlier_pca(og, cfg, sty, ogs_df, read_csv, save, selection)
     rf_per_domain(og, cfg, sty, read_csv, save)
-    domain_trees(og, cfg, sty, ogs_df, read_csv, save, qflags)
-    architecture(og, cfg, sty, read_csv, save)
-    species_architecture(og, cfg, sty, read_csv, save)
-    gene_tree_architecture(og, cfg, sty, read_csv, save)
+    domain_trees(og, cfg, sty, ogs_df, read_csv, save, selection)
+    architecture(og, cfg, sty, read_csv, save, selection)
+    species_architecture(og, cfg, sty, read_csv, save, selection)
+    gene_tree_architecture(og, cfg, sty, read_csv, save, selection)
     if effective_mode == "full":
         tm_vs_seqid(og, cfg, sty, read_csv, save)
         patristic_orig_vs_time(og, cfg, sty, read_csv, save)
-        tm_vs_seq_divergence(og, cfg, sty, ogs_df, read_csv, save)
+        tm_vs_seq_divergence(og, cfg, sty, ogs_df, read_csv, save, selection)

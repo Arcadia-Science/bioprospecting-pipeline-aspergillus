@@ -129,7 +129,7 @@ python -m aspergillus_bioutility.steps.tm_scores \
     --parallel 16
 ```
 
-The `analysis.thresholds.fdr_alpha` configuration setting (default `0.05`) controls the heuristic Benjamini–Hochberg threshold for the legacy `is_*_outlier_fdr` flags. These use uncalibrated normal-tail scores; `0.05` is not a validated false discovery rate target.
+Triage uses `analysis.thresholds.peripherality_z` for both score scales. The retired `fdr_alpha` key has no effect.
 
 Internally:
 
@@ -338,14 +338,21 @@ This split keeps the heavy artifacts on S3 (so the local repo doesn't carry ~200
 - **Structural peripherality** — per-`(OG, domain, accession)` at `paths.structural_peripherality(og)`. MAD-z of mean TM-score from a full all-vs-all alignment of the sliced domain PDBs, computed against a **length-matched baseline**: members whose ungapped domain length sits outside `mean ± (2·SD + 5 aa)` are excluded from both the baseline and from receiving a z-score (TM-align is strongly length-sensitive), and carry `length_filtered=True` in the per-OG CSV — `cross_modality.csv` propagates this flag so consumers can see why a structural z came back NaN. Per-pair detail (TM + MSA-derived sequence identity + length-outlier flags) lives in `paths.domain_tm_pairs(og, domain)`; the figures notebook reads it to render the per-`(OG, domain)` TM-vs-sequence-divergence scatter that ports the legacy `domain_splitting` notebook's `plot_domain`.
 - **Robinson-Foulds discordance** is per-`(OG, domain)` in `paths.domain_rf_combined_local()`; kept as a side table (`rf_top.csv`) for drill-down rather than joined into the per-protein cross-modality view.
 
-The cross-modality join (`cross_modality.csv`) is per-`(OG, domain, accession)` and carries **two parallel sets of flags**:
+The cross-modality join (`cross_modality.csv`) carries original and rescaled
+scores and matching cutoff flags, raw effects, within-modality effect percentiles,
+and scale-quality diagnostics. It computes no p/q values or FDR flags.
 
-1. **z-threshold flagging** — `physchem_z` · `patristic_z` · `structural_z` with the corresponding `is_*_outlier` flags and `n_modalities_flagging ∈ {0,1,2,3}`. Threshold is `z ≥ 3.5` (the per-modality `DEFAULT_*_Z_THRESHOLD`).
-2. **Heuristic normal-tail/BH flagging** — for each modality, the one-sided upper-tail p-value of the standard normal at z (`0.5 · erfc(z/√2)`) is computed across every `(OG, domain, accession)` row, Benjamini–Hochberg-adjusted within the modality, and the row is flagged `is_*_outlier_fdr` when `q ≤ DEFAULT_FDR_ALPHA` (default `0.05`, configured by `analysis.thresholds.fdr_alpha`). The cross-modality variant `n_modalities_flagging_fdr ∈ {0,1,2,3}` counts heuristic BH-flagged modalities; `min_q` is the per-row minimum across modalities.
+`z` ranks by original flag count and maximum score; `z_rescaled` uses rescaled
+flags and maximum score; `effect` ranks directly by effect percentile and retains
+original flags as context. Each row records `score_basis` and `sort_by`.
+`asp_core.selection` supplies the shared selection/ranking rules for gallery,
+MCP, plots and briefs. Missing scores never flag. CSV export schema 2 retains
+both scales. Legacy p/q fields are ignored when reading older exports.
 
-The historical **gold tier** is the descriptive rule `n_modalities_flagging ≥ 2` AND `n_modalities_flagging_fdr ≥ 2`. Both flag sets derive from the same original scores. Neither the z threshold nor the uncalibrated normal-tail/BH values establishes an absolute effect size or a false discovery rate guarantee; the modalities are not assumed statistically independent. Legacy `p`, `q`, and `*_fdr` names remain for compatibility. UniProt gene names + protein descriptions + species are joined in from `rest.uniprot.org/uniprotkb/search` in a single batched query, cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json` so iterating on thresholds is free after the first call.
-
-The 3.5 threshold matches the figures notebook's tip-ring + red-label highlighting cutoff, so data and plots are in lock-step. Estimating the median and MAD within finite families prevents interpreting this threshold as a standard-normal tail probability, even with Gaussian raw data. Set `analysis.thresholds.peripherality_z` to change the triage z cutoff; rerunning `make triage` refreshes its boolean flags and shortlists without recomputing the scores. Set `analysis.thresholds.fdr_alpha` separately for the heuristic BH cutoff.
+Set `analysis.thresholds.peripherality_z` (default 3.5) to change the screening
+cutoff and rerun triage; the matching flags are refreshed without recomputing
+scores. Regenerate figures to update static plots. No cutoff supplies calibrated
+error-rate control. UniProt annotations are cached locally as before.
 
 The step works in both run modes — it just skips modalities whose summary CSV doesn't exist (so a `domain_only` triage uses physchem + patristic + structural + RF; a `full` triage will also pick up whole-protein property outliers, TM-score deviations, and patristic discordance once the full pipeline runs).
 

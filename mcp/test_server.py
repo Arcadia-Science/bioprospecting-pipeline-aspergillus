@@ -395,9 +395,9 @@ _PACKET_ROW = {
     "physchem_z": 13.05,
     "patristic_z": 0.33,
     "structural_z": 0.19,
-    "is_physchem_outlier_fdr": True,
-    "is_patristic_outlier_fdr": False,
-    "is_structural_outlier_fdr": False,
+    "is_physchem_outlier": True,
+    "is_patristic_outlier": False,
+    "is_structural_outlier": False,
     "phys_drivers": {"molar_ext_coeff_reduced": -4.9, "gravy_kyte_doolittle": 1.37},
     "phys_drivers_attr_share": {"molar_ext_coeff_reduced": 0.41, "gravy_kyte_doolittle": 0.18},
     "protein_domain_signature": "domain1:o--|domain2:-o-",
@@ -1004,3 +1004,66 @@ def test_packet_hash_tracks_direction_and_signature(_packet_env):
     assert server._packet_hash(changed) != original
     packet["finding"]["drivers"][0]["z"] -= 0.001
     assert server._packet_hash(packet) == original
+
+
+@pytest.mark.parametrize("kind", ["json", "csv", "html"])
+def test_legacy_probability_fields_do_not_drive_loaded_queries(tmp_path, monkeypatch, kind):
+    import csv
+
+    from asp_core.selection import is_probability_field
+
+    row = dict(
+        _PACKET_ROW,
+        physchem_q=1.0,
+        is_physchem_outlier_fdr=False,
+        structural_q=0.0,
+        is_structural_outlier_fdr=True,
+        n_mod=3,
+        n_mod_fdr=3,
+        signature="all_three",
+    )
+    source = tmp_path / f"legacy.{kind}"
+    if kind == "csv":
+        with source.open("w") as f:
+            writer = csv.DictWriter(f, fieldnames=list(row))
+            writer.writeheader()
+            writer.writerow(row)
+        loader = server._load_from_csv
+    else:
+        payload = json.dumps({"triage": [row]})
+        source.write_text(
+            payload
+            if kind == "json"
+            else f'<script id="gallery-data" type="application/json">{payload}</script>'
+        )
+        loader = server._read_json if kind == "json" else server._read_html
+    data = server._load_cached(str(source), loader)
+    loaded = data["triage"][0]
+    assert loaded["signature"] == "physchem_only"
+    assert loaded["n_mod"] == 1
+    assert not any(is_probability_field(k) for k in loaded)
+    monkeypatch.setattr(server, "_load_data", lambda: data)
+    assert server.query_outlier_domains(signature="physchem_only")["total_matched"] == 1
+    assert server.get_outlier_summary()["signature_counts"] == {"physchem_only": 1}
+
+
+def test_rescaled_query_and_detail_use_selected_scores_and_copy(monkeypatch):
+    row = dict(
+        _PACKET_ROW,
+        score_basis="z_rescaled",
+        sort_by="z_rescaled",
+        structural_z_rescaled=5,
+        is_structural_outlier_rescaled=True,
+        structural_source_domain="domain2_copy1",
+        structural_rescaled_source_domain="domain2_copy2",
+    )
+    monkeypatch.setattr(server, "_load_data", lambda: {"triage": [row]})
+    monkeypatch.setattr(server, "_fetch_structure_confidence", lambda acc, og, domain: domain)
+    assert server.query_outlier_domains(min_max_z=6)["total_matched"] == 0
+    compact = server.query_outlier_domains(signature="structural_only")["domains"][0]
+    assert compact["n_mod"] == 1
+    detail = server.get_domain_detail(row["accession"])
+    assert detail["axes"]["structural"]["z"] == 5
+    assert detail["axes"]["physchem"]["z"] is None
+    assert detail["structure_confidence"] == "domain2_copy2"
+    assert "Incomplete" in detail["interpretation"]

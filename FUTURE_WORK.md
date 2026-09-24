@@ -1,13 +1,11 @@
 # Future work 
 ## Open items
 
-- **Calibrate the outlier null before claiming FDR control.** The current normal-tail/BH
-  columns and `*_fdr` flags are heuristic. Finite-family estimated MAD z-scores do not have
-  standard-normal tails even for Gaussian raw data; skew, phylogenetic dependence, and copy
-  selection also need to be represented in a defensible null. Validate p-values and error
-  rates under that null before restoring a 5% FDR claim. Changing BH to a more conservative
-  correction alone does not calibrate its inputs. Scores, thresholds, and rankings remain
-  unchanged by the 2026-09-24 interpretation correction.
+- **Calibrate the outlier null before introducing statistical tests.** Uncalibrated
+  normal-tail p/q values and FDR flags have been removed. Any future test must
+  account for finite-family median/MAD estimation, skew, shared ancestry and copy
+  selection, and validate its error rates. Changing the multiple-testing
+  correction alone cannot calibrate its inputs.
 
 - **Domain splitting drops structureless members.** The fold-CATH method is structure-only:
   members without an AlphaFold model are skipped, so low-coverage OGs under-cover their members.
@@ -44,7 +42,7 @@
   **1224.8**. For scale, the other two modalities top out at 24.8 (physchem, 2 rows > 20) and 36.7
   (patristic, 5 rows > 20). Worst-affected orthogroups: OG0004358 (16 rows), OG0004356 (8),
   OG0004853 (8), OG0002333 (6), OG0001759 (6). A z of 1224 is not a signal, and these rows enter the
-  BH pool and the cross-modality shortlist: trial40 z-flags 466 structural rows against 101 physchem
+  cross-modality shortlist: trial40 z-flags 466 structural rows against 101 physchem
   and 167 patristic, so the structural modality plausibly dominates the shortlist on the strength of
   a numerical artifact.
 
@@ -70,8 +68,7 @@
      z falls 1,807 → 443.9 and cross-family comparability 3.04 → 2.56 (physchem reference 1.40).
      Patristic gained the same treatment on `sqrt(mean_dist)`.
   2. Done, as option 2 describes — `<modality>_degenerate_scale` marks a family whose MAD is below
-     1% of the corpus median, **marked and never dropped**, since dropping would shrink the BH
-     denominator and loosen the threshold for every other row. Measured on the scale the rescaled z
+     1% of the corpus median, **marked and never dropped**, to retain their raw effects and quality context. Measured on the scale the rescaled z
      actually divides by, not on raw TM.
   3. Done — `test_degenerate_scale_marks_only_the_pathologically_tight_group` and
      `test_structural_degenerate_scale_is_judged_on_the_log_scale_not_raw_tm` are exactly that

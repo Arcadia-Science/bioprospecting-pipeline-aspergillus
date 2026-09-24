@@ -138,8 +138,8 @@ process AGGREGATE_DISCORDANCE {
 // Triage reduce. S3-native: reads the summary driver tables (domain_index,
 // domain_consensus_outliers, msa_complexity_index) + per-OG artifacts per
 // `driver_source`, writes cross_modality (+ the shortlist tables) and mirrors
-// them to S3 — the FDR overlays the per-OG figures need. `summaries` gates
-// ordering. Corpus-global (BH-FDR + top-N ranking), so it stays one task.
+// them to S3 — the selected-score overlays the per-OG figures need. `summaries` gates
+// ordering. Corpus-global (effect percentiles + top-N ranking), so it stays one task.
 process TRIAGE {
     tag "triage"
     input:

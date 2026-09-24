@@ -135,8 +135,12 @@ def test_gallery_keeps_precision_for_sorting_equal_display_values(tmp_path, cfg_
     out = tmp_path / "gallery.html"
     fig_lib.generate_gallery(cfg=cfg_local, aggregate_uris=[], per_og_uris={}, output_path=out)
     html = out.read_text()
+    # Parse the whole generated script too, including detail-panel renderers.
+    script = tmp_path / "gallery.js"
+    script.write_text(html.split("<script>")[-1].split("</script>")[0])
+    subprocess.run([node, "--check", str(script)], capture_output=True, text=True, check=True)
     layout = html[html.index("const COL =") : html.index("// Physchem driver features")]
-    formatting = html[html.index("function fmtQ(") : html.index("// ---------- DataTable init")]
+    formatting = html[html.index("function fmtZ(") : html.index("// ---------- DataTable init")]
     setup = html[html.index("let dt = null;") : html.index("    // Candidate filter chips")]
     # jQuery/DOM stubs capture the actual generated DataTables options. The
     # unrelated sparkline and click handlers do not participate in sorting.
@@ -502,7 +506,10 @@ def test_tm_plots_use_copy_evidence_and_reject_ambiguous_legacy(cfg_local, monke
         y = plots.plt.gcf().axes[0].collections[0].get_offsets()[0, 1]
         saved.append((name, y))
 
-    sty = {k: "#333333" for k in ("tm_kept", "tm_length", "outlier_z", "outlier_q", "outlier_both")}
+    sty = {
+        k: "#333333"
+        for k in ("tm_kept", "tm_length", "outlier_z", "outlier_secondary", "outlier_both")
+    }
     count = plots.tm_vs_seq_divergence(
         "OG1", cfg_local, sty, pd.DataFrame([{"orthogroup": "OG1", "n_clusters": 1}]), read, save
     )
@@ -510,3 +517,73 @@ def test_tm_plots_use_copy_evidence_and_reject_ambiguous_legacy(cfg_local, monke
     assert saved == (
         [("domain1_tm_vs_seq.png", 0.9), ("domain1_copy2_tm_vs_seq.png", 0.2)] if labeled else []
     )
+
+
+def test_rescaled_selection_survives_gallery_export_and_plot_lookup(
+    tmp_path, cfg_local, monkeypatch
+):
+    import pandas as pd
+    from asp_core.selection import is_probability_field
+    from aspergillus_bioutility.steps import figure_og
+
+    frame = pd.DataFrame(
+        {
+            "orthogroup": ["OG1"] * 2,
+            "domain": ["domain1"] * 2,
+            "accession": ["original", "rescaled"],
+            "score_basis": ["z_rescaled"] * 2,
+            "sort_by": ["z_rescaled"] * 2,
+            "structural_z": [100, 1],
+            "is_structural_outlier": [True, False],
+            "structural_z_rescaled": [1, 5],
+            "is_structural_outlier_rescaled": [False, True],
+            "structural_q": [0, 1],
+            "is_structural_outlier_fdr": [True, False],
+            "structural_effect": [0.01, 0.1],
+            "structural_effect_pct": [0.2, 0.9],
+            "structural_degenerate_scale": [True, False],
+        }
+    )
+    source = tmp_path / "cross.csv"
+    frame.to_csv(source, index=False)
+    rows = fig_lib._load_triage_rows(source)
+    assert [r["accession"] for r in rows] == ["rescaled", "original"]
+    assert rows[0]["signature"] == "structural_only"
+    assert rows[1]["signature"] == "none"
+    dest = tmp_path / "outlier_summary.csv"
+    fig_lib.write_outlier_summary_csv(rows, {}, dest, cfg=cfg_local)
+    exported = pd.read_csv(dest).set_index("accession")
+    assert not any(is_probability_field(c) for c in exported.columns)
+    assert exported.loc["original", "structural_z"] == 100
+    assert exported.loc["original", "structural_effect"] == 0.01
+    assert exported.loc["original", "structural_degenerate_scale"]
+    assert exported.loc["rescaled", "selected_structural_z"] == 5
+    monkeypatch.setattr(figure_og, "_read_driver_csv", lambda uri: frame)
+    selected = figure_og._load_selection(cfg_local, "local")
+    assert selected[("OG1", "domain1", "original", "structural")] == (1, False, "domain1")
+    assert selected[("OG1", "domain1", "rescaled", "structural")] == (5, True, "domain1")
+    assert selected[("OG1", "domain1", "rescaled", "physchem")] == (None, False, "domain1")
+
+
+def test_companion_plots_follow_selected_copy_flags(cfg_local):
+    from aspergillus_bioutility.lib.figures import plots
+
+    selected = {
+        ("OG1", "domain1", "A", "structural"): (5, True, "domain1_copy2"),
+        ("OG1", "domain1", "A", "patristic"): (1, False, "domain1"),
+        ("OG1", "domain1", "B", "structural"): (None, False, "domain1"),
+    }
+
+    def no_source_read(uri):
+        raise AssertionError("selected flags must override upstream flags")
+
+    assert plots._arch_outlier_proteins("OG1", cfg_local, no_source_read, selected) == {"A"}
+    assert plots._arch_domain_outlier_flags("OG1", cfg_local, no_source_read, selected) == {
+        ("A", "domain1_copy2"): (False, False, True)
+    }
+    assert plots._tmseq_outlier_accessions(
+        "OG1", "domain1", cfg_local, no_source_read, selected
+    ) == (set(), set())
+    assert plots._tmseq_outlier_accessions(
+        "OG1", "domain1_copy2", cfg_local, no_source_read, selected
+    ) == ({"A"}, set())

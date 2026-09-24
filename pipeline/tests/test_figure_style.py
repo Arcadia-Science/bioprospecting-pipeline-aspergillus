@@ -18,7 +18,7 @@ from aspergillus_bioutility.lib.figures import style as fig_style
 _LEGACY_DEFAULT_STRINGS = {
     "nonoutlier": "lightsteelblue",
     "outlier_z": "red",
-    "outlier_q": "tab:blue",
+    "outlier_secondary": "tab:blue",
     "outlier_both": "purple",
     "hist_kept": "black",
     "hist_excluded": "0.6",

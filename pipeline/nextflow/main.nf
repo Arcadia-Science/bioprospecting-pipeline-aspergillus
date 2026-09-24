@@ -150,7 +150,7 @@ workflow {
     }
 
     // ---- reduces: triage -> per-OG figure fan-out -> figures aggregate ----
-    // triage writes cross_modality (the FDR overlays the per-OG figures need).
+    // triage writes cross_modality (the selected-score overlays the per-OG figures need).
     if (params.skip_triage) {
         // triage skipped: figures gate on the summaries; cross_modality is
         // assumed already on S3 from a prior triage (q-views degrade to z-only

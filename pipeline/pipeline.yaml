@@ -87,7 +87,6 @@ analysis:
       max_evalue: 1000           # subtyping all-vs-all foldseek -e
   thresholds:
     peripherality_z: 3.5         # MAD-z outlier cut, shared by physchem/patristic/structural (compute + triage)
-    fdr_alpha: 0.05              # Benjamini-Hochberg q cutoff
     rf: 0.5                      # normalised Robinson-Foulds discordance flag
     top_n: 500                   # per-modality top-N kept in triage
     min_shared_leaves: 8         # min shared leaves for an RF comparison to count

@@ -46,6 +46,8 @@ import random
 import sys
 from pathlib import Path
 
+from asp_core.selection import selected_flag, selected_score, selection_fields
+
 sys.path.insert(0, "scripts")
 sys.path.insert(0, "pipeline")
 
@@ -536,9 +538,17 @@ def build_detail(row, span, plddt) -> dict:
             for m in MODALITY_ORDER
             for end in ("start", "end")
         },
-        "signature": row.get("signature", ""),
+        "signature": selection_fields(row)["signature"],
+        "score_basis": selection_fields(row)["score_basis"],
         "axes": {
-            ax: {"z": _fnum(row.get(f"{ax}_z")), "q": _fnum(row.get(f"{ax}_q"))}
+            ax: {
+                "z": selected_score(row, ax),
+                "outlier_z": selected_flag(row, ax),
+                "z_original": _fnum(row.get(f"{ax}_z")),
+                "z_rescaled": _fnum(row.get(f"{ax}_z_rescaled")),
+                "effect": _fnum(row.get(f"{ax}_effect")),
+                "effect_pct": _fnum(row.get(f"{ax}_effect_pct")),
+            }
             for ax in MODALITY_ORDER
         },
         "phys_drivers": drivers,
@@ -794,7 +804,7 @@ def _init_brief(detail, out_path):
             "TODO — decisive reciprocal-mutant test",
         ],
         "caveats": [
-            "The signature is run-relative (BH over the run's OG set); z-scores are intrinsic."
+            "Signatures use the recorded score basis and screening cutoffs; they do not establish statistical significance."
         ],
         "applied": [{"domain": "TODO", "note": "TODO — tie to the family's established role"}],
         "footer": f"Frame: {detail['og']} {detail['domain']}, accession {detail['accession']}.",

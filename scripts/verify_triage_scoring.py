@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay PR #15's scored cohort against its pre-review implementation.
+"""Replay the scored cohort before and after removing p/q-based selection.
 
 From the repo root, with the pipeline environment installed:
     python scripts/verify_triage_scoring.py --fetch --cache-dir /tmp/triage-inputs \
@@ -39,7 +39,7 @@ from aspergillus_bioutility.lib import triage
 from aspergillus_bioutility.lib.peripherality_common import _mad_z
 
 RUN_ID = "2026_08_human473"
-BASELINE = "867cd5ee776e3ebbd06cbc343afa524865316440"
+BASELINE = "7bf2e099096c2374f1b4dd819a2f056121af810d"
 REPO = Path(__file__).resolve().parents[1]
 MODALITIES = ("physchem", "patristic", "structural")
 KEY = ["orthogroup", "domain", "accession"]
@@ -219,7 +219,7 @@ def compare(cache: Path, output: Path) -> dict:
                     patristic_z_threshold=3.5,
                     structural_z_threshold=3.5,
                     rf_threshold=0.5,
-                    fdr_alpha=0.05,
+                    **({"fdr_alpha": 0.05} if name == "before" else {}),
                     skip_gene_lookup=True,
                     sort_by=ordering,
                 )
@@ -228,12 +228,13 @@ def compare(cache: Path, output: Path) -> dict:
         assert not after.duplicated(KEY).any()
         assert not any(c.endswith(("_x", "_y")) for c in after)
         unchanged = [
-            f"{m}_{s}" for m in MODALITIES for s in ("z", "z_rescaled", "p", "q", "p_censored")
+            f"{m}_{s}"
+            for m in MODALITIES
+            for s in ("z", "z_rescaled", "raw", "effect", "effect_pct", "degenerate_scale")
         ]
-        unchanged += [f"is_{m}_outlier{s}" for m in MODALITIES for s in ("", "_rescaled", "_fdr")]
+        unchanged += [f"is_{m}_outlier{s}" for m in MODALITIES for s in ("", "_rescaled")]
         unchanged += [
             "n_modalities_flagging",
-            "n_modalities_flagging_fdr",
             "n_modalities_flagging_rescaled",
         ]
         pd.testing.assert_frame_equal(
@@ -242,11 +243,9 @@ def compare(cache: Path, output: Path) -> dict:
             check_exact=True,
         )
         a, b = (list(map(tuple, table[KEY].values)) for table in (before, after))
-        if ordering != "effect":
-            assert a == b, f"{ordering}: row ordering changed"
         report["orderings"][ordering] = {
             "rows": len(after),
-            "scores_fdr_flags_identical": True,
+            "scores_effects_and_score_flags_identical": True,
             "identical_row_order": a == b,
             "top50_overlap": len(set(a[:50]) & set(b[:50])),
             "top500_overlap": len(set(a[:500]) & set(b[:500])),

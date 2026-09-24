@@ -784,8 +784,8 @@ def test_triage_writes_all_outputs(local_cfg, monkeypatch):
         assert out_paths[key].exists(), f"{key} not written"
 
     summary = out_paths["summary"].read_text()
-    assert "CROSS-MODALITY" in summary
-    assert "TRIPLE-FLAG" in summary
+    assert "Cross-modality counts" in summary
+    assert "All three modalities flagged" in summary
     assert "patristic" in summary
     assert "structural" in summary
 
@@ -929,130 +929,6 @@ def test_cli_runs_end_to_end_with_skip_gene_lookup(local_cfg, monkeypatch, moto_
     csv_key = f"{local_cfg.s3_prefix}/figures/outlier_summary.csv"
     assert csv_key in keys, f"fixture produced no summary CSV; assertions vacuous. keys={keys}"
     assert csv_key.replace(".csv", ".meta.json") in keys, keys
-
-
-# ---------------------------------------------------------------------------
-# FDR / BH machinery
-# ---------------------------------------------------------------------------
-
-
-def test_bh_qvalues_matches_scipy_on_known_input():
-    """Cross-check the in-house BH against scipy. If scipy isn't available
-    (older env), skip — the hand-rolled implementation is what runs in
-    production anyway."""
-    pytest.importorskip("scipy")
-    import numpy as np
-    from scipy.stats import false_discovery_control as scipy_bh
-
-    p = np.array([0.001, 0.008, 0.039, 0.041, 0.042, 0.06, 0.074, 0.205, 0.212, 0.216])
-    assert np.allclose(lib._bh_qvalues(p), scipy_bh(p, method="bh"))
-
-
-def test_bh_qvalues_propagates_nan():
-    """NaN p-values pass through as NaN; non-NaN entries are corrected as a
-    single family — so missing modality data doesn't dilute the multiple-
-    testing burden on the proteins we actually tested."""
-    import numpy as np
-
-    p = np.array([0.001, np.nan, 0.05, 0.5, np.nan])
-    q = lib._bh_qvalues(p)
-    assert np.isnan(q[1]) and np.isnan(q[4])
-    assert q[0] < q[2] < q[3]  # monotone in p (ignoring NaN positions)
-
-
-def test_apply_fdr_adds_pqf_columns():
-    """`_apply_fdr` produces `<modality>_p`, `<modality>_q`,
-    `is_<modality>_outlier_fdr` from a `<modality>_z` column."""
-    df = pd.DataFrame({"physchem_z": [4.5, 2.0, 1.0, 0.0, -1.0]})
-    out = lib._apply_fdr(df, "physchem_z", alpha=0.05)
-    assert {"physchem_p", "physchem_q", "is_physchem_outlier_fdr"} <= set(out.columns)
-    # z=4.5 → tiny p (~3e-6); should clear q ≤ 0.05 even after BH.
-    flagged = out["is_physchem_outlier_fdr"].astype(bool).tolist()
-    assert flagged == [True, False, False, False, False]
-    # p monotone in z (one-sided upper tail): larger z → smaller p.
-    p_sorted_by_z = out.sort_values("physchem_z", ascending=False)["physchem_p"].tolist()
-    assert p_sorted_by_z == sorted(p_sorted_by_z)
-
-
-def test_apply_fdr_handles_empty_and_missing_column():
-    """No crash on edge cases."""
-    assert lib._apply_fdr(pd.DataFrame(), "physchem_z").empty
-    df = pd.DataFrame({"other_col": [1, 2, 3]})
-    out = lib._apply_fdr(df, "physchem_z")
-    # No `physchem_z` column → returns df unchanged (no _p/_q added)
-    assert "physchem_p" not in out.columns
-
-
-def test_cross_modality_emits_fdr_columns_and_count():
-    """When the per-modality inputs carry `is_*_outlier_fdr` flags, the
-    cross-modality table aggregates them into `n_modalities_flagging_fdr`
-    and `min_q` exactly like the z-based counterparts."""
-    physchem = pd.DataFrame(
-        [
-            {
-                "orthogroup": "OG1",
-                "domain": "domain1",
-                "accession": "A1",
-                "physchem_z": 4.5,
-                "is_physchem_outlier": True,
-                "physchem_q": 0.001,
-                "is_physchem_outlier_fdr": True,
-            }
-        ]
-    )
-    patristic = pd.DataFrame(
-        [
-            {
-                "orthogroup": "OG1",
-                "domain": "domain1",
-                "accession": "A1",
-                "patristic_z": 5.0,
-                "is_patristic_outlier": True,
-                "patristic_q": 0.0005,
-                "is_patristic_outlier_fdr": True,
-            }
-        ]
-    )
-    structural = pd.DataFrame(
-        [
-            {
-                "orthogroup": "OG1",
-                "domain": "domain1",
-                "accession": "A1",
-                "structural_z": 2.0,
-                "is_structural_outlier": False,
-                "structural_q": 0.2,
-                "is_structural_outlier_fdr": False,
-            }
-        ]
-    )
-    cross = lib.cross_modality(physchem, patristic, structural)
-    row = cross.iloc[0]
-    assert row["n_modalities_flagging"] == 2
-    assert row["n_modalities_flagging_fdr"] == 2
-    assert row["min_q"] == 0.0005  # smallest q wins
-    # The new sort key puts FDR-flagged rows ahead of z-only flagged rows.
-    assert "n_modalities_flagging_fdr" in cross.columns
-
-
-def test_cross_modality_tolerates_missing_fdr_columns():
-    """Backward-compat: if the per-modality frames don't have FDR columns
-    (e.g. a legacy caller skipped `_apply_fdr`), cross_modality should still
-    work and emit `n_modalities_flagging_fdr = 0` for every row."""
-    physchem = pd.DataFrame(
-        [
-            {
-                "orthogroup": "OG1",
-                "domain": "domain1",
-                "accession": "A1",
-                "physchem_z": 4.5,
-                "is_physchem_outlier": True,
-            }
-        ]
-    )
-    cross = lib.cross_modality(physchem, pd.DataFrame(), pd.DataFrame())
-    assert "n_modalities_flagging_fdr" in cross.columns
-    assert (cross["n_modalities_flagging_fdr"] == 0).all()
 
 
 # ---------------------------------------------------------------------------
@@ -1594,17 +1470,15 @@ def _orderable_frame():
     return physchem, None, structural
 
 
-def test_sort_by_z_is_the_default_and_reproduces_the_pre_change_ordering():
-    """CHECKPOINT from the design note: on a corpus that HAS all the new columns,
-    `sort_by="z"` must reproduce the pre-change ordering row for row. If it does
-    not, one of the new aggregates has leaked into the default key."""
+def test_sort_by_z_uses_original_flags_then_score():
+    """Original score flags lead the default ordering, followed by maximum z."""
     physchem, patristic, structural = _orderable_frame()
     out = lib.cross_modality(physchem, patristic, structural)
 
-    # The key that shipped before any of the new columns existed.
+    # Current original-score ranking.
     expected = out.sort_values(
-        by=["n_modalities_flagging_fdr", "n_modalities_flagging", "max_z"],
-        ascending=[False, False, False],
+        by=["n_modalities_flagging", "max_z"],
+        ascending=[False, False],
         na_position="last",
     ).reset_index(drop=True)
 
@@ -1645,7 +1519,7 @@ def test_cross_modality_rejects_an_unknown_sort_by():
 
 
 def test_agreement_tier_always_outranks_the_tie_break():
-    """The two agreement counters lead EVERY ordering. A higher-scoring row in a
+    """The original agreement counter leads the default ordering. A row in a
     lower tier must never overtake a lower-scoring row in a higher tier."""
     physchem = pd.DataFrame(
         {
@@ -1668,71 +1542,6 @@ def test_agreement_tier_always_outranks_the_tie_break():
     out = lib.cross_modality(physchem, None, structural)
     # `one_hit` has a far bigger max_z but only one flag, so it must come second.
     assert out["accession"].tolist() == ["two_hits", "one_hit"]
-
-
-# ---------------------------------------------------------------------------
-# p-value censoring (notes §3.5)
-# ---------------------------------------------------------------------------
-
-
-def test_censoring_alone_removes_the_p_underflow():
-    """Why no log-space p/BH is needed. The `erfc` upper tail underflows to
-    exactly 0.0 above z ~ 39, but that whole region sits above `P_CENSOR_Z`, so
-    the floor already repairs it — and the floored p is far from underflowing
-    even after BH multiplies it by N."""
-    import numpy as np
-    from scipy.special import erfc
-
-    z = np.array([40.0, 100.0, 444.0, 1807.0])
-    assert (0.5 * erfc(z / np.sqrt(2)) == 0.0).all(), "expected the raw p to underflow here"
-
-    out = lib._apply_fdr(
-        pd.DataFrame({"structural_z": np.concatenate([z, [0.0, 1.0, 2.0]])}), "structural_z"
-    )
-    assert (out["structural_p"] > 0).all()
-    assert (out.loc[out["structural_z"] > lib.P_CENSOR_Z, "structural_q"] > 0).all()
-
-
-def test_apply_fdr_censors_p_without_changing_any_flag():
-    """The censoring contract, and the one property that must never break.
-    `P_CENSOR_Z` floors p nine orders of magnitude below the Bonferroni bound, so
-    it must remove the underflow and the false precision while leaving every
-    decision exactly where it was. The oracle is the pre-censoring
-    implementation: plain `erfc` + linear BH."""
-    import numpy as np
-    from scipy.special import erfc
-
-    rng = np.random.default_rng(1)
-    z = np.concatenate([rng.normal(0, 1, 2000), rng.uniform(3, 60, 80), [444.0, 1807.0]])
-    out = lib._apply_fdr(pd.DataFrame({"structural_z": z}), "structural_z")
-
-    assert (out["structural_p"] > 0).all(), "censoring must eliminate p == 0.0"
-    assert out.loc[out["structural_z"] > lib.P_CENSOR_Z, "structural_p_censored"].all()
-    assert not out.loc[out["structural_z"] < lib.P_CENSOR_Z, "structural_p_censored"].any()
-
-    # Identical flags to the uncensored original.
-    p_uncensored = 0.5 * erfc(z / np.sqrt(2))
-    expected = pd.Series(lib._bh_qvalues(p_uncensored)).fillna(1.0) <= lib.DEFAULT_FDR_ALPHA
-    assert (out["is_structural_outlier_fdr"].to_numpy() == expected.to_numpy()).all()
-
-    # And p is untouched below the threshold — censoring is a tail-only edit.
-    below = out["structural_z"] < lib.P_CENSOR_Z
-    assert np.allclose(out.loc[below, "structural_p"], p_uncensored[below.to_numpy()], rtol=1e-12)
-    q_uncensored = lib._bh_qvalues(p_uncensored)
-    np.testing.assert_array_equal(out.loc[below, "structural_q"], q_uncensored[below.to_numpy()])
-    censored = out["structural_p_censored"]
-    assert (out.loc[censored, "structural_q"] > q_uncensored[censored.to_numpy()]).all()
-
-
-def test_apply_fdr_rejects_a_censor_ceiling_that_could_change_decisions(monkeypatch):
-    """The guard on `P_CENSOR_Z`. Lowering it near the Bonferroni bound would let
-    censoring unflag rows, which is the one thing it must never do — so that is a
-    loud failure rather than a silent change in results."""
-    import numpy as np
-
-    monkeypatch.setattr(lib, "P_CENSOR_Z", 0.5)
-    with pytest.raises(ValueError, match="Bonferroni"):
-        lib._apply_fdr(pd.DataFrame({"structural_z": np.linspace(-2, 5, 500)}), "structural_z")
 
 
 # ---------------------------------------------------------------------------
@@ -2050,7 +1859,6 @@ def test_reduce_rethresholds_both_scores(local_cfg, monkeypatch, threshold, resc
         patristic_z_threshold=threshold,
         structural_z_threshold=threshold,
         rf_threshold=0.5,
-        fdr_alpha=0.05,
         skip_gene_lookup=True,
     )
     cross = pd.read_csv(paths["cross_modality"]).set_index("accession")
@@ -2117,3 +1925,68 @@ def test_copy_provenance_follows_independent_score_winners():
     assert out.loc["A", "structural_source_domain"] == "domain1"
     assert out.loc["A", "structural_rescaled_source_domain"] == "domain1_copy2"
     assert out.loc["B", "structural_source_domain"] == "domain1_copy2"
+
+
+def test_legacy_probability_fields_are_removed_without_changing_scores():
+    from asp_core.selection import is_probability_field
+
+    phys, _, struct = _orderable_frame()
+    for frame, mod in ((phys, "physchem"), (struct, "structural")):
+        frame[f"{mod}_q"] = 0.0
+        frame[f"{mod}_p"] = 0.0
+        frame[f"{mod}_p_censored"] = True
+        frame[f"is_{mod}_outlier_fdr"] = True
+    out = lib.cross_modality(phys, None, struct)
+    assert not any(is_probability_field(c) for c in out.columns)
+    assert out.set_index("accession").loc["hi_z", "structural_z"] == 400
+    assert out.score_basis.eq("z").all()
+
+
+def test_rescaled_ranking_and_sibling_glyphs_follow_rescaled_flags():
+    frame = pd.DataFrame(
+        {
+            "orthogroup": ["OG1"] * 2,
+            "domain": ["domain1", "domain2"],
+            "accession": ["A"] * 2,
+            "structural_z": [100.0, 1.0],
+            "is_structural_outlier": [True, False],
+            "structural_z_rescaled": [1.0, 4.0],
+            "is_structural_outlier_rescaled": [False, True],
+        }
+    )
+    out = lib.cross_modality(None, None, frame, sort_by="z_rescaled")
+    assert out.domain.tolist() == ["domain2", "domain1"]
+    assert out.score_basis.eq("z_rescaled").all()
+    out = lib.annotate_sibling_domains(out)
+    assert out.protein_domain_signature.iloc[0] == "domain1:··-|domain2:··o"
+
+
+def test_nonfinite_scores_never_flag_on_either_basis():
+    frame = pd.DataFrame(
+        {
+            "structural_z": [float("inf"), float("nan"), 3.5],
+            "structural_z_rescaled": [float("inf"), float("nan"), 3.5],
+        }
+    )
+    out = lib._threshold_modality(frame, "structural", 3.5)
+    assert out.is_structural_outlier.tolist() == [False, False, True]
+    assert out.is_structural_outlier_rescaled.tolist() == [False, False, True]
+
+
+def test_cross_modality_ignores_nonfinite_scores_in_flags_and_maxima():
+    frame = pd.DataFrame(
+        {
+            "orthogroup": ["OG1"],
+            "domain": ["domain1"],
+            "accession": ["A"],
+            "structural_z": [float("inf")],
+            "structural_z_rescaled": [float("inf")],
+            "is_structural_outlier": [True],
+            "is_structural_outlier_rescaled": [True],
+        }
+    )
+    out = lib.cross_modality(None, None, frame, sort_by="z_rescaled")
+    assert out.n_modalities_flagging.iloc[0] == 0
+    assert out.n_modalities_flagging_rescaled.iloc[0] == 0
+    assert pd.isna(out.max_z.iloc[0])
+    assert pd.isna(out.max_z_rescaled.iloc[0])

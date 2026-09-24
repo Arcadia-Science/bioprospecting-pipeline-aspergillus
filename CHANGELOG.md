@@ -2,6 +2,19 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-09-24 — retire uncalibrated p/q selection
+
+- Remove normal-tail p, BH q, censoring, FDR flags/counts, and their configuration.
+  Original/rescaled scores, effects and scale diagnostics remain unchanged.
+- Original/rescaled views rank by their matching flag count and maximum score;
+  effect view ranks directly by effect percentile. Cutoffs are screening rules.
+- Gallery, plots, briefs and MCP use the recorded score basis. Legacy probability
+  fields are ignored; exports use schema 2. Regenerate triage and figures to
+  refresh saved artifacts. MCP's `fdr` option and FDR-specific keys are retired.
+- Cached 430-OG replay: all 45,816 rows preserve scores, effects and score flags.
+  Top-50 overlap with the preceding commit: 50/50 original, 50/50 rescaled,
+  24/50 effect. Top-500 overlap: 403, 370 and 210 respectively.
+
 ## 2026-09-24 — remaining review fixes
 
 - IsolationForest and SHAP now use unweighted standardized features. Fixed

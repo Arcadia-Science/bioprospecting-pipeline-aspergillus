@@ -1,5 +1,7 @@
 # Plan: fan out the triage & figures reduces onto AWS Batch
 
+> Historical design note: p/q and FDR were subsequently removed. The global reduce still computes effect percentiles and rankings; plots now use score-cutoff flags. See METHODS.md for current behavior.
+
 ## Goal
 
 Bring the two finishing reduces — **triage** and **figures** — into the Nextflow/Batch

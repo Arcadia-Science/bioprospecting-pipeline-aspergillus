@@ -499,7 +499,7 @@ def fetch_triage_table(name: str, *, cfg: Config | None = None) -> Path | None:
     S3 is authoritative. The flat `data/triage/*` files are reused only when the
     triage step wrote them for THIS run, which it records in a `.run_id` stamp;
     otherwise they belong to whichever run last ran here and would silently
-    supply a different OG set's shortlist (different FDR, different candidates).
+    supply a different OG set's shortlist (different effect percentiles, different candidates).
 
     A fetched copy is cached under `data/triage/_runs/<run_id>/`, never on top of
     the flat files. Writing into them would leave the directory holding a mix of

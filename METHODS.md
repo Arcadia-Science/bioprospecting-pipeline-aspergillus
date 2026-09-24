@@ -165,29 +165,28 @@ Two superpositions are computed:
 
 The candidate brief's embedded 3D viewer consumes the **focal-domain** transform for the domain being scoped whenever it is available (falling back to the whole-protein frame otherwise), with a "domain only" toggle that collapses each chain to just the focal domain for a clean overlay. This is the direct visual readout of the equivalence the fold-CATH subtyping establishes: the same domain, from many proteins, laid on top of itself.
 
-## Cross-modality integration and heuristic BH flagging (`triage_outliers`)
+## Cross-modality integration and score-based screening (`triage_outliers`)
 
-We outer-joined the three per-`(OG, domain, accession)` modality tables, collapsing structural `domainN_copyK` rows to their base `domainN` label after computing each copy family's statistics. The original and rescaled z-scores each retain their independent maximum across copies. The original-z winner supplies the raw measurement, effect, and length-filter status; the rescaled-z winner supplies the degenerate-scale diagnostic. Each score retains its original domain label (`<modality>_source_domain` / `<modality>_rescaled_source_domain`); physchem also retains the source protein IDs so driver values can follow the same winner. Exports carry per-modality residue spans and leave the shared span blank when a single span cannot represent all scored modalities. If older files lack a rescaled score, the original-z winner's raw measurements still supply the diagnostic on the rescaled basis. Ties use the original domain label, then input order. Both sets of flags are recalculated from the corresponding scores using the current triage threshold (3.5 by default), including when source CSVs were produced with a different threshold. Missing scores remain unflagged. We computed two complementary flagging schemes:
+We outer-joined the three per-`(OG, domain, accession)` modality tables, collapsing structural `domainN_copyK` rows to their base `domainN` label after computing each copy family's statistics. The original and rescaled z-scores each retain their independent maximum across copies. The original-z winner supplies the raw measurement, effect, and length-filter status; the rescaled-z winner supplies the degenerate-scale diagnostic. Each score retains its original domain label (`<modality>_source_domain` / `<modality>_rescaled_source_domain`); physchem also retains the source protein IDs so driver values can follow the same winner. Exports carry per-modality residue spans and leave the shared span blank when a single span cannot represent all scored modalities. If older files lack a rescaled score, the original-z winner's raw measurements still supply the diagnostic on the rescaled basis. Ties use the original domain label, then input order. Both sets of flags are recalculated from the corresponding scores using the current triage threshold (3.5 by default), including when source CSVs were produced with a different threshold. Missing scores remain unflagged. Flags are screening rules, not statistical significance tests:
 
-### Two heuristic flagging schemes
+### Score cutoffs
 
-| Scheme | Per-modality rule | Per-row summary | Threshold |
-|---|---|---|---|
-| **Z-threshold** | `z ≥ 3.5` (one-sided upper tail) | `n_modalities_flagging ∈ {0,1,2,3}` | `DEFAULT_PHYSCHEM_Z_THRESHOLD = DEFAULT_PATRISTIC_Z_THRESHOLD = DEFAULT_STRUCTURAL_Z_THRESHOLD = 3.5` |
-| **Heuristic normal-tail/BH** | `q ≤ 0.05` after Benjamini–Hochberg within the modality | `n_modalities_flagging_fdr ∈ {0,1,2,3}`; `min_q` is the per-row minimum across modalities | `analysis.thresholds.fdr_alpha = 0.05` |
-| **Domain–protein tree discordance** (side table) | `norm_rf ≥ 0.5` | not joined into the cross-modality count | `DEFAULT_RF_THRESHOLD = 0.5` |
+Each modality flags finite scores at or above `analysis.thresholds.peripherality_z`
+(default 3.5). Original flags (`is_<modality>_outlier`) and rescaled flags
+(`is_<modality>_outlier_rescaled`) are calculated separately from their matching
+scores. Missing scores are unflagged, and are not evidence of conservation.
+Domain–protein tree discordance remains a separate side table (`norm_rf ≥ 0.5`).
 
-**Normal-tail scores** (stored in the legacy `<modality>_p` columns) were derived from z using a standard-normal reference via `p = ½ · erfc(z/√2)` using `scipy.special.erfc` (vectorised in C). The test is **one-sided** (upper tail) because peripherality is directional. These scores were then **BH-adjusted separately within each modality** across all `(OG, domain, accession)` rows that had a finite z; NaN scores (modalities where the domain did not meet the minimum sample size) passed through as NaN and are not counted toward `n_modalities_flagging_fdr`.
+**Why p/q were removed.** A median/MAD score estimated within a finite family
+is not a calibrated standard-normal test statistic. Skew, shared ancestry,
+and selecting maxima across copies add further calibration requirements.
+Converting these scores to normal-tail p-values and applying Benjamini–Hochberg
+did not establish a 5% false discovery rate. Neither original nor rescaled scores
+now produces p/q values, censor flags, or FDR flags. Score cutoffs also provide
+no error-rate guarantee; read them alongside effects and family context.
+Modality agreement is descriptive and does not establish independent evidence.
 
-**Calibration limit.** The normal-tail values are not calibrated p-values: each member's median and MAD are estimated from its finite family, and the resulting z does not have a standard-normal null distribution even for Gaussian raw measurements. Skew, shared ancestry, and selecting maxima across copies add further calibration requirements. Consequently, `q ≤ 0.05` **does not establish 5% false discovery rate control**, and a small q is not a probability that a candidate is false. The `<modality>_p`, `<modality>_q`, `*_fdr` column names and `fdr_alpha` setting are retained for compatibility; they encode heuristic scores and flags. The z and BH flags also derive from the same original scores, so agreement between these two schemes is not independent evidence. [BH requires valid p-values and appropriate dependence conditions](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.false_discovery_control.html).
-
-**Normal-tail scores are censored at `z = 8` (`P_CENSOR_Z`) before BH.** `p` is floored at ½·erfc(8/√2) ≈ 6.2 × 10⁻¹⁶ and `<modality>_p_censored` marks the affected rows (68 physchem, 680 patristic, 2,719 structural). Two reasons. First, the plain `erfc` upper tail underflows to *exactly* 0.0 above z ≈ 39 — 554 structural and 64 patristic rows — and a p of 0.0 passes BH unconditionally. Second, the pipeline was otherwise printing probabilities down to ~10⁻³⁰⁹, precision this experiment cannot support. The floor sits nine orders of magnitude below the Bonferroni bound α/N ≈ 1.1 × 10⁻⁶ (α = 0.05, N ≈ 45,000 rows per modality), so **heuristic BH flags and uncensored rows' q-values are unchanged**. Censored rows' q-values increase and tie (68 physchem, 680 patristic, and 2,719 structural rows in `2026_08_human473`). The decision bound is guarded at runtime (`_apply_fdr` raises if `P_CENSOR_Z` is ever lowered into the range where it could matter) and pinned by a test against the uncensored implementation. Censored rows tie by design, so they must be ranked by `z` or `<modality>_effect`, never by `p` or `q`.
-
-The heuristic BH layer is computed on the **original** z only; there is no second pass on rescaled z. All output orderings first use the BH and original-z flag counts; `sort_by="effect"` changes only the subsequent tie-break.
-
-Separately, the per-OG **MSA-difficulty covariate** from `msa_complexity` is joined on (`composite_difficulty`, `composite_zscore`, and the boolean `in_high_difficulty_alignment` at `composite_zscore ≥ 1.0`). It is **contextual, not counted** toward `n_modalities_flagging` or the heuristic BH count — it flags outliers that sit in hypervariable / gappy alignments (more likely alignment artifacts) rather than adding a modality.
-
-The historical **gold-tier** label denotes candidates satisfying both schemes (`n_modalities_flagging ≥ 2` AND `n_modalities_flagging_fdr ≥ 2`). This is a descriptive shortlist rule, not a calibrated confidence tier or evidence of a large effect. The modalities can share sources of error; two- or three-modality agreement does not by itself establish a false-positive probability.
+Separately, the per-OG **MSA-difficulty covariate** from `msa_complexity` is joined on (`composite_difficulty`, `composite_zscore`, and the boolean `in_high_difficulty_alignment` at `composite_zscore ≥ 1.0`). It is **contextual, not counted** toward `n_modalities_flagging` — it flags outliers that sit in hypervariable / gappy alignments (more likely alignment artifacts) rather than adding a modality.
 
 ### Effect sizes, and what orders the output
 
@@ -197,15 +196,40 @@ A z says a member is unusual *for its family*; it never says by how much. Becaus
 
 Because those units are incommensurable, combining across modalities uses `<modality>_effect_pct`, the **within-modality percentile** of finite effects across the complete collapsed table, before top-N selection. A bare maximum over the raw effects is won by whichever axis has the largest numeric scale. On rows where ≥ 2 modalities flag, the winning modality's share is: by `max_z` — physchem 3%, patristic 24%, structural 73%; by raw `max_effect` — 39% / 60% / 1%; by `max_effect_pct` — 42% / 42% / 16%. The percentile is unit-free and monotone in the effect, so it combines across modalities without disturbing any within-modality ordering.
 
-**Degenerate scales.** MADs use the same scored members as effects, with one contribution per original copy family to the corpus reference before copies are collapsed. Unscored rows receive no degenerate-scale flag. A family whose MAD falls below 1% of the corpus median MAD for that modality (`DEGENERATE_MAD_FRACTION = 0.01`) is marked `<modality>_degenerate_scale`; its z is not comparable to anything. The clearest case is patristic `OG0001458 domain1`, which has 20 of its 42 leaves at an identical distance, giving a MAD of 2.6 × 10⁻⁶ and a top z of 49,092 (26,065 after the sqrt rescale). Such families are **marked, never dropped** — dropping them would shrink the BH denominator and so loosen the threshold for every other row in the modality. Critically, this MAD is measured on the scale the rescaled z actually divides by (`log(1 - mean_tm)`, `sqrt(mean_dist)`), not on the raw statistic: judged on raw TM, a family bunched at TM ≈ 0.9985 has a MAD of 1.0 × 10⁻⁴ and looks degenerate, yet its log-scale MAD is 0.067 and its top z an unremarkable 52.9 — precisely the population the rescale exists to rescue.
+**Degenerate scales.** MADs use the same scored members as effects, with one contribution per original copy family to the corpus reference before copies are collapsed. Unscored rows receive no degenerate-scale flag. A family whose MAD falls below 1% of the corpus median MAD for that modality (`DEGENERATE_MAD_FRACTION = 0.01`) is marked `<modality>_degenerate_scale`; its z is not comparable to anything. The clearest case is patristic `OG0001458 domain1`, which has 20 of its 42 leaves at an identical distance, giving a MAD of 2.6 × 10⁻⁶ and a top z of 49,092 (26,065 after the sqrt rescale). Such families are **marked, never dropped**, so their raw effects and scale-quality context remain available. Critically, this MAD is measured on the scale the rescaled z actually divides by (`log(1 - mean_tm)`, `sqrt(mean_dist)`), not on the raw statistic: judged on raw TM, a family bunched at TM ≈ 0.9985 has a MAD of 1.0 × 10⁻⁴ and looks degenerate, yet its log-scale MAD is 0.067 and its top z an unremarkable 52.9 — precisely the population the rescale exists to rescue.
 
-**Display vs statistics.** Per-modality top-500 shortlists (`DEFAULT_TOP_N = 500`) are written for human inspection. **All counts in the run summary use the untruncated `*_full` frames**, not the top-500 tables, so the z-threshold and heuristic BH counts share the same denominator.
+**Display vs statistics.** Per-modality top-500 shortlists (`DEFAULT_TOP_N = 500`) are written for human inspection. **All counts in the run summary use the untruncated `*_full` frames**, not the top-500 tables, so counts are not capped by the display limit.
 
-**Ordering is a parameter, not a rewrite.** Every row is sorted by `n_modalities_flagging_fdr`, then `n_modalities_flagging`, then a tie-break selected by `sort_by`: `"z"` (default — `max_z`, bit-for-bit the ordering that predates the rescales), `"z_rescaled"` (`max_z_rescaled`), or `"effect"` (`max_effect_pct`). Because all of these columns live in the same output file, a single run yields all three orderings and they can be diffed against one another directly; `sort_by` changes only the order of the complete cross-modality table; each per-modality top-N table selects its rows using that ordering. Set `analysis.presentation.triage_sort_by` in `pipeline.yaml` for local and Batch runs, or override it for a local triage invocation with `--sort-by`.
+**Ordering and score basis.** `analysis.presentation.triage_sort_by` selects:
+
+| Setting | Cross-modality ranking, descending | Flags and displayed scores |
+|---|---|---|
+| `z` (default) | original flag count, then `max_z` | original |
+| `z_rescaled` | rescaled flag count, then `max_z_rescaled` | rescaled |
+| `effect` | `max_effect_pct` | original flags as context |
+
+Effect ranking does not put flagged rows ahead of larger effects. Percentiles
+are relative ranks in the observed modality dataset, not probabilities or
+calibrated evidence of biological importance. Ties retain input order; missing
+ranking values sort last. Per-modality top-N tables rank by that modality's
+selected score or effect percentile; an entirely unavailable scale has no
+shortlist. Both score scales and effects remain in the complete cross-modality
+table. `score_basis` and `sort_by` travel with each row through the gallery,
+CSV export and MCP tools. Copy spans and structural confidence follow the
+selected score's source; effects remain attached to the **original-z winner**,
+which can be a different copy from the rescaled winner.
+
+**Migration.** Re-run triage and regenerate figures to replace saved outputs.
+Old CSV/JSON/HTML data are readable: their p/q and FDR fields are ignored,
+signatures/counts are recomputed from finite original scores and their flags,
+and ranking uses the current rules. Old files without `score_basis` default
+to original scores. Export schema version is now 2; the MCP `fdr` option and
+FDR-specific result keys have been removed. The retired `fdr_alpha` YAML key
+has no effect. Existing static HTML/PNGs do not change until regenerated.
 
 UniProt annotations (gene primary, gene synonyms, protein name, organism) were joined in via batched queries to `https://rest.uniprot.org/uniprotkb/search` (batch size 75 accessions, ≤ ~3 KB URL length) and cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json` for reproducibility.
 
-*Justification*: the fixed z cutoff describes within-family extremeness; the heuristic BH cutoff additionally depends on the corpus being triaged. Reporting both permits refiltering without rerunning the pipeline. Neither scheme supplies a calibrated error-rate guarantee for these data; candidates require inspection of effects, family context, and independent validation.
+*Justification*: scores describe within-family extremeness; effects describe the magnitude of the measured difference. Both require family context and independent validation.
 
 ## Whole-protein modalities (`full` mode)
 
@@ -229,8 +253,6 @@ The pipeline was implemented as a **Nextflow** DAG with one process per step and
 |---|---|---|
 | **Heuristic outlier flags** | | |
 | Per-modality z threshold (one-sided) | **3.5** | physchem, patristic, structural peripherality — applied to the original z AND, independently, to the rescaled z |
-| Per-modality heuristic BH cutoff (`fdr_alpha`) | **0.05** | original-z flagging; not a calibrated FDR target |
-| p-value censoring ceiling | **`P_CENSOR_Z = 8.0`** (floors p at ≈ 6.2e-16) | `_apply_fdr`, before BH; preserves flags, increases censored q-values |
 | Structural rescaled-z scale | **`log(1 - mean_tm)`** (`STRUCTURAL_Z_SCALE = "log1m"`, clip 1e-6) | `structural_peripherality_z_rescaled` only |
 | Patristic rescaled-z scale | **`sqrt(mean_dist)`** (`PATRISTIC_Z_SCALE = "sqrt"`, clip 1e-12) | `patristic_peripherality_z_rescaled` only |
 | Degenerate-scale mark | **MAD < 1% of corpus median MAD** (`DEGENERATE_MAD_FRACTION = 0.01`) | marked on the rescaled basis, never dropped |

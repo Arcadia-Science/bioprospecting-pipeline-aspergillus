@@ -69,7 +69,6 @@ class DomainScopingThresholds:
 @dataclass(frozen=True)
 class ThresholdsConfig:
     peripherality_z: float
-    fdr_alpha: float
     rf: float
     top_n: int
     min_shared_leaves: int
@@ -337,7 +336,6 @@ def load_config(
         ),
         thresholds=ThresholdsConfig(
             peripherality_z=float(th["peripherality_z"]),
-            fdr_alpha=float(th["fdr_alpha"]),
             rf=float(th["rf"]),
             top_n=int(th["top_n"]),
             min_shared_leaves=int(th["min_shared_leaves"]),
