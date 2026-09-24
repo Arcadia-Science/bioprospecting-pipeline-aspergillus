@@ -204,8 +204,8 @@ Because those units are incommensurable, combining across modalities uses `<moda
 
 | Setting | Cross-modality ranking, descending | Flags and displayed scores |
 |---|---|---|
-| `z` (default) | original flag count, then `max_z` | original |
-| `z_rescaled` | rescaled flag count, then `max_z_rescaled` | rescaled |
+| `z` | original flag count, then `max_z` | original |
+| `z_rescaled` (default) | rescaled flag count, then `max_z_rescaled` | rescaled |
 | `effect` | `max_effect_pct` | original flags as context |
 
 Effect ranking does not put flagged rows ahead of larger effects. Percentiles
@@ -219,11 +219,19 @@ CSV export and MCP tools. Copy spans and structural confidence follow the
 selected score's source; effects remain attached to the **original-z winner**,
 which can be a different copy from the rescaled winner.
 
+The gallery's domain detail panel displays original z, rescaled z and effect
+side by side for each modality, with the active score column marked. A red outline
+marks each original or rescaled score independently using its corresponding
+cutoff flag. These are screening flags, not statistical significance tests.
+Unavailable values display as `—` without an outline; the active scale determines
+the main table's flag counts and sparkline, not which comparison cells are outlined.
+
 **Migration.** Re-run triage and regenerate figures to replace saved outputs.
 Old CSV/JSON/HTML data are readable: their p/q and FDR fields are ignored,
 signatures/counts are recomputed from finite original scores and their flags,
-and ranking uses the current rules. Old files without `score_basis` default
-to original scores. Export schema version is now 2; the MCP `fdr` option and
+and ranking uses the current rules. New runs default to rescaled scores; older configs that omit `triage_sort_by`
+also receive this default. An explicit `z` setting still selects original scores.
+Old output files without `score_basis` continue to be read as original scores. Export schema version is now 2; the MCP `fdr` option and
 FDR-specific result keys have been removed. The retired `fdr_alpha` YAML key
 has no effect. Existing static HTML/PNGs do not change until regenerated.
 

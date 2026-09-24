@@ -741,7 +741,7 @@ def cross_modality(
     patristic: pd.DataFrame,
     structural: pd.DataFrame,
     *,
-    sort_by: str = "z",
+    sort_by: str = "z_rescaled",
 ) -> pd.DataFrame:
     """Combine modality scores, effects and flags, with an explicit score basis.
 
@@ -1446,7 +1446,7 @@ def reduce(
     skip_uniprot: bool = False,
     refresh_genes: bool = False,
     driver_source: str = "local",
-    sort_by: str = "z",
+    sort_by: str | None = None,
 ) -> dict[str, Path]:
     """Reduce stage: apply per-modality score flags, take the
     top-N per modality, build the cross-modality join, annotate, and write the
@@ -1456,8 +1456,9 @@ def reduce(
     (head-node tree or the S3 mirror for Batch).
 
     `sort_by` chooses the ordering for both the per-modality top-N tables and the
-    cross-modality table (see `SORT_KEYS`). It changes only the ORDER — every
-    column is emitted either way — with no probability-based ranking layer."""
+    cross-modality table and the active score basis (see `SORT_KEYS`). Both
+    score versions are emitted regardless of the selection."""
+    sort_by = cfg.analysis.presentation.triage_sort_by if sort_by is None else sort_by
     out_dir = paths.triage_dir(cfg=cfg)
     out_dir.mkdir(parents=True, exist_ok=True)
     # Stamp the local tree with the run it belongs to. `paths.fetch_triage_table`

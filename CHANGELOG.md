@@ -2,6 +2,15 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-09-24 — compare both score scales; default to rescaled z
+
+- Domain details show original z, rescaled z and effect side by side. Each score
+  gets a red outline when its own cutoff flag is set, independent of the active
+  column. Missing scores have no outline.
+- New runs default to rescaled flags and ranking. Explicit original/effect
+  settings remain available; legacy outputs without a score basis retain their
+  original-score interpretation. Regenerate triage and figures to apply this.
+
 ## 2026-09-24 — retire uncalibrated p/q selection
 
 - Remove normal-tail p, BH q, censoring, FDR flags/counts, and their configuration.

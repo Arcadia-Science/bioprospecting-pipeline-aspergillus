@@ -1471,9 +1471,9 @@ def _orderable_frame():
 
 
 def test_sort_by_z_uses_original_flags_then_score():
-    """Original score flags lead the default ordering, followed by maximum z."""
+    """Explicit original-score ordering uses original flags and maximum z."""
     physchem, patristic, structural = _orderable_frame()
-    out = lib.cross_modality(physchem, patristic, structural)
+    out = lib.cross_modality(physchem, patristic, structural, sort_by="z")
 
     # Current original-score ranking.
     expected = out.sort_values(
@@ -1483,11 +1483,11 @@ def test_sort_by_z_uses_original_flags_then_score():
     ).reset_index(drop=True)
 
     assert out["accession"].tolist() == expected["accession"].tolist()
-    # And the default really is "z".
-    assert (
-        lib.cross_modality(physchem, patristic, structural, sort_by="z")["accession"].tolist()
-        == out["accession"].tolist()
-    )
+    # New calls without a selection use rescaled flags and scores.
+    default = lib.cross_modality(physchem, patristic, structural)
+    assert default.score_basis.eq("z_rescaled").all()
+    assert default.iloc[0].accession == "mid"
+    assert default.accession.tolist() != out.accession.tolist()
 
 
 def test_each_sort_by_uses_its_own_tie_break():
@@ -1519,7 +1519,7 @@ def test_cross_modality_rejects_an_unknown_sort_by():
 
 
 def test_agreement_tier_always_outranks_the_tie_break():
-    """The original agreement counter leads the default ordering. A row in a
+    """The original agreement counter leads original-score ordering. A row in a
     lower tier must never overtake a lower-scoring row in a higher tier."""
     physchem = pd.DataFrame(
         {
@@ -1539,7 +1539,7 @@ def test_agreement_tier_always_outranks_the_tie_break():
             "is_structural_outlier": [True, True],
         }
     )
-    out = lib.cross_modality(physchem, None, structural)
+    out = lib.cross_modality(physchem, None, structural, sort_by="z")
     # `one_hit` has a far bigger max_z but only one flag, so it must come second.
     assert out["accession"].tolist() == ["two_hits", "one_hit"]
 
@@ -1862,15 +1862,20 @@ def test_reduce_rethresholds_both_scores(local_cfg, monkeypatch, threshold, resc
         skip_gene_lookup=True,
     )
     cross = pd.read_csv(paths["cross_modality"]).set_index("accession")
+    assert cross.score_basis.eq("z_rescaled").all()
     for m in frames:
         top = pd.read_csv(paths[f"{m}_top"]).set_index("accession")
+        # Never substitute original scores for a missing selected scale.
+        missing_scale = cross[f"{m}_z_rescaled"].isna().all()
+        assert len(top) == (0 if missing_scale else len(cross))
         for suffix in ("", "_rescaled"):
             flag = f"is_{m}_outlier{suffix}"
             expected = cross[f"{m}_z{suffix}"] >= threshold
             pd.testing.assert_series_equal(cross[flag], expected, check_names=False)
-            pd.testing.assert_series_equal(
-                top[flag].sort_index(), expected.sort_index(), check_names=False
-            )
+            if not top.empty:
+                pd.testing.assert_series_equal(
+                    top[flag].sort_index(), expected.sort_index(), check_names=False
+                )
     flags = [f"is_{m}_outlier_rescaled" for m in frames]
     pd.testing.assert_series_equal(
         cross.n_modalities_flagging_rescaled, cross[flags].sum(axis=1), check_names=False
@@ -1939,7 +1944,7 @@ def test_legacy_probability_fields_are_removed_without_changing_scores():
     out = lib.cross_modality(phys, None, struct)
     assert not any(is_probability_field(c) for c in out.columns)
     assert out.set_index("accession").loc["hi_z", "structural_z"] == 400
-    assert out.score_basis.eq("z").all()
+    assert out.score_basis.eq("z_rescaled").all()
 
 
 def test_rescaled_ranking_and_sibling_glyphs_follow_rescaled_flags():

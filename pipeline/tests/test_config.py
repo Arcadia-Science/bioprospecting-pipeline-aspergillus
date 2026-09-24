@@ -81,7 +81,9 @@ def test_triage_sort_config_defaults_and_validation(tmp_path, value):
         with pytest.raises(ValueError, match="triage_sort_by"):
             load_config(config_file)
     else:
-        assert load_config(config_file).analysis.presentation.triage_sort_by == (value or "z")
+        assert load_config(config_file).analysis.presentation.triage_sort_by == (
+            value or "z_rescaled"
+        )
 
 
 def test_invalid_run_id_raises(tmp_path):

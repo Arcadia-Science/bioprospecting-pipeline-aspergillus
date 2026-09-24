@@ -342,7 +342,7 @@ The cross-modality join (`cross_modality.csv`) carries original and rescaled
 scores and matching cutoff flags, raw effects, within-modality effect percentiles,
 and scale-quality diagnostics. It computes no p/q values or FDR flags.
 
-`z` ranks by original flag count and maximum score; `z_rescaled` uses rescaled
+`z` ranks by original flag count and maximum score; `z_rescaled` (the default for new runs) uses rescaled
 flags and maximum score; `effect` ranks directly by effect percentile and retains
 original flags as context. Each row records `score_basis` and `sort_by`.
 `asp_core.selection` supplies the shared selection/ranking rules for gallery,

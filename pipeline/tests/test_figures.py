@@ -141,6 +141,9 @@ def test_gallery_keeps_precision_for_sorting_equal_display_values(tmp_path, cfg_
     subprocess.run([node, "--check", str(script)], capture_output=True, text=True, check=True)
     layout = html[html.index("const COL =") : html.index("// Physchem driver features")]
     formatting = html[html.index("function fmtZ(") : html.index("// ---------- DataTable init")]
+    comparison = html[
+        html.index("function scoreComparison(") : html.index("function findTriageRow(")
+    ]
     setup = html[html.index("let dt = null;") : html.index("    // Candidate filter chips")]
     # jQuery/DOM stubs capture the actual generated DataTables options. The
     # unrelated sparkline and click handlers do not participate in sorting.
@@ -162,7 +165,15 @@ const results = [COL.EFFECT_PCT, COL.MAX_Z_RESCALED].map(col => {
     ).map(row => row[COL.ACCESSION]);
     return {values, displayed, order};
 });
-console.log(JSON.stringify(results));
+const sample = {structural_z: 8.25, structural_z_rescaled: 2.5, structural_effect: 0.04,
+    is_structural_outlier: true, is_structural_outlier_rescaled: false,
+    patristic_z: 2, patristic_z_rescaled: 3.5,
+    is_patristic_outlier: false, is_patristic_outlier_rescaled: true,
+    physchem_z: 0, physchem_z_rescaled: 0, physchem_effect: 0};
+console.log(JSON.stringify({results, comparisons: ['z', 'z_rescaled'].map(score_basis =>
+    scoreComparison({...sample, score_basis})),
+    missing: scoreComparison({structural_z: null, is_structural_outlier: true,
+        is_structural_outlier_rescaled: true})}));
 """
     program = (
         harness
@@ -171,18 +182,33 @@ console.log(JSON.stringify(results));
         + ";\n"
         + layout
         + formatting
+        + comparison
         + setup
         + "});\n"
         + assertion
     )
     result = subprocess.run([node, "-e", program], capture_output=True, text=True, check=True)
-    effect, rescaled = json.loads(result.stdout)
+    output = json.loads(result.stdout)
+    effect, rescaled = output["results"]
     assert effect["values"] == [0.9998, 0.9999, None]
     assert rescaled["values"] == [12.341, 12.344, None]
     for column in (effect, rescaled):
         assert column["displayed"][0] == column["displayed"][1]
         assert column["displayed"][2] == "—"
         assert column["order"] == ["high", "low", "missing"]
+    import re
+
+    for basis, panel in zip(("Original", "Rescaled"), output["comparisons"], strict=True):
+        assert f"{basis} z (active)</th>" in panel
+        assert panel.count("(active)") == 1
+        # The two scores keep their own values even when the active scale changes.
+        body = panel.split("<tbody>")[1].split("</tbody>")[0]
+        values = re.findall(r"<td[^>]*>(.*?)</td>", body)
+        assert values == ["2.00", "3.50", "—", "0.00", "0.00", "0.0e+0", "8.25", "2.50", "0.040"]
+        flagged = re.findall(r'<td class="[^"]*score-flagged[^"]*"[^>]*>(.*?)</td>', body)
+        assert flagged == ["3.50", "8.25"]
+    assert "score-flagged" not in output["missing"]
+    assert "html.push(scoreComparison(r))" in html
 
 
 def test_mirror_figure_to_s3_round_trips(tmp_path, moto_endpoint):
@@ -370,8 +396,9 @@ def test_generate_gallery_handles_no_figures(tmp_path, cfg_local):
 
 
 @pytest.mark.parametrize("structural_copy", ["domain1_copy1", "domain1_copy2"])
+@pytest.mark.parametrize("sort_by", ["z", "z_rescaled"])
 def test_score_winner_drivers_and_spans_survive_export(
-    tmp_path, cfg_local, monkeypatch, structural_copy
+    tmp_path, cfg_local, monkeypatch, structural_copy, sort_by
 ):
     """Different source copies must not become one fictional biochemical domain."""
     from io import StringIO
@@ -405,10 +432,11 @@ def test_score_winner_drivers_and_spans_survive_export(
             "domain": [structural_copy],
             "accession": ["P12345"],
             "structural_z": [4.0],
+            "structural_z_rescaled": [3.5],
             "structural_raw": [0.7],
         }
     )
-    cross = triage.cross_modality(loaded, pd.DataFrame(), structural)
+    cross = triage.cross_modality(loaded, pd.DataFrame(), structural, sort_by=sort_by)
     csv = tmp_path / "cross.csv"
     cross.to_csv(csv, index=False)
     drivers = (

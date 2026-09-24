@@ -858,7 +858,8 @@ def query_outlier_domains(
     signature: one of the modality signatures, e.g. 'physchem_only' (functional
         novelty), 'all_three', 'structural_only', 'patristic_only',
         'physchem+structural', 'patristic+physchem', 'patristic+structural'.
-    Flags and min_max_z use the recorded score basis (original by default).
+    Flags and min_max_z use the recorded score basis (rescaled for new runs;
+    original for legacy files without a recorded basis).
     Returns at most `limit` rows plus a `total_matched` count for paging."""
     data = _load_data()
     rows = data["triage"]

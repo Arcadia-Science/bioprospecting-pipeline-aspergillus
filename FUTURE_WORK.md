@@ -80,10 +80,9 @@
   no monotone transform can create spread where there is none. The rescale also costs something
   real: candidate retention under clade-drop resampling falls 92% → 82%.
 
-  Two structural points are still open. The **default ordering is still `max_z`**, so the modality
-  can still dominate the shortlist on scale alone — `sort_by="z_rescaled"` and `sort_by="effect"`
-  now exist but are opt-in, and choosing between them is a live question. And the **inconsistent
-  domain tiling** hypothesised above (OG0004356 domain2 spanning 4-84 to 28-116) was never
+  New runs now default to rescaled flag count followed by `max_z_rescaled`;
+  original z and effect-percentile ranking remain available. Cross-family scale
+  differences still warrant scrutiny. The **inconsistent domain tiling** hypothesised above (OG0004356 domain2 spanning 4-84 to 28-116) was never
   investigated; it remains a plausible contributor.
 
   Revised advice: rather than treating `structural_z > 20` as suspect, check

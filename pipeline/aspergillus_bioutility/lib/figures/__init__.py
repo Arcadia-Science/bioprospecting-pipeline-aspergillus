@@ -702,9 +702,11 @@ details.og-section[open] summary::before {{ content: "▾ "; }}
 .detail-panel h3 {{ margin: 0 0 4px 0; font-size: 14px; font-weight: 600; font-family: ui-monospace, monospace; }}
 .detail-panel .panel-meta {{ font-size: 11px; color: var(--muted); margin: 0 0 12px 0; font-family: ui-monospace, monospace; }}
 .detail-panel .panel-meta strong {{ color: var(--fg); font-weight: 600; }}
-.detail-panel .z-summary {{ display: flex; gap: 12px; margin: 8px 0 12px 0; padding: 8px 10px; background: #f9fafb; border-radius: 4px; font-size: 12px; }}
-.detail-panel .z-summary .z-item {{ display: flex; align-items: center; gap: 6px; }}
-.detail-panel .z-summary .spark-cell {{ width: 16px; height: 16px; }}
+.detail-panel .score-comparison {{ width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12px; }}
+.score-comparison th, .score-comparison td {{ padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }}
+.score-comparison th:first-child {{ text-align: left; }}
+.score-comparison .active-score {{ background: #f0f4ff; font-weight: 600; }}
+.score-comparison .score-flagged {{ outline: 2px solid #d62728; outline-offset: -2px; }}
 .detail-panel .caption {{ font-size: 11px; color: var(--muted); margin: 8px 0 2px 0; font-family: ui-monospace, monospace; }}
 .detail-panel img {{ width: 100%; height: auto; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }}
 .empty-state {{ text-align: center; color: var(--muted); padding: 40px; font-style: italic; }}
@@ -1034,6 +1036,28 @@ $(document).ready(function() {{
 }});
 
 // ---------- Detail panel ----------
+function scoreComparison(r) {{
+    const rescaled = r.score_basis === 'z_rescaled';
+    const originalClass = rescaled ? '' : 'active-score';
+    const rescaledClass = rescaled ? 'active-score' : '';
+    function scoreCell(z, flag, activeClass) {{
+        const flagged = Number.isFinite(z) && flag === true;
+        return `<td class="${{activeClass}}${{flagged ? ' score-flagged' : ''}}"` +
+            `${{flagged ? ' title="At or above the configured z cutoff"' : ''}}>${{fmtZ(z)}}</td>`;
+    }}
+    const rows = ['patristic', 'physchem', 'structural'].map(m =>
+        `<tr><th scope="row">${{m}}</th>` +
+        scoreCell(r[m + '_z'], r['is_' + m + '_outlier'], originalClass) +
+        scoreCell(r[m + '_z_rescaled'], r['is_' + m + '_outlier_rescaled'], rescaledClass) +
+        `<td>${{fmtEffect(r[m + '_effect'])}}</td></tr>`
+    ).join('');
+    return `<table class="score-comparison"><thead><tr><th scope="col">Modality</th>` +
+        `<th scope="col" class="${{originalClass}}">Original z${{rescaled ? '' : ' (active)'}}</th>` +
+        `<th scope="col" class="${{rescaledClass}}">Rescaled z${{rescaled ? ' (active)' : ''}}</th>` +
+        `<th scope="col">Effect</th></tr></thead><tbody>${{rows}}</tbody></table>` +
+        `<p class="panel-meta">Red outline = at or above the configured z cutoff, independently for each scale. These are screening flags, not statistical significance tests. The active column drives the main table’s flag counts and sparkline.</p>` +
+        `<p class="panel-meta">Effects use each modality’s own units and follow the copy selected by original z; rescaled z can select a different copy. — = unavailable.</p>`;
+}}
 function findTriageRow(og, domain, accession) {{
     return DATA.triage.find(r =>
         r.og === og && r.domain === domain && r.accession === accession
@@ -1057,14 +1081,8 @@ function openDetail(og, domain, accession) {{
         const span = fmtSpan(r.domain_start, r.domain_end);
         const accLine = span ? `${{accession}} · <code>${{span}}</code>` : accession;
         html.push(`<p class="panel-meta">${{accLine}}${{parts.length ? ' · ' + parts.join(' · ') : ''}}</p>`);
-        // Z summary with sparkline
-        html.push('<div class="z-summary">');
-        html.push(`<p>Score basis: ${{r.score_basis}}</p>`);
-        html.push(`<div class="z-item">${{zCell(r.selected_patristic_z, r.selected_patristic_outlier)}}<span>patristic ${{fmtZ(r.selected_patristic_z)}} (original-copy Δ ${{fmtEffect(r.patristic_effect)}})</span></div>`);
-        html.push(`<div class="z-item">${{zCell(r.selected_physchem_z, r.selected_physchem_outlier)}}<span>physchem ${{fmtZ(r.selected_physchem_z)}} (original-copy Δ ${{fmtEffect(r.physchem_effect)}})</span></div>`);
-        html.push(`<div class="z-item">${{zCell(r.selected_structural_z, r.selected_structural_outlier)}}<span>structural ${{fmtZ(r.selected_structural_z)}} (original-copy Δ ${{fmtEffect(r.structural_effect)}})</span></div>`);
-        html.push('</div>');
-        html.push(`<p style="font-size:12px;color:var(--muted);margin:0 0 8px 0"><strong>${{r.n_mod}}</strong>/3 modalities flagged</p>`);
+        html.push(scoreComparison(r));
+        html.push(`<p style="font-size:12px;color:var(--muted);margin:0 0 8px 0">${{sparkline(r)}} <strong>${{r.n_mod}}</strong>/3 modalities flagged on the active scale</p>`);
         // Per-property physchem driver breakdown — same split-square sparkline as
         // in the table row, plus a labelled list below it for every property that
         // qualifies on EITHER signal: a marginal z driver (|z| >= threshold) OR an

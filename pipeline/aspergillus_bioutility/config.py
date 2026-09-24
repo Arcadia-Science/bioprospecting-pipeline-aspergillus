@@ -114,7 +114,7 @@ class FiltersConfig:
 class PresentationConfig:
     figure_style: str
     max_per_og: int | None
-    triage_sort_by: str = "z"
+    triage_sort_by: str = "z_rescaled"
 
 
 @dataclass(frozen=True)
@@ -309,7 +309,7 @@ def load_config(
     fl = a["filters"]
     mm = fl["min_members"]
     pr = a["presentation"]
-    triage_sort_by = pr.get("triage_sort_by", "z")
+    triage_sort_by = pr.get("triage_sort_by", "z_rescaled")
     if triage_sort_by not in ("z", "z_rescaled", "effect"):
         raise ValueError("analysis.presentation.triage_sort_by must be z, z_rescaled, or effect")
 

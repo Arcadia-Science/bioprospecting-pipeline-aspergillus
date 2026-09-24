@@ -196,8 +196,8 @@ larger export. Things to wire when you're ready:
 
 ### Interpreting outlier flags
 
-Tools use the row's `score_basis` (`z` or `z_rescaled`), defaulting to original
-scores for older files. Cutoffs are screening rules; modality agreement is
+New runs default to `z_rescaled`. Tools use the row's recorded `score_basis`
+(`z` or `z_rescaled`), falling back to original scores for older files without it. Cutoffs are screening rules; modality agreement is
 descriptive, and neither establishes a false discovery probability.
 
 The `fdr` tool argument, `*_fdr` result keys, and p/q values have been removed.
