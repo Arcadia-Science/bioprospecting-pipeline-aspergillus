@@ -91,8 +91,10 @@ figures:
 # stamped with the run_id it belongs to.
 #
 # Thresholds (top_n, per-modality z, RF, FDR) live in pipeline.yaml
-# (analysis.thresholds) — edit there, no Make/CLI flag. Operational-only toggles
+# (analysis.thresholds) — edit there, no Make/CLI flag. Ranking defaults to
+# analysis.presentation.triage_sort_by; a one-off override and operational toggles
 # stay available via TRIAGE_FLAGS:
+#   make triage TRIAGE_FLAGS="--sort-by effect"    # rank by effect percentile
 #   make triage TRIAGE_FLAGS="--skip-uniprot"        # MSA species only, no UniProt fetch
 #   make triage TRIAGE_FLAGS="--skip-gene-lookup"    # neither MSA nor UniProt — pure offline
 TRIAGE_FLAGS ?=

@@ -2,6 +2,41 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-09-23 — triage review fixes
+
+- Effects, percentiles, and scale diagnostics now use scored members with finite raw measurements.
+  Unscored rows remain visible with their raw measurements, but no effect or percentile.
+- Original copy families are enriched before collapsing domain labels. Raw measurement, effect,
+  and length-filter status follow the original-z winner; rescaled z and its scale diagnostic
+  follow the independent rescaled-z winner. The join preserves these original family baselines.
+- Triage and standalone top-table functions reapply the requested threshold to both score versions.
+  Physchem mirrors its original score; absent rescaled scores remain unflagged.
+- Mixed old/new scoring files retain scale diagnostics even when other families contain copies.
+  Without a rescaled score, the original-z winner supplies the diagnostic on the rescaled basis.
+- Gallery sorting uses full numeric precision; rounding is applied only to displayed values.
+- `analysis.presentation.triage_sort_by` now reaches local and Batch triage; `--sort-by` overrides
+  it for one invocation (`make triage TRIAGE_FLAGS="--sort-by effect"`). The default remains `z`.
+- Corrected censoring documentation: FDR decisions and uncensored q-values are unchanged;
+  censored q-values increase and tie.
+- Validation: **542 offline tests passed, 4 deselected**, including regressions through gather,
+  reduce, and written CSVs for copy baselines, excluded members, and changed thresholds.
+  Includes CLI/config ranking selection and executed gallery JavaScript sorting regressions.
+- Compared pre-fix and corrected triage using `testbed/data/{physchem,patristic,structural}.csv.gz`
+  from `2026_08_human473`, reconstructing rescaled scores with the production transforms. The
+  run's S3 `summaries/domain_index.csv` confirms that all **430 gate-passing OGs** are covered;
+  the other 43 of the 473 input OGs had closed gates. Compared all 45,816 joined rows under each
+  ordering, with annotation and structure-availability lookups skipped in both runs. Original
+  and rescaled z, p/q, flags, agreement counts, and both z-based row orderings match exactly.
+  Physchem and patristic effects also match. Structural rows incorrectly receiving an effect
+  fall **1,049 → 0**; unscored rows among the 50 largest structural effects fall **39 → 0**.
+  With corrected structural effects/percentiles, the cross-modality effect ordering retains
+  43 of the prior top 50 and 496 of the prior top 500. This is a triage replay of existing
+  measurements, not a rerun of alignments or trees. Cached data contain no copy rows; copy
+  behavior is covered by synthetic regressions.
+- `scripts/verify_triage_scoring.py` reproduces the comparison from a pinned Git baseline,
+  with an optional read-only S3 fetch that rebuilds the input cache (including archived
+  physchem raw scores). See the README command; no external author-specific script is needed.
+
 ## 2026-09-22 — additive dual-z scoring, effect sizes, p-value censoring
 
 - **Two z-scores per modality, side by side — nothing existing changed value.** `<modality>_z` keeps
@@ -29,7 +64,8 @@ Historical record of pipeline-refactor delivery, captured as the checklists that
 - **p-values censored at z = 8 before BH** (`P_CENSOR_Z`), with `<modality>_p_censored` marking
   affected rows. Removes the `erfc` underflow to exactly 0.0 above z ≈ 39 (554 structural, 64
   patristic rows), which was passing BH unconditionally. The floor sits nine orders of magnitude
-  below the Bonferroni bound so **no flag or q changes**; `_apply_fdr` raises if the constant is
+  below the Bonferroni bound so **FDR flags and uncensored q-values are unchanged**; censored
+  q-values increase and tie; `_apply_fdr` raises if the constant is
   lowered into the range where it could. The FDR layer stays on the original z only.
 - **Ordering is a parameter, not a rewrite.** `sort_by` on `cross_modality` / `reduce` takes `"z"`
   (default, bit-for-bit the previous key), `"z_rescaled"` or `"effect"`; new aggregates

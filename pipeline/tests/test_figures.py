@@ -102,6 +102,78 @@ def test_generate_gallery_produces_well_formed_html(tmp_path, cfg_local):
     assert 'loading="lazy"' in html
 
 
+def test_gallery_keeps_precision_for_sorting_equal_display_values(tmp_path, cfg_local, monkeypatch):
+    """Execute the generated table setup/renderers, without network or a browser."""
+    import json
+    import shutil
+    import subprocess
+
+    import pandas as pd
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is needed to execute the gallery's JavaScript regression")
+    csv = tmp_path / "triage.csv"
+    pd.DataFrame(
+        {
+            "orthogroup": ["OG1"] * 3,
+            "domain": ["domain1"] * 3,
+            "accession": ["low", "high", "missing"],
+            "max_effect_pct": [0.9998, 0.9999, None],
+            "max_z_rescaled": [12.341, 12.344, None],
+        }
+    ).to_csv(csv, index=False)
+    rows = fig_lib._load_triage_rows(csv)
+    monkeypatch.setattr(fig_lib, "_assemble_triage_rows", lambda *a, **k: (rows, {}))
+    out = tmp_path / "gallery.html"
+    fig_lib.generate_gallery(cfg=cfg_local, aggregate_uris=[], per_og_uris={}, output_path=out)
+    html = out.read_text()
+    layout = html[html.index("const COL =") : html.index("// Physchem driver features")]
+    formatting = html[html.index("function fmtQ(") : html.index("// ---------- DataTable init")]
+    setup = html[html.index("let dt = null;") : html.index("    // Candidate filter chips")]
+    # jQuery/DOM stubs capture the actual generated DataTables options. The
+    # unrelated sparkline and click handlers do not participate in sorting.
+    harness = """
+let captured;
+const document = {getElementById: () => null};
+const $ = () => ({ready: fn => fn(), on() {return this;},
+    DataTable(options) {captured = options; return {};}});
+const sparkline = () => '';
+const driverSparkline = () => '';
+"""
+    assertion = """
+const results = [COL.EFFECT_PCT, COL.MAX_Z_RESCALED].map(col => {
+    const renderer = captured.columnDefs.find(d => d.render && d.targets.includes(col)).render;
+    const values = captured.data.map(row => renderer(row[col], 'sort'));
+    const displayed = captured.data.map(row => renderer(row[col], 'display'));
+    const order = captured.data.slice().sort((a, b) =>
+        (renderer(b[col], 'sort') ?? -Infinity) - (renderer(a[col], 'sort') ?? -Infinity)
+    ).map(row => row[COL.ACCESSION]);
+    return {values, displayed, order};
+});
+console.log(JSON.stringify(results));
+"""
+    program = (
+        harness
+        + "const DATA = "
+        + json.dumps({"triage": rows})
+        + ";\n"
+        + layout
+        + formatting
+        + setup
+        + "});\n"
+        + assertion
+    )
+    result = subprocess.run([node, "-e", program], capture_output=True, text=True, check=True)
+    effect, rescaled = json.loads(result.stdout)
+    assert effect["values"] == [0.9998, 0.9999, None]
+    assert rescaled["values"] == [12.341, 12.344, None]
+    for column in (effect, rescaled):
+        assert column["displayed"][0] == column["displayed"][1]
+        assert column["displayed"][2] == "—"
+        assert column["order"] == ["high", "low", "missing"]
+
+
 def test_mirror_figure_to_s3_round_trips(tmp_path, moto_endpoint):
     """An already-rendered local PNG is copied byte-for-byte to its S3 URI, and
     the local file is left in place (mirror, not move)."""

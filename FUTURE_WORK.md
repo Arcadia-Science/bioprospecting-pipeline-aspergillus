@@ -83,5 +83,5 @@
 
   Revised advice: rather than treating `structural_z > 20` as suspect, check
   `structural_degenerate_scale` and read `structural_effect` — the TM gap in real units — alongside
-  the z. 29% of structural flags rest on a TM gap below 0.01, which is not a structural distinction
-  at all.
+  the z. With effects restricted to scored members, 32% of structural flags in
+  `2026_08_human473` have a TM gap below 0.01; inspect these small differences alongside z.

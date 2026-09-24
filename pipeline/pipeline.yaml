@@ -126,3 +126,4 @@ analysis:
   presentation:
     figure_style: arcadia        # arcadia | arcadia_accessible | default
     max_per_og: null             # cap per-OG plots (null = all)
+    triage_sort_by: z            # z | z_rescaled | effect; CLI --sort-by overrides

@@ -97,6 +97,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "local data/ tree), 'local' on the head node.",
     )
     p.add_argument(
+        "--sort-by",
+        choices=tuple(lib.SORT_KEYS),
+        default=None,
+        help="Ranking override (default: analysis.presentation.triage_sort_by from config).",
+    )
+    p.add_argument(
         "--skip-gene-lookup",
         action="store_true",
         help="Skip ALL annotation (no MSA species lookup, no UniProt). Offline runs.",
@@ -155,6 +161,7 @@ def main(argv: list[str] | None = None) -> int:
         skip_uniprot=args.skip_uniprot,
         refresh_genes=args.refresh_genes,
         driver_source=args.driver_source,
+        sort_by=args.sort_by,
     )
 
     if uses_uniprot:

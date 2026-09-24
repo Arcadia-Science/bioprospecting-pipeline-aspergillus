@@ -67,6 +67,23 @@ def test_invalid_mode_raises(tmp_path):
         load_config(p)
 
 
+@pytest.mark.parametrize("value", [None, "z", "z_rescaled", "effect", "invalid"])
+def test_triage_sort_config_defaults_and_validation(tmp_path, value):
+    base = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
+    presentation = base["analysis"]["presentation"]
+    if value is None:
+        presentation.pop("triage_sort_by", None)  # older configs remain supported
+    else:
+        presentation["triage_sort_by"] = value
+    config_file = tmp_path / "pipeline.yaml"
+    config_file.write_text(yaml.safe_dump(base))
+    if value == "invalid":
+        with pytest.raises(ValueError, match="triage_sort_by"):
+            load_config(config_file)
+    else:
+        assert load_config(config_file).analysis.presentation.triage_sort_by == (value or "z")
+
+
 def test_invalid_run_id_raises(tmp_path):
     base = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
     base["run_id"] = "not-a-valid-id"

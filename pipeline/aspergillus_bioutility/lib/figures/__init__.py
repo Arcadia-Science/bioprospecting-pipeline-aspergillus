@@ -943,7 +943,7 @@ $(document).ready(function() {{
                 humanGeneCell(r.og),
                 fmtZ(r.patristic_z), fmtZ(r.physchem_z), fmtZ(r.structural_z),
                 r.n_mod, r.n_mod_fdr, fmtZ(r.max_z), fmtQ(r.min_q),
-                fmtZ(r.max_z_rescaled), fmtPct(r.max_effect_pct),
+                r.max_z_rescaled, r.max_effect_pct,
                 sparkline(r), driverSparkline(r),
                 // Hidden field for filtering — searchable index of the modalities flagged.
                 (r.is_physchem_outlier ? 'physchem ' : '') +
@@ -975,6 +975,13 @@ $(document).ready(function() {{
                 // are sortable but NOT searchable — otherwise typing e.g. "3"
                 // matched every z-score row, drowning out name hits.
                 {{ targets: NUMERIC_COLS, className: 'num', searchable: false }},
+                // Sort the original numbers; rounding is for display only.
+                {{ targets: [COL.MAX_Z_RESCALED], type: 'num', render: function(data, type) {{
+                    return type === 'display' ? fmtZ(data) : data;
+                }} }},
+                {{ targets: [COL.EFFECT_PCT], type: 'num', render: function(data, type) {{
+                    return type === 'display' ? fmtPct(data) : data;
+                }} }},
                 {{ targets: [COL.SPARKLINE, COL.PHYS_DRIVERS], orderable: false, searchable: false }},
                 // Domain-span cell — monospace, searchable (so the user can
                 // type a start residue), but NOT orderable; the display
