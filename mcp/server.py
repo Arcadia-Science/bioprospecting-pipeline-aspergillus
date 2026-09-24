@@ -6,13 +6,15 @@ Exposes a domain-level comparative-proteomics outlier triage set to an MCP
 client (e.g. Claude Code) so an agent can scope study areas by combining the
 outlier signal with literature / knowledge lookups.
 
-Each domain in an orthogroup (OG) is scored on three independent axes:
+Each domain in an orthogroup (OG) is scored on three complementary axes:
   - patristic_z   : sequence-tree divergence (patristic distance)
   - physchem_z    : biochemical divergence across 7 physicochemical features
   - structural_z  : structural divergence (all-pairwise TM-score)
 
-Each axis is flagged two ways: a z-threshold flag (|z| >= 3.5) and a
-Benjamini-Hochberg FDR flag (q <= 0.05). The *combination* of which axes fire
+Each axis is flagged two ways: a one-sided z-threshold flag (z >= 3.5) and a
+heuristic Benjamini-Hochberg flag (q <= 0.05). The normal-tail/BH values are
+uncalibrated: this cutoff does not establish 5% false discovery rate control,
+and the modalities are not assumed statistically independent. The *combination* of which axes fire
 is the interpretive key, captured here as a "modality signature".
 
 REPRODUCIBILITY NOTE — the q-values (and hence the FDR flags and the modality
@@ -127,6 +129,29 @@ def _csv_int(v):
     return int(f) if f is not None else None
 
 
+def _copy_source_fields(row: dict) -> dict:
+    """Retain score provenance; missing legacy fields remain unknown."""
+    sources = {
+        f"{m}_{suffix}": row.get(f"{m}_{suffix}") or None
+        for m in ("physchem", "patristic", "structural")
+        for suffix in ("source_domain", "rescaled_source_domain")
+    }
+    sources.update(
+        {
+            f"physchem_{suffix}": row.get(f"physchem_{suffix}") or None
+            for suffix in ("source_protein_id", "rescaled_source_protein_id")
+        }
+    )
+    sources.update(
+        {
+            f"{m}_domain_{end}": _csv_int(row.get(f"{m}_domain_{end}"))
+            for m in ("physchem", "patristic", "structural")
+            for end in ("start", "end")
+        }
+    )
+    return sources
+
+
 def _load_from_csv(csv_path: str) -> dict:
     """Build the gallery-data dict from outlier_summary.csv (+ .meta.json).
 
@@ -194,6 +219,7 @@ def _load_from_csv(csv_path: str) -> dict:
                     "protein_domain_signature": r.get("protein_domain_signature", "") or "",
                     "domain_start": _csv_int(r.get("domain_start")),
                     "domain_end": _csv_int(r.get("domain_end")),
+                    **_copy_source_fields(r),
                 }
             )
             if og not in human_orthologs and _csv_bool(r.get("has_human_ortholog")):
@@ -680,6 +706,7 @@ def _compact(row: dict, fdr: bool = True) -> dict:
         "n_mod_fdr": row["n_mod_fdr"],
         "domain_start": row.get("domain_start"),
         "domain_end": row.get("domain_end"),
+        **_copy_source_fields(row),
         "has_human_ortholog": row["og"] in _load_data().get("human_orthologs", {}),
     }
 
@@ -800,7 +827,8 @@ def query_outlier_domains(
     signature: one of the modality signatures, e.g. 'physchem_only' (functional
         novelty), 'all_three', 'structural_only', 'patristic_only',
         'physchem+structural', 'patristic+physchem', 'patristic+structural'.
-    fdr: True ranks/flags by BH q<=0.05; False uses |z|>=3.5.
+    fdr: True selects heuristic BH q<=0.05 flags (uncalibrated; no 5% FDR
+        guarantee); False uses the one-sided z>=3.5 flags.
     Returns at most `limit` rows plus a `total_matched` count for paging."""
     data = _load_data()
     rows = data["triage"]
@@ -867,7 +895,9 @@ def get_domain_detail(accession: str, og: str | None = None, domain: str | None 
     or a different modality signal), the human ortholog (if any), and structure
     confidence (Tier-2 S3: mean/min pLDDT + coverage from the domain's sliced
     model; null only if S3/boto3 is unavailable) so you can discount low-confidence
-    structural outliers. Disambiguate with og/domain if accession repeats."""
+    structural outliers. q-values are heuristic normal-tail/BH scores, not
+    calibrated false discovery probabilities. Copy source fields identify which
+    original domain supplied each score. Disambiguate with og/domain if accession repeats."""
     data = _load_data()
     matches = [
         r
@@ -897,6 +927,7 @@ def get_domain_detail(accession: str, og: str | None = None, domain: str | None 
         "protein_name": r["protein_name"],
         "organism": r["organism"],
         "domain_span": {"start": r.get("domain_start"), "end": r.get("domain_end")},
+        **_copy_source_fields(r),
         "signature": sig,
         "interpretation": SIGNATURE_NOTES.get(sig, ""),
         "axes": {
@@ -930,7 +961,9 @@ def get_domain_detail(accession: str, og: str | None = None, domain: str | None 
             data["triage"], r["og"], r["accession"], r["domain"]
         ),
         "human_ortholog": data.get("human_orthologs", {}).get(r["og"]),
-        "structure_confidence": _fetch_structure_confidence(r["accession"], r["og"], r["domain"]),
+        "structure_confidence": _fetch_structure_confidence(
+            r["accession"], r["og"], r.get("structural_source_domain") or r["domain"]
+        ),
     }
 
 

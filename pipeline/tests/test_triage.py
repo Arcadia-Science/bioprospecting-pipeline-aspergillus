@@ -2110,3 +2110,10 @@ def test_triage_preserves_copy_effects_in_written_outputs(local_cfg, monkeypatch
         assert frame.loc["A", "structural_degenerate_scale"]
         assert frame.loc["B", "structural_effect_pct"] == pytest.approx(2 / 3)
         assert pd.isna(frame.loc["X", "structural_effect"])
+
+
+def test_copy_provenance_follows_independent_score_winners():
+    out = lib._prepare_modality(_copy_families(), "structural").set_index("accession")
+    assert out.loc["A", "structural_source_domain"] == "domain1"
+    assert out.loc["A", "structural_rescaled_source_domain"] == "domain1_copy2"
+    assert out.loc["B", "structural_source_domain"] == "domain1_copy2"

@@ -1,6 +1,14 @@
 # Future work 
 ## Open items
 
+- **Calibrate the outlier null before claiming FDR control.** The current normal-tail/BH
+  columns and `*_fdr` flags are heuristic. Finite-family estimated MAD z-scores do not have
+  standard-normal tails even for Gaussian raw data; skew, phylogenetic dependence, and copy
+  selection also need to be represented in a defensible null. Validate p-values and error
+  rates under that null before restoring a 5% FDR claim. Changing BH to a more conservative
+  correction alone does not calibrate its inputs. Scores, thresholds, and rankings remain
+  unchanged by the 2026-09-24 interpretation correction.
+
 - **Domain splitting drops structureless members.** The fold-CATH method is structure-only:
   members without an AlphaFold model are skipped, so low-coverage OGs under-cover their members.
   Currently made **loud** — `cath_domain_splitting` warns the dropped count / % / taxa. Optional

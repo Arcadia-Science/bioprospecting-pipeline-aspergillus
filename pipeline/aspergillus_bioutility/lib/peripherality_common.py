@@ -19,8 +19,8 @@ import numpy as np
 #: by triage's `is_*_outlier` synthesis, AND by the figures notebook for
 #: tip-ring / red-label highlighting — single value, no drift.
 #:
-#: Under Gaussian-ish per-domain data at N≈30, 3.5 corresponds to roughly the
-#: top 0.05%, so spurious cross-modality coincidences are rare.
+#: A descriptive cutoff on estimated family MAD scores. Their finite-sample
+#: tails are uncalibrated; this cutoff does not establish a false-positive rate.
 DEFAULT_PERIPHERALITY_Z_THRESHOLD: float = 3.5
 
 

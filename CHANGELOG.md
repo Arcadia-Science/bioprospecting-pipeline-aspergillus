@@ -2,6 +2,41 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-09-24 — critical review fixes
+
+- Normal-tail/BH values are explicitly **uncalibrated heuristics** in methods,
+  triage summaries, the gallery, and MCP descriptions. The existing scores,
+  flags, schema names, and ranking rules are retained; no 5% FDR guarantee or
+  independence-based confidence claim is made. Calibrating a biological null
+  remains future work.
+- Supersplit keeps a sole complete protein's positional seed assignments and
+  marks those segments ambiguous/unscored because no independent same-slot
+  reference exists. Partial proteins still use the structural anchors; the
+  sole seed's lobes can no longer swap families unnoticed.
+- Triage retains original and rescaled winner provenance. Gallery, MCP, and
+  briefs carry copy-specific sources and per-modality spans; physicochemical
+  drivers come from the exact winning protein ID. A shared span is emitted only
+  when the scored modalities agree; ambiguous legacy copy matches remain unknown.
+- Limited acquisition no longer publishes full-proteome completion lists or
+  replaces the full sequence collection. Full completion lists follow sequence
+  upload. Old truncated smoke-run lists require one forced acquisition rerun.
+- Domain-tree execution failures propagate and remain retryable. Existing
+  summaries containing error rows are retried; legitimate insufficient-data
+  skips remain reusable.
+- Every Nextflow stage uses `--config`. The old `--run_step_config` override is
+  rejected; custom Batch config paths must be accessible in the workers.
+- Nextflow reductions read the current run's S3 summaries after synchronous
+  aggregate uploads. The unsafe `--driver_source local` workflow override is
+  rejected; standalone Python CLIs still support local inputs.
+- Verification: **556 offline pipeline/core tests**, **64 MCP tests**, and
+  **3 actual Nextflow workflow tests** passed. The Nextflow tests replace
+  biological/network work at task boundaries and verify rendered commands and
+  preflight rejection; AWS configuration was also evaluated without submitting jobs.
+- Replayed all 430 gate-passing OGs and compared with the preceding corrected
+  output: all existing columns and row order are exact across 45,816 joined rows
+  under each of the three orderings. This replay uses existing measurements;
+  it does not rerun domain splitting or other biological computations.
+
 ## 2026-09-23 — triage review fixes
 
 - Effects, percentiles, and scale diagnostics now use scored members with finite raw measurements.

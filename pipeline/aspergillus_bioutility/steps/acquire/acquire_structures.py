@@ -518,13 +518,19 @@ async def process_proteome(
     present = df[df["found"]]["accession"].tolist()
     missing = df[~df["found"]]["accession"].tolist()
 
-    cfg.present_genes_dir.mkdir(parents=True, exist_ok=True)
-    pres_path.write_text("\n".join(sorted(present)) + ("\n" if present else ""))
-    miss_path.write_text("\n".join(sorted(missing)) + ("\n" if missing else ""))
     logger.info("[%s] present: %d  missing: %d", up_id, len(present), len(missing))
 
-    fasta_path = await fetch_sequences_to_s3(cfg, up_id, missing)
+    # A limited smoke run retains uploaded structures and their accession
+    # checkpoints, but must not publish full-proteome sequences or completion
+    # lists. The next unrestricted run resumes the remaining accessions.
+    fasta_path = None
+    if limit is None:
+        fasta_path = await fetch_sequences_to_s3(cfg, up_id, missing)
+        cfg.present_genes_dir.mkdir(parents=True, exist_ok=True)
+        pres_path.write_text("\n".join(sorted(present)) + ("\n" if present else ""))
+        miss_path.write_text("\n".join(sorted(missing)) + ("\n" if missing else ""))
 
+    cfg.present_genes_dir.mkdir(parents=True, exist_ok=True)
     log_path = cfg.present_genes_dir / f"{up_id}_download_log.csv"
     df.to_csv(log_path, mode="a", header=not log_path.exists(), index=False)
     if cleanup:

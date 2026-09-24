@@ -193,3 +193,10 @@ larger export. Things to wire when you're ready:
    results. (If a future run has discontiguous domains, switch these to a list of spans.)
 4. **Knowledge wrappers (optional).** Add InterPro / KEGG tools if you want annotation
    grounding beyond UniProt features + literature; cache them locally.
+
+### Interpreting outlier flags
+
+The legacy `fdr` option and `*_fdr` fields select heuristic normal-tail/BH flags.
+The underlying scores are uncalibrated: `q <= 0.05` does not establish a 5% false
+discovery rate. Modality agreement is descriptive support for prioritisation; the
+modalities are not assumed statistically independent. See `METHODS.md`.

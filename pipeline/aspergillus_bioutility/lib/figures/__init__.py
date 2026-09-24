@@ -187,60 +187,67 @@ def _load_human_orthologs(tsv_path: Path | None) -> dict[str, list[dict]]:
 def _load_domain_spans(
     triage_rows: list[dict],
     cfg,
-) -> dict[tuple[str, str, str], tuple[int, int]]:
-    """Per-(OG, base_domain, accession) `(start, end)` residue positions in
-    the parent protein, looked up from each OG's `paths.domain_manifest`
-    TSV. Reads each OG's manifest at most once per call. Missing manifests
-    / rows are tolerated silently (the row's span renders as empty).
+) -> dict[tuple[str, str, str], dict[str, int | None]]:
+    """Resolve scored copies' spans; a shared span exists only when they agree.
 
-    The manifest's `domain_label` can carry `_copyN` suffixes after
-    fold-redundancy merging; we collapse to the base domain via
-    `domain_splitting.base_domain` so the lookup matches what the triage
-    CSV stores in its `domain` column.
+    Legacy rows without source labels are usable only when the manifest has one
+    matching slice. An envelope spanning several copies is not a domain slice.
     """
     from aspergillus_bioutility.lib.domain_common import base_domain
 
-    # Group rows by OG so we read each manifest once.
-    by_og: dict[str, set[tuple[str, str]]] = {}
-    for r in triage_rows:
-        og = r.get("og") or ""
-        dom = str(r.get("domain") or "")
-        acc = r.get("accession") or ""
-        if not og or not dom or not acc:
-            continue
-        by_og.setdefault(og, set()).add((dom, acc))
-
-    out: dict[tuple[str, str, str], tuple[int, int]] = {}
-    for og, keys in by_og.items():
-        uri = paths.domain_manifest(og, cfg=cfg)
+    by_og: dict[str, list[dict]] = {}
+    for row in triage_rows:
+        if row.get("og") and row.get("domain") and row.get("accession"):
+            by_og.setdefault(row["og"], []).append(row)
+    out = {}
+    for og, rows in by_og.items():
         try:
-            with bio_io.open_for_read(uri, mode="r") as fh:
+            with bio_io.open_for_read(paths.domain_manifest(og, cfg=cfg), mode="r") as fh:
                 df = pd.read_csv(fh, sep="\t", comment="#")
         except FileNotFoundError:
             continue
         except Exception as exc:  # noqa: BLE001
             logger.warning(
-                "domain manifest unreadable for %s (%s); spans omitted",
-                og,
-                type(exc).__name__,
+                "domain manifest unreadable for %s (%s); spans omitted", og, type(exc).__name__
             )
             continue
         if df.empty or not {"accession", "domain_label", "start", "end"} <= set(df.columns):
             continue
-        df["start"] = pd.to_numeric(df["start"], errors="coerce")
-        df["end"] = pd.to_numeric(df["end"], errors="coerce")
+        for col in ("start", "end"):
+            df[col] = pd.to_numeric(df[col], errors="coerce")
         df = df.dropna(subset=["start", "end"]).copy()
-        df["start"] = df["start"].astype(int)
-        df["end"] = df["end"].astype(int)
         df["_base"] = df["domain_label"].astype(str).map(base_domain)
-        for dom, acc in keys:
+        for row in rows:
+            dom, acc = str(row["domain"]), row["accession"]
             sub = df[(df["_base"] == dom) & (df["accession"].astype(str) == acc)]
-            if sub.empty:
-                continue
-            # If a protein has multiple manifest rows for the same base domain
-            # (e.g. a rare multi-copy case where both copies hit the same
-            # protein), report the outer envelope.
-            out[(og, dom, acc)] = (int(sub["start"].min()), int(sub["end"].max()))
+            spans = []
+            fields = {"domain_start": None, "domain_end": None}
+            for modality in ("physchem", "patristic", "structural"):
+                span = None
+                if _safe_float(row.get(f"{modality}_z")) is not None:
+                    label = row.get(f"{modality}_source_domain")
+                    match = sub[sub["domain_label"] == label] if label else sub
+                    # A base label from an old score is not evidence for which
+                    # copy was scored; only an unambiguous manifest can fill it.
+                    if match.empty and (not label or label == dom) and len(sub) == 1:
+                        match = sub
+                    unidentified_copy = label == dom and (
+                        modality == "patristic"
+                        or (modality == "physchem" and not row.get("physchem_source_protein_id"))
+                    )
+                    if len(match) == 1 and not (unidentified_copy and len(sub) > 1):
+                        span = (int(match.iloc[0]["start"]), int(match.iloc[0]["end"]))
+                    spans.append(span)
+                fields[f"{modality}_domain_start"] = span[0] if span else None
+                fields[f"{modality}_domain_end"] = span[1] if span else None
+            if spans and spans[0] is not None and all(s == spans[0] for s in spans):
+                fields["domain_start"], fields["domain_end"] = spans[0]
+            elif not spans and len(sub) == 1:
+                fields["domain_start"], fields["domain_end"] = (
+                    int(sub.iloc[0]["start"]),
+                    int(sub.iloc[0]["end"]),
+                )
+            out[(og, dom, acc)] = fields
     return out
 
 
@@ -306,8 +313,18 @@ def _load_phys_drivers(
         if df.empty or "protein_id" not in df.columns:
             continue
         dom_label = f"domain{d}"
-        for _, row in df.iterrows():
-            acc = parse_parent_protein_id(str(row["protein_id"]))
+        df["_accession"] = df["protein_id"].astype(str).map(parse_parent_protein_id)
+        for triage_row in triage_rows:
+            if triage_row.get("og") != og or triage_row.get("domain") != dom_label:
+                continue
+            acc = triage_row.get("accession")
+            source_id = triage_row.get("physchem_source_protein_id")
+            matches = (
+                df[df["protein_id"] == source_id] if source_id else df[df["_accession"] == acc]
+            )
+            if len(matches) != 1:
+                continue  # Legacy copy ambiguity cannot identify the score's drivers.
+            row = matches.iloc[0]
             z_vec: dict[str, float] = {}
             attr_vec: dict[str, float] = {}
             for prop in props:
@@ -361,6 +378,18 @@ def reconcile_run_id_with_gallery_meta(cfg):
     return cfg, note
 
 
+_COPY_SOURCE_FIELDS = tuple(
+    f"{modality}_{suffix}"
+    for modality in ("physchem", "patristic", "structural")
+    for suffix in ("source_domain", "rescaled_source_domain")
+) + ("physchem_source_protein_id", "physchem_rescaled_source_protein_id")
+_COPY_SPAN_FIELDS = tuple(
+    f"{modality}_domain_{end}"
+    for modality in ("physchem", "patristic", "structural")
+    for end in ("start", "end")
+)
+
+
 def _load_triage_rows(triage_csv_path: Path | None) -> list[dict]:
     """Read `cross_modality.csv` and return a list of JSON-ready dicts.
 
@@ -392,6 +421,7 @@ def _load_triage_rows(triage_csv_path: Path | None) -> list[dict]:
                 "og": _safe_str(r.get("orthogroup")),
                 "domain": _safe_str(r.get("domain")),
                 "accession": _safe_str(r.get("accession")),
+                **{field: _safe_str(r.get(field)) for field in _COPY_SOURCE_FIELDS},
                 "gene": (str(r.get("gene_primary", "")) or "")
                 if pd.notna(r.get("gene_primary"))
                 else "",
@@ -407,7 +437,7 @@ def _load_triage_rows(triage_csv_path: Path | None) -> list[dict]:
                 "is_physchem_outlier": _safe_bool(r.get("is_physchem_outlier", False)),
                 "is_patristic_outlier": _safe_bool(r.get("is_patristic_outlier", False)),
                 "is_structural_outlier": _safe_bool(r.get("is_structural_outlier", False)),
-                # FDR-controlled flags + q-values (BH across the whole modality).
+                # Heuristic BH flags + q-values (BH across the whole modality).
                 # `_safe_bool` returns False for NaN; backward-compat with
                 # cross_modality CSVs from before the FDR machinery was added.
                 "is_physchem_outlier_fdr": _safe_bool(r.get("is_physchem_outlier_fdr", False)),
@@ -689,8 +719,9 @@ details.og-section[open] summary::before {{ content: "▾ "; }}
 <header>
     <h1>{title}</h1>
     <p class="meta">{meta}</p>
+    <p class="meta">These scores are uncalibrated; q ≤ 0.05 does not establish 5% FDR. Modality agreement is descriptive.</p>
     <div class="filter-bar">
-        <strong>FDR filter (modalities at q ≤ 0.05):</strong>
+        <strong>Heuristic BH filter (modalities at q ≤ 0.05):</strong>
         <button class="chip active" data-filter="all">All</button>
         <button class="chip" data-filter="3">3-of-3</button>
         <button class="chip" data-filter="2">2-of-3</button>
@@ -955,7 +986,7 @@ $(document).ready(function() {{
             data: tableData,
             pageLength: 25,
             lengthMenu: [10, 25, 50, 100, 250],
-            // Default sort: n_mod_fdr desc (FDR-confirmed strongest first),
+            // Default sort: n_mod_fdr desc (most BH flags first),
             // then n_mod desc (z-threshold tiebreaker), then max_z desc.
             order: [[COL.N_MOD_FDR, 'desc'], [COL.N_MOD, 'desc'], [COL.MAX_Z, 'desc']],
             columnDefs: [
@@ -996,7 +1027,7 @@ $(document).ready(function() {{
             ],
             createdRow: function(row, data) {{
                 const nMod = data[COL.N_MOD], nModFdr = data[COL.N_MOD_FDR];
-                // Gold tier: 3-of-3 FDR-flagged (the highest-confidence signal).
+                // Gold tier: 3-of-3 FDR-flagged (descriptive agreement across all modalities).
                 if (nModFdr === 3) $(row).addClass('three-mod-row');
                 else if (nModFdr >= 2 || nMod >= 2) $(row).addClass('outlier-row');
             }},
@@ -1026,9 +1057,9 @@ $(document).ready(function() {{
         $(this).addClass('active');
         if (!dt) return;
         const f = $(this).data('filter');
-        // n_mod_fdr (FDR-controlled count). Filtering on the FDR variant
+        // n_mod_fdr (heuristic BH count). Filtering on the FDR variant
         // rather than the raw z-threshold count surfaces the
-        // statistically-defensible candidates first.
+        // candidates with more BH flags first.
         if (f === 'all') dt.column(COL.N_MOD_FDR).search('').draw();
         else dt.column(COL.N_MOD_FDR).search('^' + f + '$', true, false).draw();
     }});
@@ -1350,6 +1381,7 @@ def write_outlier_summary_csv(
             "organism": r.get("organism", ""),
             "domain_start": r.get("domain_start"),
             "domain_end": r.get("domain_end"),
+            **{field: r.get(field) for field in (*_COPY_SOURCE_FIELDS, *_COPY_SPAN_FIELDS)},
             "signature": _row_signature(r, fdr=True),
             "signature_z": _row_signature(r, fdr=False),
             "patristic_z": r.get("patristic_z"),
@@ -1456,9 +1488,7 @@ def _assemble_triage_rows(
             d = drivers_by_key.get(key, {})
             r["phys_drivers"] = d.get("z", {})  # marginal z (per-property)
             r["phys_drivers_attr"] = d.get("attr", {})  # iForest SHAP attribution
-            span = spans_by_key.get(key)
-            r["domain_start"] = span[0] if span else None
-            r["domain_end"] = span[1] if span else None
+            r.update(spans_by_key.get(key, {"domain_start": None, "domain_end": None}))
     if human_orthologs_tsv is None and _DEFAULT_HUMAN_ORTHOLOG_TSV.exists():
         human_orthologs_tsv = _DEFAULT_HUMAN_ORTHOLOG_TSV
     return rows, _load_human_orthologs(human_orthologs_tsv)
@@ -1632,8 +1662,8 @@ def generate_gallery(
         "<th>gene</th><th>protein name</th><th>organism</th>"
         "<th>human gene</th>"
         "<th>patristic</th><th>physchem</th><th>structural</th>"
-        '<th title="modalities flagging at z >= 3.5 (effect-size threshold)">z-sig-mod</th>'
-        '<th title="modalities flagging at BH q <= 0.05 (FDR-controlled)">fdr-sig-mod</th>'
+        '<th title="modalities flagging at z >= 3.5 (standardized-score threshold)">z-sig-mod</th>'
+        '<th title="modalities flagging at BH q <= 0.05 (heuristic BH)">fdr-sig-mod</th>'
         "<th>max z</th><th>min q</th>"
         '<th title="max z across modalities on the rescaled basis (structural log(1-TM), patristic sqrt) — reported alongside max z, which remains the default ordering">max z (rescaled)</th>'
         '<th title="within-modality percentile of the raw difference from the family median, maxed across modalities — unit-free, so it is comparable across the three axes">effect %</th>'

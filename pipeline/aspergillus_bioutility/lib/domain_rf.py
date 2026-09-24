@@ -478,8 +478,16 @@ def process_orthogroup(
     logger.info("Processing %s", og)
     summary_uri = paths.domain_rf_summary(og, cfg=cfg)
     if not force and bio_io.exists(summary_uri):
-        logger.info("%s: summary already exists; skipping", og)
-        return {"orthogroup": og, "skipped": True, "paths_written": []}
+        with bio_io.open_for_read(summary_uri) as fh:
+            prior = pd.read_csv(fh)
+        # Older runs persisted execution failures as ordinary summary rows.
+        # Their existence does not prove completion: retry these OGs so a
+        # transient MAFFT/IQ-TREE failure cannot permanently remove a modality.
+        failed = prior["status"].fillna("").astype(str).str.startswith("error:")
+        if not failed.any():
+            logger.info("%s: summary already exists; skipping", og)
+            return {"orthogroup": og, "skipped": True, "paths_written": []}
+        logger.warning("%s: retrying summary containing failed domains", og)
 
     domain_files = find_domain_fastas(og, cfg=cfg, fasta_dir=fasta_dir)
     if not domain_files:
@@ -507,20 +515,9 @@ def process_orthogroup(
                     threads=threads,
                 )
             )
-        except Exception as exc:
+        except Exception:
             logger.exception("%s domain%d: failed", og, domain_num)
-            rows.append(
-                {
-                    "orthogroup": og,
-                    "domain": f"domain{domain_num}",
-                    "n_domain_leaves": 0,
-                    "n_shared": 0,
-                    "rf": np.nan,
-                    "max_rf": np.nan,
-                    "norm_rf": np.nan,
-                    "status": f"error:{type(exc).__name__}",
-                }
-            )
+            raise
 
     summary_df = pd.DataFrame(rows)
     with bio_io.open_for_write(summary_uri, mode="w") as fh:

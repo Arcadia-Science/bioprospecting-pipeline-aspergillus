@@ -885,3 +885,49 @@ def test_doi_url_prefix_is_stripped_on_both_sides(_sidecar):
     paper = {"cite": "X et al.", "doi": "https://doi.org/10.1/ABC"}
     out = server.save_literature([paper], [_assessment(paper="10.1/abc")])
     assert out.get("saved_assessments") == 1, out
+
+
+def test_copy_sources_survive_csv_and_detail_without_shared_span(tmp_path, monkeypatch):
+    import csv
+
+    row = {
+        "og": "OG1",
+        "domain": "domain1",
+        "accession": "ACC1",
+        "physchem_source_domain": "domain1_copy2",
+        "physchem_rescaled_source_domain": "domain1_copy2",
+        "physchem_source_protein_id": "ACC1|domain1_copy2|101-150",
+        "physchem_rescaled_source_protein_id": "ACC1|domain1_copy2|101-150",
+        "physchem_domain_start": "101",
+        "physchem_domain_end": "150",
+        "structural_source_domain": "domain1_copy1",
+        "structural_rescaled_source_domain": "domain1_copy2",
+        "structural_domain_start": "10",
+        "structural_domain_end": "59",
+        "aromaticity_z": "4.5",
+    }
+    path = tmp_path / "outlier_summary.csv"
+    with path.open("w") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(row))
+        writer.writeheader()
+        writer.writerow(row)
+    data = server._load_from_csv(str(path))
+    monkeypatch.setattr(server, "_load_data", lambda: data)
+    requested = []
+    monkeypatch.setattr(server, "_fetch_structure_confidence", lambda *args: requested.append(args))
+    detail = server.get_domain_detail("ACC1", "OG1", "domain1")
+    assert detail["domain_span"] == {"start": None, "end": None}
+    assert detail["physchem_source_protein_id"] == row["physchem_source_protein_id"]
+    assert (
+        detail["physchem_rescaled_source_protein_id"] == row["physchem_rescaled_source_protein_id"]
+    )
+    assert detail["physchem_domain_start"] == 101
+    assert detail["structural_domain_end"] == 59
+    assert detail["structural_source_domain"] == "domain1_copy1"
+    assert detail["structural_rescaled_source_domain"] == "domain1_copy2"
+    assert detail["patristic_source_domain"] is None
+    assert detail["phys_drivers"]["aromaticity"]["z"] == 4.5
+    assert requested == [("ACC1", "OG1", "domain1_copy1")]
+    compact = server._compact(data["triage"][0])
+    assert compact["domain_start"] is None
+    assert compact["physchem_source_domain"] == "domain1_copy2"

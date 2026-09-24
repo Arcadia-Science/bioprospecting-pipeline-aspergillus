@@ -119,12 +119,9 @@ DEFAULT_PHYSCHEM_Z_THRESHOLD = _CANONICAL_Z
 #: peripherality (patristic_z) as the tree-side signal.
 DEFAULT_RF_THRESHOLD = 0.5
 
-#: FDR target for Benjamini-Hochberg control. The peripherality z-scores are
-#: converted to one-sided upper-tail p-values under the standard normal null
-#: (z ≥ 3.5 → p ≈ 2.3e-4) and BH-adjusted across all (OG, domain, accession)
-#: rows of a given modality. `q ≤ DEFAULT_FDR_ALPHA` is the FDR-controlled
-#: outlier flag (lives alongside the existing z-threshold flag — "gold tier"
-#: is when BOTH agree).
+#: Threshold for the heuristic normal-tail/BH flag. MAD scores are not
+#: calibrated standard-normal test statistics; q <= 0.05 does not establish
+#: 5% FDR. Existing column names remain for compatibility.
 DEFAULT_FDR_ALPHA = 0.05
 
 #: z beyond which the p-value is CENSORED rather than reported — `p` is floored at
@@ -237,8 +234,8 @@ def _apply_fdr(df: pd.DataFrame, z_col: str, alpha: float = DEFAULT_FDR_ALPHA) -
         q — censoring makes them tie, deliberately, because the differences it
         erases are differences the standard-normal null cannot support.
       * `q`: Benjamini-Hochberg adjusted p across the whole modality column.
-        Interpretation: "of all rows flagged at q ≤ α, an expected fraction
-        α are false discoveries."
+        These MAD scores are uncalibrated: q ≤ 0.05 does not establish 5% FDR.
+        This is a heuristic ranking flag, not a calibrated error guarantee.
       * `is_<modality>_outlier_fdr`: `q ≤ alpha`. NaN q's flag False.
         Unchanged by the censoring — see `P_CENSOR_Z`, and the test that pins
         it against the pre-censoring implementation.
@@ -540,6 +537,26 @@ def _prepare_modality(df: pd.DataFrame, modality: str) -> pd.DataFrame:
         return df.copy()
     out = _add_effect_and_scale_flags(df, [modality])
     out["_source_domain"] = out["domain"].astype(str)
+    source_domain = f"{modality}_source_domain"
+    source_id = f"{modality}_source_protein_id"
+    out[source_domain] = out["_source_domain"]
+    if source_id in out.columns:
+        # Physchem scores copies together in a base-domain family. The header
+        # identifies the individual slice; it must not change that baseline.
+        labels = (
+            out[source_id]
+            .astype("string")
+            .str.extract(r"(?:^|\|)(domain\d+(?:_copy\d+)?)(?:\||$)", expand=False)
+        )
+        out[source_domain] = labels.fillna(out[source_domain])
+    provenance = [source_domain] + ([source_id] if source_id in out.columns else [])
+    for col in provenance:
+        res_source = col.replace("_source_", "_rescaled_source_")
+        res_z = out.get(
+            f"{modality}_z_rescaled",
+            out[f"{modality}_z"] if modality == "physchem" else pd.Series(np.nan, index=out.index),
+        )
+        out[res_source] = out[col].where(np.isfinite(res_z))
     out["domain"] = out["_source_domain"].map(base_domain)
     key = ["orthogroup", "domain", "accession"]
     if out.duplicated(key).any():
@@ -561,6 +578,9 @@ def _prepare_modality(df: pd.DataFrame, modality: str) -> pd.DataFrame:
         if res_col in out.columns:
             rescaled = winners(res_col)
             original[res_col] = rescaled[res_col]
+            for col in provenance:
+                res_source = col.replace("_source_", "_rescaled_source_")
+                original[res_source] = rescaled[res_source]
             diagnostic = f"{modality}_degenerate_scale"
             # Older CSVs may lack rescaled z while still providing enough raw
             # data to diagnose its scale. Keep the original winner's diagnostic
@@ -653,8 +673,12 @@ def _load_modality_per_domain(
     # throughout — `cross_modality` closes the set for whatever is missing.
     rename[f"{z_col}_rescaled"] = f"{modality}_z_rescaled"
     rename[f"{flag_col}_rescaled"] = f"is_{modality}_outlier_rescaled"
+    if modality == "physchem" and "protein_id" in combined.columns:
+        rename["protein_id"] = "physchem_source_protein_id"
     combined = combined.rename(columns={k: v for k, v in rename.items() if k in combined.columns})
     keep = ["orthogroup", "domain", "accession", f"{modality}_z", f"is_{modality}_outlier"]
+    if "physchem_source_protein_id" in combined.columns:
+        keep.append("physchem_source_protein_id")
     for c in (f"{modality}_z_rescaled", f"is_{modality}_outlier_rescaled"):
         if c in combined.columns:
             keep.append(c)
@@ -875,7 +899,7 @@ def cross_modality(
       * `n_modalities_flagging_fdr` (0-3, sum of the three BH-FDR booleans)
 
     Sorted by `n_modalities_flagging_fdr` desc, then `n_modalities_flagging`
-    desc, then the `sort_by` tie-break desc. FDR-confirmed candidates float to
+    desc, then the `sort_by` tie-break desc. BH-flagged candidates float to
     the top.
 
     `sort_by` selects the tie-break only (see `SORT_KEYS`); it never changes
@@ -979,7 +1003,7 @@ def cross_modality(
         + out["is_patristic_outlier"].astype(int)
         + out["is_structural_outlier"].astype(int)
     )
-    # FDR-controlled counterpart: how many modalities have q ≤ alpha for this
+    # Heuristic BH counterpart: how many modalities have q ≤ alpha for this
     # row? Equivalent in spirit to `n_modalities_flagging` but using the BH
     # threshold instead of the per-modality z-threshold. The "gold tier"
     # candidate has BOTH counters at their max.
@@ -1845,16 +1869,17 @@ def reduce(
         f"  structural outliers (z >= {structural_z_threshold}): {n_str}",
         f"  RF discordant domains (norm_rf >= {rf_threshold}):  {n_rf}",
         "",
-        f"FDR-controlled flagging (Benjamini-Hochberg, q ≤ {fdr_alpha:.3g}):",
+        f"Heuristic BH flagging (Benjamini-Hochberg, q ≤ {fdr_alpha:.3g}):",
         f"  physchem   outliers (q ≤ {fdr_alpha:.3g}):   {n_phys_fdr}",
         f"  patristic  outliers (q ≤ {fdr_alpha:.3g}):  {n_pat_fdr}",
         f"  structural outliers (q ≤ {fdr_alpha:.3g}): {n_str_fdr}",
         "",
-        "Cross-modality counts:",
+        "These scores are uncalibrated; q ≤ 0.05 does not establish 5% FDR.",
+        "Cross-modality counts (descriptive agreement):",
         f"  CROSS-MODALITY z-only       (n_modalities_flagging     >=2):  {n_cross}",
         f"  TRIPLE-FLAG    z-only       (n_modalities_flagging     >=3):  {n_three}",
-        f"  CROSS-MODALITY FDR-controlled (n_modalities_flagging_fdr >=2): {n_cross_fdr}",
-        f"  TRIPLE-FLAG    FDR-controlled (n_modalities_flagging_fdr >=3): {n_three_fdr}",
+        f"  CROSS-MODALITY heuristic BH (n_modalities_flagging_fdr >=2): {n_cross_fdr}",
+        f"  TRIPLE-FLAG    heuristic BH (n_modalities_flagging_fdr >=3): {n_three_fdr}",
         f"  GOLD TIER (≥2 z-flagged modalities AND ≥2 FDR-flagged modalities): {n_gold}",
         "",
         "MSA-difficulty covariate (contextual, NOT counted as a modality):",

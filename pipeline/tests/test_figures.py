@@ -353,3 +353,113 @@ def test_generate_gallery_handles_no_figures(tmp_path, cfg_local):
     data = json.loads(m.group(1).replace("<\\/", "</"))
     assert data["aggregate_figures"] == []
     assert data["per_og_figures"] == {}
+
+
+@pytest.mark.parametrize("structural_copy", ["domain1_copy1", "domain1_copy2"])
+def test_score_winner_drivers_and_spans_survive_export(
+    tmp_path, cfg_local, monkeypatch, structural_copy
+):
+    """Different source copies must not become one fictional biochemical domain."""
+    from io import StringIO
+
+    import pandas as pd
+    from aspergillus_bioutility.lib import triage
+
+    source = pd.DataFrame(
+        {
+            "orthogroup": ["OG1", "OG1"],
+            "domain": ["domain1", "domain1"],
+            "parent_protein": ["P12345", "P12345"],
+            "protein_id": ["P12345|domain1_copy1|cath|10-19", "P12345|domain1_copy2|cath|100-109"],
+            "physchem_peripherality_z": [8.0, -1.0],
+            "iso_score": [0.9, 0.1],
+        }
+    )
+    monkeypatch.setattr(triage, "_read_csv_uri", lambda _: source)
+    loaded = triage._load_modality_per_domain(
+        cfg_local,
+        modality="physchem",
+        candidate_ogs=["OG1"],
+        path_resolver=lambda *a, **kw: "source",
+        z_col="physchem_peripherality_z",
+        flag_col="is_physchem_outlier",
+        accession_col="parent_protein",
+    )
+    structural = pd.DataFrame(
+        {
+            "orthogroup": ["OG1"],
+            "domain": [structural_copy],
+            "accession": ["P12345"],
+            "structural_z": [4.0],
+            "structural_raw": [0.7],
+        }
+    )
+    cross = triage.cross_modality(loaded, pd.DataFrame(), structural)
+    csv = tmp_path / "cross.csv"
+    cross.to_csv(csv, index=False)
+    drivers = (
+        "protein_id\tcharge_at_pH_7_z\n"
+        + source.protein_id[0]
+        + "\t7\n"
+        + source.protein_id[1]
+        + "\t-3\n"
+    )
+    manifest = (
+        "accession\tdomain_label\tstart\tend\n"
+        "P12345\tdomain1_copy1\t10\t19\nP12345\tdomain1_copy2\t100\t109\n"
+    )
+    monkeypatch.setattr(
+        fig_lib.bio_io,
+        "open_for_read",
+        lambda uri, **kw: StringIO(manifest if "manifests" in str(uri) else drivers),
+    )
+    rows, _ = fig_lib._assemble_triage_rows(
+        cfg_local, triage_csv_path=csv, human_orthologs_tsv=tmp_path / "missing.tsv"
+    )
+    row = rows[0]
+    assert row["physchem_z"] == 8
+    assert row["physchem_source_protein_id"] == source.protein_id[0]
+    assert row["physchem_source_domain"] == "domain1_copy1"
+    assert row["phys_drivers"]["charge_at_pH_7"] == 7
+    assert (row["physchem_domain_start"], row["physchem_domain_end"]) == (10, 19)
+    expected = (10, 19) if structural_copy == "domain1_copy1" else (None, None)
+    assert (row["domain_start"], row["domain_end"]) == expected
+    exported = tmp_path / "summary.csv"
+    fig_lib.write_outlier_summary_csv(rows, {}, exported, cfg=cfg_local)
+    saved = pd.read_csv(exported).iloc[0]
+    assert saved.physchem_source_protein_id == source.protein_id[0]
+    assert saved.charge_at_pH_7_z == 7
+    assert saved.physchem_domain_start == 10
+
+
+def test_legacy_copy_enrichment_requires_unambiguous_source(cfg_local, monkeypatch):
+    from io import StringIO
+
+    rows = [
+        {
+            "og": "OG1",
+            "domain": "domain1",
+            "accession": "P12345",
+            "physchem_z": 8.0,
+            "patristic_z": 1.0,
+            "patristic_source_domain": "domain1",
+        }
+    ]
+    drivers = (
+        "protein_id\tcharge_at_pH_7_z\nP12345|domain1|cath|10-19\t7\n"
+        "P12345|domain1_copy2|cath|100-109\t-3\n"
+    )
+    manifest = (
+        "accession\tdomain_label\tstart\tend\nP12345\tdomain1\t10\t19\n"
+        "P12345\tdomain1_copy2\t100\t109\n"
+    )
+    monkeypatch.setattr(
+        fig_lib.bio_io,
+        "open_for_read",
+        lambda uri, **kw: StringIO(manifest if "manifests" in str(uri) else drivers),
+    )
+    assert fig_lib._load_phys_drivers(rows, cfg_local) == {}
+    spans = fig_lib._load_domain_spans(rows, cfg_local)[("OG1", "domain1", "P12345")]
+    assert spans["domain_start"] is None
+    assert spans["physchem_domain_start"] is None
+    assert spans["patristic_domain_start"] is None

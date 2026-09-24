@@ -236,7 +236,9 @@ def _summary_row(og, domain, accession, run_id: str):
     raise SystemExit(f"{accession} / {og} / {domain} not in outlier_summary.csv for {run_id}.")
 
 
-def _plddt_over_span(pdb_text: str, s0: int, s1: int) -> dict | None:
+def _plddt_over_span(pdb_text: str, s0: int | None, s1: int | None) -> dict | None:
+    if s0 is None or s1 is None:
+        return None
     plddts = []
     for line in pdb_text.splitlines():
         if line.startswith(("ATOM", "HETATM")) and line[12:16].strip() == "CA":
@@ -520,6 +522,20 @@ def build_detail(row, span, plddt) -> dict:
         "protein_name": row.get("protein_name", ""),
         "organism": row.get("organism", ""),
         "domain_span": {"start": span[0], "end": span[1]},
+        **{
+            f"{m}_{suffix}": row.get(f"{m}_{suffix}") or None
+            for m in MODALITY_ORDER
+            for suffix in ("source_domain", "rescaled_source_domain")
+        },
+        **{
+            f"physchem_{suffix}": row.get(f"physchem_{suffix}") or None
+            for suffix in ("source_protein_id", "rescaled_source_protein_id")
+        },
+        **{
+            f"{m}_domain_{end}": _fint(row.get(f"{m}_domain_{end}"))
+            for m in MODALITY_ORDER
+            for end in ("start", "end")
+        },
         "signature": row.get("signature", ""),
         "axes": {
             ax: {"z": _fnum(row.get(f"{ax}_z")), "q": _fnum(row.get(f"{ax}_q"))}

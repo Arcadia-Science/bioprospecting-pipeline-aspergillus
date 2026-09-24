@@ -36,6 +36,15 @@ include {
 
 
 workflow {
+    if (params.run_step_config != null) {
+        error "--run_step_config is retired; use --config for every pipeline stage. " +
+              "The config path must be accessible inside each worker."
+    }
+    if (params.driver_source != 's3') {
+        error "Nextflow reductions require --driver_source s3: local publishDir copies " +
+              "are asynchronous and may belong to an earlier run. " +
+              "Standalone triage/figure CLIs still support local driver tables."
+    }
     if (!params.run_id) {
         error "--run_id is REQUIRED (no sticky pipeline.lock on ephemeral tasks). " +
               "e.g. --run_id 2026_07_abc1234"

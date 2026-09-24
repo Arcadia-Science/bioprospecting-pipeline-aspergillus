@@ -29,10 +29,16 @@ nextflow/
   heavy artifacts (FASTAs, PDBs, trees, matrices) stream to **S3** via `paths.py`.
 - **Aggregates** concat the collected fragments with
   `lib.aggregate.concatenate_fragments` (including the
-  `.incomplete` partial-run sentinel) and publish to `data/summaries/`.
-- **Triage / figures** reduces run the existing
-  `steps.triage_outliers` / `steps.make_figures` (the latter drives the figures
-  notebook), reading/writing the real `data/` tree.
+  `.incomplete` partial-run sentinel), mirror to the run's S3 prefix before
+  finishing, and publish a local copy to `data/summaries/`.
+- **Triage / figures** use the run's S3 driver tables in every profile. Local
+  publication is asynchronous and may still contain another run's summaries;
+  `--driver_source local` is rejected by this workflow. Standalone Python CLIs
+  continue to support local driver tables.
+
+Every stage uses the same `--config` YAML. The AWS profile defaults to the baked
+`/opt/asp/pipeline/pipeline.yaml`; a custom path must be accessible inside each
+worker. The old `--run_step_config` override is rejected: use `--config` instead.
 
 ### The `--project-root` / chdir model (why it's local-first)
 
@@ -110,3 +116,8 @@ Idempotent: re-run without `--acquire_force` and every step skips work whose art
 already exists (this is how you verify wiring without re-downloading). `ACQUIRE_STRUCTURES`
 downloads the AlphaFold PDBs (indexed by the `*_present_genes.txt` files); `ACQUIRE_CATH` is
 species-independent and can run in parallel.
+
+Smoke acquisition retains uploaded structures and accession checkpoints but does
+not write full-proteome completion lists. A later full acquisition resumes the
+remaining members. If a smoke run from an older version already wrote truncated
+completion lists, rerun acquisition with `--acquire_force` once to repair them.
