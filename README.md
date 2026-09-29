@@ -153,45 +153,24 @@ A `run:` / `analysis:` change alters the config fingerprint, so reusing a prior 
 
 ## Running on AWS Batch
 
-The `-profile aws` path runs the per-OG fan-out on AWS Batch for runs too large for one machine (the full ~16,500-OG corpus). Nextflow stays on your machine as the orchestrator; each per-OG task runs in a baked worker image on a spot instance against the same S3 buckets. Every process runs on Batch under an S3 work directory (Nextflow forbids mixing `local` and `awsbatch` executors under one S3 `workDir`) — **including the triage and figure reduces**, which are S3-native and run on Batch like every other step (no local `make` follow-up needed). The lone deliberate exception: the aws profile sets `triage_skip_uniprot=true`, so triage skips the external UniProt gene-name lookup (flaky from workers) — `organism` still resolves from the NovelTree MSA headers, and a local re-run is only needed if you want the UniProt `gene_primary`/`protein_name` columns (see the optional step below).
+Follow the [AWS run guide](AWS_RUNS.md) for prerequisites, image building, cohort
+selection, an isolated launch directory, monitoring, retries, and recovery.
 
-You need the ambient AWS credential chain, Docker with `buildx`, and the Batch infrastructure deployed once.
+With `-profile aws`, Nextflow runs on the machine where you launch it and every
+pipeline task runs on Batch, including triage and figures. The orchestrator must
+stay running and connected. The infrastructure template provisions Batch workers;
+it does not provision an EC2 orchestrator.
 
-```bash
-# 1. One-time: deploy the Batch infrastructure (review the change set before applying).
-aws cloudformation deploy --template-file infra/cloudformation/asp-batch.yaml \
-  --stack-name asp-bioutility-batch --capabilities CAPABILITY_NAMED_IAM --region us-west-1
+Build workers with `build_push_aws_image.sh` and pin the image by digest. Use a
+fresh run ID for a fresh analysis and an explicit S3-hosted OG list. The AWS
+profile retries host termination at the Batch layer, with up to five attempts,
+separately from its container-exit-code retries. Resume from the same launch
+directory with its `.nextflow` cache and the same inputs, image, and S3 work
+path; the guide includes the commands and verification steps.
 
-# 2. Build + push the worker image; copy the digest it prints. Re-run whenever code,
-#    envs/dev.yml, or the baked reference data changes.
-./build_push_aws_image.sh
-
-# 3. Run the FULL DAG on Batch — per-OG fan-out, aggregates, AND the triage +
-#    figure reduces — pinning the digest. Every output mirrors to S3 (see below).
-make nextflow NF_PROFILE=aws RUN_ID=2026_07_full OG_SPEC=all MODE=full \
-  NFFLAGS="--batch_image <acct>.dkr.ecr.us-west-1.amazonaws.com/asp-bioutility@sha256:<digest>"
-
-# 4. (Optional) Two things the aws profile intentionally omits, if you want them:
-#    - triage's UniProt gene-name columns (gene_primary/protein_name): the lookup is
-#      skipped on Batch (flaky from workers); `organism` is present either way.
-#    - the full Arcadia *fonts* in figures: Batch renders the Arcadia palette only.
-#    Re-run locally on the published summaries with the SAME run_id (a Batch run
-#    writes no local pipeline.lock, so it can't otherwise be inferred):
-make triage  RUN_ID=2026_07_full
-make figures RUN_ID=2026_07_full
-```
-
-Every finishing output is also mirrored to the run's S3 prefix, so nothing important lives only on the (ephemeral) head node: summaries → `<prefix>/summaries/`, the triage shortlist → `<prefix>/triage/`, and figures (PNGs + `index.html`) → `<prefix>/figures/`. The local `data/` tree stays the working copy; the S3 copies are the durable record.
-
-Resume with `NFFLAGS=-resume` like local. Spot-reclaim and OOM exit codes retry automatically (up to 3 times); other failures terminate.
-
-Redirect the run to a log (`make nextflow ... > run.log 2>&1 &`) and watch the per-step `N of M` progress live (strips Nextflow's ANSI redraws to a stable frame):
-
-```bash
-watch -n 15 "perl -pe 's/\e\[[0-9;]*[a-zA-Z]//g' run.log | grep -E '\|' | tail -16"
-```
-
-The template provisions a single compute environment + `asp-bioutility-queue` (Batch bin-packs the 1- and 4-vCPU steps onto shared instances), matching the queue the `aws` profile submits to. This path has been validated end-to-end on that live queue: a full-mode 11-OG run matched the local baseline numerically (cross-platform float differences only, not byte-identical).
+Summaries, triage, and figures are mirrored to the run's S3 prefix. Nextflow's
+cache, logs, and reports remain on the orchestrator unless backed up separately.
+The optional UniProt name lookup is skipped on Batch; outlier scoring is unaffected.
 
 ## Outputs
 

@@ -5,7 +5,7 @@
 # TRIAGE / FIGURE_OG / FIGURES_AGGREGATE), which are S3-native. The env is the SLIM
 # worker subset of envs/dev.yml (drops `# worker-exclude` lines), but KEEPS
 # arcadia-pycolor so the figure reduces can render figure_style=arcadia. See
-# AWS_BATCH_PLAN.md.
+# AWS_RUNS.md.
 #
 # Build (from the repo root, for the Batch instance arch):
 #   docker buildx build --platform linux/amd64 -f Dockerfile.aws \

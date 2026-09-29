@@ -1,5 +1,8 @@
 # Nextflow port — Aspergillus bioutility pipeline
 
+For AWS Batch operation, use the [AWS run guide](../../AWS_RUNS.md), including
+image preparation, monitoring, Spot retries, and resume.
+
 A Nextflow implementation of the per-OG analysis pipeline (+ triage + figures) and
 the once-per-species-set acquisition bootstrap. It is the pipeline's orchestrator and
 runs locally via `-profile local`: every per-OG task calls the

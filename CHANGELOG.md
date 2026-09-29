@@ -2,6 +2,15 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-09-29 — retry Batch host termination and document AWS recovery
+
+- Set `aws.batch.maxSpotAttempts = 5` in the AWS profile. Host termination can
+  fail a Batch job even when its command reports exit code 0; the existing
+  exit-code retry rule alone missed this and aborted the human-473 run.
+- Add an AWS run guide covering image pinning, explicit cohorts, isolated launch
+  state, monitoring, resume, output verification, and orchestrator placement.
+  Remove superseded AWS plans and the one-time review-change summary.
+
 ## 2026-09-24 — compare both score scales; default to rescaled z
 
 - Domain details show original z, rescaled z and effect side by side. Each score
