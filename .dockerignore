@@ -31,7 +31,7 @@ ARCHITECTURE.md
 CHANGELOG.md
 Methods.md
 FUTURE_WORK.md
-AWS_BATCH_PLAN.md
+AWS_RUNS.md
 
 # data/: bake ONLY data/reference + data/protein_structures/.../*_present_genes.txt
 data/figures
