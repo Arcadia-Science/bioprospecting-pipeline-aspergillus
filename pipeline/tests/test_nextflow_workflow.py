@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -67,6 +68,7 @@ def test_custom_config_reaches_every_stage_and_drivers_are_run_scoped(tmp_path):
     records = [json.loads(p.read_text()) for p in (tmp_path / "work").rglob("task-args.json")]
     modules = {args[1] for args in records if args[0] == "-m"}
     assert modules == {
+        "aspergillus_bioutility.steps.check_run_id",
         "aspergillus_bioutility.steps.run_step",
         "aspergillus_bioutility.steps.aggregate_step",
         "aspergillus_bioutility.steps.triage_outliers",
@@ -86,6 +88,61 @@ def test_custom_config_reaches_every_stage_and_drivers_are_run_scoped(tmp_path):
     assert Path(rf_reduce[rf_reduce.index("--out") + 1]).name == "domain_vs_og_rf.csv"
     resolver = next((tmp_path / "work").rglob("resolver.py")).read_text()
     assert f'load_config("{custom}"' in resolver
+
+
+def test_run_id_guard_rejects_fresh_reuse_but_resume_preserves_task_cache(tmp_path, moto_endpoint):
+    import boto3
+    import yaml
+
+    s3 = boto3.client("s3")
+    s3.create_bucket(Bucket="workflow-run-guard")
+    config = yaml.safe_load((WORKFLOW.parent.parent / "pipeline.yaml").read_text())
+    config["s3"] = {"bucket": "workflow-run-guard", "prefix": "runs/{run_id}"}
+    config["local"]["results_dir"] = str(tmp_path / "data")
+    custom = tmp_path / "config.yaml"
+    custom.write_text(yaml.safe_dump(config))
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    fake = fake_bin / "python"
+    # Execute the actual guard against moto; replace only biological work.
+    fake.write_text(
+        f"#!{sys.executable}\n"
+        "import os, pathlib, sys\n"
+        "args = sys.argv[1:]\n"
+        "if args[:2] == ['-m', 'aspergillus_bioutility.steps.check_run_id']:\n"
+        "    os.execv(sys.executable, [sys.executable, *args])\n"
+        "if args == ['-']:\n"
+        "    pathlib.Path('ogs.txt').write_text('OG0000001\\n')\n"
+        "elif '--out' in args:\n"
+        "    out = pathlib.Path(args[args.index('--out')+1])\n"
+        "    out.write_text('orthogroup,gate_open\\nOG0000001,true\\n')\n"
+    )
+    fake.chmod(0o755)
+    env = {**os.environ, "PATH": f"{fake_bin}{os.pathsep}{os.environ['PATH']}"}
+    first = _run(tmp_path, "--config", str(custom), env=env)
+    assert first.returncode == 0, first.stdout + first.stderr
+    session = re.search(r"Session UUID: ([\w-]+)", (tmp_path / ".nextflow.log").read_text())[1]
+
+    rejected = _run(tmp_path, "--config", str(custom), env=env)
+    assert rejected.returncode != 0
+    output = rejected.stdout + rejected.stderr
+    assert "Refusing to reuse results" in output
+    assert f"-resume {session}" in output
+    assert "process > RESOLVE_OGS" not in output
+
+    resumed = _run(tmp_path, "--config", str(custom), "-resume", session, env=env)
+    assert resumed.returncode == 0, resumed.stdout + resumed.stderr
+    import csv
+
+    rows = list(
+        csv.DictReader(
+            (tmp_path / "published/data/nextflow_reports/trace.txt").open(), delimiter="\t"
+        )
+    )
+    assert next(r for r in rows if r["name"].startswith("CHECK_RUN_ID"))["status"] == "COMPLETED"
+    downstream = [r for r in rows if not r["name"].startswith("CHECK_RUN_ID")]
+    assert downstream
+    assert all(r["status"] == "CACHED" for r in downstream), downstream
 
 
 @pytest.mark.parametrize(

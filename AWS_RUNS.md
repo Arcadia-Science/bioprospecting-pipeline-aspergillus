@@ -29,6 +29,9 @@ Use a **new run ID** and unused S3 prefix for a fresh analysis. The tracked
 snapshot and keep logs and resume state outside the checkout. Run them in the
 same shell as above, replacing the example run ID and image digest.
 
+The workflow refuses an existing run ID unless you use `-resume`. It records
+the first launch in S3; uploading input files under `provenance/` beforehand is allowed.
+
 ```bash
 run_id=2026_09_human473_example
 run_dir="$HOME/Software/arcadia/bioutility-runs/$run_id"

@@ -13,9 +13,31 @@
 //     from the run's S3 mirror in every profile. Ordered via sentinels; local
 //     publishDir copies are for inspection, not downstream process inputs.
 
+// Always check before releasing any analysis task, including cached tasks.
+// Emit a constant value so a resumed preflight does not change downstream hashes.
+process CHECK_RUN_ID {
+    tag "check_run_id"
+    cache false
+    output:
+        val true, emit: approved
+    script:
+        def resume_flag = workflow.resume ? '--resume' : ''
+        """
+        python -m aspergillus_bioutility.steps.check_run_id \\
+            --config ${params.config} --run-id ${params.run_id} \\
+            --session-id ${workflow.sessionId} ${resume_flag}
+        """
+    stub:
+        """
+        true
+        """
+}
+
 // Resolve the OG list once (handles "all" via the S3 listing, or a file path).
 process RESOLVE_OGS {
     tag "resolve_ogs"
+    input:
+        val approved
     output:
         path "ogs.txt", emit: og_list
     script:

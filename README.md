@@ -162,7 +162,8 @@ stay running and connected. The infrastructure template provisions Batch workers
 it does not provision an EC2 orchestrator.
 
 Build workers with `build_push_aws_image.sh` and pin the image by digest. Use a
-fresh run ID for a fresh analysis and an explicit S3-hosted OG list. The AWS
+fresh run ID for a fresh analysis and an explicit S3-hosted OG list. Nextflow
+refuses an existing run ID without `-resume`, before releasing analysis tasks. The AWS
 profile retries host termination at the Batch layer, with up to five attempts,
 separately from its container-exit-code retries. Resume from the same launch
 directory with its `.nextflow` cache and the same inputs, image, and S3 work

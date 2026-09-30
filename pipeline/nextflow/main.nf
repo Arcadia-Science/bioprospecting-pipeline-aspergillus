@@ -15,6 +15,7 @@
 nextflow.enable.dsl = 2
 
 include {
+    CHECK_RUN_ID;
     RESOLVE_OGS;
     RUN_STEP as DOMAIN_SPLITTING;
     RUN_STEP as DOMAIN_PROPERTIES;
@@ -55,7 +56,8 @@ workflow {
     log.info "mode=${params.mode}  run_id=${params.run_id}  orthogroups=${params.orthogroups}"
 
     // ---- resolve OG list -> channel of OG ids + a file for the aggregates ----
-    RESOLVE_OGS()
+    CHECK_RUN_ID()
+    RESOLVE_OGS(CHECK_RUN_ID.out.approved)
     // og_list is a value channel (single file) — reusable across every AGGREGATE
     // emission and the OG fan-out below.
     og_list = RESOLVE_OGS.out.og_list
