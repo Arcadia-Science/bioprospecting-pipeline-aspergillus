@@ -6,7 +6,8 @@ provide an EC2 orchestrator setup.
 
 ## 1. Build the worker image
 
-Requires AWS credentials, Nextflow/Java, running Docker with buildx, and the local
+Requires AWS credentials, an AWS CLI supporting `s3api put-object --if-none-match`
+(update older installations), Nextflow/Java, running Docker with buildx, and the local
 CATH reference and structure accession rosters. The existing Batch infrastructure
 in `us-west-1` can be reused; no deployment is needed for each run.
 
@@ -27,7 +28,8 @@ Copy the **image URI with its digest** printed at the end.
 Use a **new run ID** and unused S3 prefix for a fresh analysis. The tracked
 `ogs.txt` contains the human-associated 473 OGs. These commands save a workflow
 snapshot and keep logs and resume state outside the checkout. Run them in the
-same shell as above, replacing the example run ID and image digest.
+same shell as above, replacing the example run ID and image digest. Paste the
+whole block: preparation and launch stop together if any preparation step fails.
 
 The workflow refuses an existing run ID unless you use `-resume`. It records
 the first launch in S3; uploading input files under `provenance/` beforehand is allowed.
@@ -35,17 +37,31 @@ the first launch in S3; uploading input files under `provenance/` beforehand is 
 ```bash
 run_id=2026_09_human473_example
 run_dir="$HOME/Software/arcadia/bioutility-runs/$run_id"
-run_uri="s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/$run_id"
+run_bucket=alphafold-v6-aspergillus-structures
+run_prefix="aspergillus_bioutility_pipeline/$run_id"
+run_uri="s3://$run_bucket/$run_prefix"
 batch_image='943220452459.dkr.ecr.us-west-1.amazonaws.com/asp-bioutility@sha256:REPLACE_WITH_DIGEST'
 
-aws s3 ls "$run_uri/"   # Must be empty for a fresh run.
+(
+set -euo pipefail
+if [[ -e "$run_dir" || -L "$run_dir" ]]; then
+  echo "Run directory already exists: $run_dir. Resume it or choose a new run ID." >&2
+  exit 1
+fi
+object_count=$(aws s3api list-objects-v2 --bucket "$run_bucket" \
+  --prefix "$run_prefix/" --max-keys 1 --no-paginate --query KeyCount --output text)
+if [[ "$object_count" != 0 ]]; then
+  echo "Run prefix is not empty: $run_uri/. Resume it or choose a new run ID." >&2
+  exit 1
+fi
 mkdir -p "$(dirname "$run_dir")"
 mkdir "$run_dir"        # Fail if it already exists.
 cp -R "$repo_root/pipeline/nextflow" "$run_dir/workflow"
 cp "$repo_root/ogs.txt" "$repo_root/pipeline/pipeline.yaml" "$run_dir/"
 git -C "$repo_root" rev-parse HEAD > "$run_dir/git-commit.txt"
 nextflow -version > "$run_dir/nextflow-version.txt"
-aws s3 cp "$run_dir/ogs.txt" "$run_uri/provenance/ogs.txt"
+aws s3api put-object --bucket "$run_bucket" --key "$run_prefix/provenance/ogs.txt" \
+  --body "$run_dir/ogs.txt" --if-none-match '*' > /dev/null
 cd "$run_dir"
 
 nohup caffeinate -i nextflow -log "$run_dir/.nextflow.log" \
@@ -55,6 +71,7 @@ nohup caffeinate -i nextflow -log "$run_dir/.nextflow.log" \
   --outdir "$run_dir/published" \
   -work-dir "s3://alphafold-v6-aspergillus-structures/nextflow-work/$run_id" \
   > "$run_dir/run.log" 2>&1 < /dev/null &
+)
 ```
 
 On Linux, omit `caffeinate -i`. On macOS it prevents idle sleep, but **keep the
@@ -86,9 +103,10 @@ separately from three Nextflow retries for selected container exit codes.
 Other failures still stop the run; inspect the error before resuming.
 
 Once the old orchestrator has stopped, archive its logs and reports, then repeat
-**the same launch command from the same directory**, adding
+**only the Nextflow launch command from the same directory**, adding
 `-resume SESSION_UUID` before the output redirection. Find `Session UUID` in the
 old detailed log; redirect the new output to `"$run_dir/resume.log"`.
+Do not repeat fresh-run preparation when resuming.
 Keep the image, inputs, workflow, scientific configuration, Nextflow version,
 and S3 work directory unchanged.
 
