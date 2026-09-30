@@ -41,7 +41,7 @@ dev = [
     # (49.0.0), which has no x86_64 macOS wheel and triggers a Rust source build
     # that fails under osx-64/Rosetta. 44.0.1 is the last version with a
     # universal2 wheel — pin it so pip installs a binary instead of compiling.
-    "cryptography==44.0.1",
+    "cryptography==50.0.0",
 ]
 # Optional Arcadia figure styling (`make figures STYLE=arcadia`, the default).
 # The figures notebook falls back to the default style if it's absent, so this
