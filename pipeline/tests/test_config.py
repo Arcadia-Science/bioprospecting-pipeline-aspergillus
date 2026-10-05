@@ -95,6 +95,16 @@ def test_invalid_run_id_raises(tmp_path):
         load_config(p)
 
 
+@pytest.mark.parametrize("value", [0, -0.1, 1.01, float("nan")])
+def test_invalid_reciprocal_overlap_raises(tmp_path, value):
+    base = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
+    base["analysis"]["domain_splitting"]["min_reciprocal_overlap"] = value
+    p = tmp_path / "pipeline.yaml"
+    p.write_text(yaml.safe_dump(base))
+    with pytest.raises(ValueError, match="min_reciprocal_overlap"):
+        load_config(p)
+
+
 def test_auto_run_id_is_sticky_via_pipeline_lock(tmp_path):
     """`run_id: auto` should reuse a prior `pipeline.lock` value so a
     multi-commit analysis doesn't scatter outputs across S3 prefixes."""

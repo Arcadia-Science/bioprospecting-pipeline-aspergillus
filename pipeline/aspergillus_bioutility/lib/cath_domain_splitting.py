@@ -11,7 +11,7 @@ ignored — a deliberate design choice, D2 in the plan):
 
     search  -> foldseek easy-search of every structure vs CATH50 (3Di structural align)
     assign  -> greedy trim-or-reject tiling into non-overlapping segments per protein
-    merge   -> per-OG: fold superfamilies that contend for one resolved region (contained
+    merge   -> per-OG: fold superfamilies that contend for one resolved region (overlapping
                eligible hits within `competing_bits` of the tile-defining hit) into a
                composite `cath` id (see
                merge_competing_superfamilies)
@@ -65,6 +65,7 @@ class Params:
     foldseek_sensitivity: float = 9.5  # subtyping all-vs-all foldseek -s
     foldseek_max_evalue: float = 1000.0  # subtyping all-vs-all foldseek -e
     competing_bits: float = 50.0  # maximum score deficit from the tile-defining hit
+    min_reciprocal_overlap: float = 0.80  # overlap must cover this fraction of both spans
 
 
 def _params_from_cfg(cfg: Config) -> Params:
@@ -78,6 +79,7 @@ def _params_from_cfg(cfg: Config) -> Params:
         min_plddt=d.min_plddt,
         tm_threshold=d.tm_threshold,
         ambig_margin=d.ambig_margin,
+        min_reciprocal_overlap=d.min_reciprocal_overlap,
         foldseek_sensitivity=d.foldseek.sensitivity,
         foldseek_max_evalue=d.foldseek.max_evalue,
     )
@@ -396,13 +398,12 @@ def merge_competing_superfamilies(
 ) -> pd.DataFrame:
     """Relabel `domains['cath']` to per-OG composite ids where CATH superfamilies compete.
 
-    A competitor must be fully contained in the final tile span and score at
-    least ``source_bits - params.competing_bits``. ``source_bits`` is the original
-    score of the hit that defined the tile, preserved through trimming. The tile's
-    CATH label is unioned with each qualifying competitor, even if trimming
-    excludes the defining hit itself from the contained set.
-
-    Competitors must also pass the tiler's minimum hit-length and target-coverage gates.
+    A competitor's query span must overlap at least ``min_reciprocal_overlap``
+    of BOTH its own span and the final tile's span (inclusive residue counts).
+    It must pass the tiler's minimum hit-length and target-coverage gates, and
+    score at least ``source_bits - params.competing_bits``. ``source_bits`` is
+    the original score of the hit that defined the tile, preserved through
+    trimming. The tile's CATH label is unioned with each qualifying competitor.
 
     Unions propagate transitively across the OG. Each group of >1 superfamily is
     renamed to ``'-'.join(sorted(members))`` (alphanumeric), and every segment
@@ -410,7 +411,8 @@ def merge_competing_superfamilies(
 
     Scope is the passed frames (one OG): a superfamily merges only where its
     competitors co-occur, so the identical CATH code stays plain in another OG
-    where they do not. Containment excludes boundary-straddling hits.
+    where they do not. Reciprocal overlap permits small boundary differences
+    while rejecting matches between a short piece and a much larger region.
     Non-competing OGs are returned unchanged.
     """
     if domains.empty:
@@ -421,11 +423,16 @@ def merge_competing_superfamilies(
     h = h[(hit_length >= params.min_hit_length) & (target_coverage >= params.min_target_coverage)]
     parent: dict[str, str] = {}
     for seg in domains.itertuples():
-        competitors = h[
-            (h["_acc"] == seg.accession)
-            & (h["qstart"] >= seg.start)
-            & (h["qend"] <= seg.end)
-            & (h["bits"] >= seg.source_bits - params.competing_bits)
+        candidates = h[h["_acc"] == seg.accession]
+        overlap = (
+            candidates["qend"].clip(upper=seg.end) - candidates["qstart"].clip(lower=seg.start) + 1
+        ).clip(lower=0)
+        tile_length = seg.end - seg.start + 1
+        candidate_length = candidates["qend"] - candidates["qstart"] + 1
+        competitors = candidates[
+            (overlap / tile_length >= params.min_reciprocal_overlap)
+            & (overlap / candidate_length >= params.min_reciprocal_overlap)
+            & (candidates["bits"] >= seg.source_bits - params.competing_bits)
         ]
         if competitors.empty:
             continue

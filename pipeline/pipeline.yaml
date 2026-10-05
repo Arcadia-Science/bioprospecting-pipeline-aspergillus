@@ -78,6 +78,7 @@ analysis:
     max_overlap: 30              # largest neighbour overlap (aa) trimmed, not rejected
     min_hit_length: 40           # floor on any painted segment (> max_overlap)
     min_target_coverage: 0.75    # min frac of the reference CATH domain a segment must cover
+    min_reciprocal_overlap: 0.80 # CATH merging: overlap / tile span AND overlap / hit span
     min_plddt: 60.0              # proteins below this mean pLDDT flagged low_confidence
     tm_threshold: 0.5            # TM cut for merging segments into one structural subtype
     ambig_margin: 0.10           # supersplit: flag ambiguous if best-2nd slot TM gap < this

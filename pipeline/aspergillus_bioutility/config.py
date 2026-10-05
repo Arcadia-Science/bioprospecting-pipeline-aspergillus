@@ -50,6 +50,7 @@ class DomainSplittingConfig:
     tm_threshold: float
     ambig_margin: float
     foldseek: FoldseekConfig
+    min_reciprocal_overlap: float = 0.80
 
 
 @dataclass(frozen=True)
@@ -312,6 +313,9 @@ def load_config(
     triage_sort_by = pr.get("triage_sort_by", "z_rescaled")
     if triage_sort_by not in ("z", "z_rescaled", "effect"):
         raise ValueError("analysis.presentation.triage_sort_by must be z, z_rescaled, or effect")
+    min_reciprocal_overlap = float(dsr.get("min_reciprocal_overlap", 0.80))
+    if not 0 < min_reciprocal_overlap <= 1:
+        raise ValueError("analysis.domain_splitting.min_reciprocal_overlap must be in (0, 1]")
 
     run_cfg = RunConfig(
         supersplit=bool(run_raw["supersplit"]),
@@ -328,6 +332,7 @@ def load_config(
             min_plddt=float(dsr["min_plddt"]),
             tm_threshold=float(dsr["tm_threshold"]),
             ambig_margin=float(dsr["ambig_margin"]),
+            min_reciprocal_overlap=min_reciprocal_overlap,
             foldseek=FoldseekConfig(
                 evalue=float(dsr["foldseek"]["evalue"]),
                 sensitivity=float(dsr["foldseek"]["sensitivity"]),

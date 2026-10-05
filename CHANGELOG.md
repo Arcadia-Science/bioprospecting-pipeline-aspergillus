@@ -9,6 +9,9 @@ Historical record of pipeline-refactor delivery, captured as the checklists that
   lower the merge threshold after the defining hit is trimmed out of containment.
 - Require competing hits to pass the same minimum span and target-coverage gates
   as tiling. Tiling boundaries and OG-wide transitive merge propagation are unchanged.
+- Require at least 80% overlap of both the tile and competing hit's query span,
+  allowing modest boundary differences while rejecting mismatched extents.
+  Expose this threshold as `analysis.domain_splitting.min_reciprocal_overlap`.
 - Add a regression using OG0001458 / A0A0F8V2Q4 hits, where the old rule admitted
   a 224-bit rival against a 258-bit contained hit instead of the 304-bit defining hit.
 
