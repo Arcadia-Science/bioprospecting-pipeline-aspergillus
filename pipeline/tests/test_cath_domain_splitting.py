@@ -8,6 +8,7 @@ from __future__ import annotations
 import shutil
 import tempfile
 import types
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
@@ -104,7 +105,7 @@ def _mh(query, qs, qe, bits, c):
     return {"query": query, "qstart": qs, "qend": qe, "bits": bits, "cath": c}
 
 
-def _seg(acc, c, start, end):
+def _seg(acc, c, start, end, source_bits=300):
     return {
         "accession": acc,
         "target": "t",
@@ -113,6 +114,7 @@ def _seg(acc, c, start, end):
         "end": end,
         "raw_start": start,
         "raw_end": end,
+        "source_bits": source_bits,
     }
 
 
@@ -167,10 +169,43 @@ def test_merge_transitive_across_segments():
 
 
 def test_merge_leaves_noncompeting_unchanged():
-    domains = pd.DataFrame([_seg("A", "3.40.50.720", 1, 200)])
+    domains = pd.DataFrame([_seg("A", "3.40.50.720", 1, 200, source_bits=500)])
     hits = pd.DataFrame([_mh("A", 1, 200, 500, "3.40.50.720")])  # sole superfamily
     out = cath.merge_competing_superfamilies(domains, hits, cath.Params())
     assert out["cath"].tolist() == ["3.40.50.720"]
+
+
+def test_merge_does_not_lower_reference_score_after_trimming():
+    # Real OG0001458 / A0A0F8V2Q4 hits: tiling trims the 304-bit hit to 2–84.
+    # The old contained maximum was 258, admitting the 224-bit rival. Relative
+    # to the defining hit, that rival is 80 bits weaker and must not merge.
+    hits = pd.DataFrame(
+        [
+            _hit(85, 307, 804, 1, 195, 196, "1v0pA02", "1.10.510.10"),
+            _hit(2, 86, 304, 24, 106, 106, "af_O61847_20_125_3.30.200.20", "3.30.200.20"),
+            _hit(5, 84, 258, 1, 81, 83, "af_Q95YH0_45_127_3.30.200.20", "3.30.200.20"),
+            _hit(8, 84, 224, 3, 78, 78, "af_A0A0R0GBI0_42_119_1.10.510.10", "1.10.510.10"),
+        ]
+    )
+    domains = pd.DataFrame([asdict(s) for s in cath.tile_domains(hits, 323, P)])
+    assert domains[["start", "end"]].values.tolist() == [[2, 84], [85, 307]]
+    assert domains["source_bits"].tolist() == [304, 804]
+    out = cath.merge_competing_superfamilies(domains, hits, P)
+    assert out["cath"].tolist() == ["3.30.200.20", "1.10.510.10"]
+
+
+@pytest.mark.parametrize("rival_bits,merges", [(250, True), (249, False)])
+def test_merge_anchors_trimmed_tile_and_includes_score_boundary(rival_bits, merges):
+    # A rival exactly 50 bits below the defining hit should still merge with
+    # its CATH label when tiling has trimmed the defining span.
+    seg = {**_seg("A", "3.30.200.20", 2, 84), "raw_end": 86}
+    domains = pd.DataFrame([seg])
+    hits = pd.DataFrame(
+        [_mh("A.pdb", 2, 86, 300, "3.30.200.20"), _mh("A.pdb", 8, 84, rival_bits, "1.10.510.10")]
+    )
+    out = cath.merge_competing_superfamilies(domains, hits, P)
+    expected = "1.10.510.10-3.30.200.20" if merges else "3.30.200.20"
+    assert out["cath"].tolist() == [expected]
 
 
 # ---------------------------------------------------------------------------

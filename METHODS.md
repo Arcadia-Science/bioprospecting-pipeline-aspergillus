@@ -25,13 +25,23 @@ For each orthogroup we:
    an overlap `> 30 aa` against any painted segment, otherwise **trim** the ends. (`min_hit_length`
    `> max_overlap` guarantees trimming never has to split a hit.) Mean pLDDT `< 60` flags a
    protein `low_confidence`.
-3. **Subtyped within each CATH-H** superfamily, because a broad superfamily can contain
+3. **Merged competing CATH labels within the OG.** For each tile, keep the original bit
+   score of the hit that defined it, even if tiling trimmed that hit's span. A competing
+   hit must fit entirely within the final tile and score no more than 50 bits below
+   the defining hit.
+   Merge its CATH label with the tile's label. These unions propagate transitively
+   across the OG; all segments carrying an affected label receive the sorted composite
+   label. Boundaries stay unchanged. This allows the affected segments to enter the
+   same structural comparison pool; it does not establish structural equivalence.
+   In particular, trimming must not replace the defining score with a weaker contained
+   hit's score and thereby admit weaker competitors.
+4. **Subtyped within each CATH-H or merged group**, because a broad superfamily can contain
    structurally distinct domains: excise each segment to a mini-PDB, run `foldseek` all-vs-all,
    build a distance matrix from `1 − max(TMᵢⱼ, TMⱼᵢ)` (foldseek `alntmscore`, **clamped to
    `[0, 1]`** — it overshoots 1.0 by a few thousandths on near-identical hits, which would
    otherwise inject negative distances), and cluster by **average-linkage** hierarchical
    clustering cut at **TM ≥ 0.5**. Subtypes are labelled `H.1, H.2, …` by size.
-4. **Mapped subtypes to the pipeline's domain labels.** Each distinct `struct_subtype` becomes
+5. **Mapped subtypes to the pipeline's domain labels.** Each distinct `struct_subtype` becomes
    an ordinal `domainN` ranked by total span across the orthogroup (largest = `domain1`); a
    protein with two segments of the same subtype (tandem) gets `domainN_copyK`. The CATH `cath`
    (H) and `struct_subtype` codes are retained as provenance columns in the manifest, with

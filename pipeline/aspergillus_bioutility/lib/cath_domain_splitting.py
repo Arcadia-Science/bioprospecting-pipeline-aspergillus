@@ -12,7 +12,8 @@ ignored — a deliberate design choice, D2 in the plan):
     search  -> foldseek easy-search of every structure vs CATH50 (3Di structural align)
     assign  -> greedy trim-or-reject tiling into non-overlapping segments per protein
     merge   -> per-OG: fold superfamilies that contend for one resolved region (contained
-               hits within `competing_bits`) into a composite `cath` id (see
+               hits within `competing_bits` of the tile-defining hit) into a
+               composite `cath` id (see
                merge_competing_superfamilies)
     subtype -> structural subtyping within each CATH-H (foldseek all-vs-all TM + clustering)
 
@@ -63,7 +64,7 @@ class Params:
     ambig_margin: float = 0.10  # supersplit: flag ambiguous if best−2nd slot TM gap < this
     foldseek_sensitivity: float = 9.5  # subtyping all-vs-all foldseek -s
     foldseek_max_evalue: float = 1000.0  # subtyping all-vs-all foldseek -e
-    competing_bits: float = 50.0  # bit gap within which contained rival superfamilies merge
+    competing_bits: float = 50.0  # maximum score deficit from the tile-defining hit
 
 
 def _params_from_cfg(cfg: Config) -> Params:
@@ -91,6 +92,7 @@ class Segment:
     end: int
     raw_start: int
     raw_end: int
+    source_bits: float  # original hit score, preserved even when its span is trimmed
 
 
 @dataclass
@@ -302,6 +304,7 @@ def tile_domains(hits: pd.DataFrame, length: int, params: Params) -> list[Segmen
                 end,
                 raw_start,
                 raw_end,
+                float(hit["bits"]),
             )
         )
 
@@ -348,8 +351,17 @@ def assign_domains(
         )
 
     domains = pd.DataFrame(
-        [(s.accession, s.target, s.cath, s.start, s.end, s.raw_start, s.raw_end) for s in segments],
-        columns=["accession", "target", "cath", "start", "end", "raw_start", "raw_end"],
+        [asdict(s) for s in segments],
+        columns=[
+            "accession",
+            "target",
+            "cath",
+            "start",
+            "end",
+            "raw_start",
+            "raw_end",
+            "source_bits",
+        ],
     )
     proteins = pd.DataFrame(
         protein_rows,
@@ -384,38 +396,38 @@ def merge_competing_superfamilies(
 ) -> pd.DataFrame:
     """Relabel `domains['cath']` to per-OG composite ids where CATH superfamilies compete.
 
-    A resolved segment's competitors are the hits fully CONTAINED in its
-    ``[start, end]`` query span whose ``bits`` sit within ``params.competing_bits``
-    of the segment's best contained hit. Superfamilies co-occurring in any such
-    window are unioned — transitively, so a shared member chains two windows into
-    one group. Each group of >1 superfamily is renamed to ``'-'.join(sorted(members))``
-    (alphanumeric) and every segment carrying any member takes that composite id.
+    A competitor must be fully contained in the final tile span and score at
+    least ``source_bits - params.competing_bits``. ``source_bits`` is the original
+    score of the hit that defined the tile, preserved through trimming. The tile's
+    CATH label is unioned with each qualifying competitor, even if trimming
+    excludes the defining hit itself from the contained set.
+
+    Unions propagate transitively across the OG. Each group of >1 superfamily is
+    renamed to ``'-'.join(sorted(members))`` (alphanumeric), and every segment
+    carrying any member takes that composite id.
 
     Scope is the passed frames (one OG): a superfamily merges only where its
     competitors co-occur, so the identical CATH code stays plain in another OG
-    where they do not. Containment (not mere overlap) excludes multi-domain bleed
-    and boundary-straddling hits. Non-competing OGs are returned unchanged.
+    where they do not. Containment excludes boundary-straddling hits.
+    Non-competing OGs are returned unchanged.
     """
     if domains.empty:
         return domains
     h = hits.assign(_acc=hits["query"].map(_pdb_query_to_accession))
     parent: dict[str, str] = {}
     for seg in domains.itertuples():
-        contained = h[
-            (h["_acc"] == seg.accession) & (h["qstart"] >= seg.start) & (h["qend"] <= seg.end)
+        competitors = h[
+            (h["_acc"] == seg.accession)
+            & (h["qstart"] >= seg.start)
+            & (h["qend"] <= seg.end)
+            & (h["bits"] >= seg.source_bits - params.competing_bits)
         ]
-        if contained.empty:
+        if competitors.empty:
             continue
-        top = contained["bits"].max()
-        fams = sorted(
-            set(
-                contained.loc[contained["bits"] >= top - params.competing_bits, "cath"]
-                .dropna()
-                .astype(str)
-            )
-        )
-        for other in fams[1:]:
-            _uf_union(parent, fams[0], other)
+        fams = sorted(set(competitors["cath"].dropna().astype(str)))
+        for other in fams:
+            if other != str(seg.cath):
+                _uf_union(parent, str(seg.cath), other)
     if not parent:
         return domains
 

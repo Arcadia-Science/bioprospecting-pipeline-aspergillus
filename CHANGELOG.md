@@ -2,6 +2,14 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-10-05 — anchor CATH merging to the tile-defining hit
+
+- Preserve the defining hit's original bit score through trimming and use it as
+  the reference for competing CATH labels. A weaker contained hit can no longer
+  lower the merge threshold after the defining hit is trimmed out of containment.
+- Add a regression using OG0001458 / A0A0F8V2Q4 hits, where the old rule admitted
+  a 224-bit rival against a 258-bit contained hit instead of the 304-bit defining hit.
+
 ## 2026-09-30 — require explicit resume for an existing run ID
 
 - Add an uncached Nextflow preflight that reserves the run's S3 prefix and
