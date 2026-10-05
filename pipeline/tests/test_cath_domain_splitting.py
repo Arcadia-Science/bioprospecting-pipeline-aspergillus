@@ -102,7 +102,7 @@ def test_tile_drops_hits_below_min_hit_length():
 
 
 def _mh(query, qs, qe, bits, c):
-    return {"query": query, "qstart": qs, "qend": qe, "bits": bits, "cath": c}
+    return {**_hit(qs, qe, bits, 1, qe - qs + 1, qe - qs + 1, c=c), "query": query}
 
 
 def _seg(acc, c, start, end, source_bits=300):
@@ -206,6 +206,20 @@ def test_merge_anchors_trimmed_tile_and_includes_score_boundary(rival_bits, merg
     out = cath.merge_competing_superfamilies(domains, hits, P)
     expected = "1.10.510.10-3.30.200.20" if merges else "3.30.200.20"
     assert out["cath"].tolist() == [expected]
+
+
+@pytest.mark.parametrize("short_hit", [False, True])
+def test_merge_rejects_ineligible_high_scoring_competitor(short_hit):
+    # Neither a short hit nor a partial-target match can re-enter as merge
+    # evidence after being rejected by tiling, even with a higher bit score.
+    tile_length = 40 if short_hit else 100
+    rival = _mh("A", 1, 39 if short_hit else 100, 400, "3.30.200.20")
+    if not short_hit:
+        rival["tlen"] = 200  # only 50% of the target is covered
+    hits = pd.DataFrame([_mh("A", 1, tile_length, 300, "1.10.510.10"), rival])
+    domains = pd.DataFrame([asdict(s) for s in cath.tile_domains(hits, tile_length, P)])
+    out = cath.merge_competing_superfamilies(domains, hits, P)
+    assert out["cath"].tolist() == ["1.10.510.10"]
 
 
 # ---------------------------------------------------------------------------

@@ -7,6 +7,8 @@ Historical record of pipeline-refactor delivery, captured as the checklists that
 - Preserve the defining hit's original bit score through trimming and use it as
   the reference for competing CATH labels. A weaker contained hit can no longer
   lower the merge threshold after the defining hit is trimmed out of containment.
+- Require competing hits to pass the same minimum span and target-coverage gates
+  as tiling. Tiling boundaries and OG-wide transitive merge propagation are unchanged.
 - Add a regression using OG0001458 / A0A0F8V2Q4 hits, where the old rule admitted
   a 224-bit rival against a 258-bit contained hit instead of the 304-bit defining hit.
 

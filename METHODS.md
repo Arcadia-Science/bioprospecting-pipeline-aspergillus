@@ -27,8 +27,8 @@ For each orthogroup we:
    protein `low_confidence`.
 3. **Merged competing CATH labels within the OG.** For each tile, keep the original bit
    score of the hit that defined it, even if tiling trimmed that hit's span. A competing
-   hit must fit entirely within the final tile and score no more than 50 bits below
-   the defining hit.
+   hit must fit entirely within the final tile, span at least 40 query residues, cover
+   at least 75% of its target, and score no more than 50 bits below the defining hit.
    Merge its CATH label with the tile's label. These unions propagate transitively
    across the OG; all segments carrying an affected label receive the sorted composite
    label. Boundaries stay unchanged. This allows the affected segments to enter the

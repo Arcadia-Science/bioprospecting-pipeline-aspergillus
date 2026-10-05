@@ -12,7 +12,7 @@ ignored — a deliberate design choice, D2 in the plan):
     search  -> foldseek easy-search of every structure vs CATH50 (3Di structural align)
     assign  -> greedy trim-or-reject tiling into non-overlapping segments per protein
     merge   -> per-OG: fold superfamilies that contend for one resolved region (contained
-               hits within `competing_bits` of the tile-defining hit) into a
+               eligible hits within `competing_bits` of the tile-defining hit) into a
                composite `cath` id (see
                merge_competing_superfamilies)
     subtype -> structural subtyping within each CATH-H (foldseek all-vs-all TM + clustering)
@@ -402,6 +402,8 @@ def merge_competing_superfamilies(
     CATH label is unioned with each qualifying competitor, even if trimming
     excludes the defining hit itself from the contained set.
 
+    Competitors must also pass the tiler's minimum hit-length and target-coverage gates.
+
     Unions propagate transitively across the OG. Each group of >1 superfamily is
     renamed to ``'-'.join(sorted(members))`` (alphanumeric), and every segment
     carrying any member takes that composite id.
@@ -414,6 +416,9 @@ def merge_competing_superfamilies(
     if domains.empty:
         return domains
     h = hits.assign(_acc=hits["query"].map(_pdb_query_to_accession))
+    hit_length = h["qend"] - h["qstart"] + 1
+    target_coverage = (h["tend"] - h["tstart"] + 1) / h["tlen"]
+    h = h[(hit_length >= params.min_hit_length) & (target_coverage >= params.min_target_coverage)]
     parent: dict[str, str] = {}
     for seg in domains.itertuples():
         competitors = h[
