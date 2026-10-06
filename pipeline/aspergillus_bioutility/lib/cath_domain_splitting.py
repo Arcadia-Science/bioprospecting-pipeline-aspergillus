@@ -269,47 +269,52 @@ def run_foldseek_search(
 # ---------------------------------------------------------------------------
 
 
+def _fit_hit(hit: pd.Series, length: int, painted: list[Segment], params: Params) -> Segment | None:
+    """Evaluate one hit against occupied intervals without modifying the tiling."""
+    if int(hit["qend"]) - int(hit["qstart"]) + 1 < params.min_hit_length:
+        return None
+    target_coverage = (int(hit["tend"]) - int(hit["tstart"]) + 1) / int(hit["tlen"])
+    if target_coverage < params.min_target_coverage:
+        return None
+    raw_start, raw_end = int(hit["qstart"]), min(int(hit["qend"]), length)
+    overlaps = [(seg, min(raw_end, seg.end) - max(raw_start, seg.start) + 1) for seg in painted]
+    overlaps = [(seg, ov) for seg, ov in overlaps if ov > 0]
+    if any(ov > params.max_overlap for _, ov in overlaps):
+        return None
+    start = max([raw_start] + [seg.end + 1 for seg, _ in overlaps if seg.start <= raw_start])
+    end = min([raw_end] + [seg.start - 1 for seg, _ in overlaps if seg.start > raw_start])
+    if end - start + 1 < params.min_hit_length:
+        return None
+    retained = (end - start + 1) / (raw_end - raw_start + 1)
+    if target_coverage * retained < params.min_target_coverage:
+        return None
+    return Segment(
+        str(hit["query"]),
+        str(hit["theader"]),
+        str(hit["cath"]),
+        start,
+        end,
+        raw_start,
+        raw_end,
+        float(hit["bits"]),
+    )
+
+
 def tile_domains(hits: pd.DataFrame, length: int, params: Params) -> list[Segment]:
     """Tile one protein's hits into non-overlapping segments (see METHODOLOGY §3).
 
     Rank hits by ``bits`` (then length); for each, apply the pre-trim target-coverage
     gate, the overlap rule (paint / reject / trim), and the post-trim coverage gate.
     """
-    accession = str(hits["query"].iloc[0])
     ranked = hits.assign(hit_length=hits["qend"] - hits["qstart"] + 1)
     ranked = ranked[ranked["hit_length"] >= params.min_hit_length]
     ranked = ranked.sort_values(["bits", "hit_length"], ascending=False)
 
     painted: list[Segment] = []
     for _, hit in ranked.iterrows():
-        target_coverage = (int(hit["tend"]) - int(hit["tstart"]) + 1) / int(hit["tlen"])
-        if target_coverage < params.min_target_coverage:
-            continue
-        raw_start, raw_end = int(hit["qstart"]), min(int(hit["qend"]), length)
-        overlaps = [(seg, min(raw_end, seg.end) - max(raw_start, seg.start) + 1) for seg in painted]
-        overlaps = [(seg, ov) for seg, ov in overlaps if ov > 0]
-        if any(ov > params.max_overlap for _, ov in overlaps):
-            continue
-        start = max([raw_start] + [seg.end + 1 for seg, _ in overlaps if seg.start <= raw_start])
-        end = min([raw_end] + [seg.start - 1 for seg, _ in overlaps if seg.start > raw_start])
-        if end - start + 1 < params.min_hit_length:
-            continue
-        retained = (end - start + 1) / (raw_end - raw_start + 1)
-        if target_coverage * retained < params.min_target_coverage:
-            continue
-        painted.append(
-            Segment(
-                accession,
-                str(hit["theader"]),
-                str(hit["cath"]),
-                start,
-                end,
-                raw_start,
-                raw_end,
-                float(hit["bits"]),
-            )
-        )
-
+        segment = _fit_hit(hit, length, painted, params)
+        if segment is not None:
+            painted.append(segment)
     return sorted(painted, key=lambda s: s.start)
 
 
