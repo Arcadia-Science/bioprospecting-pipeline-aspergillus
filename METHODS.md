@@ -19,12 +19,27 @@ For each orthogroup we:
    (3Di structural alignment; CATH domains clustered at 50 % sequence identity, ~195k targets).
    Each hit resolves to a CATH `C.A.T.H` superfamily code (`af_*` targets carry it in the
    header; classic CATH domain ids map via `cath-domain-list.txt`).
-2. **Tiled hits into non-overlapping segments per protein** by greedy trim-or-reject: drop hits
-   `< 40 aa`; rank by `bits`; enforce a **target-coverage gate** (a segment must cover
-   `≥ 0.75` of its reference CATH domain, checked pre- and post-trim); on collision, **reject**
-   an overlap `> 30 aa` against any painted segment, otherwise **trim** the ends. (`min_hit_length`
-   `> max_overlap` guarantees trimming never has to split a hit.) Mean pLDDT `< 60` flags a
-   protein `low_confidence`.
+2. **Tiled hits into non-overlapping segments per protein**, preferring longer alternatives
+   with similar scores. Visit hits by descending bit score, then query span length. A hit
+   must pass the fitting rules below to act as a seed. Before placing it, consider longer
+   hits from the same protein and CATH superfamily that score no more than **50 bits below
+   the seed** (`tiling_bits_window`) and overlap at least **80% of the seed's original query
+   span** (`tiling_min_seed_overlap`). This overlap is one-directional: the alternative may
+   be substantially longer. The score window stays anchored to the seed; replacements do
+   not open another window.
+
+   Evaluate the seed and alternatives against already placed tiles using the same rules:
+   require at least **40 query residues** and **75% target coverage**; reject overlap
+   **greater than 30 residues** with an occupied tile; otherwise trim overlapping ends.
+   After trimming, require at least 40 retained residues and target coverage multiplied
+   by the retained query fraction of at least 75%. Choose the candidate with the longest
+   **retained** segment. If none improves on the seed, keep the seed. Equal retained lengths
+   among alternatives favor higher bit score, then longer raw query span, then ascending
+   start, end, target ID and CATH label. The selected hit supplies its own target, coordinates,
+   CATH label and original bit score to the tile, including the score used by the subsequent
+   CATH-merge step. Already placed tiles are not revisited. (`min_hit_length > max_overlap`
+   guarantees trimming never has to split a hit.) Mean pLDDT `< 60` flags a protein
+   `low_confidence`.
 3. **Merged competing CATH labels within the OG.** For each tile, keep the original bit
    score of the hit that defined it, even if tiling trimmed that hit's span. A competing
    hit must overlap at least **80% of both its own query span and the final tile's
