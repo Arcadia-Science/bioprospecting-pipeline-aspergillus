@@ -51,6 +51,8 @@ class DomainSplittingConfig:
     ambig_margin: float
     foldseek: FoldseekConfig
     min_reciprocal_overlap: float = 0.80
+    tiling_bits_window: float = 50.0
+    tiling_min_seed_overlap: float = 0.80
 
 
 @dataclass(frozen=True)
@@ -316,6 +318,12 @@ def load_config(
     min_reciprocal_overlap = float(dsr.get("min_reciprocal_overlap", 0.80))
     if not 0 < min_reciprocal_overlap <= 1:
         raise ValueError("analysis.domain_splitting.min_reciprocal_overlap must be in (0, 1]")
+    tiling_bits_window = float(dsr.get("tiling_bits_window", 50.0))
+    if not 0 <= tiling_bits_window < float("inf"):
+        raise ValueError("analysis.domain_splitting.tiling_bits_window must be finite and >= 0")
+    tiling_min_seed_overlap = float(dsr.get("tiling_min_seed_overlap", 0.80))
+    if not 0 < tiling_min_seed_overlap <= 1:
+        raise ValueError("analysis.domain_splitting.tiling_min_seed_overlap must be in (0, 1]")
 
     run_cfg = RunConfig(
         supersplit=bool(run_raw["supersplit"]),
@@ -333,6 +341,8 @@ def load_config(
             tm_threshold=float(dsr["tm_threshold"]),
             ambig_margin=float(dsr["ambig_margin"]),
             min_reciprocal_overlap=min_reciprocal_overlap,
+            tiling_bits_window=tiling_bits_window,
+            tiling_min_seed_overlap=tiling_min_seed_overlap,
             foldseek=FoldseekConfig(
                 evalue=float(dsr["foldseek"]["evalue"]),
                 sensitivity=float(dsr["foldseek"]["sensitivity"]),
