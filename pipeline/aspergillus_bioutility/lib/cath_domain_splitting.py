@@ -11,8 +11,9 @@ ignored — a deliberate design choice, D2 in the plan):
 
     search  -> foldseek easy-search of every structure vs CATH50 (3Di structural align)
     assign  -> greedy trim-or-reject tiling into non-overlapping segments per protein
-    merge   -> per-OG: fold superfamilies that contend for one resolved region (contained
-               hits within `competing_bits`) into a composite `cath` id (see
+    merge   -> per-OG: fold superfamilies that contend for one resolved region (overlapping
+               eligible hits within `competing_bits` of the tile-defining hit) into a
+               composite `cath` id (see
                merge_competing_superfamilies)
     subtype -> structural subtyping within each CATH-H (foldseek all-vs-all TM + clustering)
 
@@ -63,7 +64,10 @@ class Params:
     ambig_margin: float = 0.10  # supersplit: flag ambiguous if best−2nd slot TM gap < this
     foldseek_sensitivity: float = 9.5  # subtyping all-vs-all foldseek -s
     foldseek_max_evalue: float = 1000.0  # subtyping all-vs-all foldseek -e
-    competing_bits: float = 50.0  # bit gap within which contained rival superfamilies merge
+    competing_bits: float = 50.0  # maximum score deficit from the tile-defining hit
+    min_reciprocal_overlap: float = 0.80  # overlap must cover this fraction of both spans
+    tiling_bits_window: float = 50.0  # maximum score deficit for a longer same-CATH hit
+    tiling_min_seed_overlap: float = 0.80  # fraction of the seed hit covered by an alternative
 
 
 def _params_from_cfg(cfg: Config) -> Params:
@@ -77,6 +81,9 @@ def _params_from_cfg(cfg: Config) -> Params:
         min_plddt=d.min_plddt,
         tm_threshold=d.tm_threshold,
         ambig_margin=d.ambig_margin,
+        min_reciprocal_overlap=d.min_reciprocal_overlap,
+        tiling_bits_window=d.tiling_bits_window,
+        tiling_min_seed_overlap=d.tiling_min_seed_overlap,
         foldseek_sensitivity=d.foldseek.sensitivity,
         foldseek_max_evalue=d.foldseek.max_evalue,
     )
@@ -91,6 +98,7 @@ class Segment:
     end: int
     raw_start: int
     raw_end: int
+    source_bits: float  # original hit score, preserved even when its span is trimmed
 
 
 @dataclass
@@ -265,46 +273,78 @@ def run_foldseek_search(
 # ---------------------------------------------------------------------------
 
 
+def _fit_hit(hit: pd.Series, length: int, painted: list[Segment], params: Params) -> Segment | None:
+    """Evaluate one hit against occupied intervals without modifying the tiling."""
+    if int(hit["qend"]) - int(hit["qstart"]) + 1 < params.min_hit_length:
+        return None
+    target_coverage = (int(hit["tend"]) - int(hit["tstart"]) + 1) / int(hit["tlen"])
+    if target_coverage < params.min_target_coverage:
+        return None
+    raw_start, raw_end = int(hit["qstart"]), min(int(hit["qend"]), length)
+    overlaps = [(seg, min(raw_end, seg.end) - max(raw_start, seg.start) + 1) for seg in painted]
+    overlaps = [(seg, ov) for seg, ov in overlaps if ov > 0]
+    if any(ov > params.max_overlap for _, ov in overlaps):
+        return None
+    start = max([raw_start] + [seg.end + 1 for seg, _ in overlaps if seg.start <= raw_start])
+    end = min([raw_end] + [seg.start - 1 for seg, _ in overlaps if seg.start > raw_start])
+    if end - start + 1 < params.min_hit_length:
+        return None
+    retained = (end - start + 1) / (raw_end - raw_start + 1)
+    if target_coverage * retained < params.min_target_coverage:
+        return None
+    return Segment(
+        str(hit["query"]),
+        str(hit["theader"]),
+        str(hit["cath"]),
+        start,
+        end,
+        raw_start,
+        raw_end,
+        float(hit["bits"]),
+    )
+
+
 def tile_domains(hits: pd.DataFrame, length: int, params: Params) -> list[Segment]:
     """Tile one protein's hits into non-overlapping segments (see METHODOLOGY §3).
 
-    Rank hits by ``bits`` (then length); for each, apply the pre-trim target-coverage
-    gate, the overlap rule (paint / reject / trim), and the post-trim coverage gate.
+    Visit hits by bit score, then length, with deterministic ties. For each viable
+    seed, prefer a longer same-CATH hit within ``tiling_bits_window`` bits and
+    covering at least ``tiling_min_seed_overlap`` of the seed's original span.
+    Choose the longest valid retained tile, breaking ties by ranked hit order.
+    The score window stays anchored to the seed; selection does not recurse.
     """
-    accession = str(hits["query"].iloc[0])
     ranked = hits.assign(hit_length=hits["qend"] - hits["qstart"] + 1)
     ranked = ranked[ranked["hit_length"] >= params.min_hit_length]
-    ranked = ranked.sort_values(["bits", "hit_length"], ascending=False)
+    ranked = ranked.sort_values(
+        ["bits", "hit_length", "qstart", "qend", "theader", "cath"],
+        ascending=[False, False, True, True, True, True],
+    )
 
     painted: list[Segment] = []
     for _, hit in ranked.iterrows():
-        target_coverage = (int(hit["tend"]) - int(hit["tstart"]) + 1) / int(hit["tlen"])
-        if target_coverage < params.min_target_coverage:
+        seed = _fit_hit(hit, length, painted, params)
+        if seed is None:
             continue
-        raw_start, raw_end = int(hit["qstart"]), min(int(hit["qend"]), length)
-        overlaps = [(seg, min(raw_end, seg.end) - max(raw_start, seg.start) + 1) for seg in painted]
-        overlaps = [(seg, ov) for seg, ov in overlaps if ov > 0]
-        if any(ov > params.max_overlap for _, ov in overlaps):
-            continue
-        start = max([raw_start] + [seg.end + 1 for seg, _ in overlaps if seg.start <= raw_start])
-        end = min([raw_end] + [seg.start - 1 for seg, _ in overlaps if seg.start > raw_start])
-        if end - start + 1 < params.min_hit_length:
-            continue
-        retained = (end - start + 1) / (raw_end - raw_start + 1)
-        if target_coverage * retained < params.min_target_coverage:
-            continue
-        painted.append(
-            Segment(
-                accession,
-                str(hit["theader"]),
-                str(hit["cath"]),
-                start,
-                end,
-                raw_start,
-                raw_end,
-            )
-        )
-
+        seed_length = seed.raw_end - seed.raw_start + 1
+        candidate_end = ranked["qend"].clip(upper=length)
+        overlap = (
+            candidate_end.clip(upper=seed.raw_end) - ranked["qstart"].clip(lower=seed.raw_start) + 1
+        ).clip(lower=0)
+        alternatives = ranked[
+            (ranked["query"] == hit["query"])
+            & (ranked["cath"] == hit["cath"])
+            & (ranked["bits"] >= hit["bits"] - params.tiling_bits_window)
+            & (ranked["bits"] <= hit["bits"])
+            & (candidate_end - ranked["qstart"] + 1 > seed_length)
+            & (overlap / seed_length >= params.tiling_min_seed_overlap)
+        ]
+        best = seed
+        for _, alternative in alternatives.iterrows():
+            fitted = _fit_hit(alternative, length, painted, params)
+            if fitted is not None and fitted.end - fitted.start > best.end - best.start:
+                best = fitted
+        # Keep coordinates, target, CATH and source_bits from the same selected hit.
+        painted.append(best)
     return sorted(painted, key=lambda s: s.start)
 
 
@@ -348,8 +388,17 @@ def assign_domains(
         )
 
     domains = pd.DataFrame(
-        [(s.accession, s.target, s.cath, s.start, s.end, s.raw_start, s.raw_end) for s in segments],
-        columns=["accession", "target", "cath", "start", "end", "raw_start", "raw_end"],
+        [asdict(s) for s in segments],
+        columns=[
+            "accession",
+            "target",
+            "cath",
+            "start",
+            "end",
+            "raw_start",
+            "raw_end",
+            "source_bits",
+        ],
     )
     proteins = pd.DataFrame(
         protein_rows,
@@ -384,38 +433,48 @@ def merge_competing_superfamilies(
 ) -> pd.DataFrame:
     """Relabel `domains['cath']` to per-OG composite ids where CATH superfamilies compete.
 
-    A resolved segment's competitors are the hits fully CONTAINED in its
-    ``[start, end]`` query span whose ``bits`` sit within ``params.competing_bits``
-    of the segment's best contained hit. Superfamilies co-occurring in any such
-    window are unioned — transitively, so a shared member chains two windows into
-    one group. Each group of >1 superfamily is renamed to ``'-'.join(sorted(members))``
-    (alphanumeric) and every segment carrying any member takes that composite id.
+    A competitor's query span must overlap at least ``min_reciprocal_overlap``
+    of BOTH its own span and the final tile's span (inclusive residue counts).
+    It must pass the tiler's minimum hit-length and target-coverage gates, and
+    score at least ``source_bits - params.competing_bits``. ``source_bits`` is
+    the original score of the hit that defined the tile, preserved through
+    trimming. The tile's CATH label is unioned with each qualifying competitor.
+
+    Unions propagate transitively across the OG. Each group of >1 superfamily is
+    renamed to ``'-'.join(sorted(members))`` (alphanumeric), and every segment
+    carrying any member takes that composite id.
 
     Scope is the passed frames (one OG): a superfamily merges only where its
     competitors co-occur, so the identical CATH code stays plain in another OG
-    where they do not. Containment (not mere overlap) excludes multi-domain bleed
-    and boundary-straddling hits. Non-competing OGs are returned unchanged.
+    where they do not. Reciprocal overlap permits small boundary differences
+    while rejecting matches between a short piece and a much larger region.
+    Non-competing OGs are returned unchanged.
     """
     if domains.empty:
         return domains
     h = hits.assign(_acc=hits["query"].map(_pdb_query_to_accession))
+    hit_length = h["qend"] - h["qstart"] + 1
+    target_coverage = (h["tend"] - h["tstart"] + 1) / h["tlen"]
+    h = h[(hit_length >= params.min_hit_length) & (target_coverage >= params.min_target_coverage)]
     parent: dict[str, str] = {}
     for seg in domains.itertuples():
-        contained = h[
-            (h["_acc"] == seg.accession) & (h["qstart"] >= seg.start) & (h["qend"] <= seg.end)
+        candidates = h[h["_acc"] == seg.accession]
+        overlap = (
+            candidates["qend"].clip(upper=seg.end) - candidates["qstart"].clip(lower=seg.start) + 1
+        ).clip(lower=0)
+        tile_length = seg.end - seg.start + 1
+        candidate_length = candidates["qend"] - candidates["qstart"] + 1
+        competitors = candidates[
+            (overlap / tile_length >= params.min_reciprocal_overlap)
+            & (overlap / candidate_length >= params.min_reciprocal_overlap)
+            & (candidates["bits"] >= seg.source_bits - params.competing_bits)
         ]
-        if contained.empty:
+        if competitors.empty:
             continue
-        top = contained["bits"].max()
-        fams = sorted(
-            set(
-                contained.loc[contained["bits"] >= top - params.competing_bits, "cath"]
-                .dropna()
-                .astype(str)
-            )
-        )
-        for other in fams[1:]:
-            _uf_union(parent, fams[0], other)
+        fams = sorted(set(competitors["cath"].dropna().astype(str)))
+        for other in fams:
+            if other != str(seg.cath):
+                _uf_union(parent, str(seg.cath), other)
     if not parent:
         return domains
 

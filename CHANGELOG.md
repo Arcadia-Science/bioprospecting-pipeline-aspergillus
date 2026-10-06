@@ -2,6 +2,32 @@
 
 Historical record of pipeline-refactor delivery, captured as the checklists that drove each phase. Design rationale lives in `ARCHITECTURE.md`; this file is the "what got built when" log.
 
+## 2026-10-05 — prefer longer, similarly scoring CATH hits during tiling
+
+- For each viable seed hit, consider longer same-CATH hits within 50 bits that
+  cover at least 80% of the seed's query span. Select the longest segment that
+  survives the existing overlap, trimming, and coverage rules; keep the seed if
+  none improves its retained length. The score window does not chain.
+- Preserve the selected hit's own target and bit score alongside its coordinates.
+  Expose `tiling_bits_window` and `tiling_min_seed_overlap` in the domain-splitting
+  config, independently of the CATH-merging settings.
+- Local OG0001458 replay: 142 tiles become 101, one per structured protein, all
+  labeled `1.10.510.10` and assigned to one structural subtype. A0A0F8V2Q4 uses
+  residues 6–305 from the 794-bit hit. Downstream scoring was not rerun.
+
+## 2026-10-05 — anchor CATH merging to the tile-defining hit
+
+- Preserve the defining hit's original bit score through trimming and use it as
+  the reference for competing CATH labels. A weaker contained hit can no longer
+  lower the merge threshold after the defining hit is trimmed out of containment.
+- Require competing hits to pass the same minimum span and target-coverage gates
+  as tiling. Tiling boundaries and OG-wide transitive merge propagation are unchanged.
+- Require at least 80% overlap of both the tile and competing hit's query span,
+  allowing modest boundary differences while rejecting mismatched extents.
+  Expose this threshold as `analysis.domain_splitting.min_reciprocal_overlap`.
+- Add a regression using OG0001458 / A0A0F8V2Q4 hits, where the old rule admitted
+  a 224-bit rival against a 258-bit contained hit instead of the 304-bit defining hit.
+
 ## 2026-09-30 — require explicit resume for an existing run ID
 
 - Add an uncached Nextflow preflight that reserves the run's S3 prefix and

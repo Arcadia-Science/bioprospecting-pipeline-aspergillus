@@ -8,11 +8,13 @@ from __future__ import annotations
 import shutil
 import tempfile
 import types
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import cath_domain_splitting as cath
 
@@ -101,10 +103,10 @@ def test_tile_drops_hits_below_min_hit_length():
 
 
 def _mh(query, qs, qe, bits, c):
-    return {"query": query, "qstart": qs, "qend": qe, "bits": bits, "cath": c}
+    return {**_hit(qs, qe, bits, 1, qe - qs + 1, qe - qs + 1, c=c), "query": query}
 
 
-def _seg(acc, c, start, end):
+def _seg(acc, c, start, end, source_bits=300):
     return {
         "accession": acc,
         "target": "t",
@@ -113,6 +115,7 @@ def _seg(acc, c, start, end):
         "end": end,
         "raw_start": start,
         "raw_end": end,
+        "source_bits": source_bits,
     }
 
 
@@ -140,16 +143,58 @@ def test_merge_ignores_beyond_threshold():
     assert out["cath"].tolist() == ["3.40.605.10"]
 
 
-def test_merge_requires_containment_not_overlap():
+def test_merge_rejects_insufficient_overlap():
     domains = pd.DataFrame([_seg("A", "3.40.605.10", 1, 200)])
     hits = pd.DataFrame(
         [
             _mh("A", 1, 200, 300, "3.40.605.10"),
-            _mh("A", 150, 350, 290, "3.30.300.30"),  # within 50 but qend 350 > 200 -> not contained
+            _mh("A", 150, 350, 290, "3.30.300.30"),  # only 51 overlapping residues
         ]
     )
     out = cath.merge_competing_superfamilies(domains, hits, cath.Params())
     assert out["cath"].tolist() == ["3.40.605.10"]
+
+
+@pytest.mark.parametrize(
+    "tile_span,hit_span,merges",
+    [
+        ((2, 84), (2, 85), True),  # extends beyond tile by one residue
+        ((2, 84), (1, 84), True),  # extension at the other end
+        ((1, 200), (41, 240), True),  # exactly 80% of both spans
+        ((1, 200), (42, 241), False),  # 79.5% of both spans
+        ((1, 200), (1, 160), True),  # exactly 80% of tile, 100% of hit
+        ((1, 200), (1, 159), False),  # tile coverage fails
+        ((1, 160), (1, 200), True),  # 100% of tile, exactly 80% of hit
+        ((1, 159), (1, 200), False),  # hit coverage fails
+        ((2, 84), (2, 305), False),  # whole-region hit against short tile
+        ((2, 305), (2, 84), False),  # short hit inside whole-region tile
+        ((1, 200), (201, 400), False),  # adjacent, zero overlap
+    ],
+)
+def test_merge_requires_reciprocal_overlap(tile_span, hit_span, merges):
+    domains = pd.DataFrame([_seg("A", "1.10.510.10", *tile_span)])
+    hits = pd.DataFrame([_mh("A", *hit_span, 280, "3.30.200.20")])
+    out = cath.merge_competing_superfamilies(domains, hits, P)
+    expected = "1.10.510.10-3.30.200.20" if merges else "1.10.510.10"
+    assert out["cath"].tolist() == [expected]
+
+
+@pytest.mark.parametrize("threshold,merges", [(None, True), (0.9, False)])
+def test_merge_overlap_threshold_flows_from_config(tmp_path, threshold, merges):
+    raw = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
+    domain_cfg = raw["analysis"]["domain_splitting"]
+    if threshold is None:
+        domain_cfg.pop("min_reciprocal_overlap")  # older config defaults to 80%
+    else:
+        domain_cfg["min_reciprocal_overlap"] = threshold
+    path = tmp_path / "pipeline.yaml"
+    path.write_text(yaml.safe_dump(raw))
+    params = cath._params_from_cfg(load_config(path))
+    domains = pd.DataFrame([_seg("A", "1.10.510.10", 1, 200)])
+    hits = pd.DataFrame([_mh("A", 36, 235, 280, "3.30.200.20")])  # 82.5% each
+    out = cath.merge_competing_superfamilies(domains, hits, params)
+    expected = "1.10.510.10-3.30.200.20" if merges else "1.10.510.10"
+    assert out["cath"].tolist() == [expected]
 
 
 def test_merge_transitive_across_segments():
@@ -167,10 +212,58 @@ def test_merge_transitive_across_segments():
 
 
 def test_merge_leaves_noncompeting_unchanged():
-    domains = pd.DataFrame([_seg("A", "3.40.50.720", 1, 200)])
+    domains = pd.DataFrame([_seg("A", "3.40.50.720", 1, 200, source_bits=500)])
     hits = pd.DataFrame([_mh("A", 1, 200, 500, "3.40.50.720")])  # sole superfamily
     out = cath.merge_competing_superfamilies(domains, hits, cath.Params())
     assert out["cath"].tolist() == ["3.40.50.720"]
+
+
+def test_merge_does_not_lower_reference_score_after_trimming():
+    # Real OG0001458 / A0A0F8V2Q4 hits: tiling trims the 304-bit hit to 2–84.
+    # The old contained maximum was 258, admitting the 224-bit rival. Relative
+    # to the defining hit, that rival is 80 bits weaker and must not merge.
+    hits = pd.DataFrame(
+        [
+            _hit(85, 307, 804, 1, 195, 196, "1v0pA02", "1.10.510.10"),
+            _hit(2, 86, 304, 24, 106, 106, "af_O61847_20_125_3.30.200.20", "3.30.200.20"),
+            _hit(5, 84, 258, 1, 81, 83, "af_Q95YH0_45_127_3.30.200.20", "3.30.200.20"),
+            _hit(8, 84, 224, 3, 78, 78, "af_A0A0R0GBI0_42_119_1.10.510.10", "1.10.510.10"),
+        ]
+    )
+    domains = pd.DataFrame([asdict(s) for s in cath.tile_domains(hits, 323, P)])
+    assert domains[["start", "end"]].values.tolist() == [[2, 84], [85, 307]]
+    assert domains["source_bits"].tolist() == [304, 804]
+    out = cath.merge_competing_superfamilies(domains, hits, P)
+    assert out["cath"].tolist() == ["3.30.200.20", "1.10.510.10"]
+
+
+@pytest.mark.parametrize("rival_bits,merges", [(250, True), (249, False)])
+def test_merge_anchors_trimmed_tile_and_includes_score_boundary(rival_bits, merges):
+    # A rival exactly 50 bits below the defining hit should still merge with
+    # its CATH label when tiling has trimmed the defining span.
+    seg = {**_seg("A", "3.30.200.20", 2, 84), "raw_end": 86}
+    domains = pd.DataFrame([seg])
+    hits = pd.DataFrame(
+        [_mh("A.pdb", 2, 86, 300, "3.30.200.20"), _mh("A.pdb", 8, 84, rival_bits, "1.10.510.10")]
+    )
+    out = cath.merge_competing_superfamilies(domains, hits, P)
+    expected = "1.10.510.10-3.30.200.20" if merges else "3.30.200.20"
+    assert out["cath"].tolist() == [expected]
+
+
+@pytest.mark.parametrize("short_hit", [False, True])
+def test_merge_rejects_ineligible_high_scoring_competitor(short_hit):
+    # Neither a short hit nor a partial-target match can re-enter as merge
+    # evidence after being rejected by tiling, even with a higher bit score.
+    tile_length = 40 if short_hit else 100
+    rival = _mh("A", 1, 39 if short_hit else 100, 400, "3.30.200.20")
+    if not short_hit:
+        rival["tlen"] = 200  # only 50% of the target is covered
+    # Geometry passes the reciprocal-overlap gate, isolating the eligibility gates.
+    hits = pd.DataFrame([_mh("A", 1, tile_length, 300, "1.10.510.10"), rival])
+    domains = pd.DataFrame([asdict(s) for s in cath.tile_domains(hits, tile_length, P)])
+    out = cath.merge_competing_superfamilies(domains, hits, P)
+    assert out["cath"].tolist() == ["1.10.510.10"]
 
 
 # ---------------------------------------------------------------------------

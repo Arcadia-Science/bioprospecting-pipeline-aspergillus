@@ -19,19 +19,47 @@ For each orthogroup we:
    (3Di structural alignment; CATH domains clustered at 50 % sequence identity, ~195k targets).
    Each hit resolves to a CATH `C.A.T.H` superfamily code (`af_*` targets carry it in the
    header; classic CATH domain ids map via `cath-domain-list.txt`).
-2. **Tiled hits into non-overlapping segments per protein** by greedy trim-or-reject: drop hits
-   `< 40 aa`; rank by `bits`; enforce a **target-coverage gate** (a segment must cover
-   `≥ 0.75` of its reference CATH domain, checked pre- and post-trim); on collision, **reject**
-   an overlap `> 30 aa` against any painted segment, otherwise **trim** the ends. (`min_hit_length`
-   `> max_overlap` guarantees trimming never has to split a hit.) Mean pLDDT `< 60` flags a
-   protein `low_confidence`.
-3. **Subtyped within each CATH-H** superfamily, because a broad superfamily can contain
+2. **Tiled hits into non-overlapping segments per protein**, preferring longer alternatives
+   with similar scores. Visit hits by descending bit score, then query span length. A hit
+   must pass the fitting rules below to act as a seed. Before placing it, consider longer
+   hits from the same protein and CATH superfamily that score no more than **50 bits below
+   the seed** (`tiling_bits_window`) and overlap at least **80% of the seed's original query
+   span** (`tiling_min_seed_overlap`). This overlap is one-directional: the alternative may
+   be substantially longer. The score window stays anchored to the seed; replacements do
+   not open another window.
+
+   Evaluate the seed and alternatives against already placed tiles using the same rules:
+   require at least **40 query residues** and **75% target coverage**; reject overlap
+   **greater than 30 residues** with an occupied tile; otherwise trim overlapping ends.
+   After trimming, require at least 40 retained residues and target coverage multiplied
+   by the retained query fraction of at least 75%. Choose the candidate with the longest
+   **retained** segment. If none improves on the seed, keep the seed. Equal retained lengths
+   among alternatives favor higher bit score, then longer raw query span, then ascending
+   start, end, target ID and CATH label. The selected hit supplies its own target, coordinates,
+   CATH label and original bit score to the tile, including the score used by the subsequent
+   CATH-merge step. Already placed tiles are not revisited. (`min_hit_length > max_overlap`
+   guarantees trimming never has to split a hit.) Mean pLDDT `< 60` flags a protein
+   `low_confidence`.
+3. **Merged competing CATH labels within the OG.** For each tile, keep the original bit
+   score of the hit that defined it, even if tiling trimmed that hit's span. A competing
+   hit must overlap at least **80% of both its own query span and the final tile's
+   span**, counting endpoints inclusively (`min_reciprocal_overlap`). This permits
+   small boundary differences but excludes a short piece within a much larger region.
+   The hit must also span at least 40 query residues, cover at least 75% of its target,
+   and score no more than 50 bits below the defining hit.
+   Merge its CATH label with the tile's label. These unions propagate transitively
+   across the OG; all segments carrying an affected label receive the sorted composite
+   label. Boundaries stay unchanged. This allows the affected segments to enter the
+   same structural comparison pool; it does not establish structural equivalence.
+   In particular, trimming must not replace the defining score with a weaker contained
+   hit's score and thereby admit weaker competitors.
+4. **Subtyped within each CATH-H or merged group**, because a broad superfamily can contain
    structurally distinct domains: excise each segment to a mini-PDB, run `foldseek` all-vs-all,
    build a distance matrix from `1 − max(TMᵢⱼ, TMⱼᵢ)` (foldseek `alntmscore`, **clamped to
    `[0, 1]`** — it overshoots 1.0 by a few thousandths on near-identical hits, which would
    otherwise inject negative distances), and cluster by **average-linkage** hierarchical
    clustering cut at **TM ≥ 0.5**. Subtypes are labelled `H.1, H.2, …` by size.
-4. **Mapped subtypes to the pipeline's domain labels.** Each distinct `struct_subtype` becomes
+5. **Mapped subtypes to the pipeline's domain labels.** Each distinct `struct_subtype` becomes
    an ordinal `domainN` ranked by total span across the orthogroup (largest = `domain1`); a
    protein with two segments of the same subtype (tandem) gets `domainN_copyK`. The CATH `cath`
    (H) and `struct_subtype` codes are retained as provenance columns in the manifest, with
