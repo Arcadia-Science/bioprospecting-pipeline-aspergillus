@@ -97,6 +97,12 @@ Resolve the full ~16,500-OG list once with `OG_SPEC=all` (or `python -m aspergil
 
 **`run_id`.** `run_id: auto` resolves to `${YYYY_MM}_${git_short_sha}` on first invocation, then becomes sticky (recorded in `data/summaries/pipeline.lock`) so a multi-commit analysis doesn't scatter outputs. Pass `RUN_ID=` to override for one invocation, or edit `pipeline/pipeline.yaml` to pin permanently. Delete the lock to start fresh.
 
+## Downloading saved orthogroup results
+
+To retrieve existing results for an OG list, use the
+[orthogroup bundle downloader](docs/og-bundles.md). It includes full-length
+members, saved domain outputs, scoring status/reasons, and checksums for replay.
+
 ## Running on a different NovelTree output
 
 Every S3 location lives in `pipeline/pipeline.yaml`, passed to Nextflow via the `--config` param (not `-c`, which is Nextflow's own mechanism). Nothing is hard-coded in step code.
@@ -198,6 +204,14 @@ Sidecars also appear here: `pipeline.lock` (config hash + run_id + mode), `*.s3_
 **Figures** are written to `data/figures/` and mirrored to the run's S3 `figures/` prefix for durable, shareable copies; the local `data/figures/index.html` gallery links the on-disk PNGs via relative paths (no credentials, nothing expires) and embeds a sortable candidate table built from `cross_modality.csv`. To browse a different run whose figures are only on S3, `scripts/build_gallery_for_run.py <run_id>` downloads them and renders a local gallery. **Triage** runs as a Nextflow reduce (on Batch for a Batch run), so its outputs live at `<run_prefix>/triage/` on S3 — `cross_modality.csv` plus per-modality `*_top.csv` and `summary.txt`. The local `data/triage/` tree is a working copy of whichever run last ran on *this* machine, stamped with that run's id; resolve a run's shortlist with `paths.fetch_triage_table(...)` rather than reading the local path, or a Batch run will serve an earlier local run's candidates. Gene names are cached at `~/.cache/aspergillus-bioutility/uniprot_genes.json`, so re-runs are free. Note the Batch profile sets `triage_skip_uniprot=true` (uncertain VPC egress), so gene/protein names are filled by a follow-up head-node `make triage RUN_ID=<id>`. Each row carries **two z-scores per modality** — the original `<m>_z` and an additive `<m>_z_rescaled` on a better-behaved scale — plus the raw statistic and an effect size (`<m>_effect`, in that statistic's own units) so a candidate can be read as "by how much" and not only "how unusual for its family". Ordering is selectable via `analysis.presentation.triage_sort_by` (`z_rescaled` by default, `z`, or `effect`) for both local and Batch runs. For a one-off override use `make triage TRIAGE_FLAGS="--sort-by effect"`. Every column is present whichever ordering you pick. See `METHODS.md` for the scoring columns (both z-scales, effect sizes, score-cutoff flags, cross-domain context).
 
 **Statistical interpretation:** p/q values and FDR flags have been removed. Original and rescaled z-scores, effects and scale-quality indicators remain. Cutoffs are screening choices, not significance tests or false discovery guarantees. `z` ranks by original flag count then max z; `z_rescaled` uses matching rescaled flags/scores; `effect` ranks directly by within-modality effect percentile, with original flags as context. Re-run triage and regenerate figures to refresh saved outputs. See `METHODS.md` for schema and legacy-file handling.
+
+## Validation OG explorer
+
+Open a saved run by OG and domain, compare domain/full-protein properties, and
+select proteins for CSV/FASTA export. Start the local browser app with
+`python scripts/serve_validation_og_explorer.py --run-id <run_id>`.
+See [the explorer guide](docs/validation-og-explorer.md) for offline bundles,
+structure availability, flags and standalone HTML export.
 
 ## Contributing
 
