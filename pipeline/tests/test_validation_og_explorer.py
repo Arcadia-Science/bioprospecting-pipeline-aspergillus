@@ -187,7 +187,7 @@ def test_model_mismatch_retains_saved_domain_values(bundle, tmp_path, monkeypatc
     models.mkdir()
     (models / "P0.pdb").write_text("fixture")
 
-    def values(*args):
+    def values(*args, **kwargs):
         return {
             s: dict(
                 surface_gravy=2.0,
@@ -223,59 +223,6 @@ def test_local_application_rejects_cross_run_requests(bundle, tmp_path):
         app.executor.shutdown(wait=True)
         assert app.jobs[job]["status"] == "complete"
         assert app.jobs[job]["result"]["domains"][1]["id"] == "domain1_copy2"
-    finally:
-        app.executor.shutdown(wait=True)
-
-
-def test_remote_adapter_downloads_once_and_reuses_verified_bundle(bundle, tmp_path, monkeypatch):
-    import shutil
-
-    from validation_og_explorer import server
-
-    calls = []
-    monkeypatch.setattr(server.boto3, "client", lambda *a, **k: object())
-
-    def download(client, run, og, out, *, include_structures):
-        calls.append((run, og, include_structures))
-        shutil.copytree(bundle, out)
-
-    monkeypatch.setattr(server, "create_bundle", download)
-    app = Application(tmp_path / "remote", structures=True)
-    try:
-        for job in ("first", "again"):
-            app.jobs[job] = {}
-            app.work(job, "s3://example/run-1", OG, None)
-            assert app.jobs[job]["status"] == "complete"
-        assert calls == [("s3://example/run-1", OG, True)]
-    finally:
-        app.executor.shutdown(wait=True)
-
-
-def test_failed_download_never_becomes_reusable_cache(bundle, tmp_path, monkeypatch):
-    import shutil
-
-    from validation_og_explorer import server
-
-    calls = []
-    monkeypatch.setattr(server.boto3, "client", lambda *a, **k: object())
-
-    def download(client, run, og, out, **kwargs):
-        calls.append(run)
-        shutil.copytree(bundle, out)
-        if len(calls) == 1:
-            raise ValueError("Interrupted download")
-
-    monkeypatch.setattr(server, "create_bundle", download)
-    app = Application(tmp_path / "remote")
-    try:
-        app.jobs["first"] = {}
-        app.work("first", "s3://example/run-1", OG, None)
-        assert app.jobs["first"]["status"] == "error"
-        assert not list((app.cache / "bundles").iterdir())
-        app.jobs["retry"] = {}
-        app.work("retry", "s3://example/run-1", OG, None)
-        assert app.jobs["retry"]["status"] == "complete"
-        assert len(calls) == 2
     finally:
         app.executor.shutdown(wait=True)
 
@@ -316,3 +263,135 @@ def test_static_collection_embeds_multiple_contexts_without_external_assets(bund
     assert 'id="offline-og"' in html
     with pytest.raises(ValueError, match="unique"):
         render_static([first, first])
+
+
+@pytest.fixture
+def remote(bundle, monkeypatch):
+    import boto3
+    from moto import mock_aws
+    from validation_og_explorer import server
+
+    config_path = bundle / "shared/run/provenance/pipeline.yaml"
+    config = yaml.safe_load(config_path.read_text())
+    config["noveltree"] = {"og_fasta_prefixes": ["s3://example/inputs"]}
+    config["afdb"] = {"bucket": "example", "structures_prefix": "models"}
+    config_path.write_text(yaml.safe_dump(config))
+    seal(bundle)
+    with mock_aws():
+        client = boto3.client("s3", region_name="us-east-1")
+        client.create_bucket(Bucket="example")
+
+        def put(key, body):
+            client.put_object(Bucket="example", Key=key, Body=body)
+
+        for path in bundle.rglob("*"):
+            if not path.is_file():
+                continue
+            relative = str(path.relative_to(bundle))
+            if relative.startswith((f"{OG}/run/", "shared/run/")):
+                put("run-1/" + relative.split("/run/", 1)[1], path.read_bytes())
+        put(f"inputs/{OG}.fa", (bundle / OG / "inputs/full_proteins.fa").read_bytes())
+        put(f"run-1/figures/{OG}.png", b"not an explorer input")
+        put("models/proteome/P0.pdb", b"invalid model; saved sequence values remain")
+        put("models/proteome/P6.pdb", b"unscored, must never download")
+        put("models/proteome/unrelated.pdb", b"unrelated, must never download")
+        calls = []
+
+        class CountingClient:
+            def head_object(self, **kwargs):
+                calls.append(("head", kwargs["Key"]))
+                return client.head_object(**kwargs)
+
+            def get_object(self, **kwargs):
+                calls.append(("get", kwargs["Key"]))
+                return client.get_object(**kwargs)
+
+            def get_paginator(self, operation):
+                class Pages:
+                    def paginate(self, **kwargs):
+                        calls.append(("list", kwargs["Prefix"]))
+                        return client.get_paginator(operation).paginate(**kwargs)
+
+                return Pages()
+
+        counted = CountingClient()
+        monkeypatch.setattr(server.boto3, "client", lambda *a, **kw: counted)
+        yield counted, calls, put
+
+
+def test_remote_catalog_and_domains_fetch_only_needed_artifacts(remote, bundle, tmp_path):
+    _, calls, _ = remote
+    app = Application(tmp_path / "app")
+    try:
+        for job, domain in [("catalog", None), ("domain", "domain1"), ("copy", "domain1_copy2")]:
+            app.jobs[job] = {}
+            app.work(job, "s3://example/run-1", OG, domain)
+            assert app.jobs[job]["status"] == "complete", app.jobs[job]
+            if domain is None:
+                assert len([key for op, key in calls if op == "get"]) == 4
+                assert not any(key.startswith("models/") for _, key in calls)
+            else:
+                offline = build(bundle, tmp_path, domain)
+                actual = app.jobs[job]["result"]
+                # Remote fixture deliberately contains an invalid model; scientific values
+                # match the model-free bundle, while its diagnostic correctly differs.
+                for live, saved in zip(actual["records"], offline["records"], strict=True):
+                    assert {k: v for k, v in live.items() if k != "structure_status"} == {
+                        k: v for k, v in saved.items() if k != "structure_status"
+                    }
+                assert "Model parsing" in actual["records"][0]["structure_status"]
+                assert actual["membership_audit"] == offline["membership_audit"]
+        downloaded = [key for op, key in calls if op == "get"]
+        assert len(downloaded) == len(set(downloaded)) == 6
+        assert "models/proteome/P0.pdb" in downloaded
+        assert not any(
+            "P6.pdb" in key or "unrelated" in key or "figures" in key for key in downloaded
+        )
+        assert [key for op, key in calls if op == "list"] == [
+            f"run-1/domain_properties/{OG}_",
+            "models/",
+        ]
+    finally:
+        app.executor.shutdown(wait=True)
+
+
+def test_remote_reads_detect_overwritten_scores(remote, tmp_path):
+    _, calls, put = remote
+    app = Application(tmp_path / "app", structures=False)
+    try:
+        for job in ("before", "after"):
+            app.jobs[job] = {}
+            app.work(job, "s3://example/run-1", OG, "domain1")
+            assert app.jobs[job]["status"] == "complete", app.jobs[job]
+            if job == "before":
+                result = app.jobs[job]["result"]
+                source = next(
+                    v for k, v in result["provenance"]["sources"].items() if "by_domain.csv" in k
+                )
+                from asp_core.artifacts import ArtifactStore
+
+                path, _ = ArtifactStore(remote[0], app.artifact_cache).get(source["uri"])
+                text = path.read_text().replace("P0,0", "P0,9")
+                assert text != path.read_text()
+                put(source["uri"].split("s3://example/", 1)[1], text)
+        before, after = (app.jobs[job]["result"] for job in ("before", "after"))
+        assert not before["records"][0]["pipeline_outlier"]
+        assert after["records"][0]["pipeline_outlier"]
+        assert before["provenance"]["fingerprint"] != after["provenance"]["fingerprint"]
+        assert not any(key.startswith("models/") for _, key in calls)
+    finally:
+        app.executor.shutdown(wait=True)
+
+
+def test_sequence_calculations_are_reused_across_domains(bundle, tmp_path, monkeypatch):
+    build(bundle, tmp_path)
+    original = data.dp.compute_properties
+    calls = []
+
+    def calculate(identifier, sequence):
+        calls.append(sequence)
+        return original(identifier, sequence)
+
+    monkeypatch.setattr(data.dp, "compute_properties", calculate)
+    build(bundle, tmp_path, "domain1_copy2")
+    assert len(calls) == 1  # only the distinct second-domain sequence, no repeated full proteins

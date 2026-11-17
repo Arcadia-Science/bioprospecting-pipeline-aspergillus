@@ -154,3 +154,42 @@ def test_domain_range_no_match_returns_none(synthetic_pdb):
         )
         is None
     )
+
+
+def test_explorer_model_context_reuse_matches_pipeline_domains(
+    synthetic_pdb, tmp_path, monkeypatch
+):
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    from validation_og_explorer import data
+
+    expected = {
+        span: sp.compute_structure_properties(
+            synthetic_pdb, surface_rel_sasa=0.25, salt_bridge_cutoff=4.0, domain_range=span
+        )
+        for span in [(1, 1), (2, 3)]
+    }
+    calls = []
+    parse = sp._first_chain_residues
+
+    def counted(path):
+        calls.append(path)
+        return parse(path)
+
+    monkeypatch.setattr(sp, "_first_chain_residues", counted)
+    for start, end in expected:
+        actual = data.structure_values(
+            synthetic_pdb,
+            "DKE",
+            start,
+            end,
+            0.25,
+            4.0,
+            cache=tmp_path,
+            context_key=[data.digest(synthetic_pdb), "DKE", 4.0],
+        )
+        for key, value in expected[start, end].items():
+            assert actual["domain"][key] == pytest.approx(value)
+    assert len(calls) == 1  # one SASA/contact calculation, including cross-domain bridges

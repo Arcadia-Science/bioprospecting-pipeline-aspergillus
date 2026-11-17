@@ -49,6 +49,7 @@ import re
 from typing import Any
 
 from asp_core import layout
+from asp_core.artifacts import ArtifactStore, default_cache
 from asp_core.context import DomainId, RunContext, explicit_run_id, latest_published_run
 from asp_core.features import (
     PHYS_FEATURE_KEYS as _PHYS_FEATURE_KEYS,
@@ -748,9 +749,19 @@ def _domain_pdb_uri(og: str, accession: str, domain: str, run_id: str) -> str:
     return layout.uri(run_id, layout.domain_pdb_key(og, accession, domain))
 
 
+def _artifact_path(uri: str):
+    """Verified Tier-2 read. Only confirmed absence is represented by None."""
+    import boto3
+
+    override = os.environ.get("OUTLIER_CACHE_DIR")
+    cache = os.path.join(override, "artifacts") if override else default_cache()
+    value = ArtifactStore(boto3.client("s3"), cache).get(uri, optional=True)
+    return value[0] if value is not None else None
+
+
 def _fetch_structure_confidence(accession: str, og: str, domain: str) -> dict | None:
     """Return model-confidence stats for a domain's predicted structure, or None
-    if S3/boto3 is unavailable or the slice isn't found.
+    if boto3 is unavailable or the slice is confirmed absent.
 
     Reads the per-domain sliced PDB and summarises its CA B-factors, which for
     AlphaFold models are per-residue pLDDT (0-100). `coverage` is the fraction
@@ -759,18 +770,17 @@ def _fetch_structure_confidence(accession: str, og: str, domain: str) -> dict | 
     likely model artifact rather than real plasticity. Tier-2 (lazy): triage
     never pays this cost; only get_domain_detail does."""
     try:
-        import boto3
+        import boto3  # noqa: F401 — optional dependency check
     except ImportError:
         return None
     run_id = _load_data().get("metadata", {}).get("run_id")
     if not run_id:
         return None
     uri = _domain_pdb_uri(og, accession, domain, run_id)
-    bucket, _, key = uri.removeprefix("s3://").partition("/")
-    try:
-        body = boto3.client("s3").get_object(Bucket=bucket, Key=key)["Body"].read().decode()
-    except Exception:
+    path = _artifact_path(uri)
+    if path is None:
         return None
+    body = path.read_text()
 
     plddts, resnums = [], []
     for line in body.splitlines():
@@ -1397,14 +1407,13 @@ def _read_csv_rows(uri: str) -> list[dict] | None:
 
     if uri.startswith("s3://"):
         try:
-            import boto3
+            import boto3  # noqa: F401 — optional dependency check
         except ImportError:
             return None
-        bucket, _, key = uri.removeprefix("s3://").partition("/")
-        try:
-            body = boto3.client("s3").get_object(Bucket=bucket, Key=key)["Body"].read().decode()
-        except Exception:
+        path = _artifact_path(uri)
+        if path is None:
             return None
+        body = path.read_text()
         return list(_csv.DictReader(_io.StringIO(body)))
     if os.path.exists(uri):
         with open(uri, encoding="utf-8", newline="") as fh:

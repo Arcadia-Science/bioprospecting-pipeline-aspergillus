@@ -29,13 +29,20 @@ run context, property vocabulary version, and the exact pipeline score field
 property values, or flags. The shared property definitions are included in the
 calculation cache fingerprint.
 
-The app uses the normal boto3 credential chain on your machine. It only reads
-S3; it does not upload results or change the run. First use of an OG downloads a
-bundle through `scripts/download_og_bundle.py`, including available structures.
-This can take time: the current downloader inventories the run and configured
-upstream prefixes and retrieves the OG's saved artifacts, not only plot inputs.
-The status box reports download/preparation progress. Subsequent visits reuse
-the downloaded bundle and content-keyed property cache.
+The app uses the normal boto3 credential chain and only reads S3. Opening an OG
+reads its saved configuration, assignments, physicochemical scores and full
+sequences, plus a listing of that OG's property-table names. Selecting a domain
+fetches its required property tables and models for eligible scored members.
+It does not download reports, trees, alignments or models for unrelated/unscored
+proteins. Structure names are inventoried and indexed once per configured prefix
+per session; no structure listing is needed for the domain menu or with
+`--no-structures`.
+
+Downloaded object revisions are shared with bundle exports, brief S3 reads and
+MCP Tier-2 reads through `.cache/post-run-artifacts` by default. Set
+`ASP_ARTIFACT_CACHE` to share a different directory, or pass `--artifact-cache`
+to this app. The existing `--cache` controls calculated property results.
+The status box reports retrieval/preparation progress.
 
 `--no-structures` skips structure downloads. Saved domain structural measurements
 remain visible; new whole-protein and confidence-restricted structural values
@@ -161,12 +168,23 @@ intact but disables new model-derived values for that protein. Missing values
 are not imputed, and each plot reports its usable count. Percentiles use tied
 midranks; these screens are descriptive, not significance tests.
 
-Every used bundle file is checked against its recorded SHA-256. Cache keys include
-input and model hashes, run/OG/domain, calculation code and package versions.
-The cache is a pinned local snapshot: restart with a fresh `--cache` to retrieve
-changed remote artifacts. There is no automatic remote refresh. Recorded upstream
-bytes are those retrieved for the bundle, not proof of byte identity with an old
-run; the provenance box makes this distinction explicit.
+Every used bundle file is checked against its recorded SHA-256. Live reads use
+HEAD to identify the current S3 revision, pin GETs by version or ETag, and verify
+cached bytes before reuse. An overwritten existing object is read again on the
+next request; access errors are not interpreted as missing data. Name listings
+are retained for the session: restart the server to discover newly added property
+table or model names. Offline bundles remain pinned snapshots and need no AWS.
+
+Calculation keys include source/model hashes, settings, code and package versions.
+Sequence calculations are reused for identical sequences. Full-model SASA and
+salt-contact pairs are calculated once per model/sequence/contact-cutoff key,
+then reused for each domain's exact span. Threshold changes still produce new
+exposure summaries; domain salt bridges retain contacts crossing the boundary.
+These caches preserve the existing cohort and scientific calculations.
+
+Retrieved upstream bytes are not proof of byte identity with an old run. Live
+retrieval is not an atomic snapshot of the whole run; use an exported bundle to
+retain a reproducible download snapshot.
 
 Rank comparisons recompute tied midrank percentiles using only proteins with
 finite values on both scales. A low/high tail consists of percentiles ≤10/≥90
@@ -186,7 +204,9 @@ ranks, and rank shifts need not imply biologically meaningful value differences.
   preparation, model parity, statistics and cache.
 - `scripts/validation_og_explorer/server.py`: local HTTP API and background jobs.
 - `scripts/validation_og_explorer/assets/`: browser UI and standalone HTML export.
-- `scripts/validation_og_explorer/features.py`: descriptor labels and definitions.
+- `scripts/validation_og_explorer/source.py`: selective live-run adapter.
+- `asp-core/asp_core/artifacts.py`: verified retrieval and revision cache.
+- `asp-core/asp_core/properties.py`: shared descriptor definitions.
 
 ```bash
 python -m pytest pipeline/tests/test_validation_og_explorer.py \

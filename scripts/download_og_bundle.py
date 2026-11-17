@@ -16,13 +16,13 @@ import re
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from urllib.parse import urlsplit
 
 import boto3
 import yaml
 from asp_core import layout
+from asp_core.artifacts import ArtifactStore, default_cache, fetch, head, inventory
+from asp_core.artifacts import s3_location as s3_location  # compatibility export
 from asp_core.context import RunContext
-from botocore.exceptions import ClientError
 
 LOG = logging.getLogger(__name__)
 OG_ID = re.compile(r"OG\d{7}")
@@ -33,13 +33,6 @@ DEFAULT_ROOT = layout.run_root("").rstrip("/")
 def sha256(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def s3_location(uri: str) -> tuple[str, str]:
-    parsed = urlsplit(uri)
-    if parsed.scheme != "s3" or not parsed.netloc or parsed.query or parsed.fragment:
-        raise ValueError(f"Expected an S3 URI, got {uri!r}")
-    return parsed.netloc, parsed.path.lstrip("/")
 
 
 def local_path(root: Path, relative: str) -> Path:
@@ -66,75 +59,11 @@ def is_structure_file(path: str) -> bool:
     )
 
 
-def inventory(client, uri: str) -> list[str]:
-    bucket, prefix = s3_location(uri.rstrip("/") + "/")
-    return sorted(
-        obj["Key"][len(prefix) :]
-        for page in client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix)
-        for obj in page.get("Contents", [])
-        if not obj["Key"].endswith("/")
-    )
-
-
-def head(client, uri: str) -> dict | None:
-    bucket, key = s3_location(uri)
-    try:
-        return client.head_object(Bucket=bucket, Key=key)
-    except ClientError as exc:
-        if exc.response["Error"]["Code"] in {"404", "NoSuchKey", "NotFound"}:
-            return None
-        raise  # Access denied, throttling and transport errors are not missing data.
-
-
-def fetch(client, uri: str, dest: Path, expected: dict | None = None) -> dict:
-    """Stream an object atomically, pinning a version or an ETag precondition."""
-    bucket, key = s3_location(uri)
-    meta = expected if expected is not None else head(client, uri)
-    if meta is None:
-        raise FileNotFoundError(uri)
-    request = {"Bucket": bucket, "Key": key}
-    version = meta.get("version_id", meta.get("VersionId"))
-    etag = meta.get("etag", meta.get("ETag"))
-    if version and version != "null":
-        request["VersionId"] = version
-    elif etag:
-        request["IfMatch"] = etag
-    else:
-        raise ValueError(f"No version or ETag recorded for {uri}")
-    response = client.get_object(**request)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    partial = dest.with_name(dest.name + ".part")
-    try:
-        digest = hashlib.sha256()
-        size = 0
-        with response["Body"] as stream, partial.open("xb") as out:
-            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                digest.update(chunk)
-                size += len(chunk)
-                out.write(chunk)
-        if size != response["ContentLength"]:
-            raise ValueError(f"Truncated download: {uri}")
-        checksum = digest.hexdigest()
-        if expected and (checksum != expected["sha256"] or size != expected["bytes"]):
-            raise ValueError(f"Source differs from recorded content: {uri}")
-        partial.replace(dest)
-    finally:
-        partial.unlink(missing_ok=True)
-    return {
-        "uri": uri,
-        "version_id": response.get("VersionId"),
-        "etag": response["ETag"],
-        "last_modified": response["LastModified"].isoformat(),
-        "bytes": size,
-        "sha256": checksum,
-    }
-
-
 class Bundle:
-    def __init__(self, out: Path, client, metadata: dict):
+    def __init__(self, out: Path, client, metadata: dict, store=None):
         # A fresh directory prevents stale files being mistaken for this snapshot.
         out.mkdir(parents=True, exist_ok=False)
-        self.out, self.client = out, client
+        self.out, self.client, self.store = out, client, store
         self.manifest = {
             "schema_version": 1,
             "complete": False,
@@ -152,7 +81,8 @@ class Bundle:
 
     def download(self, uri: str, relative: str, *, role: str, og: str | None = None):
         LOG.info("%s", relative)
-        record = fetch(self.client, uri, local_path(self.out, relative))
+        dest = local_path(self.out, relative)
+        record = self.store.copy(uri, dest) if self.store else fetch(self.client, uri, dest)
         self.manifest["files"].append({"path": relative, "role": role, "og": og, **record})
 
     def generated(self, relative: str, content: str):
@@ -482,11 +412,14 @@ def code_identity() -> dict:
     return {"git_commit": commit, "script_sha256": sha256(Path(__file__))}
 
 
-def create_bundle(client, run_root: str, og_text: str, out: Path, *, include_structures=False):
+def create_bundle(
+    client, run_root: str, og_text: str, out: Path, *, include_structures=False, store=None
+):
     ogs = read_ogs(og_text)
     context = RunContext.from_value(run_root)
     run_root = context.run_root
-    run_files = inventory(client, run_root)
+    list_files = store.inventory if store else lambda uri: inventory(client, uri)
+    run_files = list_files(run_root)
     if "provenance/pipeline.yaml" not in run_files:
         raise ValueError("Run has no saved provenance/pipeline.yaml; cannot resolve its inputs")
     bundle = Bundle(
@@ -504,6 +437,7 @@ def create_bundle(client, run_root: str, og_text: str, out: Path, *, include_str
                 "This is not proof that upstream bytes are identical to those used during the run."
             ),
         },
+        store=store,
     )
     try:
         bundle.generated("requested_ogs.txt", og_text)
@@ -537,7 +471,7 @@ def create_bundle(client, run_root: str, og_text: str, out: Path, *, include_str
             uri = novel.get(field)
             found = set()
             if uri:
-                for relative in inventory(client, uri):
+                for relative in list_files(uri):
                     for og in sorted(set(OG_TOKEN.findall(relative)) & wanted):
                         found.add(og)
                         bundle.download(
@@ -581,7 +515,7 @@ def create_bundle(client, run_root: str, og_text: str, out: Path, *, include_str
             accessions = {m["accession"] for group in members_by_og.values() for m in group}
             LOG.info("Listing structure inventory under %s", uri)
             # Discover exact accessions directly in S3: no dependency on a local, mutable map.
-            for relative in inventory(client, uri):
+            for relative in list_files(uri):
                 path = PurePosixPath(relative)
                 if path.suffix == ".pdb" and path.stem in accessions:
                     local = f"shared/structures/{relative}"
@@ -654,6 +588,9 @@ def main(argv=None):
     source = download.add_mutually_exclusive_group(required=True)
     source.add_argument("--run-id", help="Explicit run ID in the default pipeline bucket")
     source.add_argument("--run-root", help="Explicit s3://bucket/path/to/run")
+    download.add_argument(
+        "--cache", type=Path, default=default_cache(), help="Verified object cache"
+    )
     download.add_argument("--ogs", type=Path, required=True, help="One OG ID per line")
     download.add_argument("--out", type=Path, required=True, help="New output directory")
     download.add_argument(
@@ -678,12 +615,14 @@ def main(argv=None):
             root = RunContext.from_value(args.run_root or args.run_id).run_root
         except ValueError as exc:
             parser.error(str(exc))
+        client = boto3.client("s3")
         manifest = create_bundle(
-            boto3.client("s3"),
+            client,
             root,
             args.ogs.read_text(),
             args.out,
             include_structures=args.include_structures,
+            store=ArtifactStore(client, args.cache),
         )
     LOG.info(
         "Verified/recorded %d files; %d missing/omitted items (see missing.csv).",

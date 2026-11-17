@@ -10,6 +10,12 @@ Consumers: the pipeline package (`aspergillus_bioutility`), the MCP server
 
 Contents:
 
+- `artifacts` — injected-client S3 listing, HEAD, conditional/version-pinned GET,
+  verified revision caching and atomic copies. No boto3 or pipeline imports.
+  Objects are revalidated on lookup; inventory/name indexes are per session and
+  `clear_inventory()` refreshes them. Only confirmed 404/NoSuchKey results count
+  as missing; permission/transport/checksum failures propagate.
+
 - `context` — versioned `RunContext` (concrete run ID/root and resolution source),
   exact `DomainId` including copy suffix, run resolution, published-run discovery
   with an injected S3 client, and cache namespaces hashed from the complete run

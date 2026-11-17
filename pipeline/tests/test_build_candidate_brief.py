@@ -194,9 +194,9 @@ def test_alignment_cache_separates_runs_and_exact_copies(tmp_path, monkeypatch):
     assert bcb._aln_rows("s3://b/runA", "OG1", "domain1_copy2", tmp_path) == {"ACC1": "AAAA"}
     assert bcb._aln_rows("s3://b/runB", "OG1", "domain1_copy2", tmp_path) == {"ACC1": "CCCC"}
     bcb._aln_rows("s3://b/runA", "OG1", "domain1_copy2", tmp_path)
-    assert len(requested) == 2  # repeat reads its own cache
+    assert len(requested) == 3  # shared artifact reader revalidates before reusing bytes
     bcb._aln_rows("s3://b/runA", "OG1", "domain12", tmp_path)
-    assert len(requested) == 3
+    assert len(requested) == 4
     assert requested[0].endswith("OG1_domain1_copy2.aln")
 
 

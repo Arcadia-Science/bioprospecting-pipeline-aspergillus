@@ -245,8 +245,13 @@ they do not discover a default run.
 
 Brief caches and downloaded MCP summary caches are namespaced by the complete
 run root. Legacy flat brief caches are left on disk but are no longer reused.
-This prevents reuse across runs; it does not detect every overwrite within one
-run. Immutable/version-aware artifact reuse is a later integration step.
+MCP Tier-2 scoping/structure reads and the brief builder's S3 artifact reads now
+use the shared verified object cache (`ASP_ARTIFACT_CACHE`, default
+`.cache/post-run-artifacts`). They revalidate object identity before reusing bytes.
+MCP's explicit `OUTLIER_CACHE_DIR` overrides this location for its reads.
+Permission and transport failures now surface as errors, not missing evidence.
+Tier-1 summary/session loading and the brief's separate full-model acquisition
+remain on their existing paths; this change does not refresh every report input.
 
 Domain keys preserve `domainN_copyK` exactly. Missing copy-specific scoping or
 alignment artifacts are not replaced with a base-domain file. Custom

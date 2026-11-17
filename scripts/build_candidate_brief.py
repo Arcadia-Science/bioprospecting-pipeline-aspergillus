@@ -46,6 +46,7 @@ import random
 import sys
 from pathlib import Path
 
+from asp_core.artifacts import ArtifactStore, default_cache
 from asp_core.context import (
     DomainId,
     RunContext,
@@ -99,13 +100,15 @@ def _fint(v):
     return int(f) if f is not None else None
 
 
+_ARTIFACT_STORE = None
+
+
 def _s3_bytes(uri: str) -> bytes | None:
-    bucket, _, key = uri.removeprefix("s3://").partition("/")
-    try:
-        return boto3.client("s3").get_object(Bucket=bucket, Key=key)["Body"].read()
-    except Exception as exc:  # noqa: BLE001
-        print(f"  (S3 miss: {uri} — {exc})", file=sys.stderr)
-        return None
+    global _ARTIFACT_STORE
+    if _ARTIFACT_STORE is None:
+        _ARTIFACT_STORE = ArtifactStore(boto3.client("s3"), default_cache())
+    value = _ARTIFACT_STORE.get(uri, optional=True)
+    return value[0].read_bytes() if value is not None else None
 
 
 def _s3_text(uri: str) -> str | None:
@@ -354,14 +357,10 @@ def _alignment_path(cache, pipe, og, domain):
 def _aln_rows(pipe: str, og: str, n: int | str, cache) -> dict:
     """{accession: aligned_seq} for a domain's MSA (cached from S3)."""
     p = _alignment_path(cache, pipe, og, n)
-    text = (
-        p.read_text()
-        if p.exists()
-        else _s3_text(layout.join(pipe, layout.domain_alignment_key(og, n)))
-    )
+    text = _s3_text(layout.join(pipe, layout.domain_alignment_key(og, n)))
     if not text:
         return {}
-    if not p.exists():
+    if not p.exists() or p.read_text() != text:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text)
     rows, acc = {}, None

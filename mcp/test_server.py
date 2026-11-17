@@ -61,20 +61,30 @@ def _atom(serial: int, resnum: int, plddt: float, atom: str = "CA") -> str:
 
 
 def _fake_boto3_client(body: bytes | None):
-    """Return a stand-in boto3 client. body=None -> get_object raises (missing key)."""
+    import datetime as dt
+    import hashlib
+
+    from botocore.exceptions import ClientError
 
     class _Client:
-        def get_object(self, Bucket, Key):  # noqa: N803 (boto3 kwarg names)
+        def head_object(self, **kwargs):
             if body is None:
-                raise RuntimeError("NoSuchKey")
-            return {"Body": io.BytesIO(body)}
+                raise ClientError({"Error": {"Code": "NoSuchKey"}}, "HeadObject")
+            return {
+                "ETag": hashlib.sha256(body).hexdigest(),
+                "ContentLength": len(body),
+                "LastModified": dt.datetime(2026, 1, 1),
+            }
+
+        def get_object(self, **kwargs):
+            return {**self.head_object(), "Body": io.BytesIO(body)}
 
     return lambda service: _Client()
 
 
 @pytest.fixture
 def _run_loaded(monkeypatch):
-    """Pretend a run with a run_id is loaded (what _load_data would return)."""
+    """Pretend a run with a run_id is loaded."""
     monkeypatch.setattr(server, "_load_data", lambda: {"metadata": {"run_id": "testrun"}})
 
 
