@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 import argparse
-import copy
 import json
 import re
 from pathlib import Path
 
+from asp_core.cohort import CONTRACT, create, validate
 from brief_style import root_css
 from plotly.offline import get_plotlyjs
 
@@ -25,22 +25,15 @@ def render_static(datasets, style="arcadia_accessible"):
     contexts = {(d["og"], d["domain"]) for d in datasets}
     if len(runs) != 1 or len(contexts) != len(datasets):
         raise ValueError("Use unique OG/domain datasets from one run")
-    datasets = copy.deepcopy(datasets)
-    for data in datasets:
-        for model in data["provenance"].get("models", {}).values():
-            if "path" in model:
-                model["file_name"] = Path(model.pop("path")).name
-    first = datasets[0]
-    initial = dict(
-        datasets=datasets,
-        active={k: first[k] for k in ("run", "og", "domain")},
-        core=[],
-        avoid=[],
-        controls={},
-    )
-    config = dict(run=first["run"], offline=True, style=style)
+    return render_saved(create(datasets), style)
+
+
+def render_saved(initial, style="arcadia_accessible"):
+    validate(initial)
+    config = dict(run=initial["active"]["run"], offline=True, style=style)
     html = (ASSETS / "index.html").read_text()
     html = html.replace("/* THEME_CSS */", root_css(style))
+    html = html.replace("/* COHORT_CONTRACT */", json.dumps(CONTRACT).replace("<", "\\u003c"))
     html = html.replace("/* INITIAL_CONFIG */", json.dumps(config).replace("<", "\\u003c"))
     html = html.replace(
         '<script id="initial-data" type="application/json">null</script>',
@@ -50,6 +43,7 @@ def render_static(datasets, style="arcadia_accessible"):
     )
     for key, source, code in (
         ("plotly-code", "/plotly.js", get_plotlyjs()),
+        ("cohort-code", "/cohort.js", (ASSETS / "cohort.js").read_text()),
         ("app-code", "/app.js", (ASSETS / "app.js").read_text()),
     ):
         html = html.replace(
@@ -61,8 +55,10 @@ def render_static(datasets, style="arcadia_accessible"):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bundle", type=Path, required=True)
-    parser.add_argument("--ogs", nargs="+", required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--bundle", type=Path)
+    source.add_argument("--cohort", type=Path, help="Saved cohort JSON; no AWS or recalculation")
+    parser.add_argument("--ogs", nargs="+")
     parser.add_argument("--domain", help="Only this exact domain/copy; default: all saved domains")
     parser.add_argument("--models-dir", type=Path)
     parser.add_argument(
@@ -75,8 +71,10 @@ def main(argv=None):
         default="arcadia_accessible",
     )
     args = parser.parse_args(argv)
+    if args.bundle and not args.ogs:
+        parser.error("--bundle requires --ogs")
     datasets = []
-    for og in dict.fromkeys(args.ogs):
+    for og in dict.fromkeys((args.ogs or []) if args.bundle else []):
         bundle = Bundle(args.bundle, og)
         domains = [args.domain] if args.domain else [d["id"] for d in bundle.catalog()["domains"]]
         if not domains:
@@ -98,7 +96,12 @@ def main(argv=None):
             )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     temporary = args.out.with_suffix(".html.tmp")
-    temporary.write_text(render_static(datasets, args.style))
+    html = (
+        render_saved(json.loads(args.cohort.read_text()), args.style)
+        if args.cohort
+        else render_static(datasets, args.style)
+    )
+    temporary.write_text(html)
     temporary.replace(args.out)
     print(f"Wrote {args.out} ({args.out.stat().st_size / 1_000_000:.1f} MB)", flush=True)
 
