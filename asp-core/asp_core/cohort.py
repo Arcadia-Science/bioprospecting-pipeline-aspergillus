@@ -235,7 +235,9 @@ def create(datasets, core=(), avoid=(), *, active=None, controls=None):
         return [
             {
                 **copy.deepcopy(item),
-                "data_fingerprint": contexts[context_key(item)]["provenance"]["fingerprint"],
+                "data_fingerprint": item.get(
+                    "data_fingerprint", contexts[context_key(item)]["provenance"]["fingerprint"]
+                ),
             }
             for item in items
         ]

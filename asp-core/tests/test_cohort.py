@@ -113,6 +113,7 @@ def browser(payload, expression):
 def test_roundtrip_preserves_cohort_and_comparison_context(saved):
     restored = c.validate(json.loads(json.dumps(saved)))
     assert restored == saved
+
     assert len(restored["datasets"][0]["records"]) == 2  # background is retained, not just P1
     assert restored["datasets"][0]["provenance"]["models"]["P1"]["file_name"] == "P1.pdb"
     assert "/private/models" not in json.dumps(saved)
@@ -121,6 +122,18 @@ def test_roundtrip_preserves_cohort_and_comparison_context(saved):
     assert c.fasta(saved, "domain").count(">") == 2
     assert "\nAC\n" in c.fasta(saved, "domain") and "\nDE\n" in c.fasta(saved, "domain")
     assert "P2" not in c.fasta(saved)
+
+
+@pytest.mark.parametrize("collection", ["core", "avoid"])
+def test_create_rejects_stale_references(saved, collection):
+    saved[collection][0]["data_fingerprint"] = "f" * 64
+    with pytest.raises(ValueError, match="stale"):
+        c.create(saved["datasets"], saved["core"], saved["avoid"])
+    result = browser(
+        saved,
+        "await ValidationCohort.create(input.datasets,input.core,input.avoid,input.active)",
+    )
+    assert "stale" in result["error"]
 
 
 def test_browser_and_python_exports_match(saved):

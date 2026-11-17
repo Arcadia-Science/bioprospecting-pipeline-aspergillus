@@ -2553,7 +2553,7 @@ def reload(refetch: bool = False) -> dict:
     run_id = _requested_run_id()
     refetched = None
     if refetch and run_id:
-        cached = os.path.join(_cache_dir(), "runs", run_id)
+        cached = str(RunContext.from_value(run_id).cache_directory(_cache_dir()))
         for name in ("outlier_summary.csv", "outlier_summary.meta.json", "index.html"):
             path = os.path.join(cached, name)
             _FILE_CACHE.pop(path, None)

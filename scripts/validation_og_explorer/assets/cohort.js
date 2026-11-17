@@ -85,7 +85,7 @@
    for(const model of Object.values(d.provenance.models||{}))if(model.path){model.file_name=model.path.split(/[\\/]/).pop();delete model.path;}
    for(const r of d.records){r.sequence_sha256=await hash(r.sequence);r.domain_sequence_sha256=await hash(r.sequence.slice(r.start-1,r.end));}
   }
-  for(const ref of [...c.core,...c.avoid])ref.data_fingerprint=contexts.get(key(ref)).provenance.fingerprint;
+  for(const ref of [...c.core,...c.avoid])if(!Object.hasOwn(ref,'data_fingerprint'))ref.data_fingerprint=contexts.get(key(ref)).provenance.fingerprint;
   return validate(c);
  }
  function items(c){
