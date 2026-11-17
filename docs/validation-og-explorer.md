@@ -11,6 +11,9 @@ protein shortlist.
 From the repository root, in the existing pipeline environment (which supplies
 Biopython, NumPy, SciPy, scikit-learn, PyYAML, boto3 and Plotly):
 
+For an environment created before the explorer was added, install its pinned
+Plotly dependency with `python -m pip install plotly==6.9.0` first.
+
 ```bash
 conda activate aspergillus-bioutility-env
 python scripts/serve_validation_og_explorer.py \
@@ -189,4 +192,5 @@ ruff check scripts/validation_og_explorer scripts/serve_validation_og_explorer.p
 node --check scripts/validation_og_explorer/assets/app.js
 ```
 
-The historical three-OG HTML and its builder remain separate and unchanged.
+Generated shareable HTML files are local artifacts; the standalone builder and
+browser app use the same implementation.
