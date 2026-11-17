@@ -86,3 +86,4 @@ dependencies:
                                # alongside the univariate z drivers) in domain_properties
       - moto[server]==5.2.2    # S3 mocking for tests  # worker-exclude: tests run on the head node
       - arcadia-pycolor==0.8.0 # figure styling — imported by the figures reduce (now on Batch) when figure_style=arcadia
+      - plotly==6.9.0         # worker-exclude: local validation explorer and standalone HTML

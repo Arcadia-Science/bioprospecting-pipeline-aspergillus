@@ -52,6 +52,10 @@ htmlcov/
 .coverage.*
 .cache
 .pytest_cache/
+
+# Local NovelTree handoff preparation and exports (never commit).
+/handoffs/
+/scripts/*noveltree_handoff*.py
 nosetests.xml
 coverage.xml
 *,cover
