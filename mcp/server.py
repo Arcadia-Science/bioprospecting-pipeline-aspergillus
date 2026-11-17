@@ -49,6 +49,7 @@ import re
 from typing import Any
 
 from asp_core import layout
+from asp_core.context import DomainId, RunContext, explicit_run_id, latest_published_run
 from asp_core.features import (
     PHYS_FEATURE_KEYS as _PHYS_FEATURE_KEYS,
 )
@@ -82,6 +83,7 @@ from asp_core.modality import (
 from asp_core.modality import (
     OUTLIER_GLYPH as _OUTLIER_GLYPH,
 )
+from asp_core.properties import PROPERTY_SCHEMA_VERSION
 from asp_core.scoping import require_scoping_bound
 from asp_core.selection import (
     evidence_fields,
@@ -291,11 +293,10 @@ def _read_html(path: str) -> dict:
 def _requested_run_id() -> str | None:
     """The run this server was pointed at via OUTLIER_RUN_ID, or None.
 
-    Without it, the loaded run is whatever the local Tier-1 file happens to be —
-    which is the wrong run whenever the pipeline ran on AWS Batch and its outputs
-    live only on S3. Set it to name the run explicitly; Tier-1 is then fetched
-    from that run's S3 prefix if no local source matches. Blank counts as unset."""
-    return (os.environ.get("OUTLIER_RUN_ID") or "").strip() or None
+    Without it, explicit local sources take precedence, then newest published
+    run discovery. Set it to name the run explicitly; Tier-1 is fetched from
+    that run's S3 prefix if no local source matches. Blank counts as unset."""
+    return explicit_run_id(os.environ.get("OUTLIER_RUN_ID"))
 
 
 def _local_run_id(csv_path: str) -> str | None:
@@ -328,30 +329,10 @@ def _discover_latest_run_id() -> str | None:
         import boto3
     except ImportError:
         return None
-    # run_root("") -> "s3://<bucket>/<prefix-with-empty-run-id>"; strip to the parent.
-    bucket, _, prefix = layout.run_root("").removeprefix("s3://").partition("/")
-    root = prefix.rstrip("/") + "/"
-    client = boto3.client("s3")
-    newest, newest_run = None, None
     try:
-        pages = client.get_paginator("list_objects_v2").paginate(
-            Bucket=bucket, Prefix=root, Delimiter="/"
-        )
-        candidates = [
-            cp["Prefix"].rstrip("/").rsplit("/", 1)[-1]
-            for page in pages
-            for cp in page.get("CommonPrefixes", [])
-        ]
-    except Exception:  # noqa: BLE001
+        newest_run = latest_published_run(boto3.client("s3"))
+    except Exception:  # noqa: BLE001 — no incomplete discovery result is used
         return None
-    for run in candidates:
-        key = f"{root}{run}/{layout.outlier_summary_key()}"
-        try:
-            head = client.head_object(Bucket=bucket, Key=key)
-        except Exception:  # noqa: BLE001  (run never finished triage/figures)
-            continue
-        if newest is None or head["LastModified"] > newest:
-            newest, newest_run = head["LastModified"], run
     if newest_run:
         _LATEST_RUN.append(newest_run)
     return newest_run
@@ -374,7 +355,7 @@ def _fetch_tier1_for_run(run_id: str) -> str | None:
     except ImportError:
         return None
     client = boto3.client("s3")
-    dest_dir = os.path.join(_cache_dir(), "runs", run_id)
+    dest_dir = str(RunContext.from_value(run_id).cache_directory(_cache_dir()))
     os.makedirs(dest_dir, exist_ok=True)
     root = layout.run_root(run_id)
 
@@ -832,8 +813,13 @@ def get_outlier_summary() -> dict:
         by_sig[sig] = by_sig.get(sig, 0) + 1
         if (selection_fields(r)["n_mod"] or 0) > 0:
             by_og[r["og"]] = by_og.get(r["og"], 0) + 1
+    run_id = data.get("metadata", {}).get("run_id")
     return {
         "metadata": data.get("metadata", {}),
+        "run_context": (
+            RunContext.from_value(run_id, resolved_from="loaded").to_dict() if run_id else None
+        ),
+        "property_schema_version": PROPERTY_SCHEMA_VERSION,
         "n_domains": len(triage),
         "n_orthogroups": len({r["og"] for r in triage}),
         "n_with_human_ortholog_map": len(data.get("human_orthologs", {})),
@@ -1390,14 +1376,18 @@ def find_orthogroups_by_function(
 def _domain_scoping_uri(kind: str, og: str, domain: str, run_id: str) -> str | None:
     """Precomputed per-(OG, domain) scoping table written by lib/domain_scoping.
     `kind` is 'divergent' or 'conservation'. Override with
-    OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE (placeholders {run_id} {og} {n} {kind})."""
-    n = _domain_number(domain)
-    if n is None:
+    OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE supports {run_id} {og} {label} {n} {kind};
+    {label} preserves copies."""
+    try:
+        identity = DomainId.parse(domain)
+    except ValueError:
         return None
     tmpl = os.environ.get("OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE")
     if tmpl:
-        return tmpl.format(run_id=run_id, og=og, n=n, kind=kind)
-    return layout.uri(run_id, layout.domain_scoping_key(og, n, kind))
+        if identity.copy is not None and "{label}" not in tmpl:
+            raise ValueError("Copy-specific scoping templates must use {label}, not domain{n}")
+        return tmpl.format(run_id=run_id, og=og, n=identity.number, label=identity.label, kind=kind)
+    return layout.uri(run_id, layout.domain_scoping_key(og, identity.label, kind))
 
 
 def _read_csv_rows(uri: str) -> list[dict] | None:

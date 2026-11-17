@@ -27,7 +27,7 @@ Scope: **outputs this pipeline writes.** Upstream inputs (the NovelTree
 prefixes, the AlphaFold PDB bucket) are configured in `pipeline.yaml` and are
 deliberately not modelled here.
 
-Stdlib only — no imports at all. Keys are relative POSIX paths with no leading
+Stdlib only. Keys are relative POSIX paths with no leading
 slash, so ``join`` is a plain string concatenation.
 """
 
@@ -60,6 +60,13 @@ def uri(run_id: str, key: str, **root_kwargs) -> str:
     return join(run_root(run_id, **root_kwargs), key)
 
 
+def domain_label(value: int | str) -> str:
+    """Canonical exact domain/copy label; integer callers remain compatible."""
+    from .context import DomainId
+
+    return DomainId.parse(value).label
+
+
 # ---------------------------------------------------------------------------
 # Domain splitting (the gating step)
 # ---------------------------------------------------------------------------
@@ -70,14 +77,14 @@ def domain_fastas_dir_key() -> str:
     return "domain_splitting/domain_fastas"
 
 
-def domain_fasta_key(og: str, domain: int) -> str:
-    return f"{domain_fastas_dir_key()}/{og}_domain{domain}.fa"
+def domain_fasta_key(og: str, domain: int | str) -> str:
+    return f"{domain_fastas_dir_key()}/{og}_{domain_label(domain)}.fa"
 
 
 def domain_pdb_key(og: str, accession: str, domain: int | str) -> str:
     """One sliced PDB per (OG, member, domain). `domain` takes an int or a full
     label like ``"domain3_copy2"``."""
-    label = f"domain{domain}" if isinstance(domain, int) else str(domain)
+    label = domain_label(domain)
     return f"domain_splitting/domain_pdbs/{og}_{accession}_{label}.pdb"
 
 
@@ -102,12 +109,12 @@ def complete_members_key(og: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def domain_property_table_key(og: str, domain: int) -> str:
-    return f"domain_properties/{og}_domain{domain}_properties.tsv"
+def domain_property_table_key(og: str, domain: int | str) -> str:
+    return f"domain_properties/{og}_{domain_label(domain)}_properties.tsv"
 
 
-def domain_outlier_table_key(og: str, domain: int) -> str:
-    return f"domain_properties/{og}_domain{domain}_outliers.tsv"
+def domain_outlier_table_key(og: str, domain: int | str) -> str:
+    return f"domain_properties/{og}_{domain_label(domain)}_outliers.tsv"
 
 
 def domain_presence_key(og: str) -> str:
@@ -131,24 +138,24 @@ def physchem_peripherality_key(og: str, *, by_domain: bool = False) -> str:
 SCOPING_KINDS = ("conservation", "divergent", "struct_conservation", "struct_divergent")
 
 
-def domain_scoping_key(og: str, domain: int, kind: str) -> str:
+def domain_scoping_key(og: str, domain: int | str, kind: str) -> str:
     """One scoping table. `kind` is one of :data:`SCOPING_KINDS`."""
-    return f"domain_scoping/{og}_domain{domain}_{kind}.csv"
+    return f"domain_scoping/{og}_{domain_label(domain)}_{kind}.csv"
 
 
-def domain_conservation_key(og: str, domain: int) -> str:
+def domain_conservation_key(og: str, domain: int | str) -> str:
     return domain_scoping_key(og, domain, "conservation")
 
 
-def domain_divergent_positions_key(og: str, domain: int) -> str:
+def domain_divergent_positions_key(og: str, domain: int | str) -> str:
     return domain_scoping_key(og, domain, "divergent")
 
 
-def domain_structural_conservation_key(og: str, domain: int) -> str:
+def domain_structural_conservation_key(og: str, domain: int | str) -> str:
     return domain_scoping_key(og, domain, "struct_conservation")
 
 
-def domain_structural_divergent_key(og: str, domain: int) -> str:
+def domain_structural_divergent_key(og: str, domain: int | str) -> str:
     return domain_scoping_key(og, domain, "struct_divergent")
 
 
@@ -171,9 +178,7 @@ def structural_peripherality_key(og: str) -> str:
 
 def domain_tm_pairs_key(og: str, domain: int | str) -> str:
     """Preserve full domain labels, including copy suffixes; integers stay compatible."""
-    label = str(domain)
-    if not label.startswith("domain"):
-        label = f"domain{label}"
+    label = domain_label(domain)
     return f"structural_peripherality/pairs/{og}_{label}_pairs.csv"
 
 
@@ -182,20 +187,20 @@ def domain_tm_pairs_key(og: str, domain: int | str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def domain_alignment_key(og: str, domain: int) -> str:
-    return f"domain_tree_analysis/domain_alignments/{og}_domain{domain}.aln"
+def domain_alignment_key(og: str, domain: int | str) -> str:
+    return f"domain_tree_analysis/domain_alignments/{og}_{domain_label(domain)}.aln"
 
 
-def domain_tree_key(og: str, domain: int) -> str:
-    return f"domain_tree_analysis/domain_trees/{og}_domain{domain}.nwk"
+def domain_tree_key(og: str, domain: int | str) -> str:
+    return f"domain_tree_analysis/domain_trees/{og}_{domain_label(domain)}.nwk"
 
 
-def domain_patristic_matrix_key(og: str, domain: int) -> str:
-    return f"domain_tree_analysis/domain_matrices/{og}_domain{domain}_distmat.csv"
+def domain_patristic_matrix_key(og: str, domain: int | str) -> str:
+    return f"domain_tree_analysis/domain_matrices/{og}_{domain_label(domain)}_distmat.csv"
 
 
-def domain_patristic_long_key(og: str, domain: int) -> str:
-    return f"domain_tree_analysis/domain_patristic/{og}_domain{domain}_patristic.csv.gz"
+def domain_patristic_long_key(og: str, domain: int | str) -> str:
+    return f"domain_tree_analysis/domain_patristic/{og}_{domain_label(domain)}_patristic.csv.gz"
 
 
 def domain_rf_summary_key(og: str) -> str:

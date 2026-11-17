@@ -51,6 +51,8 @@ def test_keys_are_relative():
         fn = getattr(layout, name)
         n_args = fn.__code__.co_argcount
         args = {1: (OG,), 2: (OG, 1), 3: (OG, ACC, 1)}.get(n_args, ())
+        if name == "domain_scoping_key":
+            args = (OG, 1, "conservation")
         key = fn(*args) if n_args else fn()
         assert not key.startswith(("/", "s3://")), f"{name} -> {key}"
 

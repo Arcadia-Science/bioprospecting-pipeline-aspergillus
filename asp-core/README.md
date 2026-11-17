@@ -10,6 +10,16 @@ Consumers: the pipeline package (`aspergillus_bioutility`), the MCP server
 
 Contents:
 
+- `context` — versioned `RunContext` (concrete run ID/root and resolution source),
+  exact `DomainId` including copy suffix, run resolution, published-run discovery
+  with an injected S3 client, and cache namespaces hashed from the complete run
+  root. No AWS or pipeline imports. Run identity does not certify immutable
+  object contents; bundle checksums and object versions provide that evidence.
+- `properties` — the 21 explorer property keys, labels, units, groups and scientific
+  descriptions, shared with candidate briefs. `PROPERTY_SCHEMA_VERSION` versions
+  this vocabulary, not the calculation algorithms. `features` below retains the
+  established driver subset, compact labels and emission order.
+
 - `modality` — the three detection modalities and their fixed order, the glyph
   chars, the `protein_domain_signature` codec (`encode`/`parse`), the modality
   signature classifier + interpretive notes, and the per-protein sibling-context

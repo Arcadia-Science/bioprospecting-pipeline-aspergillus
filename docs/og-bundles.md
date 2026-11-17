@@ -6,7 +6,8 @@ domain assignment, scoring, or annotation.
 
 ## Usage
 
-Use the pipeline environment, or Python 3.12+ with `boto3` and `PyYAML` installed.
+Use the pipeline environment, or Python 3.12+ with `boto3`, `PyYAML`, and the
+shared local package installed (`pip install -e asp-core/` from this repository).
 AWS credentials need read/list access to the run and its upstream input buckets;
 replaying versioned objects also requires `s3:GetObjectVersion`.
 
@@ -29,7 +30,10 @@ python scripts/download_og_bundle.py download \
 The output directory must be new. Comments beginning with `#` and duplicate IDs
 are accepted; the original list and normalized list are both saved. For another
 bucket or prefix, supply `--run-root s3://bucket/path/to/run` instead of `--run-id`.
-There is no implicit “latest” run.
+There is no implicit “latest” run. New manifests also include a versioned
+`run_context` with the normalized run root and ID. Earlier version-1 manifests
+remain readable. This works for any saved cohort; no human-ortholog mapping is
+required.
 
 Structure files are **omitted by default**. Add `--include-structures` to download
 available full protein PDBs, saved domain coordinates and superposed structure
