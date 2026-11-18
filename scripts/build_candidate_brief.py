@@ -800,20 +800,7 @@ def pick_slice_members(
 
 
 def _validation_reference(packet):
-    return {
-        **{
-            k: packet[k]
-            for k in (
-                "run",
-                "og",
-                "domain",
-                "accession",
-                "sequence_sha256",
-                "domain_sequence_sha256",
-            )
-        },
-        "data_fingerprint": packet["provenance"]["fingerprint"],
-    }
+    return handoff.reference(packet)
 
 
 def _check_validation_artifacts(packet, span, alignment, model=None):
@@ -974,8 +961,17 @@ def main() -> int:
     row = _summary_row(og, dom, acc, run_id)
     span = [_fint(row.get("domain_start")), _fint(row.get("domain_end"))]
 
-    if validation and span != validation["domain_span"]:
-        raise SystemExit("Saved cohort span differs from the triage row; do not mix these contexts")
+    brief = json.loads(Path(args.brief).read_text()) if args.brief else {}
+    detail = build_detail(row, span, None)
+    detail["run_context"] = context.to_dict()
+    if validation:
+        if span != validation["domain_span"]:
+            raise SystemExit(
+                "Saved cohort span differs from the triage row; do not mix these contexts"
+            )
+        detail["validation_cohort"] = validation
+        handoff.require_report_evidence(brief, detail)
+        handoff.require_comparison_sources(validation, _artifact_store())
 
     # --- pull the run artifacts -------------------------------------------------
     aln_text = _s3_text(layout.join(pipe, layout.domain_alignment_key(og, n)))
@@ -1003,14 +999,7 @@ def main() -> int:
     plddt = _plddt_over_span(pdb_path.read_text(), span[0], span[1]) if full_pdb else None
     if validation:
         _check_validation_artifacts(validation, span, aln_text, full_pdb)
-        if args.brief:
-            recorded = json.loads(Path(args.brief).read_text()).get("validation_reference")
-            if recorded and recorded != _validation_reference(validation):
-                raise SystemExit("Saved brief validation fingerprint differs from --cohort")
-    detail = build_detail(row, span, plddt)
-    detail["run_context"] = context.to_dict()
-    if validation:
-        detail["validation_cohort"] = validation
+    detail["structure_confidence"] = plddt
     if args.init_brief:
         _init_brief(detail, args.init_brief)
         return 0
@@ -1041,7 +1030,6 @@ def main() -> int:
     slice_species = _species_for_members(og, members, saved_config)
 
     # --- render -----------------------------------------------------------------
-    brief = json.loads(Path(args.brief).read_text())
     pdb_text = pdb_path.read_text() if full_pdb else None
     lib_js = Path(args.lib).read_text() if (full_pdb and Path(args.lib).exists()) else None
 

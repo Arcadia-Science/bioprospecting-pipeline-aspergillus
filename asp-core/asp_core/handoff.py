@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import math
 from html import escape
 from pathlib import Path
 
@@ -152,11 +153,116 @@ def _packet(cohort, d, r):
                 **{k: v for k, v in d["provenance"].items() if k not in {"models", "sources"}},
                 "model": d["provenance"].get("models", {}).get(accession),
                 "n_source_artifacts": len(d["provenance"].get("sources", {})),
+                "comparison_sources": [
+                    v
+                    for k, v in d["provenance"].get("sources", {}).items()
+                    if not k.startswith("shared/structures/")
+                ],
             },
             "properties": properties,
             "n_background": len(d["records"]),
         }
     )
+
+
+def reference(packet):
+    """The stable saved-evidence identity stored in a candidate brief."""
+    return {
+        **{
+            k: packet[k]
+            for k in (
+                "run",
+                "og",
+                "domain",
+                "accession",
+                "sequence_sha256",
+                "domain_sequence_sha256",
+            )
+        },
+        "data_fingerprint": packet["provenance"]["fingerprint"],
+    }
+
+
+def require_report_evidence(brief, detail):
+    """Reject missing/wrong pinned evidence and incompatible original-score context.
+
+    Rescaled presentation scores are deliberately not compared with original z.
+    Older briefs without a reference or a cohort packet keep their existing behavior.
+    """
+    packet = (detail or {}).get("validation_cohort")
+    if "validation_reference" in brief:
+        if packet is None:
+            raise ValueError("Saved brief requires validation cohort evidence")
+        try:
+            matches = brief["validation_reference"] == reference(packet)
+        except (KeyError, TypeError) as exc:
+            raise ValueError("Malformed validation cohort reference") from exc
+        if not matches:
+            raise ValueError(
+                "Saved brief validation reference differs from supplied cohort evidence"
+            )
+    if packet is None:
+        return
+    for key in ("og", "domain", "accession"):
+        if detail.get(key) != packet[key]:
+            raise ValueError(f"Current report {key} differs from saved cohort evidence")
+    for context in (brief.get("run_context"), detail.get("run_context")):
+        if context and context.get("run_root") != packet["run"]:
+            raise ValueError("Current report run differs from saved cohort evidence")
+    if brief.get("candidate") and brief["candidate"] != {
+        k: packet[k] for k in ("og", "domain", "accession")
+    }:
+        raise ValueError("Saved brief candidate differs from supplied cohort evidence")
+    span = detail.get("domain_span") or {}
+    if [span.get("start"), span.get("end")] != packet["domain_span"]:
+        raise ValueError("Current report span differs from saved cohort evidence")
+    source_domain = detail.get("physchem_source_domain")
+    source_id = detail.get("physchem_source_protein_id")
+    if (source_domain and source_domain != packet["domain"]) or (
+        source_id and source_id != packet["protein_id"]
+    ):
+        raise ValueError("Original physchem source copy differs from saved cohort evidence")
+    provenance = packet["provenance"]
+    if (provenance.get("score_basis"), provenance.get("score_field")) != (
+        "z",
+        "physchem_peripherality_z",
+    ):
+        raise ValueError("Expected original physchem score provenance in saved cohort")
+    axis = detail.get("axes", {}).get("physchem", {})
+    original = axis.get("z_original")
+    if original is None and detail.get("score_basis", "z") == "z":
+        original = axis.get("z")  # Older original-z detail packets.
+    saved = packet["saved_physchem_score"]
+    try:
+        if isinstance(original, bool) or isinstance(saved, bool):
+            raise ValueError("boolean score")
+        current, recorded = float(original), float(saved)
+        matches = (
+            math.isfinite(current)
+            and math.isfinite(recorded)
+            and math.isclose(current, recorded, rel_tol=1e-9, abs_tol=1e-12)
+        )
+    except (TypeError, ValueError):
+        matches = False
+    if not matches:
+        raise ValueError(
+            "Current original physchem score differs from saved cohort evidence "
+            f"(current={original}, saved={saved}); use matching source revisions"
+        )
+
+
+def require_comparison_sources(packet, store):
+    """Verify recorded non-model comparison inputs before mixing saved and live evidence.
+
+    Older/local-only cohorts may lack remotely addressable source records. The
+    exact identity and original-score checks still apply to those cohorts.
+    """
+    for source in packet["provenance"].get("comparison_sources", []):
+        if not source.get("uri"):
+            continue
+        _, current = store.get(source["uri"])
+        if current["sha256"] != source["sha256"]:
+            raise ValueError("Comparison source differs from saved cohort: " + source["uri"])
 
 
 def _value(value):

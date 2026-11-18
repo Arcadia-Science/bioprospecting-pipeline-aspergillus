@@ -61,3 +61,26 @@ def test_offline_report_and_html_preserve_provenance(saved, tmp_path):
     assert "domain1_copy2" in report and "Proteins marked to avoid" in report
     assert "unavailable" in report and "physchem_peripherality_z" in report
     assert "<script>" not in report
+
+
+def test_comparison_source_check_detects_background_change(saved):
+    source = {"uri": "s3://example/run1/domain_properties/scores.csv", "sha256": "a" * 64}
+    saved["datasets"][0]["provenance"]["sources"] = {
+        "OG0000001/run/domain_properties/scores.csv": source,
+        "shared/structures/species/P2.pdb": {"uri": "s3://models/P2.pdb", "sha256": "b" * 64},
+    }
+    packet = handoff.candidate(saved, "s3://example/run1", "OG0000001", "domain1", "P1")
+    assert packet["provenance"]["comparison_sources"] == [source]
+
+    class Store:
+        sha = source["sha256"]
+
+        def get(self, uri):
+            assert uri == source["uri"]  # No background-model downloads.
+            return None, {"sha256": self.sha}
+
+    store = Store()
+    handoff.require_comparison_sources(packet, store)
+    store.sha = "c" * 64
+    with pytest.raises(ValueError, match="Comparison source differs"):
+        handoff.require_comparison_sources(packet, store)

@@ -280,9 +280,14 @@ still require the pipeline environment, AWS access and their existing triage,
 alignment and scoping artifacts. Models and species labels use the run's saved
 configuration, not the current local configuration.
 
-The builder checks exact domain identity, span, aligned domain sequence and,
-when recorded and available, full-model checksum. A scaffold also pins the
-cohort fingerprint. A copied domain absent from the triage summary is not
+Both report entry points enforce a scaffold's saved-cohort reference, including
+identity, sequence hashes and dataset fingerprint. Reports reject changed
+original physchem scores or source-copy identities; a different rescaled display
+score is allowed when the original score matches. The builder also checks span,
+aligned domain sequence, recorded full-model checksum, and non-model comparison
+source hashes when the cohort records their remote URIs (including background
+score/property inputs). Older/local-only cohorts may lack those source records;
+the identity and original-score checks still apply. A copied domain absent from the triage summary is not
 replaced by the base-domain row: use the offline evidence document, which
 supports every saved copy. The brief command currently supports conventional
 pipeline run roots; offline evidence and MCP cohort tools support arbitrary

@@ -1076,6 +1076,9 @@ def build(
     slice_species=None,
     slice_groups=None,
 ) -> str:
+    from asp_core.handoff import require_report_evidence
+
+    require_report_evidence(brief, detail)
     fig.COLOR_METRIC = initial
     _pal = brief_style.palette(style)
     _acc = brief_style.is_accessible(style)  # gate the a11y-only markup enhancements

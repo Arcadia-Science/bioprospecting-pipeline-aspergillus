@@ -282,3 +282,10 @@ are capped at 100 items; sequences remain in the cohort and FASTA exports.
 These tools preserve saved evidence, including nonselected background members;
 they do not silently join it to a current or copy-collapsed triage row.
 See the [report handoff commands](../docs/validation-og-explorer.md#use-a-saved-cohort-in-mcp-and-reports).
+
+Candidate briefs with `validation_reference` require matching saved evidence in
+both the builder and standalone renderer. Current original physchem scores and
+source-copy identities must agree with that evidence, independently of any
+rescaled display score. The builder verifies recorded non-model comparison input
+hashes when remote source records are available, so rewritten background tables
+cannot silently accompany an older selection.
