@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 import argparse
-import hashlib
 import json
 import logging
 import re
-import tempfile
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -15,13 +13,14 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import boto3
+from asp_core.artifacts import ArtifactStore, default_cache
 from asp_core.context import RunContext
 from botocore.config import Config
 from brief_style import root_css
-from download_og_bundle import create_bundle
 from plotly.offline import get_plotlyjs
 
 from .data import Bundle, prepare
+from .source import RunSource
 
 ASSETS = Path(__file__).parent / "assets"
 
@@ -39,6 +38,7 @@ class Application:
         default_run="",
         structures=True,
         style="arcadia_accessible",
+        artifact_cache=None,
     ):
         if style not in {"default", "arcadia", "arcadia_accessible"}:
             raise ValueError("Unknown report style")
@@ -46,6 +46,8 @@ class Application:
         self.theme_css = root_css(style)
         self.cache = Path(cache)
         self.cache.mkdir(parents=True, exist_ok=True)
+        self.artifact_cache = Path(artifact_cache) if artifact_cache else self.cache / "artifacts"
+        self.store = None
         self.bundle = Path(bundle).resolve() if bundle else None
         self.models_dir = Path(models_dir).resolve() if models_dir else None
         self.default_run, self.structures = default_run, structures
@@ -84,25 +86,19 @@ class Application:
     def work(self, job, run, og, domain):
         try:
             self.update(job, status="running", message="Checking run inputs")
-            root = self.bundle
-            if root is None:
-                key = hashlib.sha256((run + og + str(self.structures)).encode()).hexdigest()
-                root = self.cache / "bundles" / key
-                if not root.exists():
-                    self.update(job, message="Downloading saved OG outputs and inputs from S3")
-                    root.parent.mkdir(parents=True, exist_ok=True)
-                    # A failed download never becomes the reusable bundle.
-                    with tempfile.TemporaryDirectory(dir=root.parent) as temp:
-                        staged = Path(temp) / "bundle"
-                        client = boto3.client(
-                            "s3",
-                            config=Config(
-                                connect_timeout=15, read_timeout=60, retries={"max_attempts": 3}
-                            ),
-                        )
-                        create_bundle(client, run, og, staged, include_structures=self.structures)
-                        staged.rename(root)
-            b = Bundle(root, og)
+            if self.bundle:
+                b = Bundle(self.bundle, og)
+            else:
+                if self.store is None:
+                    client = boto3.client(
+                        "s3",
+                        config=Config(
+                            connect_timeout=15, read_timeout=60, retries={"max_attempts": 3}
+                        ),
+                    )
+                    self.store = ArtifactStore(client, self.artifact_cache)
+                self.update(job, message="Reading the selected OG's saved inputs")
+                b = RunSource(self.store, run, og, structures=self.structures)
             data = (
                 prepare(
                     b,
@@ -204,6 +200,7 @@ def main(argv=None):
         "--models-dir", type=Path, help="Optional local full models named ACCESSION.pdb"
     )
     parser.add_argument("--cache", type=Path, default=Path(".cache/validation-og-explorer"))
+    parser.add_argument("--artifact-cache", type=Path, default=default_cache())
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument(
         "--style",
@@ -219,7 +216,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     app = Application(
-        args.cache, args.bundle, args.models_dir, args.run_id, not args.no_structures, args.style
+        args.cache,
+        args.bundle,
+        args.models_dir,
+        args.run_id,
+        not args.no_structures,
+        args.style,
+        artifact_cache=args.artifact_cache,
     )
     server = ThreadingHTTPServer(("127.0.0.1", args.port), handler(app))
     print(f"Validation OG explorer: http://127.0.0.1:{server.server_port}", flush=True)

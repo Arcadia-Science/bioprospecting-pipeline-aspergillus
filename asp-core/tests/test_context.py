@@ -109,6 +109,7 @@ def test_contract_imports_without_site_packages():
                 f"import sys; sys.path.insert(0, {root!r}); "
                 "from asp_core.context import RunContext, DomainId; "
                 "from asp_core.properties import FEATURES; "
+                "from asp_core.artifacts import ArtifactStore; "
                 "assert len(FEATURES) == 21; "
                 "assert RunContext.from_value('cohort-run').run_id == 'cohort-run'"
             ),

@@ -405,9 +405,12 @@ The post-run tools are being integrated in four independently reviewable steps:
    identities, shared property definitions, explicit score-basis provenance,
    consistent published-run discovery, saved brief pinning and run-isolated
    caches. Existing score interpretation and cohort eligibility remain intact.
-2. **Artifact access:** share retrieval/inventory, download only the artifacts a
-   consumer needs, and reuse expensive calculations with source/configuration
-   fingerprints. This will replace the explorer's initial full-bundle download.
+2. **Artifact access (implemented):** shared verified retrieval for exports,
+   selective explorer inputs, brief S3 artifacts and MCP Tier-2 evidence;
+   revision-aware object caching, session inventory indexes, reusable sequence
+   calculations and full-model SASA/contact data. Replaces the explorer's initial
+   full-bundle download. MCP Tier-1 session handling and brief full-model acquisition
+   remain on their existing paths until the report handoff integration.
 3. **Portable cohorts and exports:** one versioned cohort representation feeds
    selected-property CSV and sequence FASTA, with enough provenance to reopen it.
 4. **MCP and report handoffs:** use those same artifacts and cohorts for domain
@@ -416,3 +419,9 @@ The post-run tools are being integrated in four independently reviewable steps:
 These boundaries apply to full NovelTree OG cohorts as well as selected subsets.
 Human-ortholog mappings and any meeting annotations are optional context; neither
 belongs in core identity, eligibility, artifact access or property calculation.
+
+PRs are stacked in this order: each branch targets the preceding integration
+branch, with foundations targeting `main`. Review each diff against its immediate
+base and merge from the bottom up. After a parent merge, retarget/rebase the next
+PR onto `main` as needed (especially after a squash merge), preserving only its
+own commits. Do not merge a child before its dependencies.

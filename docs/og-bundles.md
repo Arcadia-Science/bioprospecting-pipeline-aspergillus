@@ -27,6 +27,13 @@ python scripts/download_og_bundle.py download \
   --out ~/Downloads/OG_bundle
 ```
 
+Exports reuse verified downloaded objects from `.cache/post-run-artifacts` (shared
+with the explorer and report readers). Use `--cache PATH` or `ASP_ARTIFACT_CACHE`
+to change it. Each lookup still checks the current S3 identity; downloads pin a
+version or ETag and cached bytes must match their SHA-256. Exported files are
+copies, so editing a bundle does not modify the shared cache. `verify` and
+`replay` retain their existing snapshot semantics.
+
 The output directory must be new. Comments beginning with `#` and duplicate IDs
 are accepted; the original list and normalized list are both saved. For another
 bucket or prefix, supply `--run-root s3://bucket/path/to/run` instead of `--run-id`.

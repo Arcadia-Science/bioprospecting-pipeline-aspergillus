@@ -222,28 +222,33 @@ def _count_salt_bridges(residues, unit, salt_bridge_cutoff: float) -> int:
     present). Candidate atoms are drawn from ALL `residues`; `unit` is the subset
     of interest (a domain, or the whole protein). One bridge per (acidic, basic)
     residue pair (counted once even if multiple atom pairs qualify)."""
-    unit_ids = {id(r) for r in unit}
+    return len(_salt_bridge_pairs(residues, salt_bridge_cutoff, unit=unit))
+
+
+def _salt_bridge_pairs(residues, salt_bridge_cutoff: float, *, unit=None):
+    """Residue-index pairs; optional unit keeps the existing cross-boundary rule."""
+    unit_ids = {id(r) for r in (residues if unit is None else unit)}
     acidic, basic = [], []
-    for res in residues:
+    for index, res in enumerate(residues):
         aa = _THREE_TO_ONE[res.resname]
         in_unit = id(res) in unit_ids
         if aa in ("D", "E"):
             atoms = [a for a in res if a.name in _ACIDIC_ATOMS]
             if atoms:
-                acidic.append((atoms, in_unit))
+                acidic.append((index, atoms, in_unit))
         elif aa in ("K", "R", "H"):
             atoms = [a for a in res if a.name in _BASIC_ATOMS]
             if atoms:
-                basic.append((atoms, in_unit))
+                basic.append((index, atoms, in_unit))
     cutoff_sq = salt_bridge_cutoff**2
-    n = 0
-    for a_atoms, a_in in acidic:
-        for b_atoms, b_in in basic:
+    pairs = []
+    for ai, a_atoms, a_in in acidic:
+        for bi, b_atoms, b_in in basic:
             if not (a_in or b_in):
                 continue  # bridge entirely outside the unit — not attributed here
             if _any_pair_within(a_atoms, b_atoms, cutoff_sq):
-                n += 1
-    return n
+                pairs.append((ai, bi))
+    return pairs
 
 
 def _any_pair_within(atoms_a, atoms_b, cutoff_sq: float) -> bool:

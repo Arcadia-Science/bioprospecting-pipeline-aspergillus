@@ -296,3 +296,24 @@ def test_cli_structures_are_opt_in(source, tmp_path, monkeypatch, include_struct
     if not include_structures:
         assert "Structure files were omitted" in (out / OG / "README.md").read_text()
         assert any("Structure file omitted" in item["reason"] for item in manifest["missing"])
+
+
+def test_export_uses_shared_verified_store_and_preserves_manifest(source, tmp_path, monkeypatch):
+    from asp_core.artifacts import ArtifactStore
+
+    client, _, _ = source
+    store = ArtifactStore(client, tmp_path / "artifacts")
+    uri = f"{ROOT}/provenance/pipeline.yaml"
+    store.get(uri)  # already retrieved by another consumer
+    original = client.get_object
+    fetched = []
+
+    def get(**kwargs):
+        fetched.append(kwargs["Key"])
+        return original(**kwargs)
+
+    monkeypatch.setattr(client, "get_object", get)
+    manifest = bundle.create_bundle(client, ROOT, OG, tmp_path / "export", store=store)
+    assert "run/provenance/pipeline.yaml" not in fetched
+    assert bundle.verify(tmp_path / "export") == manifest
+    assert next(f for f in manifest["files"] if f.get("uri") == uri)["sha256"]

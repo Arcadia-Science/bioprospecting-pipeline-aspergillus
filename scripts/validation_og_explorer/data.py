@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import re
+import uuid
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
@@ -96,6 +97,10 @@ class Bundle:
         self.used[relative] = self.entries[relative]
         return path
 
+    def model_paths(self, accession):
+        paths = self.members.get(accession, {}).get("full_structure_paths", "").split(";")
+        return [self.file(path) for path in paths if path]
+
     def catalog(self):
         labels = {r["domain_label"] for r in self.assignments}
         labels.update(identity(r)[1] for r in self.scores)
@@ -136,7 +141,7 @@ def surface(sequence, residues):
     )
 
 
-def structure_values(path, sequence, start, end, threshold, cutoff):
+def model_context(path, sequence, cutoff):
     structure, residues = sp._first_chain_residues(str(path))
     if not residues:
         raise ValueError("Model parsing or surface calculation failed")
@@ -148,8 +153,44 @@ def structure_values(path, sequence, start, end, threshold, cutoff):
         or any(r.id[2] != " " for r in residues)
     ):
         raise ValueError("Model sequence or residue numbering differs from full-length FASTA")
-    exposed = [i for i, r in enumerate(residues) if r.sasa / sp._MAX_SASA[sequence[i]] >= threshold]
-    confident = [i for i in exposed if "CA" in residues[i] and residues[i]["CA"].bfactor >= 70]
+    return dict(
+        relative_sasa=[float(r.sasa / sp._MAX_SASA[sequence[i]]) for i, r in enumerate(residues)],
+        confident=[i for i, r in enumerate(residues) if "CA" in r and r["CA"].bfactor >= 70],
+        salt_pairs=sp._salt_bridge_pairs(residues, cutoff),
+    )
+
+
+def cached_result(cache, category, inputs, calculate):
+    key = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+    path = Path(cache) / f"{category}-{key}.json"
+    if path.exists():
+        return json.loads(path.read_text())
+    result = calculate()
+    atomic_json(path, result)
+    return result
+
+
+def structure_values(
+    path, sequence, start, end, threshold, cutoff, *, cache=None, context_key=None
+):
+    def calculate():
+        return model_context(path, sequence, cutoff)
+
+    if cache and context_key is None:
+        context_key = [
+            digest(path),
+            sequence,
+            cutoff,
+            digest(sp.__file__),
+            digest(__file__),
+            version("biopython"),
+        ]
+    context = (
+        cached_result(cache, "model-context", context_key, calculate) if cache else calculate()
+    )
+    exposed = [i for i, sasa in enumerate(context["relative_sasa"]) if sasa >= threshold]
+    confident = set(context["confident"])
+    confident = [i for i in exposed if i in confident]
     result = {}
     for scale, lo, hi in (("domain", start - 1, end), ("full", 0, len(sequence))):
         indexes = [i for i in exposed if lo <= i < hi]
@@ -157,7 +198,7 @@ def structure_values(path, sequence, start, end, threshold, cutoff):
         values = surface(sequence, indexes)
         values.update({"confident_" + k: v for k, v in surface(sequence, good).items()})
         values["n_salt_bridges_per100"] = (
-            100 * sp._count_salt_bridges(residues, residues[lo:hi], cutoff) / (hi - lo)
+            100 * sum(lo <= i < hi or lo <= j < hi for i, j in context["salt_pairs"]) / (hi - lo)
         )
         result[scale] = values
     return result
@@ -206,6 +247,28 @@ def prepare(bundle, domain, cache, models_dir=None, progress=lambda message: Non
     b, og = bundle, bundle.og
     if domain not in {d["id"] for d in b.catalog()["domains"]}:
         raise ValueError(f"No saved {domain} in {og}")
+    code = {
+        Path(p).name: digest(p)
+        for p in (
+            __file__,
+            Path(__file__).with_name("features.py"),
+            property_definitions.__file__,
+            dp.__file__,
+            sp.__file__,
+        )
+    }
+    software = {p: version(p) for p in ("biopython", "numpy", "scipy")}
+    cache = Path(cache)
+    cache.mkdir(parents=True, exist_ok=True)
+
+    def sequence_values(sequence):
+        return cached_result(
+            cache,
+            "sequence",
+            [sequence, code[Path(dp.__file__).name], software],
+            lambda: dp.compute_properties("", sequence),
+        )
+
     thresholds = b.config["analysis"]["thresholds"]
     cutoff, threshold = (
         float(thresholds["salt_bridge_cutoff"]),
@@ -262,7 +325,7 @@ def prepare(bundle, domain, cache, models_dir=None, progress=lambda message: Non
                 f"{acc}: nonstandard residues or short domain; "
                 "cannot pair unmodified sequence properties safely"
             )
-        calculated = dp.compute_properties(score["protein_id"], ds)
+        calculated = sequence_values(ds)
         for key, value in calculated.items():
             if (
                 key != "protein_id"
@@ -270,7 +333,7 @@ def prepare(bundle, domain, cache, models_dir=None, progress=lambda message: Non
                 and not math.isclose(float(value), float(saved[key]), rel_tol=1e-10, abs_tol=1e-9)
             ):
                 raise ValueError(f"Saved domain {key} does not match the FASTA: {acc}")
-        whole = dp.compute_properties(acc, seq)
+        whole = sequence_values(seq)
         r = dict(
             accession=acc,
             protein_id=score["protein_id"],
@@ -290,8 +353,7 @@ def prepare(bundle, domain, cache, models_dir=None, progress=lambda message: Non
             full_length_outlier=False,
         )
         records.append(r)
-        paths = b.members.get(acc, {}).get("full_structure_paths", "").split(";")
-        available = [b.file(p) for p in paths if p]
+        available = b.model_paths(acc)
         if not available and models_dir:
             candidate = Path(models_dir) / f"{acc}.pdb"
             if candidate.is_file():
@@ -301,22 +363,9 @@ def prepare(bundle, domain, cache, models_dir=None, progress=lambda message: Non
         elif available:
             path = available[0]
             models[acc] = dict(path=str(path), sha256=digest(path))
-    code = {
-        Path(p).name: digest(p)
-        for p in (
-            __file__,
-            Path(__file__).with_name("features.py"),
-            property_definitions.__file__,
-            dp.__file__,
-            sp.__file__,
-        )
-    }
-    software = {p: version(p) for p in ("biopython", "numpy", "scipy")}
     fingerprint = hashlib.sha256(
         json.dumps([b.run, og, domain, b.used, models, code, software], sort_keys=True).encode()
     ).hexdigest()
-    cache = Path(cache)
-    cache.mkdir(parents=True, exist_ok=True)
     target = cache / f"{fingerprint}.json"
     if target.exists():
         progress("Loading cached properties")
@@ -347,7 +396,14 @@ def prepare(bundle, domain, cache, models_dir=None, progress=lambda message: Non
                 values = json.loads(model_cache.read_text())
             else:
                 values = structure_values(
-                    model["path"], r["sequence"], r["start"], r["end"], threshold, cutoff
+                    model["path"],
+                    r["sequence"],
+                    r["start"],
+                    r["end"],
+                    threshold,
+                    cutoff,
+                    cache=cache,
+                    context_key=[model["sha256"], r["sequence"], cutoff, code, software],
                 )
                 atomic_json(model_cache, values)
             for key in STRUCTURE_KEYS:
@@ -425,6 +481,10 @@ def organism(header):
 
 
 def atomic_json(path, data):
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(data, allow_nan=False))
-    temp.replace(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(path.name + f".{uuid.uuid4().hex}.tmp")
+    try:
+        temp.write_text(json.dumps(data, allow_nan=False))
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
