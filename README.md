@@ -213,7 +213,9 @@ runs without human-ortholog annotations. See [consumer run handling](mcp/README.
 for run selection, saved brief pinning and cache behavior.
 
 Save selected proteins and avoid flags as portable cohort JSON to reopen their
-comparison plots or export CSV/FASTA offline. See the [explorer guide](docs/validation-og-explorer.md).
+comparison plots or export CSV/FASTA offline. MCP and report writers read the
+same saved evidence, including background percentiles and provenance, without
+recalculating properties. See the [handoff workflow](docs/validation-og-explorer.md#use-a-saved-cohort-in-mcp-and-reports).
 
 Open a saved run by OG and domain, compare domain/full-protein properties, and
 select proteins for CSV/FASTA export. Start the local browser app with

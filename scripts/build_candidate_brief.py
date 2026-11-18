@@ -46,6 +46,7 @@ import random
 import sys
 from pathlib import Path
 
+from asp_core import handoff
 from asp_core.artifacts import ArtifactStore, default_cache
 from asp_core.context import (
     DomainId,
@@ -54,6 +55,7 @@ from asp_core.context import (
     latest_published_run,
     resolve_run,
 )
+from asp_core.inputs import full_model
 from asp_core.properties import feature_definitions
 from asp_core.selection import selected_flag, selected_score, selection_fields
 
@@ -104,11 +106,15 @@ _ARTIFACT_STORE = None
 
 
 def _s3_bytes(uri: str) -> bytes | None:
+    value = _artifact_store().get(uri, optional=True)
+    return value[0].read_bytes() if value is not None else None
+
+
+def _artifact_store():
     global _ARTIFACT_STORE
     if _ARTIFACT_STORE is None:
         _ARTIFACT_STORE = ArtifactStore(boto3.client("s3"), default_cache())
-    value = _ARTIFACT_STORE.get(uri, optional=True)
-    return value[0].read_bytes() if value is not None else None
+    return _ARTIFACT_STORE
 
 
 def _s3_text(uri: str) -> str | None:
@@ -176,11 +182,36 @@ def _resolve_context(args) -> RunContext:
     """Pin a saved brief, otherwise use flag, environment, then published S3 run."""
     brief = getattr(args, "brief", None)
     saved = json.loads(Path(brief).read_text()) if brief else {}
+    recorded = saved.get("run_context")
+    if getattr(args, "cohort", None):
+        cohort = handoff.load(args.cohort)
+        matches = {
+            d["run"]
+            for d in cohort["datasets"]
+            if d["og"] == args.og
+            and d["domain"] == DomainId.parse(args.domain).label
+            and any(r["accession"] == args.accession for r in d["records"])
+        }
+        explicit = args.run_id or (recorded or {}).get("run_root")
+        if explicit:
+            matches &= {RunContext.from_value(explicit).run_root}
+        if len(matches) != 1:
+            raise SystemExit(
+                "Choose --run-id identifying exactly one matching candidate in --cohort"
+            )
+        cohort_context = RunContext.from_value(
+            matches.pop(), resolved_from="saved-cohort"
+        ).to_dict()
+        if recorded and recorded["run_root"] != cohort_context["run_root"]:
+            raise SystemExit("Saved brief and cohort runs differ")
+        recorded = cohort_context
+    elif saved.get("validation_reference"):
+        raise SystemExit("This brief requires --cohort to restore its saved validation evidence")
     try:
         context = resolve_run(
             explicit=args.run_id,
             environment=os.environ.get("OUTLIER_RUN_ID"),
-            recorded=saved.get("run_context"),
+            recorded=recorded,
             discover=_discover_run,
         )
         explicit_run_id(context.run_root)  # brief inputs currently use the default root
@@ -689,22 +720,19 @@ def _load_domain_distmat(pipe: str, og: str, n: int | str) -> dict[str, dict[str
 def _species_for_members(og: str, members, cfg) -> dict[str, str]:
     """Map each member accession to its species name (e.g. "Aspergillus fumigatus").
 
-    Source is the orthogroup's NovelTree MSA FASTA headers (`Genus-species_tr|ACC|…`),
+    Source is the orthogroup's full-length NovelTree FASTA headers (`Genus-species_tr|ACC|…`),
     the same always-available species source the pipeline uses for the `organism`
     column. The per-domain `.aln` used for the slice carries bare accessions, so we
-    resolve species from the OG-level MSA. Best-effort: returns what it can."""
-    from aspergillus_bioutility import io as bio_io
+    resolve species from saved-run FASTA inputs through the shared artifact cache."""
     from aspergillus_bioutility.lib import domain_common as ds
 
     want, out = set(members), {}
-    try:
-        uri = ds.msa_uri_for_orthogroup(og, cfg=cfg)
-        with bio_io.open_for_read(uri, mode="r") as fh:
-            text = fh.read()
-        if isinstance(text, bytes):
-            text = text.decode("utf-8")
-    except Exception as exc:  # noqa: BLE001 — best-effort, brief still renders without it
-        print(f"  (species map unavailable for {og}: {exc})", file=sys.stderr)
+    text = None
+    for prefix in cfg["noveltree"]["og_fasta_prefixes"]:
+        text = _s3_text(f"{prefix.rstrip('/')}/{og}.fa")
+        if text is not None:
+            break
+    if text is None:
         return out
     for ln in text.splitlines():
         if not ln.startswith(">"):
@@ -771,6 +799,32 @@ def pick_slice_members(
     return [accession] + others[: 3 * k_each], {}
 
 
+def _validation_reference(packet):
+    return handoff.reference(packet)
+
+
+def _check_validation_artifacts(packet, span, alignment, model=None):
+    if span != packet["domain_span"]:
+        raise ValueError("Saved cohort span differs from the triage row")
+    from asp_core.cohort import sequence_hash
+    from Bio import SeqIO
+
+    rows = [(r.id, str(r.seq)) for r in SeqIO.parse(_io.StringIO(alignment), "fasta")]
+    seqs = [
+        seq.replace("-", "").replace(".", "").upper()
+        for name, seq in rows
+        if _accession_from_header(name) == packet["accession"]
+    ]
+    if len(seqs) != 1 or sequence_hash(seqs[0]) != packet["domain_sequence_sha256"]:
+        raise ValueError("Saved cohort domain sequence differs from the run alignment")
+    saved_model = packet["provenance"].get("model")
+    if model and saved_model:
+        from asp_core.artifacts import sha256
+
+        if sha256(model) != saved_model["sha256"]:
+            raise ValueError("Full model differs from the saved cohort model")
+
+
 def _init_brief(detail, out_path):
     """Scaffold a content brief.json: auto-fill provenance, leave the judgment
     prose as TODO placeholders for the agent/human to complete."""
@@ -827,6 +881,8 @@ def _init_brief(detail, out_path):
     if detail.get("run_context"):
         skeleton["run_context"] = detail["run_context"]
         skeleton["candidate"] = {key: detail[key] for key in ("og", "domain", "accession")}
+    if detail.get("validation_cohort"):
+        skeleton["validation_reference"] = _validation_reference(detail["validation_cohort"])
     Path(out_path).write_text(json.dumps(skeleton, indent=2))
     print(f"wrote starter {out_path} — fill the TODOs, then re-run with --brief {out_path}")
 
@@ -853,6 +909,9 @@ def main() -> int:
     ap.add_argument("--accession", required=True)
     ap.add_argument(
         "--run-id", help="default: OUTLIER_RUN_ID, saved brief context, or latest published S3 run"
+    )
+    ap.add_argument(
+        "--cohort", help="Saved validation cohort JSON; adds exact saved property evidence"
     )
     ap.add_argument("--brief", help="content brief.json (the judgment); omit with --init-brief")
     ap.add_argument(
@@ -886,8 +945,7 @@ def main() -> int:
     )
     args = ap.parse_args()
 
-    from aspergillus_bioutility.config import load_config
-    from aspergillus_bioutility.lib import domain_common as ds
+    import yaml
 
     og, dom, acc = args.og, args.domain, args.accession
     n = dom = DomainId.parse(dom).label
@@ -897,8 +955,23 @@ def main() -> int:
     cache.mkdir(parents=True, exist_ok=True)
     print(f"run_id={run_id}  {og}/{dom}/{acc}")
 
+    validation = None
+    if args.cohort:
+        validation = handoff.candidate(handoff.load(args.cohort), pipe, og, dom, acc)
     row = _summary_row(og, dom, acc, run_id)
     span = [_fint(row.get("domain_start")), _fint(row.get("domain_end"))]
+
+    brief = json.loads(Path(args.brief).read_text()) if args.brief else {}
+    detail = build_detail(row, span, None)
+    detail["run_context"] = context.to_dict()
+    if validation:
+        if span != validation["domain_span"]:
+            raise SystemExit(
+                "Saved cohort span differs from the triage row; do not mix these contexts"
+            )
+        detail["validation_cohort"] = validation
+        handoff.require_report_evidence(brief, detail)
+        handoff.require_comparison_sources(validation, _artifact_store())
 
     # --- pull the run artifacts -------------------------------------------------
     aln_text = _s3_text(layout.join(pipe, layout.domain_alignment_key(og, n)))
@@ -911,11 +984,12 @@ def main() -> int:
     aln_path.write_text(aln_text)
     n_seqs = sum(1 for ln in aln_text.splitlines() if ln.startswith(">"))
 
-    cfg = load_config()
-    pdb_path = cache / f"{acc}.pdb"
+    config_path, _ = _artifact_store().get(layout.join(pipe, "provenance/pipeline.yaml"))
+    saved_config = yaml.safe_load(config_path.read_text())
+    pdb_path = None
     full_pdb = None
     if not args.no_structure:
-        full_pdb = ds.download_pdb(acc, pdb_path, cfg=cfg)
+        full_pdb = pdb_path = full_model(_artifact_store(), saved_config, acc)
         if full_pdb is None:
             print(
                 "  (full-protein PDB unavailable — brief will omit the 3D viewer)", file=sys.stderr
@@ -923,8 +997,9 @@ def main() -> int:
 
     # --- derive the MCP-shaped JSONs -------------------------------------------
     plddt = _plddt_over_span(pdb_path.read_text(), span[0], span[1]) if full_pdb else None
-    detail = build_detail(row, span, plddt)
-    detail["run_context"] = context.to_dict()
+    if validation:
+        _check_validation_artifacts(validation, span, aln_text, full_pdb)
+    detail["structure_confidence"] = plddt
     if args.init_brief:
         _init_brief(detail, args.init_brief)
         return 0
@@ -952,10 +1027,9 @@ def main() -> int:
     )
     struct_cons = _csv_rows(scons_text) if scons_text else None
     members, slice_groups = pick_slice_members(aln_text, acc, og=og, n=n, pipe=pipe)
-    slice_species = _species_for_members(og, members, cfg)
+    slice_species = _species_for_members(og, members, saved_config)
 
     # --- render -----------------------------------------------------------------
-    brief = json.loads(Path(args.brief).read_text())
     pdb_text = pdb_path.read_text() if full_pdb else None
     lib_js = Path(args.lib).read_text() if (full_pdb and Path(args.lib).exists()) else None
 
@@ -1033,7 +1107,7 @@ def main() -> int:
                 tf = _tf(m)
                 if tf is None:
                     continue
-                raw = ds.download_pdb(a, cache / f"{a}.pdb", cfg=cfg)
+                raw = full_model(_artifact_store(), saved_config, a)
                 if raw is None:
                     continue
                 supp = sup_dir / f"{a}.pdb"

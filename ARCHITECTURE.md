@@ -409,8 +409,8 @@ The post-run tools are being integrated in four independently reviewable steps:
    selective explorer inputs, brief S3 artifacts and MCP Tier-2 evidence;
    revision-aware object caching, session inventory indexes, reusable sequence
    calculations and full-model SASA/contact data. Replaces the explorer's initial
-   full-bundle download. MCP Tier-1 session handling and brief full-model acquisition
-   remain on their existing paths until the report handoff integration.
+   full-bundle download. Tier-1 session refresh and brief full-model acquisition
+   now use this layer too (completed with step 4).
 3. **Portable cohorts and exports (implemented):** versioned cohort JSON retains
    exact run/OG/domain datasets, background comparisons, selected references,
    avoid flags, provenance and sequence checksums. Browser imports, standalone
@@ -418,8 +418,13 @@ The post-run tools are being integrated in four independently reviewable steps:
    Python reader/exporter enables later MCP/report consumers. Browser/Python
    parity tests protect the two runtime implementations; no scientific
    recalculation occurs on import.
-4. **MCP and report handoffs:** use those same artifacts and cohorts for domain
-   investigation/report writing, with concise user documentation.
+4. **MCP and report handoffs (implemented):** stdlib evidence packets and offline
+   Markdown read the saved cohort; paged MCP tools expose exact saved contexts
+   without current-run joins. Candidate briefs can include that evidence, with
+   span/sequence/model checks and a pinned cohort reference. S3 Tier-1 snapshots
+   refresh through the shared revision cache on `reload()`; reports locate full
+   models and species FASTAs from the selected run's saved configuration. See the
+   [handoff workflow](docs/validation-og-explorer.md#use-a-saved-cohort-in-mcp-and-reports).
 
 These boundaries apply to full NovelTree OG cohorts as well as selected subsets.
 Human-ortholog mappings and any meeting annotations are optional context; neither

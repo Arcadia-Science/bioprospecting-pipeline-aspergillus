@@ -236,6 +236,63 @@ Tie corrections follow weighted τ-b; constant rankings can make it undefined.
 These are descriptive comparisons: near-equal but unequal values retain distinct
 ranks, and rank shifts need not imply biologically meaningful value differences.
 
+## Use a saved cohort in MCP and reports
+
+Save the cohort JSON in the explorer, then keep that file with the resulting
+reports. It contains the selected domain members, protein-level avoid flags,
+background comparisons, sequences and source provenance. CSV/FASTA, standalone
+HTML, MCP and report evidence all read this saved representation.
+
+For an offline evidence document containing every selected member's domain and
+full-protein properties:
+
+```bash
+python -m asp_core.handoff cohort.json --out validation-evidence.md
+```
+
+This needs only `asp-core` and the Python standard library. It preserves exact
+run roots and domain copies, reports missing values as unavailable, and includes
+background ranges, ranks, flags and checksums. It writes a new file and does
+not author biological conclusions. Use `python -m asp_core.cohort cohort.json
+--out exports` for the matching CSV/FASTA exports.
+
+For interactive investigation, give the MCP the local cohort path and use
+`get_validation_cohort`, `list_validation_members`, then
+`get_validation_candidate`. The tools return bounded evidence without AWS
+access or changing the MCP's current triage run. Avoid status applies across
+domains for a protein within the same run and OG.
+
+To add saved property evidence to a full candidate brief:
+
+```bash
+python scripts/build_candidate_brief.py --cohort cohort.json \
+  --og OG0001458 --domain domain1 --accession ACCESSION \
+  --init-brief briefs/content.json
+# Fill in the scaffold's evidence and interpretation, then render:
+python scripts/build_candidate_brief.py --cohort cohort.json \
+  --og OG0001458 --domain domain1 --accession ACCESSION \
+  --brief briefs/content.json --out briefs/brief.html
+```
+
+The cohort pins the run; if the same candidate occurs in several saved runs,
+add `--run-id`. Conflicting explicit/environment runs are rejected. Full briefs
+still require the pipeline environment, AWS access and their existing triage,
+alignment and scoping artifacts. Models and species labels use the run's saved
+configuration, not the current local configuration.
+
+Both report entry points enforce a scaffold's saved-cohort reference, including
+identity, sequence hashes and dataset fingerprint. Reports reject changed
+original physchem scores or source-copy identities; a different rescaled display
+score is allowed when the original score matches. The builder also checks span,
+aligned domain sequence, recorded full-model checksum, and non-model comparison
+source hashes when the cohort records their remote URIs (including background
+score/property inputs). Older/local-only cohorts may lack those source records;
+the identity and original-score checks still apply. A copied domain absent from the triage summary is not
+replaced by the base-domain row: use the offline evidence document, which
+supports every saved copy. The brief command currently supports conventional
+pipeline run roots; offline evidence and MCP cohort tools support arbitrary
+saved S3 run roots. Keep the original JSON for complete source-artifact metadata.
+
 ## Implementation and checks
 
 - `scripts/serve_validation_og_explorer.py`: launcher.
@@ -246,6 +303,8 @@ ranks, and rank shifts need not imply biologically meaningful value differences.
 - `scripts/validation_og_explorer/source.py`: selective live-run adapter.
 - `asp-core/asp_core/artifacts.py`: verified retrieval and revision cache.
 - `asp-core/asp_core/cohort.py`: portable cohort validation and offline exports.
+- `asp-core/asp_core/handoff.py`: offline evidence shared by MCP and reports.
+- `asp-core/asp_core/inputs.py`: saved-run model locations and ambiguity checks.
 - `scripts/validation_og_explorer/assets/cohort.js`: browser contract and exports,
   checked against the Python implementation.
 - `asp-core/asp_core/properties.py`: shared descriptor definitions.

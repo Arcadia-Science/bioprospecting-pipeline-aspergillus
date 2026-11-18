@@ -229,3 +229,208 @@ def test_scaffold_pins_run_and_candidate(tmp_path, monkeypatch):
     args.run_id, args.accession = None, "ACC2"
     with pytest.raises(SystemExit, match="candidate differs"):
         bcb._resolve_context(args)
+
+
+@pytest.fixture
+def cohort_file(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "asp-core/tests"))
+    from asp_core.cohort import create
+    from test_cohort import dataset
+
+    d = dataset(run=bcb.RunContext.from_value("runA").run_root)
+    path = tmp_path / "cohort.json"
+    path.write_text(json.dumps(create([d])))
+    return path
+
+
+def test_cohort_pins_run_without_discovery(cohort_file, monkeypatch):
+    args = _Args()
+    args.cohort = str(cohort_file)
+    args.og, args.domain, args.accession = "OG0000001", "domain1", "P1"
+    monkeypatch.setenv("OUTLIER_RUN_ID", "unrelated-run")
+    monkeypatch.setattr(bcb, "_discover_run", lambda: pytest.fail("do not discover a cohort run"))
+    with pytest.raises(SystemExit, match="differs"):
+        bcb._resolve_context(args)
+    monkeypatch.delenv("OUTLIER_RUN_ID")
+    assert bcb._resolve_context(args).run_id == "runA"
+    args.run_id = "wrong"
+    with pytest.raises(SystemExit, match="exactly one"):
+        bcb._resolve_context(args)
+
+
+def test_cohort_report_rejects_changed_artifacts(cohort_file, tmp_path):
+    packet = bcb.handoff.candidate(
+        bcb.handoff.load(cohort_file), "runA", "OG0000001", "domain1", "P1"
+    )
+    bcb._check_validation_artifacts(packet, [1, 2], ">P1\nA-C\n")
+    with pytest.raises(ValueError, match="span differs"):
+        bcb._check_validation_artifacts(packet, [3, 4], ">P1\nAC\n")
+    with pytest.raises(ValueError, match="sequence differs"):
+        bcb._check_validation_artifacts(packet, [1, 2], ">P1\nDE\n")
+    model = tmp_path / "model.pdb"
+    model.write_text("changed model")
+    with pytest.raises(ValueError, match="model differs"):
+        bcb._check_validation_artifacts(packet, [1, 2], ">P1\nAC\n", model)
+    assert "Saved validation cohort" in bcb.rcb._validation_cohort({"validation_cohort": packet})
+
+
+@pytest.mark.parametrize("score", ["0", "8"])
+def test_cohort_scaffold_uses_saved_run_configuration(cohort_file, tmp_path, monkeypatch, score):
+    out = tmp_path / "brief.json"
+    config = Path(__file__).resolve().parents[2] / "pipeline/pipeline.yaml"
+
+    class Store:
+        def get(self, uri):
+            assert uri == bcb.layout.uri("runA", "provenance/pipeline.yaml")
+            return config, {}
+
+    monkeypatch.setattr(bcb, "_artifact_store", lambda: Store())
+    monkeypatch.setattr(
+        bcb,
+        "_summary_row",
+        lambda *a: {
+            "og": "OG0000001",
+            "domain": "domain1",
+            "accession": "P1",
+            "domain_start": "1",
+            "domain_end": "2",
+            "physchem_z": score,
+        },
+    )
+    monkeypatch.setattr(
+        bcb, "_s3_text", lambda uri: ">P1\nAC\n" if uri.endswith(".aln") else "column\n"
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "build_candidate_brief.py",
+            "--og",
+            "OG0000001",
+            "--domain",
+            "domain1",
+            "--accession",
+            "P1",
+            "--cohort",
+            str(cohort_file),
+            "--init-brief",
+            str(out),
+            "--no-structure",
+            "--cache-dir",
+            str(tmp_path / "cache"),
+        ],
+    )
+    if score == "8":
+        with pytest.raises(ValueError, match="original physchem score differs"):
+            bcb.main()
+        assert not out.exists()
+        return
+    assert bcb.main() == 0
+    brief = json.loads(out.read_text())
+    assert brief["run_context"]["run_id"] == "runA"
+    assert brief["validation_reference"]["data_fingerprint"] == "a" * 64
+    args = _Args()
+    args.brief = str(out)
+    args.og, args.domain, args.accession = "OG0000001", "domain1", "P1"
+    with pytest.raises(SystemExit, match="requires --cohort"):
+        bcb._resolve_context(args)
+
+
+@pytest.fixture
+def pinned_report(cohort_file):
+    packet = bcb.handoff.candidate(
+        bcb.handoff.load(cohort_file), "runA", "OG0000001", "domain1", "P1"
+    )
+    row = {
+        "og": packet["og"],
+        "domain": packet["domain"],
+        "accession": packet["accession"],
+        "physchem_z": 0,
+        "physchem_source_domain": packet["domain"],
+        "physchem_source_protein_id": packet["protein_id"],
+    }
+    detail = bcb.build_detail(row, packet["domain_span"], None)
+    detail["validation_cohort"] = packet
+    detail["run_context"] = bcb.RunContext.from_value("runA").to_dict()
+    brief = {
+        "title": "Pinned report",
+        "run_context": detail["run_context"],
+        "validation_reference": bcb._validation_reference(packet),
+    }
+    return brief, detail
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "run",
+        "og",
+        "domain",
+        "accession",
+        "sequence_sha256",
+        "domain_sequence_sha256",
+        "data_fingerprint",
+    ],
+)
+def test_renderer_enforces_each_pinned_reference_field(pinned_report, field):
+    brief, detail = pinned_report
+    brief["validation_reference"][field] = "different"
+    with pytest.raises(ValueError, match="reference differs"):
+        bcb.rcb.build(brief, None, detail, 0.95, "grantham")
+
+
+def test_standalone_renderer_refuses_missing_or_wrong_cohort(pinned_report, tmp_path):
+    import subprocess
+
+    brief, detail = pinned_report
+    brief_path, detail_path, out = (tmp_path / n for n in ("brief.json", "detail.json", "out.html"))
+    brief_path.write_text(json.dumps(brief))
+    command = [sys.executable, str(Path(bcb.rcb.__file__)), str(brief_path), "--out", str(out)]
+    result = subprocess.run(command, capture_output=True, text=True)
+    assert result.returncode != 0 and "requires validation cohort evidence" in result.stderr
+    assert not out.exists()
+    detail["validation_cohort"]["run"] = bcb.RunContext.from_value("runB").run_root
+    detail_path.write_text(json.dumps(detail))
+    result = subprocess.run(
+        [*command, "--detail", str(detail_path)], capture_output=True, text=True
+    )
+    assert result.returncode != 0 and "reference differs" in result.stderr
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("score", [8, None, float("nan"), float("inf"), True])
+def test_report_rejects_changed_or_missing_original_score(pinned_report, score):
+    brief, detail = pinned_report
+    detail["score_basis"] = "z_rescaled"
+    detail["axes"]["physchem"].update(z_original=score, z=0)
+    with pytest.raises(ValueError, match="original physchem score differs"):
+        bcb.rcb.build(brief, None, detail, 0.95, "grantham")
+
+
+def test_report_accepts_distinct_rescaled_display_score(pinned_report):
+    brief, detail = pinned_report
+    detail["score_basis"] = "z_rescaled"
+    detail["axes"]["physchem"].update(z_original=0, z=8, z_rescaled=8, outlier_z=True)
+    html = bcb.rcb.build(brief, None, detail, 0.95, "grantham")
+    assert "Saved validation cohort" in html
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("physchem_source_domain", "domain1_copy2"),
+        ("physchem_source_protein_id", "P1|domain1|changed-source|1-2"),
+    ],
+)
+def test_report_rejects_changed_original_source_copy(pinned_report, field, value):
+    brief, detail = pinned_report
+    detail[field] = value
+    with pytest.raises(ValueError, match="source copy differs"):
+        bcb.rcb.build(brief, None, detail, 0.95, "grantham")
+
+
+def test_renderer_rejects_different_domain_span(pinned_report):
+    brief, detail = pinned_report
+    detail["domain_span"] = {"start": 3, "end": 4}
+    with pytest.raises(ValueError, match="span differs"):
+        bcb.rcb.build(brief, None, detail, 0.95, "grantham")
