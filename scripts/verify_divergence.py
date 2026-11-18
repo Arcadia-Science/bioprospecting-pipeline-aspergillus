@@ -44,11 +44,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 from pathlib import Path
 
 from asp_core import layout
+from asp_core.context import DomainId
 
 GAP_CHARS = "-."
 
@@ -56,10 +56,7 @@ GAP_CHARS = "-."
 # paths.py and mcp/server.py also read, so this oracle cannot drift from the
 # objects the server resolves. The env overrides are still honoured (same vars
 # as the server) for a copy of the outputs at a non-standard location.
-DOMAIN_ALN_TEMPLATE = os.environ.get(
-    "OUTLIER_DOMAIN_ALN_URI_TEMPLATE",
-    layout.uri("{run_id}", layout.domain_alignment_key("{og}", "{n}")),
-)
+DOMAIN_ALN_TEMPLATE = os.environ.get("OUTLIER_DOMAIN_ALN_URI_TEMPLATE")
 OG_FASTA_PREFIXES = (
     os.environ.get(
         "OUTLIER_OG_FASTA_PREFIXES",
@@ -105,9 +102,15 @@ def by_accession(raw: dict[str, str]) -> dict[str, str]:
     return {accession_from_header(h): s for h, s in raw.items()}
 
 
-def domain_number(domain: str) -> str | None:
-    m = re.search(r"(\d+)", domain or "")
-    return m.group(1) if m else None
+def alignment_uri(run_id: str, og: str, domain: str) -> str:
+    identity = DomainId.parse(domain)
+    if DOMAIN_ALN_TEMPLATE:
+        if identity.copy is not None and "{label}" not in DOMAIN_ALN_TEMPLATE:
+            raise ValueError("Copy-specific alignment templates must include {label}")
+        return DOMAIN_ALN_TEMPLATE.format(
+            run_id=run_id, og=og, n=identity.number, label=identity.label
+        )
+    return layout.uri(run_id, layout.domain_alignment_key(og, identity.label))
 
 
 def read_s3(uri: str) -> str | None:
@@ -126,8 +129,7 @@ def read_s3(uri: str) -> str | None:
 def load_alignment(args, run_id: str) -> dict[str, str]:
     if args.aln:
         return by_accession(parse_fasta(Path(args.aln).read_text()))
-    n = domain_number(args.domain)
-    uri = DOMAIN_ALN_TEMPLATE.format(run_id=run_id, og=args.og, n=n)
+    uri = alignment_uri(run_id, args.og, args.domain)
     body = read_s3(uri)
     if not body:
         sys.exit(f"Could not fetch domain MSA: {uri}")
@@ -354,6 +356,7 @@ def main() -> int:
     ap.add_argument("--expect", help="analyze_domain_divergence JSON to diff against")
     ap.add_argument("--emit-json", help="write the recomputed result here")
     args = ap.parse_args()
+    args.domain = DomainId.parse(args.domain).label
 
     run_id = args.run_id or default_run_id()
     expect = json.loads(Path(args.expect).read_text()) if args.expect else None
