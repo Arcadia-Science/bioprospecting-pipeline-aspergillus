@@ -250,8 +250,13 @@ use the shared verified object cache (`ASP_ARTIFACT_CACHE`, default
 `.cache/post-run-artifacts`). They revalidate object identity before reusing bytes.
 MCP's explicit `OUTLIER_CACHE_DIR` overrides this location for its reads.
 Permission and transport failures now surface as errors, not missing evidence.
-Tier-1 summary/session loading and the brief's separate full-model acquisition
-remain on their existing paths; this change does not refresh every report input.
+Tier-1 S3 summaries are pinned for the MCP session. `reload()` revalidates remote
+revisions; unchanged bytes reuse the cache. `refetch=True` remains compatible
+and has the same refresh behavior. The membership lookup also uses the shared
+cache, keyed by its source URI. Full models and species labels in candidate
+briefs now come from the selected run's saved `provenance/pipeline.yaml`, using
+the same verified cache and model inventory as the explorer. Missing saved
+configuration is an error; local configuration is not substituted.
 
 Domain keys preserve `domainN_copyK` exactly. Missing copy-specific scoping or
 alignment artifacts are not replaced with a base-domain file. Custom
@@ -259,3 +264,21 @@ alignment artifacts are not replaced with a base-domain file. Custom
 (e.g. `{og}_{label}_{kind}.csv`); legacy `domain{n}` templates still work for
 base domains. Human-ortholog annotations remain optional context, not a
 requirement for these consumers.
+
+## Saved validation cohorts
+
+The following tools read local cohort JSON without loading the current triage
+run, fetching S3 data, or recalculating properties:
+
+- `get_validation_cohort(path, offset=0, limit=20)` indexes saved run/OG/domain contexts.
+- `list_validation_members(path, run, og, domain, offset=0, limit=50)` returns member
+  identities and selected/avoid status.
+- `get_validation_candidate(path, run, og, domain, accession)` returns one member's
+  domain/full values, property-specific background counts, ranges, percentiles,
+  z-scores, flags, sequence checksums and provenance.
+
+Use the complete run root and exact domain label returned by the index. Pages
+are capped at 100 items; sequences remain in the cohort and FASTA exports.
+These tools preserve saved evidence, including nonselected background members;
+they do not silently join it to a current or copy-collapsed triage row.
+See the [report handoff commands](../docs/validation-og-explorer.md#use-a-saved-cohort-in-mcp-and-reports).

@@ -339,55 +339,52 @@ def _discover_latest_run_id() -> str | None:
     return newest_run
 
 
+# A session pins its Tier-1 snapshot. reload() revalidates remote revisions.
+_TIER1: dict[str, str] = {}
+
+
 def _fetch_tier1_for_run(run_id: str) -> str | None:
-    """Download a run's Tier-1 source from S3 into the cache; return its path.
-
-    Tries `figures/outlier_summary.csv` first (the structured handoff), then the
-    `figures/index.html` gallery, mirroring the local load order. Cached per
-    run_id, so the download happens once; `reload()` clears it.
-
-    The `.meta.json` sidecar is NOT mirrored to S3 by the pipeline today, and
-    `_load_from_csv` reads the run_id from that sidecar — so when it's absent we
-    write one from `run_id`, which we already know because the caller named it.
-    Without this the fetched table would load with no run_id and every Tier-2
-    tool would hard-stop."""
-    try:
-        import boto3
-    except ImportError:
-        return None
-    client = boto3.client("s3")
-    dest_dir = str(RunContext.from_value(run_id).cache_directory(_cache_dir()))
-    os.makedirs(dest_dir, exist_ok=True)
+    """Resolve verified Tier-1 bytes once per session, with no stale disk fallback."""
+    if run_id in _TIER1:
+        return _TIER1[run_id]
     root = layout.run_root(run_id)
+    for key in (layout.outlier_summary_key(), layout.figure_gallery_key()):
+        path = _artifact_path(layout.join(root, key))
+        if path is None:
+            continue
+        if key.endswith(".csv"):
+            sidecar = _artifact_path(layout.join(root, layout.outlier_summary_meta_key()))
+            meta = (
+                json.loads(sidecar.read_text())
+                if sidecar
+                else {"run_id": run_id, "source": "s3-fetch"}
+            )
+            if meta.get("run_id") != run_id:
+                raise ValueError("Tier-1 sidecar run differs from the requested run")
+            # Immutable CSV revisions may share bytes across runs; keep the run
+            # metadata in a separate run-scoped projection, never in the object cache.
+            import shutil
+            import uuid
 
-    for key, basename in (
-        (layout.outlier_summary_key(), "outlier_summary.csv"),
-        (layout.figure_gallery_key(), "index.html"),
-    ):
-        dest = os.path.join(dest_dir, basename)
-        if not (os.path.exists(dest) and os.path.getsize(dest) > 0):
-            bucket, _, s3_key = layout.join(root, key).removeprefix("s3://").partition("/")
-            tmp = dest + ".tmp"
+            folder = RunContext.from_value(run_id).cache_directory(_cache_dir())
+            folder.mkdir(parents=True, exist_ok=True)
+            metadata_hash = hashlib.sha256(json.dumps(meta, sort_keys=True).encode()).hexdigest()
+            dest = folder / (path.stem + "-" + metadata_hash + ".csv")
+            temp = dest.with_name(dest.name + "." + uuid.uuid4().hex + ".tmp")
             try:
-                client.download_file(bucket, s3_key, tmp)
-                os.replace(tmp, dest)
-            except Exception:  # noqa: BLE001  (missing object / no creds -> try the next)
-                try:
-                    os.remove(tmp)
-                except OSError:
-                    pass
-                continue
-        if basename == "outlier_summary.csv":
-            meta_dest = os.path.join(dest_dir, "outlier_summary.meta.json")
-            if not os.path.exists(meta_dest):
-                sidecar = layout.join(root, layout.outlier_summary_meta_key())
-                bucket, _, s3_key = sidecar.removeprefix("s3://").partition("/")
-                try:
-                    client.download_file(bucket, s3_key, meta_dest)
-                except Exception:  # noqa: BLE001  (not mirrored yet — synthesize it)
-                    with open(meta_dest, "w", encoding="utf-8") as fh:
-                        json.dump({"run_id": run_id, "source": "s3-fetch"}, fh)
-        return dest
+                shutil.copyfile(path, temp)
+                temp.replace(dest)
+            finally:
+                temp.unlink(missing_ok=True)
+            meta_dest = dest.with_suffix(".meta.json")
+            try:
+                temp.write_text(json.dumps(meta))
+                temp.replace(meta_dest)
+            finally:
+                temp.unlink(missing_ok=True)
+            path = dest
+        _TIER1[run_id] = str(path)
+        return str(path)
     return None
 
 
@@ -429,7 +426,11 @@ def _load_data() -> dict:
         local = os.path.join(
             os.path.dirname(os.environ.get("OUTLIER_HTML_PATH", "")), "outlier_summary.csv"
         )
-        if os.path.exists(local) and _local_run_id(local) == run_id:
+        if (
+            os.environ.get("OUTLIER_HTML_PATH")
+            and os.path.exists(local)
+            and _local_run_id(local) == run_id
+        ):
             return _load_cached(local, _load_from_csv)
         fetched = _fetch_tier1_for_run(run_id)
         if fetched is not None:
@@ -1196,31 +1197,12 @@ def _cache_dir() -> str:
 
 
 def _ensure_orthogroups_local() -> str | None:
-    """Local path to the OrthoFinder master, downloaded from S3 once and cached
-    (atomic write via a .tmp rename). None if the source is S3 but boto3/S3 is
-    unavailable, or a local override doesn't exist."""
+    """Resolve the configured membership source through the shared revision cache."""
     uri = _orthogroups_uri()
     if not uri.startswith("s3://"):
         return uri if os.path.exists(uri) else None
-    dest = os.path.join(_cache_dir(), "Orthogroups.txt")
-    if os.path.exists(dest) and os.path.getsize(dest) > 0:
-        return dest
-    try:
-        import boto3
-    except ImportError:
-        return None
-    bucket, _, key = uri.removeprefix("s3://").partition("/")
-    tmp = dest + ".tmp"
-    try:
-        boto3.client("s3").download_file(bucket, key, tmp)
-        os.replace(tmp, dest)
-    except Exception:
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
-        return None
-    return dest
+    path = _artifact_path(uri)
+    return str(path) if path is not None else None
 
 
 _EC_RE = re.compile(r"\d+\.\d+\.\d+\.(\d+|-)")
@@ -2539,38 +2521,62 @@ def _is_intlike(v) -> bool:
 
 
 @mcp.tool
-def reload(refetch: bool = False) -> dict:
-    """Force a re-read of the triage source + literature sidecar on the next
-    call. The data normally auto-reloads when the source file's mtime/size
-    changes; use this only to force a refresh after an in-place rewrite that kept
-    the same mtime, or to confirm which run is loaded.
+def get_validation_cohort(path: str, offset: int = 0, limit: int = 20) -> dict:
+    """Index a local saved explorer cohort (up to 100 contexts per page), offline.
 
-    `refetch=True` additionally discards the S3-fetched Tier-1 copy for the
-    targeted run (see OUTLIER_RUN_ID), so the next call re-downloads it. Needed
-    when a run's figures/triage stage was re-run and rewrote the objects on S3 —
-    the local cache is keyed by run_id alone and would otherwise serve the old
-    copy forever."""
+    Does not change the current triage run. Use the returned exact run root,
+    OG and domain with get_validation_candidate. Sequences stay in the file.
+    """
+    from asp_core.handoff import load, summary
+
+    return summary(load(path), offset=offset, limit=limit)
+
+
+@mcp.tool
+def list_validation_members(
+    path: str, run: str, og: str, domain: str, offset: int = 0, limit: int = 50
+) -> dict:
+    """Page saved cohort identities and selected/avoid status, without properties or sequences.
+
+    Use get_validation_candidate for properties of one returned accession.
+    """
+    from asp_core.handoff import load, members
+
+    return members(load(path), run, og, domain, offset=offset, limit=limit)
+
+
+@mcp.tool
+def get_validation_candidate(path: str, run: str, og: str, domain: str, accession: str) -> dict:
+    """Saved domain/full-protein properties, background ranks and flags for one member.
+
+    Reads the versioned cohort without AWS or recalculation, including selected,
+    avoided and background members. Exact domain copies are preserved. This is
+    saved validation evidence, not the current triage summary or a significance test.
+    """
+    from asp_core.handoff import candidate, load
+
+    return candidate(load(path), run, og, domain, accession)
+
+
+@mcp.tool
+def reload(refetch: bool = False) -> dict:
+    """Reload local sources and revalidate the S3 Tier-1 snapshot and latest run.
+
+    Every reload checks remote revisions; unchanged bytes reuse the verified
+    artifact cache. refetch is retained for compatibility and has the same effect.
+    Failed access does not serve a stale snapshot.
+    """
     run_id = _requested_run_id()
-    refetched = None
-    if refetch and run_id:
-        cached = str(RunContext.from_value(run_id).cache_directory(_cache_dir()))
-        for name in ("outlier_summary.csv", "outlier_summary.meta.json", "index.html"):
-            path = os.path.join(cached, name)
-            _FILE_CACHE.pop(path, None)
-            try:
-                os.remove(path)
-            except OSError:
-                pass
-        refetched = run_id
     _FILE_CACHE.clear()
-    _LATEST_RUN.clear()  # re-ask S3 which run is newest
-    meta = _load_data().get("metadata", {})
+    _TIER1.clear()
+    _LATEST_RUN.clear()
+    data = _load_data()
     return {
         "reloaded": True,
-        "refetched": refetched,
+        "refetched": run_id if refetch else None,
         "requested_run_id": run_id,
-        "run_id": meta.get("run_id"),
-        "n_domains": len(_load_data().get("triage", [])),
+        "run_id": data.get("metadata", {}).get("run_id"),
+        "n_domains": len(data.get("triage", [])),
     }
 
 

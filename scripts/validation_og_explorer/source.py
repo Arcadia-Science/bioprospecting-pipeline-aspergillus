@@ -7,6 +7,7 @@ from pathlib import Path
 import yaml
 from asp_core import layout
 from asp_core.context import RunContext
+from asp_core.inputs import model_uris
 from download_og_bundle import fasta_members
 
 from .data import OG_PATTERN, Bundle, table
@@ -69,12 +70,10 @@ class RunSource(Bundle):
     def model_paths(self, accession):
         if not self.structures:
             return []
-        afdb = self.config["afdb"]
-        root = f"s3://{afdb['bucket']}/{afdb['structures_prefix'].strip('/')}"
-        matches = self.store.files_by_stem(root, ".pdb").get(accession, ())
         result = []
-        for relative in matches:
-            uri = f"{root}/{relative}"
+        for uri in model_uris(self.store, self.config, accession):
+            prefix = self.config["afdb"]["structures_prefix"].strip("/")
+            relative = uri.removeprefix(f"s3://{self.config['afdb']['bucket']}/{prefix}/")
             path = self._get(f"shared/structures/{relative}", uri)
             if path is None:
                 # An object disappearing after inventory is a retrieval failure,

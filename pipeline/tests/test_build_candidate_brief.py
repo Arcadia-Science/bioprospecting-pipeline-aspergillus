@@ -229,3 +229,101 @@ def test_scaffold_pins_run_and_candidate(tmp_path, monkeypatch):
     args.run_id, args.accession = None, "ACC2"
     with pytest.raises(SystemExit, match="candidate differs"):
         bcb._resolve_context(args)
+
+
+@pytest.fixture
+def cohort_file(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "asp-core/tests"))
+    from asp_core.cohort import create
+    from test_cohort import dataset
+
+    d = dataset(run=bcb.RunContext.from_value("runA").run_root)
+    path = tmp_path / "cohort.json"
+    path.write_text(json.dumps(create([d])))
+    return path
+
+
+def test_cohort_pins_run_without_discovery(cohort_file, monkeypatch):
+    args = _Args()
+    args.cohort = str(cohort_file)
+    args.og, args.domain, args.accession = "OG0000001", "domain1", "P1"
+    monkeypatch.setenv("OUTLIER_RUN_ID", "unrelated-run")
+    monkeypatch.setattr(bcb, "_discover_run", lambda: pytest.fail("do not discover a cohort run"))
+    with pytest.raises(SystemExit, match="differs"):
+        bcb._resolve_context(args)
+    monkeypatch.delenv("OUTLIER_RUN_ID")
+    assert bcb._resolve_context(args).run_id == "runA"
+    args.run_id = "wrong"
+    with pytest.raises(SystemExit, match="exactly one"):
+        bcb._resolve_context(args)
+
+
+def test_cohort_report_rejects_changed_artifacts(cohort_file, tmp_path):
+    packet = bcb.handoff.candidate(
+        bcb.handoff.load(cohort_file), "runA", "OG0000001", "domain1", "P1"
+    )
+    bcb._check_validation_artifacts(packet, [1, 2], ">P1\nA-C\n")
+    with pytest.raises(ValueError, match="span differs"):
+        bcb._check_validation_artifacts(packet, [3, 4], ">P1\nAC\n")
+    with pytest.raises(ValueError, match="sequence differs"):
+        bcb._check_validation_artifacts(packet, [1, 2], ">P1\nDE\n")
+    model = tmp_path / "model.pdb"
+    model.write_text("changed model")
+    with pytest.raises(ValueError, match="model differs"):
+        bcb._check_validation_artifacts(packet, [1, 2], ">P1\nAC\n", model)
+    assert "Saved validation cohort" in bcb.rcb._validation_cohort({"validation_cohort": packet})
+
+
+def test_cohort_scaffold_uses_saved_run_configuration(cohort_file, tmp_path, monkeypatch):
+    out = tmp_path / "brief.json"
+    config = Path(__file__).resolve().parents[2] / "pipeline/pipeline.yaml"
+
+    class Store:
+        def get(self, uri):
+            assert uri == bcb.layout.uri("runA", "provenance/pipeline.yaml")
+            return config, {}
+
+    monkeypatch.setattr(bcb, "_artifact_store", lambda: Store())
+    monkeypatch.setattr(
+        bcb,
+        "_summary_row",
+        lambda *a: {
+            "og": "OG0000001",
+            "domain": "domain1",
+            "accession": "P1",
+            "domain_start": "1",
+            "domain_end": "2",
+        },
+    )
+    monkeypatch.setattr(
+        bcb, "_s3_text", lambda uri: ">P1\nAC\n" if uri.endswith(".aln") else "column\n"
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "build_candidate_brief.py",
+            "--og",
+            "OG0000001",
+            "--domain",
+            "domain1",
+            "--accession",
+            "P1",
+            "--cohort",
+            str(cohort_file),
+            "--init-brief",
+            str(out),
+            "--no-structure",
+            "--cache-dir",
+            str(tmp_path / "cache"),
+        ],
+    )
+    assert bcb.main() == 0
+    brief = json.loads(out.read_text())
+    assert brief["run_context"]["run_id"] == "runA"
+    assert brief["validation_reference"]["data_fingerprint"] == "a" * 64
+    args = _Args()
+    args.brief = str(out)
+    args.og, args.domain, args.accession = "OG0000001", "domain1", "P1"
+    with pytest.raises(SystemExit, match="requires --cohort"):
+        bcb._resolve_context(args)

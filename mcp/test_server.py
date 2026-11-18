@@ -229,9 +229,11 @@ def _isolate_env(monkeypatch, tmp_path):
     monkeypatch.setenv("OUTLIER_CACHE_DIR", str(tmp_path / "cache"))
     server._FILE_CACHE.clear()
     server._LATEST_RUN.clear()
+    server._TIER1.clear()
     yield
     server._FILE_CACHE.clear()
     server._LATEST_RUN.clear()
+    server._TIER1.clear()
 
 
 def _write_local_run(tmp_path, run_id: str | None) -> str:
@@ -251,14 +253,14 @@ def _s3_key_for(run_id: str, key: str) -> str:
 
 
 def _fake_downloader(objects: dict[str, bytes]):
-    """boto3 stand-in whose download_file serves `objects` keyed by S3 key."""
+    """Revision-aware S3 stand-in; supports in-place source changes."""
 
     class _Client:
-        def download_file(self, Bucket, Key, Filename):  # noqa: N803
-            if Key not in objects:
-                raise RuntimeError(f"NoSuchKey: {Key}")
-            with open(Filename, "wb") as fh:
-                fh.write(objects[Key])
+        def head_object(self, **kwargs):
+            return _fake_boto3_client(objects.get(kwargs["Key"]))("s3").head_object(**kwargs)
+
+        def get_object(self, **kwargs):
+            return _fake_boto3_client(objects.get(kwargs["Key"]))("s3").get_object(**kwargs)
 
     return lambda service: _Client()
 
@@ -271,16 +273,40 @@ def test_requested_run_id_treats_blank_as_unset(monkeypatch):
     assert server._requested_run_id() == "2026_08_trial40"
 
 
-def test_reload_refetch_clears_run_context_cache(monkeypatch, tmp_path):
+def test_reload_revalidates_session_snapshot(monkeypatch):
     monkeypatch.setenv("OUTLIER_RUN_ID", "testrun")
-    monkeypatch.setenv("OUTLIER_CACHE_DIR", str(tmp_path))
-    folder = server.RunContext.from_value("testrun").cache_directory(tmp_path)
-    folder.mkdir(parents=True)
-    source = folder / "outlier_summary.csv"
-    source.write_text("old")
-    monkeypatch.setattr(server, "_load_data", lambda: {"metadata": {"run_id": "testrun"}})
-    assert server.reload(refetch=True)["refetched"] == "testrun"
-    assert not source.exists()
+    key = _s3_key_for("testrun", server.layout.outlier_summary_key())
+    objects = {key: (_CSV_HEADER + _CSV_ROW).encode()}
+    monkeypatch.setattr(boto3, "client", _fake_downloader(objects))
+    assert len(server._load_data()["triage"]) == 1
+    objects[key] = _CSV_HEADER.encode()
+    assert len(server._load_data()["triage"]) == 1  # pinned within the session
+    assert server.reload(refetch=True)["n_domains"] == 0
+    assert len(server._load_data()["triage"]) == 0
+    del objects[key]
+    with pytest.raises(FileNotFoundError):
+        server.reload()
+
+
+def test_tier1_access_denied_never_falls_back(monkeypatch):
+    from botocore.exceptions import ClientError
+
+    def denied(uri):
+        raise ClientError({"Error": {"Code": "AccessDenied"}}, "HeadObject")
+
+    monkeypatch.setattr(server, "_artifact_path", denied)
+    with pytest.raises(ClientError, match="AccessDenied"):
+        server._fetch_tier1_for_run("runA")
+
+
+def test_tier1_rejects_mismatched_remote_sidecar(monkeypatch):
+    objects = {
+        _s3_key_for("runA", server.layout.outlier_summary_key()): (_CSV_HEADER + _CSV_ROW).encode(),
+        _s3_key_for("runA", server.layout.outlier_summary_meta_key()): b'{"run_id":"runB"}',
+    }
+    monkeypatch.setattr(boto3, "client", _fake_downloader(objects))
+    with pytest.raises(ValueError, match="sidecar run differs"):
+        server._fetch_tier1_for_run("runA")
 
 
 def test_local_source_used_when_its_sidecar_matches_the_request(monkeypatch, tmp_path):
@@ -377,6 +403,7 @@ def test_discovery_picks_the_most_recently_published_run(monkeypatch):
     import datetime as dt
 
     server._LATEST_RUN.clear()
+    server._TIER1.clear()
     runs = {"2026_08_e5920fa": dt.datetime(2026, 8, 1), "2026_08_trial40": dt.datetime(2026, 8, 2)}
 
     class _Client:
@@ -1112,3 +1139,47 @@ def test_summary_exposes_loaded_run_without_human_mapping(monkeypatch):
     assert result["run_context"]["run_id"] == "full-cohort"
     assert result["property_schema_version"] == 1
     assert result["n_with_human_ortholog_map"] == 0
+
+
+def test_cohort_tools_do_not_load_current_run_or_contact_s3(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "asp-core/tests"))
+    from asp_core.cohort import create
+    from test_cohort import dataset
+
+    d = dataset("domain1_copy2", 3)
+    ref = {
+        **{k: d[k] for k in ("run", "og", "domain")},
+        "protein_id": d["records"][0]["protein_id"],
+    }
+    path = tmp_path / "saved.json"
+    path.write_text(json.dumps(create([d], [ref])))
+    monkeypatch.setattr(server, "_load_data", lambda: pytest.fail("no triage run required"))
+    monkeypatch.setattr(boto3, "client", lambda *a: pytest.fail("offline evidence"))
+    assert server.get_validation_cohort(str(path))["n_selected"] == 1
+    page = server.list_validation_members(str(path), d["run"], d["og"], d["domain"], limit=1)
+    assert page["members"][0]["selected"]
+    packet = server.get_validation_candidate(str(path), d["run"], d["og"], d["domain"], "P1")
+    assert packet["domain_span"] == [3, 4]
+    assert packet["provenance"]["fingerprint"] == "b" * 64
+
+
+def test_orthogroups_cache_follows_source_uri(monkeypatch):
+    objects = {"a/Orthogroups.txt": b"first", "b/Orthogroups.txt": b"second"}
+    monkeypatch.setattr(boto3, "client", _fake_downloader(objects))
+    from pathlib import Path
+
+    monkeypatch.setenv("OUTLIER_ORTHOGROUPS_URI", "s3://bucket/a/Orthogroups.txt")
+    assert Path(server._ensure_orthogroups_local()).read_text() == "first"
+    monkeypatch.setenv("OUTLIER_ORTHOGROUPS_URI", "s3://bucket/b/Orthogroups.txt")
+    assert Path(server._ensure_orthogroups_local()).read_text() == "second"
+
+
+def test_implicit_cwd_summary_does_not_override_remote_run(monkeypatch, tmp_path):
+    _write_local_run(tmp_path, "runA")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("OUTLIER_RUN_ID", "runA")
+    key = _s3_key_for("runA", server.layout.outlier_summary_key())
+    monkeypatch.setattr(boto3, "client", _fake_downloader({key: _CSV_HEADER.encode()}))
+    assert server._load_data()["triage"] == []

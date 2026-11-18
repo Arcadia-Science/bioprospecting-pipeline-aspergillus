@@ -1045,6 +1045,13 @@ def _structure_block(
     return css, section, scripts
 
 
+def _validation_cohort(detail):
+    from asp_core.handoff import property_table
+
+    packet = (detail or {}).get("validation_cohort")
+    return property_table(packet) if packet else ""
+
+
 def build(
     brief: dict,
     div: dict | None,
@@ -1135,6 +1142,7 @@ def build(
         _evidence(brief.get("evidence", []), accessible=_acc),  # under Summary
         _applied(brief.get("applied", [])),  # under Summary
         _literature(brief.get("literature", [])),  # under Summary (un-numbered)
+        _validation_cohort(detail),
         _domain_details_head(),  # "Domain details" banner — parent of items 1–9 below
         # Auto-derived from the run (like the figure/viewers), not authored in
         # brief.json: the per-property physchem z-scores + what made it an outlier.

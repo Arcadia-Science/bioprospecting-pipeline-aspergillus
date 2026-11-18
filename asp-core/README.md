@@ -70,3 +70,10 @@ Install editable into every environment that reads pipeline outputs:
 ```
 pip install -e asp-core/
 ```
+
+Saved cohort evidence for MCP and report writing is available through
+`asp_core.handoff`: bounded context/member indexes, exact candidate packets,
+and `python -m asp_core.handoff cohort.json --out evidence.md`. It uses only the
+standard library and never recalculates properties or contacts S3. Full-model
+source discovery in `asp_core.inputs` uses the saved configuration and shared
+artifact inventories; nonidentical duplicate models are rejected by reports.
