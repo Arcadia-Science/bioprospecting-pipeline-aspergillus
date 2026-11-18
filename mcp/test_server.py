@@ -1067,3 +1067,26 @@ def test_rescaled_query_and_detail_use_selected_scores_and_copy(monkeypatch):
     assert detail["axes"]["physchem"]["z"] is None
     assert detail["structure_confidence"] == "domain2_copy2"
     assert "Incomplete" in detail["interpretation"]
+
+
+def test_scoping_preserves_copy_and_rejects_ambiguous_custom_template(monkeypatch):
+    monkeypatch.delenv("OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE", raising=False)
+    uri = server._domain_scoping_uri("divergent", "OG1", "domain1_copy2", "run1")
+    assert uri.endswith("domain_scoping/OG1_domain1_copy2_divergent.csv")
+    monkeypatch.setenv("OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE", "s3://b/{og}_domain{n}_{kind}.csv")
+    with pytest.raises(ValueError, match="must use"):
+        server._domain_scoping_uri("divergent", "OG1", "domain1_copy2", "run1")
+    monkeypatch.setenv("OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE", "s3://b/{og}_{label}_{kind}.csv")
+    assert server._domain_scoping_uri("divergent", "OG1", "domain1_copy2", "run1") == (
+        "s3://b/OG1_domain1_copy2_divergent.csv"
+    )
+
+
+def test_summary_exposes_loaded_run_without_human_mapping(monkeypatch):
+    monkeypatch.setattr(
+        server, "_load_data", lambda: {"metadata": {"run_id": "full-cohort"}, "triage": []}
+    )
+    result = server.get_outlier_summary()
+    assert result["run_context"]["run_id"] == "full-cohort"
+    assert result["property_schema_version"] == 1
+    assert result["n_with_human_ortholog_map"] == 0

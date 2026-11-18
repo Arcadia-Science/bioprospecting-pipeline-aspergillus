@@ -46,6 +46,14 @@ import random
 import sys
 from pathlib import Path
 
+from asp_core.context import (
+    DomainId,
+    RunContext,
+    explicit_run_id,
+    latest_published_run,
+    resolve_run,
+)
+from asp_core.properties import feature_definitions
 from asp_core.selection import selected_flag, selected_score, selection_fields
 
 sys.path.insert(0, "scripts")
@@ -58,12 +66,8 @@ import render_candidate_brief as rcb  # noqa: E402
 # definition, shared with the pipeline's paths.py and mcp/server.py.
 from asp_core import layout  # noqa: E402
 
-# The core (prop, short label, full description) definitions come from ONE source â
-# the pipeline package's `lib/figures._PHYS_DRIVER_FEATURES` (the gallery's per-outlier
-# driver panel) â so the brief and the gallery can't drift. The brief-only one-line
-# hover gloss per property lives in the local `_PHYS_DRIVER_DESC` map below. Every prop
-# has a `{prop}_z` column in outlier_summary.csv.
-# _PHYS_DRIVER_FEATURES is (prop, short label, full description); imported late, by its docs above.
+# Compact driver labels keep their established emission order. Scientific
+# explanations are shared with the explorer through asp_core.properties.
 from asp_core.features import PHYS_DRIVER_FEATURES as _PHYS_DRIVER_FEATURES  # noqa: E402
 from asp_core.modality import (  # noqa: E402
     MODALITY_ORDER,
@@ -71,24 +75,10 @@ from asp_core.modality import (  # noqa: E402
     parse_protein_signature,
 )
 
-#: brief-only scientific gloss per property, keyed by `prop`; shown on hover in the
+#: Shared scientific explanation per property, keyed by `prop`; shown on hover in the
 #: "what made this domain an outlier" summary.
-_PHYS_DRIVER_DESC = {
-    "charge_at_pH_7": "Net charge of the whole domain at neutral pH — sets its overall electrostatic sign.",
-    "isoelectric_point": "The pH at which the domain carries no net charge — its acid/base character.",
-    "gravy_kyte_doolittle": "Average Kyte–Doolittle hydrophobicity of all residues — higher is more hydrophobic.",
-    "aromaticity": "Fraction of aromatic residues (Phe/Trp/Tyr) — π-stacking and hydrophobic packing.",
-    "flexibility_mean": "Mean Vihinen backbone flexibility — higher suggests a more mobile, less rigid chain.",
-    "instability_index": "Guruprasad index estimating in-vitro stability — above ~40 predicts an unstable protein.",
-    "molar_ext_coeff_reduced": "Predicted A280 molar extinction (reduced Cys) — tracks Trp/Tyr content, used for quantitation.",
-    "acid_charge_shift": "Net charge gained from pH 7 to pH 3 — how strongly the domain re-protonates under acid.",
-    "cys_fraction": "Fraction of cysteine residues — a proxy for disulfide bonding and redox sensitivity.",
-    "glyc_sequon_density": "Density of N-X-S/T sequons — the potential N-linked glycosylation sites.",
-    "surface_charge_at_pH7": "Net charge of only the solvent-exposed residues — governs surface electrostatics and binding.",
-    "surface_gravy": "Hydrophobicity of the exposed surface — higher means stickier, more hydrophobic surface patches.",
-    "frac_charged_surface": "Fraction of surface residues that are charged — relates to solubility and interaction propensity.",
-    "n_salt_bridges_per100": "Ion pairs per 100 residues — electrostatic contacts that often add thermostability and rigidity.",
-}
+_PHYS_DRIVER_DESC = {f["key"]: f["description"] for f in feature_definitions()}
+
 #: SwissProt-style accessions (reviewed) sort ahead as slice references.
 _SWISSPROT = ("O", "P", "Q")
 
@@ -173,23 +163,38 @@ def _accession_from_header(h: str) -> str:
     return parts[1] if len(parts) >= 2 else h.split()[0]
 
 
+def _discover_run():
+    import boto3
+
+    return latest_published_run(boto3.client("s3"))
+
+
+def _resolve_context(args) -> RunContext:
+    """Pin a saved brief, otherwise use flag, environment, then published S3 run."""
+    brief = getattr(args, "brief", None)
+    saved = json.loads(Path(brief).read_text()) if brief else {}
+    try:
+        context = resolve_run(
+            explicit=args.run_id,
+            environment=os.environ.get("OUTLIER_RUN_ID"),
+            recorded=saved.get("run_context"),
+            discover=_discover_run,
+        )
+        explicit_run_id(context.run_root)  # brief inputs currently use the default root
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    candidate = saved.get("candidate")
+    if candidate and candidate != {
+        "og": args.og,
+        "domain": DomainId.parse(args.domain).label,
+        "accession": args.accession,
+    }:
+        raise SystemExit("Requested candidate differs from the saved brief context")
+    return context
+
+
 def _resolve_run_id(args) -> str:
-    """The run this brief is built from: --run-id, else OUTLIER_RUN_ID (the same
-    variable that points the MCP server at a run, so the tool you scoped with and
-    the tool you report with cannot disagree), else the local gallery's sidecar,
-    else the run lock."""
-    if args.run_id:
-        return args.run_id
-    env_run = (os.environ.get("OUTLIER_RUN_ID") or "").strip()
-    if env_run:
-        return env_run
-    meta = Path(_LOCAL_SUMMARY_META)
-    if meta.exists():
-        return json.loads(meta.read_text()).get("run_id", "")
-    lock = Path("data/summaries/pipeline.lock")
-    if lock.exists():
-        return json.loads(lock.read_text()).get("run_id", "")
-    raise SystemExit("Could not resolve run_id; pass --run-id or set OUTLIER_RUN_ID.")
+    return _resolve_context(args).run_id
 
 
 _LOCAL_SUMMARY_CSV = "data/figures/outlier_summary.csv"
@@ -339,9 +344,16 @@ def _uniprot_func_features(acc: str) -> tuple[list[tuple[str, int, int | None]],
     return out, (rec.get("sequence") or {}).get("value", "")
 
 
-def _aln_rows(pipe: str, og: str, n: int, cache) -> dict:
+def _alignment_path(cache, pipe, og, domain):
+    return (
+        RunContext.from_value(pipe).cache_directory(cache)
+        / f"{og}_{DomainId.parse(domain).label}.aln"
+    )
+
+
+def _aln_rows(pipe: str, og: str, n: int | str, cache) -> dict:
     """{accession: aligned_seq} for a domain's MSA (cached from S3)."""
-    p = cache / f"{og}_domain{n}.aln"
+    p = _alignment_path(cache, pipe, og, n)
     text = (
         p.read_text()
         if p.exists()
@@ -349,6 +361,9 @@ def _aln_rows(pipe: str, og: str, n: int, cache) -> dict:
     )
     if not text:
         return {}
+    if not p.exists():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
     rows, acc = {}, None
     for ln in text.splitlines():
         if ln.startswith(">"):
@@ -360,19 +375,19 @@ def _aln_rows(pipe: str, og: str, n: int, cache) -> dict:
 
 
 def _spans_by_domain(og: str, run_id: str) -> dict:
-    """{domain_number: {accession: (start, end)}} from THIS run's outlier_summary."""
+    """{exact_domain_label: {accession: (start, end)}} from THIS run's outlier_summary."""
     out: dict = {}
     for r in _summary_rows(run_id):
         if r.get("og") != og:
             continue
-        nd = "".join(ch for ch in (r.get("domain") or "") if ch.isdigit())
+        nd = DomainId.parse(r["domain"]).label
         s, e = _fint(r.get("domain_start")), _fint(r.get("domain_end"))
         if nd and s is not None and e is not None:
-            out.setdefault(int(nd), {})[r["accession"]] = (s, e)
+            out.setdefault(nd, {})[r["accession"]] = (s, e)
     return out
 
 
-def _pick_func_ref(og: str, brief_n: int, pipe: str, cache) -> str | None:
+def _pick_func_ref(og: str, brief_n: int | str, pipe: str, cache) -> str | None:
     """Auto-pick a reviewed reference: a SwissProt-style member of THIS OG (present
     in the domain MSA) whose UniProt record carries active/binding sites. Prefer
     O/P/Q-prefixed accessions; cap the UniProt probes so it stays cheap."""
@@ -402,6 +417,7 @@ def resolve_functional_sites(og, acc, brief_n, brief_span, pipe, cache, func_ref
         partner residue in the SAME frame, else None)
       * viewer_marks: ALL sites across the chain (for the 3D viewer)
       * ref_used: the accession the sites came from (the focal itself in case 1)."""
+    brief_n = DomainId.parse(brief_n).label
     s0, s1 = (brief_span or [None, None])[0], (brief_span or [None, None])[1]
 
     def _label(aa, r, kind):
@@ -651,7 +667,7 @@ def build_struct(struct_rows, accession, og, domain, *, metadata=None) -> dict:
     }
 
 
-def _load_domain_distmat(pipe: str, og: str, n: int) -> dict[str, dict[str, float]] | None:
+def _load_domain_distmat(pipe: str, og: str, n: int | str) -> dict[str, dict[str, float]] | None:
     """Per-domain patristic distance matrix from the run (the domain-specific tree),
     as {row_accession: {col_accession: distance}}. None if unavailable."""
     txt = _s3_text(layout.join(pipe, layout.domain_patristic_matrix_key(og, n)))
@@ -708,7 +724,7 @@ def pick_slice_members(
     accession: str,
     *,
     og: str | None = None,
-    n: int | None = None,
+    n: int | str | None = None,
     pipe: str | None = None,
     k_each: int = 3,
 ) -> tuple[list[str], dict[str, str]]:
@@ -809,6 +825,9 @@ def _init_brief(detail, out_path):
         "applied": [{"domain": "TODO", "note": "TODO — tie to the family's established role"}],
         "footer": f"Frame: {detail['og']} {detail['domain']}, accession {detail['accession']}.",
     }
+    if detail.get("run_context"):
+        skeleton["run_context"] = detail["run_context"]
+        skeleton["candidate"] = {key: detail[key] for key in ("og", "domain", "accession")}
     Path(out_path).write_text(json.dumps(skeleton, indent=2))
     print(f"wrote starter {out_path} — fill the TODOs, then re-run with --brief {out_path}")
 
@@ -833,7 +852,9 @@ def main() -> int:
     ap.add_argument("--og", required=True)
     ap.add_argument("--domain", required=True, help="e.g. domain1")
     ap.add_argument("--accession", required=True)
-    ap.add_argument("--run-id", help="default: from data/figures/outlier_summary.meta.json")
+    ap.add_argument(
+        "--run-id", help="default: OUTLIER_RUN_ID, saved brief context, or latest published S3 run"
+    )
     ap.add_argument("--brief", help="content brief.json (the judgment); omit with --init-brief")
     ap.add_argument(
         "--init-brief", metavar="PATH", help="scaffold a starter content brief.json and exit"
@@ -870,10 +891,10 @@ def main() -> int:
     from aspergillus_bioutility.lib import domain_common as ds
 
     og, dom, acc = args.og, args.domain, args.accession
-    n = "".join(ch for ch in dom if ch.isdigit())
-    run_id = _resolve_run_id(args)
-    pipe = layout.run_root(run_id)
-    cache = Path(args.cache_dir)
+    n = dom = DomainId.parse(dom).label
+    context = _resolve_context(args)
+    run_id, pipe = context.run_id, context.run_root
+    cache = context.cache_directory(args.cache_dir)
     cache.mkdir(parents=True, exist_ok=True)
     print(f"run_id={run_id}  {og}/{dom}/{acc}")
 
@@ -887,7 +908,7 @@ def main() -> int:
     scons_text = _s3_text(layout.join(pipe, layout.domain_structural_conservation_key(og, n)))
     if not aln_text or not div_text:
         raise SystemExit("Missing MSA or divergent table on S3 — has the domain_scoping stage run?")
-    aln_path = cache / f"{og}_domain{n}.aln"
+    aln_path = _alignment_path(args.cache_dir, pipe, og, n)
     aln_path.write_text(aln_text)
     n_seqs = sum(1 for ln in aln_text.splitlines() if ln.startswith(">"))
 
@@ -904,6 +925,7 @@ def main() -> int:
     # --- derive the MCP-shaped JSONs -------------------------------------------
     plddt = _plddt_over_span(pdb_path.read_text(), span[0], span[1]) if full_pdb else None
     detail = build_detail(row, span, plddt)
+    detail["run_context"] = context.to_dict()
     if args.init_brief:
         _init_brief(detail, args.init_brief)
         return 0
@@ -1081,7 +1103,7 @@ def main() -> int:
     fsites_track, fsites_viewer, fref = [], [], None
     if (args.func_ref or "").lower() != "none":
         fsites_track, fsites_viewer, fref = resolve_functional_sites(
-            og, acc, int(n) if n else 0, span, pipe, cache, args.func_ref, run_id
+            og, acc, n, span, pipe, Path(args.cache_dir), args.func_ref, run_id
         )
         if fref:
             print(

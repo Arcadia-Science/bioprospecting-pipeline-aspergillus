@@ -22,7 +22,12 @@ python scripts/serve_validation_og_explorer.py \
 
 Open **http://127.0.0.1:8765**, enter an OG such as `OG0001443`, then choose a
 domain. The run field accepts another explicit run ID or a complete `s3://` run
-prefix. No implicit “latest” run is used.
+prefix. No implicit “latest” run is used. The shared `asp_core.context` validator
+normalizes these inputs, including custom S3 roots. Property payloads record the
+run context, property vocabulary version, and the exact pipeline score field
+(`physchem_peripherality_z`, basis `z`). These metadata do not change eligibility,
+property values, or flags. The shared property definitions are included in the
+calculation cache fingerprint.
 
 The app uses the normal boto3 credential chain on your machine. It only reads
 S3; it does not upload results or change the run. First use of an OG downloads a

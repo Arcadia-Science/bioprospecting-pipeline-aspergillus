@@ -101,6 +101,9 @@ def test_exact_copy_cohorts_and_full_sequence_flags(bundle, tmp_path):
         dict(id="domain1_copy2", eligible=7),
     ]
     first, copy = build(bundle, tmp_path), build(bundle, tmp_path, "domain1_copy2")
+    assert first["provenance"]["score_field"] == "physchem_peripherality_z"
+    assert first["provenance"]["score_basis"] == "z"
+    assert first["provenance"]["run_context"]["run_root"] == "s3://example/run-1"
     assert [r["accession"] for r in first["records"]] == ["P0", "P1", "P2", "P3", "P4", "P5", "P7"]
     assert all(r["start"] == 20 and r["domain"] == "domain1_copy2" for r in copy["records"])
     assert all(r["values"]["domain"]["length"] == 19 for r in first["records"])

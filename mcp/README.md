@@ -215,3 +215,42 @@ Regenerate the triage export and figures to refresh saved artifacts.
 - SHAP values are signed isolation-path-length contributions. Displayed shares represent positive model attribution, not fractions of a biochemical effect or additive anomaly scores.
 - Divergence queries require the table's `.meta.csv` generation bounds, including for empty tables. More inclusive thresholds are rejected. Older tables require a `domain_scoping` rerun; structural results also expose the fixed background RMSF ceiling.
 - Literature packet hashes include driver direction and modality signature. Existing assessments with older hashes become stale; papers remain stored. Small score changes within a direction do not invalidate assessments.
+
+## Run context and candidate briefs
+
+`get_outlier_summary` includes the loaded `run_context` and property vocabulary
+version. Existing metadata and scientific score fields are preserved. Without
+an explicit local source or `OUTLIER_RUN_ID`, discovery selects the newest
+published summary by its S3 modification time (run-ID ordering breaks ties).
+Discovery is memoized until `reload()`. A failed access check does not select
+from only the readable subset of runs.
+
+The brief builder now uses `--run-id`, then `OUTLIER_RUN_ID`, then a saved brief's
+context, then the same published-run discovery. It no longer silently selects
+the local gallery's sidecar or pipeline lock. An explicit run that conflicts
+with a saved context is rejected. Use the MCP summary's run ID when starting a
+brief to keep both tools on the same run:
+
+```bash
+python scripts/build_candidate_brief.py --run-id RUN_ID \
+  --og OG0001458 --domain domain1 --accession ACCESSION \
+  --init-brief briefs/content.json
+```
+
+New scaffold JSON records the run and exact OG/domain/accession; rendering rejects
+a different candidate. Older JSON without these fields still works, but cannot
+verify its original context: pass its original `--run-id` explicitly. Explorer
+and bundle commands continue to require an explicit run or an existing bundle;
+they do not discover a default run.
+
+Brief caches and downloaded MCP summary caches are namespaced by the complete
+run root. Legacy flat brief caches are left on disk but are no longer reused.
+This prevents reuse across runs; it does not detect every overwrite within one
+run. Immutable/version-aware artifact reuse is a later integration step.
+
+Domain keys preserve `domainN_copyK` exactly. Missing copy-specific scoping or
+alignment artifacts are not replaced with a base-domain file. Custom
+`OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE` values must use `{label}` for copy requests
+(e.g. `{og}_{label}_{kind}.csv`); legacy `domain{n}` templates still work for
+base domains. Human-ortholog annotations remain optional context, not a
+requirement for these consumers.

@@ -12,13 +12,16 @@ from pathlib import Path
 
 import numpy as np
 import yaml
+from asp_core import properties as property_definitions
+from asp_core.context import DomainId, RunContext
+from asp_core.properties import PROPERTY_SCHEMA_VERSION
 from aspergillus_bioutility.lib import domain_properties as dp
 from aspergillus_bioutility.lib import structure_properties as sp
 from Bio import SeqIO
 from download_og_bundle import load_manifest, local_path
 from scipy.stats import rankdata
 
-from .features import FEATURES, KEYS
+from .features import KEYS
 
 OG_PATTERN = re.compile(r"OG\d{7}\Z")
 DOMAIN_PATTERN = re.compile(r"domain\d+(?:_copy\d+)?\Z")
@@ -50,7 +53,10 @@ def identity(score):
     parts = score["protein_id"].split("|")
     if len(parts) != 4 or not DOMAIN_PATTERN.fullmatch(parts[1]):
         raise ValueError(f"Unsupported scored domain identifier: {score['protein_id']}")
+    DomainId.parse(parts[1])
     start, end = map(int, parts[3].split("-"))
+    if start < 1 or end < start:
+        raise ValueError("Invalid domain residue span")
     if score["parent_protein"] != parts[0]:
         raise ValueError("Score accession and protein identifier disagree")
     return parts[0], parts[1], start, end
@@ -297,7 +303,13 @@ def prepare(bundle, domain, cache, models_dir=None, progress=lambda message: Non
             models[acc] = dict(path=str(path), sha256=digest(path))
     code = {
         Path(p).name: digest(p)
-        for p in (__file__, Path(__file__).with_name("features.py"), dp.__file__, sp.__file__)
+        for p in (
+            __file__,
+            Path(__file__).with_name("features.py"),
+            property_definitions.__file__,
+            dp.__file__,
+            sp.__file__,
+        )
     }
     software = {p: version(p) for p in ("biopython", "numpy", "scipy")}
     fingerprint = hashlib.sha256(
@@ -373,15 +385,9 @@ def prepare(bundle, domain, cache, models_dir=None, progress=lambda message: Non
         og=og,
         domain=domain,
         records=records,
-        features=[
-            {
-                **f,
-                "description": f["description"]
-                .replace("0.25", str(threshold))
-                .replace("4 Å", f"{cutoff:g} Å"),
-            }
-            for f in FEATURES
-        ],
+        features=property_definitions.feature_definitions(
+            surface_rel_sasa=threshold, salt_bridge_cutoff=cutoff
+        ),
         summaries=summaries,
         length_bounds=bounds,
         membership_audit=audit,
@@ -389,6 +395,10 @@ def prepare(bundle, domain, cache, models_dir=None, progress=lambda message: Non
             created_utc=datetime.now(UTC).isoformat(),
             fingerprint=fingerprint,
             pipeline_threshold=pipeline_threshold,
+            score_basis="z",
+            score_field="physchem_peripherality_z",
+            property_schema_version=PROPERTY_SCHEMA_VERSION,
+            run_context=RunContext.from_value(b.run).to_dict(),
             surface_rel_sasa=threshold,
             salt_bridge_cutoff=cutoff,
             sources=dict(b.used),

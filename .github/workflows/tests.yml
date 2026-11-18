@@ -36,3 +36,15 @@ jobs:
           pytest pipeline/tests/ asp-core/tests/ \
               -m "not slow and not legacy_data and not s3" \
               --tb=short --color=yes
+
+  mcp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install lightweight MCP environment
+        run: pip install -r mcp/requirements.txt pytest
+      - name: Test MCP without pipeline dependencies
+        run: pytest mcp/test_server.py -q

@@ -15,9 +15,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import boto3
+from asp_core.context import RunContext
 from botocore.config import Config
 from brief_style import root_css
-from download_og_bundle import DEFAULT_ROOT, create_bundle, s3_location
+from download_og_bundle import create_bundle
 from plotly.offline import get_plotlyjs
 
 from .data import Bundle, prepare
@@ -26,15 +27,7 @@ ASSETS = Path(__file__).parent / "assets"
 
 
 def run_root(value):
-    value = value.strip().rstrip("/")
-    if value.startswith("s3://"):
-        bucket, prefix = s3_location(value)
-        if not prefix or any(p in {".", ".."} for p in prefix.split("/")):
-            raise ValueError("Specify a complete S3 run prefix")
-        return f"s3://{bucket}/{prefix}"
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", value) or value in {"auto", "latest"}:
-        raise ValueError("Choose an explicit run ID or S3 run prefix")
-    return f"{DEFAULT_ROOT}/{value}"
+    return RunContext.from_value(value).run_root
 
 
 class Application:

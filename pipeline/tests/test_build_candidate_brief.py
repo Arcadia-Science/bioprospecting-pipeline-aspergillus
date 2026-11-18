@@ -67,7 +67,7 @@ def test_table_for_a_different_run_is_read_from_s3(local_summary, monkeypatch):
     local_summary("2026_07_cleanroom", OTHER_RUN_CSV)
     monkeypatch.setattr(bcb, "_s3_text", lambda uri: CSV)
     spans = bcb._spans_by_domain("OG0001778", "2026_08_trial40")
-    assert spans[1]["ACC1"] == (10, 90)  # requested run, NOT the local (999, 1099)
+    assert spans["domain1"]["ACC1"] == (10, 90)  # requested run, NOT the local (999, 1099)
 
 
 def test_summary_row_selects_from_the_requested_run(local_summary, monkeypatch):
@@ -124,7 +124,8 @@ def test_outlier_run_id_env_is_used_when_no_flag(monkeypatch):
 def test_blank_env_is_ignored(monkeypatch, local_summary):
     monkeypatch.setenv("OUTLIER_RUN_ID", "   ")
     local_summary("2026_07_cleanroom")
-    assert bcb._resolve_run_id(_Args()) == "2026_07_cleanroom"
+    monkeypatch.setattr(bcb, "_discover_run", lambda: "newest_published")
+    assert bcb._resolve_run_id(_Args()) == "newest_published"
 
 
 def test_detail_preserves_distinct_score_sources_without_combining_spans():
@@ -180,3 +181,51 @@ def test_brief_rejects_unknown_or_more_inclusive_bounds():
         ]
         == 2.0
     )
+
+
+def test_alignment_cache_separates_runs_and_exact_copies(tmp_path, monkeypatch):
+    requested = []
+
+    def fetch(uri):
+        requested.append(uri)
+        return ">ACC1\n" + ("AAAA" if "runA/" in uri else "CCCC")
+
+    monkeypatch.setattr(bcb, "_s3_text", fetch)
+    assert bcb._aln_rows("s3://b/runA", "OG1", "domain1_copy2", tmp_path) == {"ACC1": "AAAA"}
+    assert bcb._aln_rows("s3://b/runB", "OG1", "domain1_copy2", tmp_path) == {"ACC1": "CCCC"}
+    bcb._aln_rows("s3://b/runA", "OG1", "domain1_copy2", tmp_path)
+    assert len(requested) == 2  # repeat reads its own cache
+    bcb._aln_rows("s3://b/runA", "OG1", "domain12", tmp_path)
+    assert len(requested) == 3
+    assert requested[0].endswith("OG1_domain1_copy2.aln")
+
+
+def test_spans_keep_copy_identity(local_summary):
+    local_summary("runA", CSV + "OG0001778,domain1_copy2,ACC1,300,390\n")
+    spans = bcb._spans_by_domain("OG0001778", "runA")
+    assert spans["domain1"]["ACC1"] == (10, 90)
+    assert spans["domain1_copy2"]["ACC1"] == (300, 390)
+    assert "domain12" not in spans
+
+
+def test_scaffold_pins_run_and_candidate(tmp_path, monkeypatch):
+    monkeypatch.delenv("OUTLIER_RUN_ID", raising=False)
+    path = tmp_path / "brief.json"
+    detail = dict(
+        og="OG1",
+        domain="domain1_copy2",
+        accession="ACC1",
+        run_context=bcb.RunContext.from_value("runA").to_dict(),
+    )
+    bcb._init_brief(detail, path)
+    args = _Args()
+    args.brief = str(path)
+    args.og, args.domain, args.accession = "OG1", "domain1_copy2", "ACC1"
+    monkeypatch.setattr(bcb, "_discover_run", lambda: pytest.fail("saved run must be pinned"))
+    assert bcb._resolve_context(args).run_id == "runA"
+    args.run_id = "runB"
+    with pytest.raises(SystemExit, match="differs"):
+        bcb._resolve_context(args)
+    args.run_id, args.accession = None, "ACC2"
+    with pytest.raises(SystemExit, match="candidate differs"):
+        bcb._resolve_context(args)

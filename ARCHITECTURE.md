@@ -396,3 +396,23 @@ Log of design decisions and when they were made, so future contributors don't ha
 | 2026-07-28 | **All scientific tunables surfaced into `pipeline.yaml` (`run:` / `analysis:`); tunable CLI flags removed.** Every hardcoded scientific constant + tunable CLI flag / Nextflow param moved into two new `pipeline.yaml` blocks, read through nested typed sub-configs on `Config` (`cfg.run`, `cfg.analysis` — frozen dataclasses in `config.py`). One source of truth; `fingerprint()` now covers the `analysis` tunables + `run.supersplit`/`gating`, so retuning registers as config drift. Access is drill-free: `cfg` already reaches every `process_orthogroup`, so values are read at that boundary and concrete scalars pass into pure helpers (never `cfg` threaded through unrelated layers) — via the existing seams (`Params` built from cfg for domain_splitting, whole-`cfg` into `run_outlier_analysis`, reads inside `process_one_domain`). Single-sourced the values that were duplicated or applied twice: peripherality `z=3.5` (the two compute-time bake sites + triage), `length_sd`/`length_pad_aa`, `MIN_RESIDUES_FOR_TM`, `MIN_MEMBERS_WITH_STRUCTURE`. Removed `--supersplit`, the triage `--top-n`/`--*-z-threshold`/`--rf-threshold`/`--fdr-alpha`, figures `--style`/`--max-per-og`, the Nextflow `supersplit`/`figure_style`/`max_per_og` params, and the Makefile passthroughs; kept dispatch/resource/operational flags. **Kept hardcoded on purpose:** `asp_core/thresholds.py` (DRIVER_*/VMAX — a dependency-free contract the MCP server + brief renderer read out-of-band; moving it to run config would desync them), fixed RNG seeds + the sha1-derived IQ-TREE seed (reproducibility), mathematical constants (`_MAD_SCALE`, MAD/Iglewicz factors), and `MIN_RESIDUES_FOR_TM` (a method floor, single-sourced in `structure_comparison`). Deferred (still hardcoded, low value): `min_length`, `feature_weights`, `few_domain_min_missing`, foldseek `--max-seqs`, `subtype_method`. Verified: 331 fast tests + a one-OG `domain_only` end-to-end run fully cfg-driven. |
 | 2026-09-23 | **Triage ordering is a presentation setting.** `analysis.presentation.triage_sort_by` defaults to `z` and is read by the shared local/Batch triage entry point. `--sort-by` provides a one-invocation override without changing scores or thresholds. Family statistics are computed before copy collapse; raw/effect follow the original-z winner and the scale diagnostic follows the independent rescaled-z winner, falling back to the original winner when older inputs lack rescaled scores. |
 | 2026-09-24 | **One config and current-run drivers.** All Nextflow analysis stages use `params.config`; the retired split-config override is rejected. Reductions read the run-scoped S3 summaries after aggregate uploads finish, avoiding asynchronous local publication. Copy provenance follows original/rescaled score winners into presentation; unknown or differing copies have no shared span. Normal-tail/BH flags remain heuristic, with no calibrated FDR guarantee. Sole complete supersplit seeds retain positional slots but are unscored without independent references; execution failures and limited acquisition runs cannot establish completion. |
+
+## Consumer integration sequence
+
+The post-run tools are being integrated in four independently reviewable steps:
+
+1. **Shared foundations (implemented):** stdlib-only run and exact domain/copy
+   identities, shared property definitions, explicit score-basis provenance,
+   consistent published-run discovery, saved brief pinning and run-isolated
+   caches. Existing score interpretation and cohort eligibility remain intact.
+2. **Artifact access:** share retrieval/inventory, download only the artifacts a
+   consumer needs, and reuse expensive calculations with source/configuration
+   fingerprints. This will replace the explorer's initial full-bundle download.
+3. **Portable cohorts and exports:** one versioned cohort representation feeds
+   selected-property CSV and sequence FASTA, with enough provenance to reopen it.
+4. **MCP and report handoffs:** use those same artifacts and cohorts for domain
+   investigation/report writing, with concise user documentation.
+
+These boundaries apply to full NovelTree OG cohorts as well as selected subsets.
+Human-ortholog mappings and any meeting annotations are optional context; neither
+belongs in core identity, eligibility, artifact access or property calculation.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Archive selected orthogroups without rerunning or filtering their analyses.
 
-Requires boto3 and PyYAML; see docs/og-bundles.md for scope and reproducibility.
+Requires boto3, PyYAML and asp-core; see docs/og-bundles.md for scope and reproducibility.
 """
 
 from __future__ import annotations
@@ -20,12 +20,14 @@ from urllib.parse import urlsplit
 
 import boto3
 import yaml
+from asp_core import layout
+from asp_core.context import RunContext
 from botocore.exceptions import ClientError
 
 LOG = logging.getLogger(__name__)
 OG_ID = re.compile(r"OG\d{7}")
 OG_TOKEN = re.compile(r"(?<![A-Za-z0-9])OG\d{7}(?![A-Za-z0-9])")
-DEFAULT_ROOT = "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline"
+DEFAULT_ROOT = layout.run_root("").rstrip("/")
 
 
 def sha256(path: Path) -> str:
@@ -482,8 +484,8 @@ def code_identity() -> dict:
 
 def create_bundle(client, run_root: str, og_text: str, out: Path, *, include_structures=False):
     ogs = read_ogs(og_text)
-    run_root = run_root.rstrip("/")
-    s3_location(run_root)
+    context = RunContext.from_value(run_root)
+    run_root = context.run_root
     run_files = inventory(client, run_root)
     if "provenance/pipeline.yaml" not in run_files:
         raise ValueError("Run has no saved provenance/pipeline.yaml; cannot resolve its inputs")
@@ -492,6 +494,7 @@ def create_bundle(client, run_root: str, og_text: str, out: Path, *, include_str
         client,
         {
             "run_root": run_root,
+            "run_context": context.to_dict(),
             "orthogroups": ogs,
             "created_utc": datetime.now(UTC).isoformat(),
             "downloader": code_identity(),
@@ -671,12 +674,10 @@ def main(argv=None):
         replay(boto3.client("s3"), args.manifest, args.out)
         manifest = load_manifest(args.out / "manifest.json")
     else:
-        if args.run_id and (
-            not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.run_id)
-            or args.run_id in {"auto", "latest"}
-        ):
-            parser.error("Use an explicit run ID, not auto/latest or a path")
-        root = args.run_root or f"{DEFAULT_ROOT}/{args.run_id}"
+        try:
+            root = RunContext.from_value(args.run_root or args.run_id).run_root
+        except ValueError as exc:
+            parser.error(str(exc))
         manifest = create_bundle(
             boto3.client("s3"),
             root,
