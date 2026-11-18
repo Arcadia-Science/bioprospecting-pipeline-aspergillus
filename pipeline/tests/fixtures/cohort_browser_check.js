@@ -44,6 +44,7 @@
   $('export-scope').value='all';await exportCohort('json');
   assert(JSON.parse(downloads['validation_cohort.json']).core.length===3,'all-run export scope');
   result.textContent=JSON.stringify({ok:true,core:cohort.size,avoid:avoidFlags.size});
- }catch(e){result.textContent=JSON.stringify({ok:false,error:e.stack,status:$('status').textContent});}
+ }catch(e){result.textContent=JSON.stringify({ok:false,error:e.stack,status:document.getElementById('status')?.textContent});}
  document.body.append(result);
+ await fetch('/__cohort_test_result',{method:'POST',headers:{'Content-Type':'application/json'},body:result.textContent});
 })();
