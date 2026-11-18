@@ -3,7 +3,8 @@ const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g
 const coefficient=v=>v===0?'0':Number(v.toPrecision(4)).toString();
 const fmt=v=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString('en-US',{maximumFractionDigits:4}):'Unavailable';
 const config=window.EXPLORER_CONFIG, initial=JSON.parse($('initial-data').textContent);
-const offlineDatasets=initial?.datasets||[];
+let offlineDatasets=initial?.datasets||[];
+const loadedDatasets=new Map(offlineDatasets.map(d=>[ValidationCohort.key(d),d]));
 const css=getComputedStyle(document.documentElement),token=(name,fallback)=>css.getPropertyValue('--'+name).trim()||fallback;
 const THEME={card:token('card','#fff'),ink:token('ink','#09090A'),soft:token('ink-soft','#43413F'),line:token('line','#EBEDE8'),font:token('sans','Arial, sans-serif'),regression:token('mark_struct','#5088C5'),orangeStroke:token('amber-text','#8A4B2F')};
 const DRAGON=token('avoid','#C85152'),LIME='#84cc16',GRAY=token('ink-faint','#6E6763'),ORANGE=token('amber','#F28360');
@@ -76,7 +77,7 @@ function marker(kinds,chosen=false,avoid=false){
 }
 function legend(){return `<span>${marker(['pipeline'])}Pipeline domain outlier</span><span>${marker(['additional'])}Additional ≥2 SD outlier</span><span>${marker(['length'])}Length warning</span><span>${marker([],true)}Core selected</span><span>${marker([],false,true)}Flagged to avoid core</span><span>Box = combined flags for one protein</span>`;}
 function status(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error);}
-function setBusy(value){busy=value;for(const id of ['open','domain','run','og','offline-og'])$(id).disabled=value||((config.local||config.offline)&&id==='run')||(config.offline&&id==='og')||(config.offline&&!offlineDatasets.length&&['open','domain'].includes(id));}
+function setBusy(value){busy=value;for(const id of ['open','domain','run','og','offline-og','open-cohort'])$(id).disabled=value||((config.local||config.offline)&&id==='run')||(config.offline&&id==='og')||(config.offline&&!offlineDatasets.length&&['open','domain'].includes(id));}
 async function job(request){
  if(config.offline){
   const pool=offlineDatasets.length?offlineDatasets:(initial?.data?[initial.data]:[]),matches=pool.filter(d=>d.run===request.run&&d.og===request.og);
@@ -105,6 +106,10 @@ async function loadDomain(){
  const data=await job({run:$('run').value,og:$('og').value,domain:$('domain').value});await install(data);
 }
 async function install(data){
+ const key=ValidationCohort.key(data),previous=loadedDatasets.get(key);
+ const referenced=[...cohort.values()].some(item=>ValidationCohort.key(item.data)===key)||[...avoidFlags.values()].some(item=>ValidationCohort.key(item)===key);
+ if(previous&&referenced&&previous.provenance.fingerprint!==data.provenance.fingerprint){$('explorer').hidden=false;throw Error('This dataset has changed. Save your cohort, then clear its selections and avoid flags before loading the new data.');}
+ loadedDatasets.set(key,data);
  D=data;F=Object.fromEntries(D.features.map(f=>[f.key,f]));
  for(const [id,defaultValue] of [['feature','gravy_kyte_doolittle'],['x-feature','gravy_kyte_doolittle'],['y-feature','isoelectric_point']]){
   const prior=$(id).value;$(id).innerHTML=D.features.map(f=>`<option value="${f.key}">${esc(f.label)} · ${esc(f.unit)}</option>`).join('');$(id).value=F[prior]?prior:defaultValue;
@@ -204,28 +209,54 @@ async function render(){
 }
 function csv(records){if(!records.length)return '';const columns=[...new Set(records.flatMap(Object.keys))],quote=v=>'"'+String(v??'').replaceAll('"','""')+'"';return [columns.map(quote).join(','),...records.map(r=>columns.map(k=>quote(r[k])).join(','))].join('\r\n');}
 function download(text,name,type='text/plain'){const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
-function exportCohort(kind){
- const items=exportRows();if(!items.length)return;
- if(kind==='csv'){
-  const rows=items.flatMap(({record:r,data:d})=>['domain','full'].flatMap(s=>d.features.map(f=>({run:d.run,og:d.og,domain:d.domain,accession:r.accession,protein_id:r.protein_id,organism:r.organism,domain_start:r.start,domain_end:r.end,scale:s,property:f.key,value:r.values[s][f.key],percentile:r.stats[s][f.key]?.percentile,z:r.stats[s][f.key]?.z,property_unusual:r.stats[s][f.key]?.unusual??false,additional_outlier:!r.pipeline_outlier&&!!r.stats[s][f.key]?.unusual,pipeline_domain_outlier:r.pipeline_outlier,saved_physchem_score:r.physchem_z,pipeline_threshold:d.provenance.pipeline_threshold,full_length:r.sequence.length,full_length_warning:r.full_length_outlier,length_lower:d.length_bounds.lower,length_upper:d.length_bounds.upper,structure_status:r.structure_status,data_fingerprint:d.provenance.fingerprint}))));
-  download(csv(rows),'selected_properties.csv','text/csv');
- }else{
-  const domain=$('fasta-scale').value==='domain',seen=new Set(),fasta=[];
-  for(const {record:r,data:d} of items){const key=JSON.stringify([d.run,d.og,r.accession,...(domain?[d.domain,r.start,r.end]:[])]);if(seen.has(key))continue;seen.add(key);const sequence=domain?r.sequence.slice(r.start-1,r.end):r.sequence;
-   fasta.push(`>${r.accession} ${d.og} ${domain?d.domain+' residues='+r.start+'-'+r.end:'full_length'} run=${d.run} ${r.organism}\n${sequence.match(/.{1,80}/g).join('\n')}`);
-  }
-  download(fasta.join('\n')+'\n','selected_'+(domain?'domains':'full_proteins')+'.fasta');
- }
+function familyMenu(){
+ $('og-control').hidden=true;$('offline-og-control').hidden=false;$('open').hidden=true;
+ const families=new Map(offlineDatasets.map(d=>[JSON.stringify([d.run,d.og]),d]));
+ $('offline-og').innerHTML=[...families].map(([key,d])=>`<option value="${esc(key)}">${esc(d.og)} · ${esc(d.run.split('/').pop())}</option>`).join('');
+ $('offline-og').value=JSON.stringify([D.run,D.og]);
+}
+async function currentCohort(all=false,collection=false){
+ const items=all?[...cohort.values()]:exportRows(),scope=all||$('export-scope').value==='all';
+ const avoid=[...avoidFlags.values()].filter(a=>scope||(a.run===D.run&&a.og===D.og));
+ const datasets=new Map();
+ const add=d=>{const key=ValidationCohort.key(d),prior=datasets.get(key);if(prior&&prior.provenance.fingerprint!==d.provenance.fingerprint)throw Error('Conflicting dataset versions; reopen a saved cohort.');datasets.set(key,d);};
+ add(D);if(collection)offlineDatasets.forEach(add);items.forEach(item=>add(item.data));
+ avoid.forEach(a=>{const d=loadedDatasets.get(ValidationCohort.key(a));if(!d)throw Error('Avoid flag has no comparison data.');add(d);});
+ const core=items.map(({record:r,data:d})=>({run:d.run,og:d.og,domain:d.domain,protein_id:r.protein_id}));
+ const controls=Object.fromEntries(['feature','rank-tail','x-feature','x-scale','y-feature','y-scale'].map(id=>[id,$(id).value]));
+ return ValidationCohort.create([...datasets.values()],core,avoid,{run:D.run,og:D.og,domain:D.domain},controls);
+}
+async function exportCohort(kind){
+ try{
+  const saved=await currentCohort();
+  if(kind==='json')download(JSON.stringify(saved,null,2)+'\n','validation_cohort.json','application/json');
+  else if(kind==='csv')download(ValidationCohort.csv(ValidationCohort.rows(saved),COHORT_CONTRACT.csv_columns),'selected_properties.csv','text/csv');
+  else download(ValidationCohort.fasta(saved,$('fasta-scale').value),'selected_'+($('fasta-scale').value==='domain'?'domains':'full_proteins')+'.fasta');
+ }catch(error){status(error.message,true);}
+}
+async function restoreCohort(saved){
+ await ValidationCohort.verify(saved); // Validate completely before replacing current selections.
+ offlineDatasets=saved.datasets;config.offline=true;loadedDatasets.clear();cohort.clear();avoidFlags.clear();
+ for(const d of offlineDatasets)loadedDatasets.set(ValidationCohort.key(d),d);
+ const first=loadedDatasets.get(ValidationCohort.key(saved.active));
+ for(const a of saved.avoid)avoidFlags.set(avoidKey(a,a),a);
+ for(const item of ValidationCohort.items(saved))cohort.set(rowKey(item.record,item.data),item);
+ $('run').value=first.run;$('og').value=first.og;
+ $('domain').innerHTML=offlineDatasets.filter(d=>d.run===first.run&&d.og===first.og).map(d=>`<option value="${esc(d.domain)}">${esc(d.domain)} · ${d.records.length} proteins</option>`).join('');
+ $('domain').value=first.domain;$('domain-control').hidden=false;
+ await install(first);familyMenu();
+ for(const id of ['feature','rank-tail','x-feature','x-scale','y-feature','y-scale'])if(saved.controls?.[id]&&[...$(id).options].some(o=>o.value===saved.controls[id]))$(id).value=saved.controls[id];
+ $('snapshot').textContent='Save this explorer as HTML';setBusy(false);await render();
+ status('Saved cohort opened offline · '+saved.core.length+' domain selections · '+saved.avoid.length+' avoid flags. Reload to return to live runs.');
 }
 async function snapshot(){
  const button=$('snapshot');button.disabled=true;
  try{
   const clone=document.documentElement.cloneNode(true);clone.querySelector('#snapshot').disabled=false;
   clone.querySelector('#initial-config').textContent='window.EXPLORER_CONFIG='+JSON.stringify({run:D.run,offline:true,style:config.style}).replaceAll('<','\\u003c')+';';
-  const controls=Object.fromEntries(['feature','rank-tail','x-feature','x-scale','y-feature','y-scale'].map(id=>[id,$(id).value]));
-  const saved=offlineDatasets.length?{datasets:offlineDatasets,active:{run:D.run,og:D.og,domain:D.domain},core:[...cohort.values()].map(item=>({run:item.data.run,og:item.data.og,domain:item.data.domain,protein_id:item.record.protein_id})),avoid:[...avoidFlags.values()],controls}:{data:D,avoid:[...avoidFlags.values()].filter(item=>item.run===D.run&&item.og===D.og),selected:[...cohort.values()].filter(item=>item.data.run===D.run&&item.data.og===D.og&&item.data.domain===D.domain).map(item=>item.record.protein_id),controls};
+  const saved=await currentCohort(true,true);
   clone.querySelector('#initial-data').textContent=JSON.stringify(saved).replaceAll('<','\\u003c');
-  for(const [id,path] of [['plotly-code','/plotly.js'],['app-code','/app.js']]){const original=$(id),text=original.src?await (await fetch(path)).text():original.textContent,node=clone.querySelector('#'+id);node.removeAttribute('src');node.textContent=text.replace(/<\/script/gi,'<\\/script');}
+  for(const [id,path] of [['plotly-code','/plotly.js'],['cohort-code','/cohort.js'],['app-code','/app.js']]){const original=$(id),text=original.src?await (await fetch(path)).text():original.textContent,node=clone.querySelector('#'+id);node.removeAttribute('src');node.textContent=text.replace(/<\/script/gi,'<\\/script');}
   // Strip generated Plotly SVGs and cohort markup; initialization rebuilds the view.
   clone.querySelectorAll('.chart,.spotlight,#cohort,#avoid-members').forEach(el=>el.replaceChildren());
   download('<!doctype html>\n'+clone.outerHTML,offlineDatasets.length?'validation_og_explorer.html':`${D.og}_${D.domain}_explorer.html`,'text/html');
@@ -239,12 +270,15 @@ const scatterResize=new ResizeObserver(()=>{
 });
 scatterResize.observe($('scatter'));
 $('run').value=config.run||'';$('open-form').onsubmit=openOG;
-$('offline-og').onchange=()=>{$('og').value=$('offline-og').value;openOG();};
+$('offline-og').onchange=()=>{const [run,og]=JSON.parse($('offline-og').value);$('run').value=run;$('og').value=og;openOG();};
+$('save-cohort').onclick=()=>exportCohort('json');
+$('open-cohort').onclick=()=>$('cohort-file').click();
+$('cohort-file').onchange=async()=>{const file=$('cohort-file').files[0];if(!file)return;setBusy(true);try{await restoreCohort(JSON.parse(await file.text()));}catch(error){status(error.message,true);}finally{$('cohort-file').value='';setBusy(false);}};
 $('domain').onchange=async()=>{if(busy)return;setBusy(true);try{await loadDomain();}catch(error){status(error.message,true);}finally{setBusy(false);}};
 for(const id of ['feature','rank-tail','x-feature','y-feature','x-scale','y-scale'])$(id).onchange=()=>render();
 $('rank-movers').onclick=e=>{const button=e.target.closest('[data-rank-avoid]');if(button){const r=D.records.find(r=>r.protein_id===button.dataset.rankAvoid);if(r)toggleAvoid(r);}};
 $('avoid-members').onclick=e=>{const button=e.target.closest('[data-clear-avoid]');if(button){avoidFlags.delete(button.dataset.clearAvoid);render();}};
-$('export-avoid').onclick=()=>download(csv([...avoidFlags.values()]),'proteins_flagged_to_avoid.csv','text/csv');
+$('export-avoid').onclick=async()=>{try{const saved=await currentCohort();download(ValidationCohort.csv(saved.avoid),'proteins_flagged_to_avoid.csv','text/csv');}catch(error){status(error.message,true);}};
 $('protein').onchange=renderCohort;$('export-scope').onchange=renderCohort;
 $('add').onclick=()=>{const r=D.records.find(r=>r.protein_id===$('protein').value);if(r&&!selected(r))toggle(r);};
 $('clear-og').onclick=$('clear-plot').onclick=clearCurrent;
@@ -254,11 +288,11 @@ $('audit').onclick=()=>download(csv(D.membership_audit),'membership_audit.csv','
 setBusy(false);
 if(initial){
  (async()=>{
+  if(initial.kind){await restoreCohort(initial);return;}
   const pool=offlineDatasets.length?offlineDatasets:[initial.data],first=initial.data||pool.find(d=>d.run===initial.active?.run&&d.og===initial.active?.og&&d.domain===initial.active?.domain)||pool[0];
   $('run').value=first.run;$('og').value=first.og;
   if(offlineDatasets.length){
-   $('og-control').hidden=true;$('offline-og-control').hidden=false;$('open').hidden=true;
-   $('offline-og').innerHTML=[...new Set(pool.map(d=>d.og))].map(og=>`<option value="${esc(og)}">${esc(og)}</option>`).join('');$('offline-og').value=first.og;
+   D=first;familyMenu();
    $('snapshot').textContent='Save this explorer as HTML';
   }
   $('domain').innerHTML=pool.filter(d=>d.og===first.og&&d.run===first.run).map(d=>`<option value="${esc(d.domain)}">${esc(d.domain)} · ${d.records.length} proteins</option>`).join('');$('domain').value=first.domain;$('domain-control').hidden=false;

@@ -91,19 +91,58 @@ AWS credentials remain in Python. This is a local tool, not a shared deployment.
   core selection. A selection belongs to an exact run/OG/domain context.
 - **Clear selection** clears only the current run and OG, including its selected
   domain contexts. Other OGs/runs remain selected, and avoid flags are retained.
+- **Save cohort JSON** preserves selected/avoid proteins and the full comparison
+  datasets for their exact run/OG/domain contexts. It follows the export scope.
+- **Open cohort JSON** restores those plots and selections without AWS or
+  recalculation, replacing the page's current selection after validation. Reload
+  to return to live-run browsing. Different runs containing the same OG remain
+  separate entries in the family menu.
 - Export properties as CSV: one row per selected domain context, scale and
-  property, including scores, flags, missing values and a data fingerprint.
+  property, including units, score basis, flags, missing values, sequence hashes
+  and a data fingerprint. Missing values are empty cells; zero remains zero.
 - Export full-protein FASTA (deduplicated within each run/OG) or focal-domain
   FASTA (keeps domain copies and exact 1-based inclusive coordinates).
-- **Avoid flags CSV** saves all manual avoid flags, including the property, domain
+- **Avoid flags CSV** follows the export scope and includes the property, domain
   and percentile shift reviewed when each flag was set.
-- **Save this view as HTML** embeds the current domain dataset, Plotly, controls
-  and current-domain selections, plus the current OG’s avoid flags. The resulting file works offline; it cannot
-  look up additional OGs. CSV/FASTA exports still work. Save other domain views
-  separately.
+- **Save this view as HTML** embeds the current view and all selected/avoid
+  contexts. In an offline collection it retains every included family. The same
+  cohort representation supplies JSON, HTML, CSV and FASTA; selected proteins
+  are never used to recalculate the background distributions.
 
-Selections and avoid flags stay in this browser page until reload. They are not saved to the
-server; export them before closing or refreshing.
+Selections live in this browser page until reload. Save cohort JSON or HTML
+before closing. Import rejects conflicting sequences, stale references, missing
+comparison data, duplicate selections, and proteins marked both selected and
+avoided. If live data change for a context already selected, save or clear its
+selections and avoid flags before opening the new revision.
+
+### Export or rebuild a saved cohort
+
+CSV and both FASTA scopes can also be generated using only `asp-core`, without
+AWS, the pipeline environment, or a browser:
+
+```bash
+python -m asp_core.cohort validation_cohort.json --out /path/to/new_export_directory
+```
+
+This writes `selected_properties.csv`, `selected_full_proteins.fasta`,
+`selected_domains.fasta` and `avoid_flags.csv`. The destination must be new.
+FASTA identifiers include the accession, OG, full/domain label and percent-encoded
+run root, so matching accessions from distinct runs are not mistaken for one
+sequence. Headers also record sequence checksums and domain coordinates. Full
+sequences deduplicate within a run/OG; exact domain copies stay separate.
+
+To rebuild the interactive HTML from JSON in the explorer environment:
+
+```bash
+python scripts/build_validation_og_explorer.py \
+  --cohort validation_cohort.json --out /path/to/explorer.html
+```
+
+This reads the saved values; it does not retrieve inputs or recompute properties.
+The JSON includes all eligible background proteins in each saved comparison
+context, so it can be larger than the selected-protein CSV/FASTA. Provenance and
+sequence checksums establish internal consistency; they are not a signature or
+independent verification of the original scientific results.
 
 ## Share a standalone collection
 
@@ -206,6 +245,9 @@ ranks, and rank shifts need not imply biologically meaningful value differences.
 - `scripts/validation_og_explorer/assets/`: browser UI and standalone HTML export.
 - `scripts/validation_og_explorer/source.py`: selective live-run adapter.
 - `asp-core/asp_core/artifacts.py`: verified retrieval and revision cache.
+- `asp-core/asp_core/cohort.py`: portable cohort validation and offline exports.
+- `scripts/validation_og_explorer/assets/cohort.js`: browser contract and exports,
+  checked against the Python implementation.
 - `asp-core/asp_core/properties.py`: shared descriptor definitions.
 
 ```bash

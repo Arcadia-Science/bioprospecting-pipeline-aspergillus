@@ -271,6 +271,18 @@ def test_requested_run_id_treats_blank_as_unset(monkeypatch):
     assert server._requested_run_id() == "2026_08_trial40"
 
 
+def test_reload_refetch_clears_run_context_cache(monkeypatch, tmp_path):
+    monkeypatch.setenv("OUTLIER_RUN_ID", "testrun")
+    monkeypatch.setenv("OUTLIER_CACHE_DIR", str(tmp_path))
+    folder = server.RunContext.from_value("testrun").cache_directory(tmp_path)
+    folder.mkdir(parents=True)
+    source = folder / "outlier_summary.csv"
+    source.write_text("old")
+    monkeypatch.setattr(server, "_load_data", lambda: {"metadata": {"run_id": "testrun"}})
+    assert server.reload(refetch=True)["refetched"] == "testrun"
+    assert not source.exists()
+
+
 def test_local_source_used_when_its_sidecar_matches_the_request(monkeypatch, tmp_path):
     csv = _write_local_run(tmp_path, "2026_08_trial40")
     monkeypatch.setenv("OUTLIER_CSV_PATH", csv)

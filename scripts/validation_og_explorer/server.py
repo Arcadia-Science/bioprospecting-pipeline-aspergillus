@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 import boto3
 from asp_core.artifacts import ArtifactStore, default_cache
+from asp_core.cohort import CONTRACT
 from asp_core.context import RunContext
 from botocore.config import Config
 from brief_style import root_css
@@ -121,6 +122,7 @@ class Application:
             (ASSETS / "index.html")
             .read_text()
             .replace("/* THEME_CSS */", self.theme_css)
+            .replace("/* COHORT_CONTRACT */", json.dumps(CONTRACT).replace("<", "\\u003c"))
             .replace("/* INITIAL_CONFIG */", json.dumps(config).replace("<", "\\u003c"))
         )
 
@@ -158,6 +160,8 @@ def handler(app):
             path = urlsplit(self.path).path
             if path == "/":
                 return self.send(app.page(), content_type="text/html")
+            if path == "/cohort.js":
+                return self.send((ASSETS / "cohort.js").read_text(), content_type="text/javascript")
             if path == "/app.js":
                 return self.send((ASSETS / "app.js").read_text(), content_type="text/javascript")
             if path == "/plotly.js":

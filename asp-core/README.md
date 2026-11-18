@@ -10,6 +10,14 @@ Consumers: the pipeline package (`aspergillus_bioutility`), the MCP server
 
 Contents:
 
+- `cohort` — version-1 portable validation snapshots: comparison datasets, core
+  references, manual avoid flags, active context and view controls. Validates
+  exact identities, score basis, sequence hashes and snapshot references; emits
+  property CSV and full/domain FASTA without scientific dependencies. Its
+  `CONTRACT` supplies version, property keys and CSV column order to the browser,
+  whose independent runtime is checked for import/export parity. CLI:
+  `python -m asp_core.cohort COHORT.json --out NEW_DIRECTORY`.
+
 - `artifacts` — injected-client S3 listing, HEAD, conditional/version-pinned GET,
   verified revision caching and atomic copies. No boto3 or pipeline imports.
   Objects are revalidated on lookup; inventory/name indexes are per session and

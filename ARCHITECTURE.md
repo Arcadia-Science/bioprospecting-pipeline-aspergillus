@@ -411,8 +411,13 @@ The post-run tools are being integrated in four independently reviewable steps:
    calculations and full-model SASA/contact data. Replaces the explorer's initial
    full-bundle download. MCP Tier-1 session handling and brief full-model acquisition
    remain on their existing paths until the report handoff integration.
-3. **Portable cohorts and exports:** one versioned cohort representation feeds
-   selected-property CSV and sequence FASTA, with enough provenance to reopen it.
+3. **Portable cohorts and exports (implemented):** versioned cohort JSON retains
+   exact run/OG/domain datasets, background comparisons, selected references,
+   avoid flags, provenance and sequence checksums. Browser imports, standalone
+   HTML, property CSV and sequence FASTA use this representation. A stdlib-only
+   Python reader/exporter enables later MCP/report consumers. Browser/Python
+   parity tests protect the two runtime implementations; no scientific
+   recalculation occurs on import.
 4. **MCP and report handoffs:** use those same artifacts and cohorts for domain
    investigation/report writing, with concise user documentation.
 

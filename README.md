@@ -212,6 +212,9 @@ property definitions in `asp-core`. They support any saved OG cohort, including
 runs without human-ortholog annotations. See [consumer run handling](mcp/README.md#run-context-and-candidate-briefs)
 for run selection, saved brief pinning and cache behavior.
 
+Save selected proteins and avoid flags as portable cohort JSON to reopen their
+comparison plots or export CSV/FASTA offline. See the [explorer guide](docs/validation-og-explorer.md).
+
 Open a saved run by OG and domain, compare domain/full-protein properties, and
 select proteins for CSV/FASTA export. Start the local browser app with
 `python scripts/serve_validation_og_explorer.py --run-id <run_id>`.

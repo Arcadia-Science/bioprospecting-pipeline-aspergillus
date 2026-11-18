@@ -255,6 +255,7 @@ def test_static_collection_embeds_multiple_contexts_without_external_assets(bund
             1
         ]
     )
+    assert payload["kind"] == "asp.validation-cohort" and payload["schema_version"] == 1
     assert len(payload["datasets"]) == 2
     assert payload["core"] == [] and payload["avoid"] == []
     assert 'src="/app.js"' not in html and 'src="/plotly.js"' not in html
