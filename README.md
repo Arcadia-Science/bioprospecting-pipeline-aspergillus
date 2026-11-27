@@ -159,13 +159,15 @@ A `run:` / `analysis:` change alters the config fingerprint, so reusing a prior 
 
 ## Running on AWS Batch
 
-Follow the [AWS run guide](AWS_RUNS.md) for prerequisites, image building, cohort
-selection, an isolated launch directory, monitoring, retries, and recovery.
+Follow the [AWS run guide](AWS_RUNS.md) to build an image locally, create your own
+EC2 head node, and launch against your existing Batch queue. It includes
+monitoring, completion checks, resume, and shutdown.
 
 With `-profile aws`, Nextflow runs on the machine where you launch it and every
 pipeline task runs on Batch, including triage and figures. The orchestrator must
-stay running and connected. The infrastructure template provisions Batch workers;
-it does not provision an EC2 orchestrator.
+stay running and connected; your laptop can disconnect when EC2 hosts Nextflow.
+The infrastructure template provisions Batch workers; the guide explains how to
+create an EC2 orchestrator separately.
 
 Build workers with `build_push_aws_image.sh` and pin the image by digest. Use a
 fresh run ID for a fresh analysis and an explicit S3-hosted OG list. Nextflow
