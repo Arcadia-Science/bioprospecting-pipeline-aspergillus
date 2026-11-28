@@ -112,6 +112,43 @@ The case configuration records the earlier bio-utility search perspective as
 a reference. The private narrative relates the screens to candidate-finding;
 comparative patterns alone do not establish functional novelty or utility.
 
+The downstream stage accounts for all original families in an exclusive-state
+bar chart and an OG-level UpSet plot. Its fourth set requires a domain group
+with a jointly scored member and no recorded flag in any member; it does not
+count ordinary members inside an outlier-containing domain group as an
+unflagged domain. Partial scores and families excluded from analysis remain
+explicit. The full family-state ledger stays in ignored exports.
+
+Within the four worked-example cohorts, the stage compares saved sequence
+identity and structural similarity with the mean absolute difference in six
+domain-property rank percentiles. Sequence identity is independently checked
+against the frozen domain alignment. `config/downstream.json` declares the
+exploratory thresholds, and the report shows raw property differences and a
+TM-threshold sensitivity check. These descriptive pair rules address property
+contrast and retention; they do not demonstrate functional novelty, conserved
+function or convergence. Pairs sharing proteins are not independent samples.
+Outputs are `stats/downstream.json`, `manifests/downstream_figures.json`, two
+standalone figures and ignored CSV.gz downloads.
+
+`config/report.json` assigns figure numbers and binds local template statistics
+to JSON pointers in audited summaries. Use `{{STAT:claim_id}}` and
+`{{FIG:figure-asset}}` in a private template. The build checks claim types and
+declared cohort identities, figure checksums, complete figure registration,
+offline image embedding and internal anchors. `stats/report.json` records the
+values, source checksums and figure mapping; it contains no manuscript prose.
+
+After a successful build, create a local figure-only archive with:
+
+```sh
+python -m pub.src export-figures
+```
+
+This writes ignored `pub/exports/publication-figures.zip`. It contains only the
+catalogued SVG/PDF/PNG files and a checksum/figure-number manifest. The command
+does not traverse the private report or cache directories, include the HTML,
+or upload anything. Each file must match its generating figure manifest;
+unregistered files are excluded. Review the standalone figures before sharing.
+
 A fresh checkout builds a generic audit report. If a private manuscript template
 exists at `pub/private/report.html`, the builder uses it instead. That local
 template must contain exactly one each of `{{ARCADIA_CSS}}`, `{{AUDIT_PANEL}}`,

@@ -126,34 +126,28 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict
     output += save(fig, directory, FIGURE_IDS[0])
     plt.close(fig)
 
-    fig, axes = plt.subplots(
-        1, 2, figsize=(12, 4.9), layout="constrained", gridspec_kw={"width_ratios": [1.05, 1]}
-    )
+    fig, axes = plt.subplots(1, 3, figsize=(15, 5), layout="constrained")
     names = [
         ("all_families", "All families", style["nonoutlier"]),
         ("submitted", "Bioprospecting subset", style["tm_kept"]),
     ]
-    for key, label, color in names:
+    ymax = 0
+    for i, (key, label, color) in enumerate(names):
         cohort = stats["cohorts"][key]
         values = [
             100 * cohort["occupancy_counts"].get(str(s), 0) / cohort["families"]
             for s in range(1, n_species + 1)
         ]
-        axes[0].step(
-            range(1, n_species + 1),
-            values,
-            where="mid",
-            color=color,
-            label=f"{label} (n = {cohort['families']:,})",
-            linewidth=1.7,
+        ymax = max(ymax, max(values))
+        axes[i].bar(range(1, n_species + 1), values, width=0.85, color=color)
+        axes[i].set(
+            xlabel="Species represented in family",
+            ylabel="Families in cohort (%)",
+            title=f"{'CD'[i]}  {label} · n={cohort['families']:,}",
+            xlim=(0.5, xmax),
         )
-    axes[0].set(
-        xlabel="Species represented in family",
-        ylabel="Families in cohort (%)",
-        title="C  Species occupancy",
-        xlim=(0.5, xmax),
-    )
-    axes[0].legend(frameon=False, loc="upper left", fontsize=9)
+    for ax in axes[:2]:
+        ax.set_ylim(0, ymax * 1.07)
     categories = [
         ("single_copy_all_species", f"Single copy · all {n_species} species", style["tm_kept"]),
         ("single_copy_subset", "Single copy · subset of species", style["nonoutlier"]),
@@ -170,17 +164,17 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict
                 for name, _, _ in names
             ]
         )
-        axes[1].barh([1, 0], values, left=left, color=color, label=label, height=0.5)
+        axes[2].barh([1, 0], values, left=left, color=color, label=label, height=0.5)
         left += values
-    axes[1].set(
+    axes[2].set(
         xlim=(0, 100),
         xlabel="Families in cohort (%)",
-        title="D  Copy-number composition",
+        title="E  Copy-number composition",
         yticks=[1, 0],
         yticklabels=[x[1] for x in names],
         ylim=(-0.6, 1.6),
     )
-    axes[1].legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.27), fontsize=9)
+    axes[2].legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.27), fontsize=9)
     output += save(fig, directory, FIGURE_IDS[1])
     plt.close(fig)
 
@@ -228,7 +222,7 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict
         xlim=(0, max_depth * 1.72),
         ylim=(0, len(tips) + 1),
         xlabel=config["tree_axis_label"],
-        title=f"E  Species sampling · {len(tips)} species",
+        title=f"F  Species sampling · {len(tips)} species",
     )
     ax.set_xticks(np.linspace(0, max_depth, 5))
     ax.xaxis.set_major_formatter(ticker.StrMethodFormatter("{x:.0f}"))
@@ -243,7 +237,7 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict
     bars.barh(
         y, unassigned, left=assigned, color=style["qc_hist_b"], height=0.72, label="Unassigned"
     )
-    bars.set(xlabel="Input protein IDs", title="F  OrthoFinder input representation")
+    bars.set(xlabel="Input protein IDs", title="G  OrthoFinder input representation")
     bars.xaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
     bars.tick_params(axis="y", left=False, labelleft=False)
     bars.spines["left"].set_visible(False)

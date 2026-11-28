@@ -198,6 +198,8 @@ def build(root: Path) -> dict:
     coverage_record, coverage_panel = None, ""
     outlier_record, outlier_panel = None, ""
     case_record, case_panel = None, ""
+    downstream_record, downstream_panel = None, ""
+    assembly_record = None
     if (root / "config/noveltree.json").exists():
         from .noveltree_report import build_overview
 
@@ -236,24 +238,52 @@ def build(root: Path) -> dict:
     writer.writeheader()
     writer.writerows(ledger)
     data = gzip.compress(stream.getvalue().encode(), mtime=0)
+    exports = root / "exports"
+    exports.mkdir(parents=True, exist_ok=True)
+    (exports / "og-ledger.csv.gz").write_bytes(data)
+    write_json(root / "stats/audit.json", stats)
+    if (root / "config/downstream.json").exists():
+        from .downstream_report import build_downstream
+
+        downstream_record, downstream_panel = build_downstream(root)
     audit_panel, source_panel = panels(config, lock, stats, data)
+    combined_panel = (
+        overview_panel
+        + coverage_panel
+        + outlier_panel
+        + case_panel
+        + downstream_panel
+        + audit_panel
+    )
+    assembly_ledger = None
+    if (root / "config/report.json").exists():
+        from .assembly import annotate_figures, catalogue_panel, collect
+
+        assembly_ledger = collect(root)
+        combined_panel = annotate_figures(combined_panel, assembly_ledger)
+        combined_panel += catalogue_panel(root, assembly_ledger)
+
     private = root / "private"
     template = private / "report.html"
     template_text = template.read_text() if template.exists() else default_template()
     rendered = template_text
     for key, value in {
         "ARCADIA_CSS": css,
-        "AUDIT_PANEL": overview_panel + coverage_panel + outlier_panel + case_panel + audit_panel,
+        "AUDIT_PANEL": combined_panel,
         "SOURCE_PANEL": source_panel,
     }.items():
         token = "{{" + key + "}}"
         if rendered.count(token) != 1:
             raise ValueError(f"Expected one template token {token}")
         rendered = rendered.replace(token, value)
-    exports = root / "exports"
-    exports.mkdir(parents=True, exist_ok=True)
-    (exports / "og-ledger.csv.gz").write_bytes(data)
-    write_json(root / "stats/audit.json", stats)
+    if assembly_ledger is not None:
+        from .assembly import audit_rendered, expand
+
+        rendered = expand(rendered, assembly_ledger)
+        assembly_record = {
+            "ledger_sha256": sha256(root / "stats/report.json"),
+            **audit_rendered(rendered, assembly_ledger),
+        }
     private.mkdir(parents=True, exist_ok=True)
     (private / "index.html").write_text(rendered)
     revision = checkout_revision(root)
@@ -281,6 +311,8 @@ def build(root: Path) -> dict:
             "domain_coverage": coverage_record,
             "outlier_landscape": outlier_record,
             "worked_examples": case_record,
+            "downstream_comparisons": downstream_record,
+            "report_assembly": assembly_record,
             "build_sources": {
                 str(p.relative_to(root)): sha256(p) for p in sorted(root.glob("src/*.py"))
             },

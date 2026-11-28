@@ -199,15 +199,15 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
         title="A  Effect of score scaling",
     )
     axes[0].legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.2))
-    for m, color in zip(MODALITIES, colors, strict=True):
+    for i, (m, color) in enumerate(zip(MODALITIES, colors, strict=True)):
         s = modalities[m]
-        axes[1].plot(
-            stats["threshold_sensitivity"],
+        axes[1].bar(
+            np.arange(len(stats["threshold_sensitivity"])) + (i - 1) * 0.25,
             [
                 percent(s["sensitivity"][str(t)]["flagged"], s["scored"]["memberships"])
                 for t in stats["threshold_sensitivity"]
             ],
-            marker="o",
+            width=0.25,
             color=color,
             label=LABELS[m],
         )
@@ -215,7 +215,8 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
         xlabel="Rescaled modified-z threshold",
         ylabel="Flagged / scored memberships (%)",
         title="B  Modest threshold changes",
-        xticks=stats["threshold_sensitivity"],
+        xticks=range(len(stats["threshold_sensitivity"])),
+        xticklabels=stats["threshold_sensitivity"],
     )
     axes[1].legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.2))
     for i, m in enumerate(MODALITIES):

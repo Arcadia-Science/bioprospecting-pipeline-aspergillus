@@ -128,11 +128,11 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         "The dashed line marks one member per represented species. Unassigned IDs are excluded "
         "from both family panels. Submitted membership uses original NovelTree counts, before "
         "bioprospecting member-level filtering.",
-        "C–D. Species occupancy and copy-number composition, expressed as percentages of each "
+        "C–E. Discrete species-occupancy bars and copy-number composition, as percentages of each "
         "cohort's families. Single copy means one member per represented species; universal "
         "single-copy additionally requires every sampled species. Family count denominators "
-        "are shown in the legend. Missing species and within-species duplicates are separate.",
-        "E–F. Saved species-tree topology and branch lengths, with input protein IDs assigned "
+        "are shown in panel titles. Missing species and within-species duplicates are separate.",
+        "F–G. Saved species-tree topology and branch lengths, with input protein IDs assigned "
         "to families or unassigned for each species. Leaf rotation is only for display. "
         "Names are abbreviated A. = Aspergillus. Internal support values are not shown. "
         + config["tree_unit_note"],

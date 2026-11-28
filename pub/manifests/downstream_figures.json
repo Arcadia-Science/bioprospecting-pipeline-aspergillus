@@ -1,0 +1,71 @@
+{
+  "code": {
+    "case_sources.py": "c852fe9cdd6104cd12367ad05b53eef477f3e6549eb9909aedeb4ca2d43ee701",
+    "downstream.py": "23921055cebffeb3b2dd87cac6ee58ef87dbb8207aa2ffd4b0f55c28ac111531",
+    "downstream_figures.py": "e712beeb593d897fbb253a07f4e273ad76bd1392957a2952999d8613c61b924f",
+    "downstream_report.py": "33445c3ec41ae81fbbb318aeca5ccf9162df58aa39d7353fecfb7bf36b3f21b7",
+    "noveltree_figures.py": "3b8cd22708a0ee43f8b024338a23f4c36e2c7afd27bf7059b4911bf0ef3b5d71",
+    "outliers.py": "26e9420be8560602bab2d72caa0cdd75dac7b6d60889217776eb4dd894ba8a66",
+    "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
+    "style.py": "f6581bb70705d92c3952c06a2bd5a7c7b75f97632804f00498adc1dd49bf4e86"
+  },
+  "environment": {
+    "arcadia-pycolor": "0.8.0",
+    "biopython": "1.86",
+    "matplotlib": "3.10.8",
+    "numpy": "2.3.5",
+    "pandas": "3.0.0",
+    "python": "3.12.0",
+    "scipy": "1.17.0"
+  },
+  "exports": {
+    "case-pair-patterns.csv.gz": "2262319c954baf4d9a8cab6c4ed1a5b00d7209f7c620fd2ad130931e43bc1b85",
+    "family-states.csv.gz": "ea01d43d44774ef44f1d6e03da3cd89b8de546db9a70dfe384572d2efa9bb5d3"
+  },
+  "figure_files": {
+    "case-cross-level-pairs.pdf": {
+      "bytes": 687796,
+      "sha256": "5fa9a81291dbda8e87a2c0f77a503106c0695b5580d3c7290b0ae44be1fe2502"
+    },
+    "case-cross-level-pairs.png": {
+      "bytes": 282928,
+      "sha256": "f46f60a390626c777d00b091cf39a7eeadbbc6367e78900d944716e9805eefec"
+    },
+    "case-cross-level-pairs.svg": {
+      "bytes": 537107,
+      "sha256": "37b2ae1247e75444579a859f13984a5486a6fa655bc090317a8b920216ddc7b6"
+    },
+    "family-domain-upset.pdf": {
+      "bytes": 67044,
+      "sha256": "a09f147a3ffce11e03d8776b23d2b2caeb3e9ce2f59963892232d77741c0b92f"
+    },
+    "family-domain-upset.png": {
+      "bytes": 182636,
+      "sha256": "98a6f201a05c472b86eeff23f694e169542a60a2fcef31c47850f758118badd2"
+    },
+    "family-domain-upset.svg": {
+      "bytes": 118697,
+      "sha256": "d1da1bf64c223af70d9e2ef88df9e43023cc6d39911377f2459fc6468e8a77c2"
+    }
+  },
+  "font_sha256": {
+    "Atkinson Hyperlegible Mono (italic)": "09560a26fd05106b20155c19d98a8728d0d1bf23c55d1dd68b3cf542d500a890",
+    "Atkinson Hyperlegible Mono (normal)": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "Atkinson Hyperlegible Next (italic)": "b63eda3928be9b1d891b577846df15dfbc6ded37861f47ed68f311dd4741a81a",
+    "Atkinson Hyperlegible Next (normal)": "ffa3b100029624f3995e26fb95945f76e0e6ed28c5077e75b4b11c5f5c33fe7a"
+  },
+  "inputs": {
+    "config/downstream.json": "efe42b852fe43beaadae5579933146e0dadcb9ed163e318b18f8f105bf8f32ad",
+    "exports/case-all-cohort.json": "1d1c36caaf0c3734f81896b6b220bda80bb04be438f80770f5b5085d9f9601f6",
+    "exports/og-ledger.csv.gz": "c5abce9b01aebf36b695ba6f846a91f6fe83b36735cc49f192dd107ca279c005",
+    "exports/outlier-memberships.csv.gz": "4b4a42873fabc6bbd73b1788ece0602b0c797859d49e6d1213ca69b24d522a90",
+    "manifests/case_sources.json": "81efc08da0523a7ba669da80d1d0a77a5bf7b3bdff202d42877e7617a34c7146"
+  },
+  "schema_version": 1,
+  "shared_code": {
+    "cohort": "c5db7c3026a23a993077080e34ddebe338ac91e1053daa3cf8881e1426662d64",
+    "tm_scores": "5c4c993a87340c3c3272b11e1b0651966387b941a25ce1613c5d19f68b9b3942"
+  },
+  "shared_style_sha256": "20065f4d57de47c5df757cd0f1d7c89f8ec743df98b0d06e3d8c0bc825239501",
+  "stats_sha256": "fb9e25278d13b3f5010eae838e7f3f2103d8366ce310ebbc171b1644f2676cd4"
+}
