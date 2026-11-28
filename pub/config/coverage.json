@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "kinds": {
+    "manifest": ["domain_splitting/manifests", "_domains.tsv"],
+    "gate": ["domain_splitting/gate", "_gate.json"],
+    "complete": ["domain_splitting/complete_members", "_complete_members.tsv"],
+    "hits": ["domain_splitting/hits", "_cath50_hits.tsv.gz"],
+    "physchem": ["domain_properties", "_physchem_peripherality_by_domain.csv"],
+    "patristic": ["patristic_peripherality", "_patristic_peripherality.csv"],
+    "structural": ["structural_peripherality", "_structural_peripherality.csv"]
+  }
+}

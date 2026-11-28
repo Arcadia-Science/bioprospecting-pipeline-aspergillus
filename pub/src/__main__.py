@@ -7,10 +7,18 @@ from pathlib import Path
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["fetch", "fetch-noveltree", "build"])
+    parser.add_argument("command", choices=["fetch", "fetch-noveltree", "fetch-coverage", "build"])
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    if args.command in {"fetch", "fetch-noveltree"}:
+    if args.command == "fetch-coverage":
+        import boto3
+        from botocore.config import Config
+
+        from .coverage_sources import fetch_coverage
+
+        lock = fetch_coverage(root, boto3.client("s3", config=Config(max_pool_connections=32)))
+        print(f"Pinned {lock['object_count']:,} coverage source files")
+    elif args.command in {"fetch", "fetch-noveltree"}:
         import boto3
 
         from .sources import fetch_noveltree, fetch_sources
