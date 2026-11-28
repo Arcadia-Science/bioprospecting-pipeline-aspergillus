@@ -138,6 +138,13 @@ data/protein_structures/alphafold/afdb_check_output/orthogroup_metrics/
 data/protein_structures/alphafold/ted_aspergillus_choppings.tsv.gz
 data/protein_structures/alphafold/ted_lookup.pkl
 # Pipeline outputs (regenerable; don't commit)
+/pub/cache/
+/pub/derived/
+/pub/exports/
+# Publication manuscript and rendered HTML stay local, including legacy paths.
+/pub/private/
+/pub/**/*.html
+/pub/manifests/build.json
 data/summaries/
 data/figures/
 data/triage/

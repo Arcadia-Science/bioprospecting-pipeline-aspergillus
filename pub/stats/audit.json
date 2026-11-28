@@ -1,0 +1,125 @@
+{
+  "counts": {
+    "core_overlap": 0,
+    "core_union": 16545,
+    "excluded_oversized": 15,
+    "gate_excluded": 8927,
+    "gate_passed": 7603,
+    "gene_core": 8175,
+    "noveltree_families": 24286,
+    "outside_core": 7741,
+    "species_core": 8370,
+    "species_entries": 90,
+    "submitted": 16530
+  },
+  "domain_split_status_counts": {
+    "exists": 5,
+    "no_clusters": 152,
+    "no_hits": 5519,
+    "ok": 10290,
+    "skip(too_few_structures)": 564
+  },
+  "gate_exclusion_reasons": {
+    "below_domain_member_threshold": 2692,
+    "no_clusters": 152,
+    "no_hits": 5519,
+    "skip(too_few_structures)": 564
+  },
+  "open_items": [
+    "Original NovelTree core-family inclusion thresholds have not yet been recovered. Core membership is reproduced from saved lists, not inferred from file names.",
+    "Species-tree leaf reconciliation and full protein membership are deferred to PR 2.",
+    "Per-protein and exact-domain score availability is deferred to PRs 3\u20134. An OG summary row or status=ok does not establish a usable score for every member.",
+    "Completion is supported by saved supervisor/exit/validation records and aggregate coverage; execution traces and retry/resource accounting are not re-audited here."
+  ],
+  "pipeline_commit": "b311b1df1f79a918f1d0af43a33f325134759708",
+  "run_id": "2026_11_all16530_main_b311b1d",
+  "schema_version": 1,
+  "stages": {
+    "domain_properties": {
+      "expected_ogs": 7603,
+      "missing_ogs": 0,
+      "observed_ogs": 7603,
+      "skipped_counts": {
+        "false": 7603
+      },
+      "status_counts": {
+        "status_not_recorded": 7603
+      }
+    },
+    "msa_complexity": {
+      "expected_ogs": 7603,
+      "missing_ogs": 0,
+      "observed_ogs": 7603,
+      "skipped_counts": {
+        "false": 7603
+      },
+      "status_counts": {
+        "ok": 7603
+      }
+    },
+    "patristic_peripherality": {
+      "expected_ogs": 7603,
+      "missing_ogs": 0,
+      "observed_ogs": 7603,
+      "skipped_counts": {
+        "false": 7603
+      },
+      "status_counts": {
+        "ok": 7603
+      }
+    },
+    "structural_alignment": {
+      "expected_ogs": 7603,
+      "missing_ogs": 0,
+      "observed_ogs": 7603,
+      "skipped_counts": {
+        "false": 7602,
+        "true": 1
+      },
+      "status_counts": {
+        "already_done": 1,
+        "ok": 7602
+      }
+    },
+    "structural_peripherality": {
+      "expected_ogs": 7603,
+      "missing_ogs": 0,
+      "observed_ogs": 7603,
+      "skipped_counts": {
+        "false": 7603
+      },
+      "status_counts": {
+        "ok": 7603
+      }
+    },
+    "tm_scores": {
+      "expected_ogs": 7603,
+      "missing_ogs": 0,
+      "observed_ogs": 7603,
+      "skipped_counts": {
+        "false": 7602,
+        "true": 1
+      },
+      "status_counts": {
+        "ok": 7602,
+        "status_not_recorded": 1
+      }
+    },
+    "whole_protein_properties": {
+      "expected_ogs": 7603,
+      "missing_ogs": 0,
+      "observed_ogs": 7603,
+      "skipped_counts": {
+        "false": 7603
+      },
+      "status_counts": {
+        "ok": 7603
+      }
+    }
+  },
+  "thresholds": {
+    "max_og_members": 700,
+    "min_domain_members": 10
+  },
+  "unit": "orthogroup unless explicitly labeled species"
+}
