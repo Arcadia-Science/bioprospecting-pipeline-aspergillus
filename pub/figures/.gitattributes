@@ -1,0 +1,4 @@
+# Matplotlib exports retain their native formatting and binary encodings.
+*.pdf binary
+*.png binary
+*.svg -whitespace linguist-generated=true

@@ -113,3 +113,72 @@ def offline_inputs(root: Path) -> tuple[dict, dict, dict[str, Path]]:
         verify(path, record)
         paths[name] = path
     return config, lock, paths
+
+
+def supplement_spec(root: Path) -> tuple[dict, dict[str, str]]:
+    """Additional NovelTree inputs retain a separate lock linked to the original audit."""
+    base, _ = validate_lock(root)
+    config = json.loads((root / "config/noveltree.json").read_text())
+    if config["schema_version"] != 1:
+        raise ValueError("Unsupported NovelTree configuration version")
+    uris = {
+        name: key if key.startswith("s3://") else join(base["noveltree_root"], key)
+        for name, key in config["sources"].items()
+    }
+    return config, uris
+
+
+def supplement_lock(root: Path) -> dict:
+    _, uris = supplement_spec(root)
+    lock = json.loads((root / "manifests/noveltree_sources.json").read_text())
+    if (
+        lock["schema_version"] != 1
+        or lock["config_sha256"] != sha256(root / "config/noveltree.json")
+        or lock["base_source_lock_sha256"] != sha256(root / "manifests/sources.json")
+        or {name: r["uri"] for name, r in lock["sources"].items()} != uris
+    ):
+        raise ValueError("NovelTree source lock differs from its configuration or base audit")
+    return lock
+
+
+def fetch_noveltree(root: Path, client) -> dict:
+    """Pin only new inputs; existing base and supplementary revisions never refresh."""
+    _, uris = supplement_spec(root)
+    lock_path = root / "manifests/noveltree_sources.json"
+    if lock_path.exists():
+        lock = supplement_lock(root)
+        for record in lock["sources"].values():
+            path = cache_path(root, record)
+            if path.exists():
+                verify(path, record)
+            else:
+                fetch(client, record["uri"], path, expected=record)
+        return lock
+    store = ArtifactStore(client, root / "cache/artifacts")
+    records = {}
+    for name, uri in uris.items():
+        print(f"Fetching NovelTree {name}", flush=True)
+        path, record = store.get(uri)
+        dest = cache_path(root, record)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, dest)
+        records[name] = record
+    lock = {
+        "schema_version": 1,
+        "captured_utc": datetime.now(UTC).isoformat(),
+        "config_sha256": sha256(root / "config/noveltree.json"),
+        "base_source_lock_sha256": sha256(root / "manifests/sources.json"),
+        "sources": records,
+    }
+    write_json(lock_path, lock)
+    return lock
+
+
+def offline_noveltree(root: Path) -> tuple[dict, dict, dict[str, Path]]:
+    config, _ = supplement_spec(root)
+    lock = supplement_lock(root)
+    paths = {}
+    for name, record in lock["sources"].items():
+        paths[name] = cache_path(root, record)
+        verify(paths[name], record)
+    return config, lock, paths

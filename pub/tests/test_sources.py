@@ -7,8 +7,10 @@ from asp_core.artifacts import sha256
 
 from pub.src.sources import (
     cache_path,
+    fetch_noveltree,
     fetch_sources,
     offline_inputs,
+    offline_noveltree,
     source_uris,
     write_json,
 )
@@ -85,3 +87,42 @@ def test_missing_cache_replays_expected_revision(locked, monkeypatch):
 def test_cache_path_rejects_path_traversal(tmp_path):
     with pytest.raises(ValueError, match="Invalid SHA256"):
         cache_path(tmp_path, {"sha256": "../escape"})
+
+
+@pytest.mark.parametrize("key", ["species_trees/tree.newick", "s3://nt/workdir/task/tree.newick"])
+def test_noveltree_snapshot_reuses_base_and_pins_additions(locked, monkeypatch, key):
+    root, _, base = locked
+    write_json(
+        root / "config/noveltree.json",
+        {
+            "schema_version": 1,
+            "sources": {"tree": key},
+        },
+    )
+    record = {
+        **next(iter(base["sources"].values())),
+        "uri": key if key.startswith("s3://") else "s3://nt/run/" + key,
+    }
+    store = Mock()
+    store.get.return_value = (root / "bytes", record)
+    monkeypatch.setattr("pub.src.sources.ArtifactStore", lambda *a: store)
+    snapshot = fetch_noveltree(root, Mock())
+    assert snapshot["sources"] == {"tree": record}
+    assert json.loads((root / "manifests/sources.json").read_text()) == base
+    assert store.get.call_count == 1
+    store.get.assert_called_once_with(record["uri"])
+    client = Mock()
+    assert fetch_noveltree(root, client) == snapshot
+    assert offline_noveltree(root)[1] == snapshot
+    assert client.mock_calls == []
+    assert store.get.call_count == 1
+    write_json(root / "manifests/sources.json", {**base, "changed": True})
+    with pytest.raises(ValueError, match="source lock differs"):
+        offline_noveltree(root)
+    write_json(root / "manifests/sources.json", base)
+    config_path = root / "config/noveltree.json"
+    config = json.loads(config_path.read_text())
+    config["sources"]["tree"] = "different/tree.newick"
+    write_json(config_path, config)
+    with pytest.raises(ValueError, match="source lock differs"):
+        fetch_noveltree(root, Mock())

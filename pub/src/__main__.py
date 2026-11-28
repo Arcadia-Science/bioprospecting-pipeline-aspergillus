@@ -7,15 +7,16 @@ from pathlib import Path
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["fetch", "build"])
+    parser.add_argument("command", choices=["fetch", "fetch-noveltree", "build"])
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    if args.command == "fetch":
+    if args.command in {"fetch", "fetch-noveltree"}:
         import boto3
 
-        from .sources import fetch_sources
+        from .sources import fetch_noveltree, fetch_sources
 
-        lock = fetch_sources(root, boto3.client("s3"))
+        fetcher = fetch_sources if args.command == "fetch" else fetch_noveltree
+        lock = fetcher(root, boto3.client("s3"))
         print(f"Pinned {len(lock['sources'])} source files")
     else:
         from .report import build

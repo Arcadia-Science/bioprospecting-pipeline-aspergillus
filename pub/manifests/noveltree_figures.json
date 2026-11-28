@@ -1,0 +1,191 @@
+{
+  "base_source_lock_sha256": "9e77b70a250205e6728b0a62df7ee374e1bc1c4499785a5d2069da6e3167dec3",
+  "code": {
+    "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
+    "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
+    "noveltree_figures.py": "6bac1f5252c4ef26f8d2fe39b099859f0c16466e8829f69ac33ed02cef4648a3",
+    "noveltree_report.py": "cf741acd4f4e8b397ad6928c6befd53cd36ea5ce7fad761a1ef91b5030a0e8e2",
+    "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
+    "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
+    "style.py": "f6581bb70705d92c3952c06a2bd5a7c7b75f97632804f00498adc1dd49bf4e86"
+  },
+  "environment": {
+    "arcadia-pycolor": "0.8.0",
+    "biopython": "1.86",
+    "matplotlib": "3.10.8",
+    "numpy": "2.3.5",
+    "python": "3.12.0"
+  },
+  "figure_files": {
+    "noveltree-family-landscape.pdf": {
+      "bytes": 252790,
+      "sha256": "b08f24bbe437494cfe9aeb46002fe4a443ac956977f731fa83f185bb571d0547"
+    },
+    "noveltree-family-landscape.png": {
+      "bytes": 146877,
+      "sha256": "8fa2b375e8ba7ea8c07dc52aea4bb5cacdadcb5f8e39e952a3411a5ff5f4e6ab"
+    },
+    "noveltree-family-landscape.svg": {
+      "bytes": 221768,
+      "sha256": "5ec280cff05e2ad3748cd104d4dff16be6f7f2b7fea1658bb37e4a9b8465f153"
+    },
+    "noveltree-occupancy-copy.pdf": {
+      "bytes": 40756,
+      "sha256": "f79b6ad86a7dd9b17d949e41f3714690fe5206b06048ef3106b533d3669543f5"
+    },
+    "noveltree-occupancy-copy.png": {
+      "bytes": 88146,
+      "sha256": "40a9048d57a6401aeb2b81008eeb2a83ea11cdbcb376ff99a20f2c0a97889deb"
+    },
+    "noveltree-occupancy-copy.svg": {
+      "bytes": 81229,
+      "sha256": "dd477d216265532ebe17b28c41a44bbf218b205f99f212a2a5a90ead7e36cbe3"
+    },
+    "noveltree-species-sampling.pdf": {
+      "bytes": 140746,
+      "sha256": "f4dd1de4f88f5f1047f0e84b2aa252de449627ab4559093414dd209f4207cf3a"
+    },
+    "noveltree-species-sampling.png": {
+      "bytes": 316651,
+      "sha256": "651483c1cee5e23fe09c1997ef3b01b1ce0c46707bf6449fa12c5d282098fea5"
+    },
+    "noveltree-species-sampling.svg": {
+      "bytes": 279222,
+      "sha256": "a7b7c81576af1f770fd6403e3471bf338e736550bb6414f15139e9727fd678ec"
+    }
+  },
+  "font_sha256": {
+    "Atkinson Hyperlegible Mono (italic)": "09560a26fd05106b20155c19d98a8728d0d1bf23c55d1dd68b3cf542d500a890",
+    "Atkinson Hyperlegible Mono (normal)": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "Atkinson Hyperlegible Next (italic)": "b63eda3928be9b1d891b577846df15dfbc6ded37861f47ed68f311dd4741a81a",
+    "Atkinson Hyperlegible Next (normal)": "ffa3b100029624f3995e26fb95945f76e0e6ed28c5077e75b4b11c5f5c33fe7a"
+  },
+  "hexbin_observations": {
+    "all_families": 24286,
+    "submitted": 16530
+  },
+  "noveltree_source_lock_sha256": "9a6581af9f350f4bbe7ed8b587030c25458c68881bcc50cb9a5e6b75d68d731d",
+  "schema_version": 1,
+  "shared_style_sha256": "20065f4d57de47c5df757cd0f1d7c89f8ec743df98b0d06e3d8c0bc825239501",
+  "source_ids": {
+    "base": [
+      "families",
+      "samples",
+      "submitted"
+    ],
+    "noveltree": [
+      "calibration_log",
+      "execution_report",
+      "gene_counts",
+      "memberships",
+      "orthofinder_log",
+      "selection_command",
+      "selection_script",
+      "selection_trace",
+      "selection_wrapper",
+      "species_tree",
+      "unassigned",
+      "universal_single_copy"
+    ]
+  },
+  "statistics": {
+    "noveltree-family-landscape": "cohorts.*.families and original per-OG matrix counts",
+    "noveltree-occupancy-copy": "cohorts.*.occupancy_counts and copy_categories",
+    "noveltree-species-sampling": "per_species and species_tree source branch lengths"
+  },
+  "stats_sha256": "fe90753cda1b7e68cf9c604732be8d5d724be956304199c9ded89ce3c3c5207d",
+  "time_unit_note": "Calibration log records reference-chronogram calibration but does not state an absolute time unit. Do not label this axis as millions of years.",
+  "tree_tip_order": [
+    "Aspergillus-tanneri",
+    "Aspergillus-melleus",
+    "Aspergillus-steynii",
+    "Aspergillus-avenaceus",
+    "Aspergillus-leporis",
+    "Aspergillus-alliaceus",
+    "Aspergillus-coremiiformis",
+    "Aspergillus-bertholletiae",
+    "Aspergillus-bombycis",
+    "Aspergillus-nomiae",
+    "Aspergillus-pseudonomiae",
+    "Aspergillus-tamarii",
+    "Aspergillus-pseudotamarii",
+    "Aspergillus-caelatus",
+    "Aspergillus-pseudocaelatus",
+    "Aspergillus-minisclerotigenes",
+    "Aspergillus-flavus",
+    "Aspergillus-oryzae",
+    "Aspergillus-sergii",
+    "Aspergillus-novoparasiticus",
+    "Aspergillus-arachidicola",
+    "Aspergillus-parasiticus",
+    "Aspergillus-transmontanensis",
+    "Aspergillus-nanangensis",
+    "Aspergillus-terreus",
+    "Aspergillus-taichungensis",
+    "Aspergillus-campestris",
+    "Aspergillus-candidus",
+    "Aspergillus-sclerotialis",
+    "Aspergillus-spHF37",
+    "Aspergillus-wentii",
+    "Aspergillus-chevalieri",
+    "Aspergillus-cristatus",
+    "Aspergillus-glaucus",
+    "Aspergillus-ruber",
+    "Aspergillus-clavatus",
+    "Aspergillus-thermomutatus",
+    "Aspergillus-hiratsukae",
+    "Aspergillus-turcosus",
+    "Aspergillus-viridinutans",
+    "Aspergillus-udagawae",
+    "Aspergillus-felis",
+    "Aspergillus-pseudoviridinutans",
+    "Aspergillus-fischeri",
+    "Aspergillus-fumigatus",
+    "Aspergillus-novofumigatus",
+    "Aspergillus-fumigatiaffinis",
+    "Aspergillus-lentulus",
+    "Aspergillus-ochraceoroseus",
+    "Aspergillus-rambellii",
+    "Aspergillus-mulundensis",
+    "Aspergillus-nidulans",
+    "Aspergillus-puulaauensis",
+    "Aspergillus-sydowii",
+    "Aspergillus-versicolor",
+    "Aspergillus-cavernicola",
+    "Aspergillus-lucknowensis",
+    "Aspergillus-granulosus",
+    "Aspergillus-pseudoustus",
+    "Aspergillus-keveii",
+    "Aspergillus-calidoustus",
+    "Aspergillus-pseudodeflectus",
+    "Aspergillus-homomorphus",
+    "Aspergillus-saccharolyticus",
+    "Aspergillus-aculeatus",
+    "Aspergillus-aculeatinus",
+    "Aspergillus-brunneoviolaceus",
+    "Aspergillus-fijiensis",
+    "Aspergillus-uvarum",
+    "Aspergillus-indologenus",
+    "Aspergillus-japonicus",
+    "Aspergillus-violaceofuscus",
+    "Aspergillus-ellipticus",
+    "Aspergillus-heteromorphus",
+    "Aspergillus-carbonarius",
+    "Aspergillus-sclerotioniger",
+    "Aspergillus-ibericus",
+    "Aspergillus-sclerotiicarbonarius",
+    "Aspergillus-brasiliensis",
+    "Aspergillus-awamori",
+    "Aspergillus-welwitschiae",
+    "Aspergillus-niger",
+    "Aspergillus-phoenicis",
+    "Aspergillus-vadensis",
+    "Aspergillus-tubingensis",
+    "Aspergillus-costaricaensis",
+    "Aspergillus-neoniger",
+    "Aspergillus-eucalypticola",
+    "Aspergillus-kawachii",
+    "Aspergillus-piperis"
+  ],
+  "unit": "OG for family figures; species for tree/protein-ID tracks"
+}
