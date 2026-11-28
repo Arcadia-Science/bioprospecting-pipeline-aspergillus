@@ -84,6 +84,10 @@ def test_offline_build_and_embedded_downloads_reconcile(
     assert "{{" not in output.decode()
     report.build(root)
     assert (root / "private/index.html").read_bytes() == output
+    # Configured figure inputs cannot be silently omitted when their lock/cache is absent.
+    write_json(root / "config/noveltree.json", {"schema_version": 1, "sources": {}})
+    with pytest.raises(FileNotFoundError):
+        report.build(root)
 
 
 def test_style_fallback_blocks_publication_build(monkeypatch):

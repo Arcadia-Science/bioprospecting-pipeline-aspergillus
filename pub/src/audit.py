@@ -8,6 +8,10 @@ from pathlib import Path
 
 import yaml
 
+SPECIES_OPEN_ITEM = (
+    "Species-tree leaf reconciliation and full protein membership are deferred to PR 2."
+)
+
 
 def table(path: Path, key: str = "orthogroup", delimiter: str = ",") -> dict[str, dict]:
     csv.field_size_limit(100_000_000)  # domain-index paths_written can be large
@@ -140,7 +144,7 @@ def audit(config: dict, paths: dict[str, Path]) -> tuple[dict, list[dict]]:
     gaps = [
         "Original NovelTree core-family inclusion thresholds have not yet been recovered. "
         "Core membership is reproduced from saved lists, not inferred from file names.",
-        "Species-tree leaf reconciliation and full protein membership are deferred to PR 2.",
+        SPECIES_OPEN_ITEM,
         "Per-protein and exact-domain score availability is deferred to PRs 3–4. "
         "An OG summary row or status=ok does not establish a usable score for every member.",
         "Completion is supported by saved supervisor/exit/validation records and aggregate "

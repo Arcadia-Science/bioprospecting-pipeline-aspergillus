@@ -16,24 +16,16 @@ from pathlib import Path
 
 from asp_core.artifacts import sha256
 
-from .audit import audit
+from .audit import SPECIES_OPEN_ITEM, audit
 from .sources import offline_inputs, write_json
 
 
 def arcadia_css() -> str:
-    import matplotlib
-
-    matplotlib.use("Agg")
-    from aspergillus_bioutility.lib.figures.style import build_style
-    from matplotlib import font_manager
-
     from scripts.brief_style import root_css
 
-    _, effective = build_style("arcadia")
-    if effective != "arcadia":
-        raise RuntimeError("Publication build requires arcadia_pycolor; fallback is not allowed")
-    for family in ("Atkinson Hyperlegible Next", "Atkinson Hyperlegible Mono"):
-        font_manager.findfont(font_manager.FontProperties(family=family), fallback_to_default=False)
+    from .style import arcadia_style
+
+    arcadia_style()
     css = root_css("arcadia_accessible", embed_fonts=True)
     if css.count("@font-face") < 4:
         raise RuntimeError("Publication build requires embedded regular/italic Atkinson fonts")
@@ -202,6 +194,12 @@ def build(root: Path) -> dict:
         raise ValueError("Pinned run inventory contains incomplete summaries")
     stats, ledger = audit(config, paths)
     css = arcadia_css()  # fail before writing outputs if strict styling is unavailable
+    overview_record, overview_panel = None, ""
+    if (root / "config/noveltree.json").exists():
+        from .noveltree_report import build_overview
+
+        overview_record, overview_panel = build_overview(root, paths)
+        stats["open_items"] = [item for item in stats["open_items"] if item != SPECIES_OPEN_ITEM]
     stream = io.StringIO(newline="")
     writer = csv.DictWriter(stream, fieldnames=list(ledger[0]), lineterminator="\n")
     writer.writeheader()
@@ -214,7 +212,7 @@ def build(root: Path) -> dict:
     rendered = template_text
     for key, value in {
         "ARCADIA_CSS": css,
-        "AUDIT_PANEL": audit_panel,
+        "AUDIT_PANEL": overview_panel + audit_panel,
         "SOURCE_PANEL": source_panel,
     }.items():
         token = "{{" + key + "}}"
@@ -248,6 +246,7 @@ def build(root: Path) -> dict:
                 "Source hashes identify build code even when the checkout " "has uncommitted edits."
             ),
             "source_lock_sha256": sha256(root / "manifests/sources.json"),
+            "noveltree_overview": overview_record,
             "build_sources": {
                 str(p.relative_to(root)): sha256(p) for p in sorted(root.glob("src/*.py"))
             },

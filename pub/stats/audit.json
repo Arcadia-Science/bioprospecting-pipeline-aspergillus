@@ -27,7 +27,6 @@
   },
   "open_items": [
     "Original NovelTree core-family inclusion thresholds have not yet been recovered. Core membership is reproduced from saved lists, not inferred from file names.",
-    "Species-tree leaf reconciliation and full protein membership are deferred to PR 2.",
     "Per-protein and exact-domain score availability is deferred to PRs 3\u20134. An OG summary row or status=ok does not establish a usable score for every member.",
     "Completion is supported by saved supervisor/exit/validation records and aggregate coverage; execution traces and retry/resource accounting are not re-audited here."
   ],

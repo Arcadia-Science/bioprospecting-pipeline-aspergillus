@@ -1,0 +1,72 @@
+{
+  "base_source_lock_sha256": "9e77b70a250205e6728b0a62df7ee374e1bc1c4499785a5d2069da6e3167dec3",
+  "captured_utc": "2026-11-28T17:10:30.651147+00:00",
+  "config_sha256": "8eb6e43b42e6625724f5cd9f07c83c96f75a826ee953bbcacf99f32b2289e556",
+  "schema_version": 1,
+  "sources": {
+    "calibration_log": {
+      "bytes": 2813,
+      "etag": "\"74e29ee8d9283cacc28e7fe1e783332b\"",
+      "last_modified": "2026-04-22T11:17:24+00:00",
+      "sha256": "e59c54403f1da349edbbdb31275b70f6bd8fa1532e8920a002b5dc18b6198d00",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/species_trees/time_calibrated/calibration_log.txt",
+      "version_id": "6GsMxxL0p6RheijpVrhjxgd9SRouK1Zm"
+    },
+    "execution_report": {
+      "bytes": 2992069,
+      "etag": "\"9af5ef6490f0834e032d9c5038adb08d\"",
+      "last_modified": "2026-04-22T15:47:18+00:00",
+      "sha256": "15de3657aad0878cfd4380c5d71732f254db3a04c27faac2881aeb929927bf1b",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/pipeline_info/execution_report_2026-04-21_22-42-03.html",
+      "version_id": "Et_3QkooXofK91WyhiuP0wrsDIUj7wla"
+    },
+    "gene_counts": {
+      "bytes": 4705430,
+      "etag": "\"5aad7574f213a2235fe538db51cbb6cb\"",
+      "last_modified": "2026-04-21T23:42:47+00:00",
+      "sha256": "888db46b0c6282e97e7f72c9a1d87d925074e1470802a84c8f3c2f7815e07e10",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/complete_dataset/Results_Inflation_1.5/Orthogroups/Orthogroups.GeneCount.tsv",
+      "version_id": ".5YrOqG6B85sicK627ieAKnH4w3YrPN1"
+    },
+    "memberships": {
+      "bytes": 56743531,
+      "etag": "\"e2e538146155265f555925c65bd732a8-7\"",
+      "last_modified": "2026-04-21T23:42:47+00:00",
+      "sha256": "276c411b0313051bc7e0aa85dc74179be47d548ac48c279f72a4b082d31c157c",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/complete_dataset/Results_Inflation_1.5/Orthogroups/Orthogroups.tsv",
+      "version_id": "wHW7by.ykkkfZwlQZlQlFq2cdtYRQUkw"
+    },
+    "orthofinder_log": {
+      "bytes": 3082,
+      "etag": "\"881c17d63a55156c5b1fa8d922fafdb7\"",
+      "last_modified": "2026-04-21T23:42:47+00:00",
+      "sha256": "25a5116d579a2b558af40e2ae3a11c4b35dbd1f11de18432aa9082f9902e58cf",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/complete_dataset/Results_Inflation_1.5/Log.txt",
+      "version_id": "nFBPkwuz8VfWFYdi4zah2_MYU431kPjr"
+    },
+    "species_tree": {
+      "bytes": 4612,
+      "etag": "\"896a1c94953c3b6a5cb707fe6e335bad\"",
+      "last_modified": "2026-04-22T11:17:24+00:00",
+      "sha256": "6dd6597ebefb7f796f67122eea9eca8a37051d1c24c34a1c431e3ca525b58263",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/species_trees/time_calibrated/time_calibrated_species_tree.newick",
+      "version_id": "Sjo4kHo.OkSeZ.nIfle4KWONqjGPIOor"
+    },
+    "unassigned": {
+      "bytes": 6045294,
+      "etag": "\"5c028453163e077efcc3d56bf1064122\"",
+      "last_modified": "2026-04-21T23:42:47+00:00",
+      "sha256": "fc3579c3f1cca84a963c4d09871b4ec26a3b8fd4183e343bd05e1f1a782b2de0",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/complete_dataset/Results_Inflation_1.5/Orthogroups/Orthogroups_UnassignedGenes.tsv",
+      "version_id": "Ba2iKb905Vsrf2miudkFwH8Hj0uv9rF2"
+    },
+    "universal_single_copy": {
+      "bytes": 13559,
+      "etag": "\"97a26ab5e4dd15939304e9185e315a51\"",
+      "last_modified": "2026-04-21T23:42:47+00:00",
+      "sha256": "b7f9420de9e47158a5f0d222b53b4619c802df95bf4fee36ecc4c8a1a16b79cd",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/complete_dataset/Results_Inflation_1.5/Orthogroups/Orthogroups_SingleCopyOrthologues.txt",
+      "version_id": "sOgymj52ETvFTZHE8fiR_rvXjauG6Xcn"
+    }
+  }
+}
