@@ -88,6 +88,10 @@ def test_offline_build_and_embedded_downloads_reconcile(
     write_json(root / "config/noveltree.json", {"schema_version": 1, "sources": {}})
     with pytest.raises(FileNotFoundError):
         report.build(root)
+    (root / "config/noveltree.json").unlink()
+    write_json(root / "config/coverage.json", {"schema_version": 1, "kinds": {}})
+    with pytest.raises(FileNotFoundError):
+        report.build(root)
 
 
 def test_style_fallback_blocks_publication_build(monkeypatch):

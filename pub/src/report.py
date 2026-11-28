@@ -195,6 +195,7 @@ def build(root: Path) -> dict:
     stats, ledger = audit(config, paths)
     css = arcadia_css()  # fail before writing outputs if strict styling is unavailable
     overview_record, overview_panel = None, ""
+    coverage_record, coverage_panel = None, ""
     if (root / "config/noveltree.json").exists():
         from .noveltree_report import build_overview
 
@@ -203,6 +204,17 @@ def build(root: Path) -> dict:
             item
             for item in stats["open_items"]
             if item not in {SPECIES_OPEN_ITEM, SELECTION_OPEN_ITEM}
+        ]
+    if (root / "config/coverage.json").exists():
+        from .coverage_report import build_coverage
+
+        coverage_record, coverage_panel = build_coverage(root, paths, stats)
+        stats["open_items"] = [
+            "Score availability is audited at protein/base-domain level; exact-copy "
+            "outlier concordance and effect-size analysis follow in PR 4."
+            if item.startswith("Per-protein and exact-domain score availability")
+            else item
+            for item in stats["open_items"]
         ]
     stream = io.StringIO(newline="")
     writer = csv.DictWriter(stream, fieldnames=list(ledger[0]), lineterminator="\n")
@@ -216,7 +228,7 @@ def build(root: Path) -> dict:
     rendered = template_text
     for key, value in {
         "ARCADIA_CSS": css,
-        "AUDIT_PANEL": overview_panel + audit_panel,
+        "AUDIT_PANEL": overview_panel + coverage_panel + audit_panel,
         "SOURCE_PANEL": source_panel,
     }.items():
         token = "{{" + key + "}}"
@@ -251,6 +263,7 @@ def build(root: Path) -> dict:
             ),
             "source_lock_sha256": sha256(root / "manifests/sources.json"),
             "noveltree_overview": overview_record,
+            "domain_coverage": coverage_record,
             "build_sources": {
                 str(p.relative_to(root)): sha256(p) for p in sorted(root.glob("src/*.py"))
             },

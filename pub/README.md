@@ -10,6 +10,7 @@ the pipeline, PyYAML, Matplotlib, `arcadia_pycolor`, and Atkinson fonts installe
 ```sh
 python -m pub.src fetch
 python -m pub.src fetch-noveltree
+python -m pub.src fetch-coverage
 python -m pub.src build
 pytest pub/tests/ -q
 ```
@@ -42,6 +43,26 @@ are in `pub/stats/noveltree.json`; source/code/output checksums and software
 versions are in `pub/manifests/noveltree_figures.json`. Fixed SVG IDs and omitted
 creation timestamps make figures reproducible in the recorded environment.
 The generic and private-template HTML builds embed the same standalone figures.
+
+The coverage stage reads domain manifests, gate decisions, complete-member
+records, saved CATH hits and the three peripherality tables. `fetch-coverage`
+freezes a listing before downloading and can resume an interrupted fetch.
+Subsequent invocations replay that snapshot without re-listing S3. For this run,
+69,788 objects total approximately 2.8 GB; a compressed, tracked object manifest
+records their individual S3 identities and checksums. Raw tables remain ignored.
+The base and NovelTree source locks are unchanged.
+
+Three additional figure sets show cohort flow, domain organization and residue
+coverage, and score availability by family size and species. Counts distinguish
+exact domain instances from parent/base-domain memberships. Availability uses
+finite saved scores, with unavailable and excluded states retained explicitly;
+it does not imply outlier concordance on the same copy. Residue coverage uses
+saved structure-chain query lengths, not whole-protein FASTA coordinates.
+Full input/structure counts are reported only for summaries that preserve them;
+early-stop zeros and reused-manifest summaries cannot establish whole-cohort
+structure absence. Compact outputs are `pub/stats/coverage.json` and
+`pub/manifests/coverage_figures.json`; the full OG ledger stays under ignored
+`pub/exports/` and is downloadable from the local report.
 
 A fresh checkout builds a generic audit report. If a private manuscript template
 exists at `pub/private/report.html`, the builder uses it instead. That local

@@ -26,7 +26,7 @@
     "skip(too_few_structures)": 564
   },
   "open_items": [
-    "Per-protein and exact-domain score availability is deferred to PRs 3\u20134. An OG summary row or status=ok does not establish a usable score for every member.",
+    "Score availability is audited at protein/base-domain level; exact-copy outlier concordance and effect-size analysis follow in PR 4.",
     "Completion is supported by saved supervisor/exit/validation records and aggregate coverage; execution traces and retry/resource accounting are not re-audited here."
   ],
   "pipeline_commit": "b311b1df1f79a918f1d0af43a33f325134759708",

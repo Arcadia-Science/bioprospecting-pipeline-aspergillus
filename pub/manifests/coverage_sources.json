@@ -1,0 +1,19 @@
+{
+  "base_source_lock_sha256": "9e77b70a250205e6728b0a62df7ee374e1bc1c4499785a5d2069da6e3167dec3",
+  "captured_utc": "2026-11-28T17:59:23.327446+00:00",
+  "config_sha256": "6dce6f8befdf7bc05298f481a68dff94cbaf0d822923bdddcbac212901dd8958",
+  "counts_by_kind": {
+    "complete": 10295,
+    "gate": 10295,
+    "hits": 10447,
+    "manifest": 15966,
+    "patristic": 7603,
+    "physchem": 7579,
+    "structural": 7603
+  },
+  "noveltree_source_lock_sha256": "9a6581af9f350f4bbe7ed8b587030c25458c68881bcc50cb9a5e6b75d68d731d",
+  "object_count": 69788,
+  "objects_sha256": "1d6bd87e9e6244916134f7f4985dd96170a769c43d61939c257a273f03ea1d1c",
+  "schema_version": 1,
+  "total_source_bytes": 2823632553
+}
