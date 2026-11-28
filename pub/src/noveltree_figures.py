@@ -111,7 +111,7 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict
         right.xaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
         top.tick_params(labelsize=8)
         right.tick_params(labelsize=8)
-        title = "All inferred families" if name == "all_families" else "Submitted OGs"
+        title = "All inferred families" if name == "all_families" else "Bioprospecting subset"
         top.set_title(f"{'AB'[index]}  {title} · n = {len(x):,}", loc="left", fontsize=12)
         plots.append((ax, dots))
     norm.vmax = max(2, bin_max)
@@ -131,7 +131,7 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict
     )
     names = [
         ("all_families", "All families", style["nonoutlier"]),
-        ("submitted", "Submitted OGs", style["tm_kept"]),
+        ("submitted", "Bioprospecting subset", style["tm_kept"]),
     ]
     for key, label, color in names:
         cohort = stats["cohorts"][key]

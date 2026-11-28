@@ -3,8 +3,8 @@
   "code": {
     "audit.py": "c859b5ea4bbb51f782b717d7f8cde148014ccb042a8abd599dd705969e7f78d4",
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
-    "noveltree_figures.py": "cc9ace3c5a58e2118485de53f81a1a6ea5b53e822e654fe9c6d31c68cfd7598a",
-    "noveltree_report.py": "f91e246004275b9d3f1f15f4f820c8aa887fa9513f6a5c24b71cdbc494e078b4",
+    "noveltree_figures.py": "6bac1f5252c4ef26f8d2fe39b099859f0c16466e8829f69ac33ed02cef4648a3",
+    "noveltree_report.py": "1bb2657edc7bb2738f5ee3fa670710eef41d962799ce3c05e82dd8bd010f119c",
     "sources.py": "d126ed7c11a9b098a90a873e634cafeddfdf1ca21922ab16e8dc48bb085dc83b",
     "style.py": "f6581bb70705d92c3952c06a2bd5a7c7b75f97632804f00498adc1dd49bf4e86"
   },
@@ -17,28 +17,28 @@
   },
   "figure_files": {
     "noveltree-family-landscape.pdf": {
-      "bytes": 253807,
-      "sha256": "469e6335a27da8ae99ef7275d22b7c89e36efe4751bebc143fbb25d5bc4ef4f3"
+      "bytes": 252790,
+      "sha256": "b08f24bbe437494cfe9aeb46002fe4a443ac956977f731fa83f185bb571d0547"
     },
     "noveltree-family-landscape.png": {
-      "bytes": 145487,
-      "sha256": "fee9be3ec525e0ef767dff2efd953bef8e4698b82bbeb2d78a52e96ceca7f8a7"
+      "bytes": 146877,
+      "sha256": "8fa2b375e8ba7ea8c07dc52aea4bb5cacdadcb5f8e39e952a3411a5ff5f4e6ab"
     },
     "noveltree-family-landscape.svg": {
-      "bytes": 222772,
-      "sha256": "779886e7d06d736ee7635449f745c0abd73cdf51f926927be7766646dfae08b3"
+      "bytes": 221768,
+      "sha256": "5ec280cff05e2ad3748cd104d4dff16be6f7f2b7fea1658bb37e4a9b8465f153"
     },
     "noveltree-occupancy-copy.pdf": {
-      "bytes": 41123,
-      "sha256": "72d4a63f0acd1a8b1f9d8e1c9afc938806753e57ed4546d9ad74559d15f382cf"
+      "bytes": 40756,
+      "sha256": "f79b6ad86a7dd9b17d949e41f3714690fe5206b06048ef3106b533d3669543f5"
     },
     "noveltree-occupancy-copy.png": {
-      "bytes": 85942,
-      "sha256": "8d9c53eaa083685b265b5ae163177d61fa07d9330eb6521c1c335e439ca1f3ba"
+      "bytes": 88146,
+      "sha256": "40a9048d57a6401aeb2b81008eeb2a83ea11cdbcb376ff99a20f2c0a97889deb"
     },
     "noveltree-occupancy-copy.svg": {
-      "bytes": 80253,
-      "sha256": "95b4781ada7deca3b8d3d80a6faaf79223437dd84eeb32ae449416234acffdcb"
+      "bytes": 81229,
+      "sha256": "dd477d216265532ebe17b28c41a44bbf218b205f99f212a2a5a90ead7e36cbe3"
     },
     "noveltree-species-sampling.pdf": {
       "bytes": 140746,

@@ -92,6 +92,14 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         'Every membership cell matches the gene-count matrix, family-level counts match the '
         'saved NovelTree summaries, and the species-tree tips match the validated samplesheet.</p>'
     )
+    panel += (
+        f'<p><strong>All {stats["cohorts"]["all_families"]["families"]:,} families were inferred '
+        'by OrthoFinder.</strong> The bioprospecting subset contains '
+        f'{stats["cohorts"]["submitted"]["families"]:,} of those same families, submitted for '
+        'downstream analysis; it is not a second family-inference result. The cohort audit '
+        'below reconciles the saved core lists and alignment-size exclusions. The original '
+        'criteria that selected the core lists remain unresolved.</p>'
+    )
     captions = [
         "A–B. Species represented versus protein count per family, for all inferred families "
         "and submitted OGs. Hexagons use identical bin geometry, axes and color normalization. "
@@ -140,7 +148,7 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         ],
         [
             [
-                name.replace("_", " "),
+                "All inferred families" if name == "all_families" else "Bioprospecting subset",
                 f'{c["families"]:,}',
                 c["species_per_family"]["median"],
                 c["proteins_per_family"]["median"],
