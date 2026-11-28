@@ -16,7 +16,7 @@ from pathlib import Path
 
 from asp_core.artifacts import sha256
 
-from .audit import SPECIES_OPEN_ITEM, audit
+from .audit import SELECTION_OPEN_ITEM, SPECIES_OPEN_ITEM, audit
 from .sources import offline_inputs, write_json
 
 
@@ -199,7 +199,11 @@ def build(root: Path) -> dict:
         from .noveltree_report import build_overview
 
         overview_record, overview_panel = build_overview(root, paths)
-        stats["open_items"] = [item for item in stats["open_items"] if item != SPECIES_OPEN_ITEM]
+        stats["open_items"] = [
+            item
+            for item in stats["open_items"]
+            if item not in {SPECIES_OPEN_ITEM, SELECTION_OPEN_ITEM}
+        ]
     stream = io.StringIO(newline="")
     writer = csv.DictWriter(stream, fieldnames=list(ledger[0]), lineterminator="\n")
     writer.writeheader()

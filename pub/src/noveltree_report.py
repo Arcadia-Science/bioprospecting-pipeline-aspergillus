@@ -16,12 +16,14 @@ from asp_core.artifacts import sha256
 
 from .noveltree import analyze
 from .noveltree_figures import FIGURE_IDS, make_figures
+from .selection import audit_selection
 from .sources import offline_noveltree, write_json
 
 
 def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
     config, lock, paths = offline_noveltree(root)
     stats, data = analyze(base, paths)
+    selection = stats["family_selection"] = audit_selection(base, paths, config)
     rendered = make_figures(root / "figures", config, stats, data)
     source_names = list(paths)
     write_json(root / "stats/noveltree.json", stats)
@@ -48,6 +50,7 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
                 "style.py",
                 "sources.py",
                 "audit.py",
+                "selection.py",
             )
         },
         "environment": environment,
@@ -97,8 +100,26 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         'by OrthoFinder.</strong> The bioprospecting subset contains '
         f'{stats["cohorts"]["submitted"]["families"]:,} of those same families, submitted for '
         'downstream analysis; it is not a second family-inference result. The cohort audit '
-        'below reconciles the saved core lists and alignment-size exclusions. The original '
-        'criteria that selected the core lists remain unresolved.</p>'
+        'below reconciles the saved core lists and alignment-size exclusions.</p>'
+    )
+    thresholds = selection["thresholds"]
+    panel += (
+        '<h3>Why were some families not analysed?</h3><p>The recovered NovelTree task command '
+        f'required at least <strong>{thresholds["minimum_sequences"]} proteins across '
+        f'{thresholds["minimum_species"]} species</strong> before alignment and tree analysis. '
+        f'{selection["excluded_fewer_than_minimum_sequences"]:,} families had too few proteins; '
+        f'another {selection["excluded_enough_sequences_but_too_few_species"]:,} had enough '
+        'proteins but too few species. This reproduces every ID in the saved '
+        f'{selection["reconstructed_eligible_families"]:,}-family core-list union. '
+        'Bioprospecting selected its inputs from those available alignments, then applied its '
+        '700-member alignment limit (see cohort audit). These exclusions precede domain '
+        'eligibility checks and do not indicate failed outlier analyses.</p>'
+        '<p>Within the eligible set, families represented in at least '
+        f'{selection["species_tree_minimum_species"]} species with mean copy number no greater '
+        f'than {thresholds["species_tree_maximum_mean_copies_in_present_species"]:g} '
+        'among represented species were routed to species-tree inference; the remaining '
+        'eligible families went to gene-tree inference. Both groups supplied bioprospecting '
+        'inputs. The historical filtering script and command are pinned alongside the data.</p>'
     )
     captions = [
         "A–B. Species represented versus protein count per family, for all inferred families "
@@ -189,10 +210,9 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
     panel += (
         "<h3>Scope and provenance</h3><p>Counts are reconstructed from assigned and unassigned "
         "OrthoFinder tables; preprocessing losses and original download sizes are not estimated. "
-        "Structure coverage belongs to the next domain-coverage analysis. The saved execution "
-        "report names a parameters file, but that file and the original core-selection thresholds "
-        "have not been recovered. Core-list membership is reproduced exactly; the biological "
-        "inclusion rule must not be inferred from the observed distributions. The calibrated "
+        "Structure coverage belongs to the next domain-coverage analysis. Family-selection "
+        "thresholds were recovered from the executed task command, and the staged historical "
+        "script's rules reproduce both saved core lists exactly. The calibrated "
         "tree is retained without assuming a time unit or interpreting internal node labels "
         "as calibrated support probabilities.</p></section>"
     )

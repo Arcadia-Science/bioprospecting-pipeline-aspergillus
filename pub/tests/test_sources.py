@@ -89,18 +89,19 @@ def test_cache_path_rejects_path_traversal(tmp_path):
         cache_path(tmp_path, {"sha256": "../escape"})
 
 
-def test_noveltree_snapshot_reuses_base_and_pins_additions(locked, monkeypatch):
+@pytest.mark.parametrize("key", ["species_trees/tree.newick", "s3://nt/workdir/task/tree.newick"])
+def test_noveltree_snapshot_reuses_base_and_pins_additions(locked, monkeypatch, key):
     root, _, base = locked
     write_json(
         root / "config/noveltree.json",
         {
             "schema_version": 1,
-            "sources": {"tree": "species_trees/tree.newick"},
+            "sources": {"tree": key},
         },
     )
     record = {
         **next(iter(base["sources"].values())),
-        "uri": "s3://nt/run/species_trees/tree.newick",
+        "uri": key if key.startswith("s3://") else "s3://nt/run/" + key,
     }
     store = Mock()
     store.get.return_value = (root / "bytes", record)
@@ -109,6 +110,7 @@ def test_noveltree_snapshot_reuses_base_and_pins_additions(locked, monkeypatch):
     assert snapshot["sources"] == {"tree": record}
     assert json.loads((root / "manifests/sources.json").read_text()) == base
     assert store.get.call_count == 1
+    store.get.assert_called_once_with(record["uri"])
     client = Mock()
     assert fetch_noveltree(root, client) == snapshot
     assert offline_noveltree(root)[1] == snapshot

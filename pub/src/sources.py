@@ -121,7 +121,10 @@ def supplement_spec(root: Path) -> tuple[dict, dict[str, str]]:
     config = json.loads((root / "config/noveltree.json").read_text())
     if config["schema_version"] != 1:
         raise ValueError("Unsupported NovelTree configuration version")
-    uris = {name: join(base["noveltree_root"], key) for name, key in config["sources"].items()}
+    uris = {
+        name: key if key.startswith("s3://") else join(base["noveltree_root"], key)
+        for name, key in config["sources"].items()
+    }
     return config, uris
 
 

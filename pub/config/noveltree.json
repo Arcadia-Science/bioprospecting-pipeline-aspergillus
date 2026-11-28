@@ -8,7 +8,11 @@
     "orthofinder_log": "orthofinder/mcl/complete_dataset/Results_Inflation_1.5/Log.txt",
     "species_tree": "species_trees/time_calibrated/time_calibrated_species_tree.newick",
     "calibration_log": "species_trees/time_calibrated/calibration_log.txt",
-    "execution_report": "pipeline_info/execution_report_2026-04-21_22-42-03.html"
+    "execution_report": "pipeline_info/execution_report_2026-04-21_22-42-03.html",
+    "selection_trace": "pipeline_info/execution_trace_2026-04-21_22-42-03.txt",
+    "selection_command": "s3://arcadia-noveltree/rishi/aspergillus/workdir/ff/febb238323e035412844fa8fec9b87/.command.sh",
+    "selection_wrapper": "s3://arcadia-noveltree/rishi/aspergillus/workdir/ff/febb238323e035412844fa8fec9b87/.command.run",
+    "selection_script": "s3://arcadia-noveltree/rishi/aspergillus/workdir/tmp/29/93f9e2373bae2f9976bcc84aa3d409/bin/og_tax_summary.py"
   },
   "tree_axis_label": "Distance from root (saved calibrated-tree units)",
   "tree_unit_note": "Calibration log records reference-chronogram calibration but does not state an absolute time unit. Do not label this axis as millions of years.",

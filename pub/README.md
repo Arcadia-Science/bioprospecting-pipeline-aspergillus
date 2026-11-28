@@ -26,6 +26,15 @@ cell, unique sequence ID, species-tree tip and universal single-copy family
 before making plots. Configured inputs cannot silently be skipped. Biopython
 and NumPy are also required for the NovelTree overview.
 
+The additional lock also pins the completed-task trace, expanded selection
+command, task wrapper and historical filtering script. The build reconstructs
+both core-family ID sets from the recovered thresholds: at least four proteins
+from at least two species. This excludes 7,682 smaller families and 59 additional
+single-species families from the 24,286 inferred OGs. Of the remaining 16,545,
+15 oversized alignments were excluded before bioprospecting, leaving 16,530.
+The species-tree/gene-tree split routes eligible families; both sets contribute
+to the bioprospecting input cohort.
+
 Three figure sets are written to `pub/figures/` in SVG, PDF and PNG formats:
 paired family-size/species-count hexbins, occupancy/copy-number composition,
 and the species tree with assigned/unassigned protein counts. Compact summaries

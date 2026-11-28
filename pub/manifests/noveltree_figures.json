@@ -1,11 +1,12 @@
 {
   "base_source_lock_sha256": "9e77b70a250205e6728b0a62df7ee374e1bc1c4499785a5d2069da6e3167dec3",
   "code": {
-    "audit.py": "c859b5ea4bbb51f782b717d7f8cde148014ccb042a8abd599dd705969e7f78d4",
+    "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
     "noveltree_figures.py": "6bac1f5252c4ef26f8d2fe39b099859f0c16466e8829f69ac33ed02cef4648a3",
-    "noveltree_report.py": "1bb2657edc7bb2738f5ee3fa670710eef41d962799ce3c05e82dd8bd010f119c",
-    "sources.py": "d126ed7c11a9b098a90a873e634cafeddfdf1ca21922ab16e8dc48bb085dc83b",
+    "noveltree_report.py": "cf741acd4f4e8b397ad6928c6befd53cd36ea5ce7fad761a1ef91b5030a0e8e2",
+    "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
+    "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
     "style.py": "f6581bb70705d92c3952c06a2bd5a7c7b75f97632804f00498adc1dd49bf4e86"
   },
   "environment": {
@@ -63,7 +64,7 @@
     "all_families": 24286,
     "submitted": 16530
   },
-  "noveltree_source_lock_sha256": "bc9e1a58dd990ed1f8d787ef6029ce6a86e41625de1e11d54f8f8af60c5e5c79",
+  "noveltree_source_lock_sha256": "9a6581af9f350f4bbe7ed8b587030c25458c68881bcc50cb9a5e6b75d68d731d",
   "schema_version": 1,
   "shared_style_sha256": "20065f4d57de47c5df757cd0f1d7c89f8ec743df98b0d06e3d8c0bc825239501",
   "source_ids": {
@@ -78,6 +79,10 @@
       "gene_counts",
       "memberships",
       "orthofinder_log",
+      "selection_command",
+      "selection_script",
+      "selection_trace",
+      "selection_wrapper",
       "species_tree",
       "unassigned",
       "universal_single_copy"
@@ -88,7 +93,7 @@
     "noveltree-occupancy-copy": "cohorts.*.occupancy_counts and copy_categories",
     "noveltree-species-sampling": "per_species and species_tree source branch lengths"
   },
-  "stats_sha256": "54e835b6db5abf7ab66357ef8116eb79b962093c3d1e889db6b6878166b63f4c",
+  "stats_sha256": "fe90753cda1b7e68cf9c604732be8d5d724be956304199c9ded89ce3c3c5207d",
   "time_unit_note": "Calibration log records reference-chronogram calibration but does not state an absolute time unit. Do not label this axis as millions of years.",
   "tree_tip_order": [
     "Aspergillus-tanneri",

@@ -243,6 +243,23 @@
     "single_copy": "Exactly one member in each represented species; missing species are allowed only in the subset category.",
     "submitted_protein_ids": "Original NovelTree memberships in submitted OGs, before bioprospecting member-level filtering."
   },
+  "family_selection": {
+    "evidence": "Completed task trace, expanded command and staged historical script; both core ID sets match exactly.",
+    "excluded_enough_sequences_but_too_few_species": 59,
+    "excluded_fewer_than_minimum_sequences": 7682,
+    "exclusion_counting": "Disjoint: sequence-count failure first, then species-count failure.",
+    "reconstructed_eligible_families": 16545,
+    "reconstructed_gene_tree_families": 8175,
+    "reconstructed_species_tree_families": 8370,
+    "species_tree_minimum_species": 45,
+    "task_hash": "ff/febb23",
+    "thresholds": {
+      "minimum_sequences": 4,
+      "minimum_species": 2,
+      "species_tree_maximum_mean_copies_in_present_species": 10.0,
+      "species_tree_minimum_species_proportion": 0.5
+    }
+  },
   "input_protein_ids": 1064950,
   "per_species": [
     {
