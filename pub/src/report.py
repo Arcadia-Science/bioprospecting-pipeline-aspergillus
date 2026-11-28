@@ -197,6 +197,7 @@ def build(root: Path) -> dict:
     overview_record, overview_panel = None, ""
     coverage_record, coverage_panel = None, ""
     outlier_record, outlier_panel = None, ""
+    case_record, case_panel = None, ""
     if (root / "config/noveltree.json").exists():
         from .noveltree_report import build_overview
 
@@ -226,6 +227,10 @@ def build(root: Path) -> dict:
             for item in stats["open_items"]
             if not item.startswith("Score availability is audited")
         ]
+    if (root / "config/cases.json").exists():
+        from .case_report import build_cases
+
+        case_record, case_panel = build_cases(root)
     stream = io.StringIO(newline="")
     writer = csv.DictWriter(stream, fieldnames=list(ledger[0]), lineterminator="\n")
     writer.writeheader()
@@ -238,7 +243,7 @@ def build(root: Path) -> dict:
     rendered = template_text
     for key, value in {
         "ARCADIA_CSS": css,
-        "AUDIT_PANEL": overview_panel + coverage_panel + outlier_panel + audit_panel,
+        "AUDIT_PANEL": overview_panel + coverage_panel + outlier_panel + case_panel + audit_panel,
         "SOURCE_PANEL": source_panel,
     }.items():
         token = "{{" + key + "}}"
@@ -275,6 +280,7 @@ def build(root: Path) -> dict:
             "noveltree_overview": overview_record,
             "domain_coverage": coverage_record,
             "outlier_landscape": outlier_record,
+            "worked_examples": case_record,
             "build_sources": {
                 str(p.relative_to(root)): sha256(p) for p in sorted(root.glob("src/*.py"))
             },

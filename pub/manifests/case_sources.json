@@ -1,0 +1,1410 @@
+{
+  "captured_utc": "2026-11-28T22:12:03.355707+00:00",
+  "config_sha256": "34312c8e30073bedee7d17f60d31887d0c4cfa19f64dd5398978b0ef93a82f29",
+  "missing": {
+    "fasta:OG0009012:0": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/species_tree_og_fas/OG0009012.fa"
+  },
+  "objects": {
+    "alignment:OG0008002:domain1": {
+      "bytes": 3884,
+      "etag": "\"1a34c7e28a02dc1d8db8b765a41d0e40\"",
+      "last_modified": "2026-11-25T14:29:30+00:00",
+      "sha256": "a8de4447cf02b0bbc884c0eb5c98e9e21b1c2969d6fe9cb09304f4bdceaf0cb2",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/domain_tree_analysis/domain_alignments/OG0008002_domain1.aln",
+      "version_id": null
+    },
+    "alignment:OG0008006:domain1": {
+      "bytes": 24924,
+      "etag": "\"c5e7e4cf29f0a4e8e4f0e4febde604ff\"",
+      "last_modified": "2026-11-25T14:40:10+00:00",
+      "sha256": "61e2401c31b6ea04dcdfb7b7af5100445234fff67662f1c741fda4848dc3056c",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/domain_tree_analysis/domain_alignments/OG0008006_domain1.aln",
+      "version_id": null
+    },
+    "alignment:OG0008601:domain2": {
+      "bytes": 7948,
+      "etag": "\"f9d58729c6472bd5b19926210faa9b98\"",
+      "last_modified": "2026-11-25T15:07:57+00:00",
+      "sha256": "d181677c35579537a351438c10480bda9fc938010f2a8dea6d84f6c45c6ebae6",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/domain_tree_analysis/domain_alignments/OG0008601_domain2.aln",
+      "version_id": null
+    },
+    "alignment:OG0009012:domain1": {
+      "bytes": 12836,
+      "etag": "\"0b6f53d7eda838bdc9dcaeef97878b9c\"",
+      "last_modified": "2026-11-25T15:17:48+00:00",
+      "sha256": "db701416af97def731901f8b88bc6aaf4a44df3089c889a2c9908d757c1f5b9f",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/domain_tree_analysis/domain_alignments/OG0009012_domain1.aln",
+      "version_id": null
+    },
+    "distances:OG0008002:domain1": {
+      "bytes": 31771,
+      "etag": "\"2c27bd12a584abcb123e8c8b8de5a1e3\"",
+      "last_modified": "2026-11-25T14:29:32+00:00",
+      "sha256": "0b132162e176cd6e839834e0cbe0a96b8f6d240d8e09640894ab7ecb42b312f7",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/domain_tree_analysis/domain_matrices/OG0008002_domain1_distmat.csv",
+      "version_id": null
+    },
+    "distances:OG0008006:domain1": {
+      "bytes": 19791,
+      "etag": "\"b190ea85bc56031468f741bccb54f5c8\"",
+      "last_modified": "2026-11-25T14:40:11+00:00",
+      "sha256": "d6048c2546940942ea343f2e4b20eb6196d805eb119f56ff298ae977dafa3865",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/domain_tree_analysis/domain_matrices/OG0008006_domain1_distmat.csv",
+      "version_id": null
+    },
+    "distances:OG0008601:domain2": {
+      "bytes": 11885,
+      "etag": "\"3a61830cc8c0ec9dcdb1b3e0b0e20fcf\"",
+      "last_modified": "2026-11-25T15:07:58+00:00",
+      "sha256": "bf7f729fe81e78006c07aaa64ea191dd40bed416bedb1422b6ef8840a521d9a2",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/domain_tree_analysis/domain_matrices/OG0008601_domain2_distmat.csv",
+      "version_id": null
+    },
+    "distances:OG0009012:domain1": {
+      "bytes": 17495,
+      "etag": "\"307ede2764f5a614b64547f5e2c8c1ab\"",
+      "last_modified": "2026-11-25T15:17:49+00:00",
+      "sha256": "2160c9f831bc3bf574dfd549dc1d7553b971ce0446bfeb9c3a3835584ade4373",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/domain_tree_analysis/domain_matrices/OG0009012_domain1_distmat.csv",
+      "version_id": null
+    },
+    "fasta:OG0008002:0": {
+      "bytes": 8229,
+      "etag": "\"53d54087a737e0889b9a0bec0425a233\"",
+      "last_modified": "2026-04-22T00:24:13+00:00",
+      "sha256": "06bca5d77c9b8a985e97ac7ddf5b0037c5c8d5a9ae262cddd5573ee0fdc06d36",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/species_tree_og_fas/OG0008002.fa",
+      "version_id": "N27Fimn4Dm.JyQkM0ZL1US9jePuiVlG2"
+    },
+    "fasta:OG0008006:0": {
+      "bytes": 47861,
+      "etag": "\"651ad15038976bfbb0d1c2c61449bcad\"",
+      "last_modified": "2026-04-22T00:24:14+00:00",
+      "sha256": "9ea09ccc1b21e20a4d4f65f6afcb89cb37dd9e4545c7aa33d19c2ab21881810d",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/species_tree_og_fas/OG0008006.fa",
+      "version_id": "rg82TKYol.3Gv0iPhDcWzGlOgJTYIR8v"
+    },
+    "fasta:OG0008601:0": {
+      "bytes": 25884,
+      "etag": "\"6b06abe6f68f23d9f080fc165e57ab80\"",
+      "last_modified": "2026-04-22T00:25:18+00:00",
+      "sha256": "3ca7305d2fc729ea8d76fe79c9917b32fa8abc86b6872c0a2f9818354af30133",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/species_tree_og_fas/OG0008601.fa",
+      "version_id": "rj.mIZ2L6IcZ7Wd0JFxpdFFxXZ7jWLJL"
+    },
+    "fasta:OG0009012:1": {
+      "bytes": 15632,
+      "etag": "\"0f256109597099d1f46aacc470b6e7cc\"",
+      "last_modified": "2026-04-21T23:44:27+00:00",
+      "sha256": "32d770846a49dd52f6c36823541f33877debb08ad8cca1243db392628e8f729e",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/gene_tree_og_fas/OG0009012.fa",
+      "version_id": "X2Ei825waqFIBykx3GJA7sB8DYIvvaye"
+    },
+    "model:OG0008002:A0A017SHT8": {
+      "bytes": 53054,
+      "etag": "\"2e30068e683f836cc40eafa0e8b2a9b9\"",
+      "last_modified": "2026-04-29T20:46:59+00:00",
+      "sha256": "18b733b403edfcc77726d625b2d0a7204fff7e856bcfafa9a37238ddb60be6f5",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000019804/A0A017SHT8.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A0U5G4Q8": {
+      "bytes": 53702,
+      "etag": "\"3aaa16dc3d6fe90c6abda2c475caf61f\"",
+      "last_modified": "2026-04-27T19:36:59+00:00",
+      "sha256": "d81d7c7539434e6ea4f5dff9e71fcd65608e250b8c39c4cd7c7d341c0dc599f9",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000054771/A0A0U5G4Q8.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A1L9NHN8": {
+      "bytes": 53378,
+      "etag": "\"faeb792408278f8f39507aef3970cc64\"",
+      "last_modified": "2026-04-29T21:49:18+00:00",
+      "sha256": "eadfe7d032f23c4cdb9c2de5453d273decc041824042bf93b4b60a3b219f0756",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000184304/A0A1L9NHN8.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A1L9Q4N5": {
+      "bytes": 53054,
+      "etag": "\"1cd2887d84e57de1f2d76262ce7b8db6\"",
+      "last_modified": "2026-04-29T22:10:54+00:00",
+      "sha256": "7b38f0f86a1713479c1d16d0aca84684ed17f71a8b9b378e47e9533b213b7470",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000184073/A0A1L9Q4N5.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A1L9RHD4": {
+      "bytes": 53297,
+      "etag": "\"61cadabae93d8d3377f7018df178b25a\"",
+      "last_modified": "2026-04-29T22:29:49+00:00",
+      "sha256": "f6ef5d54ae5e72ef36e8304581ffb8156ebcb6c5f5d9288dd2bf488982483a48",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000184383/A0A1L9RHD4.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A1L9T3I7": {
+      "bytes": 52973,
+      "etag": "\"f9fca46f5e2e9e7f3fac58e73e18d357\"",
+      "last_modified": "2026-04-29T21:16:14+00:00",
+      "sha256": "2518395a4927e0765c5552b1ff9366d0fc0a8768890876478714da84d8a5cb69",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000184356/A0A1L9T3I7.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A1L9U4Z2": {
+      "bytes": 53459,
+      "etag": "\"531d82d1edd25fadbec01ccd8c09effe\"",
+      "last_modified": "2026-04-27T18:20:38+00:00",
+      "sha256": "045925a892d1fbb214bd5be609712b5260deebc7e5a5bc97577f2e87a7311896",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000184499/A0A1L9U4Z2.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A1L9VJK0": {
+      "bytes": 53054,
+      "etag": "\"ae4afca66f3e36168ca3dcdff39fa651\"",
+      "last_modified": "2026-04-28T16:10:42+00:00",
+      "sha256": "b0eac016bc5bd2b2d42b301086a01b15d3a50a2608a7287ef7415276768e649f",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000184300/A0A1L9VJK0.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A1R3R9A2": {
+      "bytes": 53378,
+      "etag": "\"fabaf1fe8b4310624cfa0b23a1995a86\"",
+      "last_modified": "2026-04-27T19:53:11+00:00",
+      "sha256": "114d9b3dbd43a329092a13df5a303f768293a0f0185b60e309fd98d475ea62ee",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000188318/A0A1R3R9A2.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A2I2EZ10": {
+      "bytes": 52811,
+      "etag": "\"3c7082e735555ff377cf37a01f1a65e0\"",
+      "last_modified": "2026-04-27T19:48:10+00:00",
+      "sha256": "68235a7334ca93d26f16115d3076b5a854e6898a23b29d428cb31d91d026052d",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000234585/A0A2I2EZ10.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A2I2G9J7": {
+      "bytes": 53459,
+      "etag": "\"bd8e22cd6d9fa031cd04c90f43afba77\"",
+      "last_modified": "2026-04-29T21:12:10+00:00",
+      "sha256": "8057e098d613fcd85374c5577fcf1e99e5c5b004a6f4578ef931bc786ec09b85",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000234275/A0A2I2G9J7.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A2J5HKR1": {
+      "bytes": 52892,
+      "etag": "\"91205c8a293fe35422b0cfb966be9340\"",
+      "last_modified": "2026-04-29T21:21:06+00:00",
+      "sha256": "d2169dd0ce2a6cf99b9322cd2c4eac851a4ffc961ac9a94473bc638062f542e6",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000235023/A0A2J5HKR1.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A2V5HCN1": {
+      "bytes": 53378,
+      "etag": "\"2910623031e3443cedcb889d1dad9889\"",
+      "last_modified": "2026-04-29T22:14:43+00:00",
+      "sha256": "3e59300881f70f44395263e672615858b139c32bbecf4fbf8375e2ed6802475e",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000249829/A0A2V5HCN1.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A2V5JBZ1": {
+      "bytes": 53378,
+      "etag": "\"54fcb4daaf778d534ec4329e1581fc7e\"",
+      "last_modified": "2026-04-28T17:44:29+00:00",
+      "sha256": "14e722d5438906ac7276041c5a21287e9cd125661ff232417b75873bf5fc349c",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000248817/A0A2V5JBZ1.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A317UI76": {
+      "bytes": 53459,
+      "etag": "\"704cf9af1e9054aa8d9dde967dab1d5c\"",
+      "last_modified": "2026-04-27T22:31:56+00:00",
+      "sha256": "41ccebda1b6b4dd6674c78c10a41aec0ca272b0fa3515d05fe0c08e4255a4bfe",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000246171/A0A317UI76.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A317UYL8": {
+      "bytes": 53297,
+      "etag": "\"d1301e2937df11133ea7fbe7201175ec\"",
+      "last_modified": "2026-04-28T17:20:15+00:00",
+      "sha256": "eb808710aab03cfc63a54a143263589c1c0a400f0c1290001cdc9d7c1a95eabc",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000247233/A0A317UYL8.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A317VXX3": {
+      "bytes": 53378,
+      "etag": "\"649d6648dbf51570ed7a4b5154a0a92d\"",
+      "last_modified": "2026-04-29T21:02:44+00:00",
+      "sha256": "c468363fedd27743eefd3b2e2187a2b47748416d34def7625180684d4d8e3786",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000246702/A0A317VXX3.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A318YB55": {
+      "bytes": 53378,
+      "etag": "\"d60c8854290098abd91443e267146f2d\"",
+      "last_modified": "2026-04-28T22:18:18+00:00",
+      "sha256": "b505d65a58be41a3961c7cb48caaf69a434592471e6408aeba05fe124acd51bb",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000247647/A0A318YB55.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A318Z501": {
+      "bytes": 53216,
+      "etag": "\"8d87d24acff69742637d5f9aac316f15\"",
+      "last_modified": "2026-04-29T20:49:59+00:00",
+      "sha256": "7bd9fa3af5ed3ac891ff4fc6140b8ce978e57777173a310dad6f3b5fbaedb894",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000248349/A0A318Z501.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A319AUJ7": {
+      "bytes": 53540,
+      "etag": "\"700ff46a846b71ecc38a7fa1c5baf549\"",
+      "last_modified": "2026-04-29T22:04:58+00:00",
+      "sha256": "3fb459e3753f2337c438ee9e7529d69d11a8f2ec01f1aac1c0f94001f7acc8dc",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000248405/A0A319AUJ7.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A319CNG7": {
+      "bytes": 53378,
+      "etag": "\"70566b5d174da3548d298c7395799be7\"",
+      "last_modified": "2026-04-29T22:00:54+00:00",
+      "sha256": "0a1780507bc4bfd503596cbd4c8e395fa032cd3bb9c73d02fb275cd40c569124",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000248340/A0A319CNG7.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A319CW71": {
+      "bytes": 53378,
+      "etag": "\"b947d05fb504176b7f4caf2dc8ebe1d6\"",
+      "last_modified": "2026-04-27T22:23:42+00:00",
+      "sha256": "742289df362b8bea61177ceaf4658b759dd4b17fe92a702b225a11b1942b46be",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000247810/A0A319CW71.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A319E8M3": {
+      "bytes": 53459,
+      "etag": "\"8ccddacaf76e82f39fae65e84fee853c\"",
+      "last_modified": "2026-04-29T20:57:55+00:00",
+      "sha256": "28002e33c9c7ef3db3fb3dc222b89f579f4a77e4f18f20e9af56739324f11d23",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000248423/A0A319E8M3.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A370PKD5": {
+      "bytes": 53378,
+      "etag": "\"eff23c187d6dc6b98a750ae6cbc3d856\"",
+      "last_modified": "2026-04-28T23:10:41+00:00",
+      "sha256": "7a44d0cc13655fd3494f81b582999db7ec541f3df5a13d0c79b3c2677f33c83a",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000254937/A0A370PKD5.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A395HDT0": {
+      "bytes": 53378,
+      "etag": "\"831602d0aaf8f6752318fe8f4fa71a1c\"",
+      "last_modified": "2026-04-28T17:38:59+00:00",
+      "sha256": "a981cd479cf6a45b3e3dd4604536a6e9f435f975554d5ac595664340af636399",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000249402/A0A395HDT0.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A395HK16": {
+      "bytes": 53297,
+      "etag": "\"e1faec178da13fc8b65ba609c7297ad3\"",
+      "last_modified": "2026-04-28T17:32:29+00:00",
+      "sha256": "217c12b14329dbaec08f2dc9a1e3f6a6e43064d104b3644644773670df714a1c",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000248961/A0A395HK16.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A3F3Q8V7": {
+      "bytes": 53378,
+      "etag": "\"edf6870fe07389801788a6d6d2c3c107\"",
+      "last_modified": "2026-04-29T22:24:27+00:00",
+      "sha256": "19c1fc2f90f23bb4ab056fe824608f520f07824df11c8c1a9d84f8b57d402715",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000253729/A0A3F3Q8V7.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A5N5WQN2": {
+      "bytes": 53540,
+      "etag": "\"f92683c56a2df416703bba05e8e76c20\"",
+      "last_modified": "2026-04-28T19:57:36+00:00",
+      "sha256": "f606ed84c3ef4d8d7b042e17463fb7a46ef4f23c9c1fc6e8c718f57409bb68b5",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326565/A0A5N5WQN2.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A5N6DGW6": {
+      "bytes": 52973,
+      "etag": "\"ebbe0c020415ae02cba8829da7eac73f\"",
+      "last_modified": "2026-04-28T23:04:13+00:00",
+      "sha256": "91e4ab1657f0f8c6b9c85e26c62feb6d7b45a93f51306b55853f6d56569b6cff",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326532/A0A5N6DGW6.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A5N6EA28": {
+      "bytes": 52973,
+      "etag": "\"01c65686ad4f99f85ba2f077d7beeeae\"",
+      "last_modified": "2026-04-28T22:47:54+00:00",
+      "sha256": "b4d4a82afb758e92e2fe50e8efcf25f0623f664aff0437f285057b08473a90c9",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326799/A0A5N6EA28.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A5N6HHE4": {
+      "bytes": 53054,
+      "etag": "\"55766bcf0c11e4d019b95ee7db4ec08d\"",
+      "last_modified": "2026-04-29T20:20:26+00:00",
+      "sha256": "2acceecb177655abc95a1f684fb513eaaded2ea3ffca61104121a197df2f4f31",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000325579/A0A5N6HHE4.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A5N6IKE3": {
+      "bytes": 52973,
+      "etag": "\"3d956bd80f5023d1fba20c8b06b66f9c\"",
+      "last_modified": "2026-04-28T21:57:12+00:00",
+      "sha256": "c1f75699f48ec2f60483b63188a3bf902d39d00d4171b6618961dc17c33dac0d",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326289/A0A5N6IKE3.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A5N6SJ50": {
+      "bytes": 52973,
+      "etag": "\"7b770a9120ad109dd3c0b46d2d9b910f\"",
+      "last_modified": "2026-04-29T20:25:41+00:00",
+      "sha256": "730c2ee48924cacd97212422b0d9c82e22506b2f7c190637a9f5f25782be62da",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000325672/A0A5N6SJ50.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A5N6TDA1": {
+      "bytes": 53297,
+      "etag": "\"919e2b81fc908ecb8cbf51ca92d5477d\"",
+      "last_modified": "2026-04-27T17:54:52+00:00",
+      "sha256": "c14f025f650bf6d01e56cdb1e47db4e557655e8091653f15c66817672fe82c0f",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000325780/A0A5N6TDA1.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A5N6UCV0": {
+      "bytes": 52973,
+      "etag": "\"bb951797d176f983fce7b0f1da0c013f\"",
+      "last_modified": "2026-04-29T21:25:22+00:00",
+      "sha256": "f7d2bfeab426d9a5c44d7bf948a1c51ac2acbe26e5ce4fd5df92819f0b7fb98b",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326950/A0A5N6UCV0.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A5N6W4G2": {
+      "bytes": 52973,
+      "etag": "\"b864365f826fda1c760856b2f777b107\"",
+      "last_modified": "2026-04-29T21:44:20+00:00",
+      "sha256": "55ad81f747128c2c1fa0e2b60c65b3069c44cb1c15b0ea2c649fadad03a41a80",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000325433/A0A5N6W4G2.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A5N6WP40": {
+      "bytes": 52973,
+      "etag": "\"57ac7fa2c566bcde9fb6ae19f15ff3e6\"",
+      "last_modified": "2026-04-29T21:07:07+00:00",
+      "sha256": "d7c665e76a2bbcf51268966a68e788d590c09340a4a48cd373b7e63a2c02508b",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000325945/A0A5N6WP40.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A5N6YUJ7": {
+      "bytes": 53216,
+      "etag": "\"48590916ad5538321d8687deadc3b128\"",
+      "last_modified": "2026-04-27T21:14:15+00:00",
+      "sha256": "224992d24e430d9a744d01f5ed560585ab8664d4a42d024ca2e49aaa56e82151",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000327118/A0A5N6YUJ7.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A5N7A2H0": {
+      "bytes": 52973,
+      "etag": "\"5725094c5b826470454fc6f67881ffd8\"",
+      "last_modified": "2026-04-27T19:28:42+00:00",
+      "sha256": "84fb36af1582d7e43eb7c03d99fa1cc2715798b8ed816bbc26801169e6f73f24",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326268/A0A5N7A2H0.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A5N7AS60": {
+      "bytes": 53054,
+      "etag": "\"387a80e08809d91bf652977529d43645\"",
+      "last_modified": "2026-04-27T18:07:25+00:00",
+      "sha256": "dab9498064c5098cdd6369ce91b4ff210c9ec2a338e9365293f64ea34f84d18f",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326198/A0A5N7AS60.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A7R7VVS9": {
+      "bytes": 53054,
+      "etag": "\"8bb7af3559069212d5fcd6a76ad64a09\"",
+      "last_modified": "2026-04-27T21:04:41+00:00",
+      "sha256": "da1b8d244c61a6b727755ac7f44229ea3cd10dab8fa5e6936c57bbb367a3becf",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000637239/A0A7R7VVS9.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A7U2N342": {
+      "bytes": 53054,
+      "etag": "\"4ce37c31972115cd8c2f4b69d6056cf4\"",
+      "last_modified": "2026-04-27T22:54:45+00:00",
+      "sha256": "9c9f62cd4b1edaf2716e8b9129e08933e7195957a99054487fd2af041e90a31e",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000596276/A0A7U2N342.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A8G1QT93": {
+      "bytes": 53378,
+      "etag": "\"d573d20d43fcd9be84741d7f959a8630\"",
+      "last_modified": "2026-04-28T23:17:18+00:00",
+      "sha256": "9e00c371dd3344e8a4f8213747ccb6347546f656d02c715002354ca4f11d039f",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000249526/A0A8G1QT93.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A8G1RRH1": {
+      "bytes": 53378,
+      "etag": "\"1946d7943979c02d4e375a1676f2e4cd\"",
+      "last_modified": "2026-04-27T22:48:38+00:00",
+      "sha256": "ff0c645213e07416c540db1364ac9b52e57b451f1f087cbb394b4c4b6581844c",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000249789/A0A8G1RRH1.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A8H3SIM5": {
+      "bytes": 53054,
+      "etag": "\"1e6c16a3692a0804358269010b564978\"",
+      "last_modified": "2026-04-29T21:56:01+00:00",
+      "sha256": "2a1d94a02fe3e9084b8f6e444f4bab26c94ba2dcb6c2f276d2f05c69eed114f8",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000465266/A0A8H3SIM5.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A0A8T8X8S2": {
+      "bytes": 53378,
+      "etag": "\"b29daec9c22e6498797a00989a1c397b\"",
+      "last_modified": "2026-04-28T17:50:34+00:00",
+      "sha256": "7e95a434672d448923c31dd7dc4794ff6019403ff303210b0144d2c1da3fb114",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000249497/A0A8T8X8S2.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A1CFY2": {
+      "bytes": 53135,
+      "etag": "\"61b88695c533e8001fc74c22868ecc5d\"",
+      "last_modified": "2026-04-27T21:09:12+00:00",
+      "sha256": "6d0737b835b716390aa6efafde5c118897484432110a842d2db75046c5e8e110",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000006701/A1CFY2.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:A1D9D5": {
+      "bytes": 53135,
+      "etag": "\"139f0be60c50c12dea7b4315432a1084\"",
+      "last_modified": "2026-04-29T22:39:41+00:00",
+      "sha256": "ad3a52a9601daf70558506011f8f1113b0634adf14cefe86b6c26a28cc31f289",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000006702/A1D9D5.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:C8VH91": {
+      "bytes": 52973,
+      "etag": "\"f134ed68d7c0afb305fd7ae0facec59b\"",
+      "last_modified": "2026-04-29T22:35:45+00:00",
+      "sha256": "8953d739437594aec4318036aae2b7253551abd1fe46c7cfb940f1ef92c5328c",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000000560/C8VH91.pdb",
+      "version_id": null
+    },
+    "model:OG0008002:Q4WAV4": {
+      "bytes": 94121,
+      "etag": "\"daac3371c6d394c3f87577c949a0f73e\"",
+      "last_modified": "2026-04-28T16:06:14+00:00",
+      "sha256": "fb2071ac8903dc6f37f5f0cb1d326628cc45c257319bcd1f8b71cad8e84bc880",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000002530/Q4WAV4.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A0F8ULB2": {
+      "bytes": 660473,
+      "etag": "\"56902960e083fd8119d8c6066303104a\"",
+      "last_modified": "2026-04-28T22:54:16+00:00",
+      "sha256": "45c791999943d3c29194f02f0124ced3536bdad92ca01533e259d5dc83620867",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000034947/A0A0F8ULB2.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A0F8WL86": {
+      "bytes": 585629,
+      "etag": "\"690dc4bc660a932a8bff5ef3a46e041d\"",
+      "last_modified": "2026-04-24T20:35:38+00:00",
+      "sha256": "194f018f99251076c92035ff25b5dd34755427a72f9bf1f418c45b5740031fb1",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000034291/A0A0F8WL86.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A0L1IVX1": {
+      "bytes": 641681,
+      "etag": "\"c5af1333b98baef9adf9c77b469f2339\"",
+      "last_modified": "2026-04-28T22:33:15+00:00",
+      "sha256": "c948324240f7d486b8a019969a7d508e5576d1136f489037b5945195b6c5c949",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000037505/A0A0L1IVX1.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A0U5GUC3": {
+      "bytes": 643058,
+      "etag": "\"31be09dd13805d5a60b1f0e725fe1441\"",
+      "last_modified": "2026-04-27T19:36:19+00:00",
+      "sha256": "650994b84e00b676cc516723be8d912c7880a64285c75ca27d6957951bba08ae",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000054771/A0A0U5GUC3.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A146F1T3": {
+      "bytes": 639332,
+      "etag": "\"904366e62a8191f5b83353c25b76ee5b\"",
+      "last_modified": "2026-04-28T17:56:03+00:00",
+      "sha256": "62a70e941cc731ef5b8edaa4c323bbe21e8027fa3a04bc4b76f0b14bf5d65a6b",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000661280/A0A146F1T3.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A1E3B2N9": {
+      "bytes": 639656,
+      "etag": "\"3b794bf9c43f3c149ac56c946a74264c\"",
+      "last_modified": "2026-04-27T22:18:50+00:00",
+      "sha256": "0120bf3d995e82a17b01e2a1fdf478c552e39e02392e680689bc464ba174e924",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000094569/A0A1E3B2N9.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A1F7ZVX7": {
+      "bytes": 634067,
+      "etag": "\"c56954d1840f1fbb9e2c6b1d997ae8ff\"",
+      "last_modified": "2026-04-27T18:13:41+00:00",
+      "sha256": "aa8d88c5c6cc2b8089959a9237aaf03d2624ac284b431ffa80efea5781b8e8a5",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000179179/A0A1F7ZVX7.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A1L9WYK2": {
+      "bytes": 628559,
+      "etag": "\"dc781a496282db7df5b6ed7880404552\"",
+      "last_modified": "2026-04-27T17:41:58+00:00",
+      "sha256": "1d9d4d9a4253dae51c54b3e2976a410d7bf8d44ed4f93164dd6a86699c805fdb",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000184546/A0A1L9WYK2.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A229Z578": {
+      "bytes": 643301,
+      "etag": "\"61fcd6913fde07f6b6fce2795ab93497\"",
+      "last_modified": "2026-04-29T21:52:32+00:00",
+      "sha256": "82fb6c9dd07bdbefbf7db93520bf8964bc905f2edf7bdfcb01c3fa2cd89f3c77",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000215289/A0A229Z578.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A2G7EKZ8": {
+      "bytes": 599480,
+      "etag": "\"e104bf4d4a4c31507dd3a27ae78da071\"",
+      "last_modified": "2026-04-27T17:48:24+00:00",
+      "sha256": "9ea8f5fefdb1841952329c41dc2c60d0c3b9725abc238009f86bd1a1c23ff1b4",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000231358/A0A2G7EKZ8.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A2I2FY44": {
+      "bytes": 650834,
+      "etag": "\"f43259c2e3f1227c119e8e71cbd038f8\"",
+      "last_modified": "2026-04-29T21:11:34+00:00",
+      "sha256": "6bca5664effbfff86531c7d679f3addd09e29effaffb5eaba26c1dc253f6b5c6",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000234275/A0A2I2FY44.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A397GKD1": {
+      "bytes": 639494,
+      "etag": "\"93262dd0445b37282f471039acabc59c\"",
+      "last_modified": "2026-04-29T21:40:13+00:00",
+      "sha256": "3814879d92c3d1e3c789750c18380b744b8c6c78f1857f9633156196540cf4fe",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000215305/A0A397GKD1.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A3A2ZVK7": {
+      "bytes": 635201,
+      "etag": "\"f90322e8fe332ec1c722efa834cd8f22\"",
+      "last_modified": "2026-04-29T20:54:15+00:00",
+      "sha256": "9e50a732b4f9e6498883cd75cc7360eaa3c095f5ef5c88f79776497abd056395",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000266188/A0A3A2ZVK7.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A3D8T5S8": {
+      "bytes": 624347,
+      "etag": "\"bcbe7560c4f5c83d2a94a7babb5453df\"",
+      "last_modified": "2026-04-28T22:05:36+00:00",
+      "sha256": "22bfa2b465248d5bc9ec65f839ac1ba26f77b1f1e667f46d676edc16cb193b0a",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000256690/A0A3D8T5S8.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A401KER6": {
+      "bytes": 639494,
+      "etag": "\"68cc2043da22e94671e7851f1843565a\"",
+      "last_modified": "2026-04-27T18:00:01+00:00",
+      "sha256": "9e308e7f0670fadc70c36a7822e34bda2ac5c3ab73cd970ffcf87016f316f0d9",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000286921/A0A401KER6.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A4S3JTT2": {
+      "bytes": 630341,
+      "etag": "\"5a4e52b21207508587f5159a206b20f5\"",
+      "last_modified": "2026-04-29T21:31:05+00:00",
+      "sha256": "47ef59ea9f0b34acaa1e7c6bce95efbb60d464e4017c84741e3281ecd19e5d83",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000308092/A0A4S3JTT2.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A5M3Z211": {
+      "bytes": 649943,
+      "etag": "\"aa811400b9edc61a930403ebe0eb4885\"",
+      "last_modified": "2026-04-29T21:36:13+00:00",
+      "sha256": "87d263f8d6ea6ed2c8a1e061c3c5afd5545e55ec1d9844906e41e59cf6ef7926",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000452235/A0A5M3Z211.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A5N7BAV7": {
+      "bytes": 403784,
+      "etag": "\"7be0ef5886f0d6a12b085c1550ed5b32\"",
+      "last_modified": "2026-04-27T18:07:16+00:00",
+      "sha256": "46c2201a100b326994936837a24f1268216bb9c0255df36a7a16b8c4f43d2900",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326198/A0A5N7BAV7.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A7G5JPM0": {
+      "bytes": 640466,
+      "etag": "\"be3311e9ef8d116929526d636d7ce080\"",
+      "last_modified": "2026-04-27T22:54:07+00:00",
+      "sha256": "ea7e8af41953fe0bbba2f9b8b488e84e6f54103ce2f3cfef684def07a1d18aa8",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000596276/A0A7G5JPM0.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A7R7VIU8": {
+      "bytes": 638279,
+      "etag": "\"adab8868ef474236e47014c6539e18a3\"",
+      "last_modified": "2026-04-27T21:03:57+00:00",
+      "sha256": "4d876b7ad30e8b1671849b6cbcff41688795e372e27c770c23eed2696baecde5",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000637239/A0A7R7VIU8.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A7R7XMA7": {
+      "bytes": 649619,
+      "etag": "\"1a7619091bd2fbd4c4742f876a19f02d\"",
+      "last_modified": "2026-04-29T20:41:36+00:00",
+      "sha256": "a5714d579850924ba02cd54473510a34b9520da9ce0e73f8a68f45e27434225d",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000654913/A0A7R7XMA7.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A8H4H154": {
+      "bytes": 643058,
+      "etag": "\"8a54cf13aa241bf8c718394fbcb3f423\"",
+      "last_modified": "2026-04-27T23:00:23+00:00",
+      "sha256": "21fccc762725425717993792740112ae4a73535de77844ec0cb1cc702f47bc0e",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000653565/A0A8H4H154.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A8H6A692": {
+      "bytes": 631151,
+      "etag": "\"4147ae686672b78c2a04b1203d6d2834\"",
+      "last_modified": "2026-04-29T22:43:23+00:00",
+      "sha256": "bdaf41b2da58c8f5c8dbcf45d8bc50274bd61ffc41ec4d54f25d5bc325bf97d1",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000541154/A0A8H6A692.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A8H6QLU6": {
+      "bytes": 641600,
+      "etag": "\"a280df043c0f764e4484741094909154\"",
+      "last_modified": "2026-04-27T22:41:37+00:00",
+      "sha256": "68b3830c1043836e0b3e639e9fbf431f43906d4047bcf595c8dbdf38c901fc5f",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000641853/A0A8H6QLU6.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A8H6UBK7": {
+      "bytes": 641681,
+      "etag": "\"4b171028884aed33655487c5a146b3cb\"",
+      "last_modified": "2026-04-28T17:25:42+00:00",
+      "sha256": "3f6aacab4cd05774b5f7e4f6db9486082b4a42f44ad7e4327d9cafdbd3ccff26",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000630445/A0A8H6UBK7.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A9P3B1V3": {
+      "bytes": 641600,
+      "etag": "\"17ee1a5390c1c63b7ad51e6387d13b60\"",
+      "last_modified": "2026-04-29T20:37:19+00:00",
+      "sha256": "fcd2698f797cdb219399c3e2ef6e121da9be8e8c22c2d8b59885b6b177443cd8",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP001043456/A0A9P3B1V3.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0A9P3EZE2": {
+      "bytes": 645083,
+      "etag": "\"b128a491cea033f97f531cc1af01b664\"",
+      "last_modified": "2026-04-29T22:18:34+00:00",
+      "sha256": "03ad0ed52b73d5f11b00b7b42392ac6be5767ef16bd6b3f1131a032e2727c542",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000710440/A0A9P3EZE2.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0AAD4CL38": {
+      "bytes": 628316,
+      "etag": "\"829270c719479fa38e363b2e853d3542\"",
+      "last_modified": "2026-04-28T22:11:29+00:00",
+      "sha256": "f147bfe9e03b1b2a99c83baeb2cbc13f9c245ff58279490a1bdcaff70960febf",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP001194746/A0AAD4CL38.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A0AAN5YTY7": {
+      "bytes": 641681,
+      "etag": "\"0baf9838f37d7adb9b02da1641ad23a9\"",
+      "last_modified": "2026-04-28T19:23:14+00:00",
+      "sha256": "d9f5de34b0a4e08551112621cdf01234a9ddd6920c6e6474ce6917699ba02813",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000465220/A0AAN5YTY7.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A1CER9": {
+      "bytes": 642491,
+      "etag": "\"2caaff9de39c4465f708191d4ff61a0e\"",
+      "last_modified": "2026-04-27T21:08:44+00:00",
+      "sha256": "7dc695a4803ac6fb305a4080b93502a8d0ede116c398ffed0af6c0690ccb44aa",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000006701/A1CER9.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A1DFH0": {
+      "bytes": 642086,
+      "etag": "\"4a99d3404bfb19193f69e13f3580ef44\"",
+      "last_modified": "2026-04-29T22:39:12+00:00",
+      "sha256": "690c9b94203bb285b534cd69575f745b162137a9e2689c39840b453836d7d9ab",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000006702/A1DFH0.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:A2QP78": {
+      "bytes": 639251,
+      "etag": "\"d1d87464559560cf708797212fe1359a\"",
+      "last_modified": "2026-04-28T22:24:17+00:00",
+      "sha256": "e9168ea1853fe5fba62f9dfee629bb78adf88a6779d2b7a205dd69d7f2f2ffa7",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000006706/A2QP78.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:C8V6U5": {
+      "bytes": 644030,
+      "etag": "\"bc6b2475b660987a168906bb76e73181\"",
+      "last_modified": "2026-04-29T22:35:17+00:00",
+      "sha256": "654ef6a36da228df5aab20b5f0faf3cd5ce3da7162d4de4cb2ed7407e5e27ce9",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000000560/C8V6U5.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:Q2UPT5": {
+      "bytes": 640385,
+      "etag": "\"ed1cd3cd806c0ee48e9242c04cfbf851\"",
+      "last_modified": "2026-04-28T22:58:36+00:00",
+      "sha256": "cbc5bef3bb780f7ac44c961dfa3087645e62d0bf516a04819e2175fd5f4c98e6",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000006564/Q2UPT5.pdb",
+      "version_id": null
+    },
+    "model:OG0008006:Q4WHX0": {
+      "bytes": 641600,
+      "etag": "\"543a43b1e6dfcc4f5c616dddf2c5c640\"",
+      "last_modified": "2026-04-28T16:05:58+00:00",
+      "sha256": "164c6a5e8bd0f0da836e171dd034831b5b06b3d00a918ed1539c149c007d190f",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000002530/Q4WHX0.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A0L1IVL3": {
+      "bytes": 262115,
+      "etag": "\"ba7654aeb8e01c75cb518ad35ef1778e\"",
+      "last_modified": "2026-04-28T22:37:59+00:00",
+      "sha256": "32e33582d80e175ec2b0c8fc5952fb260a2060f3a7cebbf3faee30ce5350f549",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000037505/A0A0L1IVL3.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A1L9N637": {
+      "bytes": 299456,
+      "etag": "\"888c294799abcc0ac2bab2491c468817\"",
+      "last_modified": "2026-04-29T21:50:47+00:00",
+      "sha256": "967ee3eb603dd7ba44b77b759b6f60384a14f48edde9afd53062abdafd7f2fa8",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000184304/A0A1L9N637.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A1L9U9V7": {
+      "bytes": 301643,
+      "etag": "\"3214fb47d3ae73b2385ff350a31f2518\"",
+      "last_modified": "2026-04-27T18:22:36+00:00",
+      "sha256": "951df46aec4d31808df225625f2eeaec4437acd2db428094fa0d75eb58650b48",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000184499/A0A1L9U9V7.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A1L9X4T6": {
+      "bytes": 288521,
+      "etag": "\"9f54f02112bc355e194d5fd203e9b1bf\"",
+      "last_modified": "2026-04-27T17:46:12+00:00",
+      "sha256": "f6d508dad103941bb3b87f802e603b429bf4381fe1233da21d2d54b3544d72ec",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000184546/A0A1L9X4T6.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A1R3RHL0": {
+      "bytes": 296621,
+      "etag": "\"e70a8096e947146b52adad7fdd9f25f0\"",
+      "last_modified": "2026-04-27T19:56:05+00:00",
+      "sha256": "f4a246c76337684695bd71e7595b367b60fb64e9d06a5e8eaa83cc7ef1a3530b",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000188318/A0A1R3RHL0.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A2I1BT28": {
+      "bytes": 226637,
+      "etag": "\"8b438c2676890843ee903a43ad0b0446\"",
+      "last_modified": "2026-04-28T22:43:26+00:00",
+      "sha256": "776386b9e016076d93e491332cfa1a7b23d546da3a9f03fb4d4c17f3ce37bed8",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000234474/A0A2I1BT28.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A2V5HPQ2": {
+      "bytes": 296864,
+      "etag": "\"04ab8b7bbaef6b52d90897a7cb046fef\"",
+      "last_modified": "2026-04-29T22:17:27+00:00",
+      "sha256": "11323b62fafe6b9fce9507bc45e8ed86242b6b620ada5e486a0e64c6dd5dca66",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000249829/A0A2V5HPQ2.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A2V5IPT5": {
+      "bytes": 296054,
+      "etag": "\"78991833488beb84dcfb565f1e10391c\"",
+      "last_modified": "2026-04-28T17:46:41+00:00",
+      "sha256": "21e2db209effdc92bf7356d7ca50338e6a557b50838e6fbfa53bab491a025214",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000248817/A0A2V5IPT5.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A317VQ46": {
+      "bytes": 297107,
+      "etag": "\"baec0e3f0d9341c82584902c61ceffa1\"",
+      "last_modified": "2026-04-29T21:04:15+00:00",
+      "sha256": "34df74e92faf86e4fc3a3cb6c2ca9550a262621e6b65716019e8321312195c3a",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000246702/A0A317VQ46.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A317W9P7": {
+      "bytes": 297188,
+      "etag": "\"ff7548734a28591a6818b57ce5e90a12\"",
+      "last_modified": "2026-04-28T17:22:35+00:00",
+      "sha256": "7e83bbefe76d4e0903c6ec2d45ee93a72dbef0f1a314093d6c6bffc330f7e3b0",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000247233/A0A317W9P7.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A317WFD5": {
+      "bytes": 326348,
+      "etag": "\"87bacac2afac7a692b56fee5d2e46898\"",
+      "last_modified": "2026-04-27T22:39:12+00:00",
+      "sha256": "57290a6d3c7bfe758afb0d71f5f2d296b1f283ae13345288376be422adbcc6d6",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000246171/A0A317WFD5.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A318YEF4": {
+      "bytes": 301724,
+      "etag": "\"ed21bce31ead007c61eb60240d4ba689\"",
+      "last_modified": "2026-04-28T22:19:56+00:00",
+      "sha256": "855ba6ac39bd051a3bf6d15deca1e5ec7eefec1a89f81efab82b6198152ab365",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000247647/A0A318YEF4.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A319BU76": {
+      "bytes": 299942,
+      "etag": "\"11212f11bdbc1cbfda669eb13279f323\"",
+      "last_modified": "2026-04-29T22:08:09+00:00",
+      "sha256": "82ac06dd2025e4617688c7565999d2d2c63838b039129585c9bcb4d36883807b",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000248405/A0A319BU76.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A319CMU8": {
+      "bytes": 295973,
+      "etag": "\"f8aa11d586b5e0a92cc70157ed5f1285\"",
+      "last_modified": "2026-04-29T22:03:28+00:00",
+      "sha256": "ce89fd39dc141d098201a568ab2a2cdae8cbae29275a3290f7abefe95f7316a7",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000248340/A0A319CMU8.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A319E0W3": {
+      "bytes": 297269,
+      "etag": "\"37fe19f8c316462d43d48cb61f9d83f1\"",
+      "last_modified": "2026-04-29T20:59:35+00:00",
+      "sha256": "b3df31085d6c3e26fddb4161fe0055d2f98d24a5ee3899c191bd61024137d916",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000248423/A0A319E0W3.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A370P904": {
+      "bytes": 302291,
+      "etag": "\"875d12368f665a8cd3ad2863f6ed6376\"",
+      "last_modified": "2026-04-28T23:11:38+00:00",
+      "sha256": "a9b18c9c2ee53ccb2819fcdb6140f7afea22323405088f446d6704fb87ebd2c4",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000254937/A0A370P904.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A395IC17": {
+      "bytes": 298484,
+      "etag": "\"1896aee1a267f7b0baa259d25d20692a\"",
+      "last_modified": "2026-04-28T17:35:58+00:00",
+      "sha256": "9544ff3e385a4fa46cb170d0849fa0d0f6349951fdfac6f7345eb1530e0fb1cb",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000248961/A0A395IC17.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A3D8SBS4": {
+      "bytes": 388313,
+      "etag": "\"53ff051685a94ba252b1d4826c5ee2e3\"",
+      "last_modified": "2026-04-28T22:08:19+00:00",
+      "sha256": "78c2dfdc7ecd9179e7fd421883f4429acb3577e268e72cc655bbcee93fbda142",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000256690/A0A3D8SBS4.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A3F3PNQ2": {
+      "bytes": 301643,
+      "etag": "\"bdc5a8747016f99e5c2c107d0af65655\"",
+      "last_modified": "2026-04-29T22:25:23+00:00",
+      "sha256": "ee0fcf9c4f26b9a1e0a0b3626dd3d235a5be6d4d56ac3df7184f7e3da0d7c5ba",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000253729/A0A3F3PNQ2.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A5N5WKP0": {
+      "bytes": 264059,
+      "etag": "\"72ab42d30e72a32cbd95139a06a79021\"",
+      "last_modified": "2026-04-28T19:58:45+00:00",
+      "sha256": "9df3fd9e1a3a4f9abe1d594d628374f9f8d0a5b9d5c8bc3ad42db8a038788754",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326565/A0A5N5WKP0.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A5N6IN63": {
+      "bytes": 285524,
+      "etag": "\"7fd449c3d40a972857d34f1624e89f03\"",
+      "last_modified": "2026-04-28T21:59:29+00:00",
+      "sha256": "18cedbc5e40a084dac055eabba9dba71446966177883d3f7fbb758239c79614a",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326289/A0A5N6IN63.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A5N7CTC6": {
+      "bytes": 265598,
+      "etag": "\"9a0bcb6282871e50003bbb2bbc091207\"",
+      "last_modified": "2026-04-29T20:22:32+00:00",
+      "sha256": "03cef40b27a5a070a43a4dd551dc3916c080cf7ee0c5f2add3f83d550827492e",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000325579/A0A5N7CTC6.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A7R7VZ93": {
+      "bytes": 310958,
+      "etag": "\"b0f4c2cf726aa82d37ca41021d316cde\"",
+      "last_modified": "2026-04-28T17:59:26+00:00",
+      "sha256": "63193546c3e42bcb5aa2d6324ecede97607a2becb144a1e611c1430d4d18c975",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000661280/A0A7R7VZ93.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A8G1QUL3": {
+      "bytes": 300914,
+      "etag": "\"7b438e9e1b9f9194dd4440b634f25ffe\"",
+      "last_modified": "2026-04-28T23:18:26+00:00",
+      "sha256": "8a920e5eeb68bfcee543b435752ffd113e53c64993ac834be23c721b4de600df",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000249526/A0A8G1QUL3.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A8G1S3A8": {
+      "bytes": 296297,
+      "etag": "\"040f68a0de6f0777290402b5b3b4da40\"",
+      "last_modified": "2026-04-27T22:51:03+00:00",
+      "sha256": "620b14ab8a19f9620e6dd17674e3f072a0bf184f671f6cd20e1a5062657fe5f9",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000249789/A0A8G1S3A8.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A0A8T8XAT6": {
+      "bytes": 297269,
+      "etag": "\"1504187e7767f46a07c38c4c4c2a1780\"",
+      "last_modified": "2026-04-28T17:53:06+00:00",
+      "sha256": "8a7375164089d84dcba5db6bfd35f9884015f2110c0c5af0c72eac4e3cc5ab22",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000249497/A0A8T8XAT6.pdb",
+      "version_id": null
+    },
+    "model:OG0008601:A2QFW6": {
+      "bytes": 302615,
+      "etag": "\"103368256f84cd1b596c163322cf8d40\"",
+      "last_modified": "2026-04-28T22:27:55+00:00",
+      "sha256": "05a9fe0ef8314f38db7701e711523a1e58f01dc891b789468383f16fde080841",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000006706/A2QFW6.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A0L1J6Z9": {
+      "bytes": 199664,
+      "etag": "\"6c4fb546e829dd677d0e925c94813b91\"",
+      "last_modified": "2026-04-28T22:38:53+00:00",
+      "sha256": "57524842fe1c788bc1330ef07a86efb8c559ce0f2aed3cdfd859f6ef1f0a766b",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000037505/A0A0L1J6Z9.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A1F8ABM4": {
+      "bytes": 198773,
+      "etag": "\"f2597bf2bdf698d9820ce0c87c552c19\"",
+      "last_modified": "2026-04-27T18:16:42+00:00",
+      "sha256": "81beb5aeb8c5fe6b0b2f7756d1550f17f0b4ca10946eeac247c4bf1a6b1134a2",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000179179/A0A1F8ABM4.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A1L9U1Q5": {
+      "bytes": 165563,
+      "etag": "\"e241d1dce4360c3d77441bba3168b034\"",
+      "last_modified": "2026-04-27T18:21:53+00:00",
+      "sha256": "063e6fdd05379fb4d406fd4fca20b0094c2d5e3409dd99f54be595d604767ffe",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000184499/A0A1L9U1Q5.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A2G7G3G5": {
+      "bytes": 200393,
+      "etag": "\"243b1c3c2171f8902280f7283dc512e4\"",
+      "last_modified": "2026-04-27T17:51:32+00:00",
+      "sha256": "11205a80c0e1573f3ffa1adc267ee6f6b3b45adc2682fd19d94965937645507c",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000231358/A0A2G7G3G5.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A2I1BVY7": {
+      "bytes": 200555,
+      "etag": "\"06aaca0b5743889f98a1c948c6cd41ee\"",
+      "last_modified": "2026-04-28T22:43:41+00:00",
+      "sha256": "56e9b277b336c7acc7d6cfd04031ef837463876f9a8d34003c6eb847118735a0",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000234474/A0A2I1BVY7.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A397HCU9": {
+      "bytes": 200474,
+      "etag": "\"06442f10d9bbfd31513bd624a230b2bc\"",
+      "last_modified": "2026-04-29T21:42:41+00:00",
+      "sha256": "ccbcfe5adbc203b722c78bc9f5ad8498a027814d05b055dba0bbebc4181cab2e",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000215305/A0A397HCU9.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A3R7IF72": {
+      "bytes": 200069,
+      "etag": "\"2d6dc74d61611544d25c6392a929c5a7\"",
+      "last_modified": "2026-04-29T21:54:49+00:00",
+      "sha256": "cbf8d6f9122e6727fb6f3dd4a79282f5782b6592b2737f501c01be2302147f44",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000215289/A0A3R7IF72.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A4S3JVD4": {
+      "bytes": 194156,
+      "etag": "\"ac9d5da747bb66846af772830179ceef\"",
+      "last_modified": "2026-04-29T21:34:56+00:00",
+      "sha256": "87ddea93479fd128c38c6deaf85fa157b315b8d0d799a170064afc18b416cccd",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000308092/A0A4S3JVD4.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A5N5WFZ2": {
+      "bytes": 384101,
+      "etag": "\"54ecddf31d68aa677c022d971259c0a8\"",
+      "last_modified": "2026-04-28T19:58:24+00:00",
+      "sha256": "e1d467aca7c05724ce3b2aadf765264aeedcd30981073fdaba8107828b5414fe",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326565/A0A5N5WFZ2.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A5N5WYG5": {
+      "bytes": 203309,
+      "etag": "\"4345383fcb7ddeb934589b7cd1e7a2c1\"",
+      "last_modified": "2026-04-28T19:59:47+00:00",
+      "sha256": "15acd596cc984d867683d0365338068a9aa98bc1aab2536c1a949921446aee15",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326565/A0A5N5WYG5.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A5N6D6P5": {
+      "bytes": 200798,
+      "etag": "\"58bf2b6824ca4b91237d08df3cd984a5\"",
+      "last_modified": "2026-04-28T23:05:15+00:00",
+      "sha256": "086f1379f3976b9ab691221e6e17bef9ac3d2db57db70d7c539ae783b3d9396b",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326532/A0A5N6D6P5.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A5N6EVX9": {
+      "bytes": 201041,
+      "etag": "\"8b6edd6ef3e6b0c639c145a62424dd20\"",
+      "last_modified": "2026-04-28T22:51:04+00:00",
+      "sha256": "bf2d7bb5ff5b12382c242b77602a006541fe801f2df36001409273341302290c",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326799/A0A5N6EVX9.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A5N6JCY6": {
+      "bytes": 200474,
+      "etag": "\"0de5a95553d94882df13a10a4b6ec5fd\"",
+      "last_modified": "2026-04-28T22:02:32+00:00",
+      "sha256": "7ed99fabbb5021fe8aaf11be081e3cf28d77789dd379717658c421b4d1016596",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326289/A0A5N6JCY6.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A5N6SHC7": {
+      "bytes": 199907,
+      "etag": "\"2428b461c8bd23be6f4fc7b2500377aa\"",
+      "last_modified": "2026-04-29T20:27:12+00:00",
+      "sha256": "2b3a3211732b48de9a9a9a0251b39752e1c84b0dba5e3df9ed0838344ae58673",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000325672/A0A5N6SHC7.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A5N6TNK0": {
+      "bytes": 199178,
+      "etag": "\"85de625b5943c8d256d722ded87a083b\"",
+      "last_modified": "2026-04-27T17:56:31+00:00",
+      "sha256": "60460e8420ba5790d56474f282a1adb74ee73d3541eb0bc1f931b09b76a2559b",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000325780/A0A5N6TNK0.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A5N6UXT1": {
+      "bytes": 200555,
+      "etag": "\"5f998380fe718b142879d7da144dee0d\"",
+      "last_modified": "2026-04-29T21:28:11+00:00",
+      "sha256": "e706e1a4fa36b34c6153e5a771b7683971aa694a10a24bceb5f9b8cbff05b472",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326950/A0A5N6UXT1.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A5N6WEC1": {
+      "bytes": 200879,
+      "etag": "\"d8f04e436eeb0055f088e028262be37f\"",
+      "last_modified": "2026-04-29T21:47:39+00:00",
+      "sha256": "3e384258b9b71c6e62df866bc9850a27b861e00796f71e63641cd1475fa3117e",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000325433/A0A5N6WEC1.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A5N6X1C0": {
+      "bytes": 201446,
+      "etag": "\"77de7b25993c93da96a6def75a04c654\"",
+      "last_modified": "2026-04-29T21:09:28+00:00",
+      "sha256": "f4bc43a0d42e02ae7f098ec652253625b403befa66b92e4149c022f8fa87821d",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000325945/A0A5N6X1C0.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A5N6Z8V7": {
+      "bytes": 202175,
+      "etag": "\"12b2a8d309f7ef25fff8ebb641c1f5f2\"",
+      "last_modified": "2026-04-27T21:16:15+00:00",
+      "sha256": "8473e293a87ad99c77457e36f28b4b01ccebf38725d04c8d01618c508327b25a",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000327118/A0A5N6Z8V7.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A5N7ABL5": {
+      "bytes": 201527,
+      "etag": "\"e7116c9458bf0ad359410a71bd50f025\"",
+      "last_modified": "2026-04-27T19:31:30+00:00",
+      "sha256": "fe3efe710bdb5181ef31f7d729123623450ed1cf503af622e2f350db0640d355",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326268/A0A5N7ABL5.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A5N7AXH1": {
+      "bytes": 200636,
+      "etag": "\"c3edb6ef27a0c2b868477d484d4341a3\"",
+      "last_modified": "2026-04-27T18:09:08+00:00",
+      "sha256": "2e12b284eb5f7fadebcd309ab2eca33cdded8ca5aedc175426d2edd3dc1b078e",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000326198/A0A5N7AXH1.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A5N7D1G0": {
+      "bytes": 199745,
+      "etag": "\"ed48a6b662a90697363eea5a615cb680\"",
+      "last_modified": "2026-04-29T20:23:05+00:00",
+      "sha256": "481428ab0708219a8cf95c3a7e458bf0ceb35e3025cd38086e847fa5337220a2",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000325579/A0A5N7D1G0.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A8H3ND61": {
+      "bytes": 201932,
+      "etag": "\"4b2906dac1bb1e189df2775500ef1a47\"",
+      "last_modified": "2026-04-29T21:56:19+00:00",
+      "sha256": "42d1d045cbb24dcc6fab31a041b97a7c8d3c498d92a80f18f7083cda15b80561",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000465266/A0A8H3ND61.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A8H6E5Z8": {
+      "bytes": 165563,
+      "etag": "\"cafe92cdd99e7c63385cda95a572bd7c\"",
+      "last_modified": "2026-04-29T22:47:20+00:00",
+      "sha256": "49a042de8c086d6aebe94feaab49ce19bb3d1dfa0556473bbb36c9589c13fd6a",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000541154/A0A8H6E5Z8.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A8H6PCX3": {
+      "bytes": 200312,
+      "etag": "\"28f38b027b338d839bf3348d9b316ec2\"",
+      "last_modified": "2026-04-28T17:27:39+00:00",
+      "sha256": "46673f3c77647094140f165105e3b3cbdb9f83bd9bee9e8fbc8d9310e007e59a",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000630445/A0A8H6PCX3.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A8H6QZG1": {
+      "bytes": 200312,
+      "etag": "\"a3c7be0796e2b5cf52f0a0e2d4c28dc1\"",
+      "last_modified": "2026-04-27T22:44:49+00:00",
+      "sha256": "5392d6a8ff6d44e3352e4b7fc3278bd2bcac9b2585774629e2d75a1b74ea98a5",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000641853/A0A8H6QZG1.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A9P3B4Q7": {
+      "bytes": 226151,
+      "etag": "\"84838766de66391f75a4cd3957ca4345\"",
+      "last_modified": "2026-04-29T20:38:54+00:00",
+      "sha256": "b943ca771bfed8d61dde283e8f4a1e9c0d172a37c6dea6947a24e33e97bf762e",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP001043456/A0A9P3B4Q7.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:A0A9P3F1Z3": {
+      "bytes": 201608,
+      "etag": "\"a1d3f3678913d5f105754b21d02547f5\"",
+      "last_modified": "2026-04-29T22:21:44+00:00",
+      "sha256": "f1ec04f8ccc113a25114847942b4ff770fbe28430c1e87721099b4db58eb085f",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000710440/A0A9P3F1Z3.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:B8N3I0": {
+      "bytes": 200474,
+      "etag": "\"0d6e45f60dbf68f10b485a71dbcfbfbb\"",
+      "last_modified": "2026-04-27T22:58:00+00:00",
+      "sha256": "f2e59f9cb9abda308f1c09f9487f09ed5d80dc9003e34fd98b57fedfc14eb446",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000596276/B8N3I0.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:Q2UK66": {
+      "bytes": 200231,
+      "etag": "\"35860f26f0c7045a85c5cb42878856ae\"",
+      "last_modified": "2026-04-28T23:01:25+00:00",
+      "sha256": "4898418e82ebe307b1539bfd6d8965d243b69530df2fa680b4237776ec6bcc6d",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000006564/Q2UK66.pdb",
+      "version_id": null
+    },
+    "model:OG0009012:Q4WK08": {
+      "bytes": 199259,
+      "etag": "\"94c9335b6df6777980acea151aede45f\"",
+      "last_modified": "2026-04-28T16:07:46+00:00",
+      "sha256": "27a0ca85be31797f4305688125906d401919417877dc5c8fc134ceb68195a378",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000002530/Q4WK08.pdb",
+      "version_id": null
+    },
+    "property:domain_properties/OG0008002_domain1_properties.tsv": {
+      "bytes": 13212,
+      "etag": "\"45ce0af59f00ab98e3a45d4e7d6d54e5\"",
+      "last_modified": "2026-11-25T14:29:45+00:00",
+      "sha256": "827514882d156b2f369d53db23268359b34a184a36a7a35f274b7e9e0ad8ff06",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/domain_properties/OG0008002_domain1_properties.tsv",
+      "version_id": null
+    },
+    "property:domain_properties/OG0008006_domain1_properties.tsv": {
+      "bytes": 11912,
+      "etag": "\"b148e23ac6be4e9ecd6bf1ea46e2d1bc\"",
+      "last_modified": "2026-11-25T14:41:33+00:00",
+      "sha256": "9c5c407f6bb647c0d6e59d83967db8a0fc98d75ea9198c01e72c80a995533841",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/domain_properties/OG0008006_domain1_properties.tsv",
+      "version_id": null
+    },
+    "property:domain_properties/OG0008601_domain2_properties.tsv": {
+      "bytes": 9294,
+      "etag": "\"842e3e3fd44d3c14b58484af32cba657\"",
+      "last_modified": "2026-11-24T07:51:57+00:00",
+      "sha256": "3227baa9a7138aed8f22ec83d3231d65ceeb771f2b85b2f3cb7cc77699e4b102",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/domain_properties/OG0008601_domain2_properties.tsv",
+      "version_id": null
+    },
+    "property:domain_properties/OG0009012_domain1_properties.tsv": {
+      "bytes": 10228,
+      "etag": "\"ab60bd4f5601adc258f87cbdeb44fa02\"",
+      "last_modified": "2026-11-25T15:18:21+00:00",
+      "sha256": "854c82c3119aeb2d72823fb373219e681b03ea37846a7df3101207a8cfe268c8",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/domain_properties/OG0009012_domain1_properties.tsv",
+      "version_id": null
+    },
+    "tm_pairs:OG0008002:domain1": {
+      "bytes": 244474,
+      "etag": "\"674dba734bb259553a9010cad6da99b0\"",
+      "last_modified": "2026-11-25T22:51:32+00:00",
+      "sha256": "873bc677d778340f111502006734e78842ef1a1c844da44c75d193b3bbdd2293",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/structural_peripherality/pairs/OG0008002_domain1_pairs.csv",
+      "version_id": null
+    },
+    "tm_pairs:OG0008006:domain1": {
+      "bytes": 149647,
+      "etag": "\"e2c744a2246bac34d434ee645bf1a8db\"",
+      "last_modified": "2026-11-25T22:54:59+00:00",
+      "sha256": "898ebcd7287e7c400beb87dc50a7d732f066aeb065f0f3d66c5b36a5fb7ceae6",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/structural_peripherality/pairs/OG0008006_domain1_pairs.csv",
+      "version_id": null
+    },
+    "tm_pairs:OG0008601:domain2": {
+      "bytes": 90640,
+      "etag": "\"aabaf299497ecb654e6d1564de2b0e3b\"",
+      "last_modified": "2026-11-25T23:02:20+00:00",
+      "sha256": "fa30d61ef76b7ad0adee1c319bad963865b75c2192fb77866e4299b4768d27d1",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/structural_peripherality/pairs/OG0008601_domain2_pairs.csv",
+      "version_id": null
+    },
+    "tm_pairs:OG0009012:domain1": {
+      "bytes": 133126,
+      "etag": "\"edbffc37d6bfc68ed6a609105fa6b8e5\"",
+      "last_modified": "2026-11-25T23:05:48+00:00",
+      "sha256": "cd1f7325a13c337fab9ddc7035096a1f8d359109427519487552c07ba2c143c1",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/structural_peripherality/pairs/OG0009012_domain1_pairs.csv",
+      "version_id": null
+    },
+    "tree:OG0008002:domain1": {
+      "bytes": 1892,
+      "etag": "\"8a856877ce6e903b4b18efc308a0a7fc\"",
+      "last_modified": "2026-11-25T14:29:31+00:00",
+      "sha256": "fab93e2683c363167b500e668040a3e3702de506e33d36e68b353d4becbf9818",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/domain_tree_analysis/domain_trees/OG0008002_domain1.nwk",
+      "version_id": null
+    },
+    "tree:OG0008006:domain1": {
+      "bytes": 1338,
+      "etag": "\"321ef1b23420547f6bbef27db3cbe571\"",
+      "last_modified": "2026-11-25T14:40:10+00:00",
+      "sha256": "835bb52fed8a7d8f5cf2b969680730397ece9c79008244f85b6a45b840899c55",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/domain_tree_analysis/domain_trees/OG0008006_domain1.nwk",
+      "version_id": null
+    },
+    "tree:OG0008601:domain2": {
+      "bytes": 1046,
+      "etag": "\"a0e98f2e64156276c5dee2b6e9c7dbc3\"",
+      "last_modified": "2026-11-25T15:07:57+00:00",
+      "sha256": "d1d776aefb2408babfb423d110fce988c8657d4193dcacb12990461b1451b5f7",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/domain_tree_analysis/domain_trees/OG0008601_domain2.nwk",
+      "version_id": null
+    },
+    "tree:OG0009012:domain1": {
+      "bytes": 1268,
+      "etag": "\"3a298b0711275fcc1348836eb8f1df43\"",
+      "last_modified": "2026-11-25T15:17:49+00:00",
+      "sha256": "63a4faea02ec6be6ac4a8958523a03a571939cfadacf6668f6b253ee55acab77",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/domain_tree_analysis/domain_trees/OG0009012_domain1.nwk",
+      "version_id": null
+    }
+  },
+  "schema_version": 1,
+  "selection": [
+    {
+      "accession": "A0A5N5WQN2",
+      "confidence": {
+        "domain_confident_fraction": 1.0,
+        "domain_mean_plddt": 94.34484375,
+        "full_mean_plddt": 91.7239189189189
+      },
+      "domain": "domain1",
+      "og": "OG0008002",
+      "outcome": "Selected",
+      "priority": 0.9995503590621444,
+      "rank": 1,
+      "role": "physicochemical"
+    },
+    {
+      "accession": "A0A0F8WL86",
+      "confidence": {
+        "domain_confident_fraction": 0.8151898734177215,
+        "domain_mean_plddt": 80.60693670886076,
+        "full_mean_plddt": 64.90328918322295
+      },
+      "domain": "domain1",
+      "og": "OG0008006",
+      "outcome": "Selected",
+      "priority": 0.9999870534706049,
+      "rank": 1,
+      "role": "structural"
+    },
+    {
+      "accession": "A0A5N5WKP0",
+      "confidence": {
+        "domain_confident_fraction": 0.8715596330275229,
+        "domain_mean_plddt": 82.13422018348624,
+        "full_mean_plddt": 80.98805225653207
+      },
+      "domain": "domain2",
+      "og": "OG0008601",
+      "outcome": "Selected",
+      "priority": 0.9999706089407602,
+      "rank": 1,
+      "role": "evolutionary"
+    },
+    {
+      "accession": "A0A1L9U1Q5",
+      "confidence": {
+        "domain_confident_fraction": 0.8412017167381974,
+        "domain_mean_plddt": 84.61536480686696,
+        "full_mean_plddt": 85.02124513618676
+      },
+      "domain": "domain1",
+      "og": "OG0009012",
+      "outcome": "Selected",
+      "priority": 0.9988462589440233,
+      "rank": 1,
+      "role": "agreement"
+    }
+  ],
+  "source_locks": {
+    "coverage_sources.json": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
+    "noveltree_sources.json": "9a6581af9f350f4bbe7ed8b587030c25458c68881bcc50cb9a5e6b75d68d731d",
+    "outlier_sources.json": "da0356534cc33b80962a26831438819c64a4ceb004e24480fbd2a974ac05fe49",
+    "sources.json": "9e77b70a250205e6728b0a62df7ee374e1bc1c4499785a5d2069da6e3167dec3"
+  }
+}

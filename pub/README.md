@@ -12,6 +12,7 @@ python -m pub.src fetch
 python -m pub.src fetch-noveltree
 python -m pub.src fetch-coverage
 python -m pub.src fetch-outliers
+python -m pub.src fetch-cases
 python -m pub.src build
 pytest pub/tests/ -q
 ```
@@ -87,7 +88,29 @@ Compact results and provenance are `pub/stats/outliers.json` and
 `pub/manifests/outlier_figures.json`; the complete membership flag ledger is an
 ignored CSV.gz download embedded in the local HTML. Offline builds process the
 full tables and may take several minutes. Raw inputs and bulk exports remain
-local. Domain/full-protein comparisons and worked examples are the next stage.
+local.
+
+The worked-example stage adds four deterministically selected domain cohorts,
+with exact screen patterns, raw-effect ranking and explicit quality criteria.
+`fetch-cases` pins only the needed FASTAs, models, domain alignments, trees and
+pair tables (167 objects, approximately 40 MB). Its separate immutable snapshot
+links all prior locks; offline builds replay the selection and verify sequence,
+domain-coordinate, saved-property and tree-distance parity. Families with 20–60
+scored domain members and at most 100 original members are illustrative, not a
+representative sample. No functional annotations enter selection.
+
+Five figure sets show raw screening context, domain/full-protein comparisons,
+all-property rank concordance with quality sensitivity, domain architectures,
+and saved tree/structural-pair evidence. The paired property calculations and
+CSV/FASTA exports reuse the validation explorer and shared cohort contract.
+The member ledger distinguishes all three screen flags from length/confidence
+warnings. Compact results are in `pub/stats/cases.json`; full cohort JSON,
+properties, selected sequences and the candidate ranking remain under ignored
+`pub/exports/`. These downloads are embedded only in the local HTML.
+
+The case configuration records the earlier bio-utility search perspective as
+a reference. The private narrative relates the screens to candidate-finding;
+comparative patterns alone do not establish functional novelty or utility.
 
 A fresh checkout builds a generic audit report. If a private manuscript template
 exists at `pub/private/report.html`, the builder uses it instead. That local
