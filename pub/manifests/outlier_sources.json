@@ -1,0 +1,14 @@
+{
+  "base_source_lock_sha256": "9e77b70a250205e6728b0a62df7ee374e1bc1c4499785a5d2069da6e3167dec3",
+  "captured_utc": "2026-11-28T21:11:26.374908+00:00",
+  "config_sha256": "3db02d0ccb2a8537542f7a817e0450f9cea0faf4588dc4c0f54417f4f417cb82",
+  "counts_by_kind": {
+    "aggregate": 2,
+    "driver": 10647
+  },
+  "coverage_source_lock_sha256": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
+  "object_count": 10649,
+  "objects_sha256": "66acfa305bf0fa29ca3ebc2a5d1b08a69a616a47ec9cb96638042541e95273af",
+  "schema_version": 1,
+  "total_source_bytes": 1026266325
+}

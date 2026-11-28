@@ -7,17 +7,21 @@ from pathlib import Path
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["fetch", "fetch-noveltree", "fetch-coverage", "build"])
+    parser.add_argument(
+        "command", choices=["fetch", "fetch-noveltree", "fetch-coverage", "fetch-outliers", "build"]
+    )
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    if args.command == "fetch-coverage":
+    if args.command in {"fetch-coverage", "fetch-outliers"}:
         import boto3
         from botocore.config import Config
 
         from .coverage_sources import fetch_coverage
+        from .outlier_sources import fetch_outliers
 
-        lock = fetch_coverage(root, boto3.client("s3", config=Config(max_pool_connections=32)))
-        print(f"Pinned {lock['object_count']:,} coverage source files")
+        fetcher = fetch_coverage if args.command == "fetch-coverage" else fetch_outliers
+        lock = fetcher(root, boto3.client("s3", config=Config(max_pool_connections=32)))
+        print(f"Pinned {lock['object_count']:,} source files")
     elif args.command in {"fetch", "fetch-noveltree"}:
         import boto3
 

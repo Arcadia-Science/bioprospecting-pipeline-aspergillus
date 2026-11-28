@@ -11,6 +11,7 @@ the pipeline, PyYAML, Matplotlib, `arcadia_pycolor`, and Atkinson fonts installe
 python -m pub.src fetch
 python -m pub.src fetch-noveltree
 python -m pub.src fetch-coverage
+python -m pub.src fetch-outliers
 python -m pub.src build
 pytest pub/tests/ -q
 ```
@@ -63,6 +64,30 @@ early-stop zeros and reused-manifest summaries cannot establish whole-cohort
 structure absence. Compact outputs are `pub/stats/coverage.json` and
 `pub/manifests/coverage_figures.json`; the full OG ledger stays under ignored
 `pub/exports/` and is downloadable from the local report.
+
+The outlier stage pins the full cross-modality table and all per-domain outlier
+model tables: 10,649 objects, approximately 1.03 GB, under a separate source lock.
+It replays the saved per-OG score-to-triage reduction, checking every score,
+effect, diagnostic and source-copy winner, and independently reproduces modified
+z scores for 50 deterministic groups per screen. Source flags must match the
+saved 3.5 threshold. Full score counts reconcile with domain coverage; driver
+tables must account for every scored physicochemical slice exactly.
+
+Four additional figure sets cover screening overlap, score/effect distributions,
+original/rescaled and threshold sensitivity, and signed property deviations with
+IsolationForest explanations. Overlap uses jointly scored memberships; partial
+cases and unavailable states stay explicit. Low-dispersion groups are retained
+and identified. Property deviations describe standardized domain model inputs
+after median imputation, not raw full-protein values. Attribution shares explain
+the detector and do not establish biochemical mechanisms. No top-N exports are
+used as population totals. The analysis is descriptive, with no independence-
+based significance tests across related proteins.
+
+Compact results and provenance are `pub/stats/outliers.json` and
+`pub/manifests/outlier_figures.json`; the complete membership flag ledger is an
+ignored CSV.gz download embedded in the local HTML. Offline builds process the
+full tables and may take several minutes. Raw inputs and bulk exports remain
+local. Domain/full-protein comparisons and worked examples are the next stage.
 
 A fresh checkout builds a generic audit report. If a private manuscript template
 exists at `pub/private/report.html`, the builder uses it instead. That local

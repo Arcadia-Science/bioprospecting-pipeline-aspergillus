@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "aggregate": {
+    "cross": "triage/cross_modality.csv",
+    "summary": "triage/summary.txt"
+  },
+  "driver_prefix": "domain_properties",
+  "driver_pattern": "(OG[0-9]{7})_(domain[0-9]+)_outliers.tsv",
+  "thresholds": [3.0, 3.5, 4.0],
+  "primary_threshold": 3.5
+}

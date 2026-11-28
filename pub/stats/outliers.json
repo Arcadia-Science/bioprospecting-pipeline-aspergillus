@@ -1,0 +1,616 @@
+{
+  "annotated_memberships_without_triage_row": 30139,
+  "any_flagged": {
+    "domain_groups": 9861,
+    "families": 7013,
+    "memberships": 77116,
+    "parent_memberships": 70206
+  },
+  "any_scored": {
+    "domain_groups": 11220,
+    "families": 7603,
+    "memberships": 714503,
+    "parent_memberships": 532966
+  },
+  "availability_patterns": {
+    "000": 4025,
+    "001": 0,
+    "010": 19264,
+    "011": 3576,
+    "100": 0,
+    "101": 0,
+    "110": 72,
+    "111": 691591
+  },
+  "complete_case_flags": {
+    "000": 617670,
+    "001": 34282,
+    "010": 17596,
+    "011": 7849,
+    "100": 5682,
+    "101": 3961,
+    "110": 1550,
+    "111": 3001
+  },
+  "definitions": {
+    "attribution": "feature share of positive IsolationForest path-length attribution, not a share of anomaly score or causation",
+    "effect": "raw statistic minus within-group median; sign reversed for mean TM; original-score source copy",
+    "inference": "descriptive screens, not significance tests; related members and features are not independent",
+    "low_dispersion": "saved group MAD on rescaled input basis <1% of modality-wide median group MAD; not an exclusion",
+    "primary_screen": "finite saved rescaled modified z >=3.5; physicochemical rescaled equals original",
+    "properties": "domain model-input z=(value-mean)/population SD after median imputation; no full-protein comparison here"
+  },
+  "drivers": {
+    "features": {
+      "acid_charge_shift": {
+        "all_attr_available": 657573,
+        "all_attr_driver": 103865,
+        "all_available": 691577,
+        "all_high": 15839,
+        "all_low": 15785,
+        "flagged_attr_available": 14201,
+        "flagged_attr_driver": 3499,
+        "flagged_available": 14201,
+        "flagged_high": 2079,
+        "flagged_low": 4081
+      },
+      "aromaticity": {
+        "all_attr_available": 654585,
+        "all_attr_driver": 107946,
+        "all_available": 688194,
+        "all_high": 17217,
+        "all_low": 15092,
+        "flagged_attr_available": 14047,
+        "flagged_attr_driver": 2481,
+        "flagged_available": 14047,
+        "flagged_high": 2346,
+        "flagged_low": 2349
+      },
+      "charge_at_pH_7": {
+        "all_attr_available": 657573,
+        "all_attr_driver": 94344,
+        "all_available": 691577,
+        "all_high": 15560,
+        "all_low": 16143,
+        "flagged_attr_available": 14201,
+        "flagged_attr_driver": 3041,
+        "flagged_available": 14201,
+        "flagged_high": 3703,
+        "flagged_low": 2834
+      },
+      "cys_fraction": {
+        "all_attr_available": 630986,
+        "all_attr_driver": 98845,
+        "all_available": 662520,
+        "all_high": 22701,
+        "all_low": 9931,
+        "flagged_attr_available": 13390,
+        "flagged_attr_driver": 2964,
+        "flagged_available": 13390,
+        "flagged_high": 2922,
+        "flagged_low": 1379
+      },
+      "flexibility_mean": {
+        "all_attr_available": 657643,
+        "all_attr_driver": 106678,
+        "all_available": 691663,
+        "all_high": 13558,
+        "all_low": 17346,
+        "flagged_attr_available": 14210,
+        "flagged_attr_driver": 2234,
+        "flagged_available": 14210,
+        "flagged_high": 1773,
+        "flagged_low": 3103
+      },
+      "frac_charged_surface": {
+        "all_attr_available": 657643,
+        "all_attr_driver": 106401,
+        "all_available": 691663,
+        "all_high": 14207,
+        "all_low": 16103,
+        "flagged_attr_available": 14210,
+        "flagged_attr_driver": 1573,
+        "flagged_available": 14210,
+        "flagged_high": 1320,
+        "flagged_low": 3202
+      },
+      "glyc_sequon_density": {
+        "all_attr_available": 618466,
+        "all_attr_driver": 108669,
+        "all_available": 648233,
+        "all_high": 25720,
+        "all_low": 5294,
+        "flagged_attr_available": 12806,
+        "flagged_attr_driver": 2001,
+        "flagged_available": 12806,
+        "flagged_high": 1931,
+        "flagged_low": 774
+      },
+      "gravy_kyte_doolittle": {
+        "all_attr_available": 657643,
+        "all_attr_driver": 98269,
+        "all_available": 691663,
+        "all_high": 16687,
+        "all_low": 14172,
+        "flagged_attr_available": 14210,
+        "flagged_attr_driver": 1400,
+        "flagged_available": 14210,
+        "flagged_high": 2995,
+        "flagged_low": 2064
+      },
+      "instability_index": {
+        "all_attr_available": 657643,
+        "all_attr_driver": 114880,
+        "all_available": 691663,
+        "all_high": 17089,
+        "all_low": 12822,
+        "flagged_attr_available": 14210,
+        "flagged_attr_driver": 1029,
+        "flagged_available": 14210,
+        "flagged_high": 1915,
+        "flagged_low": 1114
+      },
+      "isoelectric_point": {
+        "all_attr_available": 657280,
+        "all_attr_driver": 96460,
+        "all_available": 691238,
+        "all_high": 20520,
+        "all_low": 10869,
+        "flagged_attr_available": 14178,
+        "flagged_attr_driver": 3857,
+        "flagged_available": 14178,
+        "flagged_high": 3789,
+        "flagged_low": 2160
+      },
+      "molar_ext_coeff_reduced": {
+        "all_attr_available": 643846,
+        "all_attr_driver": 100048,
+        "all_available": 675996,
+        "all_high": 17997,
+        "all_low": 14406,
+        "flagged_attr_available": 13629,
+        "flagged_attr_driver": 2313,
+        "flagged_available": 13629,
+        "flagged_high": 2040,
+        "flagged_low": 2516
+      },
+      "n_salt_bridges_per100": {
+        "all_attr_available": 657440,
+        "all_attr_driver": 122407,
+        "all_available": 691396,
+        "all_high": 17604,
+        "all_low": 13395,
+        "flagged_attr_available": 14204,
+        "flagged_attr_driver": 1035,
+        "flagged_available": 14204,
+        "flagged_high": 1109,
+        "flagged_low": 2175
+      },
+      "surface_charge_at_pH7": {
+        "all_attr_available": 657643,
+        "all_attr_driver": 111882,
+        "all_available": 691663,
+        "all_high": 15273,
+        "all_low": 15573,
+        "flagged_attr_available": 14210,
+        "flagged_attr_driver": 2010,
+        "flagged_available": 14210,
+        "flagged_high": 2890,
+        "flagged_low": 2210
+      },
+      "surface_gravy": {
+        "all_attr_available": 657643,
+        "all_attr_driver": 103469,
+        "all_available": 691663,
+        "all_high": 18115,
+        "all_low": 12809,
+        "flagged_attr_available": 14210,
+        "flagged_attr_driver": 2003,
+        "flagged_available": 14210,
+        "flagged_high": 3547,
+        "flagged_low": 1237
+      }
+    },
+    "positive_attribution_share_threshold": 0.15,
+    "scored_slices": 691663,
+    "standardized_threshold": 2.0
+  },
+  "jointly_scored": {
+    "domain_groups": 10647,
+    "families": 7579,
+    "memberships": 691591,
+    "parent_memberships": 517836
+  },
+  "modalities": {
+    "patristic": {
+      "effect_available_same_copy": 714503,
+      "flagged": {
+        "domain_groups": 6130,
+        "families": 4787,
+        "memberships": 32939,
+        "parent_memberships": 29433
+      },
+      "flagged_effect_available_same_copy": 32939,
+      "flagged_effect_quantiles": {
+        "0": 1.1200000000002874e-06,
+        "0.01": 0.00944765669048563,
+        "0.05": 0.03921173757029214,
+        "0.25": 0.1391967673705409,
+        "0.5": 0.3185127787537316,
+        "0.75": 0.5773915548134423,
+        "0.95": 1.0681097286533328,
+        "0.99": 1.4490368946310999,
+        "1": 3.0685452858613336
+      },
+      "group_size_bins": [
+        {
+          "flagged": 326,
+          "groups": 530,
+          "groups_with_flag": 223,
+          "label": "1\u20139",
+          "scored": 3209
+        },
+        {
+          "flagged": 2147,
+          "groups": 1380,
+          "groups_with_flag": 809,
+          "label": "10\u201319",
+          "scored": 19056
+        },
+        {
+          "flagged": 3456,
+          "groups": 1833,
+          "groups_with_flag": 882,
+          "label": "20\u201349",
+          "scored": 60986
+        },
+        {
+          "flagged": 21001,
+          "groups": 6444,
+          "groups_with_flag": 3681,
+          "label": "50\u201399",
+          "scored": 472255
+        },
+        {
+          "flagged": 5442,
+          "groups": 871,
+          "groups_with_flag": 464,
+          "label": "100\u2013199",
+          "scored": 115926
+        },
+        {
+          "flagged": 567,
+          "groups": 162,
+          "groups_with_flag": 71,
+          "label": "\u2265200",
+          "scored": 43071
+        }
+      ],
+      "low_dispersion": {
+        "flagged": 779,
+        "scored": 4096
+      },
+      "original_rescaled_copy_changes": 0,
+      "scale_comparison": {
+        "both_flag": 32936,
+        "both_scored": 714503,
+        "neither_flag": 674049,
+        "only_original_scored": 0,
+        "only_rescaled_scored": 0,
+        "original_only": 7515,
+        "rescaled_only": 3
+      },
+      "scored": {
+        "domain_groups": 11220,
+        "families": 7603,
+        "memberships": 714503,
+        "parent_memberships": 532966
+      },
+      "sensitivity": {
+        "3.0": {
+          "flagged": 42554,
+          "flagged_without_low_dispersion": 41747,
+          "scored_without_low_dispersion": 710407
+        },
+        "3.5": {
+          "flagged": 32939,
+          "flagged_without_low_dispersion": 32160,
+          "scored_without_low_dispersion": 710407
+        },
+        "4.0": {
+          "flagged": 26166,
+          "flagged_without_low_dispersion": 25421,
+          "scored_without_low_dispersion": 710407
+        }
+      },
+      "z_quantiles": {
+        "0": -219995399177547.38,
+        "0.01": -1.827699966140035,
+        "0.05": -1.213510277069619,
+        "0.25": -0.6129554376485016,
+        "0.5": 0.0,
+        "0.75": 0.8304306446914494,
+        "0.95": 3.3407747463980084,
+        "0.99": 8.472570559673688,
+        "1": 239252.8844351624
+      }
+    },
+    "physchem": {
+      "effect_available_same_copy": 691663,
+      "flagged": {
+        "domain_groups": 5326,
+        "families": 4348,
+        "memberships": 14210,
+        "parent_memberships": 13661
+      },
+      "flagged_effect_available_same_copy": 14210,
+      "flagged_effect_quantiles": {
+        "0": 0.0254307506053408,
+        "0.01": 0.09711441432735692,
+        "0.05": 0.12280410437994135,
+        "0.25": 0.15902897114615105,
+        "0.5": 0.1910075462635658,
+        "0.75": 0.23233433514112403,
+        "0.95": 0.312633936010271,
+        "0.99": 0.3836662852640649,
+        "1": 0.5286570606942851
+      },
+      "group_size_bins": [
+        {
+          "flagged": 0,
+          "groups": 0,
+          "groups_with_flag": 0,
+          "label": "1\u20139",
+          "scored": 0
+        },
+        {
+          "flagged": 437,
+          "groups": 1385,
+          "groups_with_flag": 326,
+          "label": "10\u201319",
+          "scored": 18999
+        },
+        {
+          "flagged": 974,
+          "groups": 1880,
+          "groups_with_flag": 579,
+          "label": "20\u201349",
+          "scored": 62752
+        },
+        {
+          "flagged": 9652,
+          "groups": 6426,
+          "groups_with_flag": 3637,
+          "label": "50\u201399",
+          "scored": 464065
+        },
+        {
+          "flagged": 2346,
+          "groups": 813,
+          "groups_with_flag": 649,
+          "label": "100\u2013199",
+          "scored": 108260
+        },
+        {
+          "flagged": 801,
+          "groups": 143,
+          "groups_with_flag": 135,
+          "label": "\u2265200",
+          "scored": 37587
+        }
+      ],
+      "low_dispersion": {
+        "flagged": 0,
+        "scored": 0
+      },
+      "original_rescaled_copy_changes": 0,
+      "scale_comparison": {
+        "both_flag": 14210,
+        "both_scored": 691663,
+        "neither_flag": 677453,
+        "only_original_scored": 0,
+        "only_rescaled_scored": 0,
+        "original_only": 0,
+        "rescaled_only": 0
+      },
+      "scored": {
+        "domain_groups": 10647,
+        "families": 7579,
+        "memberships": 691663,
+        "parent_memberships": 517887
+      },
+      "sensitivity": {
+        "3.0": {
+          "flagged": 22324,
+          "flagged_without_low_dispersion": 22324,
+          "scored_without_low_dispersion": 691663
+        },
+        "3.5": {
+          "flagged": 14210,
+          "flagged_without_low_dispersion": 14210,
+          "scored_without_low_dispersion": 691663
+        },
+        "4.0": {
+          "flagged": 9185,
+          "flagged_without_low_dispersion": 9185,
+          "scored_without_low_dispersion": 691663
+        }
+      },
+      "z_quantiles": {
+        "0": -14.91941150772432,
+        "0.01": -1.4996416585947006,
+        "0.05": -1.1404686177361254,
+        "0.25": -0.603162659705586,
+        "0.5": 0.0,
+        "0.75": 0.8138318477106137,
+        "0.95": 2.5350586513872364,
+        "0.99": 4.320396917265114,
+        "1": 61.06821381741684
+      }
+    },
+    "structural": {
+      "effect_available_same_copy": 695167,
+      "flagged": {
+        "domain_groups": 7776,
+        "families": 5891,
+        "memberships": 49453,
+        "parent_memberships": 46414
+      },
+      "flagged_effect_available_same_copy": 49453,
+      "flagged_effect_quantiles": {
+        "0": 0.0001224148802505,
+        "0.01": 0.001028244929060232,
+        "0.05": 0.0028082820351440804,
+        "0.25": 0.0142326672360635,
+        "0.5": 0.0357488304750032,
+        "0.75": 0.0722433610076072,
+        "0.95": 0.17010450525688695,
+        "0.99": 0.2817770656412707,
+        "1": 0.6545574192132058
+      },
+      "group_size_bins": [
+        {
+          "flagged": 360,
+          "groups": 573,
+          "groups_with_flag": 256,
+          "label": "1\u20139",
+          "scored": 3576
+        },
+        {
+          "flagged": 1461,
+          "groups": 1385,
+          "groups_with_flag": 695,
+          "label": "10\u201319",
+          "scored": 18997
+        },
+        {
+          "flagged": 4202,
+          "groups": 1880,
+          "groups_with_flag": 1105,
+          "label": "20\u201349",
+          "scored": 62743
+        },
+        {
+          "flagged": 33581,
+          "groups": 6427,
+          "groups_with_flag": 4894,
+          "label": "50\u201399",
+          "scored": 464114
+        },
+        {
+          "flagged": 8012,
+          "groups": 812,
+          "groups_with_flag": 695,
+          "label": "100\u2013199",
+          "scored": 108152
+        },
+        {
+          "flagged": 1837,
+          "groups": 143,
+          "groups_with_flag": 131,
+          "label": "\u2265200",
+          "scored": 37585
+        }
+      ],
+      "low_dispersion": {
+        "flagged": 0,
+        "scored": 0
+      },
+      "original_rescaled_copy_changes": 0,
+      "scale_comparison": {
+        "both_flag": 49453,
+        "both_scored": 695167,
+        "neither_flag": 625373,
+        "only_original_scored": 0,
+        "only_rescaled_scored": 0,
+        "original_only": 20341,
+        "rescaled_only": 0
+      },
+      "scored": {
+        "domain_groups": 11220,
+        "families": 7603,
+        "memberships": 695167,
+        "parent_memberships": 518964
+      },
+      "sensitivity": {
+        "3.0": {
+          "flagged": 59776,
+          "flagged_without_low_dispersion": 59776,
+          "scored_without_low_dispersion": 695167
+        },
+        "3.5": {
+          "flagged": 49453,
+          "flagged_without_low_dispersion": 49453,
+          "scored_without_low_dispersion": 695167
+        },
+        "4.0": {
+          "flagged": 41808,
+          "flagged_without_low_dispersion": 41808,
+          "scored_without_low_dispersion": 695167
+        }
+      },
+      "z_quantiles": {
+        "0": -9.829218974906333,
+        "0.01": -1.5490486643497066,
+        "0.05": -1.0650036386084278,
+        "0.25": -0.5876615447430966,
+        "0.5": 0.0,
+        "0.75": 0.9358962462346145,
+        "0.95": 4.602726368025048,
+        "0.99": 13.134060763301886,
+        "1": 734.3166210553402
+      }
+    }
+  },
+  "multi_flag": {
+    "collapsed_memberships": 16485,
+    "different_copies": 0,
+    "same_copy": 16485
+  },
+  "partial_case_flags": {
+    "000": 19717,
+    "001": 238,
+    "010": 2819,
+    "011": 122,
+    "100": 14,
+    "101": 0,
+    "110": 2,
+    "111": 0
+  },
+  "partially_scored": {
+    "domain_groups": 8095,
+    "families": 6266,
+    "memberships": 22912,
+    "parent_memberships": 22168
+  },
+  "pattern_order": [
+    "physchem",
+    "patristic",
+    "structural"
+  ],
+  "threshold": 3.5,
+  "threshold_sensitivity": [
+    3.0,
+    3.5,
+    4.0
+  ],
+  "triage_rows": 718528,
+  "unit": "OG / base-domain / accession membership; not independent replicates",
+  "validation": {
+    "patristic": {
+      "collapsed_rows": 714503,
+      "sampled_groups_reproduced": 50,
+      "source_rows": 714503
+    },
+    "physchem": {
+      "collapsed_rows": 691663,
+      "sampled_groups_reproduced": 50,
+      "source_rows": 691663
+    },
+    "structural": {
+      "collapsed_rows": 718528,
+      "sampled_groups_reproduced": 50,
+      "source_rows": 718528
+    }
+  }
+}
