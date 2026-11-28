@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "minimum_group_members": 20,
+  "maximum_group_members": 60,
+  "maximum_original_og_members": 100,
+  "minimum_effect_percentile": 0.95,
+  "primary_threshold": 3.5,
+  "minimum_focal_domain_plddt": 70,
+  "minimum_focal_confident_fraction": 0.7,
+  "tail_percent": 10,
+  "roles": [
+    {"id": "physicochemical", "pattern": 4, "effects": ["physchem"]},
+    {"id": "structural", "pattern": 1, "effects": ["structural"]},
+    {"id": "evolutionary", "pattern": 2, "effects": ["patristic"]},
+    {"id": "agreement", "pattern": 7, "effects": ["physchem", "patristic", "structural"]}
+  ],
+  "perspective": {
+    "title": "Strategizing the search for bio-utility: A framework for evolution-integrated in silico bioprospecting",
+    "url": "https://thestacks.org/publications/perspective-search-strategy-bio-utility",
+    "doi": "10.57844/arcadia-3sg3-zwn1",
+    "version": 2,
+    "published": "2026-02-05",
+    "consulted": "2026-11-28"
+  }
+}

@@ -8,11 +8,26 @@ from pathlib import Path
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "command", choices=["fetch", "fetch-noveltree", "fetch-coverage", "fetch-outliers", "build"]
+        "command",
+        choices=[
+            "fetch",
+            "fetch-noveltree",
+            "fetch-coverage",
+            "fetch-outliers",
+            "fetch-cases",
+            "build",
+        ],
     )
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    if args.command in {"fetch-coverage", "fetch-outliers"}:
+    if args.command == "fetch-cases":
+        import boto3
+
+        from .cases import fetch_cases
+
+        audit = fetch_cases(root, boto3.client("s3"))
+        print(f"Pinned inputs for {len(audit['selected'])} worked examples")
+    elif args.command in {"fetch-coverage", "fetch-outliers"}:
         import boto3
         from botocore.config import Config
 

@@ -1,0 +1,6122 @@
+{
+  "cases": [
+    {
+      "accession": "A0A5N5WQN2",
+      "alignment_n": 50,
+      "cohort_n": 50,
+      "comparison": {
+        "acid_charge_shift": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 11.555111915234457,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 13.436102215080439,
+              "fullPercentile": 97.95918367346938,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": -2.040816326530617
+            },
+            "high": {
+              "kept": 2,
+              "total": 2
+            },
+            "low": {
+              "kept": 4,
+              "total": 5
+            },
+            "n": 50,
+            "tau": 0.696045566821677
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 11.555111915234457,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 13.436102215080439,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 2
+            },
+            "low": {
+              "kept": 4,
+              "total": 4
+            },
+            "n": 49,
+            "tau": 0.8459821428571429
+          }
+        },
+        "aromaticity": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 0.078125,
+              "domainPercentile": 48.97959183673469,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.06756756756756757,
+              "fullPercentile": 51.02040816326531,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 2.040816326530617
+            },
+            "high": {
+              "kept": 1,
+              "total": 1
+            },
+            "low": {
+              "kept": 0,
+              "total": 0
+            },
+            "n": 50,
+            "tau": 0.5905334809710674
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 0.078125,
+              "domainPercentile": 50.0,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.06756756756756757,
+              "fullPercentile": 52.083333333333336,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 2.0833333333333357
+            },
+            "high": {
+              "kept": 0,
+              "total": 0
+            },
+            "low": {
+              "kept": 0,
+              "total": 0
+            },
+            "n": 49,
+            "tau": null
+          }
+        },
+        "charge_at_pH_7": {
+          "all": {
+            "flips": 2,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": -1.451753367594586,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": -0.4488411454805341,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 7
+            },
+            "low": {
+              "kept": 3,
+              "total": 5
+            },
+            "n": 50,
+            "tau": 0.5305658087526322
+          },
+          "quality_checked": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": -1.451753367594586,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": -0.4488411454805341,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 7
+            },
+            "low": {
+              "kept": 4,
+              "total": 5
+            },
+            "n": 49,
+            "tau": 0.5926733476177177
+          }
+        },
+        "confident_frac_charged_surface": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 0.3902439024390244,
+              "domainPercentile": 87.75510204081633,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.42857142857142855,
+              "fullPercentile": 89.79591836734694,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 2.040816326530617
+            },
+            "high": {
+              "kept": 5,
+              "total": 6
+            },
+            "low": {
+              "kept": 4,
+              "total": 6
+            },
+            "n": 50,
+            "tau": 0.7706813100249824
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 0.3902439024390244,
+              "domainPercentile": 89.58333333333333,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.42857142857142855,
+              "fullPercentile": 89.58333333333333,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 5,
+              "total": 5
+            },
+            "low": {
+              "kept": 4,
+              "total": 6
+            },
+            "n": 49,
+            "tau": 0.9004267968048683
+          }
+        },
+        "confident_surface_charge_at_pH7": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": -2.0,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": -1.0,
+              "fullPercentile": 1.0204081632653061,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 1.0204081632653061
+            },
+            "high": {
+              "kept": 0,
+              "total": 0
+            },
+            "low": {
+              "kept": 1,
+              "total": 1
+            },
+            "n": 50,
+            "tau": 0.9211675222034618
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": -2.0,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": -1.0,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 0,
+              "total": 0
+            },
+            "low": {
+              "kept": 1,
+              "total": 1
+            },
+            "n": 49,
+            "tau": 0.939924809022797
+          }
+        },
+        "confident_surface_gravy": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": -0.9390243902439026,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": -1.1857142857142857,
+              "fullPercentile": 8.16326530612245,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 8.16326530612245
+            },
+            "high": {
+              "kept": 3,
+              "total": 6
+            },
+            "low": {
+              "kept": 2,
+              "total": 7
+            },
+            "n": 50,
+            "tau": 0.6086097221963052
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": -0.9390243902439026,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": -1.1857142857142857,
+              "fullPercentile": 8.333333333333334,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 8.333333333333334
+            },
+            "high": {
+              "kept": 4,
+              "total": 5
+            },
+            "low": {
+              "kept": 2,
+              "total": 7
+            },
+            "n": 49,
+            "tau": 0.5857764487211281
+          }
+        },
+        "cys_fraction": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 0.078125,
+              "domainPercentile": 48.97959183673469,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.06756756756756757,
+              "fullPercentile": 53.06122448979592,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 4.081632653061227
+            },
+            "high": {
+              "kept": 0,
+              "total": 1
+            },
+            "low": {
+              "kept": 0,
+              "total": 0
+            },
+            "n": 50,
+            "tau": -0.5905334809710674
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 0.078125,
+              "domainPercentile": 50.0,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.06756756756756757,
+              "fullPercentile": 52.083333333333336,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 2.0833333333333357
+            },
+            "high": {
+              "kept": 0,
+              "total": 0
+            },
+            "low": {
+              "kept": 0,
+              "total": 0
+            },
+            "n": 49,
+            "tau": null
+          }
+        },
+        "flexibility_mean": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 0.9897170995670995,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 0.9942794871794872,
+              "fullPercentile": 97.95918367346938,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": -2.040816326530617
+            },
+            "high": {
+              "kept": 1,
+              "total": 1
+            },
+            "low": {
+              "kept": 7,
+              "total": 7
+            },
+            "n": 50,
+            "tau": 0.7866670138596058
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 0.9897170995670995,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 0.9942794871794872,
+              "fullPercentile": 97.91666666666667,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": -2.0833333333333286
+            },
+            "high": {
+              "kept": 1,
+              "total": 1
+            },
+            "low": {
+              "kept": 7,
+              "total": 7
+            },
+            "n": 49,
+            "tau": 0.8541566372044482
+          }
+        },
+        "frac_charged_surface": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 0.3902439024390244,
+              "domainPercentile": 87.75510204081633,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.4117647058823529,
+              "fullPercentile": 87.75510204081633,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 5,
+              "total": 6
+            },
+            "low": {
+              "kept": 3,
+              "total": 6
+            },
+            "n": 50,
+            "tau": 0.7729528448932482
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 0.3902439024390244,
+              "domainPercentile": 89.58333333333333,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.4117647058823529,
+              "fullPercentile": 87.5,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": -2.0833333333333286
+            },
+            "high": {
+              "kept": 5,
+              "total": 5
+            },
+            "low": {
+              "kept": 3,
+              "total": 6
+            },
+            "n": 49,
+            "tau": 0.8989641482553519
+          }
+        },
+        "glyc_sequon_density": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 0.0,
+              "domainPercentile": 50.0,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.0,
+              "fullPercentile": 50.0,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 0,
+              "total": 0
+            },
+            "low": {
+              "kept": 0,
+              "total": 0
+            },
+            "n": 50,
+            "tau": null
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 0.0,
+              "domainPercentile": 50.0,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.0,
+              "fullPercentile": 50.0,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 0,
+              "total": 0
+            },
+            "low": {
+              "kept": 0,
+              "total": 0
+            },
+            "n": 49,
+            "tau": null
+          }
+        },
+        "gravy_kyte_doolittle": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": -0.08906250000000003,
+              "domainPercentile": 2.0408163265306123,
+              "domainTail": "low",
+              "flip": false,
+              "full": -0.3635135135135135,
+              "fullPercentile": 2.0408163265306123,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 3,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 8
+            },
+            "n": 50,
+            "tau": 0.49087469002408746
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": -0.08906250000000003,
+              "domainPercentile": 2.0833333333333335,
+              "domainTail": "low",
+              "flip": false,
+              "full": -0.3635135135135135,
+              "fullPercentile": 2.0833333333333335,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 8
+            },
+            "n": 49,
+            "tau": 0.45205823763362024
+          }
+        },
+        "helix_fraction": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 0.296875,
+              "domainPercentile": 47.95918367346939,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.3108108108108108,
+              "fullPercentile": 64.28571428571429,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 16.326530612244902
+            },
+            "high": {
+              "kept": 0,
+              "total": 0
+            },
+            "low": {
+              "kept": 1,
+              "total": 1
+            },
+            "n": 50,
+            "tau": 0.8522565503819551
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 0.296875,
+              "domainPercentile": 46.875,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.3108108108108108,
+              "fullPercentile": 63.541666666666664,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 16.666666666666664
+            },
+            "high": {
+              "kept": 0,
+              "total": 0
+            },
+            "low": {
+              "kept": 1,
+              "total": 1
+            },
+            "n": 49,
+            "tau": 0.8496707169265805
+          }
+        },
+        "instability_index": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 39.501562500000006,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 39.701351351351356,
+              "fullPercentile": 95.91836734693878,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": -4.08163265306122
+            },
+            "high": {
+              "kept": 2,
+              "total": 8
+            },
+            "low": {
+              "kept": 3,
+              "total": 4
+            },
+            "n": 50,
+            "tau": 0.7375864238567883
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 39.501562500000006,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 39.701351351351356,
+              "fullPercentile": 97.91666666666667,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": -2.0833333333333286
+            },
+            "high": {
+              "kept": 2,
+              "total": 8
+            },
+            "low": {
+              "kept": 3,
+              "total": 4
+            },
+            "n": 49,
+            "tau": 0.7863395142126117
+          }
+        },
+        "isoelectric_point": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 5.645328330993652,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 6.537870979309083,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 7
+            },
+            "low": {
+              "kept": 4,
+              "total": 5
+            },
+            "n": 50,
+            "tau": 0.6891841041400544
+          },
+          "quality_checked": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 5.645328330993652,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 6.537870979309083,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 7
+            },
+            "low": {
+              "kept": 3,
+              "total": 5
+            },
+            "n": 49,
+            "tau": 0.5939850435606435
+          }
+        },
+        "length": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 64.0,
+              "domainPercentile": 51.02040816326531,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 74.0,
+              "fullPercentile": 46.93877551020408,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": -4.081632653061227
+            },
+            "high": {
+              "kept": 0,
+              "total": 0
+            },
+            "low": {
+              "kept": 0,
+              "total": 1
+            },
+            "n": 50,
+            "tau": -0.5905334809710674
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 64.0,
+              "domainPercentile": 50.0,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 74.0,
+              "fullPercentile": 47.916666666666664,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": -2.0833333333333357
+            },
+            "high": {
+              "kept": 0,
+              "total": 0
+            },
+            "low": {
+              "kept": 0,
+              "total": 0
+            },
+            "n": 49,
+            "tau": null
+          }
+        },
+        "molar_ext_coeff_reduced": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 9970.0,
+              "domainPercentile": 50.0,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 9970.0,
+              "fullPercentile": 48.97959183673469,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": -1.0204081632653086
+            },
+            "high": {
+              "kept": 0,
+              "total": 0
+            },
+            "low": {
+              "kept": 0,
+              "total": 0
+            },
+            "n": 50,
+            "tau": null
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 9970.0,
+              "domainPercentile": 50.0,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 9970.0,
+              "fullPercentile": 50.0,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 0,
+              "total": 0
+            },
+            "low": {
+              "kept": 0,
+              "total": 0
+            },
+            "n": 49,
+            "tau": null
+          }
+        },
+        "molecular_weight": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 7549.884999999999,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 8753.2144,
+              "fullPercentile": 95.91836734693878,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": -4.08163265306122
+            },
+            "high": {
+              "kept": 1,
+              "total": 7
+            },
+            "low": {
+              "kept": 0,
+              "total": 1
+            },
+            "n": 50,
+            "tau": 0.37527333697950643
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 7549.884999999999,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 8753.2144,
+              "fullPercentile": 97.91666666666667,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": -2.0833333333333286
+            },
+            "high": {
+              "kept": 1,
+              "total": 7
+            },
+            "low": {
+              "kept": 0,
+              "total": 10
+            },
+            "n": 49,
+            "tau": 0.5084761669699732
+          }
+        },
+        "n_salt_bridges_per100": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 3.125,
+              "domainPercentile": 48.97959183673469,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 4.054054054054054,
+              "fullPercentile": 56.12244897959184,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 7.142857142857146
+            },
+            "high": {
+              "kept": 0,
+              "total": 1
+            },
+            "low": {
+              "kept": 0,
+              "total": 0
+            },
+            "n": 50,
+            "tau": -0.33639251073716664
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 3.125,
+              "domainPercentile": 50.0,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 4.054054054054054,
+              "fullPercentile": 55.208333333333336,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 5.208333333333336
+            },
+            "high": {
+              "kept": 0,
+              "total": 0
+            },
+            "low": {
+              "kept": 0,
+              "total": 0
+            },
+            "n": 49,
+            "tau": null
+          }
+        },
+        "sheet_fraction": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 0.359375,
+              "domainPercentile": 48.97959183673469,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.32432432432432434,
+              "fullPercentile": 17.346938775510203,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": -31.632653061224488
+            },
+            "high": {
+              "kept": 1,
+              "total": 1
+            },
+            "low": {
+              "kept": 0,
+              "total": 0
+            },
+            "n": 50,
+            "tau": 0.42217255366943307
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": 0.359375,
+              "domainPercentile": 50.0,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.32432432432432434,
+              "fullPercentile": 17.708333333333332,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": -32.29166666666667
+            },
+            "high": {
+              "kept": 0,
+              "total": 0
+            },
+            "low": {
+              "kept": 0,
+              "total": 0
+            },
+            "n": 49,
+            "tau": null
+          }
+        },
+        "surface_charge_at_pH7": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": -2.0,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": -1.0,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 0,
+              "total": 0
+            },
+            "low": {
+              "kept": 1,
+              "total": 1
+            },
+            "n": 50,
+            "tau": 0.891335986135997
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": -2.0,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": -1.0,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 0,
+              "total": 0
+            },
+            "low": {
+              "kept": 1,
+              "total": 1
+            },
+            "n": 49,
+            "tau": 0.8943061834648969
+          }
+        },
+        "surface_gravy": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": -0.9390243902439024,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": -1.1705882352941177,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 3,
+              "total": 6
+            },
+            "low": {
+              "kept": 3,
+              "total": 7
+            },
+            "n": 50,
+            "tau": 0.5653367806733812
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WQN2",
+              "domain": -0.9390243902439024,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": -1.1705882352941177,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 4,
+              "total": 5
+            },
+            "low": {
+              "kept": 3,
+              "total": 7
+            },
+            "n": 49,
+            "tau": 0.5390189241233214
+          }
+        }
+      },
+      "confidence": {
+        "domain_confident_fraction": 1.0,
+        "domain_mean_plddt": 94.34484375,
+        "full_mean_plddt": 91.7239189189189
+      },
+      "domain": "domain1",
+      "length_bounds": {
+        "lower": 51.7,
+        "n": 50,
+        "n_sd": 2.0,
+        "pad_aa": 5.0,
+        "upper": 99.0
+      },
+      "members": [
+        {
+          "accession": "A0A5N5WQN2",
+          "architecture": [
+            {
+              "accession": "A0A5N5WQN2",
+              "ambiguous": "False",
+              "cath": "1.10.10.60",
+              "domain_label": "domain1",
+              "end": "64",
+              "has_structure": "True",
+              "length": "64",
+              "source": "foldseek_cath",
+              "start": "1",
+              "struct_subtype": "1.10.10.60.1"
+            }
+          ],
+          "comparison_role": "focal",
+          "confidence": {
+            "domain_confident_fraction": 1.0,
+            "domain_mean_plddt": 94.34484375,
+            "full_mean_plddt": 91.7239189189189
+          },
+          "domain": "domain1",
+          "domain_sequence_sha256": "1f542a545a015c0219b2dd7a112507cef1e2fbfd3cfad4e371c4f8dedae362c4",
+          "end": 64,
+          "full_length": 74,
+          "full_length_outlier": false,
+          "largest_raw_property_deviations": [
+            {
+              "domain_value": -1.451753367594586,
+              "domain_z": -6.973515167671683,
+              "full_value": -0.4488411454805341,
+              "key": "charge_at_pH_7",
+              "label": "Net charge at pH 7",
+              "unit": "e"
+            },
+            {
+              "domain_value": 5.645328330993652,
+              "domain_z": -6.8746986777976415,
+              "full_value": 6.537870979309083,
+              "key": "isoelectric_point",
+              "label": "Isoelectric point (pI)",
+              "unit": "pH"
+            },
+            {
+              "domain_value": 11.555111915234457,
+              "domain_z": 4.899322379643441,
+              "full_value": 13.436102215080439,
+              "key": "acid_charge_shift",
+              "label": "Acid charge shift",
+              "unit": "e"
+            }
+          ],
+          "organism": "Aspergillus leporis",
+          "physchem_z": 4.043979793090245,
+          "pipeline_outlier": true,
+          "protein_id": "A0A5N5WQN2|domain1|foldseek_cath|1-64",
+          "quality_pass": true,
+          "quality_warnings": [],
+          "raw": {
+            "patristic": 0.030640129955102,
+            "physchem": 0.7666951566995192,
+            "structural": 0.9972452584027982
+          },
+          "raw_effect": {
+            "patristic": 0.003400107310204098,
+            "physchem": 0.3512967858147074,
+            "structural": 0.00040285393969474725
+          },
+          "screen_flags": {
+            "patristic": false,
+            "physchem": true,
+            "structural": false
+          },
+          "screen_z": {
+            "patristic": 0.2252070254360431,
+            "physchem": 4.043979793090245,
+            "structural": 0.9027360851140576
+          },
+          "sequence_sha256": "849b2277dd13318ee46de458c3b20047da9a58f182b5af06a03028bb1e9a847d",
+          "start": 1,
+          "structure_status": "Matched sequence; available saved domain structure measurements reproduced",
+          "values": {
+            "domain": {
+              "acid_charge_shift": 11.555111915234457,
+              "aromaticity": 0.078125,
+              "charge_at_pH_7": -1.451753367594586,
+              "confident_frac_charged_surface": 0.3902439024390244,
+              "confident_surface_charge_at_pH7": -2.0,
+              "confident_surface_gravy": -0.9390243902439026,
+              "cys_fraction": 0.078125,
+              "flexibility_mean": 0.9897170995670995,
+              "frac_charged_surface": 0.3902439024390244,
+              "glyc_sequon_density": 0.0,
+              "gravy_kyte_doolittle": -0.08906250000000003,
+              "helix_fraction": 0.296875,
+              "instability_index": 39.501562500000006,
+              "isoelectric_point": 5.645328330993652,
+              "length": 64.0,
+              "molar_ext_coeff_reduced": 9970.0,
+              "molecular_weight": 7549.884999999999,
+              "n_salt_bridges_per100": 3.125,
+              "sheet_fraction": 0.359375,
+              "surface_charge_at_pH7": -2.0,
+              "surface_gravy": -0.9390243902439024
+            },
+            "full": {
+              "acid_charge_shift": 13.436102215080439,
+              "aromaticity": 0.06756756756756757,
+              "charge_at_pH_7": -0.4488411454805341,
+              "confident_frac_charged_surface": 0.42857142857142855,
+              "confident_surface_charge_at_pH7": -1.0,
+              "confident_surface_gravy": -1.1857142857142857,
+              "cys_fraction": 0.06756756756756757,
+              "flexibility_mean": 0.9942794871794872,
+              "frac_charged_surface": 0.4117647058823529,
+              "glyc_sequon_density": 0.0,
+              "gravy_kyte_doolittle": -0.3635135135135135,
+              "helix_fraction": 0.3108108108108108,
+              "instability_index": 39.701351351351356,
+              "isoelectric_point": 6.537870979309083,
+              "length": 74.0,
+              "molar_ext_coeff_reduced": 9970.0,
+              "molecular_weight": 8753.2144,
+              "n_salt_bridges_per100": 4.054054054054054,
+              "sheet_fraction": 0.32432432432432434,
+              "surface_charge_at_pH7": -1.0,
+              "surface_gravy": -1.1705882352941177
+            }
+          }
+        },
+        {
+          "accession": "A0A2I2EZ10",
+          "architecture": [
+            {
+              "accession": "A0A2I2EZ10",
+              "ambiguous": "False",
+              "cath": "1.10.10.60",
+              "domain_label": "domain1",
+              "end": "64",
+              "has_structure": "True",
+              "length": "64",
+              "source": "foldseek_cath",
+              "start": "1",
+              "struct_subtype": "1.10.10.60.1"
+            }
+          ],
+          "comparison_role": "hydrophobicity_contrast",
+          "confidence": {
+            "domain_confident_fraction": 1.0,
+            "domain_mean_plddt": 94.72265625,
+            "full_mean_plddt": 92.52932432432432
+          },
+          "domain": "domain1",
+          "domain_sequence_sha256": "06438c22e64e05c4e76e8679f677fc00cd0dd4cfa43b5398a48463721e8d624b",
+          "end": 64,
+          "full_length": 74,
+          "full_length_outlier": false,
+          "largest_raw_property_deviations": [
+            {
+              "domain_value": 0.012499999999999976,
+              "domain_z": 1.430046357181601,
+              "full_value": -0.17162162162162165,
+              "key": "gravy_kyte_doolittle",
+              "label": "Sequence hydrophobicity",
+              "unit": "KD mean"
+            },
+            {
+              "domain_value": -0.7804878048780488,
+              "domain_z": 1.399880479623688,
+              "full_value": -1.0,
+              "key": "confident_surface_gravy",
+              "label": "Surface hydrophobicity \u00b7 confident",
+              "unit": "KD mean"
+            },
+            {
+              "domain_value": -0.7804878048780488,
+              "domain_z": 1.399880479623688,
+              "full_value": -0.8921568627450981,
+              "key": "surface_gravy",
+              "label": "Surface hydrophobicity",
+              "unit": "KD mean"
+            }
+          ],
+          "organism": "Aspergillus candidus",
+          "physchem_z": 0.7897189050034658,
+          "pipeline_outlier": false,
+          "protein_id": "A0A2I2EZ10|domain1|foldseek_cath|1-64",
+          "quality_pass": true,
+          "quality_warnings": [],
+          "raw": {
+            "patristic": 0.0225043293183673,
+            "physchem": 0.4840005220377062,
+            "structural": 0.9976777229640432
+          },
+          "raw_effect": {
+            "patristic": -0.0047356933265306,
+            "physchem": 0.06860215115289447,
+            "structural": -2.9610621550268945e-05
+          },
+          "screen_flags": {
+            "patristic": false,
+            "physchem": false,
+            "structural": false
+          },
+          "screen_z": {
+            "patristic": -0.3385882932522953,
+            "physchem": 0.7897189050034658,
+            "structural": -0.0723246613309579
+          },
+          "sequence_sha256": "84b623f315bef06ae11cd277a618eaa671bdd03b27dd594fed2acef61b030482",
+          "start": 1,
+          "structure_status": "Matched sequence; available saved domain structure measurements reproduced",
+          "values": {
+            "domain": {
+              "acid_charge_shift": 10.638064500929453,
+              "aromaticity": 0.078125,
+              "charge_at_pH_7": -0.45287412853443065,
+              "confident_frac_charged_surface": 0.36585365853658536,
+              "confident_surface_charge_at_pH7": -1.0,
+              "confident_surface_gravy": -0.7804878048780488,
+              "cys_fraction": 0.078125,
+              "flexibility_mean": 0.9878625541125541,
+              "frac_charged_surface": 0.36585365853658536,
+              "glyc_sequon_density": 0.0,
+              "gravy_kyte_doolittle": 0.012499999999999976,
+              "helix_fraction": 0.3125,
+              "instability_index": 35.4671875,
+              "isoelectric_point": 6.523320198059082,
+              "length": 64.0,
+              "molar_ext_coeff_reduced": 9970.0,
+              "molecular_weight": 7465.8116,
+              "n_salt_bridges_per100": 3.125,
+              "sheet_fraction": 0.359375,
+              "surface_charge_at_pH7": -1.0,
+              "surface_gravy": -0.7804878048780488
+            },
+            "full": {
+              "acid_charge_shift": 12.519054800775436,
+              "aromaticity": 0.06756756756756757,
+              "charge_at_pH_7": 0.5500380935796212,
+              "confident_frac_charged_surface": 0.4,
+              "confident_surface_charge_at_pH7": 0.0,
+              "confident_surface_gravy": -1.0,
+              "cys_fraction": 0.06756756756756757,
+              "flexibility_mean": 0.9923853479853479,
+              "frac_charged_surface": 0.39215686274509803,
+              "glyc_sequon_density": 0.0,
+              "gravy_kyte_doolittle": -0.17162162162162165,
+              "helix_fraction": 0.33783783783783783,
+              "instability_index": 33.609459459459465,
+              "isoelectric_point": 7.610365867614747,
+              "length": 74.0,
+              "molar_ext_coeff_reduced": 9970.0,
+              "molecular_weight": 8605.0772,
+              "n_salt_bridges_per100": 4.054054054054054,
+              "sheet_fraction": 0.32432432432432434,
+              "surface_charge_at_pH7": 0.0,
+              "surface_gravy": -0.8921568627450981
+            }
+          }
+        },
+        {
+          "accession": "A0A5N6YUJ7",
+          "architecture": [
+            {
+              "accession": "A0A5N6YUJ7",
+              "ambiguous": "False",
+              "cath": "1.10.10.60",
+              "domain_label": "domain1",
+              "end": "64",
+              "has_structure": "True",
+              "length": "64",
+              "source": "foldseek_cath",
+              "start": "1",
+              "struct_subtype": "1.10.10.60.1"
+            }
+          ],
+          "comparison_role": "central",
+          "confidence": {
+            "domain_confident_fraction": 1.0,
+            "domain_mean_plddt": 94.36671874999999,
+            "full_mean_plddt": 91.55702702702702
+          },
+          "domain": "domain1",
+          "domain_sequence_sha256": "2fd54517ebfcf819800fea8a54158c8163a13653aab2729f897dbb79c72ebcdd",
+          "end": 64,
+          "full_length": 74,
+          "full_length_outlier": false,
+          "largest_raw_property_deviations": [
+            {
+              "domain_value": 0.36585365853658536,
+              "domain_z": -1.282799335563906,
+              "full_value": 0.40816326530612246,
+              "key": "confident_frac_charged_surface",
+              "label": "Charged surface fraction \u00b7 confident",
+              "unit": "fraction"
+            },
+            {
+              "domain_value": 0.36585365853658536,
+              "domain_z": -1.282799335563906,
+              "full_value": 0.39215686274509803,
+              "key": "frac_charged_surface",
+              "label": "Charged surface fraction",
+              "unit": "fraction"
+            },
+            {
+              "domain_value": -1.0,
+              "domain_z": -1.189755871140917,
+              "full_value": 0.0,
+              "key": "confident_surface_charge_at_pH7",
+              "label": "Surface charge \u00b7 confident",
+              "unit": "e"
+            }
+          ],
+          "organism": "Aspergillus coremiiformis",
+          "physchem_z": -0.08826915065901818,
+          "pipeline_outlier": false,
+          "protein_id": "A0A5N6YUJ7|domain1|foldseek_cath|1-64",
+          "quality_pass": true,
+          "quality_warnings": [],
+          "raw": {
+            "patristic": 0.0144405442244897,
+            "physchem": 0.4077305113752044,
+            "structural": 0.99764245660247
+          },
+          "raw_effect": {
+            "patristic": -0.0127994784204082,
+            "physchem": -0.007667859509607355,
+            "structural": 5.655740022980638e-06
+          },
+          "screen_flags": {
+            "patristic": false,
+            "physchem": false,
+            "structural": false
+          },
+          "screen_z": {
+            "patristic": -1.0108867180223806,
+            "physchem": -0.0882691506590181,
+            "structural": 0.0137302964703882
+          },
+          "sequence_sha256": "e3ad5e9c431d4b220da53dba37115dd760d2a373c3064493a172d2672ffbfb34",
+          "start": 1,
+          "structure_status": "Matched sequence; available saved domain structure measurements reproduced",
+          "values": {
+            "domain": {
+              "acid_charge_shift": 10.638064500929453,
+              "aromaticity": 0.078125,
+              "charge_at_pH_7": -0.45287412853443065,
+              "confident_frac_charged_surface": 0.36585365853658536,
+              "confident_surface_charge_at_pH7": -1.0,
+              "confident_surface_gravy": -0.8634146341463416,
+              "cys_fraction": 0.078125,
+              "flexibility_mean": 0.9890443722943723,
+              "frac_charged_surface": 0.36585365853658536,
+              "glyc_sequon_density": 0.0,
+              "gravy_kyte_doolittle": -0.04062500000000002,
+              "helix_fraction": 0.296875,
+              "instability_index": 35.165625,
+              "isoelectric_point": 6.523320198059082,
+              "length": 64.0,
+              "molar_ext_coeff_reduced": 9970.0,
+              "molecular_weight": 7491.8489,
+              "n_salt_bridges_per100": 3.125,
+              "sheet_fraction": 0.359375,
+              "surface_charge_at_pH7": -1.0,
+              "surface_gravy": -0.8634146341463415
+            },
+            "full": {
+              "acid_charge_shift": 12.519054800775436,
+              "aromaticity": 0.06756756756756757,
+              "charge_at_pH_7": 0.5500380935796212,
+              "confident_frac_charged_surface": 0.40816326530612246,
+              "confident_surface_charge_at_pH7": 0.0,
+              "confident_surface_gravy": -1.1224489795918366,
+              "cys_fraction": 0.06756756756756757,
+              "flexibility_mean": 0.9937102564102565,
+              "frac_charged_surface": 0.39215686274509803,
+              "glyc_sequon_density": 0.0,
+              "gravy_kyte_doolittle": -0.3216216216216216,
+              "helix_fraction": 0.3108108108108108,
+              "instability_index": 35.951351351351356,
+              "isoelectric_point": 7.610365867614747,
+              "length": 74.0,
+              "molar_ext_coeff_reduced": 9970.0,
+              "molecular_weight": 8695.1783,
+              "n_salt_bridges_per100": 4.054054054054054,
+              "sheet_fraction": 0.32432432432432434,
+              "surface_charge_at_pH7": 0.0,
+              "surface_gravy": -1.1098039215686275
+            }
+          }
+        }
+      ],
+      "og": "OG0008002",
+      "original_og_n": 62,
+      "outcome": "Selected",
+      "priority": 0.9995503590621444,
+      "quality_checked_n": 49,
+      "rank": 1,
+      "role": "physicochemical",
+      "selected": {
+        "central": "A0A5N6YUJ7",
+        "focal": "A0A5N5WQN2",
+        "hydrophobicity_contrast": "A0A2I2EZ10"
+      },
+      "structure_status_counts": {
+        "Matched sequence; available saved domain structure measurements reproduced": 50
+      },
+      "tm_pairs_n": 1225,
+      "tree_n": 50
+    },
+    {
+      "accession": "A0A0F8WL86",
+      "alignment_n": 36,
+      "cohort_n": 35,
+      "comparison": {
+        "acid_charge_shift": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": 54.91156846926719,
+              "domainPercentile": 89.70588235294117,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 118.2787394487405,
+              "fullPercentile": 20.58823529411765,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": -69.11764705882352
+            },
+            "high": {
+              "kept": 0,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 4
+            },
+            "n": 35,
+            "tau": 0.17288570586570623
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.1328711949046203
+          }
+        },
+        "aromaticity": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": 0.05822784810126583,
+              "domainPercentile": 1.4705882352941178,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.06181015452538631,
+              "fullPercentile": 23.529411764705884,
+              "fullTail": "middle",
+              "inTail": true,
+              "shift": 22.058823529411768
+            },
+            "high": {
+              "kept": 2,
+              "total": 4
+            },
+            "low": {
+              "kept": 0,
+              "total": 4
+            },
+            "n": 35,
+            "tau": 0.5264091990811316
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 2
+            },
+            "n": 27,
+            "tau": 0.5466070798556084
+          }
+        },
+        "charge_at_pH_7": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": -1.5987796603765574,
+              "domainPercentile": 10.294117647058824,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 8.89555453961961,
+              "fullPercentile": 20.58823529411765,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 10.294117647058824
+            },
+            "high": {
+              "kept": 1,
+              "total": 4
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 35,
+            "tau": 0.29810325469792337
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 0,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.280431469962149
+          }
+        },
+        "confident_frac_charged_surface": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": 0.453781512605042,
+              "domainPercentile": 97.05882352941177,
+              "domainTail": "high",
+              "flip": false,
+              "full": 0.4072398190045249,
+              "fullPercentile": 17.647058823529413,
+              "fullTail": "middle",
+              "inTail": true,
+              "shift": -79.41176470588235
+            },
+            "high": {
+              "kept": 1,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 4
+            },
+            "n": 35,
+            "tau": 0.34023378440913155
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 3,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.7139889472121674
+          }
+        },
+        "confident_surface_charge_at_pH7": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": 3.3,
+              "domainPercentile": 8.823529411764707,
+              "domainTail": "low",
+              "flip": false,
+              "full": 10.6,
+              "fullPercentile": 20.58823529411765,
+              "fullTail": "middle",
+              "inTail": true,
+              "shift": 11.764705882352942
+            },
+            "high": {
+              "kept": 2,
+              "total": 4
+            },
+            "low": {
+              "kept": 0,
+              "total": 4
+            },
+            "n": 35,
+            "tau": 0.5085209088752761
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.5860589925593811
+          }
+        },
+        "confident_surface_gravy": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": -1.9268907563025208,
+              "domainPercentile": 8.823529411764707,
+              "domainTail": "low",
+              "flip": true,
+              "full": -1.5796380090497737,
+              "fullPercentile": 91.17647058823529,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 82.35294117647058
+            },
+            "high": {
+              "kept": 2,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 4
+            },
+            "n": 35,
+            "tau": 0.4460163812360387
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.7411477411477412
+          }
+        },
+        "cys_fraction": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": 0.010126582278481013,
+              "domainPercentile": 7.352941176470588,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.008830022075055188,
+              "fullPercentile": 17.647058823529413,
+              "fullTail": "middle",
+              "inTail": true,
+              "shift": 10.294117647058826
+            },
+            "high": {
+              "kept": 0,
+              "total": 2
+            },
+            "low": {
+              "kept": 1,
+              "total": 4
+            },
+            "n": 35,
+            "tau": 0.1749256723805025
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 0,
+              "total": 2
+            },
+            "low": {
+              "kept": 0,
+              "total": 2
+            },
+            "n": 27,
+            "tau": 0.11618277926282095
+          }
+        },
+        "flexibility_mean": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": 1.0040938810757463,
+              "domainPercentile": 89.70588235294117,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 1.006278414821893,
+              "fullPercentile": 97.05882352941177,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 7.352941176470594
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 4
+            },
+            "n": 35,
+            "tau": 0.3758918316595639
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 0,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.2498717625243291
+          }
+        },
+        "frac_charged_surface": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": 0.3867403314917127,
+              "domainPercentile": 20.58823529411765,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.32033898305084746,
+              "fullPercentile": 44.11764705882353,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 23.52941176470588
+            },
+            "high": {
+              "kept": 1,
+              "total": 4
+            },
+            "low": {
+              "kept": 1,
+              "total": 4
+            },
+            "n": 35,
+            "tau": 0.20061052711798966
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.3284417485955432
+          }
+        },
+        "glyc_sequon_density": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": 0.25316455696202533,
+              "domainPercentile": 22.058823529411764,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.44150110375275936,
+              "fullPercentile": 52.94117647058823,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 30.882352941176467
+            },
+            "high": {
+              "kept": 2,
+              "total": 5
+            },
+            "low": {
+              "kept": 2,
+              "total": 7
+            },
+            "n": 35,
+            "tau": 0.25637818182606315
+          },
+          "quality_checked": {
+            "flips": 1,
+            "focal": null,
+            "high": {
+              "kept": 2,
+              "total": 2
+            },
+            "low": {
+              "kept": 2,
+              "total": 6
+            },
+            "n": 27,
+            "tau": 0.3170049886700609
+          }
+        },
+        "gravy_kyte_doolittle": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": -0.33721518987341775,
+              "domainPercentile": 10.294117647058824,
+              "domainTail": "middle",
+              "flip": false,
+              "full": -0.5917218543046358,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": -10.294117647058824
+            },
+            "high": {
+              "kept": 1,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 35,
+            "tau": 0.4565142808861365
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.36185819070904646
+          }
+        },
+        "helix_fraction": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": 0.35443037974683544,
+              "domainPercentile": 92.6470588235294,
+              "domainTail": "high",
+              "flip": false,
+              "full": 0.3079470198675497,
+              "fullPercentile": 52.94117647058823,
+              "fullTail": "middle",
+              "inTail": true,
+              "shift": -39.705882352941174
+            },
+            "high": {
+              "kept": 1,
+              "total": 4
+            },
+            "low": {
+              "kept": 1,
+              "total": 4
+            },
+            "n": 35,
+            "tau": 0.4274322842021633
+          },
+          "quality_checked": {
+            "flips": 1,
+            "focal": null,
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.39981521463022934
+          }
+        },
+        "instability_index": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": 55.72202531645572,
+              "domainPercentile": 83.82352941176471,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 55.25695364238436,
+              "fullPercentile": 67.6470588235294,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": -16.176470588235304
+            },
+            "high": {
+              "kept": 1,
+              "total": 4
+            },
+            "low": {
+              "kept": 3,
+              "total": 4
+            },
+            "n": 35,
+            "tau": 0.43496900579989217
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 3,
+              "total": 4
+            },
+            "n": 27,
+            "tau": 0.5628475252477559
+          }
+        },
+        "isoelectric_point": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": 6.413734626770019,
+              "domainPercentile": 10.294117647058824,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 8.76836109161377,
+              "fullPercentile": 23.529411764705884,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 13.23529411764706
+            },
+            "high": {
+              "kept": 0,
+              "total": 4
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 35,
+            "tau": 0.13730581467444786
+          },
+          "quality_checked": {
+            "flips": 1,
+            "focal": null,
+            "high": {
+              "kept": 0,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.009766686190814375
+          }
+        },
+        "length": {
+          "all": {
+            "flips": 2,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": 395.0,
+              "domainPercentile": 98.52941176470588,
+              "domainTail": "high",
+              "flip": true,
+              "full": 906.0,
+              "fullPercentile": 2.9411764705882355,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": -95.58823529411765
+            },
+            "high": {
+              "kept": 1,
+              "total": 4
+            },
+            "low": {
+              "kept": 0,
+              "total": 2
+            },
+            "n": 35,
+            "tau": 0.012404879462582001
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 1,
+              "total": 4
+            },
+            "low": {
+              "kept": 0,
+              "total": 1
+            },
+            "n": 27,
+            "tau": 0.1783700824120732
+          }
+        },
+        "molar_ext_coeff_reduced": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": 38390.0,
+              "domainPercentile": 94.11764705882354,
+              "domainTail": "high",
+              "flip": false,
+              "full": 91220.0,
+              "fullPercentile": 36.76470588235294,
+              "fullTail": "middle",
+              "inTail": true,
+              "shift": -57.352941176470594
+            },
+            "high": {
+              "kept": 0,
+              "total": 4
+            },
+            "low": {
+              "kept": 1,
+              "total": 2
+            },
+            "n": 35,
+            "tau": 0.36438551950424514
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 2
+            },
+            "n": 27,
+            "tau": 0.5974379912529252
+          }
+        },
+        "molecular_weight": {
+          "all": {
+            "flips": 2,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": 43957.578799999996,
+              "domainPercentile": 95.58823529411765,
+              "domainTail": "high",
+              "flip": true,
+              "full": 101171.8431,
+              "fullPercentile": 2.9411764705882355,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": -92.64705882352942
+            },
+            "high": {
+              "kept": 1,
+              "total": 4
+            },
+            "low": {
+              "kept": 0,
+              "total": 4
+            },
+            "n": 35,
+            "tau": 0.11047118534054735
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.3297180043383948
+          }
+        },
+        "n_salt_bridges_per100": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": 9.873417721518987,
+              "domainPercentile": 20.58823529411765,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 6.622516556291391,
+              "fullPercentile": 82.3529411764706,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 61.76470588235294
+            },
+            "high": {
+              "kept": 2,
+              "total": 4
+            },
+            "low": {
+              "kept": 1,
+              "total": 4
+            },
+            "n": 35,
+            "tau": 0.5997106232140862
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 2,
+              "total": 4
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.7304919416808213
+          }
+        },
+        "sheet_fraction": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": 0.3569620253164557,
+              "domainPercentile": 51.470588235294116,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.3300220750551876,
+              "fullPercentile": 91.17647058823529,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 39.705882352941174
+            },
+            "high": {
+              "kept": 1,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 4
+            },
+            "n": 35,
+            "tau": 0.4645389000716624
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 2
+            },
+            "n": 27,
+            "tau": 0.3332695826235237
+          }
+        },
+        "surface_charge_at_pH7": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": -4.7,
+              "domainPercentile": 11.764705882352942,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 17.1,
+              "fullPercentile": 11.764705882352942,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 4
+            },
+            "low": {
+              "kept": 1,
+              "total": 4
+            },
+            "n": 35,
+            "tau": 0.41076332399408505
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.3343628292380828
+          }
+        },
+        "surface_gravy": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A0F8WL86",
+              "domain": -1.7447513812154696,
+              "domainPercentile": 41.1764705882353,
+              "domainTail": "middle",
+              "flip": false,
+              "full": -1.3052542372881357,
+              "fullPercentile": 88.23529411764706,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 47.05882352941176
+            },
+            "high": {
+              "kept": 2,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 4
+            },
+            "n": 35,
+            "tau": 0.24025513819985825
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": null,
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.304029304029304
+          }
+        }
+      },
+      "confidence": {
+        "domain_confident_fraction": 0.8151898734177215,
+        "domain_mean_plddt": 80.60693670886076,
+        "full_mean_plddt": 64.90328918322295
+      },
+      "domain": "domain1",
+      "length_bounds": {
+        "lower": 845.4,
+        "n": 35,
+        "n_sd": 2.0,
+        "pad_aa": 5.0,
+        "upper": 1119.4
+      },
+      "members": [
+        {
+          "accession": "A0A0F8WL86",
+          "architecture": [
+            {
+              "accession": "A0A0F8WL86",
+              "ambiguous": "False",
+              "cath": "3.40.50.300",
+              "domain_label": "domain1",
+              "end": "567",
+              "has_structure": "True",
+              "length": "395",
+              "source": "foldseek_cath",
+              "start": "173",
+              "struct_subtype": "3.40.50.300.1_s2"
+            }
+          ],
+          "comparison_role": "focal",
+          "confidence": {
+            "domain_confident_fraction": 0.8151898734177215,
+            "domain_mean_plddt": 80.60693670886076,
+            "full_mean_plddt": 64.90328918322295
+          },
+          "domain": "domain1",
+          "domain_sequence_sha256": "fe6111e95aca6804667457343f8b32de129e9b836b127c1c1cb65eef5306ce9d",
+          "end": 567,
+          "full_length": 906,
+          "full_length_outlier": false,
+          "largest_raw_property_deviations": [
+            {
+              "domain_value": 0.05822784810126583,
+              "domain_z": -2.287040959468911,
+              "full_value": 0.06181015452538631,
+              "key": "aromaticity",
+              "label": "Aromatic fraction",
+              "unit": "fraction"
+            },
+            {
+              "domain_value": -4.7,
+              "domain_z": -2.1555922039439595,
+              "full_value": 17.1,
+              "key": "surface_charge_at_pH7",
+              "label": "Surface charge at pH 7",
+              "unit": "e"
+            },
+            {
+              "domain_value": 1.0040938810757463,
+              "domain_z": 2.059840130829977,
+              "full_value": 1.006278414821893,
+              "key": "flexibility_mean",
+              "label": "Mean flexibility",
+              "unit": "index"
+            }
+          ],
+          "organism": "Aspergillus rambellii",
+          "physchem_z": 2.0433111683681418,
+          "pipeline_outlier": false,
+          "protein_id": "A0A0F8WL86|domain1|foldseek_cath|173-567",
+          "quality_pass": false,
+          "quality_warnings": [
+            "Full mean pLDDT below 70"
+          ],
+          "raw": {
+            "patristic": 0.2475881360628571,
+            "physchem": 0.5828056506634586,
+            "structural": 0.3003906081646313
+          },
+          "raw_effect": {
+            "patristic": 0.04161508860285715,
+            "physchem": 0.14459377514607996,
+            "structural": 0.5896804956875614
+          },
+          "screen_flags": {
+            "patristic": false,
+            "physchem": false,
+            "structural": true
+          },
+          "screen_z": {
+            "patristic": 1.3288450889548375,
+            "physchem": 2.0433111683681418,
+            "structural": 163.65719913711536
+          },
+          "sequence_sha256": "c14e6d8706012d95eb5405ac1d6fa51657d5d5d7820c93890d20550d240f21de",
+          "start": 173,
+          "structure_status": "Matched sequence; available saved domain structure measurements reproduced",
+          "values": {
+            "domain": {
+              "acid_charge_shift": 54.91156846926719,
+              "aromaticity": 0.05822784810126583,
+              "charge_at_pH_7": -1.5987796603765574,
+              "confident_frac_charged_surface": 0.453781512605042,
+              "confident_surface_charge_at_pH7": 3.3,
+              "confident_surface_gravy": -1.9268907563025208,
+              "cys_fraction": 0.010126582278481013,
+              "flexibility_mean": 1.0040938810757463,
+              "frac_charged_surface": 0.3867403314917127,
+              "glyc_sequon_density": 0.25316455696202533,
+              "gravy_kyte_doolittle": -0.33721518987341775,
+              "helix_fraction": 0.35443037974683544,
+              "instability_index": 55.72202531645572,
+              "isoelectric_point": 6.413734626770019,
+              "length": 395.0,
+              "molar_ext_coeff_reduced": 38390.0,
+              "molecular_weight": 43957.578799999996,
+              "n_salt_bridges_per100": 9.873417721518987,
+              "sheet_fraction": 0.3569620253164557,
+              "surface_charge_at_pH7": -4.7,
+              "surface_gravy": -1.7447513812154696
+            },
+            "full": {
+              "acid_charge_shift": 118.2787394487405,
+              "aromaticity": 0.06181015452538631,
+              "charge_at_pH_7": 8.89555453961961,
+              "confident_frac_charged_surface": 0.4072398190045249,
+              "confident_surface_charge_at_pH7": 10.6,
+              "confident_surface_gravy": -1.5796380090497737,
+              "cys_fraction": 0.008830022075055188,
+              "flexibility_mean": 1.006278414821893,
+              "frac_charged_surface": 0.32033898305084746,
+              "glyc_sequon_density": 0.44150110375275936,
+              "gravy_kyte_doolittle": -0.5917218543046358,
+              "helix_fraction": 0.3079470198675497,
+              "instability_index": 55.25695364238436,
+              "isoelectric_point": 8.76836109161377,
+              "length": 906.0,
+              "molar_ext_coeff_reduced": 91220.0,
+              "molecular_weight": 101171.8431,
+              "n_salt_bridges_per100": 6.622516556291391,
+              "sheet_fraction": 0.3300220750551876,
+              "surface_charge_at_pH7": 17.1,
+              "surface_gravy": -1.3052542372881357
+            }
+          }
+        },
+        {
+          "accession": "A0A5M3Z211",
+          "architecture": [
+            {
+              "accession": "A0A5M3Z211",
+              "ambiguous": "False",
+              "cath": "3.40.50.300",
+              "domain_label": "domain1",
+              "end": "400",
+              "has_structure": "True",
+              "length": "383",
+              "source": "foldseek_cath",
+              "start": "18",
+              "struct_subtype": "3.40.50.300.1_s2"
+            },
+            {
+              "accession": "A0A5M3Z211",
+              "ambiguous": "False",
+              "cath": "1.10.486.10",
+              "domain_label": "domain2",
+              "end": "589",
+              "has_structure": "True",
+              "length": "189",
+              "source": "foldseek_cath",
+              "start": "401",
+              "struct_subtype": "1.10.486.10.1"
+            }
+          ],
+          "comparison_role": "central",
+          "confidence": {
+            "domain_confident_fraction": 0.9765013054830287,
+            "domain_mean_plddt": 90.65624020887728,
+            "full_mean_plddt": 71.29253214638972
+          },
+          "domain": "domain1",
+          "domain_sequence_sha256": "f7a395fb9c98903d27f767e6877e2cd9de358e38270aba90a7ee52e7f214465c",
+          "end": 400,
+          "full_length": 1011,
+          "full_length_outlier": false,
+          "largest_raw_property_deviations": [
+            {
+              "domain_value": 0.0,
+              "domain_z": -1.3950055869741496,
+              "full_value": 0.2967359050445104,
+              "key": "glyc_sequon_density",
+              "label": "N-glycosylation motif density",
+              "unit": "motifs / 100 aa"
+            },
+            {
+              "domain_value": 0.3472584856396867,
+              "domain_z": -1.1225925848306306,
+              "full_value": 0.31750741839762614,
+              "key": "sheet_fraction",
+              "label": "Sheet propensity fraction",
+              "unit": "fraction"
+            },
+            {
+              "domain_value": 0.417910447761194,
+              "domain_z": 1.0859480795372372,
+              "full_value": 0.34608695652173915,
+              "key": "frac_charged_surface",
+              "label": "Charged surface fraction",
+              "unit": "fraction"
+            }
+          ],
+          "organism": "Aspergillus terreus",
+          "physchem_z": 0.2595985711358828,
+          "pipeline_outlier": false,
+          "protein_id": "A0A5M3Z211|domain1|foldseek_cath|18-400",
+          "quality_pass": true,
+          "quality_warnings": [],
+          "raw": {
+            "patristic": 0.2183517676914285,
+            "physchem": 0.4565822236093158,
+            "structural": 0.8906504851371618
+          },
+          "raw_effect": {
+            "patristic": 0.012378720231428553,
+            "physchem": 0.01837034809193716,
+            "structural": -0.0005793812849691493
+          },
+          "screen_flags": {
+            "patristic": false,
+            "physchem": false,
+            "structural": false
+          },
+          "screen_z": {
+            "patristic": 0.4083576794556655,
+            "physchem": 0.2595985711358828,
+            "structural": -0.4673060489658204
+          },
+          "sequence_sha256": "682d81041407e02c88eed7683697ad628838d8d35b74389bc4d0c5604512f7eb",
+          "start": 18,
+          "structure_status": "Matched sequence; available saved domain structure measurements reproduced",
+          "values": {
+            "domain": {
+              "acid_charge_shift": 49.56173222260339,
+              "aromaticity": 0.06788511749347259,
+              "charge_at_pH_7": 12.788723959277583,
+              "confident_frac_charged_surface": 0.432,
+              "confident_surface_charge_at_pH7": 17.7,
+              "confident_surface_gravy": -1.8464,
+              "cys_fraction": 0.015665796344647518,
+              "flexibility_mean": 0.9970103450471097,
+              "frac_charged_surface": 0.417910447761194,
+              "glyc_sequon_density": 0.0,
+              "gravy_kyte_doolittle": -0.2673629242819843,
+              "helix_fraction": 0.3107049608355092,
+              "instability_index": 51.40783289817231,
+              "isoelectric_point": 9.40098934173584,
+              "length": 383.0,
+              "molar_ext_coeff_reduced": 27850.0,
+              "molecular_weight": 43187.123900000006,
+              "n_salt_bridges_per100": 11.488250652741515,
+              "sheet_fraction": 0.3472584856396867,
+              "surface_charge_at_pH7": 19.7,
+              "surface_gravy": -1.767910447761194
+            },
+            "full": {
+              "acid_charge_shift": 135.5293474995637,
+              "aromaticity": 0.06231454005934718,
+              "charge_at_pH_7": 16.75529919242291,
+              "confident_frac_charged_surface": 0.4691358024691358,
+              "confident_surface_charge_at_pH7": 9.0,
+              "confident_surface_gravy": -1.953909465020576,
+              "cys_fraction": 0.009891196834817012,
+              "flexibility_mean": 1.003933109970535,
+              "frac_charged_surface": 0.34608695652173915,
+              "glyc_sequon_density": 0.2967359050445104,
+              "gravy_kyte_doolittle": -0.5502472799208705,
+              "helix_fraction": 0.294757665677547,
+              "instability_index": 55.493570722057676,
+              "isoelectric_point": 9.122872734069826,
+              "length": 1011.0,
+              "molar_ext_coeff_reduced": 99700.0,
+              "molecular_weight": 112360.61609999998,
+              "n_salt_bridges_per100": 6.4292779426310585,
+              "sheet_fraction": 0.31750741839762614,
+              "surface_charge_at_pH7": 23.9,
+              "surface_gravy": -1.4137391304347828
+            }
+          }
+        },
+        {
+          "accession": "A2QP78",
+          "architecture": [
+            {
+              "accession": "A2QP78",
+              "ambiguous": "False",
+              "cath": "3.40.50.300",
+              "domain_label": "domain1",
+              "end": "389",
+              "has_structure": "True",
+              "length": "382",
+              "source": "foldseek_cath",
+              "start": "8",
+              "struct_subtype": "3.40.50.300.1_s2"
+            },
+            {
+              "accession": "A2QP78",
+              "ambiguous": "False",
+              "cath": "1.10.486.10",
+              "domain_label": "domain2",
+              "end": "584",
+              "has_structure": "True",
+              "length": "195",
+              "source": "foldseek_cath",
+              "start": "390",
+              "struct_subtype": "1.10.486.10.1"
+            }
+          ],
+          "comparison_role": "hydrophobicity_contrast",
+          "confidence": {
+            "domain_confident_fraction": 0.9738219895287958,
+            "domain_mean_plddt": 90.44743455497381,
+            "full_mean_plddt": 71.04127617148553
+          },
+          "domain": "domain1",
+          "domain_sequence_sha256": "a9505d5b9bbda1372510d187408f5b0003fdd84ec6cb304a8fdb20e102959396",
+          "end": 389,
+          "full_length": 1003,
+          "full_length_outlier": false,
+          "largest_raw_property_deviations": [
+            {
+              "domain_value": 39.98638743455497,
+              "domain_z": -1.8971217736253565,
+              "full_value": 46.829411764706116,
+              "key": "instability_index",
+              "label": "Instability index",
+              "unit": "index"
+            },
+            {
+              "domain_value": -0.16649214659685865,
+              "domain_z": 1.715632156806381,
+              "full_value": -0.45363908275174475,
+              "key": "gravy_kyte_doolittle",
+              "label": "Sequence hydrophobicity",
+              "unit": "KD mean"
+            },
+            {
+              "domain_value": 26360.0,
+              "domain_z": -1.0184983019701856,
+              "full_value": 88240.0,
+              "key": "molar_ext_coeff_reduced",
+              "label": "Extinction coefficient \u00b7 reduced",
+              "unit": "M\u207b\u00b9 cm\u207b\u00b9"
+            }
+          ],
+          "organism": "Aspergillus niger",
+          "physchem_z": -0.031104278818083655,
+          "pipeline_outlier": false,
+          "protein_id": "A2QP78|domain1|foldseek_cath|8-389",
+          "quality_pass": true,
+          "quality_warnings": [],
+          "raw": {
+            "patristic": 0.2374511443428571,
+            "physchem": 0.4360107985756347,
+            "structural": 0.8907975207241223
+          },
+          "raw_effect": {
+            "patristic": 0.03147809688285716,
+            "physchem": -0.002201076941743929,
+            "structural": -0.0007264168719296471
+          },
+          "screen_flags": {
+            "patristic": false,
+            "physchem": false,
+            "structural": false
+          },
+          "screen_z": {
+            "patristic": 1.0161725949862854,
+            "physchem": -0.0311042788180836,
+            "structural": -0.5862930603747775
+          },
+          "sequence_sha256": "06a975c50cc079fcdcc7a2b2440b3ae5ec1629824daa6963ac5b7df84208ff6d",
+          "start": 8,
+          "structure_status": "Matched sequence; available saved domain structure measurements reproduced",
+          "values": {
+            "domain": {
+              "acid_charge_shift": 44.135951719334564,
+              "aromaticity": 0.06544502617801047,
+              "charge_at_pH_7": 14.510702816933652,
+              "confident_frac_charged_surface": 0.4098360655737705,
+              "confident_surface_charge_at_pH7": 18.6,
+              "confident_surface_gravy": -1.655737704918033,
+              "cys_fraction": 0.01832460732984293,
+              "flexibility_mean": 0.9976075577684157,
+              "frac_charged_surface": 0.4015151515151515,
+              "glyc_sequon_density": 0.2617801047120419,
+              "gravy_kyte_doolittle": -0.16649214659685865,
+              "helix_fraction": 0.33507853403141363,
+              "instability_index": 39.98638743455497,
+              "isoelectric_point": 9.41768665313721,
+              "length": 382.0,
+              "molar_ext_coeff_reduced": 26360.0,
+              "molecular_weight": 42717.9562,
+              "n_salt_bridges_per100": 10.732984293193718,
+              "sheet_fraction": 0.3612565445026178,
+              "surface_charge_at_pH7": 21.6,
+              "surface_gravy": -1.6280303030303032
+            },
+            "full": {
+              "acid_charge_shift": 124.5991017141558,
+              "aromaticity": 0.05982053838484547,
+              "charge_at_pH_7": 9.859666783510377,
+              "confident_frac_charged_surface": 0.4475806451612903,
+              "confident_surface_charge_at_pH7": 14.9,
+              "confident_surface_gravy": -1.8713709677419355,
+              "cys_fraction": 0.010967098703888335,
+              "flexibility_mean": 1.005829117562518,
+              "frac_charged_surface": 0.3240901213171577,
+              "glyc_sequon_density": 0.29910269192422734,
+              "gravy_kyte_doolittle": -0.45363908275174475,
+              "helix_fraction": 0.32303090727816547,
+              "instability_index": 46.829411764706116,
+              "isoelectric_point": 8.729357719421387,
+              "length": 1003.0,
+              "molar_ext_coeff_reduced": 88240.0,
+              "molecular_weight": 110463.9273,
+              "n_salt_bridges_per100": 6.4805583250249255,
+              "sheet_fraction": 0.3240279162512463,
+              "surface_charge_at_pH7": 21.1,
+              "surface_gravy": -1.3594454072790296
+            }
+          }
+        }
+      ],
+      "og": "OG0008006",
+      "original_og_n": 62,
+      "outcome": "Selected",
+      "priority": 0.9999870534706049,
+      "quality_checked_n": 27,
+      "rank": 1,
+      "role": "structural",
+      "selected": {
+        "central": "A0A5M3Z211",
+        "focal": "A0A0F8WL86",
+        "hydrophobicity_contrast": "A2QP78"
+      },
+      "structure_status_counts": {
+        "Matched sequence; available saved domain structure measurements reproduced": 35
+      },
+      "tm_pairs_n": 630,
+      "tree_n": 36
+    },
+    {
+      "accession": "A0A5N5WKP0",
+      "alignment_n": 28,
+      "cohort_n": 27,
+      "comparison": {
+        "acid_charge_shift": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 25.346969828386886,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 46.20240018853874,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.5413375038239019
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 25.346969828386886,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 46.20240018853874,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 2
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.6939419929115642
+          }
+        },
+        "aromaticity": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 0.0963302752293578,
+              "domainPercentile": 73.07692307692308,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.07600950118764846,
+              "fullPercentile": 34.61538461538461,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": -38.46153846153847
+            },
+            "high": {
+              "kept": 3,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.46722881069130584
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 0.0963302752293578,
+              "domainPercentile": 79.16666666666667,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.07600950118764846,
+              "fullPercentile": 37.5,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": -41.66666666666667
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.363889255893364
+          }
+        },
+        "charge_at_pH_7": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": -5.9764832894829,
+              "domainPercentile": 26.923076923076923,
+              "domainTail": "middle",
+              "flip": false,
+              "full": -6.881045445084055,
+              "fullPercentile": 11.538461538461538,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": -15.384615384615385
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.5106903823968465
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": -5.9764832894829,
+              "domainPercentile": 20.833333333333332,
+              "domainTail": "middle",
+              "flip": false,
+              "full": -6.881045445084055,
+              "fullPercentile": 4.166666666666667,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": -16.666666666666664
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.32507558804239056
+          }
+        },
+        "confident_frac_charged_surface": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 0.410958904109589,
+              "domainPercentile": 11.538461538461538,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.3708609271523179,
+              "fullPercentile": 3.8461538461538463,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": -7.692307692307692
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.7735628599962491
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 0.410958904109589,
+              "domainPercentile": 4.166666666666667,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.3708609271523179,
+              "fullPercentile": 4.166666666666667,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.763586259249509
+          }
+        },
+        "confident_surface_charge_at_pH7": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": -5.8,
+              "domainPercentile": 92.3076923076923,
+              "domainTail": "high",
+              "flip": false,
+              "full": -3.6,
+              "fullPercentile": 92.3076923076923,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.6084491604360883
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": -5.8,
+              "domainPercentile": 91.66666666666667,
+              "domainTail": "high",
+              "flip": false,
+              "full": -3.6,
+              "fullPercentile": 91.66666666666667,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 2
+            },
+            "n": 25,
+            "tau": 0.5437149461664322
+          }
+        },
+        "confident_surface_gravy": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": -1.676712328767123,
+              "domainPercentile": 57.69230769230769,
+              "domainTail": "middle",
+              "flip": false,
+              "full": -1.3483443708609268,
+              "fullPercentile": 92.3076923076923,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 34.61538461538461
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.7118437118437119
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": -1.676712328767123,
+              "domainPercentile": 58.333333333333336,
+              "domainTail": "middle",
+              "flip": false,
+              "full": -1.3483443708609268,
+              "fullPercentile": 91.66666666666667,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 33.333333333333336
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.73224043715847
+          }
+        },
+        "cys_fraction": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 0.013761467889908258,
+              "domainPercentile": 11.538461538461538,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.011876484560570071,
+              "fullPercentile": 23.076923076923077,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 11.538461538461538
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.21387203879151778
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 0.013761467889908258,
+              "domainPercentile": 8.333333333333334,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.011876484560570071,
+              "fullPercentile": 25.0,
+              "fullTail": "middle",
+              "inTail": true,
+              "shift": 16.666666666666664
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.2011049905370778
+          }
+        },
+        "flexibility_mean": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 1.0011839826839828,
+              "domainPercentile": 96.15384615384616,
+              "domainTail": "high",
+              "flip": false,
+              "full": 1.000655628756357,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 3.8461538461538396
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.6581196581196581
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 1.0011839826839828,
+              "domainPercentile": 95.83333333333333,
+              "domainTail": "high",
+              "flip": false,
+              "full": 1.000655628756357,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 4.166666666666671
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.6612021857923497
+          }
+        },
+        "frac_charged_surface": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 0.34831460674157305,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.3230769230769231,
+              "fullPercentile": 3.8461538461538463,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 3.8461538461538463
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.6736100160704662
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 0.34831460674157305,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.3230769230769231,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.6511347351754854
+          }
+        },
+        "glyc_sequon_density": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 0.9174311926605505,
+              "domainPercentile": 65.38461538461539,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.9501187648456058,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 34.61538461538461
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 4
+            },
+            "n": 27,
+            "tau": 0.5079010007064765
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 0.9174311926605505,
+              "domainPercentile": 66.66666666666667,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 0.9501187648456058,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 33.33333333333333
+            },
+            "high": {
+              "kept": 0,
+              "total": 2
+            },
+            "low": {
+              "kept": 1,
+              "total": 4
+            },
+            "n": 25,
+            "tau": 0.46164241004206064
+          }
+        },
+        "gravy_kyte_doolittle": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": -0.22981651376146792,
+              "domainPercentile": 80.76923076923077,
+              "domainTail": "middle",
+              "flip": false,
+              "full": -0.10308788598574825,
+              "fullPercentile": 88.46153846153847,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 7.692307692307693
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.6923076923076923
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": -0.22981651376146792,
+              "domainPercentile": 83.33333333333333,
+              "domainTail": "middle",
+              "flip": false,
+              "full": -0.10308788598574825,
+              "fullPercentile": 91.66666666666667,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 8.333333333333343
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.7131147540983607
+          }
+        },
+        "helix_fraction": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 0.3394495412844037,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 0.3087885985748218,
+              "fullPercentile": 92.3076923076923,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": -7.692307692307693
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.5617244829851142
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 0.3394495412844037,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 0.3087885985748218,
+              "fullPercentile": 95.83333333333333,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": -4.166666666666671
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.514285852295327
+          }
+        },
+        "instability_index": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 56.20045871559633,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 53.99762470308793,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.20043336944745396
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 56.20045871559633,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 53.99762470308793,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.2028985507246377
+          }
+        },
+        "isoelectric_point": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 5.035730171203612,
+              "domainPercentile": 11.538461538461538,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 5.569334602355956,
+              "fullPercentile": 7.6923076923076925,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": -3.846153846153846
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.5913257059331907
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 5.035730171203612,
+              "domainPercentile": 4.166666666666667,
+              "domainTail": "low",
+              "flip": false,
+              "full": 5.569334602355956,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": -4.166666666666667
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.4092367743744585
+          }
+        },
+        "length": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 218.0,
+              "domainPercentile": 88.46153846153847,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 421.0,
+              "fullPercentile": 11.538461538461538,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": -76.92307692307693
+            },
+            "high": {
+              "kept": 0,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.008140261332100844
+          },
+          "quality_checked": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 218.0,
+              "domainPercentile": 91.66666666666667,
+              "domainTail": "high",
+              "flip": true,
+              "full": 421.0,
+              "fullPercentile": 8.333333333333334,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": -83.33333333333334
+            },
+            "high": {
+              "kept": 0,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.010394537961975665
+          }
+        },
+        "molar_ext_coeff_reduced": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 31970.0,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 40450.0,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 4
+            },
+            "low": {
+              "kept": 1,
+              "total": 2
+            },
+            "n": 27,
+            "tau": -0.02451906843496717
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 31970.0,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 40450.0,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 0,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 2
+            },
+            "n": 25,
+            "tau": -0.09210109202097698
+          }
+        },
+        "molecular_weight": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 24020.9136,
+              "domainPercentile": 46.15384615384615,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 45229.7726,
+              "fullPercentile": 7.6923076923076925,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": -38.46153846153846
+            },
+            "high": {
+              "kept": 0,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.0552546045503792
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 24020.9136,
+              "domainPercentile": 50.0,
+              "domainTail": "middle",
+              "flip": false,
+              "full": 45229.7726,
+              "fullPercentile": 4.166666666666667,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": -45.833333333333336
+            },
+            "high": {
+              "kept": 0,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.12100456621004566
+          }
+        },
+        "n_salt_bridges_per100": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 5.045871559633028,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 4.513064133016627,
+              "fullPercentile": 7.6923076923076925,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 7.6923076923076925
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 3,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.7283564919160045
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 5.045871559633028,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 4.513064133016627,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.7235322722158763
+          }
+        },
+        "sheet_fraction": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 0.3119266055045872,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.32779097387173395,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.3335250695202171
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": 0.3119266055045872,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.32779097387173395,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.4174695787168772
+          }
+        },
+        "surface_charge_at_pH7": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": -6.8,
+              "domainPercentile": 84.61538461538461,
+              "domainTail": "middle",
+              "flip": false,
+              "full": -4.6,
+              "fullPercentile": 92.3076923076923,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 7.692307692307693
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.6754286110183212
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": -6.8,
+              "domainPercentile": 83.33333333333333,
+              "domainTail": "middle",
+              "flip": false,
+              "full": -4.6,
+              "fullPercentile": 91.66666666666667,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 8.333333333333343
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 2
+            },
+            "n": 25,
+            "tau": 0.5908889781433139
+          }
+        },
+        "surface_gravy": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": -1.7101123595505616,
+              "domainPercentile": 57.69230769230769,
+              "domainTail": "middle",
+              "flip": false,
+              "full": -1.2692307692307692,
+              "fullPercentile": 88.46153846153847,
+              "fullTail": "middle",
+              "inTail": false,
+              "shift": 30.769230769230774
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 27,
+            "tau": 0.6141636141636142
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A5N5WKP0",
+              "domain": -1.7101123595505616,
+              "domainPercentile": 58.333333333333336,
+              "domainTail": "middle",
+              "flip": false,
+              "full": -1.2692307692307692,
+              "fullPercentile": 91.66666666666667,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 33.333333333333336
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 25,
+            "tau": 0.6420765027322405
+          }
+        }
+      },
+      "confidence": {
+        "domain_confident_fraction": 0.8715596330275229,
+        "domain_mean_plddt": 82.13422018348624,
+        "full_mean_plddt": 80.98805225653207
+      },
+      "domain": "domain2",
+      "length_bounds": {
+        "lower": 374.6,
+        "n": 27,
+        "n_sd": 2.0,
+        "pad_aa": 5.0,
+        "upper": 543.8
+      },
+      "members": [
+        {
+          "accession": "A0A5N5WKP0",
+          "architecture": [
+            {
+              "accession": "A0A5N5WKP0",
+              "ambiguous": "False",
+              "cath": "3.30.465.10-3.40.50.2000",
+              "domain_label": "domain1",
+              "end": "179",
+              "has_structure": "True",
+              "length": "159",
+              "source": "foldseek_cath",
+              "start": "21",
+              "struct_subtype": "3.30.465.10-3.40.50.2000.1"
+            },
+            {
+              "accession": "A0A5N5WKP0",
+              "ambiguous": "False",
+              "cath": "3.40.462.10-3.40.462.20",
+              "domain_label": "domain2",
+              "end": "397",
+              "has_structure": "True",
+              "length": "218",
+              "source": "foldseek_cath",
+              "start": "180",
+              "struct_subtype": "3.40.462.10-3.40.462.20.1"
+            }
+          ],
+          "comparison_role": "focal",
+          "confidence": {
+            "domain_confident_fraction": 0.8715596330275229,
+            "domain_mean_plddt": 82.13422018348624,
+            "full_mean_plddt": 80.98805225653207
+          },
+          "domain": "domain2",
+          "domain_sequence_sha256": "580ec9705137cc2edd260a479c63e92de309d2d8e7e3c8695b12c33b010ee067",
+          "end": 397,
+          "full_length": 421,
+          "full_length_outlier": false,
+          "largest_raw_property_deviations": [
+            {
+              "domain_value": 0.3394495412844037,
+              "domain_z": 2.7259679653002276,
+              "full_value": 0.3087885985748218,
+              "key": "helix_fraction",
+              "label": "Helix propensity fraction",
+              "unit": "fraction"
+            },
+            {
+              "domain_value": 56.20045871559633,
+              "domain_z": 2.684308500739552,
+              "full_value": 53.99762470308793,
+              "key": "instability_index",
+              "label": "Instability index",
+              "unit": "index"
+            },
+            {
+              "domain_value": 25.346969828386886,
+              "domain_z": -2.6559087478961616,
+              "full_value": 46.20240018853874,
+              "key": "acid_charge_shift",
+              "label": "Acid charge shift",
+              "unit": "e"
+            }
+          ],
+          "organism": "Aspergillus leporis",
+          "physchem_z": 3.128844558141044,
+          "pipeline_outlier": false,
+          "protein_id": "A0A5N5WKP0|domain2|foldseek_cath|180-397",
+          "quality_pass": true,
+          "quality_warnings": [],
+          "raw": {
+            "patristic": 2.628480376637037,
+            "physchem": 0.5545169689339401,
+            "structural": 0.8488558240943173
+          },
+          "raw_effect": {
+            "patristic": 2.1201781146407406,
+            "physchem": 0.12342129552117886,
+            "structural": 0.09279727496268997
+          },
+          "screen_flags": {
+            "patristic": true,
+            "physchem": false,
+            "structural": false
+          },
+          "screen_z": {
+            "patristic": 17.161826815188263,
+            "physchem": 3.128844558141044,
+            "structural": 3.1033725004774086
+          },
+          "sequence_sha256": "12bd8cee9a31dc850faa22df23e66844a493bb13b6d16a498be725ada3f4bda4",
+          "start": 180,
+          "structure_status": "Matched sequence; available saved domain structure measurements reproduced",
+          "values": {
+            "domain": {
+              "acid_charge_shift": 25.346969828386886,
+              "aromaticity": 0.0963302752293578,
+              "charge_at_pH_7": -5.9764832894829,
+              "confident_frac_charged_surface": 0.410958904109589,
+              "confident_surface_charge_at_pH7": -5.8,
+              "confident_surface_gravy": -1.676712328767123,
+              "cys_fraction": 0.013761467889908258,
+              "flexibility_mean": 1.0011839826839828,
+              "frac_charged_surface": 0.34831460674157305,
+              "glyc_sequon_density": 0.9174311926605505,
+              "gravy_kyte_doolittle": -0.22981651376146792,
+              "helix_fraction": 0.3394495412844037,
+              "instability_index": 56.20045871559633,
+              "isoelectric_point": 5.035730171203612,
+              "length": 218.0,
+              "molar_ext_coeff_reduced": 31970.0,
+              "molecular_weight": 24020.9136,
+              "n_salt_bridges_per100": 5.045871559633028,
+              "sheet_fraction": 0.3119266055045872,
+              "surface_charge_at_pH7": -6.8,
+              "surface_gravy": -1.7101123595505616
+            },
+            "full": {
+              "acid_charge_shift": 46.20240018853874,
+              "aromaticity": 0.07600950118764846,
+              "charge_at_pH_7": -6.881045445084055,
+              "confident_frac_charged_surface": 0.3708609271523179,
+              "confident_surface_charge_at_pH7": -3.6,
+              "confident_surface_gravy": -1.3483443708609268,
+              "cys_fraction": 0.011876484560570071,
+              "flexibility_mean": 1.000655628756357,
+              "frac_charged_surface": 0.3230769230769231,
+              "glyc_sequon_density": 0.9501187648456058,
+              "gravy_kyte_doolittle": -0.10308788598574825,
+              "helix_fraction": 0.3087885985748218,
+              "instability_index": 53.99762470308793,
+              "isoelectric_point": 5.569334602355956,
+              "length": 421.0,
+              "molar_ext_coeff_reduced": 40450.0,
+              "molecular_weight": 45229.7726,
+              "n_salt_bridges_per100": 4.513064133016627,
+              "sheet_fraction": 0.32779097387173395,
+              "surface_charge_at_pH7": -4.6,
+              "surface_gravy": -1.2692307692307692
+            }
+          }
+        },
+        {
+          "accession": "A0A317VQ46",
+          "architecture": [
+            {
+              "accession": "A0A317VQ46",
+              "ambiguous": "False",
+              "cath": "3.30.465.10-3.40.50.2000",
+              "domain_label": "domain1",
+              "end": "241",
+              "has_structure": "True",
+              "length": "230",
+              "source": "foldseek_cath",
+              "start": "12",
+              "struct_subtype": "3.30.465.10-3.40.50.2000.1"
+            },
+            {
+              "accession": "A0A317VQ46",
+              "ambiguous": "False",
+              "cath": "3.40.462.10-3.40.462.20",
+              "domain_label": "domain2",
+              "end": "434",
+              "has_structure": "True",
+              "length": "193",
+              "source": "foldseek_cath",
+              "start": "242",
+              "struct_subtype": "3.40.462.10-3.40.462.20.1"
+            }
+          ],
+          "comparison_role": "hydrophobicity_contrast",
+          "confidence": {
+            "domain_confident_fraction": 1.0,
+            "domain_mean_plddt": 93.42782383419689,
+            "full_mean_plddt": 94.56728260869565
+          },
+          "domain": "domain2",
+          "domain_sequence_sha256": "0ef4f650d5d273aff587be40fbea6ecdc7d9df44bf45957e0041ed17f8fc86ff",
+          "end": 434,
+          "full_length": 460,
+          "full_length_outlier": false,
+          "largest_raw_property_deviations": [
+            {
+              "domain_value": -0.5699481865284974,
+              "domain_z": -2.256540159570238,
+              "full_value": -0.18521739130434783,
+              "key": "gravy_kyte_doolittle",
+              "label": "Sequence hydrophobicity",
+              "unit": "KD mean"
+            },
+            {
+              "domain_value": 193.0,
+              "domain_z": -1.424492934797675,
+              "full_value": 460.0,
+              "key": "length",
+              "label": "Length",
+              "unit": "aa"
+            },
+            {
+              "domain_value": 1.0011732660455486,
+              "domain_z": 1.377239393534986,
+              "full_value": 0.9974799651567944,
+              "key": "flexibility_mean",
+              "label": "Mean flexibility",
+              "unit": "index"
+            }
+          ],
+          "organism": "Aspergillus sclerotioniger",
+          "physchem_z": 0.6745,
+          "pipeline_outlier": false,
+          "protein_id": "A0A317VQ46|domain2|foldseek_cath|242-434",
+          "quality_pass": true,
+          "quality_warnings": [],
+          "raw": {
+            "patristic": 0.4842095199629629,
+            "physchem": 0.4577021929384533,
+            "structural": 0.8977681062653708
+          },
+          "raw_effect": {
+            "patristic": -0.024092742033333336,
+            "physchem": 0.026606519525692096,
+            "structural": 0.04388499279163638
+          },
+          "screen_flags": {
+            "patristic": false,
+            "physchem": false,
+            "structural": false
+          },
+          "screen_z": {
+            "patristic": -0.3192662207582422,
+            "physchem": 0.6745,
+            "structural": 1.828573691715734
+          },
+          "sequence_sha256": "2ceb05a740de9b5721754d11e4f9f8d24c50718e9e0b9f72099267fed9fd83e4",
+          "start": 242,
+          "structure_status": "Matched sequence; available saved domain structure measurements reproduced",
+          "values": {
+            "domain": {
+              "acid_charge_shift": 31.856852833915493,
+              "aromaticity": 0.09326424870466321,
+              "charge_at_pH_7": -4.883271136818532,
+              "confident_frac_charged_surface": 0.4935064935064935,
+              "confident_surface_charge_at_pH7": -10.9,
+              "confident_surface_gravy": -1.8766233766233766,
+              "cys_fraction": 0.015544041450777202,
+              "flexibility_mean": 1.0011732660455486,
+              "frac_charged_surface": 0.4935064935064935,
+              "glyc_sequon_density": 1.0362694300518136,
+              "gravy_kyte_doolittle": -0.5699481865284974,
+              "helix_fraction": 0.2694300518134715,
+              "instability_index": 42.71243523316062,
+              "isoelectric_point": 5.419450187683105,
+              "length": 193.0,
+              "molar_ext_coeff_reduced": 32430.0,
+              "molecular_weight": 22041.5853,
+              "n_salt_bridges_per100": 11.398963730569948,
+              "sheet_fraction": 0.33678756476683935,
+              "surface_charge_at_pH7": -10.9,
+              "surface_gravy": -1.8766233766233766
+            },
+            "full": {
+              "acid_charge_shift": 60.14380597262456,
+              "aromaticity": 0.0782608695652174,
+              "charge_at_pH_7": -4.617307941999734,
+              "confident_frac_charged_surface": 0.43636363636363634,
+              "confident_surface_charge_at_pH7": -12.5,
+              "confident_surface_gravy": -1.6581818181818184,
+              "cys_fraction": 0.013043478260869565,
+              "flexibility_mean": 0.9974799651567944,
+              "frac_charged_surface": 0.4319526627218935,
+              "glyc_sequon_density": 0.43478260869565216,
+              "gravy_kyte_doolittle": -0.18521739130434783,
+              "helix_fraction": 0.2847826086956522,
+              "instability_index": 39.10589130434784,
+              "isoelectric_point": 6.095038414001464,
+              "length": 460.0,
+              "molar_ext_coeff_reduced": 68410.0,
+              "molecular_weight": 50822.3546,
+              "n_salt_bridges_per100": 6.739130434782608,
+              "sheet_fraction": 0.3826086956521739,
+              "surface_charge_at_pH7": -11.5,
+              "surface_gravy": -1.6721893491124262
+            }
+          }
+        },
+        {
+          "accession": "A0A1R3RHL0",
+          "architecture": [
+            {
+              "accession": "A0A1R3RHL0",
+              "ambiguous": "False",
+              "cath": "3.30.465.10-3.40.50.2000",
+              "domain_label": "domain1",
+              "end": "209",
+              "has_structure": "True",
+              "length": "203",
+              "source": "foldseek_cath",
+              "start": "7",
+              "struct_subtype": "3.30.465.10-3.40.50.2000.1"
+            },
+            {
+              "accession": "A0A1R3RHL0",
+              "ambiguous": "False",
+              "cath": "3.40.462.10-3.40.462.20",
+              "domain_label": "domain2",
+              "end": "414",
+              "has_structure": "True",
+              "length": "197",
+              "source": "foldseek_cath",
+              "start": "218",
+              "struct_subtype": "3.40.462.10-3.40.462.20.1"
+            }
+          ],
+          "comparison_role": "central",
+          "confidence": {
+            "domain_confident_fraction": 1.0,
+            "domain_mean_plddt": 94.93446700507614,
+            "full_mean_plddt": 95.15626086956523
+          },
+          "domain": "domain2",
+          "domain_sequence_sha256": "71bb9b5fb15fdbb2cc3c3c73956e3c63e9006803e58d716387c9bffcbbee9303",
+          "end": 414,
+          "full_length": 460,
+          "full_length_outlier": false,
+          "largest_raw_property_deviations": [
+            {
+              "domain_value": 0.0,
+              "domain_z": -1.714463086201573,
+              "full_value": 0.43478260869565216,
+              "key": "glyc_sequon_density",
+              "label": "N-glycosylation motif density",
+              "unit": "motifs / 100 aa"
+            },
+            {
+              "domain_value": 22140.941199999997,
+              "domain_z": -1.2180830843958192,
+              "full_value": 50745.319899999995,
+              "key": "molecular_weight",
+              "label": "Molecular weight",
+              "unit": "Da"
+            },
+            {
+              "domain_value": 197.0,
+              "domain_z": -1.0856267740969063,
+              "full_value": 460.0,
+              "key": "length",
+              "label": "Length",
+              "unit": "aa"
+            }
+          ],
+          "organism": "Aspergillus carbonarius",
+          "physchem_z": 0.0,
+          "pipeline_outlier": false,
+          "protein_id": "A0A1R3RHL0|domain2|foldseek_cath|218-414",
+          "quality_pass": true,
+          "quality_warnings": [],
+          "raw": {
+            "patristic": 0.4739620722666666,
+            "physchem": 0.4310956734127612,
+            "structural": 0.938963658372226
+          },
+          "raw_effect": {
+            "patristic": -0.034340189729629655,
+            "physchem": 0.0,
+            "structural": 0.0026894406847812746
+          },
+          "screen_flags": {
+            "patristic": false,
+            "physchem": false,
+            "structural": false
+          },
+          "screen_z": {
+            "patristic": -0.4591028574694861,
+            "physchem": 0.0,
+            "structural": 0.1469256217558865
+          },
+          "sequence_sha256": "8fae7d615b1deca566a8095f69619e08a6d6d673e5c02388eee3a9291cd1c884",
+          "start": 218,
+          "structure_status": "Matched sequence; available saved domain structure measurements reproduced",
+          "values": {
+            "domain": {
+              "acid_charge_shift": 30.944044157687877,
+              "aromaticity": 0.09137055837563451,
+              "charge_at_pH_7": -6.969416324374116,
+              "confident_frac_charged_surface": 0.5,
+              "confident_surface_charge_at_pH7": -11.0,
+              "confident_surface_gravy": -1.919512195121951,
+              "cys_fraction": 0.015228426395939087,
+              "flexibility_mean": 0.9990742781155015,
+              "frac_charged_surface": 0.5,
+              "glyc_sequon_density": 0.0,
+              "gravy_kyte_doolittle": -0.2700507614213198,
+              "helix_fraction": 0.2893401015228426,
+              "instability_index": 35.134010152284255,
+              "isoelectric_point": 5.011232566833496,
+              "length": 197.0,
+              "molar_ext_coeff_reduced": 34950.0,
+              "molecular_weight": 22140.941199999997,
+              "n_salt_bridges_per100": 11.16751269035533,
+              "sheet_fraction": 0.34517766497461927,
+              "surface_charge_at_pH7": -11.0,
+              "surface_gravy": -1.9195121951219514
+            },
+            "full": {
+              "acid_charge_shift": 57.49974517296164,
+              "aromaticity": 0.0782608695652174,
+              "charge_at_pH_7": -2.791996578709181,
+              "confident_frac_charged_surface": 0.4226190476190476,
+              "confident_surface_charge_at_pH7": -13.7,
+              "confident_surface_gravy": -1.7410714285714286,
+              "cys_fraction": 0.013043478260869565,
+              "flexibility_mean": 0.9970719828951536,
+              "frac_charged_surface": 0.4186046511627907,
+              "glyc_sequon_density": 0.43478260869565216,
+              "gravy_kyte_doolittle": -0.14956521739130438,
+              "helix_fraction": 0.28043478260869564,
+              "instability_index": 34.581108695652176,
+              "isoelectric_point": 6.279992485046387,
+              "length": 460.0,
+              "molar_ext_coeff_reduced": 68410.0,
+              "molecular_weight": 50745.319899999995,
+              "n_salt_bridges_per100": 6.739130434782608,
+              "sheet_fraction": 0.3760869565217391,
+              "surface_charge_at_pH7": -12.7,
+              "surface_gravy": -1.752906976744186
+            }
+          }
+        }
+      ],
+      "og": "OG0008601",
+      "original_og_n": 49,
+      "outcome": "Selected",
+      "priority": 0.9999706089407602,
+      "quality_checked_n": 25,
+      "rank": 1,
+      "role": "evolutionary",
+      "selected": {
+        "central": "A0A1R3RHL0",
+        "focal": "A0A5N5WKP0",
+        "hydrophobicity_contrast": "A0A317VQ46"
+      },
+      "structure_status_counts": {
+        "Matched sequence; available saved domain structure measurements reproduced": 27
+      },
+      "tm_pairs_n": 378,
+      "tree_n": 28
+    },
+    {
+      "accession": "A0A1L9U1Q5",
+      "alignment_n": 34,
+      "cohort_n": 31,
+      "comparison": {
+        "acid_charge_shift": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 27.359737291874957,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 29.135341009086478,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 4,
+              "total": 4
+            },
+            "low": {
+              "kept": 3,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.7673152568205065
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 27.359737291874957,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 29.135341009086478,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 3,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.7433007696078676
+          }
+        },
+        "aromaticity": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 0.09012875536480687,
+              "domainPercentile": 3.3333333333333335,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.08560311284046693,
+              "fullPercentile": 3.3333333333333335,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 3,
+              "total": 4
+            },
+            "low": {
+              "kept": 3,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.6145049692861516
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 0.09012875536480687,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.08560311284046693,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.5697679796683878
+          }
+        },
+        "charge_at_pH_7": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": -6.181728727727883,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": -3.9925929872223733,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 4,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.7340228805786093
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": -6.181728727727883,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": -3.9925929872223733,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.7039752805313901
+          }
+        },
+        "confident_frac_charged_surface": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 0.16666666666666666,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.17094017094017094,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 4
+            },
+            "low": {
+              "kept": 3,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.7563752865647496
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 0.16666666666666666,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.17094017094017094,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 3,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.852185787898302
+          }
+        },
+        "confident_surface_charge_at_pH7": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": -2.8,
+              "domainPercentile": 91.66666666666667,
+              "domainTail": "high",
+              "flip": false,
+              "full": -0.7,
+              "fullPercentile": 96.66666666666667,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 5.0
+            },
+            "high": {
+              "kept": 4,
+              "total": 4
+            },
+            "low": {
+              "kept": 3,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.8581650524072177
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": -2.8,
+              "domainPercentile": 91.37931034482759,
+              "domainTail": "high",
+              "flip": false,
+              "full": -0.7,
+              "fullPercentile": 96.55172413793103,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 5.172413793103445
+            },
+            "high": {
+              "kept": 3,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.8924338925123125
+          }
+        },
+        "confident_surface_gravy": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": -0.7098039215686275,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": -0.6487179487179487,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 3,
+              "total": 4
+            },
+            "low": {
+              "kept": 3,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.8285580998537216
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": -0.7098039215686275,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": -0.6487179487179487,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 3,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.8447354260915025
+          }
+        },
+        "cys_fraction": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 0.017167381974248927,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 0.01556420233463035,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 2
+            },
+            "low": {
+              "kept": 0,
+              "total": 0
+            },
+            "n": 31,
+            "tau": 0.6915243947683565
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 0.017167381974248927,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 0.01556420233463035,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 2
+            },
+            "low": {
+              "kept": 0,
+              "total": 0
+            },
+            "n": 30,
+            "tau": 0.8352129340241866
+          }
+        },
+        "flexibility_mean": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 0.9991482780612245,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.9989754224270354,
+              "fullPercentile": 6.666666666666667,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 6.666666666666667
+            },
+            "high": {
+              "kept": 2,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.4524444444444444
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 0.9991482780612245,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.9989754224270354,
+              "fullPercentile": 3.4482758620689653,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 3.4482758620689653
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.4148380355276907
+          }
+        },
+        "frac_charged_surface": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 0.19424460431654678,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.19230769230769232,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 3,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.5702846975088968
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 0.19424460431654678,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.19230769230769232,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.6581291759465479
+          }
+        },
+        "glyc_sequon_density": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 0.4291845493562232,
+              "domainPercentile": 93.33333333333333,
+              "domainTail": "high",
+              "flip": false,
+              "full": 0.38910505836575876,
+              "fullPercentile": 93.33333333333333,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 3,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.31651090836196294
+          },
+          "quality_checked": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 0.4291845493562232,
+              "domainPercentile": 96.55172413793103,
+              "domainTail": "high",
+              "flip": false,
+              "full": 0.38910505836575876,
+              "fullPercentile": 96.55172413793103,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 4
+            },
+            "n": 30,
+            "tau": 0.2909989832565702
+          }
+        },
+        "gravy_kyte_doolittle": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": -0.3163090128755365,
+              "domainPercentile": 96.66666666666667,
+              "domainTail": "high",
+              "flip": false,
+              "full": -0.31089494163424125,
+              "fullPercentile": 96.66666666666667,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 4
+            },
+            "low": {
+              "kept": 1,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.40562248995983935
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": -0.3163090128755365,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": -0.31089494163424125,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 0,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.3401677539608574
+          }
+        },
+        "helix_fraction": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 0.2446351931330472,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 0.25680933852140075,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 4
+            },
+            "low": {
+              "kept": 3,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.6670041012878835
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 0.2446351931330472,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 0.25680933852140075,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.6079057248015997
+          }
+        },
+        "instability_index": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 25.432188841201715,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 27.198054474708176,
+              "fullPercentile": 96.66666666666667,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": -3.3333333333333286
+            },
+            "high": {
+              "kept": 1,
+              "total": 4
+            },
+            "low": {
+              "kept": 3,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.6675105485232068
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 25.432188841201715,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 27.198054474708176,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.6781609195402298
+          }
+        },
+        "isoelectric_point": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 5.256890678405762,
+              "domainPercentile": 93.33333333333333,
+              "domainTail": "high",
+              "flip": false,
+              "full": 5.831873893737793,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 6.666666666666671
+            },
+            "high": {
+              "kept": 3,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.5184855748221091
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 5.256890678405762,
+              "domainPercentile": 93.10344827586206,
+              "domainTail": "high",
+              "flip": false,
+              "full": 5.831873893737793,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 6.896551724137936
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.6224206210650437
+          }
+        },
+        "length": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 233.0,
+              "domainPercentile": 3.3333333333333335,
+              "domainTail": "low",
+              "flip": false,
+              "full": 257.0,
+              "fullPercentile": 3.3333333333333335,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.11290968804428622
+          },
+          "quality_checked": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 233.0,
+              "domainPercentile": 3.4482758620689653,
+              "domainTail": "low",
+              "flip": false,
+              "full": 257.0,
+              "fullPercentile": 3.4482758620689653,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.11054850593414872
+          }
+        },
+        "molar_ext_coeff_reduced": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 10430.0,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 11920.0,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 2
+            },
+            "low": {
+              "kept": 2,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.5276035248464913
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 10430.0,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 11920.0,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 2
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.7093347107673742
+          }
+        },
+        "molecular_weight": {
+          "all": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 25504.972199999997,
+              "domainPercentile": 3.3333333333333335,
+              "domainTail": "low",
+              "flip": false,
+              "full": 28018.8416,
+              "fullPercentile": 3.3333333333333335,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.0379746835443038
+          },
+          "quality_checked": {
+            "flips": 1,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 25504.972199999997,
+              "domainPercentile": 3.4482758620689653,
+              "domainTail": "low",
+              "flip": false,
+              "full": 28018.8416,
+              "fullPercentile": 3.4482758620689653,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.11902113459399333
+          }
+        },
+        "n_salt_bridges_per100": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 3.4334763948497855,
+              "domainPercentile": 3.3333333333333335,
+              "domainTail": "low",
+              "flip": false,
+              "full": 3.501945525291829,
+              "fullPercentile": 3.3333333333333335,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 4
+            },
+            "low": {
+              "kept": 3,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.7636727518745312
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 3.4334763948497855,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 3.501945525291829,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.7349844587457488
+          }
+        },
+        "sheet_fraction": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 0.37339055793991416,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.3735408560311284,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.6039447392675348
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 0.37339055793991416,
+              "domainPercentile": 0.0,
+              "domainTail": "low",
+              "flip": false,
+              "full": 0.3735408560311284,
+              "fullPercentile": 0.0,
+              "fullTail": "low",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 0,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.6982490807062387
+          }
+        },
+        "surface_charge_at_pH7": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 2.3,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 4.4,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 3,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.7212967863039598
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": 2.3,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": 4.4,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 2,
+              "total": 3
+            },
+            "low": {
+              "kept": 1,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.7055703910631104
+          }
+        },
+        "surface_gravy": {
+          "all": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": -0.7503597122302158,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": -0.6673076923076924,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 4
+            },
+            "low": {
+              "kept": 2,
+              "total": 4
+            },
+            "n": 31,
+            "tau": 0.31244979919678717
+          },
+          "quality_checked": {
+            "flips": 0,
+            "focal": {
+              "accession": "A0A1L9U1Q5",
+              "domain": -0.7503597122302158,
+              "domainPercentile": 100.0,
+              "domainTail": "high",
+              "flip": false,
+              "full": -0.6673076923076924,
+              "fullPercentile": 100.0,
+              "fullTail": "high",
+              "inTail": true,
+              "shift": 0.0
+            },
+            "high": {
+              "kept": 1,
+              "total": 3
+            },
+            "low": {
+              "kept": 2,
+              "total": 3
+            },
+            "n": 30,
+            "tau": 0.3605015673981191
+          }
+        }
+      },
+      "confidence": {
+        "domain_confident_fraction": 0.8412017167381974,
+        "domain_mean_plddt": 84.61536480686696,
+        "full_mean_plddt": 85.02124513618676
+      },
+      "domain": "domain1",
+      "length_bounds": {
+        "lower": 197.7,
+        "n": 31,
+        "n_sd": 2.0,
+        "pad_aa": 5.0,
+        "upper": 433.1
+      },
+      "members": [
+        {
+          "accession": "A0A1L9U1Q5",
+          "architecture": [
+            {
+              "accession": "A0A1L9U1Q5",
+              "ambiguous": "False",
+              "cath": "2.115.10.20-2.120.10.10-2.120.10.30-2.120.10.80-2.130.10.10-2.130.10.130-3.30.420.40",
+              "domain_label": "domain1",
+              "end": "235",
+              "has_structure": "True",
+              "length": "233",
+              "source": "foldseek_cath",
+              "start": "3",
+              "struct_subtype": "2.115.10.20-2.120.10.10-2.120.10.30-2.120.10.80-2.130.10.10-2.130.10.130-3.30.420.40.1"
+            }
+          ],
+          "comparison_role": "focal",
+          "confidence": {
+            "domain_confident_fraction": 0.8412017167381974,
+            "domain_mean_plddt": 84.61536480686696,
+            "full_mean_plddt": 85.02124513618676
+          },
+          "domain": "domain1",
+          "domain_sequence_sha256": "281c5bbe28d31daab96898db93899ced2d0abb79887d4eb833424537f1e3d09b",
+          "end": 235,
+          "full_length": 257,
+          "full_length_outlier": false,
+          "largest_raw_property_deviations": [
+            {
+              "domain_value": 0.017167381974248927,
+              "domain_z": 5.363374018513322,
+              "full_value": 0.01556420233463035,
+              "key": "cys_fraction",
+              "label": "Cysteine fraction",
+              "unit": "fraction"
+            },
+            {
+              "domain_value": -0.7098039215686275,
+              "domain_z": 4.61264333689621,
+              "full_value": -0.6487179487179487,
+              "key": "confident_surface_gravy",
+              "label": "Surface hydrophobicity \u00b7 confident",
+              "unit": "KD mean"
+            },
+            {
+              "domain_value": 0.16666666666666666,
+              "domain_z": -4.247118927872403,
+              "full_value": 0.17094017094017094,
+              "key": "confident_frac_charged_surface",
+              "label": "Charged surface fraction \u00b7 confident",
+              "unit": "fraction"
+            }
+          ],
+          "organism": "Aspergillus brasiliensis",
+          "physchem_z": 6.525701922624373,
+          "pipeline_outlier": true,
+          "protein_id": "A0A1L9U1Q5|domain1|foldseek_cath|3-235",
+          "quality_pass": true,
+          "quality_warnings": [],
+          "raw": {
+            "patristic": 1.5029015471272726,
+            "physchem": 0.7399812787633553,
+            "structural": 0.5433570811375694
+          },
+          "raw_effect": {
+            "patristic": 1.243643833730303,
+            "physchem": 0.30897333211061706,
+            "structural": 0.4050700201634474
+          },
+          "screen_flags": {
+            "patristic": true,
+            "physchem": true,
+            "structural": true
+          },
+          "screen_z": {
+            "patristic": 26.94825512811653,
+            "physchem": 6.525701922624373,
+            "structural": 15.170397504083171
+          },
+          "sequence_sha256": "a262480d080d674d2e8e8c365b85d6ebb19ae2a7e731ca4ae5c9e51eac11becb",
+          "start": 3,
+          "structure_status": "Matched sequence; available saved domain structure measurements reproduced",
+          "values": {
+            "domain": {
+              "acid_charge_shift": 27.359737291874957,
+              "aromaticity": 0.09012875536480687,
+              "charge_at_pH_7": -6.181728727727883,
+              "confident_frac_charged_surface": 0.16666666666666666,
+              "confident_surface_charge_at_pH7": -2.8,
+              "confident_surface_gravy": -0.7098039215686275,
+              "cys_fraction": 0.017167381974248927,
+              "flexibility_mean": 0.9991482780612245,
+              "frac_charged_surface": 0.19424460431654678,
+              "glyc_sequon_density": 0.4291845493562232,
+              "gravy_kyte_doolittle": -0.3163090128755365,
+              "helix_fraction": 0.2446351931330472,
+              "instability_index": 25.432188841201715,
+              "isoelectric_point": 5.256890678405762,
+              "length": 233.0,
+              "molar_ext_coeff_reduced": 10430.0,
+              "molecular_weight": 25504.972199999997,
+              "n_salt_bridges_per100": 3.4334763948497855,
+              "sheet_fraction": 0.37339055793991416,
+              "surface_charge_at_pH7": 2.3,
+              "surface_gravy": -0.7503597122302158
+            },
+            "full": {
+              "acid_charge_shift": 29.135341009086478,
+              "aromaticity": 0.08560311284046693,
+              "charge_at_pH_7": -3.9925929872223733,
+              "confident_frac_charged_surface": 0.17094017094017094,
+              "confident_surface_charge_at_pH7": -0.7,
+              "confident_surface_gravy": -0.6487179487179487,
+              "cys_fraction": 0.01556420233463035,
+              "flexibility_mean": 0.9989754224270354,
+              "frac_charged_surface": 0.19230769230769232,
+              "glyc_sequon_density": 0.38910505836575876,
+              "gravy_kyte_doolittle": -0.31089494163424125,
+              "helix_fraction": 0.25680933852140075,
+              "instability_index": 27.198054474708176,
+              "isoelectric_point": 5.831873893737793,
+              "length": 257.0,
+              "molar_ext_coeff_reduced": 11920.0,
+              "molecular_weight": 28018.8416,
+              "n_salt_bridges_per100": 3.501945525291829,
+              "sheet_fraction": 0.3735408560311284,
+              "surface_charge_at_pH7": 4.4,
+              "surface_gravy": -0.6673076923076924
+            }
+          }
+        },
+        {
+          "accession": "A0A5N7AXH1",
+          "architecture": [
+            {
+              "accession": "A0A5N7AXH1",
+              "ambiguous": "False",
+              "cath": "2.115.10.20-2.120.10.10-2.120.10.30-2.120.10.80-2.130.10.10-2.130.10.130-3.30.420.40",
+              "domain_label": "domain1",
+              "end": "302",
+              "has_structure": "True",
+              "length": "271",
+              "source": "foldseek_cath",
+              "start": "32",
+              "struct_subtype": "2.115.10.20-2.120.10.10-2.120.10.30-2.120.10.80-2.130.10.10-2.130.10.130-3.30.420.40.1"
+            }
+          ],
+          "comparison_role": "hydrophobicity_contrast",
+          "confidence": {
+            "domain_confident_fraction": 1.0,
+            "domain_mean_plddt": 96.79730627306273,
+            "full_mean_plddt": 91.53159090909091
+          },
+          "domain": "domain1",
+          "domain_sequence_sha256": "502b91648b329db6fe9848131619e6eea089ffe5de117f3e4f18e342816a10a2",
+          "end": 302,
+          "full_length": 308,
+          "full_length_outlier": false,
+          "largest_raw_property_deviations": [
+            {
+              "domain_value": 1.004245683387859,
+              "domain_z": 1.712240222070992,
+              "full_value": 1.001316093326963,
+              "key": "flexibility_mean",
+              "label": "Mean flexibility",
+              "unit": "index"
+            },
+            {
+              "domain_value": 44.78504941580648,
+              "domain_z": 1.4193645462207396,
+              "full_value": 46.870305331085305,
+              "key": "acid_charge_shift",
+              "label": "Acid charge shift",
+              "unit": "e"
+            },
+            {
+              "domain_value": 0.35135135135135137,
+              "domain_z": 1.3520360818555954,
+              "full_value": 0.30985915492957744,
+              "key": "frac_charged_surface",
+              "label": "Charged surface fraction",
+              "unit": "fraction"
+            }
+          ],
+          "organism": "Aspergillus bertholletiae",
+          "physchem_z": 0.6861526609246136,
+          "pipeline_outlier": false,
+          "protein_id": "A0A5N7AXH1|domain1|foldseek_cath|32-302",
+          "quality_pass": true,
+          "quality_warnings": [],
+          "raw": {
+            "patristic": 0.2619579227757576,
+            "physchem": 0.4634953137584036,
+            "structural": 0.9539276611242828
+          },
+          "raw_effect": {
+            "patristic": 0.002700209378787899,
+            "physchem": 0.032487367105665355,
+            "structural": -0.005500559823266027
+          },
+          "screen_flags": {
+            "patristic": false,
+            "physchem": false,
+            "structural": false
+          },
+          "screen_z": {
+            "patristic": 0.0996926293762038,
+            "physchem": 0.6861526609246136,
+            "structural": -0.7845235194149534
+          },
+          "sequence_sha256": "eeb0c3e4531db87a3ef7967a63f1ff17b818101f672da4f505563524d07220b3",
+          "start": 32,
+          "structure_status": "Matched sequence; available saved domain structure measurements reproduced",
+          "values": {
+            "domain": {
+              "acid_charge_shift": 44.78504941580648,
+              "aromaticity": 0.0959409594095941,
+              "charge_at_pH_7": -14.410483282181865,
+              "confident_frac_charged_surface": 0.35135135135135137,
+              "confident_surface_charge_at_pH7": -2.6,
+              "confident_surface_gravy": -1.8180180180180179,
+              "cys_fraction": 0.0,
+              "flexibility_mean": 1.004245683387859,
+              "frac_charged_surface": 0.35135135135135137,
+              "glyc_sequon_density": 0.36900369003690037,
+              "gravy_kyte_doolittle": -0.6088560885608856,
+              "helix_fraction": 0.1992619926199262,
+              "instability_index": 18.252472324723232,
+              "isoelectric_point": 4.908922386169433,
+              "length": 271.0,
+              "molar_ext_coeff_reduced": 43890.0,
+              "molecular_weight": 29959.424699999996,
+              "n_salt_bridges_per100": 8.487084870848708,
+              "sheet_fraction": 0.4059040590405904,
+              "surface_charge_at_pH7": -2.6,
+              "surface_gravy": -1.818018018018018
+            },
+            "full": {
+              "acid_charge_shift": 46.870305331085305,
+              "aromaticity": 0.10389610389610389,
+              "charge_at_pH_7": -11.497899834118652,
+              "confident_frac_charged_surface": 0.3508771929824561,
+              "confident_surface_charge_at_pH7": -1.6,
+              "confident_surface_gravy": -1.8008771929824563,
+              "cys_fraction": 0.0,
+              "flexibility_mean": 1.001316093326963,
+              "frac_charged_surface": 0.30985915492957744,
+              "glyc_sequon_density": 0.3246753246753247,
+              "gravy_kyte_doolittle": -0.4717532467532468,
+              "helix_fraction": 0.21753246753246755,
+              "instability_index": 24.06759740259739,
+              "isoelectric_point": 5.317651557922363,
+              "length": 308.0,
+              "molar_ext_coeff_reduced": 45380.0,
+              "molecular_weight": 34009.123,
+              "n_salt_bridges_per100": 7.467532467532467,
+              "sheet_fraction": 0.40584415584415584,
+              "surface_charge_at_pH7": 0.6000000000000001,
+              "surface_gravy": -1.295774647887324
+            }
+          }
+        },
+        {
+          "accession": "A0A0L1J6Z9",
+          "architecture": [
+            {
+              "accession": "A0A0L1J6Z9",
+              "ambiguous": "False",
+              "cath": "2.115.10.20-2.120.10.10-2.120.10.30-2.120.10.80-2.130.10.10-2.130.10.130-3.30.420.40",
+              "domain_label": "domain1",
+              "end": "304",
+              "has_structure": "True",
+              "length": "269",
+              "source": "foldseek_cath",
+              "start": "36",
+              "struct_subtype": "2.115.10.20-2.120.10.10-2.120.10.30-2.120.10.80-2.130.10.10-2.130.10.130-3.30.420.40.1"
+            }
+          ],
+          "comparison_role": "central",
+          "confidence": {
+            "domain_confident_fraction": 1.0,
+            "domain_mean_plddt": 96.9296282527881,
+            "full_mean_plddt": 91.76207792207792
+          },
+          "domain": "domain1",
+          "domain_sequence_sha256": "67d74ec4ecb8c74f09bf7bfa669f9baf1c5395527fab61e8492054e11ee391e2",
+          "end": 304,
+          "full_length": 308,
+          "full_length_outlier": false,
+          "largest_raw_property_deviations": [
+            {
+              "domain_value": -15.407916340090352,
+              "domain_z": -1.440883756765621,
+              "full_value": -10.595405073377737,
+              "key": "charge_at_pH_7",
+              "label": "Net charge at pH 7",
+              "unit": "e"
+            },
+            {
+              "domain_value": -8.7,
+              "domain_z": -1.394193511844346,
+              "full_value": -6.7,
+              "key": "confident_surface_charge_at_pH7",
+              "label": "Surface charge \u00b7 confident",
+              "unit": "e"
+            },
+            {
+              "domain_value": -8.7,
+              "domain_z": -1.2500077298906447,
+              "full_value": -3.6,
+              "key": "surface_charge_at_pH7",
+              "label": "Surface charge at pH 7",
+              "unit": "e"
+            }
+          ],
+          "organism": "Aspergillus nomiae",
+          "physchem_z": 0.044308481268985324,
+          "pipeline_outlier": false,
+          "protein_id": "A0A0L1J6Z9|domain1|foldseek_cath|36-304",
+          "quality_pass": true,
+          "quality_warnings": [],
+          "raw": {
+            "patristic": 0.2489941389696969,
+            "physchem": 0.4331058265836275,
+            "structural": 0.9521074934608684
+          },
+          "raw_effect": {
+            "patristic": -0.01026357442727277,
+            "physchem": 0.0020978799308892793,
+            "structural": -0.0036803921598516087
+          },
+          "screen_flags": {
+            "patristic": false,
+            "physchem": false,
+            "structural": false
+          },
+          "screen_z": {
+            "patristic": -0.3824962803534512,
+            "physchem": 0.0443084812689853,
+            "structural": -0.5150038623094094
+          },
+          "sequence_sha256": "1c4093c2d3b992774bc1dc8192cb2591d17cd44d78d1f8f03009ebc5a26af4b1",
+          "start": 36,
+          "structure_status": "Matched sequence; available saved domain structure measurements reproduced",
+          "values": {
+            "domain": {
+              "acid_charge_shift": 43.911880771940424,
+              "aromaticity": 0.09665427509293681,
+              "charge_at_pH_7": -15.407916340090352,
+              "confident_frac_charged_surface": 0.34615384615384615,
+              "confident_surface_charge_at_pH7": -8.7,
+              "confident_surface_gravy": -1.7769230769230768,
+              "cys_fraction": 0.0,
+              "flexibility_mean": 1.0035858516483516,
+              "frac_charged_surface": 0.34615384615384615,
+              "glyc_sequon_density": 0.37174721189591076,
+              "gravy_kyte_doolittle": -0.5613382899628253,
+              "helix_fraction": 0.20446096654275092,
+              "instability_index": 16.11721189591076,
+              "isoelectric_point": 4.840033531188964,
+              "length": 269.0,
+              "molar_ext_coeff_reduced": 43890.0,
+              "molecular_weight": 29573.926199999998,
+              "n_salt_bridges_per100": 7.806691449814126,
+              "sheet_fraction": 0.40148698884758366,
+              "surface_charge_at_pH7": -8.7,
+              "surface_gravy": -1.776923076923077
+            },
+            "full": {
+              "acid_charge_shift": 45.09825360178769,
+              "aromaticity": 0.09740259740259741,
+              "charge_at_pH_7": -10.595405073377737,
+              "confident_frac_charged_surface": 0.34234234234234234,
+              "confident_surface_charge_at_pH7": -6.7,
+              "confident_surface_gravy": -1.728828828828829,
+              "cys_fraction": 0.003246753246753247,
+              "flexibility_mean": 1.000759476031215,
+              "frac_charged_surface": 0.302158273381295,
+              "glyc_sequon_density": 0.3246753246753247,
+              "gravy_kyte_doolittle": -0.4376623376623377,
+              "helix_fraction": 0.2305194805194805,
+              "instability_index": 18.933538961038945,
+              "isoelectric_point": 5.3379430770874015,
+              "length": 308.0,
+              "molar_ext_coeff_reduced": 46870.0,
+              "molecular_weight": 33861.0719,
+              "n_salt_bridges_per100": 6.818181818181818,
+              "sheet_fraction": 0.4025974025974026,
+              "surface_charge_at_pH7": -3.6,
+              "surface_gravy": -1.1834532374100721
+            }
+          }
+        }
+      ],
+      "og": "OG0009012",
+      "original_og_n": 40,
+      "outcome": "Selected",
+      "priority": 0.9988462589440233,
+      "quality_checked_n": 30,
+      "rank": 1,
+      "role": "agreement",
+      "selected": {
+        "central": "A0A0L1J6Z9",
+        "focal": "A0A1L9U1Q5",
+        "hydrophobicity_contrast": "A0A5N7AXH1"
+      },
+      "structure_status_counts": {
+        "Matched sequence; available saved domain structure measurements reproduced": 31
+      },
+      "tm_pairs_n": 561,
+      "tree_n": 34
+    }
+  ],
+  "definitions": {
+    "cohort": "Exact-domain members with finite saved physicochemical score; other screen scores may be missing.",
+    "comparators": "Among quality-checked members unflagged in all three screens, central minimizes summed distance from median raw-score ranks; contrast maximizes absolute domain GRAVY difference from focal, excluding central; ties use accession.",
+    "interpretation": "Candidate-finding, particularly perspective indicator 1. Agreement or discordance does not establish functional novelty, conservation, convergence, or bio-utility. No phylogenetically corrected significance tests.",
+    "length": "Mean \u00b1 (2 sample SD + 5 aa), bounds rounded to 0.1 aa, within the exact-domain finite physicochemical score cohort.",
+    "quality": "No full-length warning, sequence-matched model, domain mean pLDDT \u226570 and fraction \u226570 at least 0.7; full mean pLDDT \u226570 and saved domain structure properties reproduced. Sensitivity only; background points retained.",
+    "rank": "Paired finite values, average tied ranks; tails \u226410th or \u226590th percentile on either axis; pair weight is sum of member weights (5 tail, 1 middle); weighted tie-aware tau, no p-value.",
+    "scope": "Saved domain properties; new whole-protein and confidence-restricted values from untrimmed FASTA and pinned intact models. Surface domain values use intact-model exposure, not an excised-domain model.",
+    "selection": "Exact screen patterns, run-wide raw-effect percentile \u22650.95, declared small-group and quality criteria; first eligible by priority then OG/domain/accession. Illustrative, not representative."
+  },
+  "perspective": {
+    "consulted": "2026-11-28",
+    "doi": "10.57844/arcadia-3sg3-zwn1",
+    "published": "2026-02-05",
+    "title": "Strategizing the search for bio-utility: A framework for evolution-integrated in silico bioprospecting",
+    "url": "https://thestacks.org/publications/perspective-search-strategy-bio-utility",
+    "version": 2
+  },
+  "schema_version": 1,
+  "selection": {
+    "attempts": [
+      {
+        "accession": "A0A5N5WQN2",
+        "confidence": {
+          "domain_confident_fraction": 1.0,
+          "domain_mean_plddt": 94.34484375,
+          "full_mean_plddt": 91.7239189189189
+        },
+        "domain": "domain1",
+        "og": "OG0008002",
+        "outcome": "Selected",
+        "priority": 0.9995503590621444,
+        "rank": 1,
+        "role": "physicochemical"
+      },
+      {
+        "accession": "A0A0F8WL86",
+        "confidence": {
+          "domain_confident_fraction": 0.8151898734177215,
+          "domain_mean_plddt": 80.60693670886076,
+          "full_mean_plddt": 64.90328918322295
+        },
+        "domain": "domain1",
+        "og": "OG0008006",
+        "outcome": "Selected",
+        "priority": 0.9999870534706049,
+        "rank": 1,
+        "role": "structural"
+      },
+      {
+        "accession": "A0A5N5WKP0",
+        "confidence": {
+          "domain_confident_fraction": 0.8715596330275229,
+          "domain_mean_plddt": 82.13422018348624,
+          "full_mean_plddt": 80.98805225653207
+        },
+        "domain": "domain2",
+        "og": "OG0008601",
+        "outcome": "Selected",
+        "priority": 0.9999706089407602,
+        "rank": 1,
+        "role": "evolutionary"
+      },
+      {
+        "accession": "A0A1L9U1Q5",
+        "confidence": {
+          "domain_confident_fraction": 0.8412017167381974,
+          "domain_mean_plddt": 84.61536480686696,
+          "full_mean_plddt": 85.02124513618676
+        },
+        "domain": "domain1",
+        "og": "OG0009012",
+        "outcome": "Selected",
+        "priority": 0.9988462589440233,
+        "rank": 1,
+        "role": "agreement"
+      }
+    ],
+    "role_candidates": {
+      "agreement": 113,
+      "evolutionary": 987,
+      "physicochemical": 425,
+      "structural": 1586
+    },
+    "selected": [
+      {
+        "accession": "A0A5N5WQN2",
+        "confidence": {
+          "domain_confident_fraction": 1.0,
+          "domain_mean_plddt": 94.34484375,
+          "full_mean_plddt": 91.7239189189189
+        },
+        "domain": "domain1",
+        "og": "OG0008002",
+        "outcome": "Selected",
+        "priority": 0.9995503590621444,
+        "rank": 1,
+        "role": "physicochemical"
+      },
+      {
+        "accession": "A0A0F8WL86",
+        "confidence": {
+          "domain_confident_fraction": 0.8151898734177215,
+          "domain_mean_plddt": 80.60693670886076,
+          "full_mean_plddt": 64.90328918322295
+        },
+        "domain": "domain1",
+        "og": "OG0008006",
+        "outcome": "Selected",
+        "priority": 0.9999870534706049,
+        "rank": 1,
+        "role": "structural"
+      },
+      {
+        "accession": "A0A5N5WKP0",
+        "confidence": {
+          "domain_confident_fraction": 0.8715596330275229,
+          "domain_mean_plddt": 82.13422018348624,
+          "full_mean_plddt": 80.98805225653207
+        },
+        "domain": "domain2",
+        "og": "OG0008601",
+        "outcome": "Selected",
+        "priority": 0.9999706089407602,
+        "rank": 1,
+        "role": "evolutionary"
+      },
+      {
+        "accession": "A0A1L9U1Q5",
+        "confidence": {
+          "domain_confident_fraction": 0.8412017167381974,
+          "domain_mean_plddt": 84.61536480686696,
+          "full_mean_plddt": 85.02124513618676
+        },
+        "domain": "domain1",
+        "og": "OG0009012",
+        "outcome": "Selected",
+        "priority": 0.9988462589440233,
+        "rank": 1,
+        "role": "agreement"
+      }
+    ],
+    "sequential_funnel": [
+      {
+        "criterion": "all_three_scores",
+        "remaining": 691591,
+        "removed": 26937
+      },
+      {
+        "criterion": "all_three_same_copy",
+        "remaining": 691591,
+        "removed": 0
+      },
+      {
+        "criterion": "no_original_rescaled_copy_change",
+        "remaining": 691591,
+        "removed": 0
+      },
+      {
+        "criterion": "no_low_dispersion",
+        "remaining": 687636,
+        "removed": 3955
+      },
+      {
+        "criterion": "structure_recorded",
+        "remaining": 687636,
+        "removed": 0
+      },
+      {
+        "criterion": "not_structural_length_filtered",
+        "remaining": 687636,
+        "removed": 0
+      },
+      {
+        "criterion": "alignment_difficulty_known_not_high",
+        "remaining": 562007,
+        "removed": 125629
+      },
+      {
+        "criterion": "declared_group_size",
+        "remaining": 78333,
+        "removed": 483674
+      },
+      {
+        "criterion": "declared_og_size",
+        "remaining": 73440,
+        "removed": 4893
+      }
+    ],
+    "triage_memberships": 718528
+  }
+}

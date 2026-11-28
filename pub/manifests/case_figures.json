@@ -1,0 +1,134 @@
+{
+  "code": {
+    "__init__.py": "e8a5982be22ad92150e7041a590b072e2a916d5e145107dc5815ed0e491c2405",
+    "__main__.py": "62326f5da9f670b8ad2581251fbec23f24051bac442df3e5f8067254cdbb2dab",
+    "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
+    "case_comparisons.py": "be3fc900e089c0342e94f7d812cff4fb94c3bff52b65c16b538eb4ba25a2488a",
+    "case_evidence.py": "7fcc287e2d8cad464658cc92176bc5574fde9a97a48f447151a7ab967cfc29be",
+    "case_figures.py": "95ccf17e56e97676ca88a2687fac67251baa96b9dd4eb12fd97be2a238d94b20",
+    "case_report.py": "48b9cab945c52a8c402cd83bac6829b8aa47a3a59cc8a4c2c82c56d3638d4059",
+    "case_selection.py": "7df0ec4330fcedf47884248fd455514e36a0be954820c4ec6088b4b109f00ee8",
+    "case_sources.py": "c852fe9cdd6104cd12367ad05b53eef477f3e6549eb9909aedeb4ca2d43ee701",
+    "cases.py": "5f977b520f5b193eb60a7cbc7ee8f635fba58e2f87ce196f7ffa57be655cd54b",
+    "coverage.py": "6c686547bf24f98cc73dee057eab3f0fc5d2c102f9f3675f280e252342936da5",
+    "coverage_figures.py": "8030930b3199cfe062260a8e3903685d6324c973ef7d1a0b9a46764c6b5e8ce9",
+    "coverage_report.py": "e723d7a4a40d7f68f0e51a3f93e1956acf55588fc980e15350102132a47ebc7e",
+    "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
+    "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
+    "noveltree_figures.py": "6bac1f5252c4ef26f8d2fe39b099859f0c16466e8829f69ac33ed02cef4648a3",
+    "noveltree_report.py": "cf741acd4f4e8b397ad6928c6befd53cd36ea5ce7fad761a1ef91b5030a0e8e2",
+    "outlier_figures.py": "0943b294cafe71fbd2187180fed4b8dacdd32e24a2035b236797e95bb3e89ed8",
+    "outlier_report.py": "0bbbfcfe53e1b42fa3cb589ab5648f1994ddd3f6efbc6919b16af52f52f86483",
+    "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
+    "outliers.py": "26e9420be8560602bab2d72caa0cdd75dac7b6d60889217776eb4dd894ba8a66",
+    "report.py": "30a27179771e0a806a9df6088f232a7d10d1ce792f13c76be20ae6645d8c6b0c",
+    "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
+    "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
+    "style.py": "f6581bb70705d92c3952c06a2bd5a7c7b75f97632804f00498adc1dd49bf4e86"
+  },
+  "config_sha256": "34312c8e30073bedee7d17f60d31887d0c4cfa19f64dd5398978b0ef93a82f29",
+  "environment": {
+    "arcadia-pycolor": "0.8.0",
+    "biopython": "1.86",
+    "matplotlib": "3.10.8",
+    "numpy": "2.3.5",
+    "pandas": "3.0.0",
+    "python": "3.12.0",
+    "scipy": "1.17.0"
+  },
+  "exports": {
+    "case-all-cohort.json": "1d1c36caaf0c3734f81896b6b220bda80bb04be438f80770f5b5085d9f9601f6",
+    "case-all-properties.csv": "83a859af659ce2afa6520a69145d435fda13925db328477b2356754d059f683b",
+    "case-candidate-pool.csv.gz": "b64a2d7b32002eef43d084342d24d4058b276d4454079762719fa13e277af09f",
+    "case-members.csv": "4fdf6c5684ccde4c79ee97b5578237905ce870f067ee249af3c7d9ca3dbacc53",
+    "case-selected-cohort.json": "42d867c0d8f9026a63a59c8ef7581843782900b3f77b6b3fcd9d01f88f59584a",
+    "case-selected-domain.fasta": "1cb3cb70e0d481f8f4771c362126a654c7cf037657df4a1dfb825bd2c2bf37f7",
+    "case-selected-full.fasta": "68269858f1a1565263a12883adbb128f0a184bbba08420f0fe70116a05373fbe",
+    "case-selected-properties.csv": "e6ac13dec65bdd9d4abe3c35cdafcae0f202fe2b5b115e861df79125ed90033e"
+  },
+  "figure_files": {
+    "case-domain-architecture.pdf": {
+      "bytes": 45669,
+      "sha256": "56e0e4417f139b7be95e8da8e2e00e0ddb1742173d901bebdf4189a338f744d1"
+    },
+    "case-domain-architecture.png": {
+      "bytes": 157956,
+      "sha256": "2b3b83eec499a1035ef9ba0b6b19904eb31be6a509dc3f4e800e455986a267ff"
+    },
+    "case-domain-architecture.svg": {
+      "bytes": 111619,
+      "sha256": "07d281000d333587657aa2f269df4e334207aa883f0998cb361d912c7fc43765"
+    },
+    "case-domain-full.pdf": {
+      "bytes": 387975,
+      "sha256": "bab7e77a1cd3f105e50ccdcc1f48812c637e2d607762b1743e3257847cf0ba6c"
+    },
+    "case-domain-full.png": {
+      "bytes": 375395,
+      "sha256": "9e20f2ce51f1703d3a97551e24bb7f1dbe80a3ea82c04d9e73b552a1a95d531a"
+    },
+    "case-domain-full.svg": {
+      "bytes": 307976,
+      "sha256": "db71c813adbcea4dadf0521634a5155a14e1b12b5c7fb40e867835ba4660eaf6"
+    },
+    "case-property-ranks.pdf": {
+      "bytes": 8082023,
+      "sha256": "0742f1843b7bfd94b5ccc29dbae63438e0e0a3192fa51977e2c7a6bcebdc68f0"
+    },
+    "case-property-ranks.png": {
+      "bytes": 501524,
+      "sha256": "2ce5d99905ed36de498955c5573cb9d2a52ce9ba6be1e49bef8627d58dac4eaf"
+    },
+    "case-property-ranks.svg": {
+      "bytes": 369505,
+      "sha256": "aa6b7066c8c32f6b017aed37373d9257d7450c862fc5b5741d3e6b35ffe9aafc"
+    },
+    "case-screen-context.pdf": {
+      "bytes": 352659,
+      "sha256": "fc186bb5f75ef9d8b5419ba2ded436312f347ee836f07c7ab14a1abcc899fa95"
+    },
+    "case-screen-context.png": {
+      "bytes": 220423,
+      "sha256": "18bcc4a20367eea186f1a10d24babfe2a530345d498b7bea221427cc2c5e86e1"
+    },
+    "case-screen-context.svg": {
+      "bytes": 247020,
+      "sha256": "62d86d47ab3e987c116c6690ec8faf570768893d129c297a6bc25d8fb1a0f727"
+    },
+    "case-tree-structure.pdf": {
+      "bytes": 2594543,
+      "sha256": "1acd69e3ad076a849e649ea73ec90ebe1636e840553a16d224d459fc205989d5"
+    },
+    "case-tree-structure.png": {
+      "bytes": 222122,
+      "sha256": "4027bcbb1ba55c169df4ce90e29ca601576767cede616a83285a7b77216143d5"
+    },
+    "case-tree-structure.svg": {
+      "bytes": 137364,
+      "sha256": "c3adec4d39a5b352f092efb3f4013598415142ab728e13a1a087ad47b115c858"
+    }
+  },
+  "font_sha256": {
+    "Atkinson Hyperlegible Mono (italic)": "09560a26fd05106b20155c19d98a8728d0d1bf23c55d1dd68b3cf542d500a890",
+    "Atkinson Hyperlegible Mono (normal)": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "Atkinson Hyperlegible Next (italic)": "b63eda3928be9b1d891b577846df15dfbc6ded37861f47ed68f311dd4741a81a",
+    "Atkinson Hyperlegible Next (normal)": "ffa3b100029624f3995e26fb95945f76e0e6ed28c5077e75b4b11c5f5c33fe7a"
+  },
+  "plotting_code": {
+    "noveltree_figures.py": "6bac1f5252c4ef26f8d2fe39b099859f0c16466e8829f69ac33ed02cef4648a3",
+    "style.py": "f6581bb70705d92c3952c06a2bd5a7c7b75f97632804f00498adc1dd49bf4e86"
+  },
+  "schema_version": 1,
+  "shared_code": {
+    "asp_core.artifacts": "16c4767639e2408d223c195ebcfebae40244273f7ac2e9d275e6a9522336b0b9",
+    "asp_core.cohort": "c5db7c3026a23a993077080e34ddebe338ac91e1053daa3cf8881e1426662d64",
+    "asp_core.layout": "fa5272cc021aef3b4ce314625ed78d78396878eb7831da9267efb8c848694dde",
+    "asp_core.properties": "c69d4510c6b70fa12757f4223375d51ac24490d2f6b44dd5c80c3a92f4be745a",
+    "aspergillus_bioutility.lib.domain_properties": "6000fb4c7cbb4f0d35233b58bf2ab35020dcd893b7ceac04e3bdd0493d17685b",
+    "aspergillus_bioutility.lib.structure_properties": "50b0484cbcf7b17f45962c1be176afadea2670fe1a5b4fd2d41f67105745bd0b",
+    "validation_og_explorer.data": "01195e430d3249ace2c374f20678700e4a946cd6839c34fc9b29cd5e5b07ef5a"
+  },
+  "shared_style_sha256": "20065f4d57de47c5df757cd0f1d7c89f8ec743df98b0d06e3d8c0bc825239501",
+  "source_lock_sha256": "81efc08da0523a7ba669da80d1d0a77a5bf7b3bdff202d42877e7617a34c7146",
+  "stats_sha256": "4d4c2bb1e34b7ed55ea13c0044ea36364dd1ced981b2f9a677b21d38ec116fa5"
+}
