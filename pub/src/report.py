@@ -196,6 +196,7 @@ def build(root: Path) -> dict:
     css = arcadia_css()  # fail before writing outputs if strict styling is unavailable
     overview_record, overview_panel = None, ""
     coverage_record, coverage_panel = None, ""
+    outlier_record, outlier_panel = None, ""
     if (root / "config/noveltree.json").exists():
         from .noveltree_report import build_overview
 
@@ -216,6 +217,15 @@ def build(root: Path) -> dict:
             else item
             for item in stats["open_items"]
         ]
+    if (root / "config/outliers.json").exists():
+        from .outlier_report import build_outliers
+
+        outlier_record, outlier_panel = build_outliers(root, paths)
+        stats["open_items"] = [
+            item
+            for item in stats["open_items"]
+            if not item.startswith("Score availability is audited")
+        ]
     stream = io.StringIO(newline="")
     writer = csv.DictWriter(stream, fieldnames=list(ledger[0]), lineterminator="\n")
     writer.writeheader()
@@ -228,7 +238,7 @@ def build(root: Path) -> dict:
     rendered = template_text
     for key, value in {
         "ARCADIA_CSS": css,
-        "AUDIT_PANEL": overview_panel + coverage_panel + audit_panel,
+        "AUDIT_PANEL": overview_panel + coverage_panel + outlier_panel + audit_panel,
         "SOURCE_PANEL": source_panel,
     }.items():
         token = "{{" + key + "}}"
@@ -264,6 +274,7 @@ def build(root: Path) -> dict:
             "source_lock_sha256": sha256(root / "manifests/sources.json"),
             "noveltree_overview": overview_record,
             "domain_coverage": coverage_record,
+            "outlier_landscape": outlier_record,
             "build_sources": {
                 str(p.relative_to(root)): sha256(p) for p in sorted(root.glob("src/*.py"))
             },

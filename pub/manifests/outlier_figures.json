@@ -1,0 +1,98 @@
+{
+  "code": {
+    "coverage_figures.py": "8030930b3199cfe062260a8e3903685d6324c973ef7d1a0b9a46764c6b5e8ce9",
+    "noveltree_figures.py": "6bac1f5252c4ef26f8d2fe39b099859f0c16466e8829f69ac33ed02cef4648a3",
+    "outlier_figures.py": "0943b294cafe71fbd2187180fed4b8dacdd32e24a2035b236797e95bb3e89ed8",
+    "outlier_report.py": "0bbbfcfe53e1b42fa3cb589ab5648f1994ddd3f6efbc6919b16af52f52f86483",
+    "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
+    "outliers.py": "26e9420be8560602bab2d72caa0cdd75dac7b6d60889217776eb4dd894ba8a66",
+    "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
+    "style.py": "f6581bb70705d92c3952c06a2bd5a7c7b75f97632804f00498adc1dd49bf4e86"
+  },
+  "coverage_source_lock_sha256": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
+  "environment": {
+    "arcadia-pycolor": "0.8.0",
+    "biopython": "1.86",
+    "matplotlib": "3.10.8",
+    "numpy": "2.3.5",
+    "pandas": "3.0.0",
+    "python": "3.12.0"
+  },
+  "figure_files": {
+    "outlier-overlap.pdf": {
+      "bytes": 70455,
+      "sha256": "204f5b6986bd26e9edd95df3206ddac70f2c9ca109405d84ccd7d44b5d050ffe"
+    },
+    "outlier-overlap.png": {
+      "bytes": 220370,
+      "sha256": "28c0922698ebef9d01cdfcd1346216dfc6d6ba5fcea463d7190b0e271271a175"
+    },
+    "outlier-overlap.svg": {
+      "bytes": 140436,
+      "sha256": "d118714259bffe3f907e3f6b963ffab5f31153316222efed1c23ea76c9d73903"
+    },
+    "outlier-property-drivers.pdf": {
+      "bytes": 80610,
+      "sha256": "85639875ec65699694e2221aff11cff66a3d0309f429216c6ce6afc6c62f55c2"
+    },
+    "outlier-property-drivers.png": {
+      "bytes": 219907,
+      "sha256": "1593dc13cb6be501ac1d12f4cee73bf28c2c92415d598e76e954e39bee79e8de"
+    },
+    "outlier-property-drivers.svg": {
+      "bytes": 165885,
+      "sha256": "0e9b988c052bdef01f460aafdf606b4aaad931c40ca508bfc6ba88e7d30ab070"
+    },
+    "outlier-scores-effects.pdf": {
+      "bytes": 75986,
+      "sha256": "2e999d4ce636ee9042bb44f4b01ba26cf8b9d2f35f6433e81f09949a5770e306"
+    },
+    "outlier-scores-effects.png": {
+      "bytes": 179187,
+      "sha256": "728479f2f6f8fed0110525373b8832a7333206b85aff5caf209355a41eb0c223"
+    },
+    "outlier-scores-effects.svg": {
+      "bytes": 161727,
+      "sha256": "99a940b402bb247db3049905c902d1997da18099c9c336fb4e994bd18790a3bb"
+    },
+    "outlier-sensitivity.pdf": {
+      "bytes": 42902,
+      "sha256": "686d2224cfcc90dfd800180c99a00557fc736fe18b0ec66cbe89eaf55d956e90"
+    },
+    "outlier-sensitivity.png": {
+      "bytes": 127503,
+      "sha256": "7c9a7f982af134b0cf045ae41d0205b946d419938193787a0e64818c1c799d32"
+    },
+    "outlier-sensitivity.svg": {
+      "bytes": 87081,
+      "sha256": "c3c21e4eeec1085d84745475bf80c1f3a4c20098d32a31d81f0395f68267c514"
+    }
+  },
+  "font_sha256": {
+    "Atkinson Hyperlegible Mono (italic)": "09560a26fd05106b20155c19d98a8728d0d1bf23c55d1dd68b3cf542d500a890",
+    "Atkinson Hyperlegible Mono (normal)": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "Atkinson Hyperlegible Next (italic)": "b63eda3928be9b1d891b577846df15dfbc6ded37861f47ed68f311dd4741a81a",
+    "Atkinson Hyperlegible Next (normal)": "ffa3b100029624f3995e26fb95945f76e0e6ed28c5077e75b4b11c5f5c33fe7a"
+  },
+  "ledger_sha256": "4b4a42873fabc6bbd73b1788ece0602b0c797859d49e6d1213ca69b24d522a90",
+  "schema_version": 1,
+  "shared_code": {
+    "asp_core.artifacts": "16c4767639e2408d223c195ebcfebae40244273f7ac2e9d275e6a9522336b0b9",
+    "asp_core.features": "cc555a87ba20c321c4b3f0d298de4ed48be04b69476435434d8cb77ee82e376c",
+    "asp_core.thresholds": "ee9de2f9addecaaa1e41d50b2ecad0288fc560bb78aede87e467942d1afbccd7",
+    "aspergillus_bioutility.lib.patristic_peripherality": "11a95111ac1cfe2911246342e5dd3164e5a1d3ac1ae2f15d4427619ff81bafb1",
+    "aspergillus_bioutility.lib.structural_peripherality": "05844ce0914845cbea7d8a83d2b1b768203ebaa0658b049e56c9bebcf9948a15",
+    "aspergillus_bioutility.lib.triage": "f04bb2534129e034fd6a0e515d2cf5931c2ca7ce87327bcc38e1d044d225c13b"
+  },
+  "shared_style_sha256": "20065f4d57de47c5df757cd0f1d7c89f8ec743df98b0d06e3d8c0bc825239501",
+  "source_lock_sha256": "da0356534cc33b80962a26831438819c64a4ceb004e24480fbd2a974ac05fe49",
+  "stats_sha256": "7169a36b2ac0277287339d7ba05631da5f0f5d8765c0491a24cd505b101eb0ff",
+  "units": {
+    "attribution": "feature share of positive IsolationForest path-length attribution, not a share of anomaly score or causation",
+    "effect": "raw statistic minus within-group median; sign reversed for mean TM; original-score source copy",
+    "inference": "descriptive screens, not significance tests; related members and features are not independent",
+    "low_dispersion": "saved group MAD on rescaled input basis <1% of modality-wide median group MAD; not an exclusion",
+    "primary_screen": "finite saved rescaled modified z >=3.5; physicochemical rescaled equals original",
+    "properties": "domain model-input z=(value-mean)/population SD after median imputation; no full-protein comparison here"
+  }
+}
