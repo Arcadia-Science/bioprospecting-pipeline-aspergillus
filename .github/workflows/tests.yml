@@ -38,7 +38,7 @@ jobs:
 
       - name: Pytest (offline subset)
         run: |
-          pytest pipeline/tests/ asp-core/tests/ \
+          pytest pipeline/tests/ asp-core/tests/ pub/tests/ \
               -m "not slow and not legacy_data and not s3" \
               --tb=short --color=yes
 

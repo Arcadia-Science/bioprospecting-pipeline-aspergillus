@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "noveltree_root": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20",
+  "bioprospecting_root": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d",
+  "expected_pipeline_commit": "b311b1df1f79a918f1d0af43a33f325134759708",
+  "summary_tables": {
+    "domain_properties": "domain_consensus_outliers.csv",
+    "whole_protein_properties": "properties_outlier_index.csv",
+    "patristic_peripherality": "patristic_peripherality_index.csv",
+    "structural_peripherality": "structural_peripherality_index.csv",
+    "msa_complexity": "msa_complexity_index.csv",
+    "structural_alignment": "og_structural_alignment_index.csv",
+    "tm_scores": "tm_run_summary.csv"
+  }
+}

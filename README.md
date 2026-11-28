@@ -4,6 +4,10 @@ A high-throughput pipeline for finding proteins with putative **bio-utility** ac
 
 Scientific methods and tool/version provenance live in `METHODS.md`; design rationale, storage strategy, and the decisions log in `ARCHITECTURE.md`; delivery history in `CHANGELOG.md`.
 
+Publication analysis code and audited statistics live in [`pub/`](pub/README.md).
+The HTML report and manuscript drafts are local-only, ignored by Git, and are
+not published. Only explicitly selected figure files may be published.
+
 ## What it produces
 
 Per orthogroup the pipeline runs eleven steps in one of two modes. `full` is a strict superset of `domain_only`: it runs every domain step and adds three whole-protein metrics on top. `domain_splitting` is the mandatory root gate that every other step depends on.

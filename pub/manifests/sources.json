@@ -1,0 +1,180 @@
+{
+  "captured_utc": "2026-11-28T16:36:32.948895+00:00",
+  "config_sha256": "dbf93b5d56f4e394138643fc92350514cacd238e57db423df2195102711c4caa",
+  "schema_version": 1,
+  "sources": {
+    "domain_properties": {
+      "bytes": 8359659,
+      "etag": "\"9bf4b4a3775e21fe03d1e5b940ab3539\"",
+      "last_modified": "2026-11-26T00:57:12+00:00",
+      "sha256": "740f33bbd11c276f6e54787e2562b36f510283e82e9f8f2931b5b1ace790484f",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/summaries/domain_consensus_outliers.csv",
+      "version_id": null
+    },
+    "domains": {
+      "bytes": 128970989,
+      "etag": "\"04abff0e66fe67e6369c7a7eadcf7f59\"",
+      "last_modified": "2026-11-25T19:14:56+00:00",
+      "sha256": "2eba9cf177c156d696b83d6a3533787f34c4d35e954133b4f66acb7b7de810e8",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/summaries/domain_index.csv",
+      "version_id": null
+    },
+    "excluded": {
+      "bytes": 247,
+      "etag": "\"eebcc615bdabfdbb3d0888f9c7997c6b\"",
+      "last_modified": "2026-11-24T04:17:21+00:00",
+      "sha256": "0088e19f5cd9f5f6193d075b4b69a23cdd0ac176fe5f3e274f048fe5bda3fc9a",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/provenance/excluded_ogs.tsv",
+      "version_id": null
+    },
+    "exit_code": {
+      "bytes": 2,
+      "etag": "\"897316929176464ebc9ad085f31e7284\"",
+      "last_modified": "2026-11-27T05:05:50+00:00",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/provenance/exit-code.txt",
+      "version_id": null
+    },
+    "families": {
+      "bytes": 499861,
+      "etag": "\"a53cb2c5a753d0c0ba383945308d5a65\"",
+      "last_modified": "2026-04-21T23:42:47+00:00",
+      "sha256": "de9c992c3585471a477e06c766c77c9128b09ea30145985cce983d60c795c209",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/all_ogs_counts.csv",
+      "version_id": "E2.oDEuK_Iq7JfPMD5FQLLL3fhkWPN92"
+    },
+    "gene_core": {
+      "bytes": 171441,
+      "etag": "\"e3dde6aba3fefedba46d3687ef64a5f8\"",
+      "last_modified": "2026-04-22T00:03:53+00:00",
+      "sha256": "3cec129a86939c64bb1268808210819bd2a6f84c98fa4c04bfb0e7d3b010075e",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/genetree_core_ogs_counts.csv",
+      "version_id": "9ymZ.JxDdVcuUm.0hSTRvei63e2.Vmop"
+    },
+    "msa_complexity": {
+      "bytes": 4415270,
+      "etag": "\"236807ad0390f935ccb60eeb13a00c95\"",
+      "last_modified": "2026-11-26T00:57:16+00:00",
+      "sha256": "4b02a3588229f4e1fde840ca4f573fa2504c08efc8ec721fea3930db88b114ba",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/summaries/msa_complexity_index.csv",
+      "version_id": null
+    },
+    "patristic_peripherality": {
+      "bytes": 1455883,
+      "etag": "\"e0db82afab7da41257f001d9ca04bbc2\"",
+      "last_modified": "2026-11-26T01:03:48+00:00",
+      "sha256": "87d99474f6810b39cc097e9084ad4c6821ca29eccd27d162c9926281918af4ea",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/summaries/patristic_peripherality_index.csv",
+      "version_id": null
+    },
+    "pipeline_commit": {
+      "bytes": 41,
+      "etag": "\"c1d2e7484bf3d1cbb081f6816f856802\"",
+      "last_modified": "2026-11-24T04:17:23+00:00",
+      "sha256": "3f2bce1fe9ea4d3be33b356592ee0e31eff96d51cf2054ced214e553f52cff09",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/provenance/git-commit.txt",
+      "version_id": null
+    },
+    "pipeline_config": {
+      "bytes": 8172,
+      "etag": "\"7ef095b817fc10fbae30236cc6724b78\"",
+      "last_modified": "2026-11-24T04:17:22+00:00",
+      "sha256": "9862b3d5c8b4d258902b34e3a8b10c8bd4c1d363a8b73a5fb1faf67c5bd9c872",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/provenance/pipeline.yaml",
+      "version_id": null
+    },
+    "run_manifest": {
+      "bytes": 2647,
+      "etag": "\"a72852339c7a0daafc6bc5cf089a0bd1\"",
+      "last_modified": "2026-11-24T04:44:33+00:00",
+      "sha256": "e6e4887bda962f6043a71be65d02ed4ed61577057ce8572b204c336d00002d3b",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/provenance/manifest.json",
+      "version_id": null
+    },
+    "run_validation": {
+      "bytes": 675,
+      "etag": "\"adfc8cd524aade222279aa0db0fa725c\"",
+      "last_modified": "2026-11-27T05:06:09+00:00",
+      "sha256": "dfacdc2e470ce52dccd7085b1bc4bde80ebcd3757b05a49c9ef121177c42b17c",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/provenance/validation.json",
+      "version_id": null
+    },
+    "samples": {
+      "bytes": 6252,
+      "etag": "\"5504310947936ac54d54e0e23b8871e7\"",
+      "last_modified": "2026-04-21T22:46:11+00:00",
+      "sha256": "a1084d3d455cac6408cb4af748e52032ede783f800ce630a8ea67f9ccb88f2a0",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/pipeline_info/complete_samplesheet.valid.csv",
+      "version_id": "QFdNQsd0e41sSCTYqyPKCtEu.LCE8Ph3"
+    },
+    "species_core": {
+      "bytes": 195550,
+      "etag": "\"2404d4d381f30cb0d97c42b211e53da0\"",
+      "last_modified": "2026-04-22T00:25:28+00:00",
+      "sha256": "2e3352d311970e212bf21fd805ba3a16368997bfe6bee3fc5cfed0b0534a7daa",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/spptree_core_ogs_counts.csv",
+      "version_id": "X6gLg1cEHmqd32yy7imuIl7P27TrjB6N"
+    },
+    "structural_alignment": {
+      "bytes": 2753576,
+      "etag": "\"bfbbcc028c4bdcebe6182b86764e0991\"",
+      "last_modified": "2026-11-26T11:07:08+00:00",
+      "sha256": "7b80a4fac2c5a4ca7e8ac73285de32a06d70ff915201b21c0721f03216ff03f8",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/summaries/og_structural_alignment_index.csv",
+      "version_id": null
+    },
+    "structural_peripherality": {
+      "bytes": 3289980,
+      "etag": "\"1944d6196ae0e0aa0f9b0f24b4304193\"",
+      "last_modified": "2026-11-26T00:40:17+00:00",
+      "sha256": "7e346ea8a1aa19c99d1b06f333dfe235c65c3b2c7dfd5d1c28c6ce6a3b6b9aee",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/summaries/structural_peripherality_index.csv",
+      "version_id": null
+    },
+    "submitted": {
+      "bytes": 165300,
+      "etag": "\"3469a01fabef2b19b0d1e565d5b0ff68\"",
+      "last_modified": "2026-11-24T04:17:20+00:00",
+      "sha256": "b13dde1ec14a5090f73669098bbd05bb1a44c847e1a8af33070aeae65fd34ff4",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/provenance/ogs.txt",
+      "version_id": null
+    },
+    "supervisor": {
+      "bytes": 261,
+      "etag": "\"79fccbcd2eacfe3dd9897deb20e550b5\"",
+      "last_modified": "2026-11-27T05:06:11+00:00",
+      "sha256": "66c731624158964c16e265af621e2b99554ec243a987caa3f89ecb6d06595f50",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/provenance/supervisor-status.json",
+      "version_id": null
+    },
+    "tm_scores": {
+      "bytes": 1438003,
+      "etag": "\"06f484b58cce280f7e7d95963394f1a9\"",
+      "last_modified": "2026-11-26T10:01:55+00:00",
+      "sha256": "b241883b54bf2422143804437f2b89ffe553a730cc7cb0b7698c029885caff67",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/summaries/tm_run_summary.csv",
+      "version_id": null
+    },
+    "whole_protein_properties": {
+      "bytes": 1347101,
+      "etag": "\"76fad692472da2cdb19f66137828252f\"",
+      "last_modified": "2026-11-26T00:31:29+00:00",
+      "sha256": "66947b1610d3e8741ee25d7bff0f73ec191bf3c629efc2b266de395a4c80f349",
+      "uri": "s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/2026_11_all16530_main_b311b1d/summaries/properties_outlier_index.csv",
+      "version_id": null
+    }
+  },
+  "summary_inventory": [
+    "domain_consensus_outliers.csv",
+    "domain_index.csv",
+    "domain_scoping_index.csv",
+    "domain_vs_og_rf.csv",
+    "msa_complexity_index.csv",
+    "og_discordance_summary.csv",
+    "og_structural_alignment_index.csv",
+    "patristic_peripherality_index.csv",
+    "properties_outlier_index.csv",
+    "structural_peripherality_index.csv",
+    "tm_run_summary.csv"
+  ]
+}

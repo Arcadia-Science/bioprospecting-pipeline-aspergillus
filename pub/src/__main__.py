@@ -1,0 +1,28 @@
+"""Fetch pinned inputs or rebuild the publication HTML entirely offline."""
+
+from __future__ import annotations
+import argparse
+from pathlib import Path
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=["fetch", "build"])
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    if args.command == "fetch":
+        import boto3
+
+        from .sources import fetch_sources
+
+        lock = fetch_sources(root, boto3.client("s3"))
+        print(f"Pinned {len(lock['sources'])} source files")
+    else:
+        from .report import build
+
+        stats = build(root)
+        print(f"Built local report {root / 'private/index.html'}: {stats['counts']}")
+
+
+if __name__ == "__main__":
+    main()
