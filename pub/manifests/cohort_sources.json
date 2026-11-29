@@ -1,0 +1,16 @@
+{
+  "captured_utc": "2026-11-29T01:23:04.934212+00:00",
+  "config_sha256": "ed994e30260c5befcccf1ebc91540878491efade6fb001de03fec726a3784270",
+  "counts_by_kind": {
+    "pairs": 11220,
+    "properties": 14231
+  },
+  "object_count": 25451,
+  "objects_sha256": "c49449c3bf63207a6c98d112ab55aee76f90e74c5803c7e8344196e090ef7808",
+  "schema_version": 1,
+  "source_locks": {
+    "coverage_sources.json": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
+    "sources.json": "9e77b70a250205e6728b0a62df7ee374e1bc1c4499785a5d2069da6e3167dec3"
+  },
+  "total_source_bytes": 7895508579
+}

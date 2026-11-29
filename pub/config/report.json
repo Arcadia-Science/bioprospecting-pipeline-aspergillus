@@ -647,6 +647,106 @@
         "/cases/2/og": "OG0008601",
         "/cases/2/sensitivity/2/tm_min": 0.9
       }
+    },
+    "cohort_contexts": {
+      "source": "cohort.json",
+      "pointer": "/inventory/contexts",
+      "format": "integer"
+    },
+    "cohort_groups": {
+      "source": "cohort.json",
+      "pointer": "/analyzed/groups",
+      "format": "integer"
+    },
+    "cohort_ogs": {
+      "source": "cohort.json",
+      "pointer": "/analyzed/ogs",
+      "format": "integer"
+    },
+    "cohort_pairs": {
+      "source": "cohort.json",
+      "pointer": "/analyzed/eligible_pairs",
+      "format": "integer"
+    },
+    "cohort_contrast_groups": {
+      "source": "cohort.json",
+      "pointer": "/patterns/six_properties/contrast/groups",
+      "format": "integer"
+    },
+    "cohort_contrast_ogs": {
+      "source": "cohort.json",
+      "pointer": "/patterns/six_properties/contrast/ogs",
+      "format": "integer"
+    },
+    "cohort_retention_groups": {
+      "source": "cohort.json",
+      "pointer": "/patterns/six_properties/retention/groups",
+      "format": "integer"
+    },
+    "cohort_retention_ogs": {
+      "source": "cohort.json",
+      "pointer": "/patterns/six_properties/retention/ogs",
+      "format": "integer"
+    },
+    "cohort_sequence_contrast_groups": {
+      "source": "cohort.json",
+      "pointer": "/patterns/sequence_only/contrast/groups",
+      "format": "integer"
+    },
+    "cohort_sequence_retention_groups": {
+      "source": "cohort.json",
+      "pointer": "/patterns/sequence_only/retention/groups",
+      "format": "integer"
+    },
+    "cohort_shared_contrast_groups": {
+      "source": "cohort.json",
+      "pointer": "/overlap/contrast/groups",
+      "format": "integer"
+    },
+    "cohort_shared_retention_groups": {
+      "source": "cohort.json",
+      "pointer": "/overlap/retention/groups",
+      "format": "integer"
+    },
+    "cohort_contrast_gravy_kyte_doolittle_median": {
+      "source": "cohort.json",
+      "pointer": "/patterns/six_properties/contrast/group_median_abs_differences/gravy_kyte_doolittle/0.5",
+      "format": "decimal3"
+    },
+    "cohort_contrast_isoelectric_point_median": {
+      "source": "cohort.json",
+      "pointer": "/patterns/six_properties/contrast/group_median_abs_differences/isoelectric_point/0.5",
+      "format": "decimal3"
+    },
+    "cohort_retention_gravy_kyte_doolittle_median": {
+      "source": "cohort.json",
+      "pointer": "/patterns/six_properties/retention/group_median_abs_differences/gravy_kyte_doolittle/0.5",
+      "format": "decimal3"
+    },
+    "cohort_retention_isoelectric_point_median": {
+      "source": "cohort.json",
+      "pointer": "/patterns/six_properties/retention/group_median_abs_differences/isoelectric_point/0.5",
+      "format": "decimal3"
+    },
+    "cohort_contrast_shared_pairs": {
+      "source": "cohort.json",
+      "pointer": "/overlap/contrast/pairs",
+      "format": "integer"
+    },
+    "cohort_contrast_six_pairs": {
+      "source": "cohort.json",
+      "pointer": "/patterns/six_properties/contrast/pairs",
+      "format": "integer"
+    },
+    "cohort_retention_shared_pairs": {
+      "source": "cohort.json",
+      "pointer": "/overlap/retention/pairs",
+      "format": "integer"
+    },
+    "cohort_retention_six_pairs": {
+      "source": "cohort.json",
+      "pointer": "/patterns/six_properties/retention/pairs",
+      "format": "integer"
     }
   },
   "figures": [
@@ -684,6 +784,16 @@
       "label": "Figure 5B",
       "asset": "case-cross-level-pairs",
       "stage": "downstream"
+    },
+    {
+      "label": "Figure 6",
+      "asset": "cohort-comparison-coverage",
+      "stage": "cohort"
+    },
+    {
+      "label": "Figure 7",
+      "asset": "cohort-comparison-effects",
+      "stage": "cohort"
     },
     {
       "label": "Figure S1",

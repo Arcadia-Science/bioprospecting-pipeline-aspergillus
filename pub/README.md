@@ -13,6 +13,7 @@ python -m pub.src fetch-noveltree
 python -m pub.src fetch-coverage
 python -m pub.src fetch-outliers
 python -m pub.src fetch-cases
+python -m pub.src fetch-cohort
 python -m pub.src build
 pytest pub/tests/ -q
 ```
@@ -129,6 +130,42 @@ contrast and retention; they do not demonstrate functional novelty, conserved
 function or convergence. Pairs sharing proteins are not independent samples.
 Outputs are `stats/downstream.json`, `manifests/downstream_figures.json`, two
 standalone figures and ignored CSV.gz downloads.
+
+The run-wide comparison stage extends these exploratory pair rules to saved
+exact-domain tables across the passed cohort. Fetch its immutable inputs once:
+
+```sh
+python -m pub.src fetch-cohort
+python -m pub.src build
+```
+
+The current snapshot adds 25,451 files (7.90 GB) to the ignored content-addressed
+cache. `manifests/cohort_sources.json` and its compressed object inventory pin
+source versions/checksums, the configuration and upstream source locks. Interrupted
+fetches resume the frozen inventory; offline builds never refresh S3 listings.
+
+`config/cohort.json` declares eligibility and comparison thresholds. Joins preserve
+exact domain copies and check property IDs/spans against assignment manifests.
+Groups require at least ten eligible members, finite raw properties and saved
+physicochemical/structural scores, unambiguous structured assignments, and no
+structural length-filter flag. Missing tables, too few eligible members, missing
+similarities and absent pairs stay explicit. Pair identities, ranges and TM
+normalization arithmetic are validated; sequence identities are taken from saved
+outputs, without the independent alignment replay used for the four examples.
+
+This broader screen does **not** reproduce the worked examples' full-model or
+confidence-restricted surface checks. It compares six saved raw properties with
+a four-sequence-property sensitivity metric on the same members and pairs.
+Relative distances use tied within-group ranks; constant features contribute zero,
+and all-constant metrics cannot produce either pattern. Counts include pairs,
+distinct member-domain endpoints, exact groups and OGs. Raw-effect distributions
+weight each qualifying domain group once. These are descriptive comparisons,
+not functional evidence or independent discoveries.
+
+Outputs are `stats/cohort.json`, `manifests/cohort_figures.json` and two standalone
+figure sets. The complete context/status ledger and one illustrative pair per
+metric/pattern/group remain in ignored `exports/cohort-groups.jsonl.gz` and
+`exports/cohort-examples.csv.gz`, embedded only in the local report.
 
 `config/report.json` assigns figure numbers and binds local template statistics
 to JSON pointers in audited summaries. Use `{{STAT:claim_id}}` and

@@ -15,13 +15,22 @@ def main() -> None:
             "fetch-coverage",
             "fetch-outliers",
             "fetch-cases",
+            "fetch-cohort",
             "build",
             "export-figures",
         ],
     )
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    if args.command == "export-figures":
+    if args.command == "fetch-cohort":
+        import boto3
+        from botocore.config import Config
+
+        from .cohort_sources import fetch_cohort
+
+        lock = fetch_cohort(root, boto3.client("s3", config=Config(max_pool_connections=32)))
+        print(f"Pinned {lock['object_count']:,} cohort source files")
+    elif args.command == "export-figures":
         from .figure_bundle import export_figures
 
         print(export_figures(root))
