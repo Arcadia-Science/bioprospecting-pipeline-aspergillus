@@ -144,3 +144,30 @@ def test_symlink_is_not_an_approved_figure(assembled):
     path.symlink_to(actual)
     with pytest.raises(ValueError, match="regular local file"):
         assembly.collect(assembled)
+
+
+def test_private_takeaway_precedes_caption_and_binds_statistics(assembled):
+    ledger = assembly.collect(assembled)
+    caption = assembly.annotate_figures(
+        '<figure><img alt="plot" src="data:image/svg+xml;base64,abc">'
+        "<figcaption>Technical detail.</figcaption></figure>",
+        ledger,
+    )
+    definition = (
+        '<template data-figure-takehome="plot">Private takeaway: {{STAT:count}} & units.</template>'
+    )
+    rendered, n = assembly.figure_takehomes(definition + caption, ledger)
+    rendered = assembly.expand(rendered, ledger)
+    assert n == 1 and "<template" not in rendered
+    assert '<strong class="figure-takehome">Private takeaway:' in rendered
+    assert rendered.index("Private takeaway") < rendered.index("Technical detail")
+    assert "1,234" in rendered and "&amp; units" in rendered
+    assert "Private takeaway" not in (assembled / "stats/report.json").read_text()
+    for bad in (
+        definition + definition,
+        definition.replace('"plot"', '"unknown"'),
+        '<template data-figure-takehome="plot"> </template>',
+    ):
+        with pytest.raises(ValueError):
+            assembly.figure_takehomes(bad + caption, ledger)
+    assert assembly.figure_takehomes(caption, ledger) == (caption, 0)

@@ -277,11 +277,13 @@ def build(root: Path) -> dict:
             raise ValueError(f"Expected one template token {token}")
         rendered = rendered.replace(token, value)
     if assembly_ledger is not None:
-        from .assembly import audit_rendered, expand
+        from .assembly import audit_rendered, expand, figure_takehomes
 
+        rendered, takehome_count = figure_takehomes(rendered, assembly_ledger)
         rendered = expand(rendered, assembly_ledger)
         assembly_record = {
             "ledger_sha256": sha256(root / "stats/report.json"),
+            "figure_takehomes": takehome_count,
             **audit_rendered(rendered, assembly_ledger),
         }
     private.mkdir(parents=True, exist_ok=True)

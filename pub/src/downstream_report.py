@@ -11,6 +11,7 @@ from asp_core.artifacts import sha256
 
 from .downstream import analyze
 from .downstream_figures import FIGURES, make_figures
+from .outlier_figures import LABELS
 from .sources import write_json
 
 
@@ -38,6 +39,8 @@ def build_downstream(root):
                 "sources.py",
                 "case_sources.py",
                 "outliers.py",
+                "outlier_figures.py",
+                "observation_summary.py",
             )
         },
         shared_code={
@@ -62,6 +65,48 @@ def build_downstream(root):
         "these comparisons.</p>"
     )
     cfg = stats["rules"]
+    readout = stats["observation_summary"]
+    panel += "<details><summary>Counting units and raw effects behind the interpretation</summary>"
+    panel += html_table(
+        ["Screen", "Flagged / scored member-domains", "Flagged (%)"],
+        [
+            [
+                LABELS[s],
+                f"{r['flagged']:,} / {r['scored']:,}",
+                "NA" if r["flagged_percent"] is None else f"{r['flagged_percent']:.2f}",
+            ]
+            for s, r in readout["screening"]["screens"].items()
+        ],
+    )
+    panel += html_table(
+        [
+            "Pair rule",
+            "Passing pairs / sequence-structure eligible pairs",
+            "Distinct member-domains",
+            "Families",
+            "Median absolute GRAVY / pI difference",
+        ],
+        [
+            [
+                "Property-rank contrast"
+                if k == "divergent_properties"
+                else "Property-rank retention",
+                f"{r['pairs']:,} / {r['eligible_sequence_structure_pairs']:,}",
+                r["member_domains"],
+                r["families"],
+                " / ".join(
+                    "NA" if (v := r["absolute_differences"][p]["median"]) is None else f"{v:.3f}"
+                    for p in ("gravy_kyte_doolittle", "isoelectric_point")
+                ),
+            ]
+            for k, r in readout["pair_patterns"].items()
+        ],
+    )
+    panel += "<p>Pair-rule counts refer only to the four selected cohorts. The denominator "
+    panel += "passes the sequence and structure criteria before the property rule is applied. "
+    panel += "Raw-effect medians weight pairs, including repeated proteins; they are not "
+    panel += "independent measurements. A zero eligible denominator means unavailable, not "
+    panel += "a measured zero rate.</p></details>"
     captions = [
         "All original families are partitioned into exclusive states at left. The UpSet "
         "matrix gives exact combinations of domain-group contents, counting each OG once. "

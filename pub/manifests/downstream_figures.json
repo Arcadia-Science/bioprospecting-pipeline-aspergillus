@@ -1,10 +1,12 @@
 {
   "code": {
     "case_sources.py": "c852fe9cdd6104cd12367ad05b53eef477f3e6549eb9909aedeb4ca2d43ee701",
-    "downstream.py": "23921055cebffeb3b2dd87cac6ee58ef87dbb8207aa2ffd4b0f55c28ac111531",
+    "downstream.py": "50bf1c4daf021c6247bcf59071c4c93d069fd5aa68f14ac1a47d04d8993422c7",
     "downstream_figures.py": "e712beeb593d897fbb253a07f4e273ad76bd1392957a2952999d8613c61b924f",
-    "downstream_report.py": "33445c3ec41ae81fbbb318aeca5ccf9162df58aa39d7353fecfb7bf36b3f21b7",
+    "downstream_report.py": "62ebba359389f103220dfac1e1bb98db0ffda75647bb80b7daf678c808067b17",
     "noveltree_figures.py": "3b8cd22708a0ee43f8b024338a23f4c36e2c7afd27bf7059b4911bf0ef3b5d71",
+    "observation_summary.py": "eff1429496b06ff2546b9877bd784f04a45b34582d7c5f30f42290855e14b013",
+    "outlier_figures.py": "704cdbd4342362366287d8d0f21fc67bd5ffe688f5f4d17999a7a6375beae205",
     "outliers.py": "26e9420be8560602bab2d72caa0cdd75dac7b6d60889217776eb4dd894ba8a66",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
     "style.py": "f6581bb70705d92c3952c06a2bd5a7c7b75f97632804f00498adc1dd49bf4e86"
@@ -67,5 +69,5 @@
     "tm_scores": "5c4c993a87340c3c3272b11e1b0651966387b941a25ce1613c5d19f68b9b3942"
   },
   "shared_style_sha256": "20065f4d57de47c5df757cd0f1d7c89f8ec743df98b0d06e3d8c0bc825239501",
-  "stats_sha256": "fb9e25278d13b3f5010eae838e7f3f2103d8366ce310ebbc171b1644f2676cd4"
+  "stats_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2"
 }
