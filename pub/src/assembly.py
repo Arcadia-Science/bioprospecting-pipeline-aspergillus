@@ -1,0 +1,206 @@
+"""Bind local report numbers and figure references to verified publication outputs."""
+
+from __future__ import annotations
+import html
+import json
+import math
+import re
+from html.parser import HTMLParser
+
+from asp_core.artifacts import sha256
+
+from .sources import write_json
+
+STAGES = ("noveltree", "coverage", "outlier", "case", "downstream")
+FORMATS = {"integer": ",d", "decimal1": ".1f", "decimal2": ".2f", "decimal3": ".3f", "text": ""}
+
+
+def pointer(document, path):
+    if not path.startswith("/"):
+        raise ValueError("Statistic pointers must start with /")
+    for part in path[1:].split("/"):
+        part = part.replace("~1", "/").replace("~0", "~")
+        document = document[int(part)] if isinstance(document, list) else document[part]
+    return document
+
+
+def collect(root):
+    config = json.loads((root / "config/report.json").read_text())
+    if config["schema_version"] != 1:
+        raise ValueError("Unsupported report configuration")
+    claims, figures = {}, []
+    for key, item in config["claims"].items():
+        if not re.fullmatch(r"[a-z0-9_]+", key) or not re.fullmatch(
+            r"[a-z]+\.json", item["source"]
+        ):
+            raise ValueError("Invalid claim identity or statistics source")
+        path = root / "stats" / item["source"]
+        data = json.loads(path.read_text())
+        for location, expected in item.get("requires", {}).items():
+            if pointer(data, location) != expected:
+                raise ValueError(f"Claim context changed: {key}")
+        value = pointer(data, item["pointer"])
+        kind = item["format"]
+        if kind not in FORMATS or isinstance(value, bool | list | dict) or value is None:
+            raise ValueError(f"Invalid report statistic: {key}")
+        if kind == "text":
+            if not isinstance(value, str):
+                raise ValueError("Text claim requires a string")
+        elif not isinstance(value, int | float) or not math.isfinite(value):
+            raise ValueError("Numeric claim requires a finite number")
+        if kind == "integer":
+            if int(value) != value:
+                raise ValueError("Integer claim would lose precision")
+            value = int(value)
+        claims[key] = {
+            **item,
+            "value": value,
+            "display": format(value, FORMATS[kind]),
+            "source_sha256": sha256(path),
+        }
+    seen = set()
+    for item in config["figures"]:
+        asset, stage, label = item["asset"], item["stage"], item["label"]
+        if stage not in STAGES or not re.fullmatch(r"[a-z0-9-]+", asset):
+            raise ValueError("Invalid figure identity")
+        if asset in seen or any(f["label"] == label for f in figures):
+            raise ValueError("Duplicate figure label or asset")
+        seen.add(asset)
+        manifest_path = root / "manifests" / f"{stage}_figures.json"
+        manifest = json.loads(manifest_path.read_text())
+        files = {}
+        for suffix in ("svg", "pdf", "png"):
+            name = f"{asset}.{suffix}"
+            path = root / "figures" / name
+            if path.is_symlink() or not path.is_file():
+                raise ValueError(f"Figure must be a regular local file: {name}")
+            expected = manifest["figure_files"][name]
+            if path.stat().st_size != expected["bytes"] or sha256(path) != expected["sha256"]:
+                raise ValueError(f"Figure checksum differs from generating manifest: {name}")
+            files[name] = expected
+        figures.append({**item, "manifest_sha256": sha256(manifest_path), "files": files})
+    registered = {f["asset"] + "." + s for f in figures for s in ("svg", "pdf", "png")}
+    recorded = {
+        name
+        for stage in STAGES
+        for name in json.loads((root / "manifests" / f"{stage}_figures.json").read_text())[
+            "figure_files"
+        ]
+    }
+    if registered != recorded:
+        raise ValueError("Figure catalogue does not account for every generated figure")
+    ledger = dict(
+        schema_version=1,
+        config_sha256=sha256(root / "config/report.json"),
+        claims=claims,
+        figures=figures,
+    )
+    write_json(root / "stats/report.json", ledger)
+    return ledger
+
+
+def annotate_figures(panel, ledger):
+    """Number existing embedded figures once, without duplicating image payloads."""
+    for f in ledger["figures"]:
+        asset = f["asset"]
+        pattern = rf'(<figure\b[^>]*>)(<img\b[^>]*alt="{re.escape(asset)}"[^>]*>)(<figcaption>)'
+
+        def replace(match, f=f):
+            opening = match[1].replace("<figure", f'<figure id="figure-{f["asset"]}"', 1)
+            return opening + match[2] + match[3] + f'<strong>{html.escape(f["label"])}.</strong> '
+
+        panel, n = re.subn(pattern, replace, panel)
+        if n != 1:
+            raise ValueError(f"Expected one rendered figure for {asset}; got {n}")
+    return panel
+
+
+def expand(template, ledger):
+    def claim(match):
+        key = match[1]
+        if key not in ledger["claims"]:
+            raise ValueError(f"Unknown report claim: {key}")
+        c = ledger["claims"][key]
+        title = html.escape(c["source"] + "#" + c["pointer"], quote=True)
+        return f'<span data-claim="{key}" title="{title}">{html.escape(c["display"])}</span>'
+
+    template = re.sub(r"\{\{STAT:([a-z0-9_]+)\}\}", claim, template)
+    figures = {f["asset"]: f for f in ledger["figures"]}
+
+    def figure(match):
+        key = match[1]
+        if key not in figures:
+            raise ValueError(f"Unknown figure reference: {key}")
+        return f'<a href="#figure-{key}">{html.escape(figures[key]["label"])}</a>'
+
+    template = re.sub(r"\{\{FIG:([a-z0-9-]+)\}\}", figure, template)
+    if "{{" in template or "}}" in template:
+        raise ValueError("Unresolved report template token")
+    return template
+
+
+class ReportAudit(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ids, self.links, self.images, self.claims = [], [], [], []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if "id" in a:
+            self.ids.append(a["id"])
+        if tag == "a" and a.get("href", "").startswith("#"):
+            self.links.append(a["href"][1:])
+        if tag == "img":
+            self.images.append(a.get("src", ""))
+        if "data-claim" in a:
+            self.claims.append(a["data-claim"])
+
+
+def audit_rendered(text, ledger):
+    doc = ReportAudit()
+    doc.feed(text)
+    if len(doc.ids) != len(set(doc.ids)) or not set(doc.links).issubset(doc.ids):
+        raise ValueError("Duplicate IDs or broken report anchors")
+    if any(not src.startswith("data:image/") for src in doc.images):
+        raise ValueError("Report figures must be embedded for offline reading")
+    if any("figure-" + f["asset"] not in doc.ids for f in ledger["figures"]):
+        raise ValueError("Missing registered figure in rendered report")
+    return dict(
+        claim_occurrences=len(doc.claims),
+        distinct_claims=len(set(doc.claims)),
+        embedded_images=len(doc.images),
+        figures=len(ledger["figures"]),
+    )
+
+
+def catalogue_panel(root, ledger):
+    from .report import download, html_table
+
+    panel = '<section id="figure-index"><h2>Figure and statistic index</h2>'
+    panel += "<p>Figure numbering is shared by the report and the figure-only export. "
+    panel += "The statistic ledger records each template value and its source pointer.</p>"
+    panel += (
+        "<ul>"
+        + "".join(
+            f'<li><a href="#figure-{f["asset"]}">{html.escape(f["label"])}: '
+            f'{html.escape(f["asset"])}</a></li>'
+            for f in ledger["figures"]
+        )
+        + "</ul>"
+    )
+    panel += "<details><summary>Audited template values</summary>"
+    panel += html_table(
+        ["ID", "Value", "Source"],
+        [[k, c["display"], c["source"] + "#" + c["pointer"]] for k, c in ledger["claims"].items()],
+    )
+    panel += (
+        "</details><p>"
+        + download(
+            "report-statistics.json",
+            (root / "stats/report.json").read_bytes(),
+            "application/json",
+            "Statistic and figure ledger (JSON)",
+        )
+        + "</p></section>"
+    )
+    return panel

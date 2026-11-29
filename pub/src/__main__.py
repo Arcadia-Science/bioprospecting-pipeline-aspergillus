@@ -16,11 +16,16 @@ def main() -> None:
             "fetch-outliers",
             "fetch-cases",
             "build",
+            "export-figures",
         ],
     )
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    if args.command == "fetch-cases":
+    if args.command == "export-figures":
+        from .figure_bundle import export_figures
+
+        print(export_figures(root))
+    elif args.command == "fetch-cases":
         import boto3
 
         from .cases import fetch_cases
