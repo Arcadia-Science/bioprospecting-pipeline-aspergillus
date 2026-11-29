@@ -304,6 +304,316 @@
       "source_sha256": "4d4c2bb1e34b7ed55ea13c0044ea36364dd1ced981b2f9a677b21d38ec116fa5",
       "value": 30
     },
+    "checked_hydrophobicity_a_confidence": {
+      "display": "75.6",
+      "format": "decimal1",
+      "pointer": "/examples/0/records/0/confidence/domain_mean_plddt",
+      "requires": {
+        "/examples/0/records/0/accession": "A0A1E3BAE5"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 75.58869565217391
+    },
+    "checked_hydrophobicity_a_confident_fraction": {
+      "display": "73.9%",
+      "format": "percentage1",
+      "pointer": "/examples/0/records/0/confidence/domain_confident_fraction",
+      "requires": {
+        "/examples/0/records/0/accession": "A0A1E3BAE5"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.7391304347826086
+    },
+    "checked_hydrophobicity_coverage": {
+      "display": "91.3%",
+      "format": "percentage1",
+      "pointer": "/examples/0/evidence/aligned_fraction_of_longer",
+      "requires": {
+        "/examples/0/role": "hydrophobicity_contrast"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.9130434782608695
+    },
+    "checked_hydrophobicity_gravy_domain": {
+      "display": "0.522",
+      "format": "decimal3",
+      "pointer": "/examples/0/absolute_differences/domain/gravy_kyte_doolittle",
+      "requires": {
+        "/examples/0/role": "hydrophobicity_contrast"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.5216011042097999
+    },
+    "checked_hydrophobicity_gravy_full": {
+      "display": "0.120",
+      "format": "decimal3",
+      "pointer": "/examples/0/absolute_differences/full/gravy_kyte_doolittle",
+      "requires": {
+        "/examples/0/role": "hydrophobicity_contrast"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.12012822113983597
+    },
+    "checked_hydrophobicity_identity": {
+      "display": "92.1%",
+      "format": "percentage1",
+      "pointer": "/examples/0/evidence/shorter_identity",
+      "requires": {
+        "/examples/0/role": "hydrophobicity_contrast"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.9206349206349206
+    },
+    "checked_hydrophobicity_og": {
+      "display": "OG0004633",
+      "format": "text",
+      "pointer": "/examples/0/og",
+      "requires": {
+        "/examples/0/role": "hydrophobicity_contrast"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": "OG0004633"
+    },
+    "checked_hydrophobicity_pi_domain": {
+      "display": "0.51",
+      "format": "decimal2",
+      "pointer": "/examples/0/absolute_differences/domain/isoelectric_point",
+      "requires": {
+        "/examples/0/role": "hydrophobicity_contrast"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.5069793701171861
+    },
+    "checked_hydrophobicity_pi_full": {
+      "display": "0.26",
+      "format": "decimal2",
+      "pointer": "/examples/0/absolute_differences/full/isoelectric_point",
+      "requires": {
+        "/examples/0/role": "hydrophobicity_contrast"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.2616771697998068
+    },
+    "checked_hydrophobicity_tm": {
+      "display": "0.822",
+      "format": "decimal3",
+      "pointer": "/examples/0/evidence/tm_avg",
+      "requires": {
+        "/examples/0/role": "hydrophobicity_contrast"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.8216032392689943
+    },
+    "checked_pi_confidence_0": {
+      "display": "98.1",
+      "format": "decimal1",
+      "pointer": "/examples/1/records/0/confidence/domain_mean_plddt",
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 98.12656084656084
+    },
+    "checked_pi_confidence_1": {
+      "display": "98.3",
+      "format": "decimal1",
+      "pointer": "/examples/1/records/1/confidence/domain_mean_plddt",
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 98.27775401069518
+    },
+    "checked_pi_coverage": {
+      "display": "98.9%",
+      "format": "percentage1",
+      "pointer": "/examples/1/evidence/aligned_fraction_of_longer",
+      "requires": {
+        "/examples/1/role": "pi_contrast"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.9894179894179894
+    },
+    "checked_pi_gravy_domain": {
+      "display": "0.143",
+      "format": "decimal3",
+      "pointer": "/examples/1/absolute_differences/domain/gravy_kyte_doolittle",
+      "requires": {
+        "/examples/1/role": "pi_contrast"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.14289958407605463
+    },
+    "checked_pi_gravy_full": {
+      "display": "0.143",
+      "format": "decimal3",
+      "pointer": "/examples/1/absolute_differences/full/gravy_kyte_doolittle",
+      "requires": {
+        "/examples/1/role": "pi_contrast"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.1433651477832512
+    },
+    "checked_pi_identity": {
+      "display": "80.7%",
+      "format": "percentage1",
+      "pointer": "/examples/1/evidence/shorter_identity",
+      "requires": {
+        "/examples/1/role": "pi_contrast"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.8074866310160428
+    },
+    "checked_pi_og": {
+      "display": "OG0000419",
+      "format": "text",
+      "pointer": "/examples/1/og",
+      "requires": {
+        "/examples/1/role": "pi_contrast"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": "OG0000419"
+    },
+    "checked_pi_pi_domain": {
+      "display": "4.61",
+      "format": "decimal2",
+      "pointer": "/examples/1/absolute_differences/domain/isoelectric_point",
+      "requires": {
+        "/examples/1/role": "pi_contrast"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 4.613228607177734
+    },
+    "checked_pi_pi_full": {
+      "display": "1.48",
+      "format": "decimal2",
+      "pointer": "/examples/1/absolute_differences/full/isoelectric_point",
+      "requires": {
+        "/examples/1/role": "pi_contrast"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 1.4813377380371087
+    },
+    "checked_pi_tm": {
+      "display": "0.993",
+      "format": "decimal3",
+      "pointer": "/examples/1/evidence/tm_avg",
+      "requires": {
+        "/examples/1/role": "pi_contrast"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.9929115962182393
+    },
+    "checked_rejections": {
+      "display": "10",
+      "format": "integer",
+      "pointer": "/selection/rejected_count",
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 10
+    },
+    "checked_retention_coverage": {
+      "display": "80.3%",
+      "format": "percentage1",
+      "pointer": "/examples/2/evidence/aligned_fraction_of_longer",
+      "requires": {
+        "/examples/2/role": "property_retention"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.8026905829596412
+    },
+    "checked_retention_gravy_domain": {
+      "display": "0.020",
+      "format": "decimal3",
+      "pointer": "/examples/2/absolute_differences/domain/gravy_kyte_doolittle",
+      "requires": {
+        "/examples/2/role": "property_retention"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.01989270430206605
+    },
+    "checked_retention_gravy_full": {
+      "display": "0.033",
+      "format": "decimal3",
+      "pointer": "/examples/2/absolute_differences/full/gravy_kyte_doolittle",
+      "requires": {
+        "/examples/2/role": "property_retention"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.03304809158287138
+    },
+    "checked_retention_identity": {
+      "display": "18.3%",
+      "format": "percentage1",
+      "pointer": "/examples/2/evidence/shorter_identity",
+      "requires": {
+        "/examples/2/role": "property_retention"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.182648401826484
+    },
+    "checked_retention_og": {
+      "display": "OG0008142",
+      "format": "text",
+      "pointer": "/examples/2/og",
+      "requires": {
+        "/examples/2/role": "property_retention"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": "OG0008142"
+    },
+    "checked_retention_pi_domain": {
+      "display": "0.11",
+      "format": "decimal2",
+      "pointer": "/examples/2/absolute_differences/domain/isoelectric_point",
+      "requires": {
+        "/examples/2/role": "property_retention"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.10680046081543004
+    },
+    "checked_retention_pi_full": {
+      "display": "0.18",
+      "format": "decimal2",
+      "pointer": "/examples/2/absolute_differences/full/isoelectric_point",
+      "requires": {
+        "/examples/2/role": "property_retention"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.18484039306640554
+    },
+    "checked_retention_tm": {
+      "display": "0.814",
+      "format": "decimal3",
+      "pointer": "/examples/2/evidence/tm_avg",
+      "requires": {
+        "/examples/2/role": "property_retention"
+      },
+      "source": "pairs.json",
+      "source_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+      "value": 0.814393677698402
+    },
     "cohort_contexts": {
       "display": "14,231",
       "format": "integer",
@@ -463,6 +773,123 @@
       "source": "cohort.json",
       "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
       "value": 1190
+    },
+    "context_a_outside_confidence": {
+      "display": "53.1",
+      "format": "decimal1",
+      "pointer": "/example/records/0/outside_domain/mean_plddt",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      },
+      "source": "context.json",
+      "source_sha256": "fd7c7c68785d73b84ec4bfe9b3477f05db44d531fe5b8dfff4cc64ff66bda98e",
+      "value": 53.14375000000018
+    },
+    "context_a_outside_n": {
+      "display": "8",
+      "format": "integer",
+      "pointer": "/example/records/0/outside_domain/residues",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      },
+      "source": "context.json",
+      "source_sha256": "fd7c7c68785d73b84ec4bfe9b3477f05db44d531fe5b8dfff4cc64ff66bda98e",
+      "value": 8
+    },
+    "context_b_outside_confidence": {
+      "display": "49.2",
+      "format": "decimal1",
+      "pointer": "/example/records/1/outside_domain/mean_plddt",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      },
+      "source": "context.json",
+      "source_sha256": "fd7c7c68785d73b84ec4bfe9b3477f05db44d531fe5b8dfff4cc64ff66bda98e",
+      "value": 49.21971428571425
+    },
+    "context_b_outside_n": {
+      "display": "35",
+      "format": "integer",
+      "pointer": "/example/records/1/outside_domain/residues",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      },
+      "source": "context.json",
+      "source_sha256": "fd7c7c68785d73b84ec4bfe9b3477f05db44d531fe5b8dfff4cc64ff66bda98e",
+      "value": 35
+    },
+    "context_gravy_domain": {
+      "display": "0.005",
+      "format": "decimal3",
+      "pointer": "/example/absolute_differences/domain/gravy_kyte_doolittle",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      },
+      "source": "context.json",
+      "source_sha256": "fd7c7c68785d73b84ec4bfe9b3477f05db44d531fe5b8dfff4cc64ff66bda98e",
+      "value": 0.005319148936170248
+    },
+    "context_gravy_full": {
+      "display": "0.271",
+      "format": "decimal3",
+      "pointer": "/example/absolute_differences/full/gravy_kyte_doolittle",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      },
+      "source": "context.json",
+      "source_sha256": "fd7c7c68785d73b84ec4bfe9b3477f05db44d531fe5b8dfff4cc64ff66bda98e",
+      "value": 0.2706621213507824
+    },
+    "context_identity": {
+      "display": "95.2%",
+      "format": "percentage1",
+      "pointer": "/example/evidence/shorter_identity",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      },
+      "source": "context.json",
+      "source_sha256": "fd7c7c68785d73b84ec4bfe9b3477f05db44d531fe5b8dfff4cc64ff66bda98e",
+      "value": 0.9521276595744681
+    },
+    "context_og": {
+      "display": "OG0000419",
+      "format": "text",
+      "pointer": "/example/og",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      },
+      "source": "context.json",
+      "source_sha256": "fd7c7c68785d73b84ec4bfe9b3477f05db44d531fe5b8dfff4cc64ff66bda98e",
+      "value": "OG0000419"
+    },
+    "context_tm": {
+      "display": "0.999",
+      "format": "decimal3",
+      "pointer": "/example/evidence/tm_avg",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      },
+      "source": "context.json",
+      "source_sha256": "fd7c7c68785d73b84ec4bfe9b3477f05db44d531fe5b8dfff4cc64ff66bda98e",
+      "value": 0.9993338086562608
     },
     "core_union": {
       "display": "16,545",
@@ -1120,7 +1547,7 @@
       "value": 39372
     }
   },
-  "config_sha256": "61fad02ea9e916f374bdc13a4ec92b767ff2736f9f4413c6208e886c5d605fd9",
+  "config_sha256": "934c2a7ba26b8a97100e79d64834f8f0cabf174d10f3e8bdfaf7e46091e5b5c5",
   "figures": [
     {
       "asset": "noveltree-family-landscape",
@@ -1239,7 +1666,7 @@
         }
       },
       "label": "Figure 5A",
-      "manifest_sha256": "223b7cc716c042ef73c4edaa7a8c666ab866c3260d5c59cba7cfbeeb323afa72",
+      "manifest_sha256": "81a87041452cd1f5021b392a73b295f5eb0859f0af23d2dd8cd1aff01c02046b",
       "stage": "case"
     },
     {
@@ -1301,6 +1728,46 @@
       "label": "Figure 7",
       "manifest_sha256": "bcb73d943504e8bd6b6b63a1d505627cf925993a58c871bf009aa175679b432f",
       "stage": "cohort"
+    },
+    {
+      "asset": "checked-pair-properties",
+      "files": {
+        "checked-pair-properties.pdf": {
+          "bytes": 104026,
+          "sha256": "fb6cca2bbd023f692b12731fc1d3dd22afa7d09050df1018ca5e1f4bf64f982a"
+        },
+        "checked-pair-properties.png": {
+          "bytes": 324573,
+          "sha256": "12f3151fc4d178b790d954a8442ea90eaf68b51f6624ac6ad12d3fc94af8b44a"
+        },
+        "checked-pair-properties.svg": {
+          "bytes": 199042,
+          "sha256": "da90223d24aa4a2fa76a0fc3ee839b9ff7b14a50ae674728385bdb023a2ba8b1"
+        }
+      },
+      "label": "Figure 8",
+      "manifest_sha256": "dbb3f4f6b656f5597037e8b50d623f753c12afce228b9dce2c959c228cf7ff1e",
+      "stage": "pair"
+    },
+    {
+      "asset": "domain-context-contrast",
+      "files": {
+        "domain-context-contrast.pdf": {
+          "bytes": 68268,
+          "sha256": "127938a1f9863916db6e843e89ca02a75418e13c80bff260022b4b83a3f3217e"
+        },
+        "domain-context-contrast.png": {
+          "bytes": 128488,
+          "sha256": "0db06269868faa17e9e31eff6b114d691dcf96d80d90b2560d3f5b15b1f457dd"
+        },
+        "domain-context-contrast.svg": {
+          "bytes": 91430,
+          "sha256": "bd03785af75ab7afcd77e841ba0e3578c120e620485a8a654a7677610fb00aa0"
+        }
+      },
+      "label": "Figure 9",
+      "manifest_sha256": "dbb3f4f6b656f5597037e8b50d623f753c12afce228b9dce2c959c228cf7ff1e",
+      "stage": "pair"
     },
     {
       "asset": "noveltree-species-sampling",
@@ -1439,7 +1906,7 @@
         }
       },
       "label": "Figure S7",
-      "manifest_sha256": "223b7cc716c042ef73c4edaa7a8c666ab866c3260d5c59cba7cfbeeb323afa72",
+      "manifest_sha256": "81a87041452cd1f5021b392a73b295f5eb0859f0af23d2dd8cd1aff01c02046b",
       "stage": "case"
     },
     {
@@ -1459,7 +1926,7 @@
         }
       },
       "label": "Figure S8",
-      "manifest_sha256": "223b7cc716c042ef73c4edaa7a8c666ab866c3260d5c59cba7cfbeeb323afa72",
+      "manifest_sha256": "81a87041452cd1f5021b392a73b295f5eb0859f0af23d2dd8cd1aff01c02046b",
       "stage": "case"
     },
     {
@@ -1479,7 +1946,7 @@
         }
       },
       "label": "Figure S9",
-      "manifest_sha256": "223b7cc716c042ef73c4edaa7a8c666ab866c3260d5c59cba7cfbeeb323afa72",
+      "manifest_sha256": "81a87041452cd1f5021b392a73b295f5eb0859f0af23d2dd8cd1aff01c02046b",
       "stage": "case"
     },
     {
@@ -1499,7 +1966,7 @@
         }
       },
       "label": "Figure S10",
-      "manifest_sha256": "223b7cc716c042ef73c4edaa7a8c666ab866c3260d5c59cba7cfbeeb323afa72",
+      "manifest_sha256": "81a87041452cd1f5021b392a73b295f5eb0859f0af23d2dd8cd1aff01c02046b",
       "stage": "case"
     }
   ],

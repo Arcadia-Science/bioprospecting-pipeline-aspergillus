@@ -1,0 +1,43 @@
+{
+  "captured_utc": "2026-11-29T03:43:15.279105+00:00",
+  "config_sha256": "867b8f02a271a0ee6d615aea98f75a6e691dfdb5fa6b9d60100ad3f0494f168b",
+  "missing": {},
+  "objects": {
+    "model:OG0000419:A0A1L9SY94": {
+      "bytes": 127979,
+      "etag": "\"2c7872dced670d28184e4026e573542d\"",
+      "last_modified": "2026-04-29T21:16:05+00:00",
+      "sha256": "41b9c07c1b4bb0e98a92f996123718d3829307cfbfae7ab61869bb48f48202b9",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000184356/A0A1L9SY94.pdb",
+      "version_id": null
+    },
+    "model:OG0000419:A0A7R7XZH3": {
+      "bytes": 142802,
+      "etag": "\"b0ece93159221fa6892d6215aef35115\"",
+      "last_modified": "2026-04-29T20:42:38+00:00",
+      "sha256": "5f09fe7db10d314cb98c67485fb1bde60a6a64b54ecccf13642ea032ba58ff58",
+      "uri": "s3://alphafold-v6-aspergillus-structures/alphafoldv6_structures/UP000654913/A0A7R7XZH3.pdb",
+      "version_id": null
+    }
+  },
+  "schema_version": 1,
+  "selection": [
+    {
+      "acc_a": "A0A1L9SY94",
+      "acc_b": "A0A7R7XZH3",
+      "amplification": 0.26534297241461213,
+      "domain": "domain1",
+      "og": "OG0000419",
+      "rank": 1
+    }
+  ],
+  "source_locks": {
+    "case_sources.json": "81efc08da0523a7ba669da80d1d0a77a5bf7b3bdff202d42877e7617a34c7146",
+    "cohort_figures.json": "bcb73d943504e8bd6b6b63a1d505627cf925993a58c871bf009aa175679b432f",
+    "cohort_sources.json": "6a30d0ad68c9c1cafdabf2dc5b38fcf4183bb86b7f23231bb6f7aa9e66740b6b",
+    "coverage_sources.json": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
+    "noveltree_sources.json": "9a6581af9f350f4bbe7ed8b587030c25458c68881bcc50cb9a5e6b75d68d731d",
+    "pair_sources.json": "737f71b9ab64ffcdc0f82449785d38cdd165c95360308d450239b213382e256e",
+    "sources.json": "9e77b70a250205e6728b0a62df7ee374e1bc1c4499785a5d2069da6e3167dec3"
+  }
+}
