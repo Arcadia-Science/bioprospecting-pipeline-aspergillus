@@ -14,6 +14,7 @@ FIGURES = (
     "case-domain-architecture",
     "case-tree-structure",
 )
+MARKERS = {"focal": "s", "central": "^", "hydrophobicity_contrast": "D", "background": "o"}
 ROLES = {
     "focal": "Focal candidate",
     "central": "Central comparator",
@@ -30,13 +31,13 @@ def make_case_figures(directory, stats, datasets, evidence):
     plt.rcParams.update(
         {
             "svg.hashsalt": "aspergillus-cases-v1",
-            "svg.fonttype": "path",
+            "svg.fonttype": "none",
             "pdf.fonttype": 42,
-            "font.size": 10,
-            "axes.titlesize": 11,
-            "axes.labelsize": 10,
-            "xtick.labelsize": 9,
-            "ytick.labelsize": 9,
+            "font.size": 15,
+            "axes.titlesize": 15,
+            "axes.labelsize": 15,
+            "xtick.labelsize": 14.5,
+            "ytick.labelsize": 14.5,
             "axes.spines.top": False,
             "axes.spines.right": False,
         }
@@ -45,12 +46,12 @@ def make_case_figures(directory, stats, datasets, evidence):
         "focal": style["outlier_z"],
         "central": style["outlier_secondary"],
         "hydrophobicity_contrast": style["outlier_both"],
-        "background": style["grid_muted"],
+        "background": style["bar_edge_nostruct"],
     }
 
     def legend(fig):
         handles = [
-            Line2D([], [], marker="o", linestyle="", markersize=6, color=colors[k], label=v)
+            Line2D([], [], marker=MARKERS[k], linestyle="", markersize=6, color=colors[k], label=v)
             for k, v in ROLES.items()
         ]
         handles.append(
@@ -66,7 +67,7 @@ def make_case_figures(directory, stats, datasets, evidence):
                 label="Quality warning (see table)",
             )
         )
-        fig.legend(handles=handles, loc="lower center", ncol=3, frameon=False)
+        fig.legend(handles=handles, loc="lower center", ncol=2, frameon=False)
 
     def points(ax, records, x, y):
         for role in ("background", "central", "hydrophobicity_contrast", "focal"):
@@ -80,9 +81,10 @@ def make_case_figures(directory, stats, datasets, evidence):
                     xx,
                     yy,
                     s=32,
+                    marker=MARKERS[role],
                     c=colors[role],
                     edgecolors=style["qc_hist_b"] if r["quality_warnings"] else "white",
-                    linewidths=1.2,
+                    linewidths=1.2 if r["quality_warnings"] else 0.5,
                     zorder=2 if role == "background" else 3,
                 )
 
@@ -114,7 +116,7 @@ def make_case_figures(directory, stats, datasets, evidence):
                 if j == 0
                 else f"{sum(r['raw'][m] is not None for r in ordered)} finite values",
             )
-    fig.subplots_adjust(hspace=0.65, bottom=0.10, wspace=0.3)
+    fig.subplots_adjust(hspace=0.8, bottom=0.16, top=0.95, wspace=0.3)
     legend(fig)
     output += save(fig, directory, FIGURES[0])
     plt.close(fig)
@@ -122,9 +124,9 @@ def make_case_figures(directory, stats, datasets, evidence):
     for i, (case, d) in enumerate(zip(stats["cases"], datasets, strict=True)):
         for j, (key, label) in enumerate(
             [
-                ("gravy_kyte_doolittle", "Sequence hydrophobicity (KD mean)"),
-                ("surface_gravy", "Surface hydrophobicity (KD mean)"),
-                ("isoelectric_point", "Isoelectric point (pH)"),
+                ("gravy_kyte_doolittle", "GRAVY (KD mean)"),
+                ("surface_gravy", "Surface GRAVY (KD mean)"),
+                ("isoelectric_point", "Predicted pI (pH)"),
             ]
         ):
             ax = axes[i, j]
@@ -151,10 +153,10 @@ def make_case_figures(directory, stats, datasets, evidence):
                 ylim=(lo, hi),
                 xlabel="Domain · " + label,
                 ylabel="Full protein",
-                title=f"{case['og']} / {case['domain']} · n={case['comparison'][key]['all']['n']}",
+                title=f"{case['og']} / {case['domain']}\nn={case['comparison'][key]['all']['n']}",
             )
             ax.set_aspect("equal", adjustable="box")
-    fig.subplots_adjust(hspace=0.5, wspace=0.4, bottom=0.08)
+    fig.subplots_adjust(hspace=0.76, wspace=0.45, bottom=0.16, top=0.94)
     legend(fig)
     output += save(fig, directory, FIGURES[1])
     plt.close(fig)
@@ -176,42 +178,47 @@ def make_case_figures(directory, stats, datasets, evidence):
     from matplotlib.colors import LinearSegmentedColormap
 
     cmap = LinearSegmentedColormap.from_list(
-        "case-ranks", [style["outlier_secondary"], "white", style["outlier_z"]]
+        "case-ranks", [style["outlier_secondary"], style["bar_bg"], style["outlier_z"]]
     )
     im = ax.imshow(matrix, vmin=-1, vmax=1, cmap=cmap, aspect="auto")
     ax.set_yticks(range(len(keys)), [f["label"] for f in features])
     ax.set_xticks(
         range(8),
-        [
-            f"{c['og']}\n{c['role']}\n{s}"
-            for c in stats["cases"]
-            for s in ("All", "Quality checked")
-        ],
-        rotation=45,
+        [f"{c['og']}\n{s}" for c in stats["cases"] for s in ("All", "Quality checked")],
+        rotation=60,
         ha="right",
     )
     for i, k in enumerate(keys):
         for j, case in enumerate(stats["cases"]):
             for col, s in enumerate(("all", "quality_checked")):
                 value = case["comparison"][k][s]
-                label = "NA" if value["tau"] is None else f"{value['tau']:.2f}"
+                label = "—" if value["tau"] is None else f"{value['tau']:.2f}"
                 ax.text(
                     j * 2 + col,
-                    i,
-                    f"{label}\n(n={value['n']})",
+                    i - 0.20,
+                    label,
                     ha="center",
                     va="center",
-                    fontsize=7,
+                    fontsize=15,
                     color=style["hist_kept"],
-                    bbox=dict(facecolor="white", edgecolor="none", alpha=0.75, pad=0.5),
+                    bbox=dict(facecolor="white", edgecolor="none", alpha=1, pad=0.5),
+                )
+                ax.text(
+                    j * 2 + col,
+                    i + 0.22,
+                    f"n={value['n']}",
+                    ha="center",
+                    va="center",
+                    color=style["hist_kept"],
+                    bbox=dict(facecolor="white", edgecolor="none", alpha=1, pad=0.3),
                 )
     ax.set_title(
         "Domain versus full protein: tail-weighted rank concordance\n"
-        "Paired finite values; no p-values",
+        "Paired finite values (n); no p-values; — = not evaluable",
         pad=15,
     )
     fig.colorbar(im, ax=ax, label="Weighted tie-aware concordance", shrink=0.6, pad=0.03)
-    fig.subplots_adjust(left=0.30, bottom=0.22, right=0.88)
+    fig.subplots_adjust(left=0.29, bottom=0.20, right=0.92, top=0.88)
     output += save(fig, directory, FIGURES[2])
     plt.close(fig)
     fig, axes = plt.subplots(4, 1, figsize=(12, 9))
@@ -240,14 +247,32 @@ def make_case_figures(directory, stats, datasets, evidence):
                 )
         ax.set(
             yticks=range(3),
-            yticklabels=[r["accession"] for r in rs],
+            yticklabels=[r["accession"] + "\n" + ROLES[r["comparison_role"]] for r in rs],
             xlabel="Full-protein residue position (1-based)",
             title=f"{case['og']} · colored span = {case['domain']}",
             ylim=(2.5, -0.5),
             xlim=(0, max(len(r["sequence"]) for r in rs) * 1.03),
         )
-    fig.subplots_adjust(left=0.16, hspace=0.85, bottom=0.12)
-    legend(fig)
+    fig.subplots_adjust(left=0.29, hspace=0.85, bottom=0.14)
+    from matplotlib.patches import Patch
+
+    fig.legend(
+        handles=[
+            Patch(
+                facecolor=style["bar_bg"],
+                edgecolor=style["bar_edge"],
+                label="Other assigned domains",
+            ),
+            Patch(
+                facecolor="none",
+                edgecolor=style["qc_hist_b"],
+                label="Quality warning (orange outline)",
+            ),
+        ],
+        loc="lower center",
+        ncol=2,
+        frameon=False,
+    )
     output += save(fig, directory, FIGURES[3])
     plt.close(fig)
     # Native saved evidence: a domain gene tree and a full pairwise TM matrix.
@@ -255,16 +280,22 @@ def make_case_figures(directory, stats, datasets, evidence):
     sc = next(c for c in stats["cases"] if c["role"] == "structural")
     tree = evidence[ec["og"]]["tree"]
     tree.ladderize()
-    fig, axes = plt.subplots(1, 2, figsize=(16, 10), gridspec_kw={"width_ratios": [1.1, 1]})
+    fig, axes = plt.subplots(1, 2, figsize=(16, 10), gridspec_kw={"width_ratios": [1.2, 1]})
     from Bio import Phylo
 
     selected = {acc: colors[role] for role, acc in ec["selected"].items()}
+    tags = {
+        acc: {"focal": "F", "central": "C", "hydrophobicity_contrast": "H"}[role]
+        for role, acc in ec["selected"].items()
+    }
     Phylo.draw(
         tree,
         axes=axes[0],
         do_show=False,
-        label_func=lambda n: n.name if n.is_terminal() else None,
-        label_colors=lambda name: selected.get(name, style["hist_kept"]),
+        label_func=lambda n: (n.name + (" [" + tags[n.name] + "]" if n.name in tags else ""))
+        if n.is_terminal()
+        else None,
+        label_colors=lambda name: style["hist_kept"],
         show_confidence=False,
     )
     axes[0].set(
@@ -272,6 +303,8 @@ def make_case_figures(directory, stats, datasets, evidence):
         xlabel="Branch length (substitutions/site)",
         ylabel="",
     )
+    lo, hi = axes[0].get_xlim()
+    axes[0].set_xlim(lo, hi * 1.4)
     pairs = evidence[sc["og"]]["pairs"]
     accessions = sorted(set(pairs.acc_a) | set(pairs.acc_b))
     idx = {a: i for i, a in enumerate(accessions)}
@@ -280,7 +313,12 @@ def make_case_figures(directory, stats, datasets, evidence):
     for r in pairs.itertuples():
         values[idx[r.acc_a], idx[r.acc_b]] = values[idx[r.acc_b], idx[r.acc_a]] = r.tm_avg
     ax = axes[1]
-    im = ax.imshow(values, vmin=0, vmax=1, cmap=style["perip_cmap"])
+    tm_cmap = style["perip_cmap"].copy()
+    tm_cmap.set_bad(style["bar_bg"])
+    im = ax.imshow(values, vmin=0, vmax=1, cmap=tm_cmap)
+    missing_y, missing_x = np.where(~np.isfinite(values))
+    ax.scatter(missing_x, missing_y, marker="x", s=9, linewidths=0.5, color=style["hist_kept"])
+
     selected = {acc: colors[role] for role, acc in sc["selected"].items()}
     ticks = [idx[a] for a in selected if a in idx]
     names = [a for a in selected if a in idx]
@@ -292,23 +330,25 @@ def make_case_figures(directory, stats, datasets, evidence):
         title=(
             f"{sc['og']} / {sc['domain']}\n"
             "Saved mean of two length-normalized TM-scores\n"
-            f"{len(accessions)} members; blank = no pair"
+            f"{len(accessions)} members; × = not evaluable"
         ),
     )
     for label in [*ax.get_xticklabels(), *ax.get_yticklabels()]:
-        label.set_color(selected[label.get_text()])
+        label.set_color(style["hist_kept"])
+    role_tags = {
+        acc: {"focal": "F", "central": "C", "hydrophobicity_contrast": "H"}[role]
+        for role, acc in sc["selected"].items()
+    }
+    ax.set_xticks(ticks, [a + " [" + role_tags[a] + "]" for a in names])
+    ax.set_yticks(ticks, [a + " [" + role_tags[a] + "]" for a in names])
     ax.tick_params(axis="x", labelrotation=60)
     fig.colorbar(im, ax=ax, shrink=0.5, label="Pairwise TM-score")
     fig.subplots_adjust(left=0.05, right=0.96, wspace=0.45, bottom=0.16)
-    # This panel uses colored tip/axis labels; no point-quality symbols are displayed.
-    fig.legend(
-        handles=[
-            Line2D([], [], color=colors[k], lw=3, label=ROLES[k])
-            for k in ("focal", "central", "hydrophobicity_contrast")
-        ],
-        loc="lower center",
-        ncol=3,
-        frameon=False,
+    fig.text(
+        0.5,
+        0.025,
+        "F: focal candidate · C: central comparator · H: hydrophobicity comparator",
+        ha="center",
     )
     output += save(fig, directory, FIGURES[4])
     plt.close(fig)

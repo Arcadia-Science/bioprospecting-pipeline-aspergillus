@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from .noveltree import depths_from_root
+from .plot_export import save
 from .style import arcadia_style
 
 FIGURE_IDS = (
@@ -14,21 +15,6 @@ FIGURE_IDS = (
     "noveltree-occupancy-copy",
     "noveltree-species-sampling",
 )
-
-
-def save(fig, directory: Path, name: str) -> list[Path]:
-    directory.mkdir(parents=True, exist_ok=True)
-    paths = []
-    for suffix in ("svg", "pdf", "png"):
-        path = directory / f"{name}.{suffix}"
-        metadata = (
-            {"Date": None}
-            if suffix == "svg"
-            else ({"CreationDate": None, "ModDate": None} if suffix == "pdf" else {})
-        )
-        fig.savefig(path, dpi=200, bbox_inches="tight", metadata=metadata)
-        paths.append(path)
-    return paths
 
 
 def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict:
@@ -40,16 +26,16 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict
     plt.rcParams.update(
         {
             "svg.hashsalt": "aspergillus-noveltree-v1",
-            "svg.fonttype": "path",
+            "svg.fonttype": "none",
             "pdf.fonttype": 42,
             "axes.spines.top": False,
             "axes.spines.right": False,
-            "font.size": 10,
-            "axes.labelsize": 11,
-            "axes.titlesize": 12,
-            "xtick.labelsize": 9,
-            "ytick.labelsize": 9,
-            "legend.fontsize": 9,
+            "font.size": 15,
+            "axes.labelsize": 15,
+            "axes.titlesize": 15,
+            "xtick.labelsize": 14.5,
+            "ytick.labelsize": 14.5,
+            "legend.fontsize": 15,
         }
     )
     output = []
@@ -103,8 +89,8 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict
         )
         top.tick_params(axis="x", labelbottom=False)
         right.tick_params(axis="y", labelleft=False)
-        top.set_ylabel("Families", fontsize=9)
-        right.set_xlabel("Families", fontsize=9)
+        top.set_ylabel("Families", fontsize=15)
+        right.set_xlabel("Families", fontsize=15)
         top.yaxis.set_major_locator(ticker.MaxNLocator(2, integer=True))
         right.xaxis.set_major_locator(ticker.MaxNLocator(2, integer=True))
         top.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
@@ -112,7 +98,7 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict
         top.tick_params(labelsize=8)
         right.tick_params(labelsize=8)
         title = "All inferred families" if name == "all_families" else "Bioprospecting subset"
-        top.set_title(f"{'AB'[index]}  {title} · n = {len(x):,}", loc="left", fontsize=12)
+        top.set_title(f"{'AB'[index]}  {title} · n = {len(x):,}", loc="left", fontsize=15)
         plots.append((ax, dots))
     norm.vmax = max(2, bin_max)
     for _ax, dots in plots:
@@ -174,74 +160,94 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict
         yticklabels=[x[1] for x in names],
         ylim=(-0.6, 1.6),
     )
-    axes[2].legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.27), fontsize=9)
+    axes[2].legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.27), fontsize=15)
     output += save(fig, directory, FIGURE_IDS[1])
     plt.close(fig)
 
     tree = data["tree"]
     tips = tree.get_terminals()
     tip_order = [t.name for t in tips]
-    height = max(5, 0.215 * len(tips))
-    fig, (ax, bars) = plt.subplots(
-        1,
-        2,
-        figsize=(13, height),
-        layout="constrained",
-        gridspec_kw={"width_ratios": [2.1, 1]},
-        sharey=True,
+    # Two vertical windows of the same tree preserve all branches at readable type.
+    # Crossing branches are clipped at the boundary, never re-rooted or rescaled.
+    fig, axes = plt.subplots(
+        1, 4, figsize=(1000 / 72, 1160 / 72), gridspec_kw={"width_ratios": [2.5, 1, 2.5, 1]}
     )
     depths = depths_from_root(tree)
     positions = {tip: len(tips) - i for i, tip in enumerate(tips)}
     for node in tree.find_clades(order="postorder"):
         if node.clades:
             positions[node] = (positions[node.clades[0]] + positions[node.clades[-1]]) / 2
-            ax.plot(
-                [depths[node], depths[node]],
-                [positions[node.clades[0]], positions[node.clades[-1]]],
-                color=style["hist_kept"],
-                linewidth=0.65,
-            )
-            for child in node.clades:
+    max_depth = max(depths.values())
+    rows = {r["species"]: r for r in data["per_species"]}
+    count_max = max(r["assigned_protein_ids"] + r["unassigned_protein_ids"] for r in rows.values())
+    split = (len(tips) + 1) // 2
+    for band, (start, stop) in enumerate(((0, split), (split, len(tips)))):
+        ax, bars = axes[band * 2 : band * 2 + 2]
+        for node in tree.find_clades(order="postorder"):
+            if node.clades:
                 ax.plot(
-                    [depths[node], depths[child]],
-                    [positions[child], positions[child]],
+                    [depths[node]] * 2,
+                    [positions[node.clades[0]], positions[node.clades[-1]]],
                     color=style["hist_kept"],
                     linewidth=0.65,
                 )
-    max_depth = max(depths.values())
-    for tip in tips:
-        ax.text(
-            max_depth * 1.02,
-            positions[tip],
-            tip.name.replace("Aspergillus-", "A. "),
-            va="center",
-            fontsize=8.3,
-            fontstyle="italic",
+                for child in node.clades:
+                    ax.plot(
+                        [depths[node], depths[child]],
+                        [positions[child]] * 2,
+                        color=style["hist_kept"],
+                        linewidth=0.65,
+                    )
+        for tip in tips[start:stop]:
+            ax.text(
+                max_depth * 1.02,
+                positions[tip],
+                tip.name.replace("Aspergillus-", "A. "),
+                va="center",
+                fontstyle="italic",
+            )
+        bounds = (len(tips) - stop + 0.5, len(tips) - start + 0.5)
+        ax.set(
+            xlim=(0, max_depth * 3.3),
+            ylim=bounds,
+            xlabel="Saved tree units",
+            title=f"Species {start + 1}–{stop}",
         )
-    ax.set(
-        xlim=(0, max_depth * 1.72),
-        ylim=(0, len(tips) + 1),
-        xlabel=config["tree_axis_label"],
-        title=f"F  Species sampling · {len(tips)} species",
+        ax.set_xticks([0, max_depth])
+        ax.xaxis.set_major_formatter(ticker.StrMethodFormatter("{x:.0f}"))
+        ax.spines["bottom"].set_bounds(0, max_depth)
+        y = [positions[t] for t in tips[start:stop]]
+        assigned = [rows[t.name]["assigned_protein_ids"] for t in tips[start:stop]]
+        unassigned = [rows[t.name]["unassigned_protein_ids"] for t in tips[start:stop]]
+        bars.barh(y, assigned, color=style["nonoutlier"], height=0.72, label="Assigned")
+        bars.barh(
+            y,
+            unassigned,
+            left=assigned,
+            color=style["qc_hist_b"],
+            hatch="//",
+            height=0.72,
+            label="Unassigned",
+        )
+        bars.set(
+            ylim=bounds, xlim=(0, count_max * 1.08), xlabel="Protein IDs", title="Input counts"
+        )
+        bars.set_xticks([0, 10000])
+        bars.xaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
+        for axis in (ax, bars):
+            axis.tick_params(axis="y", left=False, labelleft=False)
+            axis.spines["left"].set_visible(False)
+    handles, labels = axes[1].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=2, frameon=False)
+    fig.suptitle(f"Species sampling · {len(tips)} species · read left then right", y=0.985)
+    fig.text(
+        0.5,
+        0.04,
+        "Same tree and scales in both windows; branches continue across the split.\n"
+        + config["tree_axis_label"],
+        ha="center",
     )
-    ax.set_xticks(np.linspace(0, max_depth, 5))
-    ax.xaxis.set_major_formatter(ticker.StrMethodFormatter("{x:.0f}"))
-    ax.tick_params(axis="y", left=False, labelleft=False)
-    ax.spines["left"].set_visible(False)
-    ax.spines["bottom"].set_bounds(0, max_depth)
-    rows = {r["species"]: r for r in data["per_species"]}
-    assigned = [rows[s]["assigned_protein_ids"] for s in tip_order]
-    unassigned = [rows[s]["unassigned_protein_ids"] for s in tip_order]
-    y = [positions[t] for t in tips]
-    bars.barh(y, assigned, color=style["nonoutlier"], height=0.72, label="Assigned to families")
-    bars.barh(
-        y, unassigned, left=assigned, color=style["qc_hist_b"], height=0.72, label="Unassigned"
-    )
-    bars.set(xlabel="Input protein IDs", title="G  OrthoFinder input representation")
-    bars.xaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
-    bars.tick_params(axis="y", left=False, labelleft=False)
-    bars.spines["left"].set_visible(False)
-    bars.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.065), ncol=2, fontsize=9)
+    fig.subplots_adjust(left=0.025, right=0.98, top=0.95, bottom=0.12, wspace=0.22)
     output += save(fig, directory, FIGURE_IDS[2])
     plt.close(fig)
     return {"files": output, "hexbin_observations": bin_sums, "tree_tip_order": tip_order}

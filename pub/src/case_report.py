@@ -32,17 +32,19 @@ CAPTIONS = (
     "and 10% tails on either axis define member weights (5 in a tail, 1 otherwise); pair weights "
     "are their sum. The tie-aware concordance ranges from −1 to +1, with no p-value. Quality "
     "sensitivity excludes full-length warnings, low-confidence models and failed model parity; "
-    "it is not a new pipeline filter. NA means no rank variation or insufficient pairs.",
+    "it is not a new pipeline filter. A dash means not evaluable: no rank variation "
+    "or insufficient pairs.",
     "Exact saved domain coordinates on untrimmed parent sequences. Colored blocks identify "
     "the focal domain group; gray blocks are other assigned domains and thin lines the full "
     "sequence. Composite CATH labels in the table describe uncertain classifications, not "
     "additional domain copies. Length warnings and confidence criteria are retained separately.",
     "Saved domain tree for the evolutionary example and pairwise TM-scores for the structural "
-    "example. Tree distances reproduce the saved matrix; the displayed root is the saved "
+    "example. Crosses mark unavailable TM pairs, separately from zero. "
+    "Tree distances reproduce the saved matrix; the displayed root is the saved "
     "representation, not an inferred evolutionary origin. TM pairs include members outside "
     "the physicochemical cohort and may include length-filtered members; they do not redefine "
     "the pipeline’s eligible mean-TM cohort. Diagonal values are one by convention. "
-    "Colored labels locate the candidates; missing pairs remain blank.",
+    "F/C/H labels locate the candidates.",
 )
 
 
@@ -229,6 +231,7 @@ def build_cases(root):
             **{p: importlib.metadata.version(p) for p in ("pandas", "scipy", "biopython")},
         },
         shared_style_sha256=style["shared_style_sha256"],
+        style_assets=style["style_assets"],
         font_sha256=style["font_sha256"],
     )
     write_json(root / "manifests/case_figures.json", manifest)

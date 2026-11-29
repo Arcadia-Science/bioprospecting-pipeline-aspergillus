@@ -27,14 +27,14 @@ def make_coverage_figures(
     plt.rcParams.update(
         {
             "svg.hashsalt": "aspergillus-coverage-v1",
-            "svg.fonttype": "path",
+            "svg.fonttype": "none",
             "pdf.fonttype": 42,
-            "font.size": 10,
-            "axes.labelsize": 11,
-            "axes.titlesize": 12,
-            "xtick.labelsize": 9,
-            "ytick.labelsize": 9,
-            "legend.fontsize": 9,
+            "font.size": 15,
+            "axes.labelsize": 15,
+            "axes.titlesize": 15,
+            "xtick.labelsize": 14.5,
+            "ytick.labelsize": 14.5,
+            "legend.fontsize": 15,
             "axes.spines.top": False,
             "axes.spines.right": False,
         }
@@ -52,7 +52,7 @@ def make_coverage_figures(
             f"{title}\n{n:,} families",
             ha="center",
             va="center",
-            fontsize=11,
+            fontsize=15,
             bbox={
                 "boxstyle": "round,pad=0.6",
                 "facecolor": "white",
@@ -80,7 +80,7 @@ def make_coverage_figures(
         f"Not submitted\n{c['outside_core']:,} fail ≥4 proteins / ≥2 species\n"
         f"{c['excluded_oversized']:,} alignments exceed 700 members",
         va="top",
-        fontsize=10,
+        fontsize=15,
     )
     ax.text(
         0.46,
@@ -99,7 +99,7 @@ def make_coverage_figures(
             ]
         ),
         va="top",
-        fontsize=10,
+        fontsize=15,
     )
     for m, y in zip(MODALITIES, [0.82, 0.54, 0.26], strict=True):
         n = sum(row[m + "_scored_memberships"] > 0 for row in ledger)
@@ -122,7 +122,14 @@ def make_coverage_figures(
         h = hist[name]
         x = sorted(map(int, h))
         y = [h[str(k)] for k in x]
-        axes[0, 0].step(x, y, where="mid", label=label, color=color)
+        axes[0, 0].step(
+            x,
+            y,
+            where="mid",
+            label=label,
+            color=color,
+            linestyle="--" if "unambiguous" in name else "-",
+        )
     axes[0, 0].set(
         xlabel="Domain copies per annotated protein",
         ylabel="Protein memberships (log)",
@@ -160,6 +167,7 @@ def make_coverage_figures(
             np.array(cov["bin_edges"]) * 100,
             color=color,
             label=f"{label} (n = {counts.sum():,})",
+            linestyle="--" if "unambiguous" in name else "-",
             linewidth=1.7,
         )
     axes[1, 0].set(
@@ -222,7 +230,24 @@ def make_coverage_figures(
         ],
     ]:
         values = [100 * sum(bool(r[key]) for r in b) / len(b) if b else np.nan for b in bins]
-        axes[0, 1].plot(range(6), values, marker="o", label=label, color=color, markersize=4)
+        axes[0, 1].plot(
+            range(6),
+            values,
+            marker={"domain_gate_passed": "o"}.get(
+                key,
+                {"Physicochemical": "s", "Evolutionary distance": "^", "Structural": "D"}.get(
+                    label, "o"
+                ),
+            ),
+            linestyle={
+                "Physicochemical": "--",
+                "Evolutionary distance": ":",
+                "Structural": "-.",
+            }.get(label, "-"),
+            label=label,
+            color=color,
+            markersize=5,
+        )
     axes[0, 1].set(
         xticks=range(6),
         xticklabels=[
@@ -236,7 +261,7 @@ def make_coverage_figures(
         ylim=(0, 103),
         title="G  Availability by family size",
     )
-    axes[0, 1].legend(frameon=False, fontsize=8)
+    axes[0, 1].legend(frameon=False, fontsize=15)
     species = stats["per_species"]
     for m, color in zip(
         MODALITIES, [style["tm_kept"], style["qc_hist_b"], style["qc_hist_c"]], strict=True
@@ -246,7 +271,15 @@ def make_coverage_figures(
             100 * r.get(m + "_scored_parent_memberships", 0) / r["original_parent_memberships"]
             for r in species
         ]
-        axes[1, 0].scatter(x, y, label=LABELS[m], color=color, s=15, alpha=0.65)
+        axes[1, 0].scatter(
+            x,
+            y,
+            label=LABELS[m],
+            color=color,
+            marker={"physchem": "s", "patristic": "^", "structural": "D"}[m],
+            s=22,
+            alpha=0.65,
+        )
     axes[1, 0].set(
         xlabel="Original submitted-cohort parent memberships / species",
         ylabel="Parents with ≥1 scored domain (%)",
@@ -254,11 +287,11 @@ def make_coverage_figures(
         ylim=(0, 103),
     )
     axes[1, 0].xaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
-    axes[1, 0].legend(frameon=False, fontsize=8)
+    axes[1, 0].legend(frameon=False, fontsize=15)
     axes[1, 1].axis("off")
     counts = stats["counts"]
     known = counts["structure_counts_known_ogs"]
-    axes[1, 1].text(0, 0.95, "Structure-count provenance", fontsize=12, va="top")
+    axes[1, 1].text(0, 0.95, "Structure-count provenance", fontsize=15, va="top")
     axes[1, 1].text(
         0,
         0.81,

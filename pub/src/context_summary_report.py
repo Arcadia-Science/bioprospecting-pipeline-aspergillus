@@ -14,7 +14,7 @@ from .case_sources import explorer_module
 from .context_summary import PROPERTIES, analyze
 from .noveltree_figures import save
 from .sources import write_json
-from .style import arcadia_style
+from .style import arcadia_style, contrast_text
 
 FIGURE = "domain-full-cohort-summary"
 LABELS = ("Sequence hydrophobicity (GRAVY)", "Predicted isoelectric point (pI)")
@@ -23,18 +23,19 @@ LABELS = ("Sequence hydrophobicity (GRAVY)", "Predicted isoelectric point (pI)")
 def make_figure(root, stats):
     style = arcadia_style()
     import matplotlib.pyplot as plt
+    from matplotlib.colors import to_rgba
 
     plt.rcParams.update(
         {
             "svg.hashsalt": "aspergillus-context-summary-v1",
-            "svg.fonttype": "path",
+            "svg.fonttype": "none",
             "pdf.fonttype": 42,
-            "font.size": 10,
-            "axes.titlesize": 11,
-            "axes.labelsize": 10,
-            "xtick.labelsize": 9,
-            "ytick.labelsize": 9,
-            "legend.fontsize": 9,
+            "font.size": 15,
+            "axes.titlesize": 15,
+            "axes.labelsize": 15,
+            "xtick.labelsize": 14.5,
+            "ytick.labelsize": 14.5,
+            "legend.fontsize": 15,
             "axes.spines.top": False,
             "axes.spines.right": False,
         }
@@ -57,17 +58,32 @@ def make_figure(root, stats):
             strict=True,
         ):
             values = np.array([100 * (g["magnitude_fractions"][category] or 0) for g in groups])
-            ax.barh(positions, values, left=left, height=0.56, color=color, label=name)
+            ax.barh(
+                positions,
+                values,
+                left=left,
+                height=0.56,
+                color=color,
+                label=name,
+                hatch="//" if category == "tied" else None,
+            )
             for y, x, width in zip(positions, left, values, strict=True):
                 if width >= 8:
                     ax.text(
-                        x + width / 2, y, f"{width:.0f}%", va="center", ha="center", color="white"
+                        x + width / 2,
+                        y,
+                        f"{width:.0f}%",
+                        va="center",
+                        ha="center",
+                        color=contrast_text(to_rgba(color)),
+                        bbox=dict(facecolor=color, edgecolor="none", pad=0.4),
                     )
             left += values
         ax.set(
             yticks=positions,
             yticklabels=labels,
             xlim=(0, 100),
+            xticks=[0, 25, 50, 75, 100],
             ylim=(-0.5, len(groups) - 0.5),
             xlabel="Pairs (%)",
             title=f"{'AC'[row]}  {label}: gap size",
@@ -105,7 +121,7 @@ def make_figure(root, stats):
         "pair distribution,\nnot uncertainty. Negative raw change = smaller gap; "
         "positive = larger. No biological effect-size cutoff.",
         ha="center",
-        fontsize=9,
+        fontsize=15,
     )
     fig.tight_layout(h_pad=4.5, w_pad=2.5, rect=(0, 0.08, 1, 1))
     files = save(fig, root / "figures", FIGURE)
@@ -137,6 +153,7 @@ def build_context_summary(root):
         },
         font_sha256=style["font_sha256"],
         shared_style_sha256=style["shared_style_sha256"],
+        style_assets=style["style_assets"],
         figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
         exports={n: sha256(root / "exports" / n) for n in exports},
     )

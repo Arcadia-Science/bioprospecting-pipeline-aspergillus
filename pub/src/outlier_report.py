@@ -132,6 +132,7 @@ def build_outliers(root: Path, base: dict) -> tuple[dict, str]:
                 "noveltree_figures.py",
                 "coverage_figures.py",
                 "style.py",
+                "plot_export.py",
                 "sources.py",
             )
         },
@@ -148,6 +149,7 @@ def build_outliers(root: Path, base: dict) -> tuple[dict, str]:
         },
         "environment": {**style["environment"], "pandas": importlib.metadata.version("pandas")},
         "shared_style_sha256": style["shared_style_sha256"],
+        "style_assets": style["style_assets"],
         "font_sha256": style["font_sha256"],
         "figure_files": {p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in files},
         "units": stats["definitions"],

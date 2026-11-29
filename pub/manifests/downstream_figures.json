@@ -2,18 +2,19 @@
   "code": {
     "case_sources.py": "c852fe9cdd6104cd12367ad05b53eef477f3e6549eb9909aedeb4ca2d43ee701",
     "downstream.py": "50bf1c4daf021c6247bcf59071c4c93d069fd5aa68f14ac1a47d04d8993422c7",
-    "downstream_figures.py": "e712beeb593d897fbb253a07f4e273ad76bd1392957a2952999d8613c61b924f",
-    "downstream_report.py": "62ebba359389f103220dfac1e1bb98db0ffda75647bb80b7daf678c808067b17",
-    "noveltree_figures.py": "3b8cd22708a0ee43f8b024338a23f4c36e2c7afd27bf7059b4911bf0ef3b5d71",
+    "downstream_figures.py": "fdfb740e94a4734ebeb81a2cf586d788121566b424a112f8b063af81c924933a",
+    "downstream_report.py": "d88d866846306e75258b3bf13d335aad41cdaa7b431135fb426bbc4f77212270",
+    "noveltree_figures.py": "1880e0541caec3af05a092340045effdc19c4d35fbdcb71650f2696dbf20df4d",
     "observation_summary.py": "eff1429496b06ff2546b9877bd784f04a45b34582d7c5f30f42290855e14b013",
-    "outlier_figures.py": "704cdbd4342362366287d8d0f21fc67bd5ffe688f5f4d17999a7a6375beae205",
+    "outlier_figures.py": "643582f005e61a60dc6f97ed3382ba58aa789bb897659ce8fc6dff22b3ebffc5",
     "outliers.py": "26e9420be8560602bab2d72caa0cdd75dac7b6d60889217776eb4dd894ba8a66",
+    "plot_export.py": "9e804cccb364f761222a1d4796b1457a5026357f9972abd9ab468e035ecb007d",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
-    "style.py": "f6581bb70705d92c3952c06a2bd5a7c7b75f97632804f00498adc1dd49bf4e86"
+    "style.py": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe"
   },
   "environment": {
-    "arcadia-pycolor": "0.8.0",
     "biopython": "1.86",
+    "fonttools": "4.63.0",
     "matplotlib": "3.10.8",
     "numpy": "2.3.5",
     "pandas": "3.0.0",
@@ -26,35 +27,36 @@
   },
   "figure_files": {
     "case-cross-level-pairs.pdf": {
-      "bytes": 687796,
-      "sha256": "5fa9a81291dbda8e87a2c0f77a503106c0695b5580d3c7290b0ae44be1fe2502"
+      "bytes": 73035,
+      "sha256": "3dde469b5230e3104016fd4cc3298fce3c28346f8c85b07be7d9124a27838daa"
     },
     "case-cross-level-pairs.png": {
-      "bytes": 282928,
-      "sha256": "f46f60a390626c777d00b091cf39a7eeadbbc6367e78900d944716e9805eefec"
+      "bytes": 114583,
+      "sha256": "455bb582df7d37632895dbf3ef445552a5675911f1d3290813784262ec0c719d"
     },
     "case-cross-level-pairs.svg": {
-      "bytes": 537107,
-      "sha256": "37b2ae1247e75444579a859f13984a5486a6fa655bc090317a8b920216ddc7b6"
+      "bytes": 487390,
+      "sha256": "8b4282de3e1caeff16d5baf0c341943bce829490512a1c712171c1bd82979941"
     },
     "family-domain-upset.pdf": {
-      "bytes": 67044,
-      "sha256": "a09f147a3ffce11e03d8776b23d2b2caeb3e9ce2f59963892232d77741c0b92f"
+      "bytes": 29155,
+      "sha256": "c3fc0a1ca0ee984779c99731f2e4e1f3854776e67a1e7b38a171c69b917fd76b"
     },
     "family-domain-upset.png": {
-      "bytes": 182636,
-      "sha256": "98a6f201a05c472b86eeff23f694e169542a60a2fcef31c47850f758118badd2"
+      "bytes": 87843,
+      "sha256": "dda28c8ed5a00713f72d50cd67e75de52f5677dc2c302233a0dcd8817e36d0ef"
     },
     "family-domain-upset.svg": {
-      "bytes": 118697,
-      "sha256": "d1da1bf64c223af70d9e2ef88df9e43023cc6d39911377f2459fc6468e8a77c2"
+      "bytes": 95081,
+      "sha256": "7cd1f9dc3a9fc561fbe22cfb5537cf4ec9a682083e38874563bf5e284a121f58"
     }
   },
   "font_sha256": {
-    "Atkinson Hyperlegible Mono (italic)": "09560a26fd05106b20155c19d98a8728d0d1bf23c55d1dd68b3cf542d500a890",
-    "Atkinson Hyperlegible Mono (normal)": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
-    "Atkinson Hyperlegible Next (italic)": "b63eda3928be9b1d891b577846df15dfbc6ded37861f47ed68f311dd4741a81a",
-    "Atkinson Hyperlegible Next (normal)": "ffa3b100029624f3995e26fb95945f76e0e6ed28c5077e75b4b11c5f5c33fe7a"
+    "AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
+    "AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
+    "AtkinsonHyperlegibleNext-Regular.ttf": "60f8c1a1b2e7da47ff7af95c3e5b5b1232ca5b3771e93eb587784f08fb1e6650",
+    "AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6"
   },
   "inputs": {
     "config/downstream.json": "efe42b852fe43beaadae5579933146e0dadcb9ed163e318b18f8f105bf8f32ad",
@@ -68,6 +70,20 @@
     "cohort": "c5db7c3026a23a993077080e34ddebe338ac91e1053daa3cf8881e1426662d64",
     "tm_scores": "5c4c993a87340c3c3272b11e1b0651966387b941a25ce1613c5d19f68b9b3942"
   },
-  "shared_style_sha256": "20065f4d57de47c5df757cd0f1d7c89f8ec743df98b0d06e3d8c0bc825239501",
-  "stats_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2"
+  "shared_style_sha256": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe",
+  "stats_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
+  "style_assets": {
+    "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
+    "fonts/AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
+    "fonts/AtkinsonHyperlegibleNext-Regular.ttf": "60f8c1a1b2e7da47ff7af95c3e5b5b1232ca5b3771e93eb587784f08fb1e6650",
+    "fonts/AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6",
+    "fonts/OFL-Mono.txt": "4f2d9c2617f8a01f148001470d0d5ce990a44bf3e5f9538e954e7939ebe3c4d0",
+    "fonts/OFL-Next.txt": "b5b7a8bc1e0e92be9b64abd8abd92659488733aa5be8d982bc872c36dac73f08",
+    "fonts/manifest.json": "2d2b67c6a10d74630dc95e30bcf8c57b3e8be890b62b19ae51f5dceb3aeca254",
+    "provenance.json": "5e244a1ab1555cc28939fefcbf8d128a75449e45e772ff58a5a5df093bb4f7ea",
+    "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b",
+    "upstream-style-guide.md": "10d242886219e833a624d230db1868682ed4eda218e9acbce305098ff7c57538",
+    "upstream_arcadia_style.py.txt": "14c7624622b0a8f95cf5e55f82d52a18b0b8f8288e0167da561d5cf8572babac"
+  }
 }

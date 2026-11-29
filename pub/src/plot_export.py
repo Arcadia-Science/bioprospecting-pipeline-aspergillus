@@ -1,0 +1,138 @@
+"""Native-size, editable and offline-readable scientific figure exports."""
+
+from __future__ import annotations
+import base64
+import io
+import textwrap
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+from .style import ASSETS, BACKGROUND, FONT_SPECS, apply_plot_style, style_plot_text
+
+# Native point dimensions. Dense plots gain space rather than smaller labels.
+HEIGHTS = {
+    "noveltree-family-landscape": 650,
+    "noveltree-occupancy-copy": 500,
+    "noveltree-species-sampling": 1160,
+    "coverage-cohort-flow": 600,
+    "coverage-domain-organization": 840,
+    "coverage-analysis-availability": 900,
+    "outlier-overlap": 900,
+    "outlier-scores-effects": 780,
+    "outlier-sensitivity": 620,
+    "outlier-property-drivers": 950,
+    "family-domain-upset": 950,
+    "case-cross-level-pairs": 1000,
+    "case-screen-context": 1050,
+    "case-domain-full": 1160,
+    "case-property-ranks": 1160,
+    "case-domain-architecture": 950,
+    "case-tree-structure": 1000,
+    "cohort-comparison-coverage": 620,
+    "cohort-comparison-effects": 640,
+    "checked-pair-properties": 1100,
+    "domain-context-contrast": 460,
+    "domain-full-cohort-summary": 850,
+}
+
+
+def embedded_svg_fonts(fig):
+    """Subset licensed fonts to this figure's glyphs; preserve editable SVG text.
+
+    Fonts inside an HTML page do not propagate into SVG img documents. Embedding
+    subsets makes those images readable offline without machine-installed fonts.
+    """
+    from fontTools import subset
+    from matplotlib.text import Text
+
+    chars = "".join(t.get_text() for t in fig.findobj(Text)) + "0123456789−−.×"
+    rules = []
+    for filename, family, weight, slant in FONT_SPECS:
+        options = subset.Options()
+        options.recalc_timestamp = False
+        font = subset.load_font(str(ASSETS / "fonts" / filename), options)
+        sub = subset.Subsetter(options=options)
+        sub.populate(text=chars)
+        sub.subset(font)
+        output = io.BytesIO()
+        subset.save_font(font, output, options)
+        encoded = base64.b64encode(output.getvalue()).decode("ascii")
+        rules.append(
+            f'@font-face{{font-family:"{family}";font-style:{slant};font-weight:{weight};'
+            f'src:url(data:font/ttf;base64,{encoded}) format("truetype");}}'
+        )
+    return "\n".join(rules)
+
+
+def prepare(fig, name):
+    from matplotlib.ticker import AutoLocator, MaxNLocator
+
+    apply_plot_style()
+    fig.set_size_inches(1000 / 72, HEIGHTS.get(name, 700) / 72, forward=True)
+    fig.set_facecolor(BACKGROUND)
+    for ax in fig.axes:
+        ax.set_facecolor(BACKGROUND)
+        # Preserve the explicit scientific line colors and marker roles.
+        width = ax.get_position().width * 1000
+        if ax.get_xscale() == "linear" and isinstance(ax.xaxis.get_major_locator(), AutoLocator):
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=max(3, int(width / 100))))
+        if name == "coverage-analysis-availability" and not ax.axison:
+            for text in ax.texts:
+                text.set_text(
+                    "\n".join(
+                        textwrap.fill(line, 43, break_long_words=False)
+                        for line in text.get_text().split("\n")
+                    )
+                )
+        for text in (ax.title, ax.xaxis.label):
+            value = text.get_text()
+            if value:
+                text.set_text(
+                    "\n".join(
+                        textwrap.fill(line, max(22, int(width / 7.5)), break_long_words=False)
+                        for line in value.split("\n")
+                    )
+                )
+    style_plot_text(fig)
+    # Recompute automatic layouts at final typography and physical size.
+    if name in {"checked-pair-properties", "domain-context-contrast"}:
+        fig.tight_layout(h_pad=3, w_pad=2.5)
+    elif name == "domain-full-cohort-summary":
+        fig.tight_layout(h_pad=4.5, w_pad=2.5, rect=(0, 0.10, 1, 1))
+    elif name.startswith("cohort-comparison"):
+        fig.tight_layout(w_pad=3, rect=(0, 0.14, 1, 1))
+    fig.canvas.draw()
+
+
+def save(fig, directory: Path, name: str) -> list[Path]:
+    prepare(fig, name)
+    directory.mkdir(parents=True, exist_ok=True)
+    paths = []
+    title = name.replace("-", " ").capitalize()
+    description = "; ".join(ax.get_title().replace("\n", " ") for ax in fig.axes if ax.get_title())
+    for suffix in ("svg", "pdf", "png"):
+        path = directory / f"{name}.{suffix}"
+        metadata = {"Title": title}
+        if suffix == "svg":
+            metadata = {"Date": None, "Description": description}
+        elif suffix == "pdf":
+            metadata.update(CreationDate=None, ModDate=None)
+        fig.savefig(path, dpi=72, facecolor=BACKGROUND, transparent=False, metadata=metadata)
+        if suffix == "svg":
+            svg = path.read_text()
+            start = svg.index(">", svg.index("<svg"))
+            svg = (
+                svg[:start]
+                + ' role="img" aria-labelledby="figure-title figure-description"'
+                + svg[start:]
+            )
+            start = svg.index(">", svg.index("<svg")) + 1
+            svg = (
+                svg[:start] + f'<title id="figure-title">{escape(title)}</title>'
+                f'<desc id="figure-description">{escape(description)}</desc>'
+                f'<defs><style type="text/css">{escape(embedded_svg_fonts(fig))}</style></defs>'
+                + svg[start:]
+            )
+            path.write_text(svg)
+        paths.append(path)
+    return paths

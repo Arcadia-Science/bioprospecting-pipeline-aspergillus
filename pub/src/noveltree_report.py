@@ -29,11 +29,10 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
     write_json(root / "stats/noveltree.json", stats)
     environment = {
         name: importlib.metadata.version(name)
-        for name in ("matplotlib", "numpy", "biopython", "arcadia-pycolor")
+        for name in ("matplotlib", "numpy", "biopython", "fonttools")
     }
     environment["python"] = platform.python_version()
-    from aspergillus_bioutility.lib.figures import style as shared_style
-    from matplotlib import font_manager
+    from . import style as shared_style
 
     manifest = {
         "schema_version": 1,
@@ -48,6 +47,7 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
                 "noveltree_figures.py",
                 "noveltree_report.py",
                 "style.py",
+                "plot_export.py",
                 "sources.py",
                 "audit.py",
                 "selection.py",
@@ -55,18 +55,8 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         },
         "environment": environment,
         "shared_style_sha256": sha256(Path(inspect.getfile(shared_style))),
-        "font_sha256": {
-            f"{family} ({slant})": sha256(
-                Path(
-                    font_manager.findfont(
-                        font_manager.FontProperties(family=family, style=slant),
-                        fallback_to_default=False,
-                    )
-                )
-            )
-            for family in ("Atkinson Hyperlegible Next", "Atkinson Hyperlegible Mono")
-            for slant in ("normal", "italic")
-        },
+        "style_assets": shared_style.asset_hashes(),
+        "font_sha256": {p.name: sha256(p) for p in (shared_style.ASSETS / "fonts").glob("*.ttf")},
         "figure_files": {
             p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in rendered["files"]
         },
@@ -134,8 +124,9 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         "are shown in panel titles. Missing species and within-species duplicates are separate.",
         "F–G. Saved species-tree topology and branch lengths, with input protein IDs assigned "
         "to families or unassigned for each species. Leaf rotation is only for display. "
-        "Names are abbreviated A. = Aspergillus. Internal support values are not shown. "
-        + config["tree_unit_note"],
+        "Names are abbreviated A. = Aspergillus. Read the left tree window then the right; "
+        "crossing branches continue across the split, with identical scales. "
+        "Internal support values are not shown. " + config["tree_unit_note"],
     ]
     for index, (name, caption) in enumerate(zip(FIGURE_IDS, captions, strict=True)):
         if index == 2:

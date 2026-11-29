@@ -122,7 +122,12 @@ def annotate_figures(panel, ledger):
         pattern = rf'(<figure\b[^>]*>)(<img\b[^>]*alt="{re.escape(asset)}"[^>]*>)(<figcaption>)'
 
         def replace(match, f=f):
-            opening = match[1].replace("<figure", f'<figure id="figure-{f["asset"]}"', 1)
+            opening = match[1].replace(
+                "<figure",
+                f'<figure tabindex="0" aria-label="{html.escape(f["label"])}; '
+                f'scroll horizontally if needed" id="figure-{f["asset"]}"',
+                1,
+            )
             return opening + match[2] + match[3] + f'<strong>{html.escape(f["label"])}.</strong> '
 
         panel, n = re.subn(pattern, replace, panel)

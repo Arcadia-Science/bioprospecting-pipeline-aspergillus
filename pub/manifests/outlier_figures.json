@@ -1,18 +1,19 @@
 {
   "code": {
-    "coverage_figures.py": "8030930b3199cfe062260a8e3903685d6324c973ef7d1a0b9a46764c6b5e8ce9",
-    "noveltree_figures.py": "3b8cd22708a0ee43f8b024338a23f4c36e2c7afd27bf7059b4911bf0ef3b5d71",
-    "outlier_figures.py": "704cdbd4342362366287d8d0f21fc67bd5ffe688f5f4d17999a7a6375beae205",
-    "outlier_report.py": "0bbbfcfe53e1b42fa3cb589ab5648f1994ddd3f6efbc6919b16af52f52f86483",
+    "coverage_figures.py": "85910fd556e2b8f1c517353fa7e518851892a8d0a20f6ec4c1db09d073b8c370",
+    "noveltree_figures.py": "1880e0541caec3af05a092340045effdc19c4d35fbdcb71650f2696dbf20df4d",
+    "outlier_figures.py": "643582f005e61a60dc6f97ed3382ba58aa789bb897659ce8fc6dff22b3ebffc5",
+    "outlier_report.py": "96eadcb64cc64f1f79ab445627d98e30782b3deb5ef8115ff75b6d27e690b8d7",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
     "outliers.py": "26e9420be8560602bab2d72caa0cdd75dac7b6d60889217776eb4dd894ba8a66",
+    "plot_export.py": "9e804cccb364f761222a1d4796b1457a5026357f9972abd9ab468e035ecb007d",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
-    "style.py": "f6581bb70705d92c3952c06a2bd5a7c7b75f97632804f00498adc1dd49bf4e86"
+    "style.py": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe"
   },
   "coverage_source_lock_sha256": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
   "environment": {
-    "arcadia-pycolor": "0.8.0",
     "biopython": "1.86",
+    "fonttools": "4.63.0",
     "matplotlib": "3.10.8",
     "numpy": "2.3.5",
     "pandas": "3.0.0",
@@ -20,59 +21,60 @@
   },
   "figure_files": {
     "outlier-overlap.pdf": {
-      "bytes": 70455,
-      "sha256": "204f5b6986bd26e9edd95df3206ddac70f2c9ca109405d84ccd7d44b5d050ffe"
+      "bytes": 21588,
+      "sha256": "616f8e159a75e7665073796c43a46c21c124a5d9832a0576edff05c559d41cf9"
     },
     "outlier-overlap.png": {
-      "bytes": 220370,
-      "sha256": "28c0922698ebef9d01cdfcd1346216dfc6d6ba5fcea463d7190b0e271271a175"
+      "bytes": 117974,
+      "sha256": "33301619d1155092276de65538c274fb150428bfc6112bbc7cf4a49e1281b53f"
     },
     "outlier-overlap.svg": {
-      "bytes": 140436,
-      "sha256": "d118714259bffe3f907e3f6b963ffab5f31153316222efed1c23ea76c9d73903"
+      "bytes": 109328,
+      "sha256": "22c0352937512b50671257f0dab6262e7e3be6e1cf8759f13cad8744e54724b1"
     },
     "outlier-property-drivers.pdf": {
-      "bytes": 80610,
-      "sha256": "85639875ec65699694e2221aff11cff66a3d0309f429216c6ce6afc6c62f55c2"
+      "bytes": 21262,
+      "sha256": "36607d1be72fe2901c4d36ced3285763aa151a52ad710e6f0aa06aa79fc4d89c"
     },
     "outlier-property-drivers.png": {
-      "bytes": 219907,
-      "sha256": "1593dc13cb6be501ac1d12f4cee73bf28c2c92415d598e76e954e39bee79e8de"
+      "bytes": 123712,
+      "sha256": "3d06655e9bc6a27307e266ba8fad0df9cd3d9bb407cb782c04b6d9eb56998cab"
     },
     "outlier-property-drivers.svg": {
-      "bytes": 165885,
-      "sha256": "0e9b988c052bdef01f460aafdf606b4aaad931c40ca508bfc6ba88e7d30ab070"
+      "bytes": 104492,
+      "sha256": "7aeecd04d0f6dc53018020c90122c33e4f42b39868110265e0b17f6f7258dbd6"
     },
     "outlier-scores-effects.pdf": {
-      "bytes": 75986,
-      "sha256": "2e999d4ce636ee9042bb44f4b01ba26cf8b9d2f35f6433e81f09949a5770e306"
+      "bytes": 25407,
+      "sha256": "2bb53ee3f081f047bf7630e6bfcbdd908e42553de947b7c7d5526ff5811c12cc"
     },
     "outlier-scores-effects.png": {
-      "bytes": 179187,
-      "sha256": "728479f2f6f8fed0110525373b8832a7333206b85aff5caf209355a41eb0c223"
+      "bytes": 89995,
+      "sha256": "3688c3a2ae58015706c9b774fda7f30942f51c02070484d7643ae902491a0f3f"
     },
     "outlier-scores-effects.svg": {
-      "bytes": 161727,
-      "sha256": "99a940b402bb247db3049905c902d1997da18099c9c336fb4e994bd18790a3bb"
+      "bytes": 131549,
+      "sha256": "2eed51dcc242e4acbfc2602214c4ffba85e48e7e605d81f0671cc75950d4dae2"
     },
     "outlier-sensitivity.pdf": {
-      "bytes": 40960,
-      "sha256": "0f4786fdf4cf74cea37c1195721b986154f01006565e5363fd32c64c99d0c36d"
+      "bytes": 18110,
+      "sha256": "3a62a7949899a6efa215265e737db732d00a187ae6bc4bfccd23f6876e67dcbc"
     },
     "outlier-sensitivity.png": {
-      "bytes": 96507,
-      "sha256": "5802b7df9cade5296e965b9eb121681ee72a55f3a619db29ce231c5aaf850227"
+      "bytes": 52545,
+      "sha256": "addb6be52ca8e9a570dc42920479e10a1bbb61e504530ea7aa0ec0a869fad144"
     },
     "outlier-sensitivity.svg": {
-      "bytes": 86399,
-      "sha256": "95645ee4ec1a38b7db97fba2721db296ed4beeaad053ce933a4ec6ac7f6a3c36"
+      "bytes": 82229,
+      "sha256": "1a143cd4feaaafac149c7bfe9f48bb5f878f9e3dd9900487a190eeddb1e985ba"
     }
   },
   "font_sha256": {
-    "Atkinson Hyperlegible Mono (italic)": "09560a26fd05106b20155c19d98a8728d0d1bf23c55d1dd68b3cf542d500a890",
-    "Atkinson Hyperlegible Mono (normal)": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
-    "Atkinson Hyperlegible Next (italic)": "b63eda3928be9b1d891b577846df15dfbc6ded37861f47ed68f311dd4741a81a",
-    "Atkinson Hyperlegible Next (normal)": "ffa3b100029624f3995e26fb95945f76e0e6ed28c5077e75b4b11c5f5c33fe7a"
+    "AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
+    "AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
+    "AtkinsonHyperlegibleNext-Regular.ttf": "60f8c1a1b2e7da47ff7af95c3e5b5b1232ca5b3771e93eb587784f08fb1e6650",
+    "AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6"
   },
   "ledger_sha256": "4b4a42873fabc6bbd73b1788ece0602b0c797859d49e6d1213ca69b24d522a90",
   "schema_version": 1,
@@ -84,9 +86,23 @@
     "aspergillus_bioutility.lib.structural_peripherality": "05844ce0914845cbea7d8a83d2b1b768203ebaa0658b049e56c9bebcf9948a15",
     "aspergillus_bioutility.lib.triage": "f04bb2534129e034fd6a0e515d2cf5931c2ca7ce87327bcc38e1d044d225c13b"
   },
-  "shared_style_sha256": "20065f4d57de47c5df757cd0f1d7c89f8ec743df98b0d06e3d8c0bc825239501",
+  "shared_style_sha256": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe",
   "source_lock_sha256": "da0356534cc33b80962a26831438819c64a4ceb004e24480fbd2a974ac05fe49",
   "stats_sha256": "7169a36b2ac0277287339d7ba05631da5f0f5d8765c0491a24cd505b101eb0ff",
+  "style_assets": {
+    "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
+    "fonts/AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
+    "fonts/AtkinsonHyperlegibleNext-Regular.ttf": "60f8c1a1b2e7da47ff7af95c3e5b5b1232ca5b3771e93eb587784f08fb1e6650",
+    "fonts/AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6",
+    "fonts/OFL-Mono.txt": "4f2d9c2617f8a01f148001470d0d5ce990a44bf3e5f9538e954e7939ebe3c4d0",
+    "fonts/OFL-Next.txt": "b5b7a8bc1e0e92be9b64abd8abd92659488733aa5be8d982bc872c36dac73f08",
+    "fonts/manifest.json": "2d2b67c6a10d74630dc95e30bcf8c57b3e8be890b62b19ae51f5dceb3aeca254",
+    "provenance.json": "5e244a1ab1555cc28939fefcbf8d128a75449e45e772ff58a5a5df093bb4f7ea",
+    "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b",
+    "upstream-style-guide.md": "10d242886219e833a624d230db1868682ed4eda218e9acbce305098ff7c57538",
+    "upstream_arcadia_style.py.txt": "14c7624622b0a8f95cf5e55f82d52a18b0b8f8288e0167da561d5cf8572babac"
+  },
   "units": {
     "attribution": "feature share of positive IsolationForest path-length attribution, not a share of anomaly score or causation",
     "effect": "raw statistic minus within-group median; sign reversed for mean TM; original-score source copy",

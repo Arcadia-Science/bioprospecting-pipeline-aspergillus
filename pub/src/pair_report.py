@@ -33,14 +33,14 @@ def make_figure(root, examples, name=FIGURE, *, full_confidence=False):
     plt.rcParams.update(
         {
             "svg.hashsalt": "aspergillus-pair-v1",
-            "svg.fonttype": "path",
+            "svg.fonttype": "none",
             "pdf.fonttype": 42,
-            "font.size": 10,
-            "axes.titlesize": 11,
-            "axes.labelsize": 10,
-            "xtick.labelsize": 9,
-            "ytick.labelsize": 9,
-            "legend.fontsize": 8,
+            "font.size": 15,
+            "axes.titlesize": 15,
+            "axes.labelsize": 15,
+            "xtick.labelsize": 14.5,
+            "ytick.labelsize": 14.5,
+            "legend.fontsize": 15,
             "axes.spines.top": False,
             "axes.spines.right": False,
         }
@@ -74,8 +74,8 @@ def make_figure(root, examples, name=FIGURE, *, full_confidence=False):
                         xytext=(5, 5 if above else -5),
                         textcoords="offset points",
                         va="bottom" if above else "top",
-                        color=colors[i],
-                        fontsize=8,
+                        color=style["hist_kept"],
+                        fontsize=15,
                     )
             ax.set(
                 xticks=[0, 1],
@@ -84,7 +84,7 @@ def make_figure(root, examples, name=FIGURE, *, full_confidence=False):
                 xlim=(-0.2, 1.3),
             )
             ax.margins(y=0.3)
-            ax.set_title(f"{LABELS[ex['role']]} · {ex['og']}/{ex['domain']}" if col == 0 else label)
+            ax.set_title(f"{LABELS[ex['role']]}\n{ex['og']}/{ex['domain']}" if col == 0 else label)
             if col == 0:
                 ax.legend(loc="best", frameon=False)
         ax = axes[row, 2]
@@ -104,6 +104,7 @@ def make_figure(root, examples, name=FIGURE, *, full_confidence=False):
                 values,
                 color=colors[i],
                 linewidth=1.1,
+                linestyle=("-", "--")[i],
                 label=f"{'AB'[i]}: {r['start']}–{r['end']} / {len(r['sequence'])} aa",
             )
         ax.axhline(70, color=style["bound_line"], linestyle="--", linewidth=1)
@@ -173,6 +174,7 @@ def build_pairs(root):
                 "outliers.py",
                 "noveltree_figures.py",
                 "style.py",
+                "plot_export.py",
                 "report.py",
             )
         },
@@ -186,6 +188,7 @@ def build_pairs(root):
         },
         font_sha256=style["font_sha256"],
         shared_style_sha256=style["shared_style_sha256"],
+        style_assets=style["style_assets"],
         figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
         exports={n: sha256(root / "exports" / n) for n in exports},
     )

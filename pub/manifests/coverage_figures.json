@@ -2,16 +2,17 @@
   "code": {
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "coverage.py": "6c686547bf24f98cc73dee057eab3f0fc5d2c102f9f3675f280e252342936da5",
-    "coverage_figures.py": "8030930b3199cfe062260a8e3903685d6324c973ef7d1a0b9a46764c6b5e8ce9",
-    "coverage_report.py": "e723d7a4a40d7f68f0e51a3f93e1956acf55588fc980e15350102132a47ebc7e",
+    "coverage_figures.py": "85910fd556e2b8f1c517353fa7e518851892a8d0a20f6ec4c1db09d073b8c370",
+    "coverage_report.py": "57f170c770def0c80cd67956f1211b950b4a106a84a08ca2344471ebbbcb8418",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
-    "noveltree_figures.py": "3b8cd22708a0ee43f8b024338a23f4c36e2c7afd27bf7059b4911bf0ef3b5d71",
+    "noveltree_figures.py": "1880e0541caec3af05a092340045effdc19c4d35fbdcb71650f2696dbf20df4d",
+    "plot_export.py": "9e804cccb364f761222a1d4796b1457a5026357f9972abd9ab468e035ecb007d",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
-    "style.py": "f6581bb70705d92c3952c06a2bd5a7c7b75f97632804f00498adc1dd49bf4e86"
+    "style.py": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe"
   },
   "environment": {
-    "arcadia-pycolor": "0.8.0",
     "biopython": "1.86",
+    "fonttools": "4.63.0",
     "matplotlib": "3.10.8",
     "numpy": "2.3.5",
     "pandas": "3.0.0",
@@ -19,47 +20,48 @@
   },
   "figure_files": {
     "coverage-analysis-availability.pdf": {
-      "bytes": 88081,
-      "sha256": "313b04ab9f1a6958e891a55cdff54124e086f15b4a569ae5042fc9d9d7489100"
+      "bytes": 26161,
+      "sha256": "39b44776cfeb7b72d6a5f6227417429c83819f042b46e8634983da6df3d5e6c4"
     },
     "coverage-analysis-availability.png": {
-      "bytes": 245880,
-      "sha256": "eb07ca54996ecea7bd128e8e8c896d5f3fbaaa976ddd2882cb30d00acd35b73f"
+      "bytes": 135849,
+      "sha256": "78739e89863c512b49c4c095b9f980002663d96e2920251079c5401d1fb22461"
     },
     "coverage-analysis-availability.svg": {
-      "bytes": 187602,
-      "sha256": "0c97272dbe3057c2087a20bd54b3f6c41e9ee23fee1659dfd688e9d5dfa4ce21"
+      "bytes": 144677,
+      "sha256": "e11cc89efc2b445a4fe618db1ce0aa853a495ed97c8993ec02a6e799a4026ebe"
     },
     "coverage-cohort-flow.pdf": {
-      "bytes": 50687,
-      "sha256": "cf27c8f11c8e51c299c8463d20bdcae799f5ef26a98a45b9b862d33bc718f751"
+      "bytes": 14605,
+      "sha256": "74d9aab43a973821d28fc49c90477e59aacfbbf173e8c4eb1018dfc3e031bbd2"
     },
     "coverage-cohort-flow.png": {
-      "bytes": 123307,
-      "sha256": "131b1d0d185349227fa70a3335c90e4cdc008f7ec0799d9ac91dbf213108c025"
+      "bytes": 64179,
+      "sha256": "330c94f8fc07b584c5e6ae6863078e2c998686e13ed717ff861ac96a3a672312"
     },
     "coverage-cohort-flow.svg": {
-      "bytes": 74133,
-      "sha256": "a805fa31aa034b7a3ad876edddcf27ca45cb88c8151c3f1e0268a3bcbbb3ace1"
+      "bytes": 69250,
+      "sha256": "9a27793a23746be7c5864873f4733af6dd384d60f7f532b93ddea1eeabe8d5a2"
     },
     "coverage-domain-organization.pdf": {
-      "bytes": 76536,
-      "sha256": "5bf1827e5938e26dc7dd878dd2b666aeed768da1986190cf8159d6036a8333f1"
+      "bytes": 21688,
+      "sha256": "9456b61933adcbe1b60cf19d4adcaa01090ddb0dee1458860767dc2f59d82580"
     },
     "coverage-domain-organization.png": {
-      "bytes": 173437,
-      "sha256": "63746cdc7153791e7247aa868913ab46104a5f99d99ab38f7c0e0fdadd8976b0"
+      "bytes": 100889,
+      "sha256": "9e1dd3c0a78a7282b587903237a8158fb8ddfea1e0244cba9fca120dd269cbdb"
     },
     "coverage-domain-organization.svg": {
-      "bytes": 151020,
-      "sha256": "af2dc4197a905e82be2a1ad0c95f8843d3633eb9dc1ad9bd83bbb53532f74439"
+      "bytes": 136945,
+      "sha256": "9c1cdf3c53adbfaba7a514c07d9b39f77721113923bee4b6b5c0dc0d8ebda9c3"
     }
   },
   "font_sha256": {
-    "Atkinson Hyperlegible Mono (italic)": "09560a26fd05106b20155c19d98a8728d0d1bf23c55d1dd68b3cf542d500a890",
-    "Atkinson Hyperlegible Mono (normal)": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
-    "Atkinson Hyperlegible Next (italic)": "b63eda3928be9b1d891b577846df15dfbc6ded37861f47ed68f311dd4741a81a",
-    "Atkinson Hyperlegible Next (normal)": "ffa3b100029624f3995e26fb95945f76e0e6ed28c5077e75b4b11c5f5c33fe7a"
+    "AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
+    "AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
+    "AtkinsonHyperlegibleNext-Regular.ttf": "60f8c1a1b2e7da47ff7af95c3e5b5b1232ca5b3771e93eb587784f08fb1e6650",
+    "AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6"
   },
   "ledger_sha256": "65a2843768ab375d1c87120b62e83d87f0e19d1e3ce2102087345a9f1fef5ac1",
   "objects_sha256": "1d6bd87e9e6244916134f7f4985dd96170a769c43d61939c257a273f03ea1d1c",
@@ -68,9 +70,23 @@
     "asp_core.artifacts": "16c4767639e2408d223c195ebcfebae40244273f7ac2e9d275e6a9522336b0b9",
     "asp_core.context": "bc5ddef83867ef437b33502c225644093a1e72d977ad56cca4932d57abc58c0f"
   },
-  "shared_style_sha256": "20065f4d57de47c5df757cd0f1d7c89f8ec743df98b0d06e3d8c0bc825239501",
+  "shared_style_sha256": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe",
   "source_lock_sha256": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
   "stats_sha256": "eb3323012fa8840a2703d1eda8366a43f41119ffe776ba853e4b92356bb0db11",
+  "style_assets": {
+    "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
+    "fonts/AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
+    "fonts/AtkinsonHyperlegibleNext-Regular.ttf": "60f8c1a1b2e7da47ff7af95c3e5b5b1232ca5b3771e93eb587784f08fb1e6650",
+    "fonts/AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6",
+    "fonts/OFL-Mono.txt": "4f2d9c2617f8a01f148001470d0d5ce990a44bf3e5f9538e954e7939ebe3c4d0",
+    "fonts/OFL-Next.txt": "b5b7a8bc1e0e92be9b64abd8abd92659488733aa5be8d982bc872c36dac73f08",
+    "fonts/manifest.json": "2d2b67c6a10d74630dc95e30bcf8c57b3e8be890b62b19ae51f5dceb3aeca254",
+    "provenance.json": "5e244a1ab1555cc28939fefcbf8d128a75449e45e772ff58a5a5df093bb4f7ea",
+    "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b",
+    "upstream-style-guide.md": "10d242886219e833a624d230db1868682ed4eda218e9acbce305098ff7c57538",
+    "upstream_arcadia_style.py.txt": "14c7624622b0a8f95cf5e55f82d52a18b0b8f8288e0167da561d5cf8572babac"
+  },
   "units": {
     "complete": "Saved complete-member subset: a length-compatible, unambiguous domain of every base type with a sliced structure. Not a synonym for all scored proteins.",
     "domain_instances": "One manifest (OG, accession, exact domain/copy label) row; includes ambiguous assignments.",

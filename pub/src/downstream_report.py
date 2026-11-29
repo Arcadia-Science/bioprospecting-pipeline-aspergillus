@@ -36,6 +36,7 @@ def build_downstream(root):
                 "downstream_report.py",
                 "noveltree_figures.py",
                 "style.py",
+                "plot_export.py",
                 "sources.py",
                 "case_sources.py",
                 "outliers.py",
@@ -53,6 +54,7 @@ def build_downstream(root):
         },
         font_sha256=style["font_sha256"],
         shared_style_sha256=style["shared_style_sha256"],
+        style_assets=style["style_assets"],
         figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
         exports={n: sha256(root / "exports" / n) for n in exports},
     )
