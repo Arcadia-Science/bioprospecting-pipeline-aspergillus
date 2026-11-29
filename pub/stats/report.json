@@ -878,6 +878,162 @@
       "source_sha256": "fd7c7c68785d73b84ec4bfe9b3477f05db44d531fe5b8dfff4cc64ff66bda98e",
       "value": "OG0000419"
     },
+    "context_summary_0_gravy_larger": {
+      "display": "54.9%",
+      "format": "percentage1",
+      "pointer": "/groups/0/properties/gravy_kyte_doolittle/magnitude_fractions/larger",
+      "requires": {
+        "/groups/0/domain": "domain2",
+        "/groups/0/og": "OG0004633"
+      },
+      "source": "contextsummary.json",
+      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
+      "value": 0.5494261384672343
+    },
+    "context_summary_0_gravy_median": {
+      "display": "0.007",
+      "format": "decimal3",
+      "pointer": "/groups/0/properties/gravy_kyte_doolittle/change_in_absolute_difference/median",
+      "requires": {
+        "/groups/0/domain": "domain2",
+        "/groups/0/og": "OG0004633"
+      },
+      "source": "contextsummary.json",
+      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
+      "value": 0.006535947712418305
+    },
+    "context_summary_0_pairs": {
+      "display": "2,701",
+      "format": "integer",
+      "pointer": "/groups/0/counts/analyzed_pairs",
+      "requires": {
+        "/groups/0/domain": "domain2",
+        "/groups/0/og": "OG0004633"
+      },
+      "source": "contextsummary.json",
+      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
+      "value": 2701
+    },
+    "context_summary_0_pi_larger": {
+      "display": "67.3%",
+      "format": "percentage1",
+      "pointer": "/groups/0/properties/isoelectric_point/magnitude_fractions/larger",
+      "requires": {
+        "/groups/0/domain": "domain2",
+        "/groups/0/og": "OG0004633"
+      },
+      "source": "contextsummary.json",
+      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
+      "value": 0.6734542761940022
+    },
+    "context_summary_1_gravy_larger": {
+      "display": "40.3%",
+      "format": "percentage1",
+      "pointer": "/groups/1/properties/gravy_kyte_doolittle/magnitude_fractions/larger",
+      "requires": {
+        "/groups/1/domain": "domain1",
+        "/groups/1/og": "OG0000419"
+      },
+      "source": "contextsummary.json",
+      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
+      "value": 0.40347868691817734
+    },
+    "context_summary_1_gravy_median": {
+      "display": "-0.010",
+      "format": "decimal3",
+      "pointer": "/groups/1/properties/gravy_kyte_doolittle/change_in_absolute_difference/median",
+      "requires": {
+        "/groups/1/domain": "domain1",
+        "/groups/1/og": "OG0000419"
+      },
+      "source": "contextsummary.json",
+      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
+      "value": -0.010342831471949254
+    },
+    "context_summary_1_pairs": {
+      "display": "12,246",
+      "format": "integer",
+      "pointer": "/groups/1/counts/analyzed_pairs",
+      "requires": {
+        "/groups/1/domain": "domain1",
+        "/groups/1/og": "OG0000419"
+      },
+      "source": "contextsummary.json",
+      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
+      "value": 12246
+    },
+    "context_summary_1_pi_smaller": {
+      "display": "61.6%",
+      "format": "percentage1",
+      "pointer": "/groups/1/properties/isoelectric_point/magnitude_fractions/smaller",
+      "requires": {
+        "/groups/1/domain": "domain1",
+        "/groups/1/og": "OG0000419"
+      },
+      "source": "contextsummary.json",
+      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
+      "value": 0.6162828678752246
+    },
+    "context_summary_2_gravy_larger": {
+      "display": "51.6%",
+      "format": "percentage1",
+      "pointer": "/groups/2/properties/gravy_kyte_doolittle/magnitude_fractions/larger",
+      "requires": {
+        "/groups/2/domain": "domain1",
+        "/groups/2/og": "OG0008142"
+      },
+      "source": "contextsummary.json",
+      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
+      "value": 0.5163398692810458
+    },
+    "context_summary_2_gravy_median": {
+      "display": "0.004",
+      "format": "decimal3",
+      "pointer": "/groups/2/properties/gravy_kyte_doolittle/change_in_absolute_difference/median",
+      "requires": {
+        "/groups/2/domain": "domain1",
+        "/groups/2/og": "OG0008142"
+      },
+      "source": "contextsummary.json",
+      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
+      "value": 0.0038691007825226303
+    },
+    "context_summary_2_pairs": {
+      "display": "153",
+      "format": "integer",
+      "pointer": "/groups/2/counts/analyzed_pairs",
+      "requires": {
+        "/groups/2/domain": "domain1",
+        "/groups/2/og": "OG0008142"
+      },
+      "source": "contextsummary.json",
+      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
+      "value": 153
+    },
+    "context_summary_2_pi_smaller": {
+      "display": "67.3%",
+      "format": "percentage1",
+      "pointer": "/groups/2/properties/isoelectric_point/magnitude_fractions/smaller",
+      "requires": {
+        "/groups/2/domain": "domain1",
+        "/groups/2/og": "OG0008142"
+      },
+      "source": "contextsummary.json",
+      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
+      "value": 0.673202614379085
+    },
+    "context_summary_pi_domain_ties": {
+      "display": "1,715",
+      "format": "integer",
+      "pointer": "/groups/0/properties/isoelectric_point/order_counts/domain_tie_only",
+      "requires": {
+        "/groups/0/domain": "domain2",
+        "/groups/0/og": "OG0004633"
+      },
+      "source": "contextsummary.json",
+      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
+      "value": 1715
+    },
     "context_tm": {
       "display": "0.999",
       "format": "decimal3",
@@ -1547,7 +1703,7 @@
       "value": 39372
     }
   },
-  "config_sha256": "934c2a7ba26b8a97100e79d64834f8f0cabf174d10f3e8bdfaf7e46091e5b5c5",
+  "config_sha256": "1a99c6518debb2cbdc1de7c5fa3f31ff0949a520f64597a00e3b695c692d42e7",
   "figures": [
     {
       "asset": "noveltree-family-landscape",
@@ -1666,7 +1822,7 @@
         }
       },
       "label": "Figure 5A",
-      "manifest_sha256": "81a87041452cd1f5021b392a73b295f5eb0859f0af23d2dd8cd1aff01c02046b",
+      "manifest_sha256": "c3abd9b306ed17519c145a3fe14c16a794d62c59671b2bf916ae6a94b58802d1",
       "stage": "case"
     },
     {
@@ -1746,7 +1902,7 @@
         }
       },
       "label": "Figure 8",
-      "manifest_sha256": "dbb3f4f6b656f5597037e8b50d623f753c12afce228b9dce2c959c228cf7ff1e",
+      "manifest_sha256": "d879c6765d07be82b7f77ed116430db4ca395922e9630c07617df6447e234845",
       "stage": "pair"
     },
     {
@@ -1766,8 +1922,28 @@
         }
       },
       "label": "Figure 9",
-      "manifest_sha256": "dbb3f4f6b656f5597037e8b50d623f753c12afce228b9dce2c959c228cf7ff1e",
+      "manifest_sha256": "d879c6765d07be82b7f77ed116430db4ca395922e9630c07617df6447e234845",
       "stage": "pair"
+    },
+    {
+      "asset": "domain-full-cohort-summary",
+      "files": {
+        "domain-full-cohort-summary.pdf": {
+          "bytes": 69208,
+          "sha256": "f5bc08bf63ff091f9be17e9bc0dbf0c0b596bad1f211f17dae55994516737a2a"
+        },
+        "domain-full-cohort-summary.png": {
+          "bytes": 184103,
+          "sha256": "07d2611d3ca6d162e255ceb9c42c596ca6d7d4c2adffb32b267a160dc75af7f3"
+        },
+        "domain-full-cohort-summary.svg": {
+          "bytes": 135874,
+          "sha256": "e7562d52a268dfe6c14237e73362f810166af9875b840e35f5cc30f059023ceb"
+        }
+      },
+      "label": "Figure 10",
+      "manifest_sha256": "089613626cf927fc850de4270c66240af1d8a2868949361c6f6b3463ce0ad12b",
+      "stage": "contextsummary"
     },
     {
       "asset": "noveltree-species-sampling",
@@ -1906,7 +2082,7 @@
         }
       },
       "label": "Figure S7",
-      "manifest_sha256": "81a87041452cd1f5021b392a73b295f5eb0859f0af23d2dd8cd1aff01c02046b",
+      "manifest_sha256": "c3abd9b306ed17519c145a3fe14c16a794d62c59671b2bf916ae6a94b58802d1",
       "stage": "case"
     },
     {
@@ -1926,7 +2102,7 @@
         }
       },
       "label": "Figure S8",
-      "manifest_sha256": "81a87041452cd1f5021b392a73b295f5eb0859f0af23d2dd8cd1aff01c02046b",
+      "manifest_sha256": "c3abd9b306ed17519c145a3fe14c16a794d62c59671b2bf916ae6a94b58802d1",
       "stage": "case"
     },
     {
@@ -1946,7 +2122,7 @@
         }
       },
       "label": "Figure S9",
-      "manifest_sha256": "81a87041452cd1f5021b392a73b295f5eb0859f0af23d2dd8cd1aff01c02046b",
+      "manifest_sha256": "c3abd9b306ed17519c145a3fe14c16a794d62c59671b2bf916ae6a94b58802d1",
       "stage": "case"
     },
     {
@@ -1966,7 +2142,7 @@
         }
       },
       "label": "Figure S10",
-      "manifest_sha256": "81a87041452cd1f5021b392a73b295f5eb0859f0af23d2dd8cd1aff01c02046b",
+      "manifest_sha256": "c3abd9b306ed17519c145a3fe14c16a794d62c59671b2bf916ae6a94b58802d1",
       "stage": "case"
     }
   ],

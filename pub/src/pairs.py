@@ -51,7 +51,8 @@ def configuration(root):
     return cfg
 
 
-def group_comparisons(sources, og, domain):
+def group_tables(sources, og, domain):
+    """Replay member eligibility and pair integrity before applying any pair rule."""
     frames = {
         k: pd.read_csv(
             sources.existing(sources.coverage[k, og]),
@@ -77,8 +78,13 @@ def group_comparisons(sources, og, domain):
         domain,
         set(frames["manifest"].loc[frames["manifest"].domain_label.eq(domain), "accession"]),
     )
+    return counts, eligible, pairs, valid
+
+
+def group_comparisons(sources, og, domain):
+    counts, eligible, pairs, valid = group_tables(sources, og, domain)
     sub = pairs.loc[valid & pairs.acc_a.isin(eligible.index) & pairs.acc_b.isin(eligible.index)]
-    summary, pairs = compare(sub, eligible, cfg)
+    summary, pairs = compare(sub, eligible, cohort_configuration(sources.root))
     return counts, summary, pairs
 
 

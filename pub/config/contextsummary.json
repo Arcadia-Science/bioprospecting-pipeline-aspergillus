@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "scope": "three_selected_pair_cohorts",
+  "properties": ["gravy_kyte_doolittle", "isoelectric_point"],
+  "numerical_tolerance": 1e-9,
+  "exclude_full_length_warnings": true
+}

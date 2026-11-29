@@ -210,6 +210,7 @@ def build(root: Path) -> dict:
     downstream_record, downstream_panel = None, ""
     cohort_record, cohort_panel = None, ""
     pair_record, pair_panel = None, ""
+    context_summary_record, context_summary_panel = None, ""
     assembly_record = None
     if (root / "config/noveltree.json").exists():
         from .noveltree_report import build_overview
@@ -261,6 +262,10 @@ def build(root: Path) -> dict:
         from .pair_report import build_pairs
 
         pair_record, pair_panel = build_pairs(root)
+    if (root / "config/contextsummary.json").exists():
+        from .context_summary_report import build_context_summary
+
+        context_summary_record, context_summary_panel = build_context_summary(root)
     audit_panel, source_panel = panels(config, lock, stats, data)
     combined_panel = (
         overview_panel
@@ -270,6 +275,7 @@ def build(root: Path) -> dict:
         + downstream_panel
         + cohort_panel
         + pair_panel
+        + context_summary_panel
         + audit_panel
     )
     assembly_ledger = None
@@ -333,6 +339,7 @@ def build(root: Path) -> dict:
             "downstream_comparisons": downstream_record,
             "cohort_comparisons": cohort_record,
             "checked_pairs": pair_record,
+            "context_summary": context_summary_record,
             "report_assembly": assembly_record,
             "build_sources": {
                 str(p.relative_to(root)): sha256(p) for p in sorted(root.glob("src/*.py"))

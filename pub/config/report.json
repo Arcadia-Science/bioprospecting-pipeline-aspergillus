@@ -1060,6 +1060,123 @@
       "source": "pairs.json",
       "pointer": "/examples/1/records/1/confidence/domain_mean_plddt",
       "format": "decimal1"
+    },
+    "context_summary_0_pairs": {
+      "source": "contextsummary.json",
+      "pointer": "/groups/0/counts/analyzed_pairs",
+      "format": "integer",
+      "requires": {
+        "/groups/0/og": "OG0004633",
+        "/groups/0/domain": "domain2"
+      }
+    },
+    "context_summary_0_gravy_larger": {
+      "source": "contextsummary.json",
+      "pointer": "/groups/0/properties/gravy_kyte_doolittle/magnitude_fractions/larger",
+      "format": "percentage1",
+      "requires": {
+        "/groups/0/og": "OG0004633",
+        "/groups/0/domain": "domain2"
+      }
+    },
+    "context_summary_0_gravy_median": {
+      "source": "contextsummary.json",
+      "pointer": "/groups/0/properties/gravy_kyte_doolittle/change_in_absolute_difference/median",
+      "format": "decimal3",
+      "requires": {
+        "/groups/0/og": "OG0004633",
+        "/groups/0/domain": "domain2"
+      }
+    },
+    "context_summary_0_pi_larger": {
+      "source": "contextsummary.json",
+      "pointer": "/groups/0/properties/isoelectric_point/magnitude_fractions/larger",
+      "format": "percentage1",
+      "requires": {
+        "/groups/0/og": "OG0004633",
+        "/groups/0/domain": "domain2"
+      }
+    },
+    "context_summary_1_pairs": {
+      "source": "contextsummary.json",
+      "pointer": "/groups/1/counts/analyzed_pairs",
+      "format": "integer",
+      "requires": {
+        "/groups/1/og": "OG0000419",
+        "/groups/1/domain": "domain1"
+      }
+    },
+    "context_summary_1_gravy_larger": {
+      "source": "contextsummary.json",
+      "pointer": "/groups/1/properties/gravy_kyte_doolittle/magnitude_fractions/larger",
+      "format": "percentage1",
+      "requires": {
+        "/groups/1/og": "OG0000419",
+        "/groups/1/domain": "domain1"
+      }
+    },
+    "context_summary_1_gravy_median": {
+      "source": "contextsummary.json",
+      "pointer": "/groups/1/properties/gravy_kyte_doolittle/change_in_absolute_difference/median",
+      "format": "decimal3",
+      "requires": {
+        "/groups/1/og": "OG0000419",
+        "/groups/1/domain": "domain1"
+      }
+    },
+    "context_summary_1_pi_smaller": {
+      "source": "contextsummary.json",
+      "pointer": "/groups/1/properties/isoelectric_point/magnitude_fractions/smaller",
+      "format": "percentage1",
+      "requires": {
+        "/groups/1/og": "OG0000419",
+        "/groups/1/domain": "domain1"
+      }
+    },
+    "context_summary_2_pairs": {
+      "source": "contextsummary.json",
+      "pointer": "/groups/2/counts/analyzed_pairs",
+      "format": "integer",
+      "requires": {
+        "/groups/2/og": "OG0008142",
+        "/groups/2/domain": "domain1"
+      }
+    },
+    "context_summary_2_gravy_larger": {
+      "source": "contextsummary.json",
+      "pointer": "/groups/2/properties/gravy_kyte_doolittle/magnitude_fractions/larger",
+      "format": "percentage1",
+      "requires": {
+        "/groups/2/og": "OG0008142",
+        "/groups/2/domain": "domain1"
+      }
+    },
+    "context_summary_2_gravy_median": {
+      "source": "contextsummary.json",
+      "pointer": "/groups/2/properties/gravy_kyte_doolittle/change_in_absolute_difference/median",
+      "format": "decimal3",
+      "requires": {
+        "/groups/2/og": "OG0008142",
+        "/groups/2/domain": "domain1"
+      }
+    },
+    "context_summary_2_pi_smaller": {
+      "source": "contextsummary.json",
+      "pointer": "/groups/2/properties/isoelectric_point/magnitude_fractions/smaller",
+      "format": "percentage1",
+      "requires": {
+        "/groups/2/og": "OG0008142",
+        "/groups/2/domain": "domain1"
+      }
+    },
+    "context_summary_pi_domain_ties": {
+      "source": "contextsummary.json",
+      "pointer": "/groups/0/properties/isoelectric_point/order_counts/domain_tie_only",
+      "format": "integer",
+      "requires": {
+        "/groups/0/og": "OG0004633",
+        "/groups/0/domain": "domain2"
+      }
     }
   },
   "figures": [
@@ -1117,6 +1234,11 @@
       "label": "Figure 9",
       "asset": "domain-context-contrast",
       "stage": "pair"
+    },
+    {
+      "label": "Figure 10",
+      "asset": "domain-full-cohort-summary",
+      "stage": "contextsummary"
     },
     {
       "label": "Figure S1",
