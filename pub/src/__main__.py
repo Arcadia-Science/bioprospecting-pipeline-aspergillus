@@ -16,13 +16,24 @@ def main() -> None:
             "fetch-outliers",
             "fetch-cases",
             "fetch-cohort",
+            "fetch-pairs",
             "build",
             "export-figures",
         ],
     )
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    if args.command == "fetch-cohort":
+    if args.command == "fetch-pairs":
+        import boto3
+
+        from .context import analyze_context
+        from .pairs import analyze_pairs
+
+        client = boto3.client("s3")
+        stats, examples, _ = analyze_pairs(root, client)
+        analyze_context(root, examples, client)
+        print(f"Pinned {len(stats['examples'])} checked pairs and one context contrast")
+    elif args.command == "fetch-cohort":
         import boto3
         from botocore.config import Config
 

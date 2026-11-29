@@ -747,6 +747,319 @@
       "source": "cohort.json",
       "pointer": "/patterns/six_properties/retention/pairs",
       "format": "integer"
+    },
+    "checked_hydrophobicity_og": {
+      "source": "pairs.json",
+      "pointer": "/examples/0/og",
+      "format": "text",
+      "requires": {
+        "/examples/0/role": "hydrophobicity_contrast"
+      }
+    },
+    "checked_hydrophobicity_identity": {
+      "source": "pairs.json",
+      "pointer": "/examples/0/evidence/shorter_identity",
+      "format": "percentage1",
+      "requires": {
+        "/examples/0/role": "hydrophobicity_contrast"
+      }
+    },
+    "checked_hydrophobicity_tm": {
+      "source": "pairs.json",
+      "pointer": "/examples/0/evidence/tm_avg",
+      "format": "decimal3",
+      "requires": {
+        "/examples/0/role": "hydrophobicity_contrast"
+      }
+    },
+    "checked_hydrophobicity_coverage": {
+      "source": "pairs.json",
+      "pointer": "/examples/0/evidence/aligned_fraction_of_longer",
+      "format": "percentage1",
+      "requires": {
+        "/examples/0/role": "hydrophobicity_contrast"
+      }
+    },
+    "checked_hydrophobicity_gravy_domain": {
+      "source": "pairs.json",
+      "pointer": "/examples/0/absolute_differences/domain/gravy_kyte_doolittle",
+      "format": "decimal3",
+      "requires": {
+        "/examples/0/role": "hydrophobicity_contrast"
+      }
+    },
+    "checked_hydrophobicity_gravy_full": {
+      "source": "pairs.json",
+      "pointer": "/examples/0/absolute_differences/full/gravy_kyte_doolittle",
+      "format": "decimal3",
+      "requires": {
+        "/examples/0/role": "hydrophobicity_contrast"
+      }
+    },
+    "checked_hydrophobicity_pi_domain": {
+      "source": "pairs.json",
+      "pointer": "/examples/0/absolute_differences/domain/isoelectric_point",
+      "format": "decimal2",
+      "requires": {
+        "/examples/0/role": "hydrophobicity_contrast"
+      }
+    },
+    "checked_hydrophobicity_pi_full": {
+      "source": "pairs.json",
+      "pointer": "/examples/0/absolute_differences/full/isoelectric_point",
+      "format": "decimal2",
+      "requires": {
+        "/examples/0/role": "hydrophobicity_contrast"
+      }
+    },
+    "checked_pi_og": {
+      "source": "pairs.json",
+      "pointer": "/examples/1/og",
+      "format": "text",
+      "requires": {
+        "/examples/1/role": "pi_contrast"
+      }
+    },
+    "checked_pi_identity": {
+      "source": "pairs.json",
+      "pointer": "/examples/1/evidence/shorter_identity",
+      "format": "percentage1",
+      "requires": {
+        "/examples/1/role": "pi_contrast"
+      }
+    },
+    "checked_pi_tm": {
+      "source": "pairs.json",
+      "pointer": "/examples/1/evidence/tm_avg",
+      "format": "decimal3",
+      "requires": {
+        "/examples/1/role": "pi_contrast"
+      }
+    },
+    "checked_pi_coverage": {
+      "source": "pairs.json",
+      "pointer": "/examples/1/evidence/aligned_fraction_of_longer",
+      "format": "percentage1",
+      "requires": {
+        "/examples/1/role": "pi_contrast"
+      }
+    },
+    "checked_pi_gravy_domain": {
+      "source": "pairs.json",
+      "pointer": "/examples/1/absolute_differences/domain/gravy_kyte_doolittle",
+      "format": "decimal3",
+      "requires": {
+        "/examples/1/role": "pi_contrast"
+      }
+    },
+    "checked_pi_gravy_full": {
+      "source": "pairs.json",
+      "pointer": "/examples/1/absolute_differences/full/gravy_kyte_doolittle",
+      "format": "decimal3",
+      "requires": {
+        "/examples/1/role": "pi_contrast"
+      }
+    },
+    "checked_pi_pi_domain": {
+      "source": "pairs.json",
+      "pointer": "/examples/1/absolute_differences/domain/isoelectric_point",
+      "format": "decimal2",
+      "requires": {
+        "/examples/1/role": "pi_contrast"
+      }
+    },
+    "checked_pi_pi_full": {
+      "source": "pairs.json",
+      "pointer": "/examples/1/absolute_differences/full/isoelectric_point",
+      "format": "decimal2",
+      "requires": {
+        "/examples/1/role": "pi_contrast"
+      }
+    },
+    "checked_retention_og": {
+      "source": "pairs.json",
+      "pointer": "/examples/2/og",
+      "format": "text",
+      "requires": {
+        "/examples/2/role": "property_retention"
+      }
+    },
+    "checked_retention_identity": {
+      "source": "pairs.json",
+      "pointer": "/examples/2/evidence/shorter_identity",
+      "format": "percentage1",
+      "requires": {
+        "/examples/2/role": "property_retention"
+      }
+    },
+    "checked_retention_tm": {
+      "source": "pairs.json",
+      "pointer": "/examples/2/evidence/tm_avg",
+      "format": "decimal3",
+      "requires": {
+        "/examples/2/role": "property_retention"
+      }
+    },
+    "checked_retention_coverage": {
+      "source": "pairs.json",
+      "pointer": "/examples/2/evidence/aligned_fraction_of_longer",
+      "format": "percentage1",
+      "requires": {
+        "/examples/2/role": "property_retention"
+      }
+    },
+    "checked_retention_gravy_domain": {
+      "source": "pairs.json",
+      "pointer": "/examples/2/absolute_differences/domain/gravy_kyte_doolittle",
+      "format": "decimal3",
+      "requires": {
+        "/examples/2/role": "property_retention"
+      }
+    },
+    "checked_retention_gravy_full": {
+      "source": "pairs.json",
+      "pointer": "/examples/2/absolute_differences/full/gravy_kyte_doolittle",
+      "format": "decimal3",
+      "requires": {
+        "/examples/2/role": "property_retention"
+      }
+    },
+    "checked_retention_pi_domain": {
+      "source": "pairs.json",
+      "pointer": "/examples/2/absolute_differences/domain/isoelectric_point",
+      "format": "decimal2",
+      "requires": {
+        "/examples/2/role": "property_retention"
+      }
+    },
+    "checked_retention_pi_full": {
+      "source": "pairs.json",
+      "pointer": "/examples/2/absolute_differences/full/isoelectric_point",
+      "format": "decimal2",
+      "requires": {
+        "/examples/2/role": "property_retention"
+      }
+    },
+    "checked_hydrophobicity_a_confidence": {
+      "source": "pairs.json",
+      "pointer": "/examples/0/records/0/confidence/domain_mean_plddt",
+      "format": "decimal1",
+      "requires": {
+        "/examples/0/records/0/accession": "A0A1E3BAE5"
+      }
+    },
+    "checked_hydrophobicity_a_confident_fraction": {
+      "source": "pairs.json",
+      "pointer": "/examples/0/records/0/confidence/domain_confident_fraction",
+      "format": "percentage1",
+      "requires": {
+        "/examples/0/records/0/accession": "A0A1E3BAE5"
+      }
+    },
+    "context_og": {
+      "source": "context.json",
+      "pointer": "/example/og",
+      "format": "text",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      }
+    },
+    "context_identity": {
+      "source": "context.json",
+      "pointer": "/example/evidence/shorter_identity",
+      "format": "percentage1",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      }
+    },
+    "context_tm": {
+      "source": "context.json",
+      "pointer": "/example/evidence/tm_avg",
+      "format": "decimal3",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      }
+    },
+    "context_gravy_domain": {
+      "source": "context.json",
+      "pointer": "/example/absolute_differences/domain/gravy_kyte_doolittle",
+      "format": "decimal3",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      }
+    },
+    "context_gravy_full": {
+      "source": "context.json",
+      "pointer": "/example/absolute_differences/full/gravy_kyte_doolittle",
+      "format": "decimal3",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      }
+    },
+    "context_a_outside_n": {
+      "source": "context.json",
+      "pointer": "/example/records/0/outside_domain/residues",
+      "format": "integer",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      }
+    },
+    "context_b_outside_n": {
+      "source": "context.json",
+      "pointer": "/example/records/1/outside_domain/residues",
+      "format": "integer",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      }
+    },
+    "context_a_outside_confidence": {
+      "source": "context.json",
+      "pointer": "/example/records/0/outside_domain/mean_plddt",
+      "format": "decimal1",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      }
+    },
+    "context_b_outside_confidence": {
+      "source": "context.json",
+      "pointer": "/example/records/1/outside_domain/mean_plddt",
+      "format": "decimal1",
+      "requires": {
+        "/example/og": "OG0000419",
+        "/example/records/0/accession": "A0A1L9SY94",
+        "/example/records/1/accession": "A0A7R7XZH3"
+      }
+    },
+    "checked_rejections": {
+      "source": "pairs.json",
+      "pointer": "/selection/rejected_count",
+      "format": "integer"
+    },
+    "checked_pi_confidence_0": {
+      "source": "pairs.json",
+      "pointer": "/examples/1/records/0/confidence/domain_mean_plddt",
+      "format": "decimal1"
+    },
+    "checked_pi_confidence_1": {
+      "source": "pairs.json",
+      "pointer": "/examples/1/records/1/confidence/domain_mean_plddt",
+      "format": "decimal1"
     }
   },
   "figures": [
@@ -794,6 +1107,16 @@
       "label": "Figure 7",
       "asset": "cohort-comparison-effects",
       "stage": "cohort"
+    },
+    {
+      "label": "Figure 8",
+      "asset": "checked-pair-properties",
+      "stage": "pair"
+    },
+    {
+      "label": "Figure 9",
+      "asset": "domain-context-contrast",
+      "stage": "pair"
     },
     {
       "label": "Figure S1",

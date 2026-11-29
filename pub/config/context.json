@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "rank_property": "gravy_kyte_doolittle",
+  "maximum_attempts": 30,
+  "scope": "three_selected_pair_cohorts"
+}

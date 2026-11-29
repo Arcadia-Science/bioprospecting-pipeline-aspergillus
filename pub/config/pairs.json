@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "roles": [
+    {"id": "hydrophobicity_contrast", "pattern": "contrast", "rank_key": "gravy_kyte_doolittle_abs_difference", "ascending": false},
+    {"id": "pi_contrast", "pattern": "contrast", "rank_key": "isoelectric_point_abs_difference", "ascending": false},
+    {"id": "property_retention", "pattern": "retention", "rank_key": "shorter_identity", "ascending": true}
+  ],
+  "retention_effect_quantile": 0.5,
+  "minimum_domain_length": 50,
+  "minimum_domain_mean_plddt": 70,
+  "minimum_full_mean_plddt": 70,
+  "minimum_domain_confident_fraction": 0.7,
+  "minimum_aligned_fraction_of_longer": 0.8,
+  "maximum_attempts_per_role": 30
+}

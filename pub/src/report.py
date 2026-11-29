@@ -40,6 +40,15 @@ def download(name: str, data: bytes, mime: str, label: str) -> str:
     )
 
 
+def ledger_bytes(ledger):
+    """Canonical compressed ledger, also used to bootstrap downstream fetching."""
+    stream = io.StringIO(newline="")
+    writer = csv.DictWriter(stream, fieldnames=list(ledger[0]), lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(ledger)
+    return gzip.compress(stream.getvalue().encode(), mtime=0)
+
+
 def html_table(headers: list[str], rows: list[list]) -> str:
     head = "".join(f'<th scope="col">{html.escape(h)}</th>' for h in headers)
     body = "".join(
@@ -200,6 +209,7 @@ def build(root: Path) -> dict:
     case_record, case_panel = None, ""
     downstream_record, downstream_panel = None, ""
     cohort_record, cohort_panel = None, ""
+    pair_record, pair_panel = None, ""
     assembly_record = None
     if (root / "config/noveltree.json").exists():
         from .noveltree_report import build_overview
@@ -234,11 +244,7 @@ def build(root: Path) -> dict:
         from .case_report import build_cases
 
         case_record, case_panel = build_cases(root)
-    stream = io.StringIO(newline="")
-    writer = csv.DictWriter(stream, fieldnames=list(ledger[0]), lineterminator="\n")
-    writer.writeheader()
-    writer.writerows(ledger)
-    data = gzip.compress(stream.getvalue().encode(), mtime=0)
+    data = ledger_bytes(ledger)
     exports = root / "exports"
     exports.mkdir(parents=True, exist_ok=True)
     (exports / "og-ledger.csv.gz").write_bytes(data)
@@ -251,6 +257,10 @@ def build(root: Path) -> dict:
         from .cohort_report import build_cohort
 
         cohort_record, cohort_panel = build_cohort(root)
+    if (root / "config/pairs.json").exists():
+        from .pair_report import build_pairs
+
+        pair_record, pair_panel = build_pairs(root)
     audit_panel, source_panel = panels(config, lock, stats, data)
     combined_panel = (
         overview_panel
@@ -259,6 +269,7 @@ def build(root: Path) -> dict:
         + case_panel
         + downstream_panel
         + cohort_panel
+        + pair_panel
         + audit_panel
     )
     assembly_ledger = None
@@ -321,6 +332,7 @@ def build(root: Path) -> dict:
             "worked_examples": case_record,
             "downstream_comparisons": downstream_record,
             "cohort_comparisons": cohort_record,
+            "checked_pairs": pair_record,
             "report_assembly": assembly_record,
             "build_sources": {
                 str(p.relative_to(root)): sha256(p) for p in sorted(root.glob("src/*.py"))

@@ -14,6 +14,7 @@ python -m pub.src fetch-coverage
 python -m pub.src fetch-outliers
 python -m pub.src fetch-cases
 python -m pub.src fetch-cohort
+python -m pub.src fetch-pairs
 python -m pub.src build
 pytest pub/tests/ -q
 ```
@@ -166,6 +167,45 @@ Outputs are `stats/cohort.json`, `manifests/cohort_figures.json` and two standal
 figure sets. The complete context/status ledger and one illustrative pair per
 metric/pattern/group remain in ignored `exports/cohort-groups.jsonl.gz` and
 `exports/cohort-examples.csv.gz`, embedded only in the local report.
+
+A separate checked-pair stage selects three new examples from the identical
+representative pairs exported under both cohort metrics, excluding the four
+worked-example OGs. `config/pairs.json` fixes ranking and quality rules before
+model inspection. The selection audit records every attempted pair and rejection;
+the examples are illustrative and not an exhaustive optimization over all pairs.
+
+Run `python -m pub.src fetch-pairs` after fetching the preceding snapshots. If the
+ignored cohort example export is absent, this command reconstructs it from pinned
+inputs and verifies its checksum against the committed cohort figure manifest.
+It then freezes only the needed original FASTAs, alignments and endpoint models
+in `manifests/pair_sources.json` (52 objects, about 9.2 MB in this run). Replays
+cannot silently change the chosen pairs or request new objects.
+
+Checks replay broad-screen eligibility/flags, domain slices and alignment identity,
+full-model sequence/numbering, saved-property parity, full-length warnings,
+alignment coverage and model confidence for both endpoints. Saved TM values are
+not recalculated. Domain boundaries remain pipeline assignments; profiles expose
+local confidence variation. The standalone figure compares domain/full-protein
+GRAVY and pI on common property scales across examples, alongside domain pLDDT.
+Compact results are in `stats/pairs.json`. Ignored downloads provide CSV properties,
+full/domain FASTAs and JSON with alignment strings, profiles and the selection
+audit. The private narrative and takeaways remain excluded from Git.
+
+The same fetch/build commands also perform a bounded opposite-direction search
+inside those three checked OG/domain cohorts (`config/context.json`). This uses
+all observed eligible pairs in those contexts, requiring high sequence/TM
+similarity and lower-quarter distances under both domain-property metrics, then
+ranking the increase in absolute GRAVY difference from domain to full protein.
+`manifests/context_sources.json` pins additional models while reusing the earlier
+snapshot's sequences, alignments and recorded absences. The opposite example may
+reuse an OG, and is not a new run-wide selection.
+
+`stats/context.json` and a second figure report the opposite-direction case.
+Outside-domain composition must reconstruct full GRAVY by residue weighting;
+outside confidence is disclosed separately. A normal cohort length does not prove
+annotation completeness. Context properties, sequences and detailed evidence
+remain ignored downloads. A low-confidence outside segment supports a sequence
+comparison but cannot establish a structural or functional difference.
 
 `config/report.json` assigns figure numbers and binds local template statistics
 to JSON pointers in audited summaries. Use `{{STAT:claim_id}}` and
