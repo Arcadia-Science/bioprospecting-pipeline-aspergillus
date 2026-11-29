@@ -304,6 +304,166 @@
       "source_sha256": "4d4c2bb1e34b7ed55ea13c0044ea36364dd1ced981b2f9a677b21d38ec116fa5",
       "value": 30
     },
+    "cohort_contexts": {
+      "display": "14,231",
+      "format": "integer",
+      "pointer": "/inventory/contexts",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 14231
+    },
+    "cohort_contrast_gravy_kyte_doolittle_median": {
+      "display": "0.098",
+      "format": "decimal3",
+      "pointer": "/patterns/six_properties/contrast/group_median_abs_differences/gravy_kyte_doolittle/0.5",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 0.09824940225752049
+    },
+    "cohort_contrast_groups": {
+      "display": "7,427",
+      "format": "integer",
+      "pointer": "/patterns/six_properties/contrast/groups",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 7427
+    },
+    "cohort_contrast_isoelectric_point_median": {
+      "display": "0.449",
+      "format": "decimal3",
+      "pointer": "/patterns/six_properties/contrast/group_median_abs_differences/isoelectric_point/0.5",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 0.4486354827880845
+    },
+    "cohort_contrast_ogs": {
+      "display": "5,386",
+      "format": "integer",
+      "pointer": "/patterns/six_properties/contrast/ogs",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 5386
+    },
+    "cohort_contrast_shared_pairs": {
+      "display": "479,317",
+      "format": "integer",
+      "pointer": "/overlap/contrast/pairs",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 479317
+    },
+    "cohort_contrast_six_pairs": {
+      "display": "847,110",
+      "format": "integer",
+      "pointer": "/patterns/six_properties/contrast/pairs",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 847110
+    },
+    "cohort_groups": {
+      "display": "10,647",
+      "format": "integer",
+      "pointer": "/analyzed/groups",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 10647
+    },
+    "cohort_ogs": {
+      "display": "7,579",
+      "format": "integer",
+      "pointer": "/analyzed/ogs",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 7579
+    },
+    "cohort_pairs": {
+      "display": "30,585,018",
+      "format": "integer",
+      "pointer": "/analyzed/eligible_pairs",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 30585018
+    },
+    "cohort_retention_gravy_kyte_doolittle_median": {
+      "display": "0.065",
+      "format": "decimal3",
+      "pointer": "/patterns/six_properties/retention/group_median_abs_differences/gravy_kyte_doolittle/0.5",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 0.06536953242835597
+    },
+    "cohort_retention_groups": {
+      "display": "1,267",
+      "format": "integer",
+      "pointer": "/patterns/six_properties/retention/groups",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 1267
+    },
+    "cohort_retention_isoelectric_point_median": {
+      "display": "0.446",
+      "format": "decimal3",
+      "pointer": "/patterns/six_properties/retention/group_median_abs_differences/isoelectric_point/0.5",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 0.44638500213622967
+    },
+    "cohort_retention_ogs": {
+      "display": "1,107",
+      "format": "integer",
+      "pointer": "/patterns/six_properties/retention/ogs",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 1107
+    },
+    "cohort_retention_shared_pairs": {
+      "display": "129,236",
+      "format": "integer",
+      "pointer": "/overlap/retention/pairs",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 129236
+    },
+    "cohort_retention_six_pairs": {
+      "display": "193,053",
+      "format": "integer",
+      "pointer": "/patterns/six_properties/retention/pairs",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 193053
+    },
+    "cohort_sequence_contrast_groups": {
+      "display": "7,469",
+      "format": "integer",
+      "pointer": "/patterns/sequence_only/contrast/groups",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 7469
+    },
+    "cohort_sequence_retention_groups": {
+      "display": "1,272",
+      "format": "integer",
+      "pointer": "/patterns/sequence_only/retention/groups",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 1272
+    },
+    "cohort_shared_contrast_groups": {
+      "display": "6,568",
+      "format": "integer",
+      "pointer": "/overlap/contrast/groups",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 6568
+    },
+    "cohort_shared_retention_groups": {
+      "display": "1,190",
+      "format": "integer",
+      "pointer": "/overlap/retention/groups",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 1190
+    },
     "core_union": {
       "display": "16,545",
       "format": "integer",
@@ -960,7 +1120,7 @@
       "value": 39372
     }
   },
-  "config_sha256": "f8e4141285da2ad09a20dff7af793d5c9ec05c28c55b3efd369f7330ab23b968",
+  "config_sha256": "61fad02ea9e916f374bdc13a4ec92b767ff2736f9f4413c6208e886c5d605fd9",
   "figures": [
     {
       "asset": "noveltree-family-landscape",
@@ -1079,7 +1239,7 @@
         }
       },
       "label": "Figure 5A",
-      "manifest_sha256": "ad95b7be433da524fbbb8e4569a690c0579a99c2b73847e8632011a58b72b706",
+      "manifest_sha256": "223b7cc716c042ef73c4edaa7a8c666ab866c3260d5c59cba7cfbeeb323afa72",
       "stage": "case"
     },
     {
@@ -1101,6 +1261,46 @@
       "label": "Figure 5B",
       "manifest_sha256": "94e347d9ef96fbb9602159908e5c5cffa98528e6538aa650327e397415aa6114",
       "stage": "downstream"
+    },
+    {
+      "asset": "cohort-comparison-coverage",
+      "files": {
+        "cohort-comparison-coverage.pdf": {
+          "bytes": 50091,
+          "sha256": "bd940c9735b3652836aec54ff3aa34f6de1cba15b0e1f9eb13d2c588058d9540"
+        },
+        "cohort-comparison-coverage.png": {
+          "bytes": 90358,
+          "sha256": "05f5f91258b7a1935810b037bf8d439ba90a0eadbe2140fa9676bb371edd3f94"
+        },
+        "cohort-comparison-coverage.svg": {
+          "bytes": 76985,
+          "sha256": "4df57f480a86cdef97e97f785cc68828816b20f4bfa5961ba7868160d9938587"
+        }
+      },
+      "label": "Figure 6",
+      "manifest_sha256": "bcb73d943504e8bd6b6b63a1d505627cf925993a58c871bf009aa175679b432f",
+      "stage": "cohort"
+    },
+    {
+      "asset": "cohort-comparison-effects",
+      "files": {
+        "cohort-comparison-effects.pdf": {
+          "bytes": 50941,
+          "sha256": "6c310ec653ccb246b38afcf5963f2b14e63c8f900dd06a73efca27dd3df3c7cf"
+        },
+        "cohort-comparison-effects.png": {
+          "bytes": 92215,
+          "sha256": "cb3c0abac65f3364a2241f420133e309e6eecd7b6791cef1059a1ad2a0b940fa"
+        },
+        "cohort-comparison-effects.svg": {
+          "bytes": 91709,
+          "sha256": "2baecf05d122887364f7f022edea460b4aaca6e319a7fdf6292be95f796ed2d1"
+        }
+      },
+      "label": "Figure 7",
+      "manifest_sha256": "bcb73d943504e8bd6b6b63a1d505627cf925993a58c871bf009aa175679b432f",
+      "stage": "cohort"
     },
     {
       "asset": "noveltree-species-sampling",
@@ -1239,7 +1439,7 @@
         }
       },
       "label": "Figure S7",
-      "manifest_sha256": "ad95b7be433da524fbbb8e4569a690c0579a99c2b73847e8632011a58b72b706",
+      "manifest_sha256": "223b7cc716c042ef73c4edaa7a8c666ab866c3260d5c59cba7cfbeeb323afa72",
       "stage": "case"
     },
     {
@@ -1259,7 +1459,7 @@
         }
       },
       "label": "Figure S8",
-      "manifest_sha256": "ad95b7be433da524fbbb8e4569a690c0579a99c2b73847e8632011a58b72b706",
+      "manifest_sha256": "223b7cc716c042ef73c4edaa7a8c666ab866c3260d5c59cba7cfbeeb323afa72",
       "stage": "case"
     },
     {
@@ -1279,7 +1479,7 @@
         }
       },
       "label": "Figure S9",
-      "manifest_sha256": "ad95b7be433da524fbbb8e4569a690c0579a99c2b73847e8632011a58b72b706",
+      "manifest_sha256": "223b7cc716c042ef73c4edaa7a8c666ab866c3260d5c59cba7cfbeeb323afa72",
       "stage": "case"
     },
     {
@@ -1299,7 +1499,7 @@
         }
       },
       "label": "Figure S10",
-      "manifest_sha256": "ad95b7be433da524fbbb8e4569a690c0579a99c2b73847e8632011a58b72b706",
+      "manifest_sha256": "223b7cc716c042ef73c4edaa7a8c666ab866c3260d5c59cba7cfbeeb323afa72",
       "stage": "case"
     }
   ],

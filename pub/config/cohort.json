@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "property_keys": ["gravy_kyte_doolittle", "isoelectric_point", "surface_gravy", "frac_charged_surface", "cys_fraction", "glyc_sequon_density"],
+  "sequence_property_keys": ["gravy_kyte_doolittle", "isoelectric_point", "cys_fraction", "glyc_sequon_density"],
+  "minimum_members": 10,
+  "similar_sequence_min": 0.8,
+  "divergent_sequence_max": 0.3,
+  "similar_structure_min": 0.8,
+  "property_far_quantile": 0.9,
+  "property_close_quantile": 0.25,
+  "maximum_examples_per_pattern": 1
+}

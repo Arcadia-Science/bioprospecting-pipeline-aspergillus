@@ -1,8 +1,8 @@
 {
   "code": {
     "__init__.py": "e8a5982be22ad92150e7041a590b072e2a916d5e145107dc5815ed0e491c2405",
-    "__main__.py": "274d38186e760d5847a9266aeddd7393a7ad7b1e08536a1bc97377656bdcb55b",
-    "assembly.py": "77c8550bc4abcd08e3b485baf454457e2239b5b1986cad9d8392fe294417c15d",
+    "__main__.py": "4882820c3c299f90156d0d0404a13de5b50c2cac99b845503d442b10c918b492",
+    "assembly.py": "1d4bf07e5caddcc81c10d797c8c6bb96f1792ec5d038372d6d83931b200a0c30",
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "case_comparisons.py": "be3fc900e089c0342e94f7d812cff4fb94c3bff52b65c16b538eb4ba25a2488a",
     "case_evidence.py": "7fcc287e2d8cad464658cc92176bc5574fde9a97a48f447151a7ab967cfc29be",
@@ -11,6 +11,9 @@
     "case_selection.py": "7df0ec4330fcedf47884248fd455514e36a0be954820c4ec6088b4b109f00ee8",
     "case_sources.py": "c852fe9cdd6104cd12367ad05b53eef477f3e6549eb9909aedeb4ca2d43ee701",
     "cases.py": "5f977b520f5b193eb60a7cbc7ee8f635fba58e2f87ce196f7ffa57be655cd54b",
+    "cohort.py": "c778b969edc8d290bbaa8886ca757112583b78ee2466ecd871e388279c0e65ce",
+    "cohort_report.py": "abf89278452ee8095ca12b54c29187a7e5da0c684c96c2dc388c1d4addafcc9a",
+    "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
     "coverage.py": "6c686547bf24f98cc73dee057eab3f0fc5d2c102f9f3675f280e252342936da5",
     "coverage_figures.py": "8030930b3199cfe062260a8e3903685d6324c973ef7d1a0b9a46764c6b5e8ce9",
     "coverage_report.py": "e723d7a4a40d7f68f0e51a3f93e1956acf55588fc980e15350102132a47ebc7e",
@@ -27,7 +30,7 @@
     "outlier_report.py": "0bbbfcfe53e1b42fa3cb589ab5648f1994ddd3f6efbc6919b16af52f52f86483",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
     "outliers.py": "26e9420be8560602bab2d72caa0cdd75dac7b6d60889217776eb4dd894ba8a66",
-    "report.py": "436b4686ee11d0606d0d761d67a995fd986aa17a53b2c964d3b3d6f3643a9863",
+    "report.py": "9ce92a48eb21e9efb14469a6ecf61f679d591b6fd0d7c1d1b603587026e028ae",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
     "style.py": "f6581bb70705d92c3952c06a2bd5a7c7b75f97632804f00498adc1dd49bf4e86"
