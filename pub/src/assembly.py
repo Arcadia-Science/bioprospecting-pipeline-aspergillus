@@ -11,7 +11,16 @@ from asp_core.artifacts import sha256
 
 from .sources import write_json
 
-STAGES = ("noveltree", "coverage", "outlier", "case", "downstream", "cohort", "pair")
+STAGES = (
+    "noveltree",
+    "coverage",
+    "outlier",
+    "case",
+    "downstream",
+    "cohort",
+    "pair",
+    "contextsummary",
+)
 FORMATS = {
     "integer": ",d",
     "decimal1": ".1f",

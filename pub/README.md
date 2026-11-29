@@ -207,6 +207,23 @@ annotation completeness. Context properties, sequences and detailed evidence
 remain ignored downloads. A low-confidence outside segment supports a sequence
 comparison but cannot establish a structural or functional difference.
 
+The context-summary stage (`config/contextsummary.json`) then describes every
+observed eligible pair in those same three frozen cohorts, with no additional
+identity, TM or contrast/retention cutoff. It excludes full-length warnings and
+requires finite domain/full GRAVY and pI for both endpoints, keeping the same
+pair denominator for both properties. These values use all residues in the
+assigned domain or full sequence, without surface/confidence restrictions.
+No additional source download is needed.
+`stats/contextsummary.json` records eligibility losses, per-family gap-size
+changes, order reversals, ties and raw-effect quantiles. The figure uses bars
+for direction counts and median/5th–95th percentile intervals for magnitudes.
+These intervals describe related pairs, not sampling uncertainty. Counts are
+conditional on the selected families, and model confidence is not rechecked
+for every endpoint. The numerical tolerance (1e-9) is not a biochemical cutoff.
+Full-length bounds are inherited from the explorer's finite-score cohort and
+are not recalculated after exclusions. Ignored pair-value and observed-pair
+status CSVs preserve the calculations; absent pairs are counted separately.
+
 `config/report.json` assigns figure numbers and binds local template statistics
 to JSON pointers in audited summaries. Use `{{STAT:claim_id}}` and
 `{{FIG:figure-asset}}` in a private template. The build checks claim types and
