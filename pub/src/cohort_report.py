@@ -36,14 +36,14 @@ def make_figures(root, stats, groups):
     plt.rcParams.update(
         {
             "svg.hashsalt": "aspergillus-cohort-v1",
-            "svg.fonttype": "path",
+            "svg.fonttype": "none",
             "pdf.fonttype": 42,
-            "font.size": 10,
-            "axes.titlesize": 11,
-            "axes.labelsize": 11,
-            "xtick.labelsize": 10,
-            "ytick.labelsize": 10,
-            "legend.fontsize": 9,
+            "font.size": 15,
+            "axes.titlesize": 15,
+            "axes.labelsize": 15,
+            "xtick.labelsize": 14.5,
+            "ytick.labelsize": 14.5,
+            "legend.fontsize": 15,
             "axes.spines.top": False,
             "axes.spines.right": False,
         }
@@ -129,7 +129,7 @@ def make_figures(root, stats, groups):
         "Each qualifying domain group contributes once; these are descriptive "
         "distributions, not confidence intervals.",
         ha="center",
-        fontsize=9,
+        fontsize=15,
     )
     fig.tight_layout(rect=(0, 0.10, 1, 1), w_pad=3)
     files.extend(save(fig, root / "figures", FIGURES[1]))
@@ -159,6 +159,7 @@ def build_cohort(root):
                 "outliers.py",
                 "noveltree_figures.py",
                 "style.py",
+                "plot_export.py",
             )
         },
         environment={
@@ -167,6 +168,7 @@ def build_cohort(root):
         },
         font_sha256=style["font_sha256"],
         shared_style_sha256=style["shared_style_sha256"],
+        style_assets=style["style_assets"],
         figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
         exports={n: sha256(root / "exports" / n) for n in exports},
     )

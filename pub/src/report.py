@@ -21,12 +21,23 @@ from .sources import offline_inputs, write_json
 
 
 def arcadia_css() -> str:
-    from scripts.brief_style import root_css
-
-    from .style import arcadia_style
+    from .style import arcadia_style, font_css
 
     arcadia_style()
-    css = root_css("arcadia_accessible", embed_fonts=True)
+    css = (
+        font_css()
+        + """
+:root { --paper: #FEF7F1; --ink: #43413F; --muted: #484B50; --line: #B9AFA7;
+--teal-deep: #2B66A2; --teal-soft: #EDE0D6; --sans: 'Atkinson Hyperlegible Next';
+--mono: 'Atkinson Hyperlegible Mono'; }
+body { font-size: 18px; }
+figure { overflow-x: auto; }
+figure:focus-visible { outline: 2px solid #2B66A2; }
+figure img { min-width: 1000px; }
+figcaption { font-size: 16px; }
+@media print { figure img { min-width: 0; } }
+"""
+    )
     if css.count("@font-face") < 4:
         raise RuntimeError("Publication build requires embedded regular/italic Atkinson fonts")
     return css
@@ -309,16 +320,34 @@ def build(root: Path) -> dict:
             "figure_takehomes": takehome_count,
             **audit_rendered(rendered, assembly_ledger),
         }
+    # Expand technical sections for printing, then restore the reader's state.
+    rendered = rendered.replace(
+        "</body>",
+        """<script>
+(() => {
+  let saved = null;
+  window.addEventListener('beforeprint', () => {
+    if (saved !== null) return;
+    saved = [...document.querySelectorAll('details')].map(d => [d, d.open]);
+    saved.forEach(([d]) => { d.open = true; });
+  });
+  window.addEventListener('afterprint', () => {
+    if (saved === null) return;
+    saved.forEach(([d, open]) => { d.open = open; });
+    saved = null;
+  });
+})();
+</script></body>""",
+    )
     private.mkdir(parents=True, exist_ok=True)
     (private / "index.html").write_text(rendered)
     revision = checkout_revision(root)
     from asp_core import artifacts, layout
-    from aspergillus_bioutility.lib.figures import style
 
-    from scripts import brief_style
+    from . import style
 
     versions = {"python": platform.python_version()}
-    for package in ("arcadia-pycolor", "matplotlib", "PyYAML"):
+    for package in ("fonttools", "matplotlib", "PyYAML"):
         try:
             versions[package] = importlib.metadata.version(package)
         except importlib.metadata.PackageNotFoundError:
@@ -346,7 +375,7 @@ def build(root: Path) -> dict:
             },
             "shared_sources": {
                 module.__name__: sha256(Path(inspect.getfile(module)))
-                for module in (artifacts, layout, style, brief_style)
+                for module in (artifacts, layout, style)
             },
             "environment": versions,
             "template_source": "private/report.html" if template.exists() else "builtin",

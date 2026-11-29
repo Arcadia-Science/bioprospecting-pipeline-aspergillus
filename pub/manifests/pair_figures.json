@@ -6,22 +6,23 @@
     "context.py": "7dd3a5d665a399efe028050fe32f358822ccba9347a2a48fa9045dd331664439",
     "coverage.py": "6c686547bf24f98cc73dee057eab3f0fc5d2c102f9f3675f280e252342936da5",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
-    "noveltree_figures.py": "3b8cd22708a0ee43f8b024338a23f4c36e2c7afd27bf7059b4911bf0ef3b5d71",
+    "noveltree_figures.py": "1880e0541caec3af05a092340045effdc19c4d35fbdcb71650f2696dbf20df4d",
     "outliers.py": "26e9420be8560602bab2d72caa0cdd75dac7b6d60889217776eb4dd894ba8a66",
-    "pair_report.py": "fc51a72744f9a2bdaa196b1b9dee3c933cdc9dbad55d0ce206289549cab0543e",
+    "pair_report.py": "9a49b5a1b1b71fa6b833ec3d9feb1fb008b511bc9efa111c6ce49762a105d7c2",
     "pair_selection.py": "9cdf8252ff3830854e00c1a60520036684b1ab81d7271991fc5db19929cd9067",
-    "pair_sources.py": "f8813cb49f1e9582f3b5c531629d1dc925851d5cc18a0eb00aa5a7581eda4579",
+    "pair_sources.py": "065eef23a1ca9e786cf5bcfee93eac42742e4c83926d2b15f12bd48eb1a21c73",
     "pairs.py": "518d6cd835930ee3e74fdaeb2459e396c41bd62ad4e80a9af29c3dd9b7332289",
-    "report.py": "5260ace4aad894d5981f4ef8533d582947681723ff5736315131609875cbef17",
+    "plot_export.py": "9e804cccb364f761222a1d4796b1457a5026357f9972abd9ab468e035ecb007d",
+    "report.py": "2bad497364751e11d3b20c4c1a9d063bbdf64edb12e430bbd4a09ae24d6f3dc4",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
-    "style.py": "f6581bb70705d92c3952c06a2bd5a7c7b75f97632804f00498adc1dd49bf4e86"
+    "style.py": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe"
   },
   "config_sha256": "83b31a4ababf88c0f23353896a8a1be02af60002b9c25cd66f055ff59227b9fc",
   "context_config_sha256": "867b8f02a271a0ee6d615aea98f75a6e691dfdb5fa6b9d60100ad3f0494f168b",
   "context_stats_sha256": "fd7c7c68785d73b84ec4bfe9b3477f05db44d531fe5b8dfff4cc64ff66bda98e",
   "environment": {
-    "arcadia-pycolor": "0.8.0",
     "biopython": "1.86",
+    "fonttools": "4.63.0",
     "matplotlib": "3.10.8",
     "numpy": "2.3.5",
     "pandas": "3.0.0",
@@ -40,35 +41,36 @@
   },
   "figure_files": {
     "checked-pair-properties.pdf": {
-      "bytes": 104026,
-      "sha256": "fb6cca2bbd023f692b12731fc1d3dd22afa7d09050df1018ca5e1f4bf64f982a"
+      "bytes": 34123,
+      "sha256": "474f1c58a7a3d7ff9b6ff9b0f9bff0c6c81a9f7d0ffae1b6c1f65faa09eb50ad"
     },
     "checked-pair-properties.png": {
-      "bytes": 324573,
-      "sha256": "12f3151fc4d178b790d954a8442ea90eaf68b51f6624ac6ad12d3fc94af8b44a"
+      "bytes": 174366,
+      "sha256": "85c516a577bedb4e7e71d77dbcfcb6bc924ab70ebc978900d19917695e0b1c39"
     },
     "checked-pair-properties.svg": {
-      "bytes": 199042,
-      "sha256": "da90223d24aa4a2fa76a0fc3ee839b9ff7b14a50ae674728385bdb023a2ba8b1"
+      "bytes": 155517,
+      "sha256": "d50e96e1c80475dcb5fb65ccea94eadc85f8e1f463205145877e283c989946cd"
     },
     "domain-context-contrast.pdf": {
-      "bytes": 68268,
-      "sha256": "127938a1f9863916db6e843e89ca02a75418e13c80bff260022b4b83a3f3217e"
+      "bytes": 24549,
+      "sha256": "2ee0b000cabba174739dba98ad982968f048685accbd7cc7585c4a7d75945445"
     },
     "domain-context-contrast.png": {
-      "bytes": 128488,
-      "sha256": "0db06269868faa17e9e31eff6b114d691dcf96d80d90b2560d3f5b15b1f457dd"
+      "bytes": 74348,
+      "sha256": "d89747291558cc2a5b20365f3c3b9cdf07384d920f267092b2152fb061644d7c"
     },
     "domain-context-contrast.svg": {
-      "bytes": 91430,
-      "sha256": "bd03785af75ab7afcd77e841ba0e3578c120e620485a8a654a7677610fb00aa0"
+      "bytes": 102331,
+      "sha256": "ced2c4f97ad2c6c82670f3302cb9bc6f44d8d80cd35d9cae82cfd22c6402bf30"
     }
   },
   "font_sha256": {
-    "Atkinson Hyperlegible Mono (italic)": "09560a26fd05106b20155c19d98a8728d0d1bf23c55d1dd68b3cf542d500a890",
-    "Atkinson Hyperlegible Mono (normal)": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
-    "Atkinson Hyperlegible Next (italic)": "b63eda3928be9b1d891b577846df15dfbc6ded37861f47ed68f311dd4741a81a",
-    "Atkinson Hyperlegible Next (normal)": "ffa3b100029624f3995e26fb95945f76e0e6ed28c5077e75b4b11c5f5c33fe7a"
+    "AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
+    "AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
+    "AtkinsonHyperlegibleNext-Regular.ttf": "60f8c1a1b2e7da47ff7af95c3e5b5b1232ca5b3771e93eb587784f08fb1e6650",
+    "AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6"
   },
   "inputs": {
     "candidate_export": "e4e47f646ac5b98e5848ec5db05c36ed73e48fb95334535b29f26ddc924f1cc2",
@@ -82,6 +84,20 @@
     "aspergillus_bioutility.lib.tm_scores": "5c4c993a87340c3c3272b11e1b0651966387b941a25ce1613c5d19f68b9b3942",
     "validation_og_explorer.data": "01195e430d3249ace2c374f20678700e4a946cd6839c34fc9b29cd5e5b07ef5a"
   },
-  "shared_style_sha256": "20065f4d57de47c5df757cd0f1d7c89f8ec743df98b0d06e3d8c0bc825239501",
-  "stats_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5"
+  "shared_style_sha256": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe",
+  "stats_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
+  "style_assets": {
+    "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
+    "fonts/AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
+    "fonts/AtkinsonHyperlegibleNext-Regular.ttf": "60f8c1a1b2e7da47ff7af95c3e5b5b1232ca5b3771e93eb587784f08fb1e6650",
+    "fonts/AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6",
+    "fonts/OFL-Mono.txt": "4f2d9c2617f8a01f148001470d0d5ce990a44bf3e5f9538e954e7939ebe3c4d0",
+    "fonts/OFL-Next.txt": "b5b7a8bc1e0e92be9b64abd8abd92659488733aa5be8d982bc872c36dac73f08",
+    "fonts/manifest.json": "2d2b67c6a10d74630dc95e30bcf8c57b3e8be890b62b19ae51f5dceb3aeca254",
+    "provenance.json": "5e244a1ab1555cc28939fefcbf8d128a75449e45e772ff58a5a5df093bb4f7ea",
+    "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b",
+    "upstream-style-guide.md": "10d242886219e833a624d230db1868682ed4eda218e9acbce305098ff7c57538",
+    "upstream_arcadia_style.py.txt": "14c7624622b0a8f95cf5e55f82d52a18b0b8f8288e0167da561d5cf8572babac"
+  }
 }

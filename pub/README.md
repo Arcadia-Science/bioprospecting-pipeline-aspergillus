@@ -5,7 +5,7 @@ statistics, and explicitly selected standalone figures. It does **not** track or
 publish the HTML report, manuscript drafts, or the report build manifest.
 
 From the repository root, using the project Python environment with `asp-core`,
-the pipeline, PyYAML, Matplotlib, `arcadia_pycolor`, and Atkinson fonts installed:
+the pipeline, PyYAML, Matplotlib, and FontTools installed (fonts are bundled):
 
 ```sh
 python -m pub.src fetch
@@ -276,3 +276,28 @@ files at those report paths. Build commands and CI do not publish anything.
 Only explicitly reviewed figure files belong in `pub/figures/` for publication
 (SVG, PDF, or PNG). Do not publish the private directory, its HTML/template, or a
 bundle of the report's contents. Figure generation does not publish or upload files.
+
+
+Publication figure styling is centralized in `src/style.py` and `src/plot_export.py`.
+`assets/` includes the supplied Evolutionary-signal reference guide/helper, their
+source hashes, the recorded Arcadia palette, and licensed Next/Mono fonts. The
+reference's project-specific color meanings are not imported: candidate and
+outlier colors retain this study's meanings. Descriptive labels use Next at
+15 pt; standalone values use Mono at 14.5 pt. Dense figures are reorganized rather
+than shrinking text. The species tree uses two consecutive windows of the same
+tree, with common scales and branches continuing across the split.
+
+Exports use an opaque Parchment canvas, 1000 points wide and below 1200 points
+high, with PNG at 72 DPI and matching PDF/SVG dimensions. SVG text stays editable;
+licensed font subsets are embedded so SVG images remain readable offline within
+HTML as well as in standalone viewers. PDFs embed TrueType subsets. Standalone
+SVG titles/descriptions, marker/line distinctions, and dark bar labels improve
+accessibility. Narrow HTML layouts scroll figures rather than shrinking labels.
+`pytest pub/tests/test_plot_style.py -q` checks assets and the export contract.
+
+`manifests/cohort_selection.json` preserves the exact historical cohort manifest
+pinned by the checked-pair/context source locks. Refreshing presentation changes
+`cohort_figures.json`, but selection replay still verifies the historical manifest
+hash, and requires its statistics, analytical input identities and candidate
+export checksums to match the current cohort manifest. This allows style-only
+rebuilds without changing source locks or silently selecting different proteins.

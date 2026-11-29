@@ -181,12 +181,9 @@ def test_publication_plots_preserve_all_observations(novel, tmp_path, monkeypatc
     import matplotlib
 
     matplotlib.use("Agg")
-    from aspergillus_bioutility.lib.figures.style import build_style
 
     from pub.src import noveltree_figures
 
-    # CI has no brand package/fonts. Test data geometry with an explicit test-only stub.
-    monkeypatch.setattr(noveltree_figures, "arcadia_style", lambda: build_style("default")[0])
     base, inputs, species = novel
     stats, data = analyze(base, inputs)
     config = {"hexbin_gridsize": 10, "tree_axis_label": "Saved tree units"}

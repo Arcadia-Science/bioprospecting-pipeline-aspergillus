@@ -14,6 +14,25 @@ from .coverage_sources import read_lock as coverage_lock
 from .sources import offline_inputs, offline_noveltree
 
 
+def selection_manifest(root):
+    """Keep the historical selection identity separate from refreshed plot exports.
+
+    The archived manifest is byte-identical to the one pinned by existing source
+    locks. A style-only rebuild may change figures/code, but never its scientific
+    statistics or candidate exports. Source-lock validation below still checks
+    the archived file's complete hash against the original lock.
+    """
+    current = root / "manifests/cohort_figures.json"
+    frozen = root / "manifests/cohort_selection.json"
+    if not frozen.exists():
+        return current
+    old, new = (json.loads(p.read_text()) for p in (frozen, current))
+    for key in ("stats_sha256", "exports", "inputs"):
+        if key not in old or key not in new or old[key] != new[key]:
+            raise ValueError("Cohort selection inputs changed during figure rebuild")
+    return frozen
+
+
 def identities(root, stage="pair"):
     if stage not in {"pair", "context"}:
         raise ValueError("Unknown pair snapshot stage")
@@ -22,7 +41,9 @@ def identities(root, stage="pair"):
             root / "config" / ("pairs.json" if stage == "pair" else "context.json")
         ),
         source_locks={
-            n: sha256(root / "manifests" / n)
+            n: sha256(
+                selection_manifest(root) if n == "cohort_figures.json" else root / "manifests" / n
+            )
             for n in (
                 "sources.json",
                 "noveltree_sources.json",

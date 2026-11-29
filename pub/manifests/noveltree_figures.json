@@ -3,62 +3,64 @@
   "code": {
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
-    "noveltree_figures.py": "3b8cd22708a0ee43f8b024338a23f4c36e2c7afd27bf7059b4911bf0ef3b5d71",
-    "noveltree_report.py": "8d446519ae51282aa329678781cbb6352571a88537fc3d5ac82f9d34aaa5f79c",
+    "noveltree_figures.py": "1880e0541caec3af05a092340045effdc19c4d35fbdcb71650f2696dbf20df4d",
+    "noveltree_report.py": "2bf1ef166ac4374d1da0d58f6d1af9813ecceb39ef28557d29aff7ae34954620",
+    "plot_export.py": "9e804cccb364f761222a1d4796b1457a5026357f9972abd9ab468e035ecb007d",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
-    "style.py": "f6581bb70705d92c3952c06a2bd5a7c7b75f97632804f00498adc1dd49bf4e86"
+    "style.py": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe"
   },
   "environment": {
-    "arcadia-pycolor": "0.8.0",
     "biopython": "1.86",
+    "fonttools": "4.63.0",
     "matplotlib": "3.10.8",
     "numpy": "2.3.5",
     "python": "3.12.0"
   },
   "figure_files": {
     "noveltree-family-landscape.pdf": {
-      "bytes": 252790,
-      "sha256": "b08f24bbe437494cfe9aeb46002fe4a443ac956977f731fa83f185bb571d0547"
+      "bytes": 33314,
+      "sha256": "6eb9dc3019d709d810c1528e2c4c322a20e96b78b5de8aa51551db5232489648"
     },
     "noveltree-family-landscape.png": {
-      "bytes": 146877,
-      "sha256": "8fa2b375e8ba7ea8c07dc52aea4bb5cacdadcb5f8e39e952a3411a5ff5f4e6ab"
+      "bytes": 61762,
+      "sha256": "d92cf59f88eeab239eb3280e6168fb4d145d349aa0eaab57bdcce72634d1da75"
     },
     "noveltree-family-landscape.svg": {
-      "bytes": 221768,
-      "sha256": "5ec280cff05e2ad3748cd104d4dff16be6f7f2b7fea1658bb37e4a9b8465f153"
+      "bytes": 219611,
+      "sha256": "11862590deeb39ac59f80febacfc9bc568eaf9d1a54bf5b252ed90e7fb6affcd"
     },
     "noveltree-occupancy-copy.pdf": {
-      "bytes": 80090,
-      "sha256": "21608d2b74d556e621c1c759db531b6e70b123d8bfcbb6776c767af702e8d7d9"
+      "bytes": 22363,
+      "sha256": "919d70bd2d6c8ea9ea477b306f69c76ead569ae8283394bd995950d08f9a7cd8"
     },
     "noveltree-occupancy-copy.png": {
-      "bytes": 85171,
-      "sha256": "b56259f15e8b0941d4f3f887a47b717c6ffe08fc8c02aff4d079dee92e57fedb"
+      "bytes": 44294,
+      "sha256": "2a1c21a90222ec0de114887d849537669cef498f3791a47bfb7c2ad72124f42e"
     },
     "noveltree-occupancy-copy.svg": {
-      "bytes": 119210,
-      "sha256": "4b47845e98b1e4829fbf5760a4bb353784d3c6ce00b92d99a61f1271bbef7495"
+      "bytes": 107572,
+      "sha256": "65be00462f721d69070e5f40c384e5ff43660358e8d7e695fa9e55ee8630051f"
     },
     "noveltree-species-sampling.pdf": {
-      "bytes": 141029,
-      "sha256": "fc769e0d7ecad59542e55dbcf5b2e0b9672cfbedbc0c9a66367e196abf4ac72e"
+      "bytes": 31032,
+      "sha256": "f1a2813e1b63b94f8abef978d1e17d381ba3a384396d1c3bb05bedf700504230"
     },
     "noveltree-species-sampling.png": {
-      "bytes": 317243,
-      "sha256": "9da841d8f6402d19a66b444b26a105c5906a1a495d6095afa6864d157406b41a"
+      "bytes": 193639,
+      "sha256": "c23444f8cd46c96138854dc9298b49bb8840c516c1661e0769796ff849053b5f"
     },
     "noveltree-species-sampling.svg": {
-      "bytes": 279654,
-      "sha256": "634f49ee150e1f8ee4de50c1cc45768119342b3cc8e2dbaacdeb7c3312b4e11d"
+      "bytes": 226125,
+      "sha256": "955c07846e55350c6833ab0a23f055f45880b86433a2a9398a8e7f8aacc9ec96"
     }
   },
   "font_sha256": {
-    "Atkinson Hyperlegible Mono (italic)": "09560a26fd05106b20155c19d98a8728d0d1bf23c55d1dd68b3cf542d500a890",
-    "Atkinson Hyperlegible Mono (normal)": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
-    "Atkinson Hyperlegible Next (italic)": "b63eda3928be9b1d891b577846df15dfbc6ded37861f47ed68f311dd4741a81a",
-    "Atkinson Hyperlegible Next (normal)": "ffa3b100029624f3995e26fb95945f76e0e6ed28c5077e75b4b11c5f5c33fe7a"
+    "AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
+    "AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
+    "AtkinsonHyperlegibleNext-Regular.ttf": "60f8c1a1b2e7da47ff7af95c3e5b5b1232ca5b3771e93eb587784f08fb1e6650",
+    "AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6"
   },
   "hexbin_observations": {
     "all_families": 24286,
@@ -66,7 +68,7 @@
   },
   "noveltree_source_lock_sha256": "9a6581af9f350f4bbe7ed8b587030c25458c68881bcc50cb9a5e6b75d68d731d",
   "schema_version": 1,
-  "shared_style_sha256": "20065f4d57de47c5df757cd0f1d7c89f8ec743df98b0d06e3d8c0bc825239501",
+  "shared_style_sha256": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe",
   "source_ids": {
     "base": [
       "families",
@@ -94,6 +96,20 @@
     "noveltree-species-sampling": "per_species and species_tree source branch lengths"
   },
   "stats_sha256": "fe90753cda1b7e68cf9c604732be8d5d724be956304199c9ded89ce3c3c5207d",
+  "style_assets": {
+    "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
+    "fonts/AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
+    "fonts/AtkinsonHyperlegibleNext-Regular.ttf": "60f8c1a1b2e7da47ff7af95c3e5b5b1232ca5b3771e93eb587784f08fb1e6650",
+    "fonts/AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6",
+    "fonts/OFL-Mono.txt": "4f2d9c2617f8a01f148001470d0d5ce990a44bf3e5f9538e954e7939ebe3c4d0",
+    "fonts/OFL-Next.txt": "b5b7a8bc1e0e92be9b64abd8abd92659488733aa5be8d982bc872c36dac73f08",
+    "fonts/manifest.json": "2d2b67c6a10d74630dc95e30bcf8c57b3e8be890b62b19ae51f5dceb3aeca254",
+    "provenance.json": "5e244a1ab1555cc28939fefcbf8d128a75449e45e772ff58a5a5df093bb4f7ea",
+    "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b",
+    "upstream-style-guide.md": "10d242886219e833a624d230db1868682ed4eda218e9acbce305098ff7c57538",
+    "upstream_arcadia_style.py.txt": "14c7624622b0a8f95cf5e55f82d52a18b0b8f8288e0167da561d5cf8572babac"
+  },
   "time_unit_note": "Calibration log records reference-chronogram calibration but does not state an absolute time unit. Do not label this axis as millions of years.",
   "tree_tip_order": [
     "Aspergillus-tanneri",

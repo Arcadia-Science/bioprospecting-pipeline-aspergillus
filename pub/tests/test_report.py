@@ -94,11 +94,11 @@ def test_offline_build_and_embedded_downloads_reconcile(
         report.build(root)
 
 
-def test_style_fallback_blocks_publication_build(monkeypatch):
-    from aspergillus_bioutility.lib.figures import style
+def test_missing_bundled_fonts_block_publication_build(monkeypatch, tmp_path):
+    from pub.src import style
 
-    monkeypatch.setattr(style, "build_style", lambda _: ({}, "default"))
-    with pytest.raises(RuntimeError, match="fallback is not allowed"):
+    monkeypatch.setattr(style, "ASSETS", tmp_path)
+    with pytest.raises(FileNotFoundError):
         report.arcadia_css()
 
 

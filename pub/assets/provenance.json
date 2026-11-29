@@ -1,0 +1,8 @@
+{
+  "source_repository": "evolutionary-signal",
+  "files": {
+    "docs/style-guide.md": "10d242886219e833a624d230db1868682ed4eda218e9acbce305098ff7c57538",
+    "scripts/arcadia_style.py": "14c7624622b0a8f95cf5e55f82d52a18b0b8f8288e0167da561d5cf8572babac",
+    "reports/assets/style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b"
+  }
+}

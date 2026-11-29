@@ -31,14 +31,14 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
     plt.rcParams.update(
         {
             "svg.hashsalt": "aspergillus-outlier-v1",
-            "svg.fonttype": "path",
+            "svg.fonttype": "none",
             "pdf.fonttype": 42,
-            "font.size": 10,
-            "axes.labelsize": 11,
-            "axes.titlesize": 12,
-            "xtick.labelsize": 9,
-            "ytick.labelsize": 9,
-            "legend.fontsize": 9,
+            "font.size": 15,
+            "axes.labelsize": 15,
+            "axes.titlesize": 15,
+            "xtick.labelsize": 14.5,
+            "ytick.labelsize": 14.5,
+            "legend.fontsize": 15,
             "axes.spines.top": False,
             "axes.spines.right": False,
         }
@@ -51,7 +51,7 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
         s = modalities[m]
         n, d = s["flagged"]["memberships"], s["scored"]["memberships"]
         axes[0, 0].barh(i, percent(n, d), color=colors[i])
-        axes[0, 0].text(percent(n, d) + 0.25, i, f"{n:,} / {d:,}", va="center", fontsize=9)
+        axes[0, 0].text(percent(n, d) + 0.25, i, f"{n:,} / {d:,}", va="center", fontsize=15)
     axes[0, 0].set(
         yticks=range(3),
         yticklabels=[LABELS[m] for m in MODALITIES],
@@ -70,9 +70,9 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
     counts = [stats["complete_case_flags"][p] for p in patterns]
     axes[0, 1].bar(range(7), counts, color=style["outlier_both"])
     for i, count in enumerate(counts):
-        axes[0, 1].text(i, count, f"{count:,}", ha="center", va="bottom", fontsize=8)
+        axes[0, 1].text(i, count, f"{count:,}", ha="center", va="bottom", fontsize=15)
     labels = [
-        " + ".join(k for k, bit in zip(["P", "E", "S"], p, strict=True) if bit == "1")
+        "+".join(k for k, bit in zip(["P", "E", "S"], p, strict=True) if bit == "1")
         for p in patterns
     ]
     axes[0, 1].set(
@@ -98,14 +98,15 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
     axes[1, 0].xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
     for i in range(8):
         count = availability[f"{i:03b}"]
-        axes[1, 0].text(count + 5000, i, f"{count:,}", va="center", fontsize=8)
+        axes[1, 0].text(count + 5000, i, f"{count:,}", va="center", fontsize=15)
     axes[1, 0].set_xlim(0, max(availability.values()) * 1.22)
     for m, color in zip(MODALITIES, colors, strict=True):
         bins = modalities[m]["group_size_bins"]
         axes[1, 1].plot(
             range(6),
             [percent(b["flagged"], b["scored"]) for b in bins],
-            marker="o",
+            marker={"physchem": "s", "patristic": "^", "structural": "D"}[m],
+            linestyle={"physchem": "--", "patristic": ":", "structural": "-."}[m],
             markersize=4,
             color=color,
             label=LABELS[m],
@@ -223,7 +224,7 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
         s = modalities[m]
         n, d = s["low_dispersion"]["flagged"], s["flagged"]["memberships"]
         axes[2].barh(i, percent(n, d), color=colors[i])
-        axes[2].text(percent(n, d) + 0.3, i, f"{n:,} / {d:,}", fontsize=8, va="center")
+        axes[2].text(percent(n, d) + 0.3, i, f"{n:,} / {d:,}", fontsize=15, va="center")
     axes[2].set(
         yticks=range(3),
         yticklabels=["P", "E", "S"],
@@ -248,7 +249,10 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
     plt.close(fig)
 
     fig, axes = plt.subplots(1, 2, figsize=(14, 9), layout="constrained")
-    features = list(PHYS_DRIVER_FEATURES)[::-1]
+    features = [
+        (k, short.replace(chr(949), "Ext. "), label)
+        for k, short, label in reversed(PHYS_DRIVER_FEATURES)
+    ]
     data = stats["drivers"]["features"]
     y = np.arange(len(features))
     axes[0].barh(

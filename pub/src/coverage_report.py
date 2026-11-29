@@ -50,6 +50,7 @@ def build_coverage(root: Path, base: dict, audit: dict) -> tuple[dict, str]:
                 "coverage_report.py",
                 "noveltree_figures.py",
                 "style.py",
+                "plot_export.py",
                 "audit.py",
                 "sources.py",
             )
@@ -57,6 +58,7 @@ def build_coverage(root: Path, base: dict, audit: dict) -> tuple[dict, str]:
         "shared_code": {m.__name__: sha256(Path(inspect.getfile(m))) for m in (artifacts, context)},
         "environment": {**style["environment"], "pandas": importlib.metadata.version("pandas")},
         "shared_style_sha256": style["shared_style_sha256"],
+        "style_assets": style["style_assets"],
         "font_sha256": style["font_sha256"],
         "figure_files": {p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in files},
         "units": stats["definitions"],

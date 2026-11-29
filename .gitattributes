@@ -1,0 +1,4 @@
+# Preserve the exact bytes of upstream style references and licensed font assets.
+pub/assets/** -text
+# Upstream license notices include CRLF and trailing spaces; keep their hashes intact.
+pub/assets/fonts/OFL-*.txt -whitespace

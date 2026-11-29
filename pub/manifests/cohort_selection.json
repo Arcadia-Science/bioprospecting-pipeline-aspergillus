@@ -1,0 +1,66 @@
+{
+  "code": {
+    "cohort.py": "c778b969edc8d290bbaa8886ca757112583b78ee2466ecd871e388279c0e65ce",
+    "cohort_report.py": "abf89278452ee8095ca12b54c29187a7e5da0c684c96c2dc388c1d4addafcc9a",
+    "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
+    "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
+    "noveltree_figures.py": "3b8cd22708a0ee43f8b024338a23f4c36e2c7afd27bf7059b4911bf0ef3b5d71",
+    "outliers.py": "26e9420be8560602bab2d72caa0cdd75dac7b6d60889217776eb4dd894ba8a66",
+    "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
+    "style.py": "f6581bb70705d92c3952c06a2bd5a7c7b75f97632804f00498adc1dd49bf4e86"
+  },
+  "config_sha256": "ed994e30260c5befcccf1ebc91540878491efade6fb001de03fec726a3784270",
+  "environment": {
+    "arcadia-pycolor": "0.8.0",
+    "biopython": "1.86",
+    "matplotlib": "3.10.8",
+    "numpy": "2.3.5",
+    "pandas": "3.0.0",
+    "python": "3.12.0",
+    "scipy": "1.17.0"
+  },
+  "exports": {
+    "cohort-examples.csv.gz": "e4e47f646ac5b98e5848ec5db05c36ed73e48fb95334535b29f26ddc924f1cc2",
+    "cohort-groups.jsonl.gz": "ffc3dbb184472c85ef51197c32ce3d83ebc5e107bb334de6dcfe42733e9958c4"
+  },
+  "figure_files": {
+    "cohort-comparison-coverage.pdf": {
+      "bytes": 50091,
+      "sha256": "bd940c9735b3652836aec54ff3aa34f6de1cba15b0e1f9eb13d2c588058d9540"
+    },
+    "cohort-comparison-coverage.png": {
+      "bytes": 90358,
+      "sha256": "05f5f91258b7a1935810b037bf8d439ba90a0eadbe2140fa9676bb371edd3f94"
+    },
+    "cohort-comparison-coverage.svg": {
+      "bytes": 76985,
+      "sha256": "4df57f480a86cdef97e97f785cc68828816b20f4bfa5961ba7868160d9938587"
+    },
+    "cohort-comparison-effects.pdf": {
+      "bytes": 50941,
+      "sha256": "6c310ec653ccb246b38afcf5963f2b14e63c8f900dd06a73efca27dd3df3c7cf"
+    },
+    "cohort-comparison-effects.png": {
+      "bytes": 92215,
+      "sha256": "cb3c0abac65f3364a2241f420133e309e6eecd7b6791cef1059a1ad2a0b940fa"
+    },
+    "cohort-comparison-effects.svg": {
+      "bytes": 91709,
+      "sha256": "2baecf05d122887364f7f022edea460b4aaca6e319a7fdf6292be95f796ed2d1"
+    }
+  },
+  "font_sha256": {
+    "Atkinson Hyperlegible Mono (italic)": "09560a26fd05106b20155c19d98a8728d0d1bf23c55d1dd68b3cf542d500a890",
+    "Atkinson Hyperlegible Mono (normal)": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "Atkinson Hyperlegible Next (italic)": "b63eda3928be9b1d891b577846df15dfbc6ded37861f47ed68f311dd4741a81a",
+    "Atkinson Hyperlegible Next (normal)": "ffa3b100029624f3995e26fb95945f76e0e6ed28c5077e75b4b11c5f5c33fe7a"
+  },
+  "inputs": {
+    "cohort_sources": "6a30d0ad68c9c1cafdabf2dc5b38fcf4183bb86b7f23231bb6f7aa9e66740b6b",
+    "coverage_sources": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
+    "og_ledger": "c5abce9b01aebf36b695ba6f846a91f6fe83b36735cc49f192dd107ca279c005"
+  },
+  "schema_version": 1,
+  "shared_style_sha256": "20065f4d57de47c5df757cd0f1d7c89f8ec743df98b0d06e3d8c0bc825239501",
+  "stats_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8"
+}
