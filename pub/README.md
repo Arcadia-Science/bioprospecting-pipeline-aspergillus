@@ -137,6 +137,26 @@ declared cohort identities, figure checksums, complete figure registration,
 offline image embedding and internal anchors. `stats/report.json` records the
 values, source checksums and figure mapping; it contains no manuscript prose.
 
+The downstream statistics also provide an observation summary: screen-specific
+denominators, single-screen overlap among jointly scored flagged memberships,
+pair counts alongside distinct member-domain endpoints, sequence/structure
+eligibility denominators, and raw property-difference distributions. Pair
+summaries remain descriptive and pair-weighted; related pairs are not independent
+discoveries. These calculations support the private reader guide without storing
+the manuscript in Git.
+
+Private templates can define a plain-text opening sentence for every legend:
+
+```html
+<template data-figure-takehome="figure-asset">A result supported by {{STAT:claim_id}}.</template>
+```
+
+If any such definitions are supplied, every registered figure must have exactly
+one nonempty definition. The builder puts each sentence in bold immediately
+after its figure number and before the technical caption. These definitions stay
+in the ignored private template and are absent from the public statistic ledger
+and figure-only bundle. Generic audit builds do not require private takeaways.
+
 After a successful build, create a local figure-only archive with:
 
 ```sh

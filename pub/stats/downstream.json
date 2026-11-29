@@ -348,6 +348,113 @@
     "exports/outlier-memberships.csv.gz": "4b4a42873fabc6bbd73b1788ece0602b0c797859d49e6d1213ca69b24d522a90",
     "manifests/case_sources.json": "81efc08da0523a7ba669da80d1d0a77a5bf7b3bdff202d42877e7617a34c7146"
   },
+  "observation_summary": {
+    "pair_patterns": {
+      "divergent_properties": {
+        "absolute_differences": {
+          "confident_frac_charged_surface": {
+            "max": 0.07412847630238939,
+            "median": 0.023255813953488358,
+            "min": 0.005411255411255422
+          },
+          "confident_surface_gravy": {
+            "max": 0.4286304909560721,
+            "median": 0.15280126849894293,
+            "min": 0.02024312896405933
+          },
+          "cys_fraction": {
+            "max": 0.005221932114882508,
+            "median": 0.0,
+            "min": 0.0
+          },
+          "glyc_sequon_density": {
+            "max": 0.7853403141361256,
+            "median": 0.0,
+            "min": 0.0
+          },
+          "gravy_kyte_doolittle": {
+            "max": 0.16804611971353356,
+            "median": 0.056920427050155153,
+            "min": 0.0
+          },
+          "isoelectric_point": {
+            "max": 1.046121597290039,
+            "median": 0.018695831298828125,
+            "min": 0.0
+          }
+        },
+        "eligible_sequence_structure_pairs": 1888,
+        "families": 3,
+        "member_domains": 78,
+        "pairs": 159
+      },
+      "retained_properties": {
+        "absolute_differences": {
+          "confident_frac_charged_surface": {
+            "max": 0.040260608085532945,
+            "median": 0.025789278309446023,
+            "min": 0.01404109589041097
+          },
+          "confident_surface_gravy": {
+            "max": 0.3804859136727834,
+            "median": 0.2077740217369941,
+            "min": 0.13289210404802176
+          },
+          "cys_fraction": {
+            "max": 0.0013139089945138523,
+            "median": 0.0002584482526493941,
+            "min": 6.341690271847132e-05
+          },
+          "glyc_sequon_density": {
+            "max": 0.42238168771005546,
+            "median": 0.017229883509959576,
+            "min": 0.004227793514564704
+          },
+          "gravy_kyte_doolittle": {
+            "max": 0.10427439532944119,
+            "median": 0.03458305351643008,
+            "min": 0.010277825861173623
+          },
+          "isoelectric_point": {
+            "max": 0.9427314758300787,
+            "median": 0.49344768524170046,
+            "min": 0.12623939514160032
+          }
+        },
+        "eligible_sequence_structure_pairs": 23,
+        "families": 1,
+        "member_domains": 7,
+        "pairs": 6
+      }
+    },
+    "screening": {
+      "jointly_scored_flagged": 73921,
+      "jointly_scored_single_flag": 57560,
+      "screens": {
+        "patristic": {
+          "flagged": 32939,
+          "flagged_percent": 4.610057620471853,
+          "scored": 714503
+        },
+        "physchem": {
+          "flagged": 14210,
+          "flagged_percent": 2.0544687224847937,
+          "scored": 691663
+        },
+        "structural": {
+          "flagged": 49453,
+          "flagged_percent": 7.113830201951473,
+          "scored": 695167
+        }
+      },
+      "single_flag_percent": 77.86691197359343
+    },
+    "units": {
+      "differences": "Absolute raw domain-property differences among selected pairs. Summary distributions remain pair-weighted, with repeated proteins; these are not independent measurements.",
+      "pairs": "Comparisons within the four selected cohorts, not independent discoveries or population prevalence. Member-domains count distinct OG/domain/accession endpoints. Sequence/structure eligibility is evaluated before the property-rank rule.",
+      "screening": "Protein/base-domain memberships; each screen uses its own scored denominator. Single-screen overlap uses only jointly scored flagged memberships."
+    }
+  },
   "rules": {
     "divergent_sequence_max": 0.3,
     "maximum_examples_per_pattern": 3,

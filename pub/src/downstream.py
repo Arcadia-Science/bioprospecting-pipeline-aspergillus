@@ -11,6 +11,7 @@ from asp_core.cohort import validate
 from scipy.stats import rankdata
 
 from .case_sources import CaseSources
+from .observation_summary import summarize
 from .outliers import booleans
 from .sources import write_json
 
@@ -285,6 +286,7 @@ def analyze(root):
         schema_version=1,
         families=families,
         cases=cases,
+        observation_summary=summarize(members, ledger, config),
         rules=config,
         units=dict(
             families=(

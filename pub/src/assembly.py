@@ -12,7 +12,14 @@ from asp_core.artifacts import sha256
 from .sources import write_json
 
 STAGES = ("noveltree", "coverage", "outlier", "case", "downstream")
-FORMATS = {"integer": ",d", "decimal1": ".1f", "decimal2": ".2f", "decimal3": ".3f", "text": ""}
+FORMATS = {
+    "integer": ",d",
+    "decimal1": ".1f",
+    "decimal2": ".2f",
+    "decimal3": ".3f",
+    "percentage1": ".1%",
+    "text": "",
+}
 
 
 def pointer(document, path):
@@ -137,6 +144,45 @@ def expand(template, ledger):
     if "{{" in template or "}}" in template:
         raise ValueError("Unresolved report template token")
     return template
+
+
+def figure_takehomes(rendered, ledger):
+    """Move optional private, plain-text lead sentences to every figure caption.
+
+    Text remains in the ignored manuscript template, never in public statistics.
+    STAT tokens are expanded afterwards by the existing checked template engine.
+    """
+    pattern = r'<template data-figure-takehome="([a-z0-9-]+)">([\s\S]*?)</template>'
+    matches = re.findall(pattern, rendered)
+    if not matches and "data-figure-takehome" not in rendered:
+        return rendered, 0
+    assets = {f["asset"] for f in ledger["figures"]}
+    if (
+        len(matches) != len(assets)
+        or {m[0] for m in matches} != assets
+        or rendered.count("data-figure-takehome") != len(matches)
+    ):
+        raise ValueError("Private takeaways must cover every registered figure exactly once")
+    rendered = re.sub(pattern, "", rendered)
+    for asset, text in matches:
+        text = " ".join(text.split())
+        if not text:
+            raise ValueError("Figure takeaway cannot be empty")
+        caption = (
+            rf'(<figure\b[^>]*id="figure-{re.escape(asset)}"[^>]*>'
+            r"<img\b[^>]*><figcaption><strong>[^<]+</strong> )"
+        )
+        rendered, count = re.subn(
+            caption,
+            lambda m, text=text: m[1]
+            + '<strong class="figure-takehome">'
+            + html.escape(text)
+            + "</strong> ",
+            rendered,
+        )
+        if count != 1:
+            raise ValueError(f"Expected one numbered caption for {asset}")
+    return rendered, len(matches)
 
 
 class ReportAudit(HTMLParser):

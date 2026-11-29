@@ -498,6 +498,155 @@
       "requires": {
         "/cases/3/og": "OG0009012"
       }
+    },
+    "summary_jointly_scored_flagged": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/screening/jointly_scored_flagged",
+      "format": "integer"
+    },
+    "summary_jointly_scored_single_flag": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/screening/jointly_scored_single_flag",
+      "format": "integer"
+    },
+    "summary_single_flag_percent": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/screening/single_flag_percent",
+      "format": "decimal1"
+    },
+    "summary_physchem_percent": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/screening/screens/physchem/flagged_percent",
+      "format": "decimal1"
+    },
+    "summary_patristic_percent": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/screening/screens/patristic/flagged_percent",
+      "format": "decimal1"
+    },
+    "summary_structural_percent": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/screening/screens/structural/flagged_percent",
+      "format": "decimal1"
+    },
+    "summary_contrast_pairs": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/pair_patterns/divergent_properties/pairs",
+      "format": "integer"
+    },
+    "summary_contrast_eligible_sequence_structure_pairs": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/pair_patterns/divergent_properties/eligible_sequence_structure_pairs",
+      "format": "integer"
+    },
+    "summary_contrast_member_domains": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/pair_patterns/divergent_properties/member_domains",
+      "format": "integer"
+    },
+    "summary_contrast_families": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/pair_patterns/divergent_properties/families",
+      "format": "integer"
+    },
+    "summary_contrast_gravy_kyte_doolittle_median": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/pair_patterns/divergent_properties/absolute_differences/gravy_kyte_doolittle/median",
+      "format": "decimal3"
+    },
+    "summary_contrast_gravy_kyte_doolittle_max": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/pair_patterns/divergent_properties/absolute_differences/gravy_kyte_doolittle/max",
+      "format": "decimal3"
+    },
+    "summary_contrast_isoelectric_point_median": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/pair_patterns/divergent_properties/absolute_differences/isoelectric_point/median",
+      "format": "decimal3"
+    },
+    "summary_contrast_isoelectric_point_max": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/pair_patterns/divergent_properties/absolute_differences/isoelectric_point/max",
+      "format": "decimal3"
+    },
+    "summary_retention_pairs": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/pair_patterns/retained_properties/pairs",
+      "format": "integer"
+    },
+    "summary_retention_eligible_sequence_structure_pairs": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/pair_patterns/retained_properties/eligible_sequence_structure_pairs",
+      "format": "integer"
+    },
+    "summary_retention_member_domains": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/pair_patterns/retained_properties/member_domains",
+      "format": "integer"
+    },
+    "summary_retention_families": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/pair_patterns/retained_properties/families",
+      "format": "integer"
+    },
+    "summary_retention_gravy_kyte_doolittle_median": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/pair_patterns/retained_properties/absolute_differences/gravy_kyte_doolittle/median",
+      "format": "decimal3"
+    },
+    "summary_retention_gravy_kyte_doolittle_max": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/pair_patterns/retained_properties/absolute_differences/gravy_kyte_doolittle/max",
+      "format": "decimal3"
+    },
+    "summary_retention_isoelectric_point_median": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/pair_patterns/retained_properties/absolute_differences/isoelectric_point/median",
+      "format": "decimal3"
+    },
+    "summary_retention_isoelectric_point_max": {
+      "source": "downstream.json",
+      "pointer": "/observation_summary/pair_patterns/retained_properties/absolute_differences/isoelectric_point/max",
+      "format": "decimal3"
+    },
+    "summary_example_identity": {
+      "source": "downstream.json",
+      "pointer": "/cases/0/examples/divergent_properties/0/shorter_identity",
+      "format": "percentage1",
+      "requires": {
+        "/cases/0/og": "OG0008002",
+        "/cases/0/examples/divergent_properties/0/acc_a": "A0A2J5HKR1",
+        "/cases/0/examples/divergent_properties/0/acc_b": "A0A5N5WQN2"
+      }
+    },
+    "summary_example_tm": {
+      "source": "downstream.json",
+      "pointer": "/cases/0/examples/divergent_properties/0/tm_avg",
+      "format": "decimal3",
+      "requires": {
+        "/cases/0/og": "OG0008002",
+        "/cases/0/examples/divergent_properties/0/acc_a": "A0A2J5HKR1",
+        "/cases/0/examples/divergent_properties/0/acc_b": "A0A5N5WQN2"
+      }
+    },
+    "summary_example_pi": {
+      "source": "downstream.json",
+      "pointer": "/cases/0/examples/divergent_properties/0/isoelectric_point_abs_difference",
+      "format": "decimal2",
+      "requires": {
+        "/cases/0/og": "OG0008002",
+        "/cases/0/examples/divergent_properties/0/acc_a": "A0A2J5HKR1",
+        "/cases/0/examples/divergent_properties/0/acc_b": "A0A5N5WQN2"
+      }
+    },
+    "summary_retention_strict_pairs": {
+      "source": "downstream.json",
+      "pointer": "/cases/2/sensitivity/2/retained_properties",
+      "format": "integer",
+      "requires": {
+        "/cases/2/og": "OG0008601",
+        "/cases/2/sensitivity/2/tm_min": 0.9
+      }
     }
   },
   "figures": [
