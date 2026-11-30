@@ -118,7 +118,8 @@ def decoupling(fig_style, stats, root, baseline):
     )
     distance[counts < MIN_GRID_PAIRS] = np.nan
     fig = plt.figure(figsize=(14, 11.5))
-    outer = fig.add_gridspec(2, 3, height_ratios=[1.15, 1], hspace=0.6, wspace=0.75)
+    top = fig.add_gridspec(1, 2, left=0.08, right=0.86, top=0.95, bottom=0.55, wspace=0.55)
+    bottom = fig.add_gridspec(1, 3, left=0.08, right=0.97, top=0.40, bottom=0.08, wspace=0.75)
 
     def rule_boxes(ax):
         lo, hi = rules["divergent_sequence_max"], rules["similar_sequence_min"]
@@ -135,14 +136,14 @@ def decoupling(fig_style, stats, root, baseline):
         )
         ax.set_aspect("equal")
 
-    ax = fig.add_subplot(outer[0, 0])
+    ax = fig.add_subplot(top[0, 0])
     masked = np.ma.masked_equal(counts.T, 0)
     image = ax.pcolormesh(edges, edges, masked, cmap=style["count_cmap"], norm=LogNorm())
     rule_boxes(ax)
     ax.set_title(f"A  Eligible pairs ({int(counts.sum()):,})")
     fig.colorbar(image, cax=ax.inset_axes([1.08, 0, 0.055, 1]), label="Pairs per cell")
-    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.34), ncol=1)
-    ax = fig.add_subplot(outer[0, 1])
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=1)
+    ax = fig.add_subplot(top[0, 1])
     from matplotlib.patches import Patch, Rectangle
 
     # Same neutral ramp as panel A; sparse cells are left empty over a hatched
@@ -183,32 +184,12 @@ def decoupling(fig_style, stats, root, baseline):
         ],
         frameon=False,
         loc="upper center",
-        bbox_to_anchor=(0.5, -0.34),
+        bbox_to_anchor=(0.5, -0.22),
     )
-    ax = fig.add_subplot(outer[0, 2])
-    total = stats["analyzed"]["groups"]
-    for pos, pattern, label, color in [
-        (0, "contrast", "Similar proteins,\ncontrasting properties", style["high"]),
-        (1.25, "retention", "Divergent sequences,\nretained properties", style["low"]),
-    ]:
-        count = stats["patterns"]["six_properties"][pattern]["groups"]
-        value = 100 * count / total
-        ax.barh(pos, value, height=0.24, color=color)
-        ax.text(0, pos - 0.25, label, ha="left", va="bottom")
-        ax.text(value + 2, pos, f"{value:.0f}%", va="center")
-    ax.set(
-        yticks=[],
-        xlim=(0, 100),
-        xlabel=f"Domain groups (%)\n(n = {total:,})",
-        title="C  How common are these patterns?",
-    )
-    ax.spines["left"].set_visible(False)
-    ax.set_box_aspect(1)
-    ax.set_ylim(1.65, -0.9)
     for col, (key, label) in enumerate(
         (("gravy_kyte_doolittle", "GRAVY"), ("isoelectric_point", "pI"))
     ):
-        ax = fig.add_subplot(outer[1, col])
+        ax = fig.add_subplot(bottom[0, col])
         positions = []
         for i, pattern in enumerate(PATTERNS):
             p = {
@@ -232,7 +213,7 @@ def decoupling(fig_style, stats, root, baseline):
             xticklabels=["Contrast", "Retention"],
             xlim=(-0.4, 2.5),
             ylabel=f"Within-group median |Δ {label}|",
-            title=f"{'DE'[col]}  Raw {label} differences",
+            title=f"{'CD'[col]}  Raw {label} differences",
         )
         if col == 0:
             from matplotlib.patches import Patch
@@ -250,7 +231,7 @@ def decoupling(fig_style, stats, root, baseline):
                 fontsize=13,
             )
         ax.set_ylim(0, None)
-    ax = fig.add_subplot(outer[1, 2])
+    ax = fig.add_subplot(bottom[0, 2])
     rows = []
     for pattern in PATTERNS:
         shift = baseline["patterns"]["six_properties"][pattern]["group_median_minus_background"]
@@ -273,10 +254,9 @@ def decoupling(fig_style, stats, root, baseline):
         yticklabels=[r[0] for r in rows],
         xlim=(0, 115),
         xlabel="Groups in expected direction (%)",
-        title="F  Selected vs matched medians",
+        title="E  Selected vs matched medians",
     )
     ax.invert_yaxis()
-    fig.subplots_adjust(left=0.08, right=0.97, top=0.95, bottom=0.08)
     files = save(fig, root / "figures", FIGURES[1])
     plt.close(fig)
     return files
@@ -373,22 +353,17 @@ def build_cohort(root):
         "A, eligible pairs by domain sequence identity (MSA matches / shorter domain) and "
         "pairwise TM-score (mean of both normalizations), 0.05-wide cells; boxes mark the "
         "contrast (identity ≥0.8, TM ≥0.8) and retention (identity ≤0.3, TM ≥0.8) zones. "
-        "B, mean six-property rank distance per cell, using within-group midranks, on the same "
-        "neutral palette as A (darker cells are more different; scale capped at 0.5); "
-        "hatched cells have fewer than 100 pairs. C, percentage of analyzed domain groups "
-        "containing at least one qualifying pair, using all six properties: domain hydrophobicity "
-        "(GRAVY), predicted isoelectric point (pI), cysteine fraction, predicted N-glycosylation "
-        "motif density, surface hydrophobicity and the charged fraction of the surface. "
-        "Similar proteins, contrasting properties: similar sequences and structures with "
-        "different predicted properties. Divergent sequences, retained properties: divergent "
-        "sequences with similar structures and predicted properties. Groups can contain both "
-        "patterns, so the percentages must not be added. These are domain-level comparisons, "
-        "not full-protein measurements or validated functional differences. The supplementary "
-        "cohort-coverage figure compares the four- and six-property results on the same cohort. "
-        "D–E, per-group median absolute GRAVY and pI differences for rule-selected pairs "
+        "B, mean property distance per cell, on the same neutral palette as A (darker cells "
+        "are more different; scale capped at 0.5); hatched cells have fewer than 100 pairs. "
+        "Property distance is the mean absolute difference in normalized within-group ranks "
+        "across six domain properties, listed in the methods. C–D, per-group median absolute "
+        "GRAVY and pI differences for rule-selected pairs "
         "and for all pairs in the same group that pass the rule's sequence and structure "
-        "criteria; boxes span the 25th–75th percentiles of groups, whiskers the 5th–95th. "
-        "F, share of groups in which the rule-selected median exceeds (contrast) or falls below "
+        "criteria. Contrast pairs additionally have positive property distance at or above their "
+        "group's 90th percentile; retention pairs are at or below the 25th percentile. These "
+        "percentiles use all observed eligible pairs within each domain group. Boxes span the "
+        "25th–75th percentiles of group medians, whiskers the 5th–95th. "
+        "E, share of groups in which the rule-selected median exceeds (contrast) or falls below "
         "(retention) the matched median. Selected pairs are included in the background; "
         "these descriptive contrasts are conditioned on property-based selection, not "
         "independent validation. Pairs share proteins and are not independent.",
