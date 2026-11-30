@@ -140,7 +140,7 @@ def decoupling(fig_style, stats, root, baseline):
     image = ax.pcolormesh(edges, edges, masked, cmap=style["count_cmap"], norm=LogNorm())
     rule_boxes(ax)
     ax.set_title(f"A  Eligible pairs ({int(counts.sum()):,})")
-    fig.colorbar(image, ax=ax, shrink=0.7, label="Pairs per cell")
+    fig.colorbar(image, cax=ax.inset_axes([1.08, 0, 0.055, 1]), label="Pairs per cell")
     ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.34), ncol=1)
     ax = fig.add_subplot(outer[0, 1])
     from matplotlib.patches import Patch, Rectangle
@@ -171,7 +171,7 @@ def decoupling(fig_style, stats, root, baseline):
     )
     rule_boxes(ax)
     ax.set_title("B  Mean property-rank distance")
-    fig.colorbar(image, ax=ax, shrink=0.7, label="Mean absolute rank distance")
+    fig.colorbar(image, cax=ax.inset_axes([1.08, 0, 0.055, 1]), label="Mean absolute rank distance")
     ax.legend(
         handles=[
             Patch(
@@ -191,7 +191,13 @@ def decoupling(fig_style, stats, root, baseline):
     for i, metric in enumerate(METRICS):
         values = [100 * stats["patterns"][metric][p]["groups"] / total for p in PATTERNS]
         y = np.arange(2) + (i - 0.5) * 0.36
-        ax.barh(y, values, height=0.32, color=colors[i], label=METRIC_LABELS[metric])
+        ax.barh(
+            y,
+            values,
+            height=0.32,
+            color=colors[i],
+            label=METRIC_LABELS[metric].removesuffix(" properties") + "\nproperties",
+        )
         for pos, value, p in zip(y, values, PATTERNS, strict=True):
             ax.text(
                 value + 2,
@@ -207,8 +213,10 @@ def decoupling(fig_style, stats, root, baseline):
         xlabel=f"Groups with ≥1 qualifying pair\n(% of {total:,})",
         title="C  Groups with each pattern",
     )
-    ax.invert_yaxis()
-    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.22))
+    # Same square plotting area as A/B; reserve a band above the bars for the key.
+    ax.set_box_aspect(1)
+    ax.set_ylim(1.6, -1.9)
+    ax.legend(frameon=False, loc="upper right")
     for col, (key, label) in enumerate(
         (("gravy_kyte_doolittle", "GRAVY"), ("isoelectric_point", "pI"))
     ):

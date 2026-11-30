@@ -2,7 +2,7 @@
   "baseline_sha256": "9403fdabe129093bcff616bd6ff91b34f99c125bffcac742fd2a7d5543b47fe2",
   "code": {
     "cohort.py": "9749027adcc4e376044f8bd286160ba044010d866bdd078f13d91741353b82e4",
-    "cohort_report.py": "bc1c8b97caf787a1d83648d3d177301f72a90c09b4f22b582cc3671f84c6b5de",
+    "cohort_report.py": "3dae1af8997ea2185a0ca8476eea901e4eec28312d70f7821eacdc04191a1506",
     "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
@@ -39,16 +39,16 @@
       "sha256": "e8b87cab424752883e0f798f83800887514e5e2cbbc6ee5aa9005d7c464e9fd0"
     },
     "pair-decoupling.pdf": {
-      "bytes": 44765,
-      "sha256": "454d372d34f5d3bf12a95f039b50839b12bd66d851d5f5569f92fed9d96a40fd"
+      "bytes": 43589,
+      "sha256": "54d5f36d4eecef454b8f730aba3eda344299399ae894734c7daf724490ba2c73"
     },
     "pair-decoupling.png": {
-      "bytes": 115631,
-      "sha256": "89f97c02a075bddfbde81e7fa4f8aeba5e2f67164e017f4b7c5c493f46cbd7ef"
+      "bytes": 113073,
+      "sha256": "f447552ac1940b86872c808a6d6fc72917eb470b5c5000194ddbf22ce4209973"
     },
     "pair-decoupling.svg": {
-      "bytes": 301017,
-      "sha256": "56bcb65403ad3a34cacc93b9e787087f327a99d7e3dccfd41ef5f7cb278fc63b"
+      "bytes": 286474,
+      "sha256": "f7e563051c07cb98120346e3d57c8bd383d91dacc561d91000f8cf98cfe5e88d"
     }
   },
   "font_sha256": {

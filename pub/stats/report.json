@@ -2193,7 +2193,7 @@
       },
       "label": "Figure 4",
       "main": true,
-      "manifest_sha256": "790da531a80acfc8d0571634397b793abfd4600310c59ff48c55685b1bc7c213",
+      "manifest_sha256": "e8e253bbb3bd4c5b186fa8cf8c9283f06441e07c0c02fde4b6603a145364046a",
       "stage": "case"
     },
     {
@@ -2221,21 +2221,21 @@
       "asset": "pair-decoupling",
       "files": {
         "pair-decoupling.pdf": {
-          "bytes": 44765,
-          "sha256": "454d372d34f5d3bf12a95f039b50839b12bd66d851d5f5569f92fed9d96a40fd"
+          "bytes": 43589,
+          "sha256": "54d5f36d4eecef454b8f730aba3eda344299399ae894734c7daf724490ba2c73"
         },
         "pair-decoupling.png": {
-          "bytes": 115631,
-          "sha256": "89f97c02a075bddfbde81e7fa4f8aeba5e2f67164e017f4b7c5c493f46cbd7ef"
+          "bytes": 113073,
+          "sha256": "f447552ac1940b86872c808a6d6fc72917eb470b5c5000194ddbf22ce4209973"
         },
         "pair-decoupling.svg": {
-          "bytes": 301017,
-          "sha256": "56bcb65403ad3a34cacc93b9e787087f327a99d7e3dccfd41ef5f7cb278fc63b"
+          "bytes": 286474,
+          "sha256": "f7e563051c07cb98120346e3d57c8bd383d91dacc561d91000f8cf98cfe5e88d"
         }
       },
       "label": "Figure 6",
       "main": true,
-      "manifest_sha256": "7de0d84a37032c98e0eac4362d24055bb1bb202f61ea87dbaf9830cac48d8ea7",
+      "manifest_sha256": "376b9b787be37315d2efb94fc44ecbb395f218bc8acce51eb4c7b080627452b5",
       "stage": "cohort"
     },
     {
@@ -2435,7 +2435,7 @@
         }
       },
       "label": "Figure S10",
-      "manifest_sha256": "790da531a80acfc8d0571634397b793abfd4600310c59ff48c55685b1bc7c213",
+      "manifest_sha256": "e8e253bbb3bd4c5b186fa8cf8c9283f06441e07c0c02fde4b6603a145364046a",
       "stage": "case"
     },
     {
@@ -2455,7 +2455,7 @@
         }
       },
       "label": "Figure S11",
-      "manifest_sha256": "790da531a80acfc8d0571634397b793abfd4600310c59ff48c55685b1bc7c213",
+      "manifest_sha256": "e8e253bbb3bd4c5b186fa8cf8c9283f06441e07c0c02fde4b6603a145364046a",
       "stage": "case"
     },
     {
@@ -2475,7 +2475,7 @@
         }
       },
       "label": "Figure S12",
-      "manifest_sha256": "790da531a80acfc8d0571634397b793abfd4600310c59ff48c55685b1bc7c213",
+      "manifest_sha256": "e8e253bbb3bd4c5b186fa8cf8c9283f06441e07c0c02fde4b6603a145364046a",
       "stage": "case"
     },
     {
@@ -2495,7 +2495,7 @@
         }
       },
       "label": "Figure S13",
-      "manifest_sha256": "790da531a80acfc8d0571634397b793abfd4600310c59ff48c55685b1bc7c213",
+      "manifest_sha256": "e8e253bbb3bd4c5b186fa8cf8c9283f06441e07c0c02fde4b6603a145364046a",
       "stage": "case"
     },
     {
@@ -2515,7 +2515,7 @@
         }
       },
       "label": "Figure S14",
-      "manifest_sha256": "790da531a80acfc8d0571634397b793abfd4600310c59ff48c55685b1bc7c213",
+      "manifest_sha256": "e8e253bbb3bd4c5b186fa8cf8c9283f06441e07c0c02fde4b6603a145364046a",
       "stage": "case"
     },
     {
@@ -2575,7 +2575,7 @@
         }
       },
       "label": "Figure S17",
-      "manifest_sha256": "7de0d84a37032c98e0eac4362d24055bb1bb202f61ea87dbaf9830cac48d8ea7",
+      "manifest_sha256": "376b9b787be37315d2efb94fc44ecbb395f218bc8acce51eb4c7b080627452b5",
       "stage": "cohort"
     },
     {
@@ -2635,7 +2635,7 @@
         }
       },
       "label": "Figure S20",
-      "manifest_sha256": "a1efd43eb4cd451f72d0b99b5bca636f280ee4c1ee4b4ac5584475cf123476de",
+      "manifest_sha256": "6c7e835026fdbdf7e498d2dbe898008e0ed096943b046d2ac772e079f124def8",
       "stage": "contextsummary"
     }
   ],
