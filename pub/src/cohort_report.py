@@ -14,8 +14,8 @@ from .style import arcadia_style
 
 FIGURES = ("cohort-comparison-coverage", "pair-decoupling")
 METRIC_LABELS = {
-    "six_properties": "Six saved properties",
-    "sequence_only": "Four sequence properties",
+    "six_properties": "Sequence + surface (6)",
+    "sequence_only": "Sequence only (4)",
 }
 MIN_GRID_PAIRS = 100  # sparser cells are shaded as not evaluable in the distance map
 PATTERN_LABELS = {"contrast": "Property contrast", "retention": "Property retention"}
@@ -196,7 +196,7 @@ def decoupling(fig_style, stats, root, baseline):
             values,
             height=0.32,
             color=colors[i],
-            label=METRIC_LABELS[metric].removesuffix(" properties") + "\nproperties",
+            label=METRIC_LABELS[metric].replace(" + surface", " +\nsurface"),
         )
         for pos, value, p in zip(y, values, PATTERNS, strict=True):
             ax.text(
@@ -384,8 +384,14 @@ def build_cohort(root):
         "B, mean six-property rank distance per cell, using within-group midranks, on the same "
         "neutral palette as A (darker cells are more different; scale capped at 0.5); "
         "hatched cells have fewer than 100 pairs. C, groups with "
-        "at least one contrast or retention pair under the six-property and four-sequence-property "
-        "metrics. D–E, per-group median absolute GRAVY and pI differences for rule-selected pairs "
+        "at least one contrast or retention pair. Sequence only (4) compares domain hydrophobicity "
+        "(GRAVY), predicted isoelectric point (pI), cysteine fraction and predicted "
+        "N-glycosylation motif density. Sequence + surface (6) adds surface hydrophobicity "
+        "and the charged fraction "
+        "of the surface. Both comparisons use the same eligible domain members and "
+        "observed pairs; "
+        "these are domain properties, not full-protein properties. D–E, per-group median absolute "
+        "GRAVY and pI differences for rule-selected pairs "
         "and for all pairs in the same group that pass the rule's sequence and structure "
         "criteria; boxes span the 25th–75th percentiles of groups, whiskers the 5th–95th. "
         "F, share of groups in which the rule-selected median exceeds (contrast) or falls below "
