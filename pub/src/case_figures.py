@@ -13,6 +13,7 @@ FIGURES = (
     "case-property-ranks",
     "case-domain-architecture",
     "case-tree-structure",
+    "case-worked-example",
 )
 MARKERS = {"focal": "s", "central": "^", "hydrophobicity_contrast": "D", "background": "o"}
 ROLES = {
@@ -352,4 +353,189 @@ def make_case_figures(directory, stats, datasets, evidence):
     )
     output += save(fig, directory, FIGURES[4])
     plt.close(fig)
+    output += worked_example(directory, stats, datasets, evidence, style, colors, points)
     return output
+
+
+PROFILE = (
+    ("gravy_kyte_doolittle", "Hydrophobicity (GRAVY)"),
+    ("isoelectric_point", "Isoelectric point"),
+    ("charge_at_pH_7", "Net charge at pH 7"),
+    ("cys_fraction", "Cysteine fraction"),
+    ("glyc_sequon_density", "N-glycosylation sequons"),
+    ("instability_index", "Instability index"),
+    ("confident_surface_gravy", "Surface hydrophobicity*"),
+    ("confident_frac_charged_surface", "Charged surface fraction*"),
+)
+
+
+def worked_example(directory, stats, datasets, evidence, style, colors, points):
+    """One candidate traced from all three screens to construct-level properties."""
+    import matplotlib.pyplot as plt
+    from Bio import Phylo
+    from scipy.stats import rankdata
+
+    index = next(i for i, c in enumerate(stats["cases"]) if c["role"] == "agreement")
+    case, data = stats["cases"][index], datasets[index]
+    focal = case["selected"]["focal"]
+    tags = {
+        acc: {"focal": "F", "central": "C", "hydrophobicity_contrast": "H"}[role]
+        for role, acc in case["selected"].items()
+    }
+    records = sorted(data["records"], key=lambda r: r["accession"])
+    member = next(m for m in case["members"] if m["accession"] == focal)
+    fig = plt.figure(figsize=(14, 16.5))
+    top = fig.add_gridspec(
+        2,
+        3,
+        height_ratios=[0.5, 1.4],
+        top=0.97,
+        bottom=0.5,
+        left=0.06,
+        right=0.97,
+        hspace=0.55,
+        wspace=0.35,
+    )
+    low = fig.add_gridspec(
+        2, 1, height_ratios=[0.6, 1.0], top=0.42, bottom=0.08, left=0.25, right=0.97, hspace=0.6
+    )
+    offsets = {r["accession"]: (k % 7 - 3) * 0.065 for k, r in enumerate(records)}
+    for j, (m, label, title) in enumerate(
+        [
+            ("physchem", "IsolationForest anomaly score", "Physicochemical"),
+            ("patristic", "Mean patristic distance", "Evolutionary"),
+            ("structural", "Mean TM-score (lower = peripheral)", "Structural"),
+        ]
+    ):
+        ax = fig.add_subplot(top[0, j])
+        points(ax, records, lambda r, m=m: r["raw"][m], lambda r: offsets[r["accession"]])
+        ax.set(
+            yticks=[],
+            ylim=(-0.4, 0.4),
+            xlabel=label,
+            title=f"{'ABC'[j]}  {title} (z = {member['screen_z'][m]:.1f})",
+        )
+        ax.spines["left"].set_visible(False)
+    tree = evidence[case["og"]]["tree"]
+    tree.ladderize()
+    ax = fig.add_subplot(top[1, :2])
+    Phylo.draw(
+        tree,
+        axes=ax,
+        do_show=False,
+        label_func=lambda n: (f"{n.name} [{tags[n.name]}]" if n.name in tags else "")
+        if n.is_terminal()
+        else None,
+        label_colors=lambda name: style["hist_kept"],
+        show_confidence=False,
+    )
+    ax.set(
+        title=f"D  Saved domain tree ({len(tree.get_terminals())} members)",
+        xlabel="Branch length (substitutions/site)",
+        ylabel="",
+        yticks=[],
+    )
+    lo, hi = ax.get_xlim()
+    ax.set_xlim(lo, hi * 1.25)
+    ax.spines["left"].set_visible(False)
+    pairs = evidence[case["og"]]["pairs"]
+    involved = pairs.acc_a.eq(focal) | pairs.acc_b.eq(focal)
+    ax = fig.add_subplot(top[1, 2])
+    ax.scatter(
+        pairs.loc[~involved, "shorter_identity"],
+        pairs.loc[~involved, "tm_avg"],
+        s=10,
+        color=style["bar_edge_nostruct"],
+        alpha=0.6,
+        linewidths=0,
+        label="Other pairs",
+    )
+    ax.scatter(
+        pairs.loc[involved, "shorter_identity"],
+        pairs.loc[involved, "tm_avg"],
+        s=26,
+        marker="s",
+        color=colors["focal"],
+        linewidths=0,
+        label=f"Pairs with {focal}",
+    )
+    ax.set(
+        xlim=(0, 1.02),
+        ylim=(0, 1.02),
+        xlabel="Domain sequence identity",
+        ylabel="Pairwise TM-score",
+        title=f"E  Focal pairs vs others ({len(pairs):,} pairs)",
+    )
+    ax.set_aspect("equal")
+    ax.legend(frameon=False, loc="lower right", fontsize=12)
+    ax = fig.add_subplot(low[0])
+    selected = [next(r for r in records if r["accession"] == a) for a in case["selected"].values()]
+    for y, r in enumerate(selected):
+        ax.plot([1, len(r["sequence"])], [y, y], lw=3, color=style["grid_muted"], zorder=0)
+        for a in r["architecture"]:
+            ax.broken_barh(
+                [(int(a["start"]), int(a["end"]) - int(a["start"]) + 1)],
+                (y - 0.2, 0.4),
+                facecolors=colors[r["comparison_role"]]
+                if a["domain_label"] == case["domain"]
+                else style["bar_bg"],
+                edgecolors="white",
+            )
+    ax.set(
+        yticks=range(len(selected)),
+        yticklabels=[f"{r['accession']} [{tags[r['accession']]}]" for r in selected],
+        ylim=(len(selected) - 0.5, -0.5),
+        xlim=(0, max(len(r["sequence"]) for r in selected) * 1.02),
+        xlabel="Full-protein residue position",
+        title=f"F  {case['domain']} spans residues {member['start']}–{member['end']} "
+        f"of {member['full_length']} in the focal protein",
+    )
+    ax = fig.add_subplot(low[1])
+    shown = []
+    for key, label in PROFILE:
+        both = [
+            r
+            for r in records
+            if all(
+                r["values"][s].get(key) is not None and np.isfinite(r["values"][s][key])
+                for s in ("domain", "full")
+            )
+        ]
+        if focal not in {r["accession"] for r in both} or len(both) < 3:
+            continue
+        position = [r["accession"] for r in both].index(focal)
+        pct = {
+            s: 100 * (rankdata([r["values"][s][key] for r in both])[position] - 1) / (len(both) - 1)
+            for s in ("domain", "full")
+        }
+        shown.append((label, pct, len(both)))
+    y = np.arange(len(shown))
+    for i, (_, pct, _) in enumerate(shown):
+        ax.plot([pct["domain"], pct["full"]], [i, i], color=style["grid_muted"], lw=2, zorder=1)
+    ax.scatter(
+        [p["full"] for _, p, _ in shown],
+        y,
+        facecolors="white",
+        edgecolors=colors["focal"],
+        s=130,
+        linewidths=1.5,
+        zorder=2,
+        label="Full protein",
+    )
+    ax.scatter(
+        [p["domain"] for _, p, _ in shown], y, color=colors["focal"], s=45, zorder=3, label="Domain"
+    )
+    for x in (10, 90):
+        ax.axvline(x, color=style["axis_zero"], ls="--", lw=0.8)
+    ax.set(
+        yticks=y,
+        yticklabels=[f"{label} (n={n})" for label, _, n in shown],
+        xlim=(-3, 103),
+        ylim=(len(shown) - 0.5, -0.5),
+        xlabel="Percentile of the focal protein within its domain cohort",
+        title="G  The focal protein is extreme for most properties at both levels",
+    )
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2)
+    files = save(fig, directory, FIGURES[5])
+    plt.close(fig)
+    return files

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "scope": "run_wide_cohort_groups",
+  "properties": ["gravy_kyte_doolittle", "isoelectric_point"],
+  "minimum_members": 10,
+  "tail_fraction": 0.1,
+  "flag_threshold": 3.5,
+  "parity_tolerance": 1e-9,
+  "numerical_tolerance": 1e-9,
+  "length_warning_sd": 2,
+  "length_warning_residues": 5,
+  "coverage_bins": [0, 0.25, 0.5, 0.75, 0.9, 1.0000001]
+}

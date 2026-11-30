@@ -222,6 +222,7 @@ def build(root: Path) -> dict:
     cohort_record, cohort_panel = None, ""
     pair_record, pair_panel = None, ""
     context_summary_record, context_summary_panel = None, ""
+    fullcontext_record, fullcontext_panel = None, ""
     assembly_record = None
     if (root / "config/noveltree.json").exists():
         from .noveltree_report import build_overview
@@ -277,6 +278,10 @@ def build(root: Path) -> dict:
         from .context_summary_report import build_context_summary
 
         context_summary_record, context_summary_panel = build_context_summary(root)
+    if (root / "config/fullcontext.json").exists():
+        from .fullcontext_report import build_fullcontext
+
+        fullcontext_record, fullcontext_panel = build_fullcontext(root)
     audit_panel, source_panel = panels(config, lock, stats, data)
     combined_panel = (
         overview_panel
@@ -287,6 +292,7 @@ def build(root: Path) -> dict:
         + cohort_panel
         + pair_panel
         + context_summary_panel
+        + fullcontext_panel
         + audit_panel
     )
     assembly_ledger = None
@@ -311,9 +317,10 @@ def build(root: Path) -> dict:
             raise ValueError(f"Expected one template token {token}")
         rendered = rendered.replace(token, value)
     if assembly_ledger is not None:
-        from .assembly import audit_rendered, expand, figure_takehomes
+        from .assembly import audit_rendered, expand, figure_takehomes, place_main_figures
 
         rendered, takehome_count = figure_takehomes(rendered, assembly_ledger)
+        rendered = place_main_figures(rendered, assembly_ledger)
         rendered = expand(rendered, assembly_ledger)
         assembly_record = {
             "ledger_sha256": sha256(root / "stats/report.json"),
@@ -369,6 +376,7 @@ def build(root: Path) -> dict:
             "cohort_comparisons": cohort_record,
             "checked_pairs": pair_record,
             "context_summary": context_summary_record,
+            "fullcontext": fullcontext_record,
             "report_assembly": assembly_record,
             "build_sources": {
                 str(p.relative_to(root)): sha256(p) for p in sorted(root.glob("src/*.py"))

@@ -79,6 +79,23 @@ def test_report_numbers_anchors_and_context(assembled):
         assembly.collect(assembled)
 
 
+def test_main_figure_placement_is_optional_but_complete_when_requested(assembled):
+    ledger = assembly.collect(assembled)
+    ledger["figures"][0]["main"] = True
+    figure = '<figure id="figure-plot"><figcaption>Caption</figcaption></figure>'
+    downloads = '<p><a download="plot.svg" href="data:x">SVG</a> · </p>'
+    panel = '<section id="audit">' + figure + downloads + "</section>"
+    assert assembly.place_main_figures(panel, ledger) == panel
+    moved = assembly.place_main_figures("{{MAIN_FIGURE:plot}}" + panel, ledger)
+    assert moved == figure + downloads + '<section id="audit"></section>'
+    for tokens in ("{{MAIN_FIGURE:unknown}}", "{{MAIN_FIGURE:plot}}" * 2):
+        with pytest.raises(ValueError, match="exactly once"):
+            assembly.place_main_figures(tokens + panel, ledger)
+    ledger["figures"].append({"asset": "second", "main": True})
+    with pytest.raises(ValueError, match="exactly once"):
+        assembly.place_main_figures("{{MAIN_FIGURE:plot}}" + panel, ledger)
+
+
 @pytest.mark.parametrize("value", [True, None, 1.5, float("inf"), "1234"])
 def test_invalid_integer_claim_fails(assembled, value):
     path = assembled / "stats/audit.json"

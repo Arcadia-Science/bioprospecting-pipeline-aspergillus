@@ -202,11 +202,10 @@ def build_outliers(root: Path, base: dict) -> tuple[dict, str]:
         'The exclusive overlap plot uses only jointly scored memberships.</p>'
     )
     captions = [
-        "Screening overlap and availability. Each overlap bar is an exclusive combination "
-        "among jointly scored memberships. Availability bits follow P/E/S order. The group-size "
-        "panel pools flagged/scored memberships within each eligible-size bin; "
-        "bins differ by screen. Partial-case combinations and exact bin denominators "
-        "are included below and in statistics.",
+        "Score availability and flag-rate dependence on group size. A, every membership in the "
+        "triage table by which screens produced a finite score (P/E/S order); missing scores "
+        "are not negative results. B, flagged / scored memberships pooled within bins of scored "
+        "group size; bins differ by screen and exact denominators are listed below.",
         "Scores and raw effects. Curves are empirical CDFs sampled at up to 2,001 ranks including "
         "both endpoints. Symlog score axes retain extreme tails. Raw effects compare each member "
         "with its scoring-group median: higher IsolationForest anomaly score, greater mean "
@@ -219,17 +218,17 @@ def build_outliers(root: Path, base: dict) -> tuple[dict, str]:
         "statistics also give sensitivity "
         "counts with those groups excluded. Small changes in tight groups "
         "can have very large z.",
-        "Physicochemical explanations use all saved domain model-input feature columns, not "
-        "truncated top-driver strings. Panel A shows high/low deviations among physicochemical "
-        "flags, relative to each model group after median imputation and standard scaling. "
-        "Unavailable or constant features have no z and do not enter that feature’s denominator. "
-        "Panel B uses complete finite attribution vectors with positive total mass; features with "
-        "≥15% of positive mass count as explanatory drivers. Shares do not partition the anomaly "
-        "score or imply biochemical causation. Imputed values cannot be distinguished "
-        "from measured "
-        "values in these saved model-input tables. Sequons, cysteine content "
-        "and instability scores are computational properties/proxies, "
-        "not measurements of glycosylation, disulfides or stability.",
+        "IsolationForest attribution for physicochemically scored domains. Bars give the share "
+        "of domains in which a feature carries at least 15% of the positive path-length "
+        "attribution, among complete finite attribution vectors. Attribution explains the "
+        "detector, not biochemical causation.",
+        "A, flagged / scored member-domains for each screen (modified z ≥3.5; rescaled basis for "
+        "evolutionary and structural scores). B, exclusive flag combinations among the "
+        "member-domains scored by all three screens; P, physicochemical; E, evolutionary "
+        "distance; S, structural. C, among physicochemically flagged domains, the percentage "
+        "with each standardized model-input feature at z ≤ −2 (left) or z ≥ 2 (right) relative "
+        "to the domain group, after median imputation; denominators exclude unavailable or "
+        "constant features. Sequons, cysteine content and instability are computational proxies.",
     ]
     for name, caption in zip(FIGURES, captions, strict=True):
         svg = root / "figures" / f"{name}.svg"

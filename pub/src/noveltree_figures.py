@@ -1,17 +1,13 @@
 """Standalone NovelTree figures; no HTML or manuscript content is exported here."""
 
 from __future__ import annotations
-import math
 from pathlib import Path
-
-import numpy as np
 
 from .noveltree import depths_from_root
 from .plot_export import save
 from .style import arcadia_style
 
 FIGURE_IDS = (
-    "noveltree-family-landscape",
     "noveltree-occupancy-copy",
     "noveltree-species-sampling",
 )
@@ -20,7 +16,7 @@ FIGURE_IDS = (
 def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict:
     style = arcadia_style()
     import matplotlib.pyplot as plt
-    from matplotlib import colors, ticker
+    from matplotlib import ticker
 
     # Fixed metadata and SVG IDs make rebuilds stable within the recorded environment.
     plt.rcParams.update(
@@ -41,78 +37,13 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict
     output = []
     n_species = stats["species"]
     xmax = n_species + 0.5
-    ymax = float(max(data["protein_count"])) * 1.15
-    extent = [0.5, xmax, math.log10(1.5), math.log10(ymax)]
-    norm = colors.LogNorm(vmin=1, vmax=2)
-    # Fixed axes avoid unequal widths from a colorbar spanning nested grids.
-    fig = plt.figure(figsize=(12, 6))
-    plots, bin_max, bin_sums = [], 1, {}
-    for index, (name, mask) in enumerate(data["masks"].items()):
-        left = 0.075 + index * 0.49
-        ax = fig.add_axes([left, 0.23, 0.32, 0.60])
-        top = fig.add_axes([left, 0.855, 0.32, 0.105], sharex=ax)
-        right = fig.add_axes([left + 0.335, 0.23, 0.065, 0.60], sharey=ax)
-        x, y = data["species_count"][mask], data["protein_count"][mask]
-        dots = ax.hexbin(
-            x,
-            y,
-            gridsize=config["hexbin_gridsize"],
-            yscale="log",
-            extent=extent,
-            mincnt=1,
-            norm=norm,
-            cmap=style["perip_cmap"],
-            linewidths=0,
-        )
-        bin_sums[name] = int(dots.get_array().sum())
-        if bin_sums[name] != len(x):
-            raise ValueError(f"Hexbin omitted family observations: {name}")
-        bin_max = max(bin_max, float(dots.get_array().max()))
-        ax.plot(
-            np.arange(1, n_species + 1),
-            np.arange(1, n_species + 1),
-            color=style["axis_zero"],
-            linestyle="--",
-            linewidth=1,
-            label="One protein per represented species",
-        )
-        ax.set(
-            xlim=(0.5, xmax),
-            ylim=(1.5, ymax),
-            xlabel="Species in family",
-            ylabel="Proteins in family (log scale)",
-        )
-        ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
-        top.hist(x, bins=np.arange(0.5, n_species + 1.5), color=style["nonoutlier"])
-        right.hist(
-            y, bins=np.geomspace(1.5, ymax, 35), orientation="horizontal", color=style["nonoutlier"]
-        )
-        top.tick_params(axis="x", labelbottom=False)
-        right.tick_params(axis="y", labelleft=False)
-        top.set_ylabel("Families", fontsize=15)
-        right.set_xlabel("Families", fontsize=15)
-        top.yaxis.set_major_locator(ticker.MaxNLocator(2, integer=True))
-        right.xaxis.set_major_locator(ticker.MaxNLocator(2, integer=True))
-        top.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
-        right.xaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
-        top.tick_params(labelsize=8)
-        right.tick_params(labelsize=8)
-        title = "All inferred families" if name == "all_families" else "Bioprospecting subset"
-        top.set_title(f"{'AB'[index]}  {title} · n = {len(x):,}", loc="left", fontsize=15)
-        plots.append((ax, dots))
-    norm.vmax = max(2, bin_max)
-    for _ax, dots in plots:
-        dots.set_norm(norm)
-    fig.colorbar(
-        plots[0][1],
-        cax=fig.add_axes([0.30, 0.085, 0.40, 0.025]),
-        orientation="horizontal",
-        label="Families per hexagon (shared logarithmic scale)",
-    )
-    output += save(fig, directory, FIGURE_IDS[0])
-    plt.close(fig)
+    # The family-size landscape is drawn in the dataset overview (overview_figure.py);
+    # here we only confirm that every family enters each cohort exactly once.
+    bin_sums = {name: int(mask.sum()) for name, mask in data["masks"].items()}
+    if bin_sums["all_families"] != len(data["species_count"]):
+        raise ValueError("Family landscape omitted observations")
 
-    fig, axes = plt.subplots(1, 3, figsize=(15, 5), layout="constrained")
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5), layout="constrained")
     names = [
         ("all_families", "All families", style["nonoutlier"]),
         ("submitted", "Bioprospecting subset", style["tm_kept"]),
@@ -129,39 +60,12 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict
         axes[i].set(
             xlabel="Species represented in family",
             ylabel="Families in cohort (%)",
-            title=f"{'CD'[i]}  {label} · n={cohort['families']:,}",
+            title=f"{'AB'[i]}  {label} · n={cohort['families']:,}",
             xlim=(0.5, xmax),
         )
     for ax in axes[:2]:
         ax.set_ylim(0, ymax * 1.07)
-    categories = [
-        ("single_copy_all_species", f"Single copy · all {n_species} species", style["tm_kept"]),
-        ("single_copy_subset", "Single copy · subset of species", style["nonoutlier"]),
-        ("multicopy_all_species", f"Multicopy · all {n_species} species", style["qc_hist_c"]),
-        ("multicopy_subset", "Multicopy · subset of species", style["qc_hist_b"]),
-    ]
-    left = np.zeros(2)
-    for key, label, color in categories:
-        values = np.array(
-            [
-                100
-                * stats["cohorts"][name]["copy_categories"][key]
-                / stats["cohorts"][name]["families"]
-                for name, _, _ in names
-            ]
-        )
-        axes[2].barh([1, 0], values, left=left, color=color, label=label, height=0.5)
-        left += values
-    axes[2].set(
-        xlim=(0, 100),
-        xlabel="Families in cohort (%)",
-        title="E  Copy-number composition",
-        yticks=[1, 0],
-        yticklabels=[x[1] for x in names],
-        ylim=(-0.6, 1.6),
-    )
-    axes[2].legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.27), fontsize=15)
-    output += save(fig, directory, FIGURE_IDS[1])
+    output += save(fig, directory, FIGURE_IDS[0])
     plt.close(fig)
 
     tree = data["tree"]
@@ -248,6 +152,6 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict
         ha="center",
     )
     fig.subplots_adjust(left=0.025, right=0.98, top=0.95, bottom=0.12, wspace=0.22)
-    output += save(fig, directory, FIGURE_IDS[2])
+    output += save(fig, directory, FIGURE_IDS[1])
     plt.close(fig)
     return {"files": output, "hexbin_observations": bin_sums, "tree_tip_order": tip_order}

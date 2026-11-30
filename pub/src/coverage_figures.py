@@ -113,48 +113,34 @@ def make_coverage_figures(
     files += save(fig, directory, FIGURES[0])
     plt.close(fig)
 
-    fig, axes = plt.subplots(2, 2, figsize=(12, 8), layout="constrained")
-    hist = stats["histograms"]
-    for name, label, color in [
-        ("domains_per_annotated_protein", "All assigned copies", style["nonoutlier"]),
-        ("unambiguous_domains_per_annotated_protein", "Unambiguous copies", style["tm_kept"]),
-    ]:
-        h = hist[name]
-        x = sorted(map(int, h))
-        y = [h[str(k)] for k in x]
-        axes[0, 0].step(
-            x,
-            y,
-            where="mid",
-            label=label,
-            color=color,
-            linestyle="--" if "unambiguous" in name else "-",
-        )
-    axes[0, 0].set(
-        xlabel="Domain copies per annotated protein",
-        ylabel="Protein memberships (log)",
-        yscale="log",
-        title="B  Domain organization",
+    # Domain copies per protein moved to the dataset overview (overview_figure.py).
+    fig = plt.figure(figsize=(12, 8), layout="constrained")
+    grid = fig.add_gridspec(2, 2)
+    axes = np.array(
+        [
+            [fig.add_subplot(grid[0, 0]), fig.add_subplot(grid[0, 1])],
+            [fig.add_subplot(grid[1, :])] * 2,
+        ]
     )
-    axes[0, 0].legend(frameon=False)
+    hist = stats["histograms"]
     h = hist["members_per_base_domain"]
     x = sorted(map(int, h))
     y = [h[str(k)] for k in x]
-    axes[0, 1].hist(
+    axes[0, 0].hist(
         x, weights=y, bins=np.geomspace(0.8, max(x) * 1.05, 30), color=style["nonoutlier"]
     )
     minimum = stats["gate_minimum_members"]
-    axes[0, 1].axvline(
+    axes[0, 0].axvline(
         minimum, color=style["axis_zero"], linestyle="--", label=f"OG gate: ≥{minimum} members"
     )
-    axes[0, 1].set(
+    axes[0, 0].set(
         xlabel="Distinct unambiguous members / base domain",
         ylabel="Domain groups (log)",
         xscale="log",
         yscale="log",
-        title="C  Comparable group sizes",
+        title="A  Comparable group sizes",
     )
-    axes[0, 1].legend(frameon=False)
+    axes[0, 0].legend(frameon=False)
     cov = stats["residue_coverage"]
     for name, label, color in [
         ("all_domains", "All assigned domains", style["nonoutlier"]),
@@ -162,7 +148,7 @@ def make_coverage_figures(
     ]:
         counts = np.array(cov[name])
         values = 100 * counts / counts.sum()
-        axes[1, 0].stairs(
+        axes[0, 1].stairs(
             values,
             np.array(cov["bin_edges"]) * 100,
             color=color,
@@ -170,17 +156,17 @@ def make_coverage_figures(
             linestyle="--" if "unambiguous" in name else "-",
             linewidth=1.7,
         )
-    axes[1, 0].set(
+    axes[0, 1].set(
         xlabel="Structure-chain residues covered (%)",
         ylabel="Annotated protein memberships (%)",
-        title="D  Domain coverage of annotated proteins",
+        title="B  Domain coverage of annotated proteins",
         xlim=(0, 100),
     )
-    axes[1, 0].legend(frameon=False)
+    axes[0, 1].legend(frameon=False)
     top = sorted(hist["cath_labels"].items(), key=lambda pair: (-pair[1], pair[0]))[:10][::-1]
     axes[1, 1].barh([k for k, _ in top], [v for _, v in top], color=style["nonoutlier"])
     axes[1, 1].set(
-        xlabel="Assigned domain instances", title="E  Most frequent CATH assignment labels"
+        xlabel="Assigned domain instances", title="C  Most frequent CATH assignment labels"
     )
     axes[1, 1].xaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
     files += save(fig, directory, FIGURES[1])
@@ -214,7 +200,7 @@ def make_coverage_figures(
         yticklabels=[LABELS[m] for m in MODALITIES],
         xlim=(0, 100),
         xlabel=f"Annotated protein–domain memberships (%) · n = {denominator:,}",
-        title="F  Score availability",
+        title="A  Score availability",
     )
     axes[0, 0].legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.25), ncol=2)
     edges = [0, 10, 20, 50, 100, 200, np.inf]
@@ -259,7 +245,7 @@ def make_coverage_figures(
         xlabel="Original NovelTree proteins per submitted family",
         ylabel="Families in size bin (%)",
         ylim=(0, 103),
-        title="G  Availability by family size",
+        title="B  Availability by family size",
     )
     axes[0, 1].legend(frameon=False, fontsize=15)
     species = stats["per_species"]
@@ -283,7 +269,7 @@ def make_coverage_figures(
     axes[1, 0].set(
         xlabel="Original submitted-cohort parent memberships / species",
         ylabel="Parents with ≥1 scored domain (%)",
-        title="H  Availability across species",
+        title="C  Availability across species",
         ylim=(0, 103),
     )
     axes[1, 0].xaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))

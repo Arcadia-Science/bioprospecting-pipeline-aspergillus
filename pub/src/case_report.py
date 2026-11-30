@@ -45,6 +45,16 @@ CAPTIONS = (
     "the physicochemical cohort and may include length-filtered members; they do not redefine "
     "the pipeline’s eligible mean-TM cohort. Diagonal values are one by convention. "
     "F/C/H labels locate the candidates.",
+    "A–C, position of each member of the domain cohort on the three screens' raw statistics; "
+    "titles give the focal protein's rescaled modified z (flag threshold 3.5). Vertical offsets "
+    "separate points and carry no meaning. D, saved domain tree; F, C and H label the focal "
+    "protein and the central and hydrophobicity comparators. E, saved domain sequence identity "
+    "and pairwise TM-score (mean of both length normalizations) for every scored pair, with "
+    "pairs involving the focal protein highlighted. F, saved domain "
+    "coordinates on the original sequences for the focal protein and two unflagged comparators. "
+    "G, percentile of the focal protein among cohort members with both a domain and a "
+    "full-protein value; dashed lines mark the 10% tails. Surface properties use residues with "
+    "pLDDT ≥70 in the intact model.",
 )
 
 

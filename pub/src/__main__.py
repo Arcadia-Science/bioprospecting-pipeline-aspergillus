@@ -17,6 +17,7 @@ def main() -> None:
             "fetch-cases",
             "fetch-cohort",
             "fetch-pairs",
+            "fetch-fullcontext",
             "build",
             "export-figures",
         ],
@@ -41,6 +42,14 @@ def main() -> None:
 
         lock = fetch_cohort(root, boto3.client("s3", config=Config(max_pool_connections=32)))
         print(f"Pinned {lock['object_count']:,} cohort source files")
+    elif args.command == "fetch-fullcontext":
+        import boto3
+        from botocore.config import Config
+
+        from .fullcontext_sources import fetch_fullcontext
+
+        lock = fetch_fullcontext(root, boto3.client("s3", config=Config(max_pool_connections=32)))
+        print(f"Pinned {lock['object_count']:,} full-sequence FASTAs")
     elif args.command == "export-figures":
         from .figure_bundle import export_figures
 

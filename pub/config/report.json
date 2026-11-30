@@ -1177,118 +1177,403 @@
         "/groups/0/og": "OG0004633",
         "/groups/0/domain": "domain2"
       }
+    },
+    "fc_groups": {
+      "source": "fullcontext.json",
+      "pointer": "/analyzed/groups",
+      "format": "integer"
+    },
+    "fc_ogs": {
+      "source": "fullcontext.json",
+      "pointer": "/analyzed/ogs",
+      "format": "integer"
+    },
+    "fc_members": {
+      "source": "fullcontext.json",
+      "pointer": "/analyzed/members",
+      "format": "integer"
+    },
+    "fc_eligible": {
+      "source": "fullcontext.json",
+      "pointer": "/exclusions/eligible_members",
+      "format": "integer"
+    },
+    "fc_parity_failed": {
+      "source": "fullcontext.json",
+      "pointer": "/exclusions/domain_parity_failed",
+      "format": "integer"
+    },
+    "fc_length_warning": {
+      "source": "fullcontext.json",
+      "pointer": "/exclusions/full_length_warning",
+      "format": "integer"
+    },
+    "fc_median_coverage": {
+      "source": "fullcontext.json",
+      "pointer": "/analyzed/member_coverage/0.5",
+      "format": "percentage1"
+    },
+    "fc_gravy_rho": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/gravy_kyte_doolittle/spearman/0.5",
+      "format": "decimal2"
+    },
+    "fc_gravy_rho_low": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/gravy_kyte_doolittle/spearman_by_coverage/0/spearman/0.5",
+      "format": "decimal2"
+    },
+    "fc_gravy_rho_high": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/gravy_kyte_doolittle/spearman_by_coverage/4/spearman/0.5",
+      "format": "decimal2"
+    },
+    "fc_gravy_rho_below_half": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/gravy_kyte_doolittle/spearman_below_half",
+      "format": "integer"
+    },
+    "fc_gravy_tail": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/gravy_kyte_doolittle/tail/fraction",
+      "format": "percentage1"
+    },
+    "fc_gravy_tail_low": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/gravy_kyte_doolittle/tail/by_member_coverage/0/fraction",
+      "format": "percentage1"
+    },
+    "fc_gravy_tail_high": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/gravy_kyte_doolittle/tail/by_member_coverage/4/fraction",
+      "format": "percentage1"
+    },
+    "fc_gravy_flag_tail": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/gravy_kyte_doolittle/tail/flagged_fraction",
+      "format": "percentage1"
+    },
+    "fc_gravy_smaller": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/gravy_kyte_doolittle/gaps/smaller_fraction",
+      "format": "percentage1"
+    },
+    "fc_pi_rho": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/isoelectric_point/spearman/0.5",
+      "format": "decimal2"
+    },
+    "fc_pi_rho_low": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/isoelectric_point/spearman_by_coverage/0/spearman/0.5",
+      "format": "decimal2"
+    },
+    "fc_pi_rho_high": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/isoelectric_point/spearman_by_coverage/4/spearman/0.5",
+      "format": "decimal2"
+    },
+    "fc_pi_rho_below_half": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/isoelectric_point/spearman_below_half",
+      "format": "integer"
+    },
+    "fc_pi_tail": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/isoelectric_point/tail/fraction",
+      "format": "percentage1"
+    },
+    "fc_pi_tail_low": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/isoelectric_point/tail/by_member_coverage/0/fraction",
+      "format": "percentage1"
+    },
+    "fc_pi_tail_high": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/isoelectric_point/tail/by_member_coverage/4/fraction",
+      "format": "percentage1"
+    },
+    "fc_pi_flag_tail": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/isoelectric_point/tail/flagged_fraction",
+      "format": "percentage1"
+    },
+    "fc_pi_smaller": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/isoelectric_point/gaps/smaller_fraction",
+      "format": "percentage1"
+    },
+    "fc_pairs": {
+      "source": "fullcontext.json",
+      "pointer": "/properties/gravy_kyte_doolittle/gaps/pairs",
+      "format": "integer"
+    },
+    "cohort_contrast_gravy_background": {
+      "source": "cohortbaseline.json",
+      "pointer": "/patterns/six_properties/contrast/group_background_median_abs_differences/gravy_kyte_doolittle/0.5",
+      "format": "decimal3"
+    },
+    "cohort_contrast_gravy_above": {
+      "source": "cohortbaseline.json",
+      "pointer": "/patterns/six_properties/contrast/group_median_minus_background/gravy_kyte_doolittle/groups_above",
+      "format": "integer"
+    },
+    "cohort_contrast_pi_background": {
+      "source": "cohortbaseline.json",
+      "pointer": "/patterns/six_properties/contrast/group_background_median_abs_differences/isoelectric_point/0.5",
+      "format": "decimal3"
+    },
+    "cohort_contrast_pi_above": {
+      "source": "cohortbaseline.json",
+      "pointer": "/patterns/six_properties/contrast/group_median_minus_background/isoelectric_point/groups_above",
+      "format": "integer"
+    },
+    "cohort_retention_gravy_background": {
+      "source": "cohortbaseline.json",
+      "pointer": "/patterns/six_properties/retention/group_background_median_abs_differences/gravy_kyte_doolittle/0.5",
+      "format": "decimal3"
+    },
+    "cohort_retention_gravy_below": {
+      "source": "cohortbaseline.json",
+      "pointer": "/patterns/six_properties/retention/group_median_minus_background/gravy_kyte_doolittle/groups_below",
+      "format": "integer"
+    },
+    "cohort_retention_pi_background": {
+      "source": "cohortbaseline.json",
+      "pointer": "/patterns/six_properties/retention/group_background_median_abs_differences/isoelectric_point/0.5",
+      "format": "decimal3"
+    },
+    "cohort_retention_pi_below": {
+      "source": "cohortbaseline.json",
+      "pointer": "/patterns/six_properties/retention/group_median_minus_background/isoelectric_point/groups_below",
+      "format": "integer"
+    },
+    "worked_z_physchem": {
+      "source": "cases.json",
+      "pointer": "/cases/3/members/0/screen_z/physchem",
+      "format": "decimal1",
+      "requires": {
+        "/cases/3/members/0/accession": "A0A1L9U1Q5"
+      }
+    },
+    "worked_z_patristic": {
+      "source": "cases.json",
+      "pointer": "/cases/3/members/0/screen_z/patristic",
+      "format": "decimal1",
+      "requires": {
+        "/cases/3/members/0/accession": "A0A1L9U1Q5"
+      }
+    },
+    "worked_z_structural": {
+      "source": "cases.json",
+      "pointer": "/cases/3/members/0/screen_z/structural",
+      "format": "decimal1",
+      "requires": {
+        "/cases/3/members/0/accession": "A0A1L9U1Q5"
+      }
+    },
+    "worked_start": {
+      "source": "cases.json",
+      "pointer": "/cases/3/members/0/start",
+      "format": "integer",
+      "requires": {
+        "/cases/3/members/0/accession": "A0A1L9U1Q5"
+      }
+    },
+    "worked_end": {
+      "source": "cases.json",
+      "pointer": "/cases/3/members/0/end",
+      "format": "integer",
+      "requires": {
+        "/cases/3/members/0/accession": "A0A1L9U1Q5"
+      }
+    },
+    "worked_length": {
+      "source": "cases.json",
+      "pointer": "/cases/3/members/0/full_length",
+      "format": "integer",
+      "requires": {
+        "/cases/3/members/0/accession": "A0A1L9U1Q5"
+      }
+    },
+    "worked_cohort": {
+      "source": "cases.json",
+      "pointer": "/cases/3/cohort_n",
+      "format": "integer",
+      "requires": {
+        "/cases/3/members/0/accession": "A0A1L9U1Q5"
+      }
+    },
+    "worked_tree_n": {
+      "source": "cases.json",
+      "pointer": "/cases/3/tree_n",
+      "format": "integer",
+      "requires": {
+        "/cases/3/members/0/accession": "A0A1L9U1Q5"
+      }
+    },
+    "worked_tm_pairs": {
+      "source": "cases.json",
+      "pointer": "/cases/3/tm_pairs_n",
+      "format": "integer",
+      "requires": {
+        "/cases/3/members/0/accession": "A0A1L9U1Q5"
+      }
+    },
+    "worked_domain_plddt": {
+      "source": "cases.json",
+      "pointer": "/cases/3/confidence/domain_mean_plddt",
+      "format": "decimal1",
+      "requires": {
+        "/cases/3/members/0/accession": "A0A1L9U1Q5"
+      }
+    },
+    "ov_no_assigned": {
+      "source": "coverage.json",
+      "pointer": "/histograms/base_domains_per_og/0",
+      "format": "integer"
+    },
+    "ov_one_comparable": {
+      "source": "coverage.json",
+      "pointer": "/histograms/comparable_domains_per_og/1",
+      "format": "integer"
+    },
+    "ov_single_domain_proteins": {
+      "source": "coverage.json",
+      "pointer": "/histograms/domains_per_annotated_protein/1",
+      "format": "integer"
     }
   },
   "figures": [
     {
       "label": "Figure 1",
-      "asset": "noveltree-family-landscape",
-      "stage": "noveltree"
+      "asset": "dataset-overview",
+      "stage": "coverage",
+      "main": true
     },
     {
-      "label": "Figure 2",
-      "asset": "coverage-cohort-flow",
-      "stage": "coverage"
-    },
-    {
-      "label": "Figure 3A",
-      "asset": "outlier-overlap",
-      "stage": "outlier"
-    },
-    {
-      "label": "Figure 3B",
-      "asset": "family-domain-upset",
-      "stage": "downstream"
+      "label": "Figure 3",
+      "asset": "screens-overview",
+      "stage": "outlier",
+      "main": true
     },
     {
       "label": "Figure 4",
-      "asset": "outlier-property-drivers",
-      "stage": "outlier"
+      "asset": "case-worked-example",
+      "stage": "case",
+      "main": true
     },
     {
-      "label": "Figure 5A",
-      "asset": "case-domain-full",
-      "stage": "case"
-    },
-    {
-      "label": "Figure 5B",
-      "asset": "case-cross-level-pairs",
-      "stage": "downstream"
+      "label": "Figure 5",
+      "asset": "domain-full-overview",
+      "stage": "fullcontext",
+      "main": true
     },
     {
       "label": "Figure 6",
-      "asset": "cohort-comparison-coverage",
-      "stage": "cohort"
-    },
-    {
-      "label": "Figure 7",
-      "asset": "cohort-comparison-effects",
-      "stage": "cohort"
-    },
-    {
-      "label": "Figure 8",
-      "asset": "checked-pair-properties",
-      "stage": "pair"
-    },
-    {
-      "label": "Figure 9",
-      "asset": "domain-context-contrast",
-      "stage": "pair"
-    },
-    {
-      "label": "Figure 10",
-      "asset": "domain-full-cohort-summary",
-      "stage": "contextsummary"
+      "asset": "pair-decoupling",
+      "stage": "cohort",
+      "main": true
     },
     {
       "label": "Figure S1",
-      "asset": "noveltree-species-sampling",
-      "stage": "noveltree"
-    },
-    {
-      "label": "Figure S2",
       "asset": "noveltree-occupancy-copy",
       "stage": "noveltree"
     },
     {
+      "label": "Figure S2",
+      "asset": "noveltree-species-sampling",
+      "stage": "noveltree"
+    },
+    {
       "label": "Figure S3",
-      "asset": "coverage-domain-organization",
+      "asset": "coverage-cohort-flow",
       "stage": "coverage"
     },
     {
       "label": "Figure S4",
-      "asset": "coverage-analysis-availability",
+      "asset": "coverage-domain-organization",
       "stage": "coverage"
     },
     {
       "label": "Figure S5",
-      "asset": "outlier-scores-effects",
-      "stage": "outlier"
+      "asset": "coverage-analysis-availability",
+      "stage": "coverage"
     },
     {
       "label": "Figure S6",
-      "asset": "outlier-sensitivity",
+      "asset": "outlier-overlap",
       "stage": "outlier"
     },
     {
       "label": "Figure S7",
+      "asset": "outlier-scores-effects",
+      "stage": "outlier"
+    },
+    {
+      "label": "Figure S8",
+      "asset": "outlier-sensitivity",
+      "stage": "outlier"
+    },
+    {
+      "label": "Figure S9",
+      "asset": "outlier-property-drivers",
+      "stage": "outlier"
+    },
+    {
+      "label": "Figure S10",
       "asset": "case-screen-context",
       "stage": "case"
     },
     {
-      "label": "Figure S8",
+      "label": "Figure S11",
+      "asset": "case-domain-full",
+      "stage": "case"
+    },
+    {
+      "label": "Figure S12",
       "asset": "case-property-ranks",
       "stage": "case"
     },
     {
-      "label": "Figure S9",
+      "label": "Figure S13",
       "asset": "case-domain-architecture",
       "stage": "case"
     },
     {
-      "label": "Figure S10",
+      "label": "Figure S14",
       "asset": "case-tree-structure",
       "stage": "case"
+    },
+    {
+      "label": "Figure S15",
+      "asset": "family-domain-upset",
+      "stage": "downstream"
+    },
+    {
+      "label": "Figure S16",
+      "asset": "case-cross-level-pairs",
+      "stage": "downstream"
+    },
+    {
+      "label": "Figure S17",
+      "asset": "cohort-comparison-coverage",
+      "stage": "cohort"
+    },
+    {
+      "label": "Figure S18",
+      "asset": "checked-pair-properties",
+      "stage": "pair"
+    },
+    {
+      "label": "Figure S19",
+      "asset": "domain-context-contrast",
+      "stage": "pair"
+    },
+    {
+      "label": "Figure S20",
+      "asset": "domain-full-cohort-summary",
+      "stage": "contextsummary"
     }
   ]
 }

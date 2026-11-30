@@ -26,6 +26,11 @@ def build_coverage(root: Path, base: dict, audit: dict) -> tuple[dict, str]:
     stats, ledger = analyze_coverage(base, novel, inputs)
     files = make_coverage_figures(root / "figures", stats, ledger, audit)
     write_json(root / "stats/coverage.json", stats)
+    from .overview_figure import CAPTION as OVERVIEW_CAPTION
+    from .overview_figure import FIGURE as OVERVIEW
+    from .overview_figure import make_overview
+
+    files += make_overview(root, stats)
     stream = io.StringIO(newline="")
     writer = csv.DictWriter(stream, fieldnames=list(ledger[0]), lineterminator="\n")
     writer.writeheader()
@@ -41,6 +46,14 @@ def build_coverage(root: Path, base: dict, audit: dict) -> tuple[dict, str]:
         "objects_sha256": lock["objects_sha256"],
         "stats_sha256": sha256(root / "stats/coverage.json"),
         "ledger_sha256": sha256(export),
+        "overview_inputs": {
+            name: sha256(root / name)
+            for name in (
+                "config/noveltree.json",
+                "stats/noveltree.json",
+                "exports/noveltree-family-sizes.csv.gz",
+            )
+        },
         "code": {
             name: sha256(root / "src" / name)
             for name in (
@@ -49,6 +62,7 @@ def build_coverage(root: Path, base: dict, audit: dict) -> tuple[dict, str]:
                 "coverage_figures.py",
                 "coverage_report.py",
                 "noveltree_figures.py",
+                "overview_figure.py",
                 "style.py",
                 "plot_export.py",
                 "audit.py",
@@ -89,21 +103,20 @@ def build_coverage(root: Path, base: dict, audit: dict) -> tuple[dict, str]:
         "A. All counts are families (OGs). NovelTree eligibility and the alignment-size limit "
         "precede the domain gate. Each right-hand branch counts families with at least one "
         "finite saved score; branches overlap and are not a sequential funnel.",
-        "B–E. Domain-copy counts use annotated protein memberships, including assignments "
-        "marked ambiguous. Comparable group sizes count distinct unambiguous parents per "
-        "OG/base domain. Residue coverage is the union of assigned intervals divided by "
+        "A, distinct unambiguously assigned proteins per OG/base domain; the dashed line marks "
+        "the gate minimum. Residue coverage is the union of assigned intervals divided by "
         "Foldseek query length, in the same structure-chain coordinate frame; only annotated "
         "proteins with recorded lengths enter this panel. CATH bars count exact assignment "
         "labels; hyphenated labels represent competing superfamilies and are not split into "
         "multiple domain instances.",
-        "F–H. Score availability uses protein/base-domain memberships; any scored copy "
+        "A–C. Score availability uses protein/base-domain memberships; any scored copy "
         "suffices, so different modalities may represent different copies. Structural and "
         "evolutionary scores use saved rescaled z; physicochemical scores use their original "
         "z. Other unavailable states are detailed below. Family-size panels use original "
         "NovelTree membership counts. Species denominators are original submitted-cohort "
         "accession memberships, before member filtering; they are not all downloaded proteomes.",
     ]
-    for name, caption in zip(FIGURES, captions, strict=True):
+    for name, caption in zip((*FIGURES, OVERVIEW), (*captions, OVERVIEW_CAPTION), strict=True):
         svg = root / "figures" / f"{name}.svg"
         encoded = base64.b64encode(svg.read_bytes()).decode()
         panel += (

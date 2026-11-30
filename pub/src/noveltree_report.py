@@ -25,6 +25,22 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
     stats, data = analyze(base, paths)
     selection = stats["family_selection"] = audit_selection(base, paths, config)
     rendered = make_figures(root / "figures", config, stats, data)
+    # Compact per-family sizes for the dataset overview drawn after domain coverage.
+    import gzip
+
+    import pandas as pd
+
+    sizes = pd.DataFrame(
+        {
+            "species": data["species_count"],
+            "proteins": data["protein_count"],
+            "submitted": data["masks"]["submitted"],
+        }
+    )
+    (root / "exports").mkdir(parents=True, exist_ok=True)
+    (root / "exports/noveltree-family-sizes.csv.gz").write_bytes(
+        gzip.compress(sizes.to_csv(index=False, lineterminator="\n").encode(), mtime=0)
+    )
     source_names = list(paths)
     write_json(root / "stats/noveltree.json", stats)
     environment = {
@@ -65,9 +81,8 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         "source_ids": {"base": ["families", "samples", "submitted"], "noveltree": source_names},
         "time_unit_note": config["tree_unit_note"],
         "statistics": {
-            FIGURE_IDS[0]: "cohorts.*.families and original per-OG matrix counts",
-            FIGURE_IDS[1]: "cohorts.*.occupancy_counts and copy_categories",
-            FIGURE_IDS[2]: "per_species and species_tree source branch lengths",
+            FIGURE_IDS[0]: "cohorts.*.occupancy_counts",
+            FIGURE_IDS[1]: "per_species and species_tree source branch lengths",
         },
     }
     write_json(root / "manifests/noveltree_figures.json", manifest)
@@ -112,24 +127,17 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         'inputs. The historical filtering script and command are pinned alongside the data.</p>'
     )
     captions = [
-        "A–B. Species represented versus protein count per family, for all inferred families "
-        "and submitted OGs. Hexagons use identical bin geometry, axes and color normalization. "
-        "Protein count and color scales are logarithmic; marginals show family counts. "
-        "The dashed line marks one member per represented species. Unassigned IDs are excluded "
-        "from both family panels. Submitted membership uses original NovelTree counts, before "
-        "bioprospecting member-level filtering.",
-        "C–E. Discrete species-occupancy bars and copy-number composition, as percentages of each "
-        "cohort's families. Single copy means one member per represented species; universal "
-        "single-copy additionally requires every sampled species. Family count denominators "
-        "are shown in panel titles. Missing species and within-species duplicates are separate.",
-        "F–G. Saved species-tree topology and branch lengths, with input protein IDs assigned "
+        "A–B. Number of species represented in each family, as a percentage of all inferred "
+        "families (A) and of the bioprospecting subset (B). Family-count denominators are in the "
+        "panel titles; family size and copy-number composition are in the dataset overview.",
+        "Saved species-tree topology and branch lengths, with input protein IDs assigned "
         "to families or unassigned for each species. Leaf rotation is only for display. "
         "Names are abbreviated A. = Aspergillus. Read the left tree window then the right; "
         "crossing branches continue across the split, with identical scales. "
         "Internal support values are not shown. " + config["tree_unit_note"],
     ]
     for index, (name, caption) in enumerate(zip(FIGURE_IDS, captions, strict=True)):
-        if index == 2:
+        if index == 1:
             panel += (
                 "<details><summary>Species tree and protein representation (all species)</summary>"
             )

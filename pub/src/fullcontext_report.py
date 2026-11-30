@@ -1,0 +1,309 @@
+"""Run-wide domain/full-protein figure, provenance and the local audit panel."""
+
+from __future__ import annotations
+import base64
+import html
+import importlib.metadata
+import json
+
+import numpy as np
+import pandas as pd
+from asp_core.artifacts import sha256
+
+from .fullcontext import PROPERTIES, analyze
+from .noveltree_figures import save
+from .sources import write_json
+from .style import arcadia_style
+
+FIGURE = "domain-full-overview"
+LABELS = {"gravy_kyte_doolittle": "Hydrophobicity (GRAVY)", "isoelectric_point": "pI"}
+CAPTION = (
+    "A, fraction of each protein covered by its scored domain, for every analyzed member "
+    "(exact-domain groups with ≥10 eligible members after excluding full-length warnings). "
+    "B, within-group Spearman correlation between domain and full-protein values, by the "
+    "group's median domain coverage; boxes span the 25th–75th percentiles of groups, whiskers "
+    "the 5th–95th. C, of members in the top or bottom 10% of their group for a domain property, "
+    "the percentage that remain in the same tail for the full protein, by member coverage; "
+    "diamonds give the same percentage for physicochemically flagged members. D–E, two "
+    "quality-checked pairs: a large domain pI contrast that shrinks in the full proteins "
+    "(OG0000419), and near-identical domain hydrophobicity hiding a full-protein contrast "
+    "carried by N-terminal sequence outside the domain (OG0000419). Full-protein values are "
+    "recalculated from the original NovelTree sequences; every domain slice reproduces the "
+    "saved domain value."
+)
+
+
+def bin_labels(stats):
+    """Readable percent ranges; the final bin's upper edge includes complete coverage."""
+    bins = [b["bin"].split("-") for b in stats["properties"][PROPERTIES[0]]["spearman_by_coverage"]]
+    labels = [f"{100 * float(a):.0f}–{100 * float(b):.0f}%" for a, b in bins]
+    labels[0] = f"<{100 * float(bins[0][1]):.0f}%"
+    labels[-1] = f"≥{100 * float(bins[-1][0]):.0f}%"
+    return labels
+
+
+def make_figure(root, stats, members):
+    style = arcadia_style()
+    import matplotlib.pyplot as plt
+
+    plt.rcParams.update(
+        {
+            "svg.hashsalt": "aspergillus-fullcontext-v1",
+            "svg.fonttype": "none",
+            "pdf.fonttype": 42,
+            "font.size": 15,
+            "axes.titlesize": 15,
+            "axes.labelsize": 15,
+            "xtick.labelsize": 14,
+            "ytick.labelsize": 14,
+            "legend.fontsize": 14,
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+        }
+    )
+    colors = {"gravy_kyte_doolittle": style["tm_kept"], "isoelectric_point": style["qc_hist_c"]}
+    fig = plt.figure(figsize=(14, 12.5))
+    grid = fig.add_gridspec(3, 4, height_ratios=[1, 1, 1], hspace=0.85, wspace=0.6)
+    ax = fig.add_subplot(grid[0, :2])
+    ax.hist(members.coverage, bins=np.linspace(0, 1, 21), color=style["nonoutlier"])
+    median = float(np.median(members.coverage))
+    ax.axvline(median, color=style["axis_zero"], ls="--", lw=1)
+    ax.text(median + 0.02, ax.get_ylim()[1] * 0.9, f"median {median:.2f}")
+    ax.set(
+        xlabel="Domain length / full-protein length",
+        ylabel="Member-domains",
+        title=f"A  Domains often cover part of the protein (n={len(members):,})",
+    )
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    labels = bin_labels(stats)
+    ax = fig.add_subplot(grid[0, 2:])
+    for i, key in enumerate(PROPERTIES):
+        bins = stats["properties"][key]["spearman_by_coverage"]
+        for j, b in enumerate(bins):
+            q = b["spearman"]
+            if q["0.5"] is None:
+                continue
+            x = j + (i - 0.5) * 0.3
+            ax.add_patch(
+                plt.Rectangle(
+                    (x - 0.12, q["0.25"]), 0.24, q["0.75"] - q["0.25"], color=colors[key], lw=0
+                )
+            )
+            ax.plot([x, x], [q["0.05"], q["0.25"]], color=colors[key], lw=1)
+            ax.plot([x, x], [q["0.75"], q["0.95"]], color=colors[key], lw=1)
+            ax.plot([x - 0.12, x + 0.12], [q["0.5"]] * 2, color="black", lw=1.2)
+        ax.plot([], [], color=colors[key], lw=8, label=LABELS[key])
+    ax.axhline(0, color=style["axis_zero"], lw=0.8)
+    ax.set(
+        xticks=range(len(labels)),
+        xticklabels=labels,
+        xlim=(-0.6, len(labels) - 0.4),
+        ylim=(-0.5, 1.02),
+        xlabel="Group median domain coverage",
+        ylabel="Domain vs full rank correlation",
+        title="B  Rank agreement rises with domain coverage",
+    )
+    ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(0, -0.28), ncol=2)
+    ax = fig.add_subplot(grid[1, :])
+    for i, key in enumerate(PROPERTIES):
+        tail = stats["properties"][key]["tail"]
+        values = [
+            100 * b["fraction"] if b["fraction"] is not None else np.nan
+            for b in tail["by_member_coverage"]
+        ]
+        ax.plot(
+            range(len(values)),
+            values,
+            marker=("o", "s")[i],
+            linestyle=("-", "--")[i],
+            color=colors[key],
+            label=LABELS[key],
+        )
+        if tail["flagged_fraction"] is None:
+            continue
+        ax.scatter(
+            len(values) + 0.3 + 0.25 * i,
+            100 * tail["flagged_fraction"],
+            marker="D",
+            s=60,
+            color=colors[key],
+        )
+        ax.text(
+            len(values) + 0.3 + 0.25 * i,
+            100 * tail["flagged_fraction"] + 4,
+            f"{100 * tail['flagged_fraction']:.0f}%",
+            ha="center",
+            fontsize=13,
+        )
+    ax.set(
+        xticks=[*range(len(labels)), len(labels) + 0.42],
+        xticklabels=[*labels, "Physicochemical\nflags (all)"],
+        xlim=(-0.6, len(labels) + 1),
+        ylim=(0, 100),
+        xlabel="Member domain coverage",
+        ylabel="Domain extremes still extreme\nin the full protein (%)",
+        title="C  Most domain-level extremes are not full-protein extremes unless the "
+        "domain is most of the protein",
+    )
+    ax.legend(frameon=False, loc="upper left")
+    pairs = json.loads((root / "stats/pairs.json").read_text())
+    pi_pair = next(e for e in pairs["examples"] if e["role"] == "pi_contrast")
+    context = json.loads((root / "stats/context.json").read_text())["example"]
+    for col, (example, key, title, unit) in enumerate(
+        [
+            (pi_pair, "isoelectric_point", "D  Domain pI contrast shrinks", "Predicted pI"),
+            (
+                context,
+                "gravy_kyte_doolittle",
+                "E  Similar domains, different full proteins",
+                "GRAVY",
+            ),
+        ]
+    ):
+        ax = fig.add_subplot(grid[2, 2 * col : 2 * col + 2])
+        for record, color, marker in zip(
+            example["records"], (style["tm_kept"], style["qc_hist_c"]), ("o", "s"), strict=True
+        ):
+            values = [record["values"][s][key] for s in ("domain", "full")]
+            ax.plot([0, 1], values, marker=marker, color=color, label=record["accession"])
+            other = next(r for r in example["records"] if r is not record)
+            for x, v in zip((0, 1), values, strict=True):
+                partner = other["values"][("domain", "full")[x]][key]
+                # Separate labels of near-equal endpoints; the markers stay exact.
+                nudge = (
+                    0.0
+                    if abs(v - partner) > 0.04 * max(abs(v), 1)
+                    else (0.02 if v >= partner else -0.02)
+                )
+                ax.text(
+                    x + (-0.08 if x == 0 else 0.08),
+                    v + nudge,
+                    f"{v:.2f}",
+                    ha="right" if x == 0 else "left",
+                    va="center",
+                    fontsize=13,
+                )
+        ax.set(
+            xticks=[0, 1],
+            xticklabels=["Domain", "Full protein"],
+            xlim=(-0.5, 1.5),
+            ylabel=unit,
+            title=f"{title}\n{example['og']} · identity "
+            f"{example['evidence']['column_identity']:.0%}",
+        )
+        ax.margins(y=0.25)
+        ax.legend(frameon=False, loc="best", fontsize=13)
+    fig.subplots_adjust(left=0.1, right=0.97, top=0.95, bottom=0.06)
+    files = save(fig, root / "figures", FIGURE)
+    plt.close(fig)
+    return files
+
+
+def build_fullcontext(root):
+    from .report import download, html_table
+
+    stats, groups, members, exports = analyze(root)
+    files = make_figure(root, stats, members)
+    style = json.loads((root / "manifests/noveltree_figures.json").read_text())
+    manifest = dict(
+        schema_version=1,
+        inputs={
+            **stats["inputs"],
+            "pairs_stats": sha256(root / "stats/pairs.json"),
+            "context_stats": sha256(root / "stats/context.json"),
+        },
+        config_sha256=sha256(root / "config/fullcontext.json"),
+        stats_sha256=sha256(root / "stats/fullcontext.json"),
+        code={
+            n: sha256(root / "src" / n)
+            for n in (
+                "fullcontext.py",
+                "fullcontext_sources.py",
+                "fullcontext_report.py",
+                "cohort.py",
+                "cohort_sources.py",
+                "coverage_sources.py",
+                "outliers.py",
+                "sources.py",
+                "noveltree_figures.py",
+                "plot_export.py",
+                "style.py",
+            )
+        },
+        exports={n: sha256(root / "exports" / n) for n in exports},
+        environment={
+            **style["environment"],
+            **{n: importlib.metadata.version(n) for n in ("pandas", "scipy", "biopython")},
+        },
+        font_sha256=style["font_sha256"],
+        shared_style_sha256=style["shared_style_sha256"],
+        style_assets=style["style_assets"],
+        figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
+    )
+    write_json(root / "manifests/fullcontext_figures.json", manifest)
+    ex = stats["exclusions"]
+    panel = '<section id="fullcontext"><h2>Run-wide domain and full-protein properties</h2>'
+    panel += (
+        "<p>For every exact-domain group in the run-wide comparison, full-protein GRAVY and pI "
+        "were recalculated from the original NovelTree sequences with the pipeline's own "
+        "cleaning rule and Biopython ProteinAnalysis. Each domain slice had to reproduce the "
+        "saved domain value before its full-protein value was used. Members with full-length "
+        "warnings (group mean ± [2 SD + 5 residues]) were excluded, and groups needed at least "
+        f"{stats['rules']['minimum_members']} remaining members.</p>"
+    )
+    panel += html_table(
+        ["Step", "Members"],
+        [
+            ["Run-wide eligible members", f"{ex['eligible_members']:,}"],
+            ["Domain slice failed parity", f"{ex['domain_parity_failed']:,}"],
+            ["Missing full sequence", f"{ex['missing_full_sequence']:,}"],
+            ["Full-length warning", f"{ex['full_length_warning']:,}"],
+            ["In groups that kept ≥10 members", f"{stats['analyzed']['members']:,}"],
+        ],
+    )
+    panel += html_table(
+        ["Property", "Groups", "Median ρ", "Groups with ρ < 0.5", "Tail retained", "Flagged tail"],
+        [
+            [
+                LABELS[k],
+                f"{p['evaluable_groups']:,}",
+                f"{p['spearman']['0.5']:.2f}",
+                f"{p['spearman_below_half']:,}",
+                f"{p['tail']['retained']:,} / {p['tail']['members']:,}",
+                f"{p['tail']['flagged_retained']:,} / {p['tail']['flagged_members']:,}",
+            ]
+            for k, p in stats["properties"].items()
+        ],
+    )
+    svg = root / "figures" / f"{FIGURE}.svg"
+    encoded = base64.b64encode(svg.read_bytes()).decode()
+    panel += (
+        f'<figure style="margin:24px 0"><img style="width:100%;height:auto" alt="{FIGURE}" '
+        f'src="data:image/svg+xml;base64,{encoded}">'
+        f"<figcaption>{html.escape(CAPTION)}</figcaption></figure><p>"
+    )
+    for suffix, mime in [
+        ("svg", "image/svg+xml"),
+        ("pdf", "application/pdf"),
+        ("png", "image/png"),
+    ]:
+        p = root / "figures" / f"{FIGURE}.{suffix}"
+        panel += download(p.name, p.read_bytes(), mime, suffix.upper()) + " · "
+    panel += "</p><p>"
+    # The per-member table (~35 MB) stays a local file; embedding it would double the report.
+    p = root / "exports" / exports[0]
+    panel += download(exports[0], p.read_bytes(), "application/gzip", exports[0]) + " · "
+    panel += f"per-member table: <code>pub/exports/{html.escape(exports[1])}</code> · "
+    for name, directory in [
+        ("fullcontext.json", "stats"),
+        ("fullcontext_figures.json", "manifests"),
+        ("fullcontext_sources.json", "manifests"),
+    ]:
+        p = root / directory / name
+        panel += download(name, p.read_bytes(), "application/json", name) + " · "
+    panel += "</p></section>"
+    return {"figure_manifest_sha256": sha256(root / "manifests/fullcontext_figures.json")}, panel
+
+
+def load_members(root):
+    return pd.read_csv(root / "exports/fullcontext-members.csv.gz")

@@ -16,6 +16,7 @@ FIGURES = (
     "outlier-scores-effects",
     "outlier-sensitivity",
     "outlier-property-drivers",
+    "screens-overview",
 )
 
 
@@ -46,79 +47,130 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
     colors = [style[k] for k in ("tm_kept", "qc_hist_b", "qc_hist_c")]
     files = []
     modalities = stats["modalities"]
-    fig, axes = plt.subplots(2, 2, figsize=(12, 9), layout="constrained")
+    comma = FuncFormatter(lambda v, _: f"{v:,.0f}")
+    features = [
+        (k, short.replace(chr(949), "Ext. "), label)
+        for k, short, label in reversed(PHYS_DRIVER_FEATURES)
+    ]
+    data = stats["drivers"]["features"]
+    y_features = np.arange(len(features))
+
+    # Main figure: what each screen flags, how little the screens overlap, and
+    # which physicochemical directions the flagged domains take.
+    fig = plt.figure(figsize=(14, 10))
+    grid = fig.add_gridspec(2, 2, width_ratios=[1.25, 1], height_ratios=[0.75, 1.25])
+    rates = fig.add_subplot(grid[0, 0])
+    combos = fig.add_subplot(grid[1, 0])
+    deviations = fig.add_subplot(grid[:, 1])
     for i, m in enumerate(MODALITIES):
         s = modalities[m]
         n, d = s["flagged"]["memberships"], s["scored"]["memberships"]
-        axes[0, 0].barh(i, percent(n, d), color=colors[i])
-        axes[0, 0].text(percent(n, d) + 0.25, i, f"{n:,} / {d:,}", va="center", fontsize=15)
-    axes[0, 0].set(
+        rates.barh(i, percent(n, d), color=colors[i])
+        rates.text(percent(n, d) + 0.25, i, f"{n:,} / {d:,}", va="center")
+    rates.set(
         yticks=range(3),
         yticklabels=[LABELS[m] for m in MODALITIES],
-        xlabel="Flagged / scored memberships (%)",
-        title="A  Each screen's eligible population",
+        xlabel="Flagged member-domains (% of scored)",
+        title="A  Flag rate per screen",
+        xlim=(
+            0,
+            max(
+                percent(
+                    modalities[m]["flagged"]["memberships"], modalities[m]["scored"]["memberships"]
+                )
+                for m in MODALITIES
+            )
+            * 1.9,
+        ),
     )
-    axes[0, 0].set_xlim(
-        0,
-        max(
-            percent(modalities[m]["flagged"]["memberships"], modalities[m]["scored"]["memberships"])
-            for m in MODALITIES
-        )
-        * 1.8,
-    )
+    rates.invert_yaxis()
     patterns = [f"{i:03b}" for i in range(1, 8)]
     counts = [stats["complete_case_flags"][p] for p in patterns]
-    axes[0, 1].bar(range(7), counts, color=style["outlier_both"])
-    for i, count in enumerate(counts):
-        axes[0, 1].text(i, count, f"{count:,}", ha="center", va="bottom", fontsize=15)
-    labels = [
-        "+".join(k for k, bit in zip(["P", "E", "S"], p, strict=True) if bit == "1")
-        for p in patterns
+    flagged_total = sum(counts)
+    single = sum(stats["complete_case_flags"][p] for p in patterns if p.count("1") == 1)
+    bar_colors = [
+        colors[p.index("1")] if p.count("1") == 1 else style["nonoutlier"] for p in patterns
     ]
-    axes[0, 1].set(
+    combos.bar(range(7), counts, color=bar_colors)
+    for i, count in enumerate(counts):
+        combos.text(i, count, f"{count / 1000:.1f}k", ha="center", va="bottom", fontsize=13)
+    combos.set(
         xticks=range(7),
-        xticklabels=labels,
-        ylabel="Jointly scored memberships",
-        title="B  Exclusive flag combinations",
-        xlabel=f"P: physicochemical · E: evolutionary · S: structural\n"
-        f"Joint n={stats['jointly_scored']['memberships']:,}; "
-        f"none flagged={stats['complete_case_flags']['000']:,}",
+        xticklabels=[
+            "+".join(k for k, bit in zip(["P", "E", "S"], p, strict=True) if bit == "1")
+            for p in patterns
+        ],
+        ylabel="Flagged member-domains",
+        xlabel="Screens flagging the member-domain (P, E, S)",
+        title=(
+            f"B  {100 * single / flagged_total:.0f}% of {flagged_total:,} flags come from one "
+            "screen only"
+        ),
     )
-    axes[0, 1].margins(y=0.18)
+    combos.yaxis.set_major_formatter(comma)
+    combos.margins(y=0.15)
+    deviations.barh(
+        y_features,
+        [-percent(data[k]["flagged_low"], data[k]["flagged_available"]) for k, _, _ in features],
+        color=style["outlier_secondary"],
+        label="Low (z ≤ −2)",
+    )
+    deviations.barh(
+        y_features,
+        [percent(data[k]["flagged_high"], data[k]["flagged_available"]) for k, _, _ in features],
+        color=style["outlier_z"],
+        label="High (z ≥ 2)",
+    )
+    deviations.set(
+        yticks=y_features,
+        yticklabels=[label for _, _, label in features],
+        xlabel="Flagged domains (%)",
+        title="C  Physicochemical flags: property deviations",
+    )
+    deviations.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{abs(v):g}"))
+    deviations.axvline(0, color=style["axis_zero"], linewidth=0.8)
+    deviations.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.4, -0.1), ncol=2)
+    fig.tight_layout(h_pad=3, w_pad=3, rect=(0, 0.03, 1, 1))
+    files += save(fig, directory, FIGURES[4])
+    plt.close(fig)
+
+    # Supplementary: score availability and size dependence of the flag rate.
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5.5), layout="constrained")
     availability = stats["availability_patterns"]
     y = np.arange(8)
-    axes[1, 0].barh(y, [availability[f"{i:03b}"] for i in range(8)], color=style["nonoutlier"])
-    axes[1, 0].set(
+    axes[0].barh(y, [availability[f"{i:03b}"] for i in range(8)], color=style["nonoutlier"])
+    axes[0].set(
         yticks=y,
         yticklabels=[f"{i:03b}" for i in range(8)],
         xlabel="Memberships in full triage table",
         ylabel="Scored: P E S (1=yes, 0=no)",
-        title="C  Missing scores remain explicit",
+        title="A  Score availability across screens",
     )
-    axes[1, 0].xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    axes[0].xaxis.set_major_formatter(comma)
     for i in range(8):
         count = availability[f"{i:03b}"]
-        axes[1, 0].text(count + 5000, i, f"{count:,}", va="center", fontsize=15)
-    axes[1, 0].set_xlim(0, max(availability.values()) * 1.22)
+        axes[0].text(count + 5000, i, f"{count:,}", va="center", fontsize=15)
+    axes[0].set_xlim(0, max(availability.values()) * 1.3)
     for m, color in zip(MODALITIES, colors, strict=True):
         bins = modalities[m]["group_size_bins"]
-        axes[1, 1].plot(
+        axes[1].plot(
             range(6),
             [percent(b["flagged"], b["scored"]) for b in bins],
             marker={"physchem": "s", "patristic": "^", "structural": "D"}[m],
             linestyle={"physchem": "--", "patristic": ":", "structural": "-."}[m],
-            markersize=4,
+            markersize=5,
             color=color,
             label=LABELS[m],
         )
-    axes[1, 1].set(
+    axes[1].set(
         xticks=range(6),
         xticklabels=[b["label"] for b in bins],
         xlabel="Scored members per OG/domain group",
         ylabel="Flagged / scored memberships (%)",
-        title="D  Screening rate by eligible group size",
+        title="B  Flag rate by group size",
+        ylim=(0, None),
     )
-    axes[1, 1].legend(frameon=False)
+    axes[1].legend(frameon=False)
     files += save(fig, directory, FIGURES[0])
     plt.close(fig)
 
@@ -248,40 +300,13 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
     files += save(fig, directory, FIGURES[2])
     plt.close(fig)
 
-    fig, axes = plt.subplots(1, 2, figsize=(14, 9), layout="constrained")
-    features = [
-        (k, short.replace(chr(949), "Ext. "), label)
-        for k, short, label in reversed(PHYS_DRIVER_FEATURES)
-    ]
-    data = stats["drivers"]["features"]
-    y = np.arange(len(features))
-    axes[0].barh(
-        y,
-        [-percent(data[k]["flagged_low"], data[k]["flagged_available"]) for k, _, _ in features],
-        color=style["outlier_secondary"],
-        label="Low: feature z ≤−2",
-    )
-    axes[0].barh(
-        y,
-        [percent(data[k]["flagged_high"], data[k]["flagged_available"]) for k, _, _ in features],
-        color=style["outlier_z"],
-        label="High: feature z ≥2",
-    )
-    axes[0].set(
-        yticks=y,
-        yticklabels=[f"{label}\nn={data[k]['flagged_available']:,}" for k, _, label in features],
-        xlabel="Physicochemical flags with an available feature (%)",
-        title="A  Signed model-input deviations",
-    )
-    axes[0].xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{abs(v):g}"))
-    axes[0].axvline(0, color=style["axis_zero"], linewidth=0.8)
-    axes[0].legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.08))
+    fig, ax = plt.subplots(figsize=(10, 9), layout="constrained")
     for offset, prefix, label, color in [
         (-0.15, "all_", "All physicochemically scored", style["nonoutlier"]),
         (0.15, "flagged_", "Physicochemical flags", style["outlier_both"]),
     ]:
-        axes[1].barh(
-            y + offset,
+        ax.barh(
+            y_features + offset,
             [
                 percent(data[k][prefix + "attr_driver"], data[k][prefix + "attr_available"])
                 for k, _, _ in features
@@ -290,16 +315,16 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
             color=color,
             label=label,
         )
-    axes[1].set(
-        yticks=y,
+    ax.set(
+        yticks=y_features,
         yticklabels=[
-            f"{short}\nn={data[k]['flagged_attr_available']:,} / {data[k]['all_attr_available']:,}"
-            for k, short, _ in features
+            f"{label}\nn={data[k]['flagged_attr_available']:,} / {data[k]['all_attr_available']:,}"
+            for k, _, label in features
         ],
-        xlabel="≥15% of positive attribution mass (%)",
-        title="B  IsolationForest explanations\nAvailable n: flagged / all",
+        xlabel="Domains where the feature carries ≥15% of positive attribution (%)",
+        title="IsolationForest explanations (available n: flagged / all)",
     )
-    axes[1].legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.08))
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.08), ncol=2)
     files += save(fig, directory, FIGURES[3])
     plt.close(fig)
     return files

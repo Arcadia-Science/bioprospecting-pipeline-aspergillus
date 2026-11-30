@@ -187,29 +187,10 @@ def test_publication_plots_preserve_all_observations(novel, tmp_path, monkeypatc
     base, inputs, species = novel
     stats, data = analyze(base, inputs)
     config = {"hexbin_gridsize": 10, "tree_axis_label": "Saved tree units"}
-    save = noveltree_figures.save
-
-    def inspect_reference(fig, directory, name):
-        if name == noveltree_figures.FIGURE_IDS[0]:
-            references = [
-                line
-                for ax in fig.axes
-                for line in ax.lines
-                if line.get_label() == "One protein per represented species"
-            ]
-            assert len(references) == 2
-            for line in references:
-                # On log-y axes the biological y=x reference is a curve, not
-                # a straight segment connecting only its endpoints.
-                np.testing.assert_array_equal(line.get_xdata(), np.arange(1, len(species) + 1))
-                np.testing.assert_array_equal(line.get_ydata(), line.get_xdata())
-        return save(fig, directory, name)
-
-    monkeypatch.setattr(noveltree_figures, "save", inspect_reference)
     result = noveltree_figures.make_figures(tmp_path / "figures", config, stats, data)
     assert result["hexbin_observations"] == {"all_families": 5, "submitted": 3}
     assert set(result["tree_tip_order"]) == set(species)
-    assert len(result["files"]) == 9
+    assert len(result["files"]) == 6
     assert {p.suffix for p in result["files"]} == {".png", ".pdf", ".svg"}
     assert all(p.stat().st_size > 0 for p in result["files"])
 
