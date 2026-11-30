@@ -19,9 +19,9 @@ from .style import arcadia_style
 FIGURE = "checked-pair-properties"
 CONTEXT_FIGURE = "domain-context-contrast"
 LABELS = {
-    "hydrophobicity_contrast": "Hydrophobicity contrast",
-    "pi_contrast": "pI contrast",
-    "property_retention": "Property retention",
+    "hydrophobicity_contrast": "Larger hydrophobicity difference",
+    "pi_contrast": "Larger pI difference",
+    "property_retention": "Divergent sequences, smaller differences",
     "context_contrast": "Full-protein context contrast",
 }
 
@@ -302,13 +302,10 @@ def build_pairs(root):
         "metrics. It is not an exhaustive search of all pairs. The four earlier worked-example OGs "
     )
     panel += (
-        "are excluded, and each new role uses a different OG. Contrast roles rank by decreasing "
-    )
-    panel += (
-        "absolute domain GRAVY or pI difference. Retention candidates must have both differences "
-    )
-    panel += (
-        "at or below their medians among shared retention representatives, then rank by increasing "
+        "are excluded, and each new role uses a different OG. Large-difference examples rank by "
+        "decreasing absolute domain GRAVY or pI difference. Small-difference candidates must have "
+        "both differences at or below their medians among shared small-difference representatives, "
+        "then rank by increasing "
     )
     panel += (
         "sequence identity. OG, exact domain and accession order break ties. Roles are processed "
@@ -348,7 +345,7 @@ def build_pairs(root):
     panel += "included in downloads; they do not redefine the cohort-wide rank categories.</p>"
     bounds = stats["selection"]["retention_effect_bounds"]
     panel += (
-        f"<p>Observed retention-pool median caps: GRAVY "
+        f"<p>Observed small-difference-pool median caps: GRAVY "
         f"{bounds['gravy_kyte_doolittle_abs_difference']:.5f}; "
     )
     panel += (

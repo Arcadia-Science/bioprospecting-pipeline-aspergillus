@@ -8,7 +8,7 @@
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
     "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
-    "pair_report.py": "c7eba339524902036b23bbccfaacc83aa751abfc4222f4aa324249aa057cca9b",
+    "pair_report.py": "adaff49ca55138cacd37c3ca9401fc8a0d2866b00d2eef8945fd5f5703acaca5",
     "pair_selection.py": "9cdf8252ff3830854e00c1a60520036684b1ab81d7271991fc5db19929cd9067",
     "pair_sources.py": "065eef23a1ca9e786cf5bcfee93eac42742e4c83926d2b15f12bd48eb1a21c73",
     "pairs.py": "518d6cd835930ee3e74fdaeb2459e396c41bd62ad4e80a9af29c3dd9b7332289",
@@ -41,16 +41,16 @@
   },
   "figure_files": {
     "checked-pair-properties.pdf": {
-      "bytes": 36090,
-      "sha256": "53cb0579dce5be9f21f4800ed160fb8b8b345abae78fb80012489534654ac924"
+      "bytes": 36664,
+      "sha256": "dd03c1be3b8629481ef9b30b1d934cae248ed3d5063dabb0536972474d11ebe3"
     },
     "checked-pair-properties.png": {
-      "bytes": 171425,
-      "sha256": "c4b1c4c95089d767e4362898caccdb167af567d5415a14b651255770c3b123fe"
+      "bytes": 175288,
+      "sha256": "e89d79dc4190ee1af72a40034f23e710a22f1916cb06ea4ed189934605b07dee"
     },
     "checked-pair-properties.svg": {
-      "bytes": 155710,
-      "sha256": "5aa06fd387480019f647b17306776e93ae4732ad0794b08ee0057ac0e1f55ba1"
+      "bytes": 159038,
+      "sha256": "283ae8d6a46470c043f5211f60d82285d2e331472449d5dd72d8c7188b910122"
     },
     "domain-context-contrast.pdf": {
       "bytes": 25220,

@@ -162,7 +162,7 @@ def build_context_summary(root):
     panel += (
         "<p>These three exact-domain cohorts were chosen for the preceding examples. Here every "
         "eligible observed pair enters, regardless of sequence/TM similarity or its earlier "
-        "contrast/retention flag. Members retain the broad-screen eligibility rules; full-length "
+        "pair-pattern flag. Members retain the broad-screen eligibility rules; full-length "
         "warnings and missing properties exclude pairs. Both properties use the same pairs. "
         "These are selected-family summaries, not run-wide estimates. Full-model confidence "
         "was checked for the example endpoints, not every member summarized here.</p>"

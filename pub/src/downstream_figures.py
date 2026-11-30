@@ -109,7 +109,11 @@ def make_figures(root, stats, pairs):
             ("retained_properties", style["low"], "D"),
         ]:
             selected = table[table[name]]
-            label = "Property contrast" if name == "divergent_properties" else "Property retention"
+            label = (
+                "Similar sequences,\nlarger property differences"
+                if name == "divergent_properties"
+                else "Divergent sequences,\nsmaller property differences"
+            )
             ax.scatter(
                 selected.shorter_identity,
                 selected.tm_avg,

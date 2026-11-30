@@ -18,7 +18,10 @@ METRIC_LABELS = {
     "sequence_only": "Sequence only (4)",
 }
 MIN_GRID_PAIRS = 100  # sparser cells are shaded as not evaluable in the distance map
-PATTERN_LABELS = {"contrast": "Property contrast", "retention": "Property retention"}
+PATTERN_LABELS = {
+    "contrast": "Similar sequences, larger property differences",
+    "retention": "Divergent sequences, smaller property differences",
+}
 STATUS_LABELS = {
     "analyzed": "Analyzed (≥{minimum} eligible members)",
     "no_pair_table": "No saved pair table",
@@ -76,7 +79,7 @@ def make_figures(root, stats, groups):
             axes[1].text(value + max(maximum, 1) * 0.02, pos, f"{value:,}", va="center")
     axes[1].set(
         yticks=range(2),
-        yticklabels=[PATTERN_LABELS[k] for k in PATTERNS],
+        yticklabels=[PATTERN_LABELS[k].replace(", ", ",\n") for k in PATTERNS],
         xlabel="Groups with ≥1 qualifying pair",
         xlim=(0, max(maximum, 1) * 1.25),
         title=f"B  Same {stats['analyzed']['groups']:,} analyzed groups; two metrics",
@@ -119,14 +122,14 @@ def decoupling(fig_style, stats, root, baseline):
     distance[counts < MIN_GRID_PAIRS] = np.nan
     fig = plt.figure(figsize=(14, 11.5))
     top = fig.add_gridspec(1, 2, left=0.08, right=0.86, top=0.95, bottom=0.55, wspace=0.55)
-    bottom = fig.add_gridspec(1, 3, left=0.08, right=0.97, top=0.40, bottom=0.08, wspace=0.75)
+    bottom = fig.add_gridspec(1, 3, left=0.08, right=0.97, top=0.40, bottom=0.16, wspace=0.9)
 
     def rule_boxes(ax):
         lo, hi = rules["divergent_sequence_max"], rules["similar_sequence_min"]
         tm = rules["similar_structure_min"]
         for x0, x1, color, label in (
-            (0, lo, style["low"], "Retention zone"),
-            (hi, 1, style["high"], "Contrast zone"),
+            (0, lo, style["low"], "Identity ≤30%; TM ≥0.8"),
+            (hi, 1, style["high"], "Identity ≥80%; TM ≥0.8"),
         ):
             ax.add_patch(
                 plt.Rectangle((x0, tm), x1 - x0, 1 - tm, fill=False, ec=color, lw=1.8, label=label)
@@ -142,7 +145,7 @@ def decoupling(fig_style, stats, root, baseline):
     rule_boxes(ax)
     ax.set_title(f"A  Eligible pairs ({int(counts.sum()):,})")
     fig.colorbar(image, cax=ax.inset_axes([1.08, 0, 0.055, 1]), label="Pairs per cell")
-    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=1)
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=1)
     ax = fig.add_subplot(top[0, 1])
     from matplotlib.patches import Patch, Rectangle
 
@@ -184,7 +187,7 @@ def decoupling(fig_style, stats, root, baseline):
         ],
         frameon=False,
         loc="upper center",
-        bbox_to_anchor=(0.5, -0.22),
+        bbox_to_anchor=(0.5, -0.14),
     )
     for col, (key, label) in enumerate(
         (("gravy_kyte_doolittle", "GRAVY"), ("isoelectric_point", "pI"))
@@ -210,7 +213,7 @@ def decoupling(fig_style, stats, root, baseline):
                 positions.append(x)
         ax.set(
             xticks=[0.3, 1.8],
-            xticklabels=["Contrast", "Retention"],
+            xticklabels=["Identity\n≥80%", "Identity\n≤30%"],
             xlim=(-0.4, 2.5),
             ylabel=f"Within-group median |Δ {label}|",
             title=f"{'CD'[col]}  Raw {label} differences",
@@ -218,17 +221,23 @@ def decoupling(fig_style, stats, root, baseline):
         if col == 0:
             from matplotlib.patches import Patch
 
-            ax.legend(
+            fig.legend(
                 handles=[
-                    Patch(color=style["high"], label="Contrast pairs"),
-                    Patch(color=style["low"], label="Retention pairs"),
-                    Patch(color=style["nonoutlier"], label="Matched pairs (same sequence/TM rule)"),
+                    Patch(
+                        color=style["high"], label=PATTERN_LABELS["contrast"].replace(", ", ",\n")
+                    ),
+                    Patch(
+                        color=style["low"], label=PATTERN_LABELS["retention"].replace(", ", ",\n")
+                    ),
+                    Patch(
+                        color=style["nonoutlier"],
+                        label="All pairs meeting the same\nsequence/structure criteria",
+                    ),
                 ],
                 frameon=False,
-                loc="upper center",
-                bbox_to_anchor=(1.25, -0.12),
+                loc="lower center",
+                bbox_to_anchor=(0.5, 0.015),
                 ncol=3,
-                fontsize=13,
             )
         ax.set_ylim(0, None)
     ax = fig.add_subplot(bottom[0, 2])
@@ -240,7 +249,10 @@ def decoupling(fig_style, stats, root, baseline):
             n = s["groups_above"] + s["groups_equal"] + s["groups_below"]
             good = s["groups_above"] if pattern == "contrast" else s["groups_below"]
             rows.append(
-                (f"{PATTERN_LABELS[pattern].split()[1].capitalize()} · {label}", 100 * good / n)
+                (
+                    f"Identity {'≥80%' if pattern == 'contrast' else '≤30%'} · {label}",
+                    100 * good / n,
+                )
             )
     ax.barh(
         range(len(rows)),
@@ -352,19 +364,19 @@ def build_cohort(root):
         "Run-wide comparison of 30.6 million eligible pairs in 10,647 exact-domain groups. "
         "A, eligible pairs by domain sequence identity (MSA matches / shorter domain) and "
         "pairwise TM-score (mean of both normalizations), 0.05-wide cells; boxes mark the "
-        "contrast (identity ≥0.8, TM ≥0.8) and retention (identity ≤0.3, TM ≥0.8) zones. "
+        "sequence/structure criteria (identity ≥80% or ≤30%, with TM-score ≥0.8 in both cases). "
         "B, mean property distance per cell, on the same neutral palette as A (darker cells "
         "are more different; scale capped at 0.5); hatched cells have fewer than 100 pairs. "
         "Property distance is the mean absolute difference in normalized within-group ranks "
         "across six domain properties, listed in the methods. C–D, per-group median absolute "
         "GRAVY and pI differences for rule-selected pairs "
         "and for all pairs in the same group that pass the rule's sequence and structure "
-        "criteria. Contrast pairs additionally have positive property distance at or above their "
-        "group's 90th percentile; retention pairs are at or below the 25th percentile. These "
+        "criteria. Red pairs additionally have positive property distance at or above their "
+        "group's 90th percentile; blue pairs are at or below the 25th percentile. These "
         "percentiles use all observed eligible pairs within each domain group. Boxes span the "
         "25th–75th percentiles of group medians, whiskers the 5th–95th. "
-        "E, share of groups in which the rule-selected median exceeds (contrast) or falls below "
-        "(retention) the matched median. Selected pairs are included in the background; "
+        "E, share of groups in which the selected median exceeds (red) or falls below "
+        "(blue) the matched median. Selected pairs are included in the background; "
         "these descriptive contrasts are conditioned on property-based selection, not "
         "independent validation. Pairs share proteins and are not independent.",
     ]
@@ -462,12 +474,12 @@ def build_cohort(root):
     panel += "as (rank−1)/(N−1) among eligible members. Distance is mean absolute rank difference. "
     panel += "Constants contribute zero; all-constant metrics cannot produce either pattern. "
     panel += (
-        f"Contrast: identity ≥{cfg['similar_sequence_min']}, "
+        f"{PATTERN_LABELS['contrast']}: identity ≥{cfg['similar_sequence_min']}, "
         f"TM ≥{cfg['similar_structure_min']}, positive distance "
         f"≥within-group quantile {cfg['property_far_quantile']}. "
     )
     panel += (
-        f"Retention: identity ≤{cfg['divergent_sequence_max']}, "
+        f"{PATTERN_LABELS['retention']}: identity ≤{cfg['divergent_sequence_max']}, "
         f"TM ≥{cfg['similar_structure_min']}, "
         f"distance ≤quantile {cfg['property_close_quantile']}. "
     )
@@ -490,9 +502,11 @@ def build_cohort(root):
     panel += (
         "</details><p>Downloads include every context’s eligibility/status and pattern counts, "
     )
-    panel += "plus one illustrative pair per group, metric and pattern (largest contrast distance "
-    panel += "or smallest retention distance; identifier order breaks ties). These examples are "
-    panel += "not an experimentally vetted shortlist.</p><p>"
+    panel += "plus one illustrative pair per group, metric and pattern (largest property distance "
+    panel += (
+        "for similar sequences or smallest for divergent sequences; identifier order breaks ties). "
+    )
+    panel += "These examples are not an experimentally vetted shortlist.</p><p>"
     for n, directory, mime in [(n, "exports", "application/gzip") for n in exports] + [
         ("cohort.json", "stats", "application/json"),
         ("cohort_figures.json", "manifests", "application/json"),

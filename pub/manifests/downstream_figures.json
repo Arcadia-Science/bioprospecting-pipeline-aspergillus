@@ -2,8 +2,8 @@
   "code": {
     "case_sources.py": "c852fe9cdd6104cd12367ad05b53eef477f3e6549eb9909aedeb4ca2d43ee701",
     "downstream.py": "50bf1c4daf021c6247bcf59071c4c93d069fd5aa68f14ac1a47d04d8993422c7",
-    "downstream_figures.py": "6ff583e099a8dabc3812204bff11c7bce2d3b400ee4c076785b9669782651be0",
-    "downstream_report.py": "c02d3ae3beb54161643afd2a88de93bf8de2223cfc5bab497d9db8d805665b6e",
+    "downstream_figures.py": "2468b51f36adf0790c0c26a6ff1d5f6b588356f7d27075af57d22ddd5299640a",
+    "downstream_report.py": "a5c28d75d65e673b0e3719910f51697062049047b5fa9bf1234ca652f98fe7ae",
     "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
     "observation_summary.py": "eff1429496b06ff2546b9877bd784f04a45b34582d7c5f30f42290855e14b013",
     "outlier_figures.py": "b82e6a4623144fe61b3e53d6a66ed1b1eb5cb23874a0273efa5bfef5789dc7f6",
@@ -27,16 +27,16 @@
   },
   "figure_files": {
     "case-cross-level-pairs.pdf": {
-      "bytes": 72310,
-      "sha256": "98de073be613373ecb1e8a097d8f32411c92f3ec37ac414988c0f0e7f78c9968"
+      "bytes": 72871,
+      "sha256": "293948fadafd62505683f6c816f0a41d7faab5e3752023ef36645de858458ab9"
     },
     "case-cross-level-pairs.png": {
-      "bytes": 114140,
-      "sha256": "caca7225c287385b6cda1e4b9c1fe3a44f13c67acb002fb1ddff9ae71b053ea7"
+      "bytes": 126737,
+      "sha256": "eddce6490e7b0538245b31130f961fcfa00a0eb8c6605cedf55c55cdd5e57c9a"
     },
     "case-cross-level-pairs.svg": {
-      "bytes": 487430,
-      "sha256": "af6c43795abca1832fb69dfa040531c960f414add91944c8c86f0e42da2a0036"
+      "bytes": 488515,
+      "sha256": "b8d1c2f269550df7a32396828d37764555dbd6a378f514a47372182920a71456"
     },
     "family-domain-upset.pdf": {
       "bytes": 29051,
