@@ -193,6 +193,8 @@ def analyze_coverage(base: dict, novel: dict, inputs: dict) -> tuple[dict, list[
             "unambiguous_domains_per_annotated_protein",
             "members_per_base_domain",
             "cath_labels",
+            "base_domains_per_og",
+            "comparable_domains_per_og",
         )
     }
     coverage = {k: np.zeros(20, dtype=int) for k in ("all_domains", "unambiguous_domains")}
@@ -233,6 +235,9 @@ def analyze_coverage(base: dict, novel: dict, inputs: dict) -> tuple[dict, list[
             ):
                 raise ValueError(f"Recomputed domain gate mismatch: {og}")
             hist["members_per_base_domain"].update(counts.values())
+            # Distinct base domains per family, and those meeting the comparison gate.
+            hist["comparable_domains_per_og"][sum(v >= gate_min for v in counts.values())] += 1
+        hist["base_domains_per_og"][len({base_domain(d) for _, d in manifest})] += 1
         complete = rows(inputs["complete"][og]) if og in inputs["complete"] else []
         complete_ids = set()
         for row in complete:

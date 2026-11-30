@@ -15,6 +15,7 @@ python -m pub.src fetch-outliers
 python -m pub.src fetch-cases
 python -m pub.src fetch-cohort
 python -m pub.src fetch-pairs
+python -m pub.src fetch-fullcontext
 python -m pub.src build
 pytest pub/tests/ -q
 ```
@@ -40,9 +41,10 @@ single-species families from the 24,286 inferred OGs. Of the remaining 16,545,
 The species-tree/gene-tree split routes eligible families; both sets contribute
 to the bioprospecting input cohort.
 
-Three figure sets are written to `pub/figures/` in SVG, PDF and PNG formats:
-paired family-size/species-count hexbins, occupancy/copy-number composition,
-and the species tree with assigned/unassigned protein counts. Compact summaries
+The NovelTree stage writes occupancy bars and the species tree with
+assigned/unassigned protein counts in SVG, PDF and PNG formats. After domain
+coverage is computed, the combined dataset overview adds matched family-size
+hexbins, copy-number composition and domain-count distributions. Compact summaries
 are in `pub/stats/noveltree.json`; source/code/output checksums and software
 versions are in `pub/manifests/noveltree_figures.json`. Fixed SVG IDs and omitted
 creation timestamps make figures reproducible in the recorded environment.
@@ -76,9 +78,9 @@ z scores for 50 deterministic groups per screen. Source flags must match the
 saved 3.5 threshold. Full score counts reconcile with domain coverage; driver
 tables must account for every scored physicochemical slice exactly.
 
-Four additional figure sets cover screening overlap, score/effect distributions,
-original/rescaled and threshold sensitivity, and signed property deviations with
-IsolationForest explanations. Overlap uses jointly scored memberships; partial
+Five outlier figure sets cover a combined screening overview, score availability
+and overlap, score/effect distributions, original/rescaled and threshold sensitivity,
+and IsolationForest explanations. Overlap uses jointly scored memberships; partial
 cases and unavailable states stay explicit. Low-dispersion groups are retained
 and identified. Property deviations describe standardized domain model inputs
 after median imputation, not raw full-protein values. Attribution shares explain
@@ -301,3 +303,38 @@ pinned by the checked-pair/context source locks. Refreshing presentation changes
 hash, and requires its statistics, analytical input identities and candidate
 export checksums to match the current cohort manifest. This allows style-only
 rebuilds without changing source locks or silently selecting different proteins.
+
+The run-wide full-protein stage (`config/fullcontext.json`) tests whether domain
+properties describe the full protein. `fetch-fullcontext` pins the original
+NovelTree full-sequence FASTA for every cohort OG (7,603 files, about 381 MB)
+under `manifests/fullcontext_sources.json`, using the prefixes recorded in the
+executed pipeline configuration. For each run-wide cohort member, the saved domain
+span is sliced from the original sequence and must reproduce the saved domain
+GRAVY and pI before full-protein values (pipeline cleaning rule, Biopython
+ProteinAnalysis) are used. NovelTree's own whole-protein property tables are not used; both properties are
+recomputed with the same implementation used for domain values. Full-length
+warnings use the mean ± (two sample SD + five residues), rounded to one decimal,
+within each exact-domain group after sequence/parity exclusions. Warning members
+are excluded and at least ten members must remain. The stage reports
+domain/full Spearman correlations by domain coverage, retention of 10% tails,
+and gap changes for every member pair. Tails use average-rank percentiles
+(rank−1)/(N−1), including boundaries; ties and finite group sizes mean tails
+need not contain exactly 10% of members. Constant properties have no evaluable
+rank correlation. Outputs are `stats/fullcontext.json`,
+`manifests/fullcontext_figures.json` and ignored member/group exports.
+
+The cohort stage also writes `stats/cohortbaseline.json`. It compares each
+pair rule's raw property differences with every pair in the same group that
+passes the rule's sequence and TM criteria (the matched background), and bins
+every eligible pair into an identity × TM grid with mean six-property rank
+distance. Selected pairs are included in the matched background; raw-effect
+contrasts are conditioned on property-based selection, not independent validation.
+Rank distance has no universal chance reference across group sizes and ties.
+It is kept separate so `stats/cohort.json` and the group export, which
+the checked-pair selection lock pins, stay byte-identical.
+
+`config/report.json` marks main figures with `"main": true`; the private
+template places each with one `{{MAIN_FIGURE:asset}}` token in Results, and all
+other figures stay in their stage sections as supplementary material. Without
+placement tokens, the generic local audit report keeps every figure in its stage
+section and requires no private manuscript.

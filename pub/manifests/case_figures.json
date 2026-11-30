@@ -1,44 +1,48 @@
 {
   "code": {
     "__init__.py": "e8a5982be22ad92150e7041a590b072e2a916d5e145107dc5815ed0e491c2405",
-    "__main__.py": "951aa873db909f87a7abd5c4b1a2107d4e876a3fa5ca0438ccad260ced3efb46",
-    "assembly.py": "2fcce5ca76df70c496482a1cf2c5cc93b175a3f8a1564f9c8466d404ab273052",
+    "__main__.py": "3212abb463d283ba9e3f26f48b17561bf2af031eac6a0bfb4771b8bc275a5270",
+    "assembly.py": "9478029d129436a07d38b51da5981f8febc7c52bf6e669e99704078ec1b39682",
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "case_comparisons.py": "be3fc900e089c0342e94f7d812cff4fb94c3bff52b65c16b538eb4ba25a2488a",
     "case_evidence.py": "7fcc287e2d8cad464658cc92176bc5574fde9a97a48f447151a7ab967cfc29be",
-    "case_figures.py": "eb209524b46c35104059326ca7583fbb5c130acd6676455bc3ea0a76b9d38b25",
-    "case_report.py": "c8855071edd2dd8948b4bc85cf93e53145ef920d5487f01a348f97acd915d8be",
+    "case_figures.py": "8a81f5875b626324f2c021904f53c9f566c30592a64324358282d2082030cc52",
+    "case_report.py": "1aef9c59bdd5364c55165d51f9c300b09f1845f3d97cd00308e411cade4cba1a",
     "case_selection.py": "7df0ec4330fcedf47884248fd455514e36a0be954820c4ec6088b4b109f00ee8",
     "case_sources.py": "c852fe9cdd6104cd12367ad05b53eef477f3e6549eb9909aedeb4ca2d43ee701",
     "cases.py": "5f977b520f5b193eb60a7cbc7ee8f635fba58e2f87ce196f7ffa57be655cd54b",
-    "cohort.py": "c778b969edc8d290bbaa8886ca757112583b78ee2466ecd871e388279c0e65ce",
-    "cohort_report.py": "c5cd70ebc999f9b5c555e0b2c3b560666fa9fbbeb16c181ba4224351ef121f8e",
+    "cohort.py": "9749027adcc4e376044f8bd286160ba044010d866bdd078f13d91741353b82e4",
+    "cohort_report.py": "a0c9efb3315d5b79d951300fe46504d369d0e83d4bd0c77e710ba9c1941b4a27",
     "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
     "context.py": "7dd3a5d665a399efe028050fe32f358822ccba9347a2a48fa9045dd331664439",
     "context_summary.py": "801195f91d2821fc042182b76161ef85092015759d7185f92ac1863fb0fb563e",
     "context_summary_report.py": "fedb443cae7e3b900886eb556239401c6a5b09381b364805af80c9c6dd58ccf1",
-    "coverage.py": "6c686547bf24f98cc73dee057eab3f0fc5d2c102f9f3675f280e252342936da5",
-    "coverage_figures.py": "85910fd556e2b8f1c517353fa7e518851892a8d0a20f6ec4c1db09d073b8c370",
-    "coverage_report.py": "57f170c770def0c80cd67956f1211b950b4a106a84a08ca2344471ebbbcb8418",
+    "coverage.py": "985fc122d59e142cf758f9faa19c7d30bd4251328078604b703f13e61c2578d2",
+    "coverage_figures.py": "c95d93627e35cd37b2b28f9232bd035de95d0826e33905b4aa6b27472110bf08",
+    "coverage_report.py": "4ccbb3371f4303d7991182a2250660ddcb281e04cd6c3508c5eeeabc965c196c",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "downstream.py": "50bf1c4daf021c6247bcf59071c4c93d069fd5aa68f14ac1a47d04d8993422c7",
     "downstream_figures.py": "fdfb740e94a4734ebeb81a2cf586d788121566b424a112f8b063af81c924933a",
     "downstream_report.py": "d88d866846306e75258b3bf13d335aad41cdaa7b431135fb426bbc4f77212270",
     "figure_bundle.py": "9bcd609ecaa85f1bdcfaa3f8dca929134f6cb8cd2713a9713503d2490c5e5694",
+    "fullcontext.py": "e0117f29242caf6ad9d2439ab4f8a4e59f4e11697247903717259742ceffc95d",
+    "fullcontext_report.py": "704058d92510406abfa4854bcf9e08e8f1baa5508bf87fde085ea3b89a4698e9",
+    "fullcontext_sources.py": "92462a2138cd28d7257034f8ada58616e5538bf012768c949f0cb34cc3ae0088",
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
-    "noveltree_figures.py": "1880e0541caec3af05a092340045effdc19c4d35fbdcb71650f2696dbf20df4d",
-    "noveltree_report.py": "2bf1ef166ac4374d1da0d58f6d1af9813ecceb39ef28557d29aff7ae34954620",
+    "noveltree_figures.py": "9d062271239c343953c3647bcb659992d275523597d3ec4e8b9efb5d68944794",
+    "noveltree_report.py": "1110087eaf22a246640cc057955b0fbaa86ccb426361bc568552674ae95fdf6d",
     "observation_summary.py": "eff1429496b06ff2546b9877bd784f04a45b34582d7c5f30f42290855e14b013",
-    "outlier_figures.py": "643582f005e61a60dc6f97ed3382ba58aa789bb897659ce8fc6dff22b3ebffc5",
-    "outlier_report.py": "96eadcb64cc64f1f79ab445627d98e30782b3deb5ef8115ff75b6d27e690b8d7",
+    "outlier_figures.py": "0865d2930e98d283631e89047d2f5eecfeebb63973929d2548b6c253cde24c19",
+    "outlier_report.py": "4f9a5ceaeb559014d0b474507e37490d71152b73e2f26da323597babf7d0e87c",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
     "outliers.py": "26e9420be8560602bab2d72caa0cdd75dac7b6d60889217776eb4dd894ba8a66",
+    "overview_figure.py": "8c18f7d0c33c33346e186f34e2d5cf3094eca17403bde5095fda092a8e7f988c",
     "pair_report.py": "9a49b5a1b1b71fa6b833ec3d9feb1fb008b511bc9efa111c6ce49762a105d7c2",
     "pair_selection.py": "9cdf8252ff3830854e00c1a60520036684b1ab81d7271991fc5db19929cd9067",
     "pair_sources.py": "065eef23a1ca9e786cf5bcfee93eac42742e4c83926d2b15f12bd48eb1a21c73",
     "pairs.py": "518d6cd835930ee3e74fdaeb2459e396c41bd62ad4e80a9af29c3dd9b7332289",
-    "plot_export.py": "9e804cccb364f761222a1d4796b1457a5026357f9972abd9ab468e035ecb007d",
-    "report.py": "2bad497364751e11d3b20c4c1a9d063bbdf64edb12e430bbd4a09ae24d6f3dc4",
+    "plot_export.py": "464622576e0411f3a7444638014dc339dede12f51756344dffaf47b620875186",
+    "report.py": "b3a4a829dabd869827d5b4762566f7e87bd072acec3e461bb470a9759e026927",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
     "style.py": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe"
@@ -123,6 +127,18 @@
     "case-tree-structure.svg": {
       "bytes": 121871,
       "sha256": "02481e310c378a7a4c45d9d124f5826cc15f27eb7cf94ffe63e0f87310ef11a1"
+    },
+    "case-worked-example.pdf": {
+      "bytes": 46345,
+      "sha256": "171a264cf72f564d9d2e1db9a7d41a58fd9f6ae08777129a56803e2787b3f50c"
+    },
+    "case-worked-example.png": {
+      "bytes": 131370,
+      "sha256": "f9a0c559fbbc9e0cf94ee28611856faf225c2a80eea557e933f612686d926ab4"
+    },
+    "case-worked-example.svg": {
+      "bytes": 227616,
+      "sha256": "6d50ce4e8f5a0cfc6c6ffcaadb11fa3086f3bd8a9f918a65ac8ea44e910cc215"
     }
   },
   "font_sha256": {
@@ -133,7 +149,7 @@
     "AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6"
   },
   "plotting_code": {
-    "noveltree_figures.py": "1880e0541caec3af05a092340045effdc19c4d35fbdcb71650f2696dbf20df4d",
+    "noveltree_figures.py": "9d062271239c343953c3647bcb659992d275523597d3ec4e8b9efb5d68944794",
     "style.py": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe"
   },
   "schema_version": 1,

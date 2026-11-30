@@ -20,6 +20,7 @@ STAGES = (
     "cohort",
     "pair",
     "contextsummary",
+    "fullcontext",
 )
 FORMATS = {
     "integer": ",d",
@@ -134,6 +135,32 @@ def annotate_figures(panel, ledger):
         if n != 1:
             raise ValueError(f"Expected one rendered figure for {asset}; got {n}")
     return panel
+
+
+def place_main_figures(rendered, ledger):
+    """Move each main figure (and its download line) from its stage panel into Results.
+
+    The private template marks positions with {{MAIN_FIGURE:asset}}; every figure
+    flagged main in config/report.json must be placed exactly once.
+    """
+    main = [f["asset"] for f in ledger["figures"] if f.get("main")]
+    tokens = re.findall(r"\{\{MAIN_FIGURE:([a-z0-9-]+)\}\}", rendered)
+    if not tokens:
+        # Generic audit reports retain figures in their original stage panels.
+        return rendered
+    if sorted(tokens) != sorted(main) or len(set(tokens)) != len(tokens):
+        raise ValueError("Main-figure tokens must place every main figure exactly once")
+    for asset in main:
+        block = (
+            rf'<figure\b[^>]*id="figure-{re.escape(asset)}"[^>]*>[\s\S]*?</figure>'
+            r"(?:<p>(?:<a download[^>]*>[^<]*</a> · )+</p>)?"
+        )
+        found = re.findall(block, rendered)
+        if len(found) != 1:
+            raise ValueError(f"Expected one rendered main figure for {asset}")
+        rendered = rendered.replace(found[0], "", 1)
+        rendered = rendered.replace("{{MAIN_FIGURE:" + asset + "}}", found[0], 1)
+    return rendered
 
 
 def expand(template, ledger):

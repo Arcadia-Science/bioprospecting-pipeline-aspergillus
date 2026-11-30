@@ -20,6 +20,7 @@ from .sources import cache_path, verify, write_json
 
 PATTERNS = ("contrast", "retention")
 METRICS = ("six_properties", "sequence_only")
+GRID_BINS = 20
 
 
 def configuration(root):
@@ -181,14 +182,14 @@ def compare(pairs, eligible, cfg):
                 for pattern, flag in flags.items():
                     pairs[metric + "_" + pattern] = flag
                     chosen = pairs.loc[flag]
+                    # Matched background: every pair passing the same sequence and
+                    # structure criteria, before the property-distance rule.
+                    matched = pairs.loc[
+                        (close_sequence if pattern == "contrast" else far_sequence) & structure
+                    ]
                     row[pattern] = dict(
                         pairs=len(chosen),
-                        sequence_structure_pairs=int(
-                            (
-                                (close_sequence if pattern == "contrast" else far_sequence)
-                                & structure
-                            ).sum()
-                        ),
+                        sequence_structure_pairs=len(matched),
                         member_domains=len(set(chosen.acc_a) | set(chosen.acc_b)),
                         median_abs_differences={
                             k: float(chosen[k + "_abs_difference"].median())
@@ -196,9 +197,28 @@ def compare(pairs, eligible, cfg):
                             else None
                             for k in keys
                         },
+                        background_median_abs_differences={
+                            k: float(matched[k + "_abs_difference"].median())
+                            if len(matched)
+                            else None
+                            for k in keys
+                        },
                     )
         summary[metric] = row
     return summary, pairs
+
+
+def baseline_shift(pairs_bg, key):
+    """Within-group rule-selected median minus matched-background median, group-weighted."""
+    shifts = np.array([chosen[key] - bg[key] for chosen, bg in pairs_bg], dtype=float)
+    if not np.isfinite(shifts).all():
+        raise ValueError("Qualifying group lacks a finite matched background")
+    return dict(
+        quantiles(shifts.tolist()),
+        groups_above=int((shifts > 0).sum()),
+        groups_equal=int((shifts == 0).sum()),
+        groups_below=int((shifts < 0).sum()),
+    )
 
 
 def analyze(root):
@@ -215,6 +235,11 @@ def analyze(root):
     if not {og for og, _ in contexts} <= passed:
         raise ValueError("Cohort input outside passed domain gate")
     groups, examples = [], []
+    backgrounds = {}
+    # Run-wide identity x TM grid over every analyzed eligible pair (equal-width bins).
+    edges = np.linspace(0, 1, GRID_BINS + 1)
+    grid_count = np.zeros((GRID_BINS, GRID_BINS))
+    grid_distance = np.zeros((GRID_BINS, GRID_BINS))
     current_og, frames = None, {}
     for index, ((og, domain), sources) in enumerate(sorted(contexts.items())):
         row = dict(
@@ -279,6 +304,26 @@ def analyze(root):
                 else:
                     row["status"] = "analyzed"
                     summary, result = compare(pairs.loc[endpoints & valid], eligible, cfg)
+                    counts_2d, _, _ = np.histogram2d(
+                        result.shorter_identity, result.tm_avg, bins=(edges, edges)
+                    )
+                    sums_2d, _, _ = np.histogram2d(
+                        result.shorter_identity,
+                        result.tm_avg,
+                        bins=(edges, edges),
+                        weights=result.six_properties_distance,
+                    )
+                    grid_count += counts_2d
+                    grid_distance += sums_2d
+                    # Matched backgrounds go to a separate statistics file so the
+                    # historical cohort statistics and group export stay byte-identical.
+                    backgrounds[(og, domain)] = {
+                        m: {
+                            p: summary[m][p].pop("background_median_abs_differences")
+                            for p in PATTERNS
+                        }
+                        for m in METRICS
+                    }
                     row.update(summary)
                     row["overlap"] = {
                         p: int((result["six_properties_" + p] & result["sequence_only_" + p]).sum())
@@ -386,6 +431,45 @@ def analyze(root):
             groups=len(joint),
             ogs=len({r["og"] for r in joint}),
         )
+    if grid_count.sum() != stats["analyzed"]["eligible_pairs"]:
+        raise ValueError("Similarity grid does not account for every eligible pair")
+    baseline = dict(
+        schema_version=1,
+        inputs=dict(cohort_config=sha256(root / "config/cohort.json")),
+        patterns={},
+    )
+    for metric in METRICS:
+        baseline["patterns"][metric] = {}
+        for pattern in PATTERNS:
+            selected = [r for r in analyzed if r[metric][pattern]["pairs"]]
+            pairs_bg = [
+                (
+                    r[metric][pattern]["median_abs_differences"],
+                    backgrounds[(r["og"], r["domain"])][metric][pattern],
+                )
+                for r in selected
+            ]
+            baseline["patterns"][metric][pattern] = dict(
+                groups=len(selected),
+                # Same qualifying groups; background is never empty when a pair qualifies.
+                group_background_median_abs_differences={
+                    k: quantiles([bg[k] for _, bg in pairs_bg])
+                    for k in cfg["sequence_property_keys"]
+                },
+                group_median_minus_background={
+                    k: baseline_shift(pairs_bg, k) for k in cfg["sequence_property_keys"]
+                },
+            )
+    baseline["similarity_grid"] = dict(
+        edges=edges.tolist(),
+        axis_0="shorter_identity",
+        axis_1="tm_avg",
+        pairs=grid_count.astype(int).tolist(),
+        mean_six_property_distance=[
+            [float(d / c) if c else None for d, c in zip(dr, cr, strict=True)]
+            for dr, cr in zip(grid_distance, grid_count, strict=True)
+        ],
+    )
     exports = ["cohort-groups.jsonl.gz", "cohort-examples.csv.gz"]
     (root / "exports" / exports[0]).write_bytes(
         gzip.compress(
@@ -399,4 +483,6 @@ def analyze(root):
         gzip.compress(example_frame.to_csv(index=False, lineterminator="\n").encode(), mtime=0)
     )
     write_json(root / "stats/cohort.json", stats)
+    baseline["inputs"]["cohort_stats"] = sha256(root / "stats/cohort.json")
+    write_json(root / "stats/cohortbaseline.json", baseline)
     return stats, groups, exports

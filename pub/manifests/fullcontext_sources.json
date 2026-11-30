@@ -1,0 +1,16 @@
+{
+  "captured_utc": "2026-11-30T06:01:55.596588+00:00",
+  "config_sha256": "7dfbbd2d767229b85935ece6361374fbd7427efdfc43fda645d48bb530931719",
+  "fasta_prefixes": [
+    "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/species_tree_og_fas/",
+    "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/orthofinder/mcl/gene_tree_og_fas/"
+  ],
+  "object_count": 7603,
+  "objects_sha256": "5bea00dbd198a3fe6f4007f3dcfa519034a14e450310020d3678fa07755a2c7d",
+  "schema_version": 1,
+  "source_locks": {
+    "cohort_sources.json": "6a30d0ad68c9c1cafdabf2dc5b38fcf4183bb86b7f23231bb6f7aa9e66740b6b",
+    "sources.json": "9e77b70a250205e6728b0a62df7ee374e1bc1c4499785a5d2069da6e3167dec3"
+  },
+  "total_source_bytes": 380874978
+}
