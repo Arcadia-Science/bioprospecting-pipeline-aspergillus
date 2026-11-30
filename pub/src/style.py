@@ -142,6 +142,10 @@ def style_plot_text(fig):
         else:
             role = "number" if numeric_label(value) else "body"
         text.set_fontfamily(NUMBER_FONT if role == "number" else BODY_FONT)
+        if role == "panel":
+            # Original Arcadia 2026 style guide, page 5: regular, Chateau.
+            text.set_color(COLORS["Chateau"])
+            text.set_fontweight("normal")
         if text.get_color() in ("black", "k", "#000000"):
             text.set_color(INK)
         text.set_fontsize(

@@ -7,9 +7,9 @@
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
     "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
-    "plot_export.py": "464622576e0411f3a7444638014dc339dede12f51756344dffaf47b620875186",
+    "plot_export.py": "a0eddaea08000ecade485facac047190ccbe5518b6793bd3f38daf42e468ce15",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
-    "style.py": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6"
+    "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
   "config_sha256": "ed994e30260c5befcccf1ebc91540878491efade6fb001de03fec726a3784270",
   "environment": {
@@ -27,28 +27,28 @@
   },
   "figure_files": {
     "cohort-comparison-coverage.pdf": {
-      "bytes": 17449,
-      "sha256": "98c2292c1d5f5765dd56d7a64341d443b65195f141df2125f99e360ad5590860"
+      "bytes": 17453,
+      "sha256": "51b9db2f5b799bf59713945cde3f9ab6fc124f3b0b8389846a013f7f65d15430"
     },
     "cohort-comparison-coverage.png": {
-      "bytes": 50012,
-      "sha256": "96a6b941ccd11bf0db1447265088993da471d009d258d3d6883260adc34548ee"
+      "bytes": 51045,
+      "sha256": "f2261b1d019414c1c9f2454a184efe5e953c4317e73ba9fd4388c8ca2e8bc572"
     },
     "cohort-comparison-coverage.svg": {
-      "bytes": 69706,
-      "sha256": "d260d04c98a19886fe7889d9a7afb89f2acc47d72f9b35755f735f8bb6354854"
+      "bytes": 70142,
+      "sha256": "e8b87cab424752883e0f798f83800887514e5e2cbbc6ee5aa9005d7c464e9fd0"
     },
     "pair-decoupling.pdf": {
-      "bytes": 44905,
-      "sha256": "9f6936218fad40edcd2ba75c23b61cd3fe954d73273429f4fd694dc12ccf8794"
+      "bytes": 44765,
+      "sha256": "454d372d34f5d3bf12a95f039b50839b12bd66d851d5f5569f92fed9d96a40fd"
     },
     "pair-decoupling.png": {
-      "bytes": 113545,
-      "sha256": "5c6ada91791ecdd35a0ed970c369b987096c956bc89aff23fc278e4d72bfb2ec"
+      "bytes": 115631,
+      "sha256": "89f97c02a075bddfbde81e7fa4f8aeba5e2f67164e017f4b7c5c493f46cbd7ef"
     },
     "pair-decoupling.svg": {
-      "bytes": 299814,
-      "sha256": "83c6822e82d479e8f73acb2ced73ec09080939e8a3ef864f1b39be159f584e9c"
+      "bytes": 301017,
+      "sha256": "56bcb65403ad3a34cacc93b9e787087f327a99d7e3dccfd41ef5f7cb278fc63b"
     }
   },
   "font_sha256": {

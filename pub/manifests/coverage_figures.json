@@ -7,9 +7,9 @@
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
     "overview_figure.py": "1c676f3853d0521070fbcf8c254d19f59f19fe825259ea0144423ba2c5fc1f31",
-    "plot_export.py": "464622576e0411f3a7444638014dc339dede12f51756344dffaf47b620875186",
+    "plot_export.py": "a0eddaea08000ecade485facac047190ccbe5518b6793bd3f38daf42e468ce15",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
-    "style.py": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6"
+    "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
   "environment": {
     "biopython": "1.86",
@@ -21,16 +21,16 @@
   },
   "figure_files": {
     "coverage-analysis-availability.pdf": {
-      "bytes": 26133,
-      "sha256": "73bea5c7f699eec0f53a4c58192684b359ed46b540092092f607c39b3aef57ee"
+      "bytes": 26150,
+      "sha256": "df386cb461bd1b4c9c0a8756b406d99e1b74408e22efc42bb365f152f0d59476"
     },
     "coverage-analysis-availability.png": {
-      "bytes": 136009,
-      "sha256": "c009de14e09e0f5eeff8a1280e68e039a5fb783318fac55cd447e16a07138c25"
+      "bytes": 136622,
+      "sha256": "bca187cb257e1a48f64a18b79bc273a243d07b7efec0e3861a5a5c9ea8f80952"
     },
     "coverage-analysis-availability.svg": {
-      "bytes": 146309,
-      "sha256": "ab6b89ae613a34c4e9916c921f708edc7fc4d21ac84bac0e0cb767f9b305091d"
+      "bytes": 146984,
+      "sha256": "382c389bf52a3943cc22795f633d471050def270f35ecb2a71f346d0b3aebc49"
     },
     "coverage-cohort-flow.pdf": {
       "bytes": 14634,
@@ -45,28 +45,28 @@
       "sha256": "89bfa1eb492a3f49bf714d92e6ee32a6481897b225428179eddc215b601ba14f"
     },
     "coverage-domain-organization.pdf": {
-      "bytes": 20421,
-      "sha256": "6f9abf46c8d2b2b717b536ffbbdd743e909a7c1fcb32f7ded0c5dd55b4e5f9d4"
+      "bytes": 20517,
+      "sha256": "84925d12ed804ac0899c6bdcf880dedf9dcabb90599175c816878f2af8e6bf5e"
     },
     "coverage-domain-organization.png": {
-      "bytes": 82788,
-      "sha256": "2f5b3b51e9096cb44869c56a67830069a8c6d2b540e7cdec9339808e4a2ee684"
+      "bytes": 84000,
+      "sha256": "784af567ad248378b353777fc5e7fedd966d992259525b9054519ca167f4510e"
     },
     "coverage-domain-organization.svg": {
-      "bytes": 116330,
-      "sha256": "210025f65a295ad151527ab4ffaaa60c601e5819cded18392c94a1007de0a530"
+      "bytes": 116972,
+      "sha256": "f36797445dfcd3c9fb4614370d140f2c0cc60b9e1159c8954a9d0ec39323f302"
     },
     "dataset-overview.pdf": {
-      "bytes": 32491,
-      "sha256": "5bfb4bc8e363b8f9cf6ec50b11d306340821eadbaa6b8c662bd6ab03b2a1dcda"
+      "bytes": 32587,
+      "sha256": "168a7c3611966bf65afb449ed72abd2d133291180b80f716a44b2d07979eab74"
     },
     "dataset-overview.png": {
-      "bytes": 126014,
-      "sha256": "f0be4bc8a73824f64b15667ffb9422354f079b991a1305a2be2ac6e8e0c2e6b7"
+      "bytes": 127060,
+      "sha256": "d62ccc8dede94c87a4430c5e56776d0cc8547c56d9d7d99c32a8cd356618bf07"
     },
     "dataset-overview.svg": {
-      "bytes": 206919,
-      "sha256": "ca87a880a83c3ec5f86a4fe0b0a1e4bb98aec86b724a2ffd7a8ec161f997f57d"
+      "bytes": 207880,
+      "sha256": "e344209690df27d62900d9ddae2fb94b625fe3de70a4484bd9da73e3f15594cd"
     }
   },
   "font_sha256": {

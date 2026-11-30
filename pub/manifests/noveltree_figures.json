@@ -5,10 +5,10 @@
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
     "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
     "noveltree_report.py": "1110087eaf22a246640cc057955b0fbaa86ccb426361bc568552674ae95fdf6d",
-    "plot_export.py": "464622576e0411f3a7444638014dc339dede12f51756344dffaf47b620875186",
+    "plot_export.py": "a0eddaea08000ecade485facac047190ccbe5518b6793bd3f38daf42e468ce15",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
-    "style.py": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6"
+    "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
   "environment": {
     "biopython": "1.86",
@@ -19,16 +19,16 @@
   },
   "figure_files": {
     "noveltree-occupancy-copy.pdf": {
-      "bytes": 19242,
-      "sha256": "f5e565bc548be91858976d062811d0ef291645bf1477a2bf7a74e0b83fb1678e"
+      "bytes": 19406,
+      "sha256": "5e068734ddffac1b00b948e64c71aae40d15ed768de8a4b8096952b030b7f267"
     },
     "noveltree-occupancy-copy.png": {
-      "bytes": 21791,
-      "sha256": "b375eb26d9ca5a8c2262305d4df8c84ca9bdcf60618ba776d69c86172c88b585"
+      "bytes": 22460,
+      "sha256": "0d935481ba1da8b07109bcf732f144eac88d45f2c5f2c02cecfd1a3174d78980"
     },
     "noveltree-occupancy-copy.svg": {
-      "bytes": 95181,
-      "sha256": "050fd2e56ee89cf356ec59c79d952b12269f83afd61c719761acee880643f629"
+      "bytes": 95609,
+      "sha256": "9645032b08ea908e884b390c4aa255de5f06bcfa0fe3e58c18d9e070b4d44eae"
     },
     "noveltree-species-sampling.pdf": {
       "bytes": 31042,

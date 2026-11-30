@@ -8,9 +8,9 @@
     "fullcontext_sources.py": "92462a2138cd28d7257034f8ada58616e5538bf012768c949f0cb34cc3ae0088",
     "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
     "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
-    "plot_export.py": "464622576e0411f3a7444638014dc339dede12f51756344dffaf47b620875186",
+    "plot_export.py": "a0eddaea08000ecade485facac047190ccbe5518b6793bd3f38daf42e468ce15",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
-    "style.py": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6"
+    "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
   "config_sha256": "7dfbbd2d767229b85935ece6361374fbd7427efdfc43fda645d48bb530931719",
   "environment": {
@@ -28,16 +28,16 @@
   },
   "figure_files": {
     "domain-full-overview.pdf": {
-      "bytes": 26731,
-      "sha256": "e3365ee8a27c1475f8102767656c3345f7c28096e169a8ecf61397bc73505b06"
+      "bytes": 26572,
+      "sha256": "51fd98df2466958e1df532da2146b2688454b1f4c677aa29af936d1ffed71872"
     },
     "domain-full-overview.png": {
-      "bytes": 121924,
-      "sha256": "6147c0a7e661ef261195dda836a0274fab2d78c54f6bf3829edf11dc9d0ca956"
+      "bytes": 122683,
+      "sha256": "ec9b7429aee487ab13b0c906c8c115321e169e508e5c14684b4568bc0b289fa5"
     },
     "domain-full-overview.svg": {
-      "bytes": 123471,
-      "sha256": "1aa2b9dad932788c351d708bd49e3faf47f35b851ac9d20b4047a495f19baa31"
+      "bytes": 124389,
+      "sha256": "befea648eb80b59a502a98bfcced3969b7a57df53aa2b31d09e7a83fff478ee8"
     }
   },
   "font_sha256": {

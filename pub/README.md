@@ -288,7 +288,9 @@ consistent across figures; red/blue show directional contrasts, lime marks focal
 proteins, and yellow outlines mark quality warnings. Background series use
 neutral shades. GRAVY/pI use dark teal/pink, with line styles identifying proteins
 in paired comparisons. Descriptive labels use Next at
-15 pt; standalone values use Mono at 14.5 pt. Dense figures are reorganized rather
+15 pt; standalone values use Mono at 14.5 pt. Panel letters are separate
+38 pt regular-weight Next labels in Chateau, aligned to the upper left of their
+panels, following page 5 of the original Arcadia 2026 guide. Dense figures are reorganized rather
 than shrinking text. The species tree uses two consecutive windows of the same
 tree, with common scales and branches continuing across the split. Domain trees
 are midpoint-rooted display copies: saved trees and tip-to-tip distances are
