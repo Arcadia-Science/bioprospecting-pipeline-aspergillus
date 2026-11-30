@@ -187,36 +187,24 @@ def decoupling(fig_style, stats, root, baseline):
     )
     ax = fig.add_subplot(outer[0, 2])
     total = stats["analyzed"]["groups"]
-    colors = [style["neutral_dark"], style["neutral"]]
-    for i, metric in enumerate(METRICS):
-        values = [100 * stats["patterns"][metric][p]["groups"] / total for p in PATTERNS]
-        y = np.arange(2) + (i - 0.5) * 0.36
-        ax.barh(
-            y,
-            values,
-            height=0.32,
-            color=colors[i],
-            label=METRIC_LABELS[metric].replace(" + surface", " +\nsurface"),
-        )
-        for pos, value, p in zip(y, values, PATTERNS, strict=True):
-            ax.text(
-                value + 2,
-                pos,
-                f"{stats['patterns'][metric][p]['groups']:,}",
-                va="center",
-                fontsize=13,
-            )
+    for pos, pattern, label, color in [
+        (0, "contrast", "Similar proteins,\ncontrasting properties", style["high"]),
+        (1.25, "retention", "Divergent sequences,\nretained properties", style["low"]),
+    ]:
+        count = stats["patterns"]["six_properties"][pattern]["groups"]
+        value = 100 * count / total
+        ax.barh(pos, value, height=0.24, color=color)
+        ax.text(0, pos - 0.25, label, ha="left", va="bottom")
+        ax.text(value + 2, pos, f"{value:.0f}%", va="center")
     ax.set(
-        yticks=range(2),
-        yticklabels=["Contrast", "Retention"],
+        yticks=[],
         xlim=(0, 100),
-        xlabel=f"Groups with ≥1 qualifying pair\n(% of {total:,})",
-        title="C  Groups with each pattern",
+        xlabel=f"Domain groups (%)\n(n = {total:,})",
+        title="C  How common are these patterns?",
     )
-    # Same square plotting area as A/B; reserve a band above the bars for the key.
+    ax.spines["left"].set_visible(False)
     ax.set_box_aspect(1)
-    ax.set_ylim(1.6, -1.9)
-    ax.legend(frameon=False, loc="upper right")
+    ax.set_ylim(1.65, -0.9)
     for col, (key, label) in enumerate(
         (("gravy_kyte_doolittle", "GRAVY"), ("isoelectric_point", "pI"))
     ):
@@ -376,22 +364,28 @@ def build_cohort(root):
         "a raw property or pair table. Right: groups with at least one qualifying pair under each "
         "metric; groups may appear in both pattern categories. Both metrics use the same eligible "
         "members and observed pairs. Bars count domain groups, not independent "
-        "discoveries or functions.",
+        "discoveries or functions. Sequence only (4) uses domain hydrophobicity (GRAVY), "
+        "predicted isoelectric point (pI), cysteine fraction and predicted N-glycosylation motif "
+        "density. Sequence + surface (6) also includes surface hydrophobicity and the charged "
+        "fraction of the surface. This sensitivity comparison tests the effect of including "
+        "surface properties without changing the member or pair cohort.",
         "Run-wide comparison of 30.6 million eligible pairs in 10,647 exact-domain groups. "
         "A, eligible pairs by domain sequence identity (MSA matches / shorter domain) and "
         "pairwise TM-score (mean of both normalizations), 0.05-wide cells; boxes mark the "
         "contrast (identity ≥0.8, TM ≥0.8) and retention (identity ≤0.3, TM ≥0.8) zones. "
         "B, mean six-property rank distance per cell, using within-group midranks, on the same "
         "neutral palette as A (darker cells are more different; scale capped at 0.5); "
-        "hatched cells have fewer than 100 pairs. C, groups with "
-        "at least one contrast or retention pair. Sequence only (4) compares domain hydrophobicity "
-        "(GRAVY), predicted isoelectric point (pI), cysteine fraction and predicted "
-        "N-glycosylation motif density. Sequence + surface (6) adds surface hydrophobicity "
-        "and the charged fraction "
-        "of the surface. Both comparisons use the same eligible domain members and "
-        "observed pairs; "
-        "these are domain properties, not full-protein properties. D–E, per-group median absolute "
-        "GRAVY and pI differences for rule-selected pairs "
+        "hatched cells have fewer than 100 pairs. C, percentage of analyzed domain groups "
+        "containing at least one qualifying pair, using all six properties: domain hydrophobicity "
+        "(GRAVY), predicted isoelectric point (pI), cysteine fraction, predicted N-glycosylation "
+        "motif density, surface hydrophobicity and the charged fraction of the surface. "
+        "Similar proteins, contrasting properties: similar sequences and structures with "
+        "different predicted properties. Divergent sequences, retained properties: divergent "
+        "sequences with similar structures and predicted properties. Groups can contain both "
+        "patterns, so the percentages must not be added. These are domain-level comparisons, "
+        "not full-protein measurements or validated functional differences. The supplementary "
+        "cohort-coverage figure compares the four- and six-property results on the same cohort. "
+        "D–E, per-group median absolute GRAVY and pI differences for rule-selected pairs "
         "and for all pairs in the same group that pass the rule's sequence and structure "
         "criteria; boxes span the 25th–75th percentiles of groups, whiskers the 5th–95th. "
         "F, share of groups in which the rule-selected median exceeds (contrast) or falls below "
