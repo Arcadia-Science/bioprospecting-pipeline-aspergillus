@@ -45,7 +45,7 @@ Q 149.709766 141.288047 149.709766 150.288047
 L 149.709766 178.511953 
 Q 149.709766 187.511953 158.709766 187.511953 
 z
-" style="fill: #ffffff; stroke: #b6c8d4; stroke-width: 2; stroke-linejoin: miter"/>
+" style="fill: #ffffff; stroke: #b9afa7; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(183.293359 160.907578)">Inferred</text>
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(158.709766 176.081484)">24,286 families</text>
@@ -62,7 +62,7 @@ Q 336.505469 141.288047 336.505469 150.288047
 L 336.505469 178.511953 
 Q 336.505469 187.511953 345.505469 187.511953 
 z
-" style="fill: #ffffff; stroke: #b6c8d4; stroke-width: 2; stroke-linejoin: miter"/>
+" style="fill: #ffffff; stroke: #b9afa7; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(362.133203 160.907578)">Submitted</text>
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(345.505469 176.081484)">16,530 families</text>
@@ -79,7 +79,7 @@ Q 505.519141 140.567344 505.519141 149.567344
 L 505.519141 178.782656 
 Q 505.519141 187.782656 514.519141 187.782656 
 z
-" style="fill: #ffffff; stroke: #3b9886; stroke-width: 2; stroke-linejoin: miter"/>
+" style="fill: #ffffff; stroke: #596f74; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(514.519141 160.728281)">Domain gate passed</text>
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(535.142969 176.352187)">7,603 families</text>
@@ -152,7 +152,7 @@ Q 735.475 261.362344 735.475 270.362344
 L 735.475 298.677656 
 Q 735.475 307.677656 744.475 307.677656 
 z
-" style="fill: #ffffff; stroke: #3b9886; stroke-width: 2; stroke-linejoin: miter"/>
+" style="fill: #ffffff; stroke: #f28360; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(744.475 281.073281)">Evolutionary distance</text>
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(767.642969 296.247187)">7,603 families</text>
@@ -178,7 +178,7 @@ Q 758.642969 390.768047 758.642969 399.768047
 L 758.642969 427.991953 
 Q 758.642969 436.991953 767.642969 436.991953 
 z
-" style="fill: #ffffff; stroke: #3b9886; stroke-width: 2; stroke-linejoin: miter"/>
+" style="fill: #ffffff; stroke: #7a77ab; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(782.544531 410.387578)">Structural</text>
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(767.642969 425.561484)">7,603 families</text>

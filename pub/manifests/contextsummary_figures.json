@@ -6,46 +6,46 @@
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "case_comparisons.py": "be3fc900e089c0342e94f7d812cff4fb94c3bff52b65c16b538eb4ba25a2488a",
     "case_evidence.py": "7fcc287e2d8cad464658cc92176bc5574fde9a97a48f447151a7ab967cfc29be",
-    "case_figures.py": "8a81f5875b626324f2c021904f53c9f566c30592a64324358282d2082030cc52",
-    "case_report.py": "1aef9c59bdd5364c55165d51f9c300b09f1845f3d97cd00308e411cade4cba1a",
+    "case_figures.py": "783af2e8aa8a023f3b46bb70bb2f2bc468e4301eb457ef09cf0811363bc3e44e",
+    "case_report.py": "977f69ab341410104fa0666b952c958a9948c97c29292e94a326fe7b7610d184",
     "case_selection.py": "7df0ec4330fcedf47884248fd455514e36a0be954820c4ec6088b4b109f00ee8",
     "case_sources.py": "c852fe9cdd6104cd12367ad05b53eef477f3e6549eb9909aedeb4ca2d43ee701",
     "cases.py": "5f977b520f5b193eb60a7cbc7ee8f635fba58e2f87ce196f7ffa57be655cd54b",
     "cohort.py": "9749027adcc4e376044f8bd286160ba044010d866bdd078f13d91741353b82e4",
-    "cohort_report.py": "a0c9efb3315d5b79d951300fe46504d369d0e83d4bd0c77e710ba9c1941b4a27",
+    "cohort_report.py": "8b9803dd82e67f9e45cdfad5d84ccb6a14734d081399d378064116b129109921",
     "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
     "context.py": "7dd3a5d665a399efe028050fe32f358822ccba9347a2a48fa9045dd331664439",
     "context_summary.py": "801195f91d2821fc042182b76161ef85092015759d7185f92ac1863fb0fb563e",
-    "context_summary_report.py": "fedb443cae7e3b900886eb556239401c6a5b09381b364805af80c9c6dd58ccf1",
-    "coverage.py": "985fc122d59e142cf758f9faa19c7d30bd4251328078604b703f13e61c2578d2",
-    "coverage_figures.py": "c95d93627e35cd37b2b28f9232bd035de95d0826e33905b4aa6b27472110bf08",
-    "coverage_report.py": "4ccbb3371f4303d7991182a2250660ddcb281e04cd6c3508c5eeeabc965c196c",
+    "context_summary_report.py": "19282a1dcb307e330cef310c60a4edadd4c34920a80229c3b64c61e534ae847f",
+    "coverage.py": "acfc5dde9e8b1282a4413430a68ded39af8eb865956023951be3591a35b44550",
+    "coverage_figures.py": "16831e4bda215255f588bacbad488afc055f0da862607d28d6a4faeb0e4b99b3",
+    "coverage_report.py": "ff7a0407d024df2a209bba0be1019b43d1effa767eccdf3f41cceeac8109fd94",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "downstream.py": "50bf1c4daf021c6247bcf59071c4c93d069fd5aa68f14ac1a47d04d8993422c7",
-    "downstream_figures.py": "fdfb740e94a4734ebeb81a2cf586d788121566b424a112f8b063af81c924933a",
-    "downstream_report.py": "d88d866846306e75258b3bf13d335aad41cdaa7b431135fb426bbc4f77212270",
+    "downstream_figures.py": "2468b51f36adf0790c0c26a6ff1d5f6b588356f7d27075af57d22ddd5299640a",
+    "downstream_report.py": "a5c28d75d65e673b0e3719910f51697062049047b5fa9bf1234ca652f98fe7ae",
     "figure_bundle.py": "9bcd609ecaa85f1bdcfaa3f8dca929134f6cb8cd2713a9713503d2490c5e5694",
     "fullcontext.py": "e0117f29242caf6ad9d2439ab4f8a4e59f4e11697247903717259742ceffc95d",
-    "fullcontext_report.py": "704058d92510406abfa4854bcf9e08e8f1baa5508bf87fde085ea3b89a4698e9",
+    "fullcontext_report.py": "753af97d61f6213fef08d87fe592922316ad0fdfea1d0c4758e2a8f4ddff238f",
     "fullcontext_sources.py": "92462a2138cd28d7257034f8ada58616e5538bf012768c949f0cb34cc3ae0088",
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
-    "noveltree_figures.py": "9d062271239c343953c3647bcb659992d275523597d3ec4e8b9efb5d68944794",
+    "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
     "noveltree_report.py": "1110087eaf22a246640cc057955b0fbaa86ccb426361bc568552674ae95fdf6d",
     "observation_summary.py": "eff1429496b06ff2546b9877bd784f04a45b34582d7c5f30f42290855e14b013",
-    "outlier_figures.py": "0865d2930e98d283631e89047d2f5eecfeebb63973929d2548b6c253cde24c19",
+    "outlier_figures.py": "b82e6a4623144fe61b3e53d6a66ed1b1eb5cb23874a0273efa5bfef5789dc7f6",
     "outlier_report.py": "4f9a5ceaeb559014d0b474507e37490d71152b73e2f26da323597babf7d0e87c",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
-    "outliers.py": "26e9420be8560602bab2d72caa0cdd75dac7b6d60889217776eb4dd894ba8a66",
-    "overview_figure.py": "8c18f7d0c33c33346e186f34e2d5cf3094eca17403bde5095fda092a8e7f988c",
-    "pair_report.py": "9a49b5a1b1b71fa6b833ec3d9feb1fb008b511bc9efa111c6ce49762a105d7c2",
+    "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
+    "overview_figure.py": "1c676f3853d0521070fbcf8c254d19f59f19fe825259ea0144423ba2c5fc1f31",
+    "pair_report.py": "adaff49ca55138cacd37c3ca9401fc8a0d2866b00d2eef8945fd5f5703acaca5",
     "pair_selection.py": "9cdf8252ff3830854e00c1a60520036684b1ab81d7271991fc5db19929cd9067",
     "pair_sources.py": "065eef23a1ca9e786cf5bcfee93eac42742e4c83926d2b15f12bd48eb1a21c73",
     "pairs.py": "518d6cd835930ee3e74fdaeb2459e396c41bd62ad4e80a9af29c3dd9b7332289",
-    "plot_export.py": "464622576e0411f3a7444638014dc339dede12f51756344dffaf47b620875186",
+    "plot_export.py": "a0eddaea08000ecade485facac047190ccbe5518b6793bd3f38daf42e468ce15",
     "report.py": "b3a4a829dabd869827d5b4762566f7e87bd072acec3e461bb470a9759e026927",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
-    "style.py": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe"
+    "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
   "config_sha256": "addf1f400f590dc8a6a4c7996729ec09e1af089412e3c9e3d2b7087f6f87dbdd",
   "environment": {
@@ -63,16 +63,16 @@
   },
   "figure_files": {
     "domain-full-cohort-summary.pdf": {
-      "bytes": 23377,
-      "sha256": "275d2addf6dc42e0172da2eacf418bd7ae3d417db38e9d337dc8b8a02e06c038"
+      "bytes": 23196,
+      "sha256": "ac85b0d8dad32ca2d67d2f900d56c8c04baadec75ee966d4f6a6fa35db51736e"
     },
     "domain-full-cohort-summary.png": {
-      "bytes": 102856,
-      "sha256": "191cad0d80ed3508e7c6d082324a87c86b9cd29278a875b8c067e8302d053397"
+      "bytes": 105068,
+      "sha256": "cb86375c048fcc45ef66081724c85ed71f02f41f6513b0aace7733679ff99467"
     },
     "domain-full-cohort-summary.svg": {
-      "bytes": 101944,
-      "sha256": "8dd07c814537f7ca91d6505922680fa61f40029164b446964c3f4540e0702b5b"
+      "bytes": 102828,
+      "sha256": "d98dafc73b2e4aa835bf2ecc97ea8177f123597acbdf39d5081a0ea7795d4ef7"
     }
   },
   "font_sha256": {
@@ -91,7 +91,7 @@
     "aspergillus_bioutility.lib.domain_properties": "6000fb4c7cbb4f0d35233b58bf2ab35020dcd893b7ceac04e3bdd0493d17685b",
     "validation_og_explorer.data": "01195e430d3249ace2c374f20678700e4a946cd6839c34fc9b29cd5e5b07ef5a"
   },
-  "shared_style_sha256": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe",
+  "shared_style_sha256": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6",
   "stats_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",

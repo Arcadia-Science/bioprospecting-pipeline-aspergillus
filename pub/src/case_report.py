@@ -22,7 +22,7 @@ CAPTIONS = (
     "Vertical offsets separate overlapping points and have no statistical meaning. "
     "Greater anomaly score or tree distance, and lower mean TM-score, indicate peripherality. "
     "Colors identify selected examples, not screening flags; "
-    "orange outlines mark quality warnings.",
+    "yellow outlines mark quality warnings.",
     "Domain and full-protein properties for the same sequences. Axes use equal limits and equal "
     "scales; dashed lines indicate equality. Domain surface exposure is calculated in the intact "
     "model, not an isolated domain. All finite pairs remain visible, including quality warnings. "
@@ -40,15 +40,19 @@ CAPTIONS = (
     "additional domain copies. Length warnings and confidence criteria are retained separately.",
     "Saved domain tree for the evolutionary example and pairwise TM-scores for the structural "
     "example. Crosses mark unavailable TM pairs, separately from zero. "
-    "Tree distances reproduce the saved matrix; the displayed root is the saved "
-    "representation, not an inferred evolutionary origin. TM pairs include members outside "
+    "Tree distances reproduce the saved matrix; the display is midpoint-rooted, "
+    "not rooted at an inferred evolutionary origin. TM pairs include members outside "
     "the physicochemical cohort and may include length-filtered members; they do not redefine "
     "the pipeline’s eligible mean-TM cohort. Diagonal values are one by convention. "
     "F/C/H labels locate the candidates.",
     "A–C, position of each member of the domain cohort on the three screens' raw statistics; "
     "titles give the focal protein's rescaled modified z (flag threshold 3.5). Vertical offsets "
-    "separate points and carry no meaning. D, saved domain tree; F, C and H label the focal "
-    "protein and the central and hydrophobicity comparators. E, saved domain sequence identity "
+    "separate points and carry no meaning. Lime squares mark the focal protein; yellow "
+    "outlines mark quality warnings (here, a full-length warning for A0A5N5WFZ2). "
+    "D, midpoint-rooted domain tree with the focal protein and the central and hydrophobicity "
+    "comparators labeled in words; tip symbols match A–C, including the length-warning "
+    "protein. Rerooting preserves pairwise distances and does not infer "
+    "an evolutionary origin. E, saved domain sequence identity "
     "and pairwise TM-score (mean of both length normalizations) for every scored pair, with "
     "pairs involving the focal protein highlighted. F, saved domain "
     "coordinates on the original sequences for the focal protein and two unflagged comparators. "

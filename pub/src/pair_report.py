@@ -19,9 +19,9 @@ from .style import arcadia_style
 FIGURE = "checked-pair-properties"
 CONTEXT_FIGURE = "domain-context-contrast"
 LABELS = {
-    "hydrophobicity_contrast": "Hydrophobicity contrast",
-    "pi_contrast": "pI contrast",
-    "property_retention": "Property retention",
+    "hydrophobicity_contrast": "Larger hydrophobicity difference",
+    "pi_contrast": "Larger pI difference",
+    "property_retention": "Divergent sequences, smaller differences",
     "context_contrast": "Full-protein context contrast",
 }
 
@@ -45,7 +45,13 @@ def make_figure(root, examples, name=FIGURE, *, full_confidence=False):
             "axes.spines.right": False,
         }
     )
-    colors = [style["tm_kept"], style["outlier_both"]]
+    # Same encoding as the main domain/full-protein figure: colour = property,
+    # line style = protein (A solid, B dashed); confidence profiles are neutral.
+    property_colors = {
+        "gravy_kyte_doolittle": style["neutral_dark"],
+        "isoelectric_point": style["property_alt"],
+    }
+    styles = ("-", "--")
     fig, axes = plt.subplots(
         len(examples), 3, figsize=(13, 3.6 * len(examples)), squeeze=False, sharey="col"
     )
@@ -60,8 +66,9 @@ def make_figure(root, examples, name=FIGURE, *, full_confidence=False):
                 ax.plot(
                     [0, 1],
                     values,
-                    color=colors[i],
-                    marker=("o", "s")[i],
+                    color=property_colors[key],
+                    linestyle=styles[i],
+                    marker="o",
                     markersize=5,
                     label=f"{'AB'[i]} · {r['accession']}",
                 )
@@ -95,16 +102,16 @@ def make_figure(root, examples, name=FIGURE, *, full_confidence=False):
                     if 0 < boundary < len(r["sequence"]):
                         ax.axvline(
                             100 * boundary / len(r["sequence"]),
-                            color=colors[i],
+                            color=style["neutral_mid"],
                             linestyle=":",
                             linewidth=1,
                         )
             ax.plot(
                 np.linspace(0, 100, len(values)),
                 values,
-                color=colors[i],
+                color=style["neutral_mid"],
                 linewidth=1.1,
-                linestyle=("-", "--")[i],
+                linestyle=styles[i],
                 label=f"{'AB'[i]}: {r['start']}–{r['end']} / {len(r['sequence'])} aa",
             )
         ax.axhline(70, color=style["bound_line"], linestyle="--", linewidth=1)
@@ -211,8 +218,9 @@ def build_pairs(root):
     )
     image = base64.b64encode((root / "figures" / f"{FIGURE}.svg").read_bytes()).decode()
     caption = (
-        "Each row is one pair from a distinct OG. Green circles/lines identify A; "
-        "purple squares/lines identify B. Left and middle use common property scales "
+        "Each row is one pair from a distinct OG. Solid lines identify A and dashed lines "
+        "identify B; colour identifies the property (dark teal: GRAVY; pink: pI). "
+        "Left and middle use common property scales "
         "across rows and connect domain/full-protein calculations for the same protein. "
         "Right shows per-residue domain confidence on a normalized position axis, "
         "not an alignment coordinate; the dashed line is pLDDT 70. Legend spans are "
@@ -294,13 +302,10 @@ def build_pairs(root):
         "metrics. It is not an exhaustive search of all pairs. The four earlier worked-example OGs "
     )
     panel += (
-        "are excluded, and each new role uses a different OG. Contrast roles rank by decreasing "
-    )
-    panel += (
-        "absolute domain GRAVY or pI difference. Retention candidates must have both differences "
-    )
-    panel += (
-        "at or below their medians among shared retention representatives, then rank by increasing "
+        "are excluded, and each new role uses a different OG. Large-difference examples rank by "
+        "decreasing absolute domain GRAVY or pI difference. Small-difference candidates must have "
+        "both differences at or below their medians among shared small-difference representatives, "
+        "then rank by increasing "
     )
     panel += (
         "sequence identity. OG, exact domain and accession order break ties. Roles are processed "
@@ -340,7 +345,7 @@ def build_pairs(root):
     panel += "included in downloads; they do not redefine the cohort-wide rank categories.</p>"
     bounds = stats["selection"]["retention_effect_bounds"]
     panel += (
-        f"<p>Observed retention-pool median caps: GRAVY "
+        f"<p>Observed small-difference-pool median caps: GRAVY "
         f"{bounds['gravy_kyte_doolittle_abs_difference']:.5f}; "
     )
     panel += (
@@ -416,7 +421,9 @@ def context_panel(root, stats, example):
     caption = (
         "The selected pair passes high sequence/TM similarity and the lower-quarter distance "
         "rule for both domain-property metrics. Left and middle connect domain and full-protein "
-        "sequence-property values. The right panel shows full-protein residue pLDDT; "
+        "sequence-property values; solid and dashed lines are the two proteins, and colour "
+        "identifies the property (dark teal: GRAVY; pink: pI). The right panel shows "
+        "full-protein residue pLDDT; "
         "dotted vertical "
         "lines mark the starts of the focal domains, and the horizontal dashed line is pLDDT 70. "
         "Positions are normalized separately for each protein, not aligned. "

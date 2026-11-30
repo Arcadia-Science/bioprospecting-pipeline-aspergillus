@@ -3,6 +3,7 @@
 from __future__ import annotations
 import base64
 import io
+import re
 import textwrap
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -73,7 +74,16 @@ def prepare(fig, name):
     apply_plot_style()
     fig.set_size_inches(1000 / 72, HEIGHTS.get(name, 700) / 72, forward=True)
     fig.set_facecolor(BACKGROUND)
+    panel_axes = []
     for ax in fig.axes:
+        # Keep panel letters separate from descriptive titles so they receive
+        # the guide's 38-point typography, rather than the 15-point body role.
+        match = re.match(r"^([A-Z])\s{2,}(.+)$", ax.get_title(), re.DOTALL)
+        if match:
+            ax.set_title(match[2])
+            ax._publication_panel_letter = match[1]
+        if hasattr(ax, "_publication_panel_letter"):
+            panel_axes.append(ax)
         ax.set_facecolor(BACKGROUND)
         # Preserve the explicit scientific line colors and marker roles.
         width = ax.get_position().width * 1000
@@ -105,6 +115,30 @@ def prepare(fig, name):
     elif name.startswith("cohort-comparison"):
         fig.tight_layout(w_pad=3, rect=(0, 0.14, 1, 1))
     fig.canvas.draw()
+    # Position after layout: square plots can occupy less than their grid cell,
+    # but letters in the same row should still share the grid's upper edge.
+    for text in list(fig.texts):
+        if getattr(text, "_publication_panel_letter", False):
+            text.remove()
+    width, height = fig.get_size_inches() * 72
+    renderer = fig.canvas.get_renderer()
+    for ax in panel_axes:
+        bounds = ax.get_position()
+        spec = ax.get_subplotspec()
+        row_top = spec.get_position(fig).y1 if spec is not None else bounds.y1
+        title_top = ax.title.get_window_extent(renderer).y1 * 72 / fig.dpi
+        top = min(height - 8, max(row_top * height + 34, title_top))
+        letter = fig.text(
+            max(8, bounds.x0 * width - 40) / width,
+            top / height,
+            ax._publication_panel_letter,
+            fontsize=38,
+            fontweight="normal",
+            ha="left",
+            va="top",
+        )
+        letter._publication_panel_letter = True
+    style_plot_text(fig)
 
 
 def save(fig, directory: Path, name: str) -> list[Path]:

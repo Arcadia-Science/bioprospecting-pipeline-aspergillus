@@ -142,6 +142,10 @@ def style_plot_text(fig):
         else:
             role = "number" if numeric_label(value) else "body"
         text.set_fontfamily(NUMBER_FONT if role == "number" else BODY_FONT)
+        if role == "panel":
+            # Original Arcadia 2026 style guide, page 5: regular, Chateau.
+            text.set_color(COLORS["Chateau"])
+            text.set_fontweight("normal")
         if text.get_color() in ("black", "k", "#000000"):
             text.set_color(INK)
         text.set_fontsize(
@@ -182,7 +186,7 @@ def arcadia_style():
     from matplotlib.colors import LinearSegmentedColormap
 
     roles = {
-        "nonoutlier": "Denim",
+        "nonoutlier": "Chateau",
         "outlier_z": "Dragon",
         "outlier_secondary": "Aegean",
         "outlier_both": "Aster",
@@ -209,10 +213,33 @@ def arcadia_style():
         "qc_hist_e": "Dragon",
         "qc_hist_f": "Lime",
     }
+    # Semantic roles. Screen hues mean a screen and nothing else; red/blue mean
+    # direction (high, larger, contrast vs low, smaller, retention); all other
+    # series are neutral and are separated by shade, marker or line style.
+    semantic = {
+        "screen_physchem": "Seaweed",
+        "screen_patristic": "Amber",
+        "screen_structural": "Aster",
+        "high": "Dragon",
+        "low": "Aegean",
+        "neutral": "Chateau",
+        "neutral_mid": "Bark",
+        "neutral_dark": "Forest",
+        "neutral_alt": "Taupe",
+        "focal": "Lime",
+        "warning": "Canary",
+        # Second member of a categorical pair (e.g. GRAVY vs pI); unused elsewhere.
+        "property_alt": "Rose",
+    }
     return {
         **{k: COLORS[v] for k, v in roles.items()},
+        **{k: COLORS[v] for k, v in semantic.items()},
         "perip_cmap": LinearSegmentedColormap.from_list(
             "publication-count", [BACKGROUND, COLORS["Lapis"]]
+        ),
+        # Counts, densities and distances carry no direction, so they use a neutral ramp.
+        "count_cmap": LinearSegmentedColormap.from_list(
+            "publication-neutral-count", [BACKGROUND, COLORS["Forest"]]
         ),
     }
 

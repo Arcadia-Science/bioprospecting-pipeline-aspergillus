@@ -116,7 +116,14 @@ def build_coverage(root: Path, base: dict, audit: dict) -> tuple[dict, str]:
         "NovelTree membership counts. Species denominators are original submitted-cohort "
         "accession memberships, before member filtering; they are not all downloaded proteomes.",
     ]
-    for name, caption in zip((*FIGURES, OVERVIEW), (*captions, OVERVIEW_CAPTION), strict=True):
+    not_screened = stats["submitted_ogs"] - stats["gate_passed_ogs"]
+    no_assignment = stats["histograms"]["base_domains_per_og"].get("0", 0)
+    overview_caption = OVERVIEW_CAPTION.format(
+        not_screened=not_screened,
+        no_assignment=no_assignment,
+        assigned_not_comparable=not_screened - no_assignment,
+    )
+    for name, caption in zip((*FIGURES, OVERVIEW), (*captions, overview_caption), strict=True):
         svg = root / "figures" / f"{name}.svg"
         encoded = base64.b64encode(svg.read_bytes()).decode()
         panel += (

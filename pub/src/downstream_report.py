@@ -90,9 +90,9 @@ def build_downstream(root):
         ],
         [
             [
-                "Property-rank contrast"
+                "Similar sequences, larger property differences"
                 if k == "divergent_properties"
-                else "Property-rank retention",
+                else "Divergent sequences, smaller property differences",
                 f"{r['pairs']:,} / {r['eligible_sequence_structure_pairs']:,}",
                 r["member_domains"],
                 r["families"],
@@ -118,7 +118,8 @@ def build_downstream(root):
         "scores are not negative tests. The zero combination is accounted for below.",
         "Each point is a pair of quality-checked domains. Identity is matches in the saved "
         "domain MSA divided by the shorter ungapped length; TM averages both chain "
-        "normalizations. Color is mean absolute midrank difference across six properties. "
+        "normalizations. Color is mean absolute midrank difference across six properties; "
+        "darker points are more different. "
         f"Red squares: identity ≥{cfg['similar_sequence_min']} and TM ≥"
         f"{cfg['similar_structure_min']}, with positive property distance at or above "
         f"quantile {cfg['property_far_quantile']}. Blue diamonds: identity ≤"
@@ -148,7 +149,7 @@ def build_downstream(root):
             "Quality-checked members",
             "Pairs",
             "Similar sequence/structure; different properties",
-            "Divergent sequence; retained structure/properties",
+            "Divergent sequences; similar structure and smaller property differences",
         ],
         [
             [
@@ -164,7 +165,12 @@ def build_downstream(root):
     panel += "<details><summary>Highest-ranked example pairs and raw property differences</summary>"
     for case in stats["cases"]:
         for kind, examples in case["examples"].items():
-            panel += f'<h3>{case["og"]} · {kind.replace("_"," ")}</h3>'
+            label = (
+                "Similar sequences, larger property differences"
+                if kind == "divergent_properties"
+                else "Divergent sequences, smaller property differences"
+            )
+            panel += f'<h3>{case["og"]} · {label}</h3>'
             panel += html_table(
                 [
                     "Pair",
@@ -188,7 +194,12 @@ def build_downstream(root):
             )
     panel += "<h3>TM-threshold sensitivity (other criteria fixed)</h3>"
     panel += html_table(
-        ["OG", "Minimum TM", "Property contrast pairs", "Property retention pairs"],
+        [
+            "OG",
+            "Minimum TM",
+            "Similar sequences, larger property differences",
+            "Divergent sequences, smaller property differences",
+        ],
         [
             [c["og"], row["tm_min"], row["divergent_properties"], row["retained_properties"]]
             for c in stats["cases"]

@@ -71,7 +71,7 @@ def make_coverage_figures(
 
     box(0.11, 0.80, "Inferred", c["noveltree_families"], style["nonoutlier"])
     box(0.35, 0.80, "Submitted", c["submitted"], style["nonoutlier"])
-    box(0.59, 0.80, "Domain gate passed", c["gate_passed"], style["tm_kept"])
+    box(0.59, 0.80, "Domain gate passed", c["gate_passed"], style["neutral_dark"])
     arrow((0.20, 0.80), (0.26, 0.80))
     arrow((0.45, 0.80), (0.48, 0.80))
     ax.text(
@@ -103,7 +103,7 @@ def make_coverage_figures(
     )
     for m, y in zip(MODALITIES, [0.82, 0.54, 0.26], strict=True):
         n = sum(row[m + "_scored_memberships"] > 0 for row in ledger)
-        box(0.89, y, LABELS[m], n, style["tm_kept"])
+        box(0.89, y, LABELS[m], n, style["screen_" + m])
         arrow((0.70, 0.76), (0.79, y))
     ax.set_title(
         "A  Family accounting · right-hand branches have at least one finite score",
@@ -144,7 +144,7 @@ def make_coverage_figures(
     cov = stats["residue_coverage"]
     for name, label, color in [
         ("all_domains", "All assigned domains", style["nonoutlier"]),
-        ("unambiguous_domains", "Unambiguous domains", style["tm_kept"]),
+        ("unambiguous_domains", "Unambiguous domains", style["neutral_dark"]),
     ]:
         counts = np.array(cov[name])
         values = 100 * counts / counts.sum()
@@ -174,9 +174,9 @@ def make_coverage_figures(
 
     fig, axes = plt.subplots(2, 2, figsize=(12, 8), layout="constrained")
     groups = [
-        ("Scored", ["scored"], style["tm_kept"]),
-        ("Length filtered", ["length_filtered"], style["qc_hist_b"]),
-        ("Ambiguous only", ["ambiguous_only"], style["qc_hist_c"]),
+        ("Scored", ["scored"], style["neutral_dark"]),
+        ("Length filtered", ["length_filtered"], style["neutral_mid"]),
+        ("Ambiguous only", ["ambiguous_only"], style["neutral_alt"]),
         ("Gate closed", ["gate_closed"], style["axis_zero"]),
         (
             "Other unavailable",
@@ -212,7 +212,7 @@ def make_coverage_figures(
         ("gate_open", "Domain gate passed", style["axis_zero"]),
         *[
             (m + "_scored_memberships", LABELS[m], style[k])
-            for m, k in zip(MODALITIES, ["tm_kept", "qc_hist_b", "qc_hist_c"], strict=True)
+            for m, k in zip(MODALITIES, ["screen_" + m for m in MODALITIES], strict=True)
         ],
     ]:
         values = [100 * sum(bool(r[key]) for r in b) / len(b) if b else np.nan for b in bins]
@@ -250,7 +250,9 @@ def make_coverage_figures(
     axes[0, 1].legend(frameon=False, fontsize=15)
     species = stats["per_species"]
     for m, color in zip(
-        MODALITIES, [style["tm_kept"], style["qc_hist_b"], style["qc_hist_c"]], strict=True
+        MODALITIES,
+        [style["screen_physchem"], style["screen_patristic"], style["screen_structural"]],
+        strict=True,
     ):
         x = [r["original_parent_memberships"] for r in species]
         y = [

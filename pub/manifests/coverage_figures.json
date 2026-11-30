@@ -1,15 +1,15 @@
 {
   "code": {
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
-    "coverage.py": "985fc122d59e142cf758f9faa19c7d30bd4251328078604b703f13e61c2578d2",
-    "coverage_figures.py": "c95d93627e35cd37b2b28f9232bd035de95d0826e33905b4aa6b27472110bf08",
-    "coverage_report.py": "4ccbb3371f4303d7991182a2250660ddcb281e04cd6c3508c5eeeabc965c196c",
+    "coverage.py": "acfc5dde9e8b1282a4413430a68ded39af8eb865956023951be3591a35b44550",
+    "coverage_figures.py": "16831e4bda215255f588bacbad488afc055f0da862607d28d6a4faeb0e4b99b3",
+    "coverage_report.py": "ff7a0407d024df2a209bba0be1019b43d1effa767eccdf3f41cceeac8109fd94",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
-    "noveltree_figures.py": "9d062271239c343953c3647bcb659992d275523597d3ec4e8b9efb5d68944794",
-    "overview_figure.py": "8c18f7d0c33c33346e186f34e2d5cf3094eca17403bde5095fda092a8e7f988c",
-    "plot_export.py": "464622576e0411f3a7444638014dc339dede12f51756344dffaf47b620875186",
+    "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
+    "overview_figure.py": "1c676f3853d0521070fbcf8c254d19f59f19fe825259ea0144423ba2c5fc1f31",
+    "plot_export.py": "a0eddaea08000ecade485facac047190ccbe5518b6793bd3f38daf42e468ce15",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
-    "style.py": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe"
+    "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
   "environment": {
     "biopython": "1.86",
@@ -21,52 +21,52 @@
   },
   "figure_files": {
     "coverage-analysis-availability.pdf": {
-      "bytes": 26125,
-      "sha256": "b4db4dca3a83bbdf5ee6bccff7a54d4725b59abb9ee48bc6f95a9140e3b5b297"
+      "bytes": 26150,
+      "sha256": "df386cb461bd1b4c9c0a8756b406d99e1b74408e22efc42bb365f152f0d59476"
     },
     "coverage-analysis-availability.png": {
-      "bytes": 136057,
-      "sha256": "92e6e5ef37a3a2ecde33413ed0b8421dbbeafab222b560735da473e2804eee45"
+      "bytes": 136622,
+      "sha256": "bca187cb257e1a48f64a18b79bc273a243d07b7efec0e3861a5a5c9ea8f80952"
     },
     "coverage-analysis-availability.svg": {
-      "bytes": 146309,
-      "sha256": "4ca6612ad285a9e1dc948908097b3dc01978d36babc8c88243f85b98e57d4d8b"
+      "bytes": 146984,
+      "sha256": "382c389bf52a3943cc22795f633d471050def270f35ecb2a71f346d0b3aebc49"
     },
     "coverage-cohort-flow.pdf": {
-      "bytes": 14605,
-      "sha256": "74d9aab43a973821d28fc49c90477e59aacfbbf173e8c4eb1018dfc3e031bbd2"
+      "bytes": 14634,
+      "sha256": "e840638e8f2d627fd3db37b07515f5b2afa9ed1b83b4c66e39948ae1d73dce01"
     },
     "coverage-cohort-flow.png": {
-      "bytes": 64179,
-      "sha256": "330c94f8fc07b584c5e6ae6863078e2c998686e13ed717ff861ac96a3a672312"
+      "bytes": 64111,
+      "sha256": "7e1882c66f9c1f25f1f8bf3c9b4afdc002a5209b1232b8a3319a4ebdb7096b85"
     },
     "coverage-cohort-flow.svg": {
       "bytes": 69250,
-      "sha256": "9a27793a23746be7c5864873f4733af6dd384d60f7f532b93ddea1eeabe8d5a2"
+      "sha256": "89bfa1eb492a3f49bf714d92e6ee32a6481897b225428179eddc215b601ba14f"
     },
     "coverage-domain-organization.pdf": {
-      "bytes": 20439,
-      "sha256": "f272eb639a92d2fbb6f2f0707ad5698c94607c6d88b5a8014e3984eb96a5b9e3"
+      "bytes": 20517,
+      "sha256": "84925d12ed804ac0899c6bdcf880dedf9dcabb90599175c816878f2af8e6bf5e"
     },
     "coverage-domain-organization.png": {
-      "bytes": 83649,
-      "sha256": "d1fba23ce9ccd37ad9b2e7a305b2196c5bdc7e9157189d3eb6929dc93039960e"
+      "bytes": 84000,
+      "sha256": "784af567ad248378b353777fc5e7fedd966d992259525b9054519ca167f4510e"
     },
     "coverage-domain-organization.svg": {
-      "bytes": 116330,
-      "sha256": "0111e51501c0c9a2a838ffe36770b79e446b5bacd52b43b3e2a7fc50eab2e44f"
+      "bytes": 116972,
+      "sha256": "f36797445dfcd3c9fb4614370d140f2c0cc60b9e1159c8954a9d0ec39323f302"
     },
     "dataset-overview.pdf": {
-      "bytes": 32411,
-      "sha256": "f40629080aafe672a9f477da3e53920857df6695ec5a2f35af336b5429f184db"
+      "bytes": 32587,
+      "sha256": "168a7c3611966bf65afb449ed72abd2d133291180b80f716a44b2d07979eab74"
     },
     "dataset-overview.png": {
-      "bytes": 124765,
-      "sha256": "215c517e11386f710501be9f5acfa1ec9a5162fbaa1b124eebadd4bae26a9d72"
+      "bytes": 127060,
+      "sha256": "d62ccc8dede94c87a4430c5e56776d0cc8547c56d9d7d99c32a8cd356618bf07"
     },
     "dataset-overview.svg": {
-      "bytes": 206467,
-      "sha256": "c71ec67f6ebb285a0b5c77e67e5015c03bd4343e7da191dbf121cf0ba65ff801"
+      "bytes": 207880,
+      "sha256": "e344209690df27d62900d9ddae2fb94b625fe3de70a4484bd9da73e3f15594cd"
     }
   },
   "font_sha256": {
@@ -88,9 +88,9 @@
     "asp_core.artifacts": "16c4767639e2408d223c195ebcfebae40244273f7ac2e9d275e6a9522336b0b9",
     "asp_core.context": "bc5ddef83867ef437b33502c225644093a1e72d977ad56cca4932d57abc58c0f"
   },
-  "shared_style_sha256": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe",
+  "shared_style_sha256": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6",
   "source_lock_sha256": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
-  "stats_sha256": "fa27303baef5c898d71dd5200b6c1857ab9d8cc49e242c6eee89bdc2eb999372",
+  "stats_sha256": "a78bce86e2fb9e9c5cd26add05b0bc4cadcce07c9274be7ae4590cee5a715d00",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
     "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",

@@ -194,6 +194,7 @@ def analyze_coverage(base: dict, novel: dict, inputs: dict) -> tuple[dict, list[
             "members_per_base_domain",
             "cath_labels",
             "base_domains_per_og",
+            "base_domains_per_screened_og",
             "comparable_domains_per_og",
         )
     }
@@ -237,7 +238,10 @@ def analyze_coverage(base: dict, novel: dict, inputs: dict) -> tuple[dict, list[
             hist["members_per_base_domain"].update(counts.values())
             # Distinct base domains per family, and those meeting the comparison gate.
             hist["comparable_domains_per_og"][sum(v >= gate_min for v in counts.values())] += 1
-        hist["base_domains_per_og"][len({base_domain(d) for _, d in manifest})] += 1
+        assigned_domains = len({base_domain(d) for _, d in manifest})
+        hist["base_domains_per_og"][assigned_domains] += 1
+        if og in passed:
+            hist["base_domains_per_screened_og"][assigned_domains] += 1
         complete = rows(inputs["complete"][og]) if og in inputs["complete"] else []
         complete_ids = set()
         for row in complete:

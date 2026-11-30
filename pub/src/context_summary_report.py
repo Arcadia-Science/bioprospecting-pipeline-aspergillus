@@ -41,7 +41,7 @@ def make_figure(root, stats):
         }
     )
     fig, axes = plt.subplots(2, 2, figsize=(12.5, 8), gridspec_kw={"width_ratios": [1.25, 1]})
-    colors = [style["tm_kept"], style["bound_line"], style["outlier_both"]]
+    colors = [style["low"], style["bound_line"], style["high"]]
     labels = [
         f"{g['og']} / {g['domain']}\n{g['counts']['analyzed_pairs']:,} pairs"
         for g in stats["groups"]
@@ -104,7 +104,7 @@ def make_figure(root, stats):
             d = g["change_in_absolute_difference"]
             if d["median"] is not None:
                 ax.plot([d["p05"], d["p95"]], [y, y], color=style["nonoutlier"], linewidth=3)
-                ax.plot(d["median"], y, "o", color=style["tm_kept"], markersize=6)
+                ax.plot(d["median"], y, "o", color=style["neutral_dark"], markersize=6)
         ax.set(
             yticks=positions,
             yticklabels=[],
@@ -162,7 +162,7 @@ def build_context_summary(root):
     panel += (
         "<p>These three exact-domain cohorts were chosen for the preceding examples. Here every "
         "eligible observed pair enters, regardless of sequence/TM similarity or its earlier "
-        "contrast/retention flag. Members retain the broad-screen eligibility rules; full-length "
+        "pair-pattern flag. Members retain the broad-screen eligibility rules; full-length "
         "warnings and missing properties exclude pairs. Both properties use the same pairs. "
         "These are selected-family summaries, not run-wide estimates. Full-model confidence "
         "was checked for the example endpoints, not every member summarized here.</p>"

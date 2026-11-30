@@ -3,12 +3,12 @@
   "code": {
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
-    "noveltree_figures.py": "9d062271239c343953c3647bcb659992d275523597d3ec4e8b9efb5d68944794",
+    "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
     "noveltree_report.py": "1110087eaf22a246640cc057955b0fbaa86ccb426361bc568552674ae95fdf6d",
-    "plot_export.py": "464622576e0411f3a7444638014dc339dede12f51756344dffaf47b620875186",
+    "plot_export.py": "a0eddaea08000ecade485facac047190ccbe5518b6793bd3f38daf42e468ce15",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
-    "style.py": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe"
+    "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
   "environment": {
     "biopython": "1.86",
@@ -19,28 +19,28 @@
   },
   "figure_files": {
     "noveltree-occupancy-copy.pdf": {
-      "bytes": 19242,
-      "sha256": "d686854f82553410394cb78f47836617ba6a0948e0831c9edf512bb99c0d438b"
+      "bytes": 19406,
+      "sha256": "5e068734ddffac1b00b948e64c71aae40d15ed768de8a4b8096952b030b7f267"
     },
     "noveltree-occupancy-copy.png": {
-      "bytes": 21805,
-      "sha256": "9bb2a46251a9e43f1af8049dee6d51e80ddc92f530084ea69321491b30ecd437"
+      "bytes": 22460,
+      "sha256": "0d935481ba1da8b07109bcf732f144eac88d45f2c5f2c02cecfd1a3174d78980"
     },
     "noveltree-occupancy-copy.svg": {
-      "bytes": 95181,
-      "sha256": "5e3b51b7292d25213693652e1d76820ac1bd3ca6200e9edece8de04a8260f763"
+      "bytes": 95609,
+      "sha256": "9645032b08ea908e884b390c4aa255de5f06bcfa0fe3e58c18d9e070b4d44eae"
     },
     "noveltree-species-sampling.pdf": {
-      "bytes": 31032,
-      "sha256": "f1a2813e1b63b94f8abef978d1e17d381ba3a384396d1c3bb05bedf700504230"
+      "bytes": 31042,
+      "sha256": "e55fc2f4ef0e90fff808e300cc7af6c8eb626ac168ac149776c8d67a5359d5c7"
     },
     "noveltree-species-sampling.png": {
-      "bytes": 193639,
-      "sha256": "c23444f8cd46c96138854dc9298b49bb8840c516c1661e0769796ff849053b5f"
+      "bytes": 193255,
+      "sha256": "acb5411b0f84406ac4849b661179eae3899f9a5bccd4c6e3fa8348c74e913a8e"
     },
     "noveltree-species-sampling.svg": {
       "bytes": 226125,
-      "sha256": "955c07846e55350c6833ab0a23f055f45880b86433a2a9398a8e7f8aacc9ec96"
+      "sha256": "e7fa1d2b0c3052af4ad11d6f12a2b6f80495b69e5202ea0bdcfaba3136fda660"
     }
   },
   "font_sha256": {
@@ -56,7 +56,7 @@
   },
   "noveltree_source_lock_sha256": "9a6581af9f350f4bbe7ed8b587030c25458c68881bcc50cb9a5e6b75d68d731d",
   "schema_version": 1,
-  "shared_style_sha256": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe",
+  "shared_style_sha256": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6",
   "source_ids": {
     "base": [
       "families",

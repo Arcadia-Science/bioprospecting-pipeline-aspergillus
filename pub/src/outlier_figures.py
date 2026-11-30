@@ -44,7 +44,7 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
             "axes.spines.right": False,
         }
     )
-    colors = [style[k] for k in ("tm_kept", "qc_hist_b", "qc_hist_c")]
+    colors = [style[k] for k in ("screen_physchem", "screen_patristic", "screen_structural")]
     files = []
     modalities = stats["modalities"]
     comma = FuncFormatter(lambda v, _: f"{v:,.0f}")
@@ -112,13 +112,13 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
     deviations.barh(
         y_features,
         [-percent(data[k]["flagged_low"], data[k]["flagged_available"]) for k, _, _ in features],
-        color=style["outlier_secondary"],
+        color=style["low"],
         label="Low (z ≤ −2)",
     )
     deviations.barh(
         y_features,
         [percent(data[k]["flagged_high"], data[k]["flagged_available"]) for k, _, _ in features],
-        color=style["outlier_z"],
+        color=style["high"],
         label="High (z ≥ 2)",
     )
     deviations.set(
@@ -205,7 +205,7 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
                 ax.plot(values[indices], 100 * (indices + 1) / len(values), color=color)
             ax.set(ylim=(0, 101), ylabel="Cumulative memberships (%)")
         axes[0, i].axvline(
-            stats["threshold"], linestyle="--", color=style["outlier_z"], label="Flag: z ≥3.5"
+            stats["threshold"], linestyle="--", color=style["neutral_dark"], label="Flag: z ≥3.5"
         )
         axes[0, i].set(
             xscale="symlog",
@@ -232,9 +232,9 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
     fig, axes = plt.subplots(1, 3, figsize=(14, 5.5), layout="constrained")
     left = np.zeros(3)
     for state, label, color in [
-        ("both_flag", "Both scales", style["outlier_both"]),
-        ("original_only", "Original only", style["outlier_z"]),
-        ("rescaled_only", "Rescaled only", style["outlier_secondary"]),
+        ("both_flag", "Both scales", style["neutral_dark"]),
+        ("original_only", "Original only", style["neutral_mid"]),
+        ("rescaled_only", "Rescaled only", style["neutral"]),
     ]:
         values = [
             percent(
@@ -303,7 +303,7 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
     fig, ax = plt.subplots(figsize=(10, 9), layout="constrained")
     for offset, prefix, label, color in [
         (-0.15, "all_", "All physicochemically scored", style["nonoutlier"]),
-        (0.15, "flagged_", "Physicochemical flags", style["outlier_both"]),
+        (0.15, "flagged_", "Physicochemical flags", style["screen_physchem"]),
     ]:
         ax.barh(
             y_features + offset,

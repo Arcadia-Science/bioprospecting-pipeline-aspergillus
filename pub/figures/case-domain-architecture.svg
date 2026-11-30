@@ -58,41 +58,41 @@ L 882.23301 203.440204
    </g>
    <g id="PolyCollection_1">
     <defs>
-     <path id="mb3fd02d67a" d="M 298.003149 -824.193893 
+     <path id="m637a13315c" d="M 298.003149 -824.193893 
 L 298.003149 -812.030025 
 L 810.204671 -812.030025 
 L 810.204671 -824.193893 
 z
-" style="stroke: #ffffff"/>
+" style="stroke: #596f74; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#p4e285b89c3)">
-     <use xlink:href="#mb3fd02d67a" x="0" y="950" style="fill: #c85152; stroke: #ffffff"/>
+     <use xlink:href="#m637a13315c" x="0" y="950" style="fill: #97cd78; stroke: #596f74; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="PolyCollection_2">
     <defs>
-     <path id="m39a6281bba" d="M 298.003149 -788.417812 
+     <path id="m6f2b9d36ce" d="M 298.003149 -788.417812 
 L 298.003149 -776.253944 
 L 810.204671 -776.253944 
 L 810.204671 -788.417812 
 z
-" style="stroke: #ffffff"/>
+" style="stroke: #ffffff; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#p4e285b89c3)">
-     <use xlink:href="#m39a6281bba" x="0" y="950" style="fill: #5088c5; stroke: #ffffff"/>
+     <use xlink:href="#m6f2b9d36ce" x="0" y="950" style="fill: #8f8885; stroke: #ffffff; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="PolyCollection_3">
     <defs>
-     <path id="mf4ee62e1ca" d="M 298.003149 -752.64173 
+     <path id="m47f84b9cc9" d="M 298.003149 -752.64173 
 L 298.003149 -740.477863 
 L 810.204671 -740.477863 
 L 810.204671 -752.64173 
 z
-" style="stroke: #ffffff"/>
+" style="stroke: #ffffff; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#p4e285b89c3)">
-     <use xlink:href="#mf4ee62e1ca" x="0" y="950" style="fill: #7a77ab; stroke: #ffffff"/>
+     <use xlink:href="#m47f84b9cc9" x="0" y="950" style="fill: #8f8885; stroke: #ffffff; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="matplotlib.axis_1">
@@ -178,8 +178,8 @@ L -3.6 0
       </g>
      </g>
      <g id="publication-body-18">
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(184.054688 130.672806)">A0A5N5WQN2</text>
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(178.183594 145.846713)">Focal candidate</text>
+      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(184.054688 130.627103)">A0A5N5WQN2</text>
+      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(196.185937 145.910697)">Focal protein</text>
      </g>
     </g>
     <g id="ytick_2">
@@ -245,67 +245,67 @@ L 877.546695 401.997455
    </g>
    <g id="PolyCollection_4">
     <defs>
-     <path id="ma00471b41e" d="M 391.341554 -625.636641 
+     <path id="mc3389f8fcc" d="M 391.341554 -625.636641 
 L 391.341554 -613.472774 
 L 622.728338 -613.472774 
 L 622.728338 -625.636641 
 z
-" style="stroke: #f28360"/>
+" style="stroke: #f7b846; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#pa0f445db05)">
-     <use xlink:href="#ma00471b41e" x="0" y="950" style="fill: #c85152; stroke: #f28360"/>
+     <use xlink:href="#mc3389f8fcc" x="0" y="950" style="fill: #97cd78; stroke: #f7b846; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="PolyCollection_5">
     <defs>
-     <path id="mfee57979a9" d="M 300.544208 -589.86056 
+     <path id="m54b5626e2f" d="M 300.544208 -589.86056 
 L 300.544208 -577.696692 
 L 524.90152 -577.696692 
 L 524.90152 -589.86056 
 z
-" style="stroke: #ffffff"/>
+" style="stroke: #ffffff; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#pa0f445db05)">
-     <use xlink:href="#mfee57979a9" x="0" y="950" style="fill: #5088c5; stroke: #ffffff"/>
+     <use xlink:href="#m54b5626e2f" x="0" y="950" style="fill: #8f8885; stroke: #ffffff; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="PolyCollection_6">
     <defs>
-     <path id="m08dc659b17" d="M 524.90152 -589.86056 
+     <path id="md116b91180" d="M 524.90152 -589.86056 
 L 524.90152 -577.696692 
 L 635.615703 -577.696692 
 L 635.615703 -589.86056 
 z
-" style="stroke: #ffffff"/>
+" style="stroke: #ffffff; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#pa0f445db05)">
-     <use xlink:href="#m08dc659b17" x="0" y="950" style="fill: #ebede8; stroke: #ffffff"/>
+     <use xlink:href="#md116b91180" x="0" y="950" style="fill: #ebede8; stroke: #ffffff; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="PolyCollection_7">
     <defs>
-     <path id="m81ad307abd" d="M 294.686315 -554.084478 
+     <path id="m879c86f550" d="M 294.686315 -554.084478 
 L 294.686315 -541.920611 
 L 518.457838 -541.920611 
 L 518.457838 -554.084478 
 z
-" style="stroke: #ffffff"/>
+" style="stroke: #ffffff; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#pa0f445db05)">
-     <use xlink:href="#m81ad307abd" x="0" y="950" style="fill: #7a77ab; stroke: #ffffff"/>
+     <use xlink:href="#m879c86f550" x="0" y="950" style="fill: #8f8885; stroke: #ffffff; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="PolyCollection_8">
     <defs>
-     <path id="m7f5a128c01" d="M 518.457838 -554.084478 
+     <path id="m136ef64a62" d="M 518.457838 -554.084478 
 L 518.457838 -541.920611 
 L 632.686756 -541.920611 
 L 632.686756 -554.084478 
 z
-" style="stroke: #ffffff"/>
+" style="stroke: #ffffff; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#pa0f445db05)">
-     <use xlink:href="#m7f5a128c01" x="0" y="950" style="fill: #ebede8; stroke: #ffffff"/>
+     <use xlink:href="#m136ef64a62" x="0" y="950" style="fill: #ebede8; stroke: #ffffff; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="matplotlib.axis_3">
@@ -381,8 +381,8 @@ z
       </g>
      </g>
      <g id="publication-body-45">
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(188.029687 329.230058)">A0A0F8WL86</text>
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(178.183594 344.403964)">Focal candidate</text>
+      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(188.029687 329.184355)">A0A0F8WL86</text>
+      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(196.185937 344.467949)">Focal protein</text>
      </g>
     </g>
     <g id="ytick_5">
@@ -448,80 +448,80 @@ L 882.23301 600.554707
    </g>
    <g id="PolyCollection_9">
     <defs>
-     <path id="m757850e215" d="M 317.036724 -427.079389 
+     <path id="maa02a927c2" d="M 317.036724 -427.079389 
 L 317.036724 -414.915522 
 L 521.743352 -414.915522 
 L 521.743352 -427.079389 
 z
-" style="stroke: #ffffff"/>
+" style="stroke: #ffffff; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#p07d9dfb06a)">
-     <use xlink:href="#m757850e215" x="0" y="950" style="fill: #ebede8; stroke: #ffffff"/>
+     <use xlink:href="#maa02a927c2" x="0" y="950" style="fill: #ebede8; stroke: #ffffff; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="PolyCollection_10">
     <defs>
-     <path id="m8dda0408b3" d="M 521.743352 -427.079389 
+     <path id="md9afd050bc" d="M 521.743352 -427.079389 
 L 521.743352 -414.915522 
 L 802.4103 -414.915522 
 L 802.4103 -427.079389 
 z
-" style="stroke: #ffffff"/>
+" style="stroke: #596f74; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#p07d9dfb06a)">
-     <use xlink:href="#m8dda0408b3" x="0" y="950" style="fill: #c85152; stroke: #ffffff"/>
+     <use xlink:href="#md9afd050bc" x="0" y="950" style="fill: #97cd78; stroke: #596f74; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="PolyCollection_11">
     <defs>
-     <path id="mc60dec5228" d="M 299.012241 -391.303308 
+     <path id="mc212f7cce6" d="M 299.012241 -391.303308 
 L 299.012241 -379.13944 
 L 560.367244 -379.13944 
 L 560.367244 -391.303308 
 z
-" style="stroke: #ffffff"/>
+" style="stroke: #ffffff; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#p07d9dfb06a)">
-     <use xlink:href="#mc60dec5228" x="0" y="950" style="fill: #ebede8; stroke: #ffffff"/>
+     <use xlink:href="#mc212f7cce6" x="0" y="950" style="fill: #ebede8; stroke: #ffffff; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="PolyCollection_12">
     <defs>
-     <path id="m47122cbc38" d="M 570.666948 -391.303308 
+     <path id="m9b01166ec9" d="M 570.666948 -391.303308 
 L 570.666948 -379.13944 
 L 824.297172 -379.13944 
 L 824.297172 -391.303308 
 z
-" style="stroke: #ffffff"/>
+" style="stroke: #ffffff; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#p07d9dfb06a)">
-     <use xlink:href="#m47122cbc38" x="0" y="950" style="fill: #5088c5; stroke: #ffffff"/>
+     <use xlink:href="#m9b01166ec9" x="0" y="950" style="fill: #8f8885; stroke: #ffffff; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="PolyCollection_13">
     <defs>
-     <path id="m3a73b1bbce" d="M 305.449557 -355.527226 
+     <path id="mfbd1acea4a" d="M 305.449557 -355.527226 
 L 305.449557 -343.363359 
 L 601.566062 -343.363359 
 L 601.566062 -355.527226 
 z
-" style="stroke: #ffffff"/>
+" style="stroke: #ffffff; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#p07d9dfb06a)">
-     <use xlink:href="#m3a73b1bbce" x="0" y="950" style="fill: #ebede8; stroke: #ffffff"/>
+     <use xlink:href="#mfbd1acea4a" x="0" y="950" style="fill: #ebede8; stroke: #ffffff; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="PolyCollection_14">
     <defs>
-     <path id="md7aa617c6e" d="M 601.566062 -355.527226 
+     <path id="m117a105763" d="M 601.566062 -355.527226 
 L 601.566062 -343.363359 
 L 850.046433 -343.363359 
 L 850.046433 -355.527226 
 z
-" style="stroke: #ffffff"/>
+" style="stroke: #ffffff; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#p07d9dfb06a)">
-     <use xlink:href="#md7aa617c6e" x="0" y="950" style="fill: #7a77ab; stroke: #ffffff"/>
+     <use xlink:href="#m117a105763" x="0" y="950" style="fill: #8f8885; stroke: #ffffff; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="matplotlib.axis_5">
@@ -597,8 +597,8 @@ z
       </g>
      </g>
      <g id="publication-body-72">
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(185.465625 527.78731)">A0A5N5WKP0</text>
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(178.183594 542.961216)">Focal candidate</text>
+      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(185.465625 527.741607)">A0A5N5WKP0</text>
+      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(196.185937 543.025201)">Focal protein</text>
      </g>
     </g>
     <g id="ytick_8">
@@ -664,41 +664,41 @@ L 882.23301 799.111959
    </g>
    <g id="PolyCollection_15">
     <defs>
-     <path id="md442cb2578" d="M 295.768503 -228.522137 
+     <path id="m103da079bf" d="M 295.768503 -228.522137 
 L 295.768503 -216.35827 
 L 743.78893 -216.35827 
 L 743.78893 -228.522137 
 z
-" style="stroke: #ffffff"/>
+" style="stroke: #596f74; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#peee3cc6811)">
-     <use xlink:href="#md442cb2578" x="0" y="950" style="fill: #c85152; stroke: #ffffff"/>
+     <use xlink:href="#m103da079bf" x="0" y="950" style="fill: #97cd78; stroke: #596f74; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="PolyCollection_16">
     <defs>
-     <path id="mc4e009520a" d="M 359.22204 -192.746056 
+     <path id="m4bfc5ba244" d="M 359.22204 -192.746056 
 L 359.22204 -180.582188 
 L 876.464506 -180.582188 
 L 876.464506 -192.746056 
 z
-" style="stroke: #ffffff"/>
+" style="stroke: #ffffff; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#peee3cc6811)">
-     <use xlink:href="#mc4e009520a" x="0" y="950" style="fill: #5088c5; stroke: #ffffff"/>
+     <use xlink:href="#m4bfc5ba244" x="0" y="950" style="fill: #8f8885; stroke: #ffffff; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="PolyCollection_17">
     <defs>
-     <path id="m68b8c45f13" d="M 351.530702 -156.969975 
+     <path id="mfd99e86cb4" d="M 351.530702 -156.969975 
 L 351.530702 -144.806107 
 L 872.618837 -144.806107 
 L 872.618837 -156.969975 
 z
-" style="stroke: #ffffff"/>
+" style="stroke: #ffffff; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#peee3cc6811)">
-     <use xlink:href="#m68b8c45f13" x="0" y="950" style="fill: #7a77ab; stroke: #ffffff"/>
+     <use xlink:href="#mfd99e86cb4" x="0" y="950" style="fill: #8f8885; stroke: #ffffff; stroke-width: 1.5"/>
     </g>
    </g>
    <g id="matplotlib.axis_7">
@@ -774,8 +774,8 @@ z
       </g>
      </g>
      <g id="publication-body-99">
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(195.121875 726.344562)">A0A1L9U1Q5</text>
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(178.183594 741.518468)">Focal candidate</text>
+      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(195.121875 726.298859)">A0A1L9U1Q5</text>
+      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(196.185937 741.582453)">Focal protein</text>
      </g>
     </g>
     <g id="ytick_11">
@@ -817,27 +817,27 @@ L 900 817
   </g>
   <g id="legend_1">
    <g id="patch_14">
-    <path d="M 257.080859 933.619531 
-L 287.080859 933.619531 
-L 287.080859 923.119531 
-L 257.080859 923.119531 
+    <path d="M 259.517188 933.619531 
+L 289.517188 933.619531 
+L 289.517188 923.119531 
+L 259.517188 923.119531 
 z
 " style="fill: #ebede8; stroke: #b9afa7; stroke-linejoin: miter"/>
    </g>
    <g id="publication-body-109">
-    <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="299.080859" y="933.619531" transform="rotate(-0 299.080859 933.619531)">Other assigned domains</text>
+    <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="301.517188" y="933.619531" transform="rotate(-0 301.517188 933.619531)">Other assigned domains</text>
    </g>
    <g id="patch_15">
-    <path d="M 489.894922 933.619531 
-L 519.894922 933.619531 
-L 519.894922 923.119531 
-L 489.894922 923.119531 
-L 489.894922 933.619531 
+    <path d="M 492.33125 933.619531 
+L 522.33125 933.619531 
+L 522.33125 923.119531 
+L 492.33125 923.119531 
+L 492.33125 933.619531 
 z
-" style="fill: none; stroke: #f28360; stroke-linejoin: miter"/>
+" style="fill: none; stroke: #f7b846; stroke-linejoin: miter"/>
    </g>
    <g id="publication-body-110">
-    <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="531.894922" y="933.619531" transform="rotate(-0 531.894922 933.619531)">Quality warning (orange outline)</text>
+    <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="534.33125" y="933.619531" transform="rotate(-0 534.33125 933.619531)">Quality warning (yellow outline)</text>
    </g>
   </g>
  </g>

@@ -6,46 +6,46 @@
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "case_comparisons.py": "be3fc900e089c0342e94f7d812cff4fb94c3bff52b65c16b538eb4ba25a2488a",
     "case_evidence.py": "7fcc287e2d8cad464658cc92176bc5574fde9a97a48f447151a7ab967cfc29be",
-    "case_figures.py": "8a81f5875b626324f2c021904f53c9f566c30592a64324358282d2082030cc52",
-    "case_report.py": "1aef9c59bdd5364c55165d51f9c300b09f1845f3d97cd00308e411cade4cba1a",
+    "case_figures.py": "783af2e8aa8a023f3b46bb70bb2f2bc468e4301eb457ef09cf0811363bc3e44e",
+    "case_report.py": "977f69ab341410104fa0666b952c958a9948c97c29292e94a326fe7b7610d184",
     "case_selection.py": "7df0ec4330fcedf47884248fd455514e36a0be954820c4ec6088b4b109f00ee8",
     "case_sources.py": "c852fe9cdd6104cd12367ad05b53eef477f3e6549eb9909aedeb4ca2d43ee701",
     "cases.py": "5f977b520f5b193eb60a7cbc7ee8f635fba58e2f87ce196f7ffa57be655cd54b",
     "cohort.py": "9749027adcc4e376044f8bd286160ba044010d866bdd078f13d91741353b82e4",
-    "cohort_report.py": "a0c9efb3315d5b79d951300fe46504d369d0e83d4bd0c77e710ba9c1941b4a27",
+    "cohort_report.py": "8b9803dd82e67f9e45cdfad5d84ccb6a14734d081399d378064116b129109921",
     "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
     "context.py": "7dd3a5d665a399efe028050fe32f358822ccba9347a2a48fa9045dd331664439",
     "context_summary.py": "801195f91d2821fc042182b76161ef85092015759d7185f92ac1863fb0fb563e",
-    "context_summary_report.py": "fedb443cae7e3b900886eb556239401c6a5b09381b364805af80c9c6dd58ccf1",
-    "coverage.py": "985fc122d59e142cf758f9faa19c7d30bd4251328078604b703f13e61c2578d2",
-    "coverage_figures.py": "c95d93627e35cd37b2b28f9232bd035de95d0826e33905b4aa6b27472110bf08",
-    "coverage_report.py": "4ccbb3371f4303d7991182a2250660ddcb281e04cd6c3508c5eeeabc965c196c",
+    "context_summary_report.py": "19282a1dcb307e330cef310c60a4edadd4c34920a80229c3b64c61e534ae847f",
+    "coverage.py": "acfc5dde9e8b1282a4413430a68ded39af8eb865956023951be3591a35b44550",
+    "coverage_figures.py": "16831e4bda215255f588bacbad488afc055f0da862607d28d6a4faeb0e4b99b3",
+    "coverage_report.py": "ff7a0407d024df2a209bba0be1019b43d1effa767eccdf3f41cceeac8109fd94",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "downstream.py": "50bf1c4daf021c6247bcf59071c4c93d069fd5aa68f14ac1a47d04d8993422c7",
-    "downstream_figures.py": "fdfb740e94a4734ebeb81a2cf586d788121566b424a112f8b063af81c924933a",
-    "downstream_report.py": "d88d866846306e75258b3bf13d335aad41cdaa7b431135fb426bbc4f77212270",
+    "downstream_figures.py": "2468b51f36adf0790c0c26a6ff1d5f6b588356f7d27075af57d22ddd5299640a",
+    "downstream_report.py": "a5c28d75d65e673b0e3719910f51697062049047b5fa9bf1234ca652f98fe7ae",
     "figure_bundle.py": "9bcd609ecaa85f1bdcfaa3f8dca929134f6cb8cd2713a9713503d2490c5e5694",
     "fullcontext.py": "e0117f29242caf6ad9d2439ab4f8a4e59f4e11697247903717259742ceffc95d",
-    "fullcontext_report.py": "704058d92510406abfa4854bcf9e08e8f1baa5508bf87fde085ea3b89a4698e9",
+    "fullcontext_report.py": "753af97d61f6213fef08d87fe592922316ad0fdfea1d0c4758e2a8f4ddff238f",
     "fullcontext_sources.py": "92462a2138cd28d7257034f8ada58616e5538bf012768c949f0cb34cc3ae0088",
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
-    "noveltree_figures.py": "9d062271239c343953c3647bcb659992d275523597d3ec4e8b9efb5d68944794",
+    "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
     "noveltree_report.py": "1110087eaf22a246640cc057955b0fbaa86ccb426361bc568552674ae95fdf6d",
     "observation_summary.py": "eff1429496b06ff2546b9877bd784f04a45b34582d7c5f30f42290855e14b013",
-    "outlier_figures.py": "0865d2930e98d283631e89047d2f5eecfeebb63973929d2548b6c253cde24c19",
+    "outlier_figures.py": "b82e6a4623144fe61b3e53d6a66ed1b1eb5cb23874a0273efa5bfef5789dc7f6",
     "outlier_report.py": "4f9a5ceaeb559014d0b474507e37490d71152b73e2f26da323597babf7d0e87c",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
-    "outliers.py": "26e9420be8560602bab2d72caa0cdd75dac7b6d60889217776eb4dd894ba8a66",
-    "overview_figure.py": "8c18f7d0c33c33346e186f34e2d5cf3094eca17403bde5095fda092a8e7f988c",
-    "pair_report.py": "9a49b5a1b1b71fa6b833ec3d9feb1fb008b511bc9efa111c6ce49762a105d7c2",
+    "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
+    "overview_figure.py": "1c676f3853d0521070fbcf8c254d19f59f19fe825259ea0144423ba2c5fc1f31",
+    "pair_report.py": "adaff49ca55138cacd37c3ca9401fc8a0d2866b00d2eef8945fd5f5703acaca5",
     "pair_selection.py": "9cdf8252ff3830854e00c1a60520036684b1ab81d7271991fc5db19929cd9067",
     "pair_sources.py": "065eef23a1ca9e786cf5bcfee93eac42742e4c83926d2b15f12bd48eb1a21c73",
     "pairs.py": "518d6cd835930ee3e74fdaeb2459e396c41bd62ad4e80a9af29c3dd9b7332289",
-    "plot_export.py": "464622576e0411f3a7444638014dc339dede12f51756344dffaf47b620875186",
+    "plot_export.py": "a0eddaea08000ecade485facac047190ccbe5518b6793bd3f38daf42e468ce15",
     "report.py": "b3a4a829dabd869827d5b4762566f7e87bd072acec3e461bb470a9759e026927",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
-    "style.py": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe"
+    "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
   "config_sha256": "34312c8e30073bedee7d17f60d31887d0c4cfa19f64dd5398978b0ef93a82f29",
   "environment": {
@@ -69,28 +69,28 @@
   },
   "figure_files": {
     "case-domain-architecture.pdf": {
-      "bytes": 19195,
-      "sha256": "1474052832a023d275c46c1d08b251de9def97725b24f3349425c332cf6ac992"
+      "bytes": 19166,
+      "sha256": "281c0bbc0edd06bfcf2028a6b61ebf3fe50f8b20d5f45d9ebf2d681aad2406c6"
     },
     "case-domain-architecture.png": {
-      "bytes": 104881,
-      "sha256": "a33d1bba74d76974e45175a3eae293df59d49c1fe328f9d117d3e9e4458311f5"
+      "bytes": 104322,
+      "sha256": "1bb874b7713433178199f079f0322609816e3074fd8d6e796c7b0cd2c951a69a"
     },
     "case-domain-architecture.svg": {
-      "bytes": 95484,
-      "sha256": "9a4b0c12f06eec614100e4553290c7ede619ca43be16d29db1da43461e9c352a"
+      "bytes": 96116,
+      "sha256": "9bdbdabb8ac7d687b671131471d38e2601f449b9169e63ecb5e91e20f2656bba"
     },
     "case-domain-full.pdf": {
-      "bytes": 68795,
-      "sha256": "877831ede6e895e1c4902026ee8f0ae8ce34d4b520cca0005f402096736948f9"
+      "bytes": 76550,
+      "sha256": "a90dba8792beb6793700d84cf4137cbbb1e208b60c58205b1836805175d3a5ed"
     },
     "case-domain-full.png": {
-      "bytes": 140324,
-      "sha256": "fd7e191916c1654101b8fd26d477c9f03e244f633558f7582657fc514d0493c1"
+      "bytes": 141515,
+      "sha256": "0ac57ec955c88ed30a85e42e6732fdbc41d458cfe18240360c9e7e267a4fcfd2"
     },
     "case-domain-full.svg": {
-      "bytes": 212018,
-      "sha256": "b3bee2a13d9643d8e06be8e182c39dd526849bc1d4f3119ea794b0727770fecb"
+      "bytes": 211303,
+      "sha256": "96724218e6d16b5ff5b128f5084f3a4fdfff08605936b1bbf033179773285529"
     },
     "case-property-ranks.pdf": {
       "bytes": 35137,
@@ -105,40 +105,40 @@
       "sha256": "48a45ce48ab72bd8f6bcd92a1c16b54357bf6325b06ff10d50fc1c4b5bfd725c"
     },
     "case-screen-context.pdf": {
-      "bytes": 67990,
-      "sha256": "7846bdb1b1f15e8bcae611a8e8a75c49cee03717074c1b77e7267c4095fb64eb"
+      "bytes": 73751,
+      "sha256": "722d60297bd00ad1f118b41c4c027aa256068c5b8018c22b1db44885ceb50727"
     },
     "case-screen-context.png": {
-      "bytes": 105417,
-      "sha256": "69ef6f2ff534ca8de428cdb1b819cf72e3d43ca407d67006ddfd6898b3192fb3"
+      "bytes": 106384,
+      "sha256": "37d68011c000670e58ff8e49b90ff24648d87e6666c7e3367c914c3d2cf67bc7"
     },
     "case-screen-context.svg": {
-      "bytes": 188182,
-      "sha256": "25c1367a908895602e5a810d3abb67f8cdedf1d7fdfeccac9b6233afa6362e7d"
+      "bytes": 187467,
+      "sha256": "b3fa7bf71f16d4e308c9243b85edffdc258b09b9155ccdba8d6c5887ab6df27e"
     },
     "case-tree-structure.pdf": {
-      "bytes": 26039,
-      "sha256": "10e8c2ae41e4cdb890b241968ffb3343fd959f6ed0769fcdd0f6ef29a745987b"
+      "bytes": 26073,
+      "sha256": "ca627a88d448f11c6b4099681e561beb8783487bd4486133e34d940932a4dafc"
     },
     "case-tree-structure.png": {
-      "bytes": 117563,
-      "sha256": "bba62878292c5992b20978916e94b97bbdb2b8e6a8bb1b427d0ee64a6689bdd8"
+      "bytes": 117634,
+      "sha256": "649591a4cca82d73a7f1d2bdffe02e835f105a1e9a651e1503264983232b6762"
     },
     "case-tree-structure.svg": {
-      "bytes": 121871,
-      "sha256": "02481e310c378a7a4c45d9d124f5826cc15f27eb7cf94ffe63e0f87310ef11a1"
+      "bytes": 122402,
+      "sha256": "1f8ddc795b01ae14c1be5481650616654137908b87ffc052a331e4a8aa0db6e4"
     },
     "case-worked-example.pdf": {
-      "bytes": 46345,
-      "sha256": "171a264cf72f564d9d2e1db9a7d41a58fd9f6ae08777129a56803e2787b3f50c"
+      "bytes": 48293,
+      "sha256": "76f14c9b1dc0567d4d84e1cd0c158b36b148e05019056205615fd3cb3b8eff15"
     },
     "case-worked-example.png": {
-      "bytes": 131370,
-      "sha256": "f9a0c559fbbc9e0cf94ee28611856faf225c2a80eea557e933f612686d926ab4"
+      "bytes": 159104,
+      "sha256": "da5f7c29b3b45b450d7d6c4e18e201e99e92d4df2e57a387b26271015f16e5f7"
     },
     "case-worked-example.svg": {
-      "bytes": 227616,
-      "sha256": "6d50ce4e8f5a0cfc6c6ffcaadb11fa3086f3bd8a9f918a65ac8ea44e910cc215"
+      "bytes": 227984,
+      "sha256": "b4b3fdd221a86619307977e26a28d916473100d9e752c31c50b70b4148e76282"
     }
   },
   "font_sha256": {
@@ -149,8 +149,8 @@
     "AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6"
   },
   "plotting_code": {
-    "noveltree_figures.py": "9d062271239c343953c3647bcb659992d275523597d3ec4e8b9efb5d68944794",
-    "style.py": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe"
+    "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
+    "style.py": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6"
   },
   "schema_version": 1,
   "shared_code": {
@@ -162,7 +162,7 @@
     "aspergillus_bioutility.lib.structure_properties": "50b0484cbcf7b17f45962c1be176afadea2670fe1a5b4fd2d41f67105745bd0b",
     "validation_og_explorer.data": "01195e430d3249ace2c374f20678700e4a946cd6839c34fc9b29cd5e5b07ef5a"
   },
-  "shared_style_sha256": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe",
+  "shared_style_sha256": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6",
   "source_lock_sha256": "81efc08da0523a7ba669da80d1d0a77a5bf7b3bdff202d42877e7617a34c7146",
   "stats_sha256": "4d4c2bb1e34b7ed55ea13c0044ea36364dd1ced981b2f9a677b21d38ec116fa5",
   "style_assets": {

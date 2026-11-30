@@ -36,7 +36,7 @@ def test_export_contract(tmp_path):
 
     fig, ax = plt.subplots()
     ax.plot([0, 1], [1, 2])
-    ax.set(xlabel="Domain value", ylabel="Full value", title="Example & comparison")
+    ax.set(xlabel="Domain value", ylabel="Full value", title="A  Example & comparison")
     save(fig, tmp_path, "example")
     plt.close(fig)
     svg = ET.parse(tmp_path / "example.svg").getroot()
@@ -46,6 +46,17 @@ def test_export_contract(tmp_path):
     assert svg.find("s:title", ns) is not None
     assert svg.find("s:desc", ns) is not None
     assert svg.findall(".//s:text", ns)
+    panels = [
+        g for g in svg.findall(".//s:g", ns) if g.get("id", "").startswith("publication-panel-")
+    ]
+    assert len(panels) == 1
+    letter = panels[0].find("s:text", ns)
+    assert letter.text == "A"
+    assert "#b9afa7" in letter.get("style", "")
+    assert "500" not in letter.get("style", "")
+    assert "38px" in letter.get("style", "")
+    assert "Atkinson Hyperlegible Next" in letter.get("style", "")
+    assert ax.get_title() == "Example & comparison"
     numbers = [
         g for g in svg.findall(".//s:g", ns) if g.get("id", "").startswith("publication-number-")
     ]

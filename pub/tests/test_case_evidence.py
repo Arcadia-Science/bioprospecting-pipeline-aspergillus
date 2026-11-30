@@ -6,6 +6,29 @@ import pytest
 from pub.src.case_evidence import validate_evidence
 
 
+def test_midpoint_display_preserves_saved_tree_and_all_tip_distances():
+    from io import StringIO
+    from itertools import combinations
+
+    from Bio import Phylo
+
+    from pub.src.case_figures import midpoint_display_tree
+
+    saved = Phylo.read(StringIO("((A:1,B:2):1,(C:1,D:7):2);"), "newick")
+    original = saved.format("newick")
+    displayed = midpoint_display_tree(saved)
+    names = [tip.name for tip in saved.get_terminals()]
+    distances = {(a, b): saved.distance(a, b) for a, b in combinations(names, 2)}
+    assert displayed.rooted
+    assert saved.format("newick") == original
+    assert {tip.name for tip in displayed.get_terminals()} == set(names)
+    for (a, b), distance in distances.items():
+        assert displayed.distance(a, b) == pytest.approx(distance)
+    a, b = max(distances, key=distances.get)
+    assert displayed.distance(displayed.root, a) == pytest.approx(distances[a, b] / 2)
+    assert displayed.distance(displayed.root, b) == pytest.approx(distances[a, b] / 2)
+
+
 def fixture_evidence(tmp_path):
     paths = {k: tmp_path / k for k in ("alignment", "tree", "distances", "tm_pairs")}
     paths["alignment"].write_text(">A\n-AA-\n>B\nCC--\n")

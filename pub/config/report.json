@@ -1442,6 +1442,22 @@
       "source": "coverage.json",
       "pointer": "/histograms/domains_per_annotated_protein/1",
       "format": "integer"
+    },
+    "evo_rate_small": {
+      "source": "outliers.json",
+      "pointer": "/modalities/patristic/group_size_bins/1/rate",
+      "format": "percentage1",
+      "requires": {
+        "/modalities/patristic/group_size_bins/1/label": "10–19"
+      }
+    },
+    "evo_rate_large": {
+      "source": "outliers.json",
+      "pointer": "/modalities/patristic/group_size_bins/5/rate",
+      "format": "percentage1",
+      "requires": {
+        "/modalities/patristic/group_size_bins/5/label": "≥200"
+      }
     }
   },
   "figures": [
