@@ -283,11 +283,16 @@ bundle of the report's contents. Figure generation does not publish or upload fi
 Publication figure styling is centralized in `src/style.py` and `src/plot_export.py`.
 `assets/` includes the supplied Evolutionary-signal reference guide/helper, their
 source hashes, the recorded Arcadia palette, and licensed Next/Mono fonts. The
-reference's project-specific color meanings are not imported: candidate and
-outlier colors retain this study's meanings. Descriptive labels use Next at
+reference's project-specific color meanings are not imported. Screen colors are
+consistent across figures; red/blue show directional contrasts, lime marks focal
+proteins, and yellow outlines mark quality warnings. Background series use
+neutral shades. GRAVY/pI use dark teal/pink, with line styles identifying proteins
+in paired comparisons. Descriptive labels use Next at
 15 pt; standalone values use Mono at 14.5 pt. Dense figures are reorganized rather
 than shrinking text. The species tree uses two consecutive windows of the same
-tree, with common scales and branches continuing across the split.
+tree, with common scales and branches continuing across the split. Domain trees
+are midpoint-rooted display copies: saved trees and tip-to-tip distances are
+preserved, and the displayed root is not an inferred evolutionary origin.
 
 Exports use an opaque Parchment canvas, 1000 points wide and below 1200 points
 high, with PNG at 72 DPI and matching PDF/SVG dimensions. SVG text stays editable;

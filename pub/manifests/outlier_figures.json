@@ -1,14 +1,14 @@
 {
   "code": {
-    "coverage_figures.py": "c95d93627e35cd37b2b28f9232bd035de95d0826e33905b4aa6b27472110bf08",
-    "noveltree_figures.py": "9d062271239c343953c3647bcb659992d275523597d3ec4e8b9efb5d68944794",
-    "outlier_figures.py": "0865d2930e98d283631e89047d2f5eecfeebb63973929d2548b6c253cde24c19",
+    "coverage_figures.py": "16831e4bda215255f588bacbad488afc055f0da862607d28d6a4faeb0e4b99b3",
+    "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
+    "outlier_figures.py": "b82e6a4623144fe61b3e53d6a66ed1b1eb5cb23874a0273efa5bfef5789dc7f6",
     "outlier_report.py": "4f9a5ceaeb559014d0b474507e37490d71152b73e2f26da323597babf7d0e87c",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
-    "outliers.py": "26e9420be8560602bab2d72caa0cdd75dac7b6d60889217776eb4dd894ba8a66",
+    "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
     "plot_export.py": "464622576e0411f3a7444638014dc339dede12f51756344dffaf47b620875186",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
-    "style.py": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe"
+    "style.py": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6"
   },
   "coverage_source_lock_sha256": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
   "environment": {
@@ -22,63 +22,63 @@
   "figure_files": {
     "outlier-overlap.pdf": {
       "bytes": 18347,
-      "sha256": "9c816955ea1ff12022c633ba42e9770a36468806d03d3421a36a29c8174addd6"
+      "sha256": "def82081bca6f47597519c8bc5ca7ce591b1dd7b9531937d1e49e3aa83b54a3d"
     },
     "outlier-overlap.png": {
-      "bytes": 62520,
-      "sha256": "1df543fe6b04284df37dfe87cd643cae539876fc3f8d5fed13f79796d6e34a26"
+      "bytes": 62513,
+      "sha256": "c16671b6db6876fd13263d3897653b2c7bf64d00d1fe2cef5c3c8bcd73f1a659"
     },
     "outlier-overlap.svg": {
       "bytes": 84257,
-      "sha256": "b02a8f0eca1ac324462e18358749b82c0acf7952210a174c8048b79345dcf535"
+      "sha256": "56947f4e1278cfb3b155bce92dedea23205c57795892d716a95107db5e13efed"
     },
     "outlier-property-drivers.pdf": {
-      "bytes": 18710,
-      "sha256": "93184ea01bfdb260c4f81fdbb26729b78293184e637f067b173164b9c07eace5"
+      "bytes": 18705,
+      "sha256": "9a65d5314164be2971d9507992a5513c72da66e98d096e8efd40d8f611518157"
     },
     "outlier-property-drivers.png": {
-      "bytes": 102055,
-      "sha256": "07617cc921963d086e5ba064f1b9e92474760e82258ecdbb41fbc9813c0fcb96"
+      "bytes": 102080,
+      "sha256": "4dd54d35e1e0b51df95f83b37855bfcdb9928cd7605051c376bd87cdc5c55088"
     },
     "outlier-property-drivers.svg": {
       "bytes": 84377,
-      "sha256": "f76e7ff93d53115efaa26e047df140939ff52116ef190decaea601f4ff810fe5"
+      "sha256": "cc9efd205e13e3e958671f85341a1ca2e4199a342a241019b789d722b110dbfa"
     },
     "outlier-scores-effects.pdf": {
-      "bytes": 25407,
-      "sha256": "2bb53ee3f081f047bf7630e6bfcbdd908e42553de947b7c7d5526ff5811c12cc"
+      "bytes": 25403,
+      "sha256": "18ec7ed0e7b28cbe5f0e6414f5c82f5dbb135afc2cbf53ec214d3f36c8d931c8"
     },
     "outlier-scores-effects.png": {
-      "bytes": 89995,
-      "sha256": "3688c3a2ae58015706c9b774fda7f30942f51c02070484d7643ae902491a0f3f"
+      "bytes": 90015,
+      "sha256": "96bbe12054a5de20742cdf247b4e2181ebb5d5371e33a843ca644fee536978fb"
     },
     "outlier-scores-effects.svg": {
       "bytes": 131549,
-      "sha256": "2eed51dcc242e4acbfc2602214c4ffba85e48e7e605d81f0671cc75950d4dae2"
+      "sha256": "861ff92883b2c4d4ba5799097474f1a5d5059bac13ddccf1b63d212dd1e877f9"
     },
     "outlier-sensitivity.pdf": {
-      "bytes": 18110,
-      "sha256": "3a62a7949899a6efa215265e737db732d00a187ae6bc4bfccd23f6876e67dcbc"
+      "bytes": 18134,
+      "sha256": "7ecb1273e217f543c15544e62f03246bd1cd6b5962024f05489224f1e6c105d8"
     },
     "outlier-sensitivity.png": {
       "bytes": 52545,
-      "sha256": "addb6be52ca8e9a570dc42920479e10a1bbb61e504530ea7aa0ec0a869fad144"
+      "sha256": "d4d2b099af2289d2a664e37697260d4a4e023316b89b7d13d44b231549774835"
     },
     "outlier-sensitivity.svg": {
       "bytes": 82229,
-      "sha256": "1a143cd4feaaafac149c7bfe9f48bb5f878f9e3dd9900487a190eeddb1e985ba"
+      "sha256": "3c1a7793f4021e6a25dd01b830c19ebb9f63589532e2769779bc080f25fb607a"
     },
     "screens-overview.pdf": {
-      "bytes": 21273,
-      "sha256": "e0e66b2b0e5838510d59884f5a9e0cc2d55af87e1164fbcecb6978320123d7ff"
+      "bytes": 21268,
+      "sha256": "76395f233ef793c7e7197a62e0662ad008ab9130660a7ee6f854315f9149767c"
     },
     "screens-overview.png": {
-      "bytes": 105454,
-      "sha256": "e4c65106f94175429bb28a184e3f0ef973b38403875d2a9ce67d2f4af84c70b9"
+      "bytes": 105456,
+      "sha256": "934e2b21c01a505ebb9a05baefefc981b926cbb4efc5dbadf68e566257a1e6da"
     },
     "screens-overview.svg": {
       "bytes": 102417,
-      "sha256": "bbc83f6cf06adbcdeea638fc925c8b4a55f597b8234bbac29d715e17ba232b50"
+      "sha256": "1e7cb4ff38cf61aca2ed5404ea4949a9f4afd22585b2c16885da40f29456c4a9"
     }
   },
   "font_sha256": {
@@ -98,9 +98,9 @@
     "aspergillus_bioutility.lib.structural_peripherality": "05844ce0914845cbea7d8a83d2b1b768203ebaa0658b049e56c9bebcf9948a15",
     "aspergillus_bioutility.lib.triage": "f04bb2534129e034fd6a0e515d2cf5931c2ca7ce87327bcc38e1d044d225c13b"
   },
-  "shared_style_sha256": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe",
+  "shared_style_sha256": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6",
   "source_lock_sha256": "da0356534cc33b80962a26831438819c64a4ceb004e24480fbd2a974ac05fe49",
-  "stats_sha256": "7169a36b2ac0277287339d7ba05631da5f0f5d8765c0491a24cd505b101eb0ff",
+  "stats_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
     "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",

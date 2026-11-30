@@ -225,7 +225,11 @@ def summarize(cross: pd.DataFrame, config: dict) -> tuple[dict, pd.DataFrame]:
                 }
                 for t in config["thresholds"]
             },
-            "group_size_bins": bins,
+            "group_size_bins": [
+                # Flag rate per bin, so report text can cite it rather than restate counts.
+                {**b, "rate": b["flagged"] / b["scored"] if b["scored"] else None}
+                for b in bins
+            ],
         }
         ledger[f"{modality}_scored"] = a
         ledger[f"{modality}_flagged"] = f

@@ -46,7 +46,7 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict
     fig, axes = plt.subplots(1, 2, figsize=(12, 5), layout="constrained")
     names = [
         ("all_families", "All families", style["nonoutlier"]),
-        ("submitted", "Bioprospecting subset", style["tm_kept"]),
+        ("submitted", "Bioprospecting subset", style["neutral_dark"]),
     ]
     ymax = 0
     for i, (key, label, color) in enumerate(names):
@@ -128,7 +128,7 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict) -> dict
             y,
             unassigned,
             left=assigned,
-            color=style["qc_hist_b"],
+            color=style["neutral_alt"],
             hatch="//",
             height=0.72,
             label="Unassigned",

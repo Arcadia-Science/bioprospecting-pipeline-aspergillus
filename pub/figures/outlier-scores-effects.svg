@@ -275,7 +275,7 @@ L 313.964895 37.510521
    <g id="line2d_13">
     <path d="M 249.139003 296.609531 
 L 249.139003 34.919531 
-" clip-path="url(#peb168c84aa)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c85152; stroke-width: 1.5"/>
+" clip-path="url(#peb168c84aa)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #596f74; stroke-width: 1.5"/>
    </g>
    <g id="patch_3">
     <path d="M 69.734766 296.609531 
@@ -295,7 +295,7 @@ L 315.333333 296.609531
      <path d="M 83.234766 53.789062 
 L 98.234766 53.789062 
 L 113.234766 53.789062 
-" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c85152; stroke-width: 1.5"/>
+" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #596f74; stroke-width: 1.5"/>
     </g>
     <g id="publication-body-32">
      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="125.234766" y="59.039062" transform="rotate(-0 125.234766 59.039062)">Flag: z ≥3.5</text>
@@ -613,7 +613,7 @@ L 583.8296 37.510521
    <g id="line2d_40">
     <path d="M 542.919653 296.609531 
 L 542.919653 34.919531 
-" clip-path="url(#pffce2fed1e)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c85152; stroke-width: 1.5"/>
+" clip-path="url(#pffce2fed1e)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #596f74; stroke-width: 1.5"/>
    </g>
    <g id="patch_6">
     <path d="M 403.068099 296.609531 
@@ -633,7 +633,7 @@ L 648.666667 296.609531
      <path d="M 416.568099 53.789062 
 L 431.568099 53.789062 
 L 446.568099 53.789062 
-" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c85152; stroke-width: 1.5"/>
+" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #596f74; stroke-width: 1.5"/>
     </g>
     <g id="publication-body-91">
      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="458.568099" y="59.039062" transform="rotate(-0 458.568099 59.039062)">Flag: z ≥3.5</text>
@@ -894,7 +894,7 @@ L 981.146914 37.510521
    <g id="line2d_55">
     <path d="M 888.875161 296.609531 
 L 888.875161 34.919531 
-" clip-path="url(#p3d42c6385e)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c85152; stroke-width: 1.5"/>
+" clip-path="url(#p3d42c6385e)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #596f74; stroke-width: 1.5"/>
    </g>
    <g id="patch_9">
     <path d="M 736.401432 296.609531 
@@ -914,7 +914,7 @@ L 982 296.609531
      <path d="M 749.901432 53.789062 
 L 764.901432 53.789062 
 L 779.901432 53.789062 
-" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c85152; stroke-width: 1.5"/>
+" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #596f74; stroke-width: 1.5"/>
     </g>
     <g id="publication-body-126">
      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="791.901432" y="59.039062" transform="rotate(-0 791.901432 59.039062)">Flag: z ≥3.5</text>

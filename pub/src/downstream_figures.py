@@ -54,7 +54,7 @@ def make_figures(root, stats, pairs):
         key=lambda p: (-families["patterns"][p], p),
     )
     counts = [families["patterns"][p] for p in patterns]
-    bars.bar(range(len(patterns)), counts, color=style["tm_kept"])
+    bars.bar(range(len(patterns)), counts, color=style["neutral_dark"])
     for i, n in enumerate(counts):
         bars.text(i, n + max(counts) * 0.025, f"{n:,}", ha="center", fontsize=15)
     bars.set(
@@ -97,7 +97,7 @@ def make_figures(root, stats, pairs):
             table.shorter_identity,
             table.tm_avg,
             c=table.property_rank_distance,
-            cmap=style["perip_cmap"],
+            cmap=style["count_cmap"],
             vmin=0,
             vmax=1,
             s=18,
@@ -105,8 +105,8 @@ def make_figures(root, stats, pairs):
             linewidth=0,
         )
         for name, color, marker in [
-            ("divergent_properties", style["outlier_z"], "s"),
-            ("retained_properties", style["outlier_secondary"], "D"),
+            ("divergent_properties", style["high"], "s"),
+            ("retained_properties", style["low"], "D"),
         ]:
             selected = table[table[name]]
             label = "Property contrast" if name == "divergent_properties" else "Property retention"

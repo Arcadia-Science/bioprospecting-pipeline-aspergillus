@@ -24,10 +24,12 @@ CAPTION = (
     "group's median domain coverage; boxes span the 25th–75th percentiles of groups, whiskers "
     "the 5th–95th. C, of members in the top or bottom 10% of their group for a domain property, "
     "the percentage that remain in the same tail for the full protein, by member coverage; "
-    "diamonds give the same percentage for physicochemically flagged members. D–E, two "
+    "diamonds give the same percentage for physicochemically flagged members. Colour "
+    "identifies the property in B–E (dark teal: GRAVY; pink: pI). D–E, two "
     "quality-checked pairs: a large domain pI contrast that shrinks in the full proteins "
     "(OG0000419), and near-identical domain hydrophobicity hiding a full-protein contrast "
-    "carried by N-terminal sequence outside the domain (OG0000419). Full-protein values are "
+    "carried by N-terminal sequence outside the domain (OG0000419); solid and dashed lines "
+    "are the two proteins of each pair. Full-protein values are "
     "recalculated from the original NovelTree sequences; every domain slice reproduces the "
     "saved domain value."
 )
@@ -61,7 +63,10 @@ def make_figure(root, stats, members):
             "axes.spines.right": False,
         }
     )
-    colors = {"gravy_kyte_doolittle": style["tm_kept"], "isoelectric_point": style["qc_hist_c"]}
+    colors = {
+        "gravy_kyte_doolittle": style["neutral_dark"],
+        "isoelectric_point": style["property_alt"],
+    }
     fig = plt.figure(figsize=(14, 12.5))
     grid = fig.add_gridspec(3, 4, height_ratios=[1, 1, 1], hspace=0.85, wspace=0.6)
     ax = fig.add_subplot(grid[0, :2])
@@ -111,13 +116,15 @@ def make_figure(root, stats, members):
             100 * b["fraction"] if b["fraction"] is not None else np.nan
             for b in tail["by_member_coverage"]
         ]
-        ax.plot(
-            range(len(values)),
-            values,
-            marker=("o", "s")[i],
-            linestyle=("-", "--")[i],
-            color=colors[key],
-            label=LABELS[key],
+        # Keep direct labels dark and readable while property colors identify the curves.
+        ax.plot(range(len(values)), values, marker="o", color=colors[key], label=LABELS[key])
+        ax.text(
+            0.1,
+            values[0] + (16 if i == 0 else -12),
+            LABELS[key],
+            color=style["hist_kept"],
+            fontsize=13,
+            va="center",
         )
         if tail["flagged_fraction"] is None:
             continue
@@ -145,7 +152,6 @@ def make_figure(root, stats, members):
         title="C  Most domain-level extremes are not full-protein extremes unless the "
         "domain is most of the protein",
     )
-    ax.legend(frameon=False, loc="upper left")
     pairs = json.loads((root / "stats/pairs.json").read_text())
     pi_pair = next(e for e in pairs["examples"] if e["role"] == "pi_contrast")
     context = json.loads((root / "stats/context.json").read_text())["example"]
@@ -161,11 +167,18 @@ def make_figure(root, stats, members):
         ]
     ):
         ax = fig.add_subplot(grid[2, 2 * col : 2 * col + 2])
-        for record, color, marker in zip(
-            example["records"], (style["tm_kept"], style["qc_hist_c"]), ("o", "s"), strict=True
-        ):
+        # Each panel shows one property, so both proteins take that property's colour;
+        # line style (solid / dashed) identifies the protein.
+        for record, linestyle in zip(example["records"], ("-", "--"), strict=True):
             values = [record["values"][s][key] for s in ("domain", "full")]
-            ax.plot([0, 1], values, marker=marker, color=color, label=record["accession"])
+            ax.plot(
+                [0, 1],
+                values,
+                marker="o",
+                linestyle=linestyle,
+                color=colors[key],
+                label=record["accession"],
+            )
             other = next(r for r in example["records"] if r is not record)
             for x, v in zip((0, 1), values, strict=True):
                 partner = other["values"][("domain", "full")[x]][key]

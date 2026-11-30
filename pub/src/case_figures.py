@@ -1,6 +1,7 @@
 """Arcadia worked-example figures; no manuscript or HTML publication."""
 
 from __future__ import annotations
+from copy import deepcopy
 
 import numpy as np
 
@@ -16,12 +17,33 @@ FIGURES = (
     "case-worked-example",
 )
 MARKERS = {"focal": "s", "central": "^", "hydrophobicity_contrast": "D", "background": "o"}
+# Scatter's s is a scale factor, not the visible area: triangles and circles
+# occupy less of their marker box than squares/diamonds. Normalize the shapes
+# to equal filled area, and share the same edge width in plots and keys.
+HIGHLIGHT_AREA = 36
+MARKER_AREA = {"s": 1.0, "^": 0.5, "D": 1.0, "o": np.pi / 4}
+MARKER_EDGE_WIDTH = 0.8
+
+
+def marker_size(role, *, warning=False):
+    area = HIGHLIGHT_AREA if role != "background" or warning else 24
+    return area / MARKER_AREA[MARKERS[role]]
+
+
 ROLES = {
-    "focal": "Focal candidate",
+    "focal": "Focal protein",
     "central": "Central comparator",
     "hydrophobicity_contrast": "Hydrophobicity comparator",
     "background": "Other scored members",
 }
+
+
+def midpoint_display_tree(saved_tree):
+    """Root a display copy at the midpoint; leave the saved evidence untouched."""
+    tree = deepcopy(saved_tree)
+    tree.root_at_midpoint()
+    tree.ladderize()
+    return tree
 
 
 def make_case_figures(directory, stats, datasets, evidence):
@@ -44,15 +66,25 @@ def make_case_figures(directory, stats, datasets, evidence):
         }
     )
     colors = {
-        "focal": style["outlier_z"],
-        "central": style["outlier_secondary"],
-        "hydrophobicity_contrast": style["outlier_both"],
-        "background": style["bar_edge_nostruct"],
+        "focal": style["focal"],
+        "central": style["neutral_mid"],
+        "hydrophobicity_contrast": style["neutral_mid"],
+        "background": style["neutral"],
     }
 
-    def legend(fig):
+    def legend(fig, *, worked=False):
         handles = [
-            Line2D([], [], marker=MARKERS[k], linestyle="", markersize=6, color=colors[k], label=v)
+            Line2D(
+                [],
+                [],
+                marker=MARKERS[k],
+                linestyle="",
+                markersize=np.sqrt(marker_size(k)),
+                markerfacecolor=colors[k],
+                markeredgecolor=style["neutral_dark"] if k == "focal" else "white",
+                markeredgewidth=MARKER_EDGE_WIDTH,
+                label=v,
+            )
             for k, v in ROLES.items()
         ]
         handles.append(
@@ -61,14 +93,25 @@ def make_case_figures(directory, stats, datasets, evidence):
                 [],
                 marker="o",
                 linestyle="",
-                markersize=6,
-                markerfacecolor="white",
-                markeredgecolor=style["qc_hist_b"],
-                markeredgewidth=1.5,
-                label="Quality warning (see table)",
+                markersize=np.sqrt(marker_size("background", warning=True)),
+                markerfacecolor=colors["background"],
+                markeredgecolor=style["warning"],
+                markeredgewidth=MARKER_EDGE_WIDTH,
+                label="Quality warning" if worked else "Quality warning (see table)",
             )
         )
-        fig.legend(handles=handles, loc="lower center", ncol=2, frameon=False)
+        if worked:
+            fig.legend(
+                handles=handles,
+                loc="upper center",
+                bbox_to_anchor=(0.5, 0.825),
+                ncol=5,
+                frameon=False,
+                columnspacing=0.9,
+                handletextpad=0.4,
+            )
+        else:
+            fig.legend(handles=handles, loc="lower center", ncol=2, frameon=False)
 
     def points(ax, records, x, y):
         for role in ("background", "central", "hydrophobicity_contrast", "focal"):
@@ -81,11 +124,14 @@ def make_case_figures(directory, stats, datasets, evidence):
                 ax.scatter(
                     xx,
                     yy,
-                    s=32,
+                    s=marker_size(role, warning=bool(r["quality_warnings"])),
                     marker=MARKERS[role],
                     c=colors[role],
-                    edgecolors=style["qc_hist_b"] if r["quality_warnings"] else "white",
-                    linewidths=1.2 if r["quality_warnings"] else 0.5,
+                    # Lime needs a dark edge on parchment; warnings keep a yellow ring.
+                    edgecolors=style["warning"]
+                    if r["quality_warnings"]
+                    else (style["neutral_dark"] if role == "focal" else "white"),
+                    linewidths=MARKER_EDGE_WIDTH,
                     zorder=2 if role == "background" else 3,
                 )
 
@@ -179,7 +225,7 @@ def make_case_figures(directory, stats, datasets, evidence):
     from matplotlib.colors import LinearSegmentedColormap
 
     cmap = LinearSegmentedColormap.from_list(
-        "case-ranks", [style["outlier_secondary"], style["bar_bg"], style["outlier_z"]]
+        "case-ranks", [style["low"], style["bar_bg"], style["high"]]
     )
     im = ax.imshow(matrix, vmin=-1, vmax=1, cmap=cmap, aspect="auto")
     ax.set_yticks(range(len(keys)), [f["label"] for f in features])
@@ -243,8 +289,14 @@ def make_case_figures(directory, stats, datasets, evidence):
                     [(int(a["start"]), int(a["end"]) - int(a["start"]) + 1)],
                     (y - 0.17, 0.34),
                     facecolors=colors[r["comparison_role"]] if focal else style["bar_bg"],
-                    edgecolors=style["qc_hist_b"] if r["quality_warnings"] else "white",
-                    linewidth=1,
+                    edgecolors=style["warning"]
+                    if r["quality_warnings"]
+                    else (
+                        style["neutral_dark"]
+                        if focal and r["comparison_role"] == "focal"
+                        else "white"
+                    ),
+                    linewidth=1.5,
                 )
         ax.set(
             yticks=range(3),
@@ -266,8 +318,8 @@ def make_case_figures(directory, stats, datasets, evidence):
             ),
             Patch(
                 facecolor="none",
-                edgecolor=style["qc_hist_b"],
-                label="Quality warning (orange outline)",
+                edgecolor=style["warning"],
+                label="Quality warning (yellow outline)",
             ),
         ],
         loc="lower center",
@@ -279,8 +331,7 @@ def make_case_figures(directory, stats, datasets, evidence):
     # Native saved evidence: a domain gene tree and a full pairwise TM matrix.
     ec = next(c for c in stats["cases"] if c["role"] == "evolutionary")
     sc = next(c for c in stats["cases"] if c["role"] == "structural")
-    tree = evidence[ec["og"]]["tree"]
-    tree.ladderize()
+    tree = midpoint_display_tree(evidence[ec["og"]]["tree"])
     fig, axes = plt.subplots(1, 2, figsize=(16, 10), gridspec_kw={"width_ratios": [1.2, 1]})
     from Bio import Phylo
 
@@ -300,7 +351,7 @@ def make_case_figures(directory, stats, datasets, evidence):
         show_confidence=False,
     )
     axes[0].set(
-        title=f"{ec['og']} / {ec['domain']} · saved domain tree",
+        title=f"{ec['og']} / {ec['domain']} · midpoint-rooted domain tree",
         xlabel="Branch length (substitutions/site)",
         ylabel="",
     )
@@ -314,7 +365,7 @@ def make_case_figures(directory, stats, datasets, evidence):
     for r in pairs.itertuples():
         values[idx[r.acc_a], idx[r.acc_b]] = values[idx[r.acc_b], idx[r.acc_a]] = r.tm_avg
     ax = axes[1]
-    tm_cmap = style["perip_cmap"].copy()
+    tm_cmap = style["count_cmap"].copy()
     tm_cmap.set_bad(style["bar_bg"])
     im = ax.imshow(values, vmin=0, vmax=1, cmap=tm_cmap)
     missing_y, missing_x = np.where(~np.isfinite(values))
@@ -353,7 +404,7 @@ def make_case_figures(directory, stats, datasets, evidence):
     )
     output += save(fig, directory, FIGURES[4])
     plt.close(fig)
-    output += worked_example(directory, stats, datasets, evidence, style, colors, points)
+    output += worked_example(directory, stats, datasets, evidence, style, colors, points, legend)
     return output
 
 
@@ -369,7 +420,7 @@ PROFILE = (
 )
 
 
-def worked_example(directory, stats, datasets, evidence, style, colors, points):
+def worked_example(directory, stats, datasets, evidence, style, colors, points, legend):
     """One candidate traced from all three screens to construct-level properties."""
     import matplotlib.pyplot as plt
     from Bio import Phylo
@@ -378,10 +429,7 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points):
     index = next(i for i, c in enumerate(stats["cases"]) if c["role"] == "agreement")
     case, data = stats["cases"][index], datasets[index]
     focal = case["selected"]["focal"]
-    tags = {
-        acc: {"focal": "F", "central": "C", "hydrophobicity_contrast": "H"}[role]
-        for role, acc in case["selected"].items()
-    }
+    roles = {acc: ROLES[role] for role, acc in case["selected"].items()}
     records = sorted(data["records"], key=lambda r: r["accession"])
     member = next(m for m in case["members"] if m["accession"] == focal)
     fig = plt.figure(figsize=(14, 16.5))
@@ -416,28 +464,58 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points):
             title=f"{'ABC'[j]}  {title} (z = {member['screen_z'][m]:.1f})",
         )
         ax.spines["left"].set_visible(False)
-    tree = evidence[case["og"]]["tree"]
-    tree.ladderize()
+    legend(fig, worked=True)
+    tree = midpoint_display_tree(evidence[case["og"]]["tree"])
     ax = fig.add_subplot(top[1, :2])
     Phylo.draw(
         tree,
         axes=ax,
         do_show=False,
-        label_func=lambda n: (f"{n.name} [{tags[n.name]}]" if n.name in tags else "")
-        if n.is_terminal()
-        else None,
+        label_func=lambda n: None,
         label_colors=lambda name: style["hist_kept"],
         show_confidence=False,
     )
     ax.set(
-        title=f"D  Saved domain tree ({len(tree.get_terminals())} members)",
+        title=f"D  Midpoint-rooted domain tree ({len(tree.get_terminals())} members)",
         xlabel="Branch length (substitutions/site)",
         ylabel="",
         yticks=[],
     )
     lo, hi = ax.get_xlim()
-    ax.set_xlim(lo, hi * 1.25)
+    ax.set_xlim(lo, hi * 1.75)
+    ax.set_ylim(len(tree.get_terminals()) + 0.8, -4)
     ax.spines["left"].set_visible(False)
+    tips = {tip.name: tip for tip in tree.get_terminals()}
+    depths = tree.depths()
+    # Bio.Phylo.draw places terminal rows at 1..N in get_terminals() order.
+    rows = {tip.name: i for i, tip in enumerate(tree.get_terminals(), start=1)}
+    marked = [
+        r
+        for r in records
+        if r["accession"] in tips and (r["accession"] in roles or r["quality_warnings"])
+    ]
+    points(ax, marked, lambda r: depths[tips[r["accession"]]], lambda r: rows[r["accession"]])
+    for r in marked:
+        acc = r["accession"]
+        warning = bool(r["quality_warnings"])
+        label = roles.get(
+            acc,
+            "Full-length warning"
+            if all("Full-length warning" in w for w in r["quality_warnings"])
+            else "Quality warning",
+        )
+        # The warning and focal tips are adjacent; leader lines separate their labels
+        # while symbols stay exactly at the corresponding tip coordinates.
+        offset = 8 if warning else -8 if acc == focal else 0
+        ax.annotate(
+            f"{acc}\n{label}",
+            xy=(depths[tips[acc]], rows[acc]),
+            xytext=(10, offset),
+            textcoords="offset points",
+            va="bottom" if warning else "top" if acc == focal else "center",
+            color=style["hist_kept"],
+            arrowprops={"arrowstyle": "-", "color": style["neutral_mid"], "lw": 0.6},
+        )
     pairs = evidence[case["og"]]["pairs"]
     involved = pairs.acc_a.eq(focal) | pairs.acc_b.eq(focal)
     ax = fig.add_subplot(top[1, 2])
@@ -445,18 +523,19 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points):
         pairs.loc[~involved, "shorter_identity"],
         pairs.loc[~involved, "tm_avg"],
         s=10,
-        color=style["bar_edge_nostruct"],
-        alpha=0.6,
+        color=style["neutral"],
+        alpha=0.8,
         linewidths=0,
         label="Other pairs",
     )
     ax.scatter(
         pairs.loc[involved, "shorter_identity"],
         pairs.loc[involved, "tm_avg"],
-        s=26,
-        marker="s",
+        s=marker_size("focal"),
+        marker=MARKERS["focal"],
         color=colors["focal"],
-        linewidths=0,
+        edgecolors=style["neutral_dark"],
+        linewidths=MARKER_EDGE_WIDTH,
         label=f"Pairs with {focal}",
     )
     ax.set(
@@ -479,11 +558,13 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points):
                 facecolors=colors[r["comparison_role"]]
                 if a["domain_label"] == case["domain"]
                 else style["bar_bg"],
-                edgecolors="white",
+                edgecolors=style["neutral_dark"]
+                if r["comparison_role"] == "focal" and a["domain_label"] == case["domain"]
+                else "white",
             )
     ax.set(
         yticks=range(len(selected)),
-        yticklabels=[f"{r['accession']} [{tags[r['accession']]}]" for r in selected],
+        yticklabels=[f"{r['accession']}\n{roles[r['accession']]}" for r in selected],
         ylim=(len(selected) - 0.5, -0.5),
         xlim=(0, max(len(r["sequence"]) for r in selected) * 1.02),
         xlabel="Full-protein residue position",
@@ -516,14 +597,21 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points):
         [p["full"] for _, p, _ in shown],
         y,
         facecolors="white",
-        edgecolors=colors["focal"],
+        edgecolors=style["neutral_dark"],
         s=130,
         linewidths=1.5,
         zorder=2,
         label="Full protein",
     )
     ax.scatter(
-        [p["domain"] for _, p, _ in shown], y, color=colors["focal"], s=45, zorder=3, label="Domain"
+        [p["domain"] for _, p, _ in shown],
+        y,
+        color=colors["focal"],
+        edgecolors=style["neutral_dark"],
+        linewidths=0.8,
+        s=60,
+        zorder=3,
+        label="Domain",
     )
     for x in (10, 90):
         ax.axvline(x, color=style["axis_zero"], ls="--", lw=0.8)

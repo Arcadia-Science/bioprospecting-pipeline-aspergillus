@@ -4,18 +4,18 @@
     "cohort.py": "9749027adcc4e376044f8bd286160ba044010d866bdd078f13d91741353b82e4",
     "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
     "context.py": "7dd3a5d665a399efe028050fe32f358822ccba9347a2a48fa9045dd331664439",
-    "coverage.py": "985fc122d59e142cf758f9faa19c7d30bd4251328078604b703f13e61c2578d2",
+    "coverage.py": "acfc5dde9e8b1282a4413430a68ded39af8eb865956023951be3591a35b44550",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
-    "noveltree_figures.py": "9d062271239c343953c3647bcb659992d275523597d3ec4e8b9efb5d68944794",
-    "outliers.py": "26e9420be8560602bab2d72caa0cdd75dac7b6d60889217776eb4dd894ba8a66",
-    "pair_report.py": "9a49b5a1b1b71fa6b833ec3d9feb1fb008b511bc9efa111c6ce49762a105d7c2",
+    "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
+    "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
+    "pair_report.py": "c7eba339524902036b23bbccfaacc83aa751abfc4222f4aa324249aa057cca9b",
     "pair_selection.py": "9cdf8252ff3830854e00c1a60520036684b1ab81d7271991fc5db19929cd9067",
     "pair_sources.py": "065eef23a1ca9e786cf5bcfee93eac42742e4c83926d2b15f12bd48eb1a21c73",
     "pairs.py": "518d6cd835930ee3e74fdaeb2459e396c41bd62ad4e80a9af29c3dd9b7332289",
     "plot_export.py": "464622576e0411f3a7444638014dc339dede12f51756344dffaf47b620875186",
     "report.py": "b3a4a829dabd869827d5b4762566f7e87bd072acec3e461bb470a9759e026927",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
-    "style.py": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe"
+    "style.py": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6"
   },
   "config_sha256": "83b31a4ababf88c0f23353896a8a1be02af60002b9c25cd66f055ff59227b9fc",
   "context_config_sha256": "867b8f02a271a0ee6d615aea98f75a6e691dfdb5fa6b9d60100ad3f0494f168b",
@@ -41,28 +41,28 @@
   },
   "figure_files": {
     "checked-pair-properties.pdf": {
-      "bytes": 34123,
-      "sha256": "474f1c58a7a3d7ff9b6ff9b0f9bff0c6c81a9f7d0ffae1b6c1f65faa09eb50ad"
+      "bytes": 36090,
+      "sha256": "53cb0579dce5be9f21f4800ed160fb8b8b345abae78fb80012489534654ac924"
     },
     "checked-pair-properties.png": {
-      "bytes": 174366,
-      "sha256": "85c516a577bedb4e7e71d77dbcfcb6bc924ab70ebc978900d19917695e0b1c39"
+      "bytes": 171425,
+      "sha256": "c4b1c4c95089d767e4362898caccdb167af567d5415a14b651255770c3b123fe"
     },
     "checked-pair-properties.svg": {
-      "bytes": 155517,
-      "sha256": "d50e96e1c80475dcb5fb65ccea94eadc85f8e1f463205145877e283c989946cd"
+      "bytes": 155710,
+      "sha256": "5aa06fd387480019f647b17306776e93ae4732ad0794b08ee0057ac0e1f55ba1"
     },
     "domain-context-contrast.pdf": {
-      "bytes": 24549,
-      "sha256": "2ee0b000cabba174739dba98ad982968f048685accbd7cc7585c4a7d75945445"
+      "bytes": 25220,
+      "sha256": "005acb099d58344122879a14376840b8f2db08b4b05981f328f47a203c2e8e79"
     },
     "domain-context-contrast.png": {
-      "bytes": 74348,
-      "sha256": "d89747291558cc2a5b20365f3c3b9cdf07384d920f267092b2152fb061644d7c"
+      "bytes": 71081,
+      "sha256": "f1a4b8a88f40755d5cbe8d257794d463837e728d4eed23b6b88776eeea3bdcda"
     },
     "domain-context-contrast.svg": {
-      "bytes": 102331,
-      "sha256": "ced2c4f97ad2c6c82670f3302cb9bc6f44d8d80cd35d9cae82cfd22c6402bf30"
+      "bytes": 102608,
+      "sha256": "02aa9586a75843d8aca76e74b71f045a5ba8fa7e401ff8538d0c5229d36327e2"
     }
   },
   "font_sha256": {
@@ -84,7 +84,7 @@
     "aspergillus_bioutility.lib.tm_scores": "5c4c993a87340c3c3272b11e1b0651966387b941a25ce1613c5d19f68b9b3942",
     "validation_og_explorer.data": "01195e430d3249ace2c374f20678700e4a946cd6839c34fc9b29cd5e5b07ef5a"
   },
-  "shared_style_sha256": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe",
+  "shared_style_sha256": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6",
   "stats_sha256": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",

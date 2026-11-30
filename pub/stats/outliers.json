@@ -248,6 +248,7 @@
           "groups": 530,
           "groups_with_flag": 223,
           "label": "1\u20139",
+          "rate": 0.10158928014957931,
           "scored": 3209
         },
         {
@@ -255,6 +256,7 @@
           "groups": 1380,
           "groups_with_flag": 809,
           "label": "10\u201319",
+          "rate": 0.11266792611251049,
           "scored": 19056
         },
         {
@@ -262,6 +264,7 @@
           "groups": 1833,
           "groups_with_flag": 882,
           "label": "20\u201349",
+          "rate": 0.05666874364608271,
           "scored": 60986
         },
         {
@@ -269,6 +272,7 @@
           "groups": 6444,
           "groups_with_flag": 3681,
           "label": "50\u201399",
+          "rate": 0.04446961916761072,
           "scored": 472255
         },
         {
@@ -276,6 +280,7 @@
           "groups": 871,
           "groups_with_flag": 464,
           "label": "100\u2013199",
+          "rate": 0.04694373997205114,
           "scored": 115926
         },
         {
@@ -283,6 +288,7 @@
           "groups": 162,
           "groups_with_flag": 71,
           "label": "\u2265200",
+          "rate": 0.013164310092637738,
           "scored": 43071
         }
       ],
@@ -361,6 +367,7 @@
           "groups": 0,
           "groups_with_flag": 0,
           "label": "1\u20139",
+          "rate": null,
           "scored": 0
         },
         {
@@ -368,6 +375,7 @@
           "groups": 1385,
           "groups_with_flag": 326,
           "label": "10\u201319",
+          "rate": 0.023001210590031053,
           "scored": 18999
         },
         {
@@ -375,6 +383,7 @@
           "groups": 1880,
           "groups_with_flag": 579,
           "label": "20\u201349",
+          "rate": 0.015521417644059154,
           "scored": 62752
         },
         {
@@ -382,6 +391,7 @@
           "groups": 6426,
           "groups_with_flag": 3637,
           "label": "50\u201399",
+          "rate": 0.020798810511458526,
           "scored": 464065
         },
         {
@@ -389,6 +399,7 @@
           "groups": 813,
           "groups_with_flag": 649,
           "label": "100\u2013199",
+          "rate": 0.021670053574727507,
           "scored": 108260
         },
         {
@@ -396,6 +407,7 @@
           "groups": 143,
           "groups_with_flag": 135,
           "label": "\u2265200",
+          "rate": 0.021310559501955463,
           "scored": 37587
         }
       ],
@@ -474,6 +486,7 @@
           "groups": 573,
           "groups_with_flag": 256,
           "label": "1\u20139",
+          "rate": 0.10067114093959731,
           "scored": 3576
         },
         {
@@ -481,6 +494,7 @@
           "groups": 1385,
           "groups_with_flag": 695,
           "label": "10\u201319",
+          "rate": 0.07690688003368953,
           "scored": 18997
         },
         {
@@ -488,6 +502,7 @@
           "groups": 1880,
           "groups_with_flag": 1105,
           "label": "20\u201349",
+          "rate": 0.06697161436335528,
           "scored": 62743
         },
         {
@@ -495,6 +510,7 @@
           "groups": 6427,
           "groups_with_flag": 4894,
           "label": "50\u201399",
+          "rate": 0.07235506793589506,
           "scored": 464114
         },
         {
@@ -502,6 +518,7 @@
           "groups": 812,
           "groups_with_flag": 695,
           "label": "100\u2013199",
+          "rate": 0.07408092314520305,
           "scored": 108152
         },
         {
@@ -509,6 +526,7 @@
           "groups": 143,
           "groups_with_flag": 131,
           "label": "\u2265200",
+          "rate": 0.04887588133563922,
           "scored": 37585
         }
       ],

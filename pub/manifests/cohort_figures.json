@@ -2,14 +2,14 @@
   "baseline_sha256": "9403fdabe129093bcff616bd6ff91b34f99c125bffcac742fd2a7d5543b47fe2",
   "code": {
     "cohort.py": "9749027adcc4e376044f8bd286160ba044010d866bdd078f13d91741353b82e4",
-    "cohort_report.py": "a0c9efb3315d5b79d951300fe46504d369d0e83d4bd0c77e710ba9c1941b4a27",
+    "cohort_report.py": "bc1c8b97caf787a1d83648d3d177301f72a90c09b4f22b582cc3671f84c6b5de",
     "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
-    "noveltree_figures.py": "9d062271239c343953c3647bcb659992d275523597d3ec4e8b9efb5d68944794",
-    "outliers.py": "26e9420be8560602bab2d72caa0cdd75dac7b6d60889217776eb4dd894ba8a66",
+    "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
+    "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
     "plot_export.py": "464622576e0411f3a7444638014dc339dede12f51756344dffaf47b620875186",
     "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
-    "style.py": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe"
+    "style.py": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6"
   },
   "config_sha256": "ed994e30260c5befcccf1ebc91540878491efade6fb001de03fec726a3784270",
   "environment": {
@@ -27,28 +27,28 @@
   },
   "figure_files": {
     "cohort-comparison-coverage.pdf": {
-      "bytes": 17451,
-      "sha256": "f8af258634c742f87c1b750cf917dd27bd05a831c3518184800df155cd8d3653"
+      "bytes": 17449,
+      "sha256": "98c2292c1d5f5765dd56d7a64341d443b65195f141df2125f99e360ad5590860"
     },
     "cohort-comparison-coverage.png": {
-      "bytes": 50018,
-      "sha256": "1457591518402306f920ab6422da4d47a341ae7ebb9b93928b710115db28d3a8"
+      "bytes": 50012,
+      "sha256": "96a6b941ccd11bf0db1447265088993da471d009d258d3d6883260adc34548ee"
     },
     "cohort-comparison-coverage.svg": {
       "bytes": 69706,
-      "sha256": "3c99afcac941b59e11710357ad37685d0e8e6a0b5200d825748c71a8c4a600bf"
+      "sha256": "d260d04c98a19886fe7889d9a7afb89f2acc47d72f9b35755f735f8bb6354854"
     },
     "pair-decoupling.pdf": {
-      "bytes": 44192,
-      "sha256": "175470271253868016d1cd3a79f2fea13552afa6d1b8475fcaa88f42952f65ba"
+      "bytes": 44905,
+      "sha256": "9f6936218fad40edcd2ba75c23b61cd3fe954d73273429f4fd694dc12ccf8794"
     },
     "pair-decoupling.png": {
-      "bytes": 108811,
-      "sha256": "58fc1128aec458fa302cd0b61e25b83c2df80511c0df6978f8180da022998693"
+      "bytes": 113545,
+      "sha256": "5c6ada91791ecdd35a0ed970c369b987096c956bc89aff23fc278e4d72bfb2ec"
     },
     "pair-decoupling.svg": {
-      "bytes": 298941,
-      "sha256": "b209619fa2ba8609f7779b1c55e3988ccd75779a8d0422776b9ef3e7f1529f22"
+      "bytes": 299814,
+      "sha256": "83c6822e82d479e8f73acb2ced73ec09080939e8a3ef864f1b39be159f584e9c"
     }
   },
   "font_sha256": {
@@ -64,7 +64,7 @@
     "og_ledger": "c5abce9b01aebf36b695ba6f846a91f6fe83b36735cc49f192dd107ca279c005"
   },
   "schema_version": 1,
-  "shared_style_sha256": "8713f97ec1d39a25c271388f1fa654408c75c6a310a58fc7e5023dc489ab9ebe",
+  "shared_style_sha256": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6",
   "stats_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",

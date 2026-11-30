@@ -118,7 +118,8 @@ def build_downstream(root):
         "scores are not negative tests. The zero combination is accounted for below.",
         "Each point is a pair of quality-checked domains. Identity is matches in the saved "
         "domain MSA divided by the shorter ungapped length; TM averages both chain "
-        "normalizations. Color is mean absolute midrank difference across six properties. "
+        "normalizations. Color is mean absolute midrank difference across six properties; "
+        "darker points are more different. "
         f"Red squares: identity ≥{cfg['similar_sequence_min']} and TM ≥"
         f"{cfg['similar_structure_min']}, with positive property distance at or above "
         f"quantile {cfg['property_far_quantile']}. Blue diamonds: identity ≤"

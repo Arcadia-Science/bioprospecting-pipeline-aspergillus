@@ -47,7 +47,7 @@ L 499.776479 317.696265
 L 499.776479 240.750215 
 L 165.65 240.750215 
 z
-" clip-path="url(#pc322258c63)" style="fill: #3b9886"/>
+" clip-path="url(#pc322258c63)" style="fill: #596f74"/>
    </g>
    <g id="patch_4">
     <path d="M 165.65 221.513703 
@@ -55,7 +55,7 @@ L 510.809957 221.513703
 L 510.809957 144.567653 
 L 165.65 144.567653 
 z
-" clip-path="url(#pc322258c63)" style="fill: #3b9886"/>
+" clip-path="url(#pc322258c63)" style="fill: #596f74"/>
    </g>
    <g id="patch_5">
     <path d="M 165.65 125.33114 
@@ -63,7 +63,7 @@ L 501.469181 125.33114
 L 501.469181 48.38509 
 L 165.65 48.38509 
 z
-" clip-path="url(#pc322258c63)" style="fill: #3b9886"/>
+" clip-path="url(#pc322258c63)" style="fill: #596f74"/>
    </g>
    <g id="patch_6">
     <path d="M 499.776479 317.696265 
@@ -71,7 +71,7 @@ L 499.776479 317.696265
 L 499.776479 240.750215 
 L 499.776479 240.750215 
 z
-" clip-path="url(#pc322258c63)" style="fill: #f28360"/>
+" clip-path="url(#pc322258c63)" style="fill: #8f8885"/>
    </g>
    <g id="patch_7">
     <path d="M 510.809957 221.513703 
@@ -79,7 +79,7 @@ L 510.809957 221.513703
 L 510.809957 144.567653 
 L 510.809957 144.567653 
 z
-" clip-path="url(#pc322258c63)" style="fill: #f28360"/>
+" clip-path="url(#pc322258c63)" style="fill: #8f8885"/>
    </g>
    <g id="patch_8">
     <path d="M 501.469181 125.33114 
@@ -87,7 +87,7 @@ L 510.809957 125.33114
 L 510.809957 48.38509 
 L 501.469181 48.38509 
 z
-" clip-path="url(#pc322258c63)" style="fill: #f28360"/>
+" clip-path="url(#pc322258c63)" style="fill: #8f8885"/>
    </g>
    <g id="patch_9">
     <path d="M 499.776479 317.696265 
@@ -95,7 +95,7 @@ L 508.082505 317.696265
 L 508.082505 240.750215 
 L 499.776479 240.750215 
 z
-" clip-path="url(#pc322258c63)" style="fill: #7a77ab"/>
+" clip-path="url(#pc322258c63)" style="fill: #dbd1c3"/>
    </g>
    <g id="patch_10">
     <path d="M 510.809957 221.513703 
@@ -103,7 +103,7 @@ L 519.115983 221.513703
 L 519.115983 144.567653 
 L 510.809957 144.567653 
 z
-" clip-path="url(#pc322258c63)" style="fill: #7a77ab"/>
+" clip-path="url(#pc322258c63)" style="fill: #dbd1c3"/>
    </g>
    <g id="patch_11">
     <path d="M 510.809957 125.33114 
@@ -111,7 +111,7 @@ L 519.115983 125.33114
 L 519.115983 48.38509 
 L 510.809957 48.38509 
 z
-" clip-path="url(#pc322258c63)" style="fill: #7a77ab"/>
+" clip-path="url(#pc322258c63)" style="fill: #dbd1c3"/>
    </g>
    <g id="patch_12">
     <path d="M 508.082505 317.696265 
@@ -143,7 +143,7 @@ L 527.3138 317.696265
 L 527.3138 240.750215 
 L 514.335936 240.750215 
 z
-" clip-path="url(#pc322258c63)" style="fill: #b6c8d4"/>
+" clip-path="url(#pc322258c63)" style="fill: #b9afa7"/>
    </g>
    <g id="patch_16">
     <path d="M 525.369415 221.513703 
@@ -151,7 +151,7 @@ L 527.3138 221.513703
 L 527.3138 144.567653 
 L 525.369415 144.567653 
 z
-" clip-path="url(#pc322258c63)" style="fill: #b6c8d4"/>
+" clip-path="url(#pc322258c63)" style="fill: #b9afa7"/>
    </g>
    <g id="patch_17">
     <path d="M 525.369415 125.33114 
@@ -159,7 +159,7 @@ L 527.3138 125.33114
 L 527.3138 48.38509 
 L 525.369415 48.38509 
 z
-" clip-path="url(#pc322258c63)" style="fill: #b6c8d4"/>
+" clip-path="url(#pc322258c63)" style="fill: #b9afa7"/>
    </g>
    <g id="matplotlib.axis_1">
     <g id="xtick_1">
@@ -259,7 +259,7 @@ L 208.498306 429.341928
 L 208.498306 418.841928 
 L 178.498306 418.841928 
 z
-" style="fill: #3b9886"/>
+" style="fill: #596f74"/>
     </g>
     <g id="publication-body-22">
      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="220.498306" y="429.341928" transform="rotate(-0 220.498306 429.341928)">Scored</text>
@@ -270,7 +270,7 @@ L 208.498306 450.041928
 L 208.498306 439.541928 
 L 178.498306 439.541928 
 z
-" style="fill: #f28360"/>
+" style="fill: #8f8885"/>
     </g>
     <g id="publication-body-23">
      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="220.498306" y="450.041928" transform="rotate(-0 220.498306 450.041928)">Length filtered</text>
@@ -281,7 +281,7 @@ L 208.498306 471.133335
 L 208.498306 460.633335 
 L 178.498306 460.633335 
 z
-" style="fill: #7a77ab"/>
+" style="fill: #dbd1c3"/>
     </g>
     <g id="publication-body-24">
      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="220.498306" y="471.133335" transform="rotate(-0 220.498306 471.133335)">Ambiguous only</text>
@@ -303,7 +303,7 @@ L 386.020962 449.891928
 L 386.020962 439.391928 
 L 356.020962 439.391928 
 z
-" style="fill: #b6c8d4"/>
+" style="fill: #b9afa7"/>
     </g>
     <g id="publication-body-26">
      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="398.020962" y="449.891928" transform="rotate(-0 398.020962 449.891928)">Other unavailable</text>

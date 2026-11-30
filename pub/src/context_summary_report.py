@@ -41,7 +41,7 @@ def make_figure(root, stats):
         }
     )
     fig, axes = plt.subplots(2, 2, figsize=(12.5, 8), gridspec_kw={"width_ratios": [1.25, 1]})
-    colors = [style["tm_kept"], style["bound_line"], style["outlier_both"]]
+    colors = [style["low"], style["bound_line"], style["high"]]
     labels = [
         f"{g['og']} / {g['domain']}\n{g['counts']['analyzed_pairs']:,} pairs"
         for g in stats["groups"]
@@ -104,7 +104,7 @@ def make_figure(root, stats):
             d = g["change_in_absolute_difference"]
             if d["median"] is not None:
                 ax.plot([d["p05"], d["p95"]], [y, y], color=style["nonoutlier"], linewidth=3)
-                ax.plot(d["median"], y, "o", color=style["tm_kept"], markersize=6)
+                ax.plot(d["median"], y, "o", color=style["neutral_dark"], markersize=6)
         ax.set(
             yticks=positions,
             yticklabels=[],
