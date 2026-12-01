@@ -319,10 +319,15 @@ def render_repeated_taxa(root, stats, *, redraw=False):
     panel = '<section id="repeated-taxa-audit"><h2>Repeated-taxa audit</h2>'
     for name, caption in zip(FIGURES, captions(stats), strict=True):
         svg = base64.b64encode((root / "figures" / f"{name}.svg").read_bytes()).decode()
-        table = taxon_range_table(stats) if name == FIGURES[0] else ""
+        if name == FIGURES[0]:
+            caption = (
+                taxon_range_table(stats)
+                + "<details><summary>How the comparisons were calculated</summary>"
+                + f"<p>{caption}</p></details>"
+            )
         panel += (
             f'<figure><img alt="{name}" src="data:image/svg+xml;base64,{svg}">'
-            f"<figcaption>{caption}{table}</figcaption></figure><p>"
+            f"<figcaption>{caption}</figcaption></figure><p>"
         )
         for suffix, mime in (
             ("svg", "image/svg+xml"),

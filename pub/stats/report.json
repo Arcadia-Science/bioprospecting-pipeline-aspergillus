@@ -2628,7 +2628,7 @@
         }
       },
       "label": "Figure S3",
-      "manifest_sha256": "2b48ab5d4e3131056ba744b0e67474b21fcefeed070985a41506d714badf0816",
+      "manifest_sha256": "69490c7fd39375ddfb85a41cc103eb47eaf3ff152b2440c8e24099a85e36401f",
       "stage": "repeatedtaxa"
     },
     {
@@ -2648,7 +2648,7 @@
         }
       },
       "label": "Figure S4",
-      "manifest_sha256": "2b48ab5d4e3131056ba744b0e67474b21fcefeed070985a41506d714badf0816",
+      "manifest_sha256": "69490c7fd39375ddfb85a41cc103eb47eaf3ff152b2440c8e24099a85e36401f",
       "stage": "repeatedtaxa"
     }
   ],
