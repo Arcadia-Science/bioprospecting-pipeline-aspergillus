@@ -32,7 +32,8 @@ def captions(stats):
         "For ranges, we calculate the max minus min within each repeated species, then take "
         "the median of those species ranges in each matched group. The full group range uses "
         "every eligible protein in that exact domain group across sections. Bars show the "
-        "median over matched groups.",
+        "median over matched groups. The full-group spans describe larger samples, "
+        "and the matched-pair comparison is shown separately in A.",
         "Family counts come from all choices of one assembly per resolved species and one "
         "random control per choice, matched by the number of removals in each section. "
         "The structural pilot reuses the saved model comparisons and length decisions. "
@@ -127,8 +128,11 @@ def draw_agreement(fig, stats, style):
             ax.tick_params(axis="y", length=0, pad=8)
     fig.text(
         0.034,
-        0.059,
-        "Bars show medians across the same matched groups. Each plot has its own scale.",
+        0.033,
+        "Bars show medians across the same matched groups. Each plot has its own scale.\n"
+        "Ranges tend to grow with sample size. Full groups include more proteins per group.",
+        va="bottom",
+        linespacing=1.25,
     )
 
 

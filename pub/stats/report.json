@@ -2615,20 +2615,20 @@
       "asset": "repeated-taxa-agreement",
       "files": {
         "repeated-taxa-agreement.pdf": {
-          "bytes": 22725,
-          "sha256": "11e55ba6053aec8c374db26a330e488899a8b0b06f2e92907f42341be425a89c"
+          "bytes": 22963,
+          "sha256": "e949662edee49d4c32b84c6f0cc3ba021e9487134a9ba32434ee447facc6031f"
         },
         "repeated-taxa-agreement.png": {
-          "bytes": 59021,
-          "sha256": "be081dae6d875726e281ca4dc2fdd6a50f72832045c7a243d2318303b778ea7d"
+          "bytes": 65595,
+          "sha256": "b43786422ff2d56a00be8c1c4b608d8a91aeb5a6e91844ddb2add3d2719bf391"
         },
         "repeated-taxa-agreement.svg": {
-          "bytes": 77769,
-          "sha256": "2ec69c9351a814eeaf12627effa6cdf71490aa00336e8058eeff9b5d332e29dd"
+          "bytes": 78989,
+          "sha256": "46df1e3c91d1bf5e8c9b0ff58e57557f4ac5e72f1c348140a4ed5ef6da130e57"
         }
       },
       "label": "Figure S3",
-      "manifest_sha256": "6cb8e065836894b85334807801948bae9cbc5a76c0eccc8661c4811df3a0594a",
+      "manifest_sha256": "9043b0c909532a8a6770831f3eb2857c27d56e1e92944e61f0146792d1df3b3b",
       "stage": "repeatedtaxa"
     },
     {
@@ -2648,7 +2648,7 @@
         }
       },
       "label": "Figure S4",
-      "manifest_sha256": "6cb8e065836894b85334807801948bae9cbc5a76c0eccc8661c4811df3a0594a",
+      "manifest_sha256": "9043b0c909532a8a6770831f3eb2857c27d56e1e92944e61f0146792d1df3b3b",
       "stage": "repeatedtaxa"
     }
   ],
