@@ -58,7 +58,7 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
     # Main figure: what each screen flags, how little the screens overlap, and
     # which physicochemical directions the flagged domains take.
     fig = plt.figure(figsize=(14, 10))
-    grid = fig.add_gridspec(2, 2, width_ratios=[1.25, 1], height_ratios=[0.75, 1.25])
+    grid = fig.add_gridspec(2, 2, width_ratios=[1.75, 1], height_ratios=[0.75, 1.25])
     rates = fig.add_subplot(grid[0, 0])
     combos = fig.add_subplot(grid[1, 0])
     deviations = fig.add_subplot(grid[:, 1])
@@ -91,7 +91,7 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
     bar_colors = [
         colors[p.index("1")] if p.count("1") == 1 else style["nonoutlier"] for p in patterns
     ]
-    combos.bar(range(7), counts, color=bar_colors)
+    combos.bar(range(7), counts, width=0.6, color=bar_colors)
     for i, count in enumerate(counts):
         combos.text(i, count, f"{count / 1000:.1f}k", ha="center", va="bottom", fontsize=13)
     combos.set(
@@ -101,13 +101,14 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
             for p in patterns
         ],
         ylabel="Flagged member-domains",
-        xlabel="Screens flagging the member-domain (P, E, S)",
+        xlabel="Screens flagging the member-domain",
         title=(
             f"B  {100 * single / flagged_total:.0f}% of {flagged_total:,} flags come from one "
             "screen only"
         ),
     )
     combos.yaxis.set_major_formatter(comma)
+    combos.tick_params(axis="x", labelsize=13)
     combos.margins(y=0.15)
     deviations.barh(
         y_features,
@@ -129,7 +130,7 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
     )
     deviations.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{abs(v):g}"))
     deviations.axvline(0, color=style["axis_zero"], linewidth=0.8)
-    deviations.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.4, -0.1), ncol=2)
+    deviations.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.2, -0.1), ncol=2)
     fig.tight_layout(h_pad=3, w_pad=3, rect=(0, 0.03, 1, 1))
     files += save(fig, directory, FIGURES[4])
     plt.close(fig)

@@ -1,5 +1,15 @@
 {
   "assigned_protein_ids": 1025578,
+  "calibration": {
+    "age_bracket": 0.2,
+    "calibrated_root_age": 123.46,
+    "calibrations_used": 29,
+    "method": "treePL",
+    "reference": "TimeTree.org pairwise divergence times (millions of years)",
+    "reference_root_age": 90.01,
+    "reference_species": 58,
+    "shared_species": 58
+  },
   "cohorts": {
     "all_families": {
       "copy_categories": {
@@ -1075,10 +1085,70 @@
   ],
   "schema_version": 1,
   "species": 90,
+  "species_annotation": {
+    "families_present_max": 10225,
+    "families_present_min": 6992,
+    "input_protein_ids_max": 15684,
+    "input_protein_ids_min": 7740,
+    "sections": 16,
+    "species_per_section": {
+      "Aspergillus": 4,
+      "Candidi": 3,
+      "Cavernicolarum": 1,
+      "Circumdati": 2,
+      "Clavati": 1,
+      "Cremei": 1,
+      "Flavi": 20,
+      "Fumigati": 12,
+      "Janorum": 1,
+      "Nidulantes": 5,
+      "Nigri": 28,
+      "Ochraceorosei": 2,
+      "Polypaecilum": 2,
+      "Tannerorum": 1,
+      "Terrei": 1,
+      "Usti": 6
+    },
+    "species_without_section": 0
+  },
+  "species_identity": {
+    "from_uniprot": 89,
+    "identity_differs_from_label": 15,
+    "proteomes": 90,
+    "reidentified": [
+      "Aspergillus-awamori",
+      "Aspergillus-bombycis",
+      "Aspergillus-costaricaensis",
+      "Aspergillus-fijiensis",
+      "Aspergillus-kawachii",
+      "Aspergillus-neoniger",
+      "Aspergillus-phoenicis",
+      "Aspergillus-piperis",
+      "Aspergillus-puulaauensis",
+      "Aspergillus-rambellii",
+      "Aspergillus-spHF37",
+      "Aspergillus-terreus",
+      "Aspergillus-transmontanensis",
+      "Aspergillus-violaceofuscus",
+      "Aspergillus-welwitschiae"
+    ]
+  },
+  "species_tree_support": {
+    "between_section_nodes": 14,
+    "between_section_weak": 6,
+    "internal_nodes": 88,
+    "measure": "SpeciesRax quartet support",
+    "median": 0.797,
+    "section_crown_min": 0.782,
+    "section_crowns": 10,
+    "weak_nodes": 18,
+    "weak_threshold": 0.5
+  },
   "tree": {
-    "absolute_time_unit_verified": false,
+    "absolute_time_unit_verified": true,
     "maximum_root_tip_distance": 123.46126300000003,
     "minimum_root_tip_distance": 123.46126299999999,
+    "time_unit": "millions of years (TimeTree.org reference chronogram)",
     "tips": 90,
     "ultrametric_within_1e_minus_4": true
   },

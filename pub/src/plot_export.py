@@ -14,7 +14,7 @@ from .style import ASSETS, BACKGROUND, FONT_SPECS, apply_plot_style, style_plot_
 HEIGHTS = {
     "dataset-overview": 1000,
     "noveltree-occupancy-copy": 500,
-    "noveltree-species-sampling": 1160,
+    "noveltree-species-sampling": 1190,
     "coverage-cohort-flow": 600,
     "coverage-domain-organization": 840,
     "coverage-analysis-availability": 900,
@@ -33,7 +33,8 @@ HEIGHTS = {
     "screens-overview": 720,
     "domain-full-overview": 900,
     "cohort-comparison-coverage": 620,
-    "pair-decoupling": 830,
+    "pair-decoupling": 540,
+    "pair-rule-checks": 400,
     "checked-pair-properties": 1100,
     "domain-context-contrast": 460,
     "domain-full-cohort-summary": 850,

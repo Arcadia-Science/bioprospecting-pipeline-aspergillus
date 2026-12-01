@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "description": "Evidence for the NovelTree species tree that the NovelTree source lock does not pin: the reference chronogram used for time calibration and the SpeciesRax quartet-support tree. Pinned separately so the NovelTree lock, and the downstream locks that pin it, stay unchanged.",
+  "sources": {
+    "reference_chronogram": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/species_trees/reference_chronogram/ref_chronogram.nwk",
+    "reference_timetree_cache": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/species_trees/reference_chronogram/timetree_cache.json",
+    "quartet_support": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/species_trees/speciesrax/species_tree_quartet_support.newick"
+  },
+  "tree_unit_note": "Ages come from treePL rate smoothing with secondary calibrations: pairwise divergence times from TimeTree.org (millions of years) for the species TimeTree covers, each bounded to within 20%. Ages are approximate, and species without TimeTree estimates are dated only by rate smoothing.",
+  "weak_support_threshold": 0.5,
+  "outgroup_section": "Polypaecilum",
+  "outgroup_source_doi": "10.1128/spectrum.03980-23"
+}

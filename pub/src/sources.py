@@ -153,6 +153,8 @@ def fetch_noveltree(root: Path, client) -> dict:
                 verify(path, record)
             else:
                 fetch(client, record["uri"], path, expected=record)
+        if (root / "config/species_tree_evidence.json").exists():
+            species_tree_evidence(root, client)
         return lock
     store = ArtifactStore(client, root / "cache/artifacts")
     records = {}
@@ -171,6 +173,8 @@ def fetch_noveltree(root: Path, client) -> dict:
         "sources": records,
     }
     write_json(lock_path, lock)
+    if (root / "config/species_tree_evidence.json").exists():
+        species_tree_evidence(root, client)
     return lock
 
 
@@ -182,3 +186,45 @@ def offline_noveltree(root: Path) -> tuple[dict, dict, dict[str, Path]]:
         paths[name] = cache_path(root, record)
         verify(paths[name], record)
     return config, lock, paths
+
+
+def species_tree_evidence(root: Path, client=None) -> tuple[dict, dict[str, Path]]:
+    """Species-tree evidence outside the NovelTree lock; pinned once, then verified offline."""
+    config = json.loads((root / "config/species_tree_evidence.json").read_text())
+    if config["schema_version"] != 1:
+        raise ValueError("Unsupported species-tree evidence configuration version")
+    lock_path = root / "manifests/species_tree_evidence_sources.json"
+    if not lock_path.exists():
+        if client is None:
+            raise ValueError("Species-tree evidence is not pinned; run fetch-noveltree first")
+        store = ArtifactStore(client, root / "cache/artifacts")
+        records = {}
+        for name, uri in config["sources"].items():
+            path, record = store.get(uri)
+            dest = cache_path(root, record)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, dest)
+            records[name] = record
+        write_json(
+            lock_path,
+            {
+                "schema_version": 1,
+                "captured_utc": datetime.now(UTC).isoformat(),
+                "config_sources": config["sources"],
+                "sources": records,
+            },
+        )
+    lock = json.loads(lock_path.read_text())
+    if (
+        lock["schema_version"] != 1
+        or lock["config_sources"] != config["sources"]
+        or {name: record["uri"] for name, record in lock["sources"].items()} != config["sources"]
+    ):
+        raise ValueError("Species-tree evidence lock differs from its configuration")
+    paths = {}
+    for name, record in lock["sources"].items():
+        path = paths[name] = cache_path(root, record)
+        if client is not None and not path.exists():
+            fetch(client, record["uri"], path, expected=record)
+        verify(path, record)
+    return config, paths

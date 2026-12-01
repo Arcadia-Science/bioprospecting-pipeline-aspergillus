@@ -1,4 +1,40 @@
-# Future work 
+# Future work
+
+## Next time: lessons from the 2026-04-20 *Aspergillus* run
+
+The pub reports this run as it was carried out, without re-running selected stages, and lists
+these items under "What we would do differently next time". Apply them to the next NovelTree and
+bioprospecting run.
+
+- **Validate input proteome identities before NovelTree.** In the 2026-04-20 run, 15 of 90
+  input proteome labels differ from the labels used in the re-rooted tree display. The changes
+  include re-identifications from a phylogenomic study of 710 *Aspergillus* genomes (Steenwyk et
+  al. 2024, doi:10.1128/spectrum.03980-23), synonyms, and uncertain or previously unnamed
+  identities. Six species are confirmed to have two to four genomes in the sample, with one
+  additional possible repeat identity depending on the resolution of a contaminated assembly.
+  Starting from UniProt is still useful
+  with a gate before the run: check each assembly against NCBI's similarity-based taxonomy check
+  and curated phylogenomic sets, prefer type-strain assemblies, and compute pairwise proteome
+  similarity (for example, identity across single-copy orthologs) to collapse genomes above a
+  species-level threshold. The pub's Table S1 (`pub/config/species_annotations.json`) records
+  the current identities and evidence.
+
+- **Root the NovelTree species tree on an outgroup.** The run had no outgroup, so SpeciesRax
+  inferred the root from reconciliations and placed it inside subgenus *Circumdati*.
+  Outgroup-rooted phylogenomic trees root *Aspergillus* at section *Polypaecilum* (Steenwyk et
+  al. 2024). treePL then dated that root, giving a 123-million-year root against a published
+  crown age of about 82 million years (Steenwyk et al. 2019, doi:10.1128/mBio.00925-19). Add one
+  to three outgroup proteomes (for example, *Penicillium rubens* and a *Talaromyces* species) and
+  exclude them from bioprospecting. Alternatively, supply a fixed rooted species tree, after
+  checking that the GeneRax/SpeciesRax version in use supports it. Unaffected: domain-vs-family
+  RF distances (they use unrooted IQ-TREE gene trees) and patristic distances. Affected: treePL
+  ages, the per-family species-tree drawings in `lib/figures/plots.py`, and NovelTree's
+  reconciliation event counts.
+
+- **Test sensitivity to genome sampling.** Recompute flags with one genome per species and with
+  sections balanced, to show how much the flagged set depends on which genomes happen to be
+  public. Section *Nigri* has 28 genomes but about 20 species in the 2026-04-20 run.
+
 ## Open items
 
 - **Calibrate the outlier null before introducing statistical tests.** Uncalibrated

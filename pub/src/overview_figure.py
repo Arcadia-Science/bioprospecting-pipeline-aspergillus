@@ -8,27 +8,33 @@ import numpy as np
 import pandas as pd
 
 from .plot_export import save
-from .style import arcadia_style, contrast_text
+from .style import arcadia_style
 
 FIGURE = "dataset-overview"
 CAPTION = (
-    "A–B, number of species represented and number of proteins (log scale) for every family "
+    "A–B, number of input proteomes represented and number of proteins (log scale) for every "
+    "family "
     "inferred by NovelTree (A) and for the families submitted to bioprospecting (B); hexagons "
     "share bin geometry and a logarithmic color scale, and the dashed line marks one protein "
-    "per represented species. C, copy-number composition. Single copy: exactly one protein in "
-    "every species where the family occurs; multicopy: two or more proteins in at least one "
-    "such species. All species: the family occurs in all sampled species; some species: it is "
-    "absent from at least one. "
-    "D, the same gate-passed families in both series: distinct structural (base) domains "
-    "assigned per family, and the number of "
-    "those shared by enough unambiguously assigned proteins to be compared (the domain gate); "
-    "families with no comparable domain are omitted "
-    "from both bar series: {not_screened:,} families, including {no_assignment:,} with no domain "
-    "assignments and {assigned_not_comparable:,} with assignments but no comparable domain. "
-    "The gate requires at least 10 unambiguously assigned proteins. "
-    "Each screened family enters each distribution once; these counts must not be added. "
-    "E, domain copies per "
-    "annotated protein, including ambiguous assignments. Counts use original NovelTree "
+    "per represented proteome. C, percentage of families in each copy-number category, for "
+    "all inferred families and for the bioprospecting subset; each cohort's four bars sum to "
+    "100%. Single copy: exactly one protein in "
+    "every input proteome where the family occurs. Multicopy: two or more proteins in at least one "
+    "such proteome. Families can occur in all input proteomes or be missing "
+    "from at least one. "
+    "D, every structural (base) domain assigned in a submitted family, counted once per family "
+    "and placed by the number of the family's proteins that carry it unambiguously (log "
+    "scale). Domains with at least {gate_minimum} unambiguous carriers meet the carrier "
+    "threshold (green). Domains seen only in ambiguous assignments ({ambiguous_only:,}) "
+    "are included in the below-threshold total and omitted from the histogram. An OG passes "
+    "the gate if at least one domain meets the threshold. Of the {not_screened:,} OGs "
+    "that did not pass, {no_assignment:,} have no domain assignment and "
+    "{assigned_not_comparable:,} have assignments below the carrier threshold. "
+    "E, domains per annotated protein, counting every occurrence including ambiguous "
+    "assignments. At each count, proteins fall into one of two separate groups: those in which "
+    "no CATH superfamily label occurs twice, and those in which at least one label occurs in "
+    "two or more domains (for example, tandem repeats). The two bars add up to all proteins "
+    "with that many domains. Counts use original NovelTree "
     "membership before bioprospecting member filtering."
 )
 
@@ -74,7 +80,7 @@ def make_overview(root, coverage):
     grid = fig.add_gridspec(
         3,
         2,
-        height_ratios=[1.3, 0.42, 1.0],
+        height_ratios=[1.25, 0.75, 1.0],
         hspace=0.62,
         wspace=0.28,
         left=0.1,
@@ -118,7 +124,7 @@ def make_overview(root, coverage):
         ax.set(
             xlim=(0.5, xmax),
             ylim=(1.5, ymax),
-            xlabel="Species in family",
+            xlabel="Input proteomes in family",
             ylabel="Proteins in family",
             title=f"{'AB'[col]}  {title} (n = {len(x):,})",
         )
@@ -130,90 +136,129 @@ def make_overview(root, coverage):
         hexes[1][1], ax=[a for a, _ in hexes], shrink=0.8, pad=0.02, label="Families per hexagon"
     )
     ax = fig.add_subplot(grid[1, :])
+    # Side-by-side bars per category; each cohort's four bars sum to 100%.
     categories = [
-        ("single_copy_all_species", f"Single copy, all {n_species} species", style["neutral_dark"]),
-        ("single_copy_subset", "Single copy, some species", style["neutral_mid"]),
-        ("multicopy_all_species", f"Multicopy, all {n_species} species", style["neutral"]),
-        ("multicopy_subset", "Multicopy, some species", style["neutral_alt"]),
+        ("single_copy_all_species", f"Single copy,\nall {n_species} proteomes"),
+        ("single_copy_subset", "Single copy,\nsome proteomes"),
+        ("multicopy_all_species", f"Multicopy,\nall {n_species} proteomes"),
+        ("multicopy_subset", "Multicopy,\nsome proteomes"),
     ]
-    cohorts = [("all_families", "All"), ("submitted", "Submitted")]
-    left = np.zeros(2)
-    for key, label, color in categories:
-        values = np.array(
-            [
-                100 * novel["cohorts"][c]["copy_categories"][key] / novel["cohorts"][c]["families"]
-                for c, _ in cohorts
-            ]
-        )
-        ax.barh([1, 0], values, left=left, color=color, label=label, height=0.6)
-        for y, (v, start) in enumerate(zip(values[::-1], left[::-1], strict=True)):
-            if v >= 6:
-                ax.text(
-                    start + v / 2,
-                    y,
-                    f"{v:.0f}%",
-                    ha="center",
-                    va="center",
-                    fontsize=13,
-                    color=contrast_text(colors.to_rgba(color)),
-                )
-        left += values
-    ax.set(
-        xlim=(0, 100),
-        xticks=[0, 25, 50, 75, 100],
-        yticks=[1, 0],
-        yticklabels=[label for _, label in cohorts],
-        xlabel="Families (%)",
-        title="C  Copy-number composition",
-    )
-    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.42), ncol=2, fontsize=13)
-    hist = coverage["histograms"]
-    cap = 10
-    assigned = capped(hist["base_domains_per_screened_og"], cap)
-    comparable = capped(hist["comparable_domains_per_og"], cap)
-    if (
-        assigned.sum() != coverage["gate_passed_ogs"]
-        or assigned[0] != 0
-        or comparable[1:].sum() != coverage["gate_passed_ogs"]
-    ):
-        raise ValueError("Per-family domain counts do not reconcile with the domain gate")
-    ax = fig.add_subplot(grid[2, 0])
-    positions = np.arange(1, cap + 1)
-    ax.bar(
-        positions - 0.2,
-        assigned[1:],
-        width=0.4,
-        color=style["nonoutlier"],
-        label="Assigned domains",
-    )
-    ax.bar(
-        positions + 0.2,
-        comparable[1:],
-        width=0.4,
-        color=style["focal"],
-        edgecolor=style["neutral_dark"],
-        linewidth=0.6,
-        label=f"Comparable (≥{coverage['gate_minimum_members']} proteins)",
-    )
+    cohorts = [
+        ("all_families", "All inferred families", style["neutral"]),
+        ("submitted", "Bioprospecting subset", style["neutral_dark"]),
+    ]
+    positions = np.arange(len(categories))
+    for k, (cohort, label, color) in enumerate(cohorts):
+        values = [
+            100
+            * novel["cohorts"][cohort]["copy_categories"][key]
+            / novel["cohorts"][cohort]["families"]
+            for key, _ in categories
+        ]
+        offset = (k - 0.5) * 0.38
+        ax.bar(positions + offset, values, width=0.36, color=color, label=label)
+        for x, v in zip(positions + offset, values, strict=True):
+            ax.text(x, v + 1.5, f"{v:.0f}%", ha="center", va="bottom", fontsize=12)
     ax.set(
         xticks=positions,
-        xticklabels=[*map(str, range(1, cap)), f"{cap}+"],
-        xlabel="Distinct domains per family",
-        ylabel="Screened families",
-        title=f"D  Same screened families in both series (n = {coverage['gate_passed_ogs']:,})",
+        xticklabels=[label for _, label in categories],
+        ylim=(0, 70),
+        yticks=[0, 20, 40, 60],
+        ylabel="Families (%)",
+        title="C  Copy-number composition",
     )
+    ax.legend(frameon=False, loc="upper left", fontsize=13)
+    hist = coverage["histograms"]
+    gate = coverage["gate_minimum_members"]
+    totals = coverage["family_domains"]
+    members = hist["members_per_base_domain"]
+    carriers = np.repeat([int(k) for k in members], [members[k] for k in members])
+    ambiguous_only = totals["assigned"] - totals["with_unambiguous_members"]
+    if (
+        len(carriers) != totals["with_unambiguous_members"]
+        or int((carriers >= gate).sum()) != totals["screenable"]
+        or ambiguous_only < 0
+        or carriers.min() < 1
+    ):
+        raise ValueError("Per-domain carrier counts do not reconcile with domain assignments")
+    ax = fig.add_subplot(grid[2, 0])
+    # Log-spaced bins with an edge exactly at the screening threshold.
+    edges = 10 ** np.arange(0, np.log10(max(carriers.max(), gate) + 1) + 0.2, 0.2)
+    edges[0] = 0.999
+    edges = np.union1d(edges, [gate])
+    counts, _ = np.histogram(carriers, bins=edges)
+    below = edges[:-1] < gate
+    not_screened = totals["assigned"] - totals["screenable"]
+    for mask, color, label in (
+        (below, style["nonoutlier"], f"Below carrier threshold ({not_screened:,})"),
+        (~below, style["focal"], f"Meets carrier threshold ({totals['screenable']:,})"),
+    ):
+        ax.bar(
+            edges[:-1][mask],
+            counts[mask],
+            width=np.diff(edges)[mask],
+            align="edge",
+            color=color,
+            edgecolor=style["neutral_dark"],
+            linewidth=0.6,
+            label=label,
+        )
+    ax.axvline(
+        gate,
+        color=style["neutral_dark"],
+        linestyle="--",
+        linewidth=1.2,
+        label=f"Threshold: {gate} proteins",
+    )
+    ax.set(
+        xscale="log",
+        xlim=(0.9, edges[-1]),
+        xlabel="Proteins in the family carrying the domain",
+        ylabel="Domains, counted per family",
+        title=f"D  All assigned domains (n = {totals['assigned']:,})",
+    )
+    ax.xaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
     ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
-    ax.legend(frameon=False, loc="upper right")
+    ax.legend(
+        loc="upper left",
+        frameon=True,
+        framealpha=1,
+        facecolor=fig.get_facecolor(),
+        edgecolor="none",
+    )
     ax = fig.add_subplot(grid[2, 1])
     copies = hist["domains_per_annotated_protein"]
+    repeats = hist["repeat_domains_per_annotated_protein"]
     keys = sorted(map(int, copies))
-    ax.bar(keys, [copies[str(k)] for k in keys], color=style["nonoutlier"], width=0.7)
+    total = np.array([copies[str(k)] for k in keys])
+    with_repeat = np.array([repeats.get(str(k), 0) for k in keys])
+    if (with_repeat > total).any() or repeats.get("1", 0):
+        raise ValueError("Repeat-domain counts do not reconcile with domains per protein")
+    for offset, values, color, label in (
+        (-0.2, total - with_repeat, style["neutral_mid"], "no superfamily repeated"),
+        (0.2, with_repeat, style["neutral_dark"], "a superfamily repeated"),
+    ):
+        shown = values > 0
+        ax.bar(
+            np.array(keys)[shown] + offset,
+            values[shown],
+            width=0.4,
+            color=color,
+            label=label,
+        )
     ax.set(
         yscale="log",
         xticks=keys,
-        xlabel="Domain copies per protein",
+        xlabel="Domains per protein (each occurrence counted)",
         ylabel="Annotated proteins (log)",
         title="E  Domains per protein",
+    )
+    ax.legend(
+        frameon=False,
+        loc="upper right",
+        title="Proteins with",
+        title_fontsize=13,
+        alignment="left",
     )
     files = save(fig, root / "figures", FIGURE)
     plt.close(fig)

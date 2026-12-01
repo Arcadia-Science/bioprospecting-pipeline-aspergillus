@@ -1,4 +1,378 @@
 {
+  "identity_profile": {
+    "bands": {
+      "0.5_to_0.8": [
+        {
+          "identity_high": 0.05,
+          "identity_low": 0.0,
+          "mean_distance": 0.433304827435742,
+          "pairs": 439
+        },
+        {
+          "identity_high": 0.1,
+          "identity_low": 0.05,
+          "mean_distance": 0.3861828995300581,
+          "pairs": 1299
+        },
+        {
+          "identity_high": 0.15000000000000002,
+          "identity_low": 0.1,
+          "mean_distance": 0.3785551519220477,
+          "pairs": 16785
+        },
+        {
+          "identity_high": 0.2,
+          "identity_low": 0.15000000000000002,
+          "mean_distance": 0.3591722759474028,
+          "pairs": 100571
+        },
+        {
+          "identity_high": 0.25,
+          "identity_low": 0.2,
+          "mean_distance": 0.359144788881181,
+          "pairs": 249709
+        },
+        {
+          "identity_high": 0.30000000000000004,
+          "identity_low": 0.25,
+          "mean_distance": 0.36366110728960366,
+          "pairs": 246433
+        },
+        {
+          "identity_high": 0.35000000000000003,
+          "identity_low": 0.30000000000000004,
+          "mean_distance": 0.3724088055860759,
+          "pairs": 179799
+        },
+        {
+          "identity_high": 0.4,
+          "identity_low": 0.35000000000000003,
+          "mean_distance": 0.3763924081278694,
+          "pairs": 131572
+        },
+        {
+          "identity_high": 0.45,
+          "identity_low": 0.4,
+          "mean_distance": 0.37041396346323524,
+          "pairs": 92735
+        },
+        {
+          "identity_high": 0.5,
+          "identity_low": 0.45,
+          "mean_distance": 0.36811771338122135,
+          "pairs": 83639
+        },
+        {
+          "identity_high": 0.55,
+          "identity_low": 0.5,
+          "mean_distance": 0.3681806644795307,
+          "pairs": 83176
+        },
+        {
+          "identity_high": 0.6000000000000001,
+          "identity_low": 0.55,
+          "mean_distance": 0.36247943664623455,
+          "pairs": 78966
+        },
+        {
+          "identity_high": 0.65,
+          "identity_low": 0.6000000000000001,
+          "mean_distance": 0.3594420946033256,
+          "pairs": 78782
+        },
+        {
+          "identity_high": 0.7000000000000001,
+          "identity_low": 0.65,
+          "mean_distance": 0.35656394520694523,
+          "pairs": 87230
+        },
+        {
+          "identity_high": 0.75,
+          "identity_low": 0.7000000000000001,
+          "mean_distance": 0.350653773057292,
+          "pairs": 84727
+        },
+        {
+          "identity_high": 0.8,
+          "identity_low": 0.75,
+          "mean_distance": 0.3502754898633887,
+          "pairs": 86750
+        },
+        {
+          "identity_high": 0.8500000000000001,
+          "identity_low": 0.8,
+          "mean_distance": 0.33991873779447623,
+          "pairs": 62842
+        },
+        {
+          "identity_high": 0.9,
+          "identity_low": 0.8500000000000001,
+          "mean_distance": 0.3306424744993432,
+          "pairs": 46959
+        },
+        {
+          "identity_high": 0.9500000000000001,
+          "identity_low": 0.9,
+          "mean_distance": 0.31585919616055175,
+          "pairs": 33563
+        },
+        {
+          "identity_high": 1.0,
+          "identity_low": 0.9500000000000001,
+          "mean_distance": 0.2541849245527393,
+          "pairs": 22894
+        }
+      ],
+      "at_least_0.8": [
+        {
+          "identity_high": 0.05,
+          "identity_low": 0.0,
+          "mean_distance": 0.38406271837875616,
+          "pairs": 24
+        },
+        {
+          "identity_high": 0.1,
+          "identity_low": 0.05,
+          "mean_distance": 0.3125377371831015,
+          "pairs": 46
+        },
+        {
+          "identity_high": 0.15000000000000002,
+          "identity_low": 0.1,
+          "mean_distance": 0.37555912687830634,
+          "pairs": 1525
+        },
+        {
+          "identity_high": 0.2,
+          "identity_low": 0.15000000000000002,
+          "mean_distance": 0.35662436179892476,
+          "pairs": 26052
+        },
+        {
+          "identity_high": 0.25,
+          "identity_low": 0.2,
+          "mean_distance": 0.3560624527647731,
+          "pairs": 231206
+        },
+        {
+          "identity_high": 0.30000000000000004,
+          "identity_low": 0.25,
+          "mean_distance": 0.3560619297639986,
+          "pairs": 809616
+        },
+        {
+          "identity_high": 0.35000000000000003,
+          "identity_low": 0.30000000000000004,
+          "mean_distance": 0.35441979044323463,
+          "pairs": 1257993
+        },
+        {
+          "identity_high": 0.4,
+          "identity_low": 0.35000000000000003,
+          "mean_distance": 0.3567486748091708,
+          "pairs": 1520370
+        },
+        {
+          "identity_high": 0.45,
+          "identity_low": 0.4,
+          "mean_distance": 0.35759968569361905,
+          "pairs": 1586196
+        },
+        {
+          "identity_high": 0.5,
+          "identity_low": 0.45,
+          "mean_distance": 0.3567371633443535,
+          "pairs": 1542788
+        },
+        {
+          "identity_high": 0.55,
+          "identity_low": 0.5,
+          "mean_distance": 0.3523421685709695,
+          "pairs": 1546350
+        },
+        {
+          "identity_high": 0.6000000000000001,
+          "identity_low": 0.55,
+          "mean_distance": 0.3488646439936473,
+          "pairs": 1478959
+        },
+        {
+          "identity_high": 0.65,
+          "identity_low": 0.6000000000000001,
+          "mean_distance": 0.34288428714736563,
+          "pairs": 1439982
+        },
+        {
+          "identity_high": 0.7000000000000001,
+          "identity_low": 0.65,
+          "mean_distance": 0.33659587425166176,
+          "pairs": 1659719
+        },
+        {
+          "identity_high": 0.75,
+          "identity_low": 0.7000000000000001,
+          "mean_distance": 0.32858594447506406,
+          "pairs": 1852465
+        },
+        {
+          "identity_high": 0.8,
+          "identity_low": 0.75,
+          "mean_distance": 0.32182141144375676,
+          "pairs": 2243961
+        },
+        {
+          "identity_high": 0.8500000000000001,
+          "identity_low": 0.8,
+          "mean_distance": 0.3120677179899126,
+          "pairs": 2672808
+        },
+        {
+          "identity_high": 0.9,
+          "identity_low": 0.8500000000000001,
+          "mean_distance": 0.2988986826243126,
+          "pairs": 2975265
+        },
+        {
+          "identity_high": 0.9500000000000001,
+          "identity_low": 0.9,
+          "mean_distance": 0.2720288085650376,
+          "pairs": 3015166
+        },
+        {
+          "identity_high": 1.0,
+          "identity_low": 0.9500000000000001,
+          "mean_distance": 0.193955515679681,
+          "pairs": 2928936
+        }
+      ],
+      "below_0.5": [
+        {
+          "identity_high": 0.05,
+          "identity_low": 0.0,
+          "mean_distance": 0.4148581453319118,
+          "pairs": 326
+        },
+        {
+          "identity_high": 0.1,
+          "identity_low": 0.05,
+          "mean_distance": 0.38201162569730235,
+          "pairs": 529
+        },
+        {
+          "identity_high": 0.15000000000000002,
+          "identity_low": 0.1,
+          "mean_distance": 0.3733356804074855,
+          "pairs": 2037
+        },
+        {
+          "identity_high": 0.2,
+          "identity_low": 0.15000000000000002,
+          "mean_distance": 0.37189667923116365,
+          "pairs": 4315
+        },
+        {
+          "identity_high": 0.25,
+          "identity_low": 0.2,
+          "mean_distance": 0.3701518304682091,
+          "pairs": 4238
+        },
+        {
+          "identity_high": 0.30000000000000004,
+          "identity_low": 0.25,
+          "mean_distance": 0.3838306242601861,
+          "pairs": 3395
+        },
+        {
+          "identity_high": 0.35000000000000003,
+          "identity_low": 0.30000000000000004,
+          "mean_distance": 0.3908913668957062,
+          "pairs": 2825
+        },
+        {
+          "identity_high": 0.4,
+          "identity_low": 0.35000000000000003,
+          "mean_distance": 0.38773031710613143,
+          "pairs": 2236
+        },
+        {
+          "identity_high": 0.45,
+          "identity_low": 0.4,
+          "mean_distance": 0.37468410393402096,
+          "pairs": 1743
+        },
+        {
+          "identity_high": 0.5,
+          "identity_low": 0.45,
+          "mean_distance": 0.39607129589818313,
+          "pairs": 786
+        },
+        {
+          "identity_high": 0.55,
+          "identity_low": 0.5,
+          "mean_distance": 0.3864668909436041,
+          "pairs": 807
+        },
+        {
+          "identity_high": 0.6000000000000001,
+          "identity_low": 0.55,
+          "mean_distance": 0.41178720069390273,
+          "pairs": 970
+        },
+        {
+          "identity_high": 0.65,
+          "identity_low": 0.6000000000000001,
+          "mean_distance": 0.3662407421974831,
+          "pairs": 846
+        },
+        {
+          "identity_high": 0.7000000000000001,
+          "identity_low": 0.65,
+          "mean_distance": 0.36982805008932457,
+          "pairs": 393
+        },
+        {
+          "identity_high": 0.75,
+          "identity_low": 0.7000000000000001,
+          "mean_distance": 0.35631228280326305,
+          "pairs": 247
+        },
+        {
+          "identity_high": 0.8,
+          "identity_low": 0.75,
+          "mean_distance": 0.348544226376493,
+          "pairs": 268
+        },
+        {
+          "identity_high": 0.8500000000000001,
+          "identity_low": 0.8,
+          "mean_distance": 0.35379874771117076,
+          "pairs": 283
+        },
+        {
+          "identity_high": 0.9,
+          "identity_low": 0.8500000000000001,
+          "mean_distance": 0.3870838119262787,
+          "pairs": 255
+        },
+        {
+          "identity_high": 0.9500000000000001,
+          "identity_low": 0.9,
+          "mean_distance": 0.3160999438923171,
+          "pairs": 97
+        },
+        {
+          "identity_high": 1.0,
+          "identity_low": 0.9500000000000001,
+          "mean_distance": 0.35258798709274614,
+          "pairs": 125
+        }
+      ]
+    },
+    "minimum_pairs": 100,
+    "similar_structure_90_plus": 0.2335584596089691,
+    "similar_structure_below_80_max": 0.37555912687830634,
+    "similar_structure_below_80_min": 0.32182141144375676
+  },
   "inputs": {
     "cohort_config": "ed994e30260c5befcccf1ebc91540878491efade6fb001de03fec726a3784270",
     "cohort_stats": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8"

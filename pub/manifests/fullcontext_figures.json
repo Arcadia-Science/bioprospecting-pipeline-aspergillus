@@ -1,15 +1,15 @@
 {
   "code": {
-    "cohort.py": "9749027adcc4e376044f8bd286160ba044010d866bdd078f13d91741353b82e4",
+    "cohort.py": "a037640503b39657873115ae0fd845c3cf70ee6aeac5d06e073bd0f99cc55918",
     "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "fullcontext.py": "e0117f29242caf6ad9d2439ab4f8a4e59f4e11697247903717259742ceffc95d",
-    "fullcontext_report.py": "753af97d61f6213fef08d87fe592922316ad0fdfea1d0c4758e2a8f4ddff238f",
+    "fullcontext_report.py": "bad2b6447f92918c92c4ab863ddd2b6e68b9521146cd2b0249c62d9583c7c9c2",
     "fullcontext_sources.py": "92462a2138cd28d7257034f8ada58616e5538bf012768c949f0cb34cc3ae0088",
-    "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
+    "noveltree_figures.py": "227d215601e4e73b254614428b5426702d8f8f183e25726343a06d9532e38797",
     "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
-    "plot_export.py": "a0eddaea08000ecade485facac047190ccbe5518b6793bd3f38daf42e468ce15",
-    "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
+    "plot_export.py": "314e4239322a063400b697e94ad56f6aaf903a0e3a96bcfd09f3e5a4814c8bd6",
+    "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
   "config_sha256": "7dfbbd2d767229b85935ece6361374fbd7427efdfc43fda645d48bb530931719",
@@ -28,16 +28,16 @@
   },
   "figure_files": {
     "domain-full-overview.pdf": {
-      "bytes": 26572,
-      "sha256": "51fd98df2466958e1df532da2146b2688454b1f4c677aa29af936d1ffed71872"
+      "bytes": 26642,
+      "sha256": "d067092c5bec299b3937b7b7708a83e81dac7c4797142f78b72ff227d7cc3289"
     },
     "domain-full-overview.png": {
-      "bytes": 122683,
-      "sha256": "ec9b7429aee487ab13b0c906c8c115321e169e508e5c14684b4568bc0b289fa5"
+      "bytes": 120626,
+      "sha256": "cc6dcd624feaf4c3fc0b0b929f5510ba8275c2728eb309de939dd0b44ac10fff"
     },
     "domain-full-overview.svg": {
-      "bytes": 124389,
-      "sha256": "befea648eb80b59a502a98bfcced3969b7a57df53aa2b31d09e7a83fff478ee8"
+      "bytes": 123918,
+      "sha256": "db047b26fecaef7acafeedab12f796d0ccec6a0311a1938ac92c290aec3aaf3a"
     }
   },
   "font_sha256": {
@@ -56,7 +56,7 @@
     "pairs_stats": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5"
   },
   "schema_version": 1,
-  "shared_style_sha256": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6",
+  "shared_style_sha256": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654",
   "stats_sha256": "b0c3338d9767fa379f6f761dbc04d98e2110cfa2de06d569af62861cfd4cce4d",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",

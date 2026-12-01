@@ -1,0 +1,35 @@
+{
+  "captured_utc": "2026-12-01T04:58:18.021740+00:00",
+  "config_sources": {
+    "quartet_support": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/species_trees/speciesrax/species_tree_quartet_support.newick",
+    "reference_chronogram": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/species_trees/reference_chronogram/ref_chronogram.nwk",
+    "reference_timetree_cache": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/species_trees/reference_chronogram/timetree_cache.json"
+  },
+  "schema_version": 1,
+  "sources": {
+    "quartet_support": {
+      "bytes": 4539,
+      "etag": "\"dd9ad8901e491ccde02780211277822f\"",
+      "last_modified": "2026-04-22T11:12:03+00:00",
+      "sha256": "62b0931bfe453b73516b38c4811cdc16dfaa92203058026165f8bf90b548fdd0",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/species_trees/speciesrax/species_tree_quartet_support.newick",
+      "version_id": "T6ftg89gMGluJ4eo2gMeR2NUWsMYEYRH"
+    },
+    "reference_chronogram": {
+      "bytes": 2480,
+      "etag": "\"c46495d7ea5924e0ea3e095179da4cd6\"",
+      "last_modified": "2026-04-20T23:30:36+00:00",
+      "sha256": "83a1af889cf11231c4805e83932b3c38fb8347c3de15e4497ef2a675e0810f13",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/species_trees/reference_chronogram/ref_chronogram.nwk",
+      "version_id": "dbxwcVo3Tmxpd4rW2Mz4QFIUmSXTu5rZ"
+    },
+    "reference_timetree_cache": {
+      "bytes": 234985,
+      "etag": "\"8f9d469116ab8b2c72db29be0b06a96e\"",
+      "last_modified": "2026-04-20T23:30:36+00:00",
+      "sha256": "4a47239950d6d48fe3716f3ca21ca538841e1fb4ab55a7ee428c33dada8020e7",
+      "uri": "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/species_trees/reference_chronogram/timetree_cache.json",
+      "version_id": "htDHhPgZqhF2D1dwqMo8tHFTAmvm9J4c"
+    }
+  }
+}

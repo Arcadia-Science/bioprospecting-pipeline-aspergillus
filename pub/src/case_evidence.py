@@ -51,6 +51,8 @@ def validate_evidence(paths, records, og, domain):
         or not labels.issubset(alignment)
     ):
         raise ValueError("Invalid structural pair table")
-    return dict(tree=tree, distances=distances, pairs=pairs), dict(
+    # Ungapped domain lengths for every aligned member, scored or not.
+    domain_lengths = {name: len(sequence) for name, sequence in alignment.items()}
+    return dict(tree=tree, distances=distances, pairs=pairs, domain_lengths=domain_lengths), dict(
         alignment_n=len(alignment), tree_n=len(leaves), tm_pairs_n=len(pairs)
     )

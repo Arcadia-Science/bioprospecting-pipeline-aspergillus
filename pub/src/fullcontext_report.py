@@ -24,14 +24,15 @@ CAPTION = (
     "group's median domain coverage; boxes span the 25th–75th percentiles of groups, whiskers "
     "the 5th–95th. C, of members in the top or bottom 10% of their group for a domain property, "
     "the percentage that remain in the same tail for the full protein, by member coverage; "
-    "diamonds give the same percentage for physicochemically flagged members. Colour "
+    "diamonds give retention among physicochemically flagged members already in the relevant "
+    "domain tail, pooled over coverage. Colour "
     "identifies the property in B–E (dark teal: GRAVY; pink: pI). D–E, two "
     "quality-checked pairs: a large domain pI contrast that shrinks in the full proteins "
     "(OG0000419), and near-identical domain hydrophobicity hiding a full-protein contrast "
     "carried by N-terminal sequence outside the domain (OG0000419); solid and dashed lines "
-    "are the two proteins of each pair. Full-protein values are "
-    "recalculated from the original NovelTree sequences; every domain slice reproduces the "
-    "saved domain value."
+    "are the two proteins of each pair. Pair identity is normalized by the shorter domain. "
+    "Full-protein values are recalculated from the original NovelTree sequences. The cohort "
+    "excludes domain slices that do not reproduce the saved values."
 )
 
 
@@ -116,16 +117,8 @@ def make_figure(root, stats, members):
             100 * b["fraction"] if b["fraction"] is not None else np.nan
             for b in tail["by_member_coverage"]
         ]
-        # Keep direct labels dark and readable while property colors identify the curves.
+        # Property colors match the legend under panel B.
         ax.plot(range(len(values)), values, marker="o", color=colors[key], label=LABELS[key])
-        ax.text(
-            0.1,
-            values[0] + (16 if i == 0 else -12),
-            LABELS[key],
-            color=style["hist_kept"],
-            fontsize=13,
-            va="center",
-        )
         if tail["flagged_fraction"] is None:
             continue
         ax.scatter(
@@ -137,14 +130,15 @@ def make_figure(root, stats, members):
         )
         ax.text(
             len(values) + 0.3 + 0.25 * i,
-            100 * tail["flagged_fraction"] + 4,
+            100 * tail["flagged_fraction"] + 7,
             f"{100 * tail['flagged_fraction']:.0f}%",
             ha="center",
+            va="bottom",
             fontsize=13,
         )
     ax.set(
         xticks=[*range(len(labels)), len(labels) + 0.42],
-        xticklabels=[*labels, "Physicochemical\nflags (all)"],
+        xticklabels=[*labels, "Flagged domain-tail\nmembers (pooled)"],
         xlim=(-0.6, len(labels) + 1),
         ylim=(0, 100),
         xlabel="Member domain coverage",
@@ -202,7 +196,7 @@ def make_figure(root, stats, members):
             xlim=(-0.5, 1.5),
             ylabel=unit,
             title=f"{title}\n{example['og']} · identity "
-            f"{example['evidence']['column_identity']:.0%}",
+            f"{example['evidence']['shorter_identity']:.1%}",
         )
         ax.margins(y=0.25)
         ax.legend(frameon=False, loc="best", fontsize=13)

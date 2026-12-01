@@ -191,6 +191,7 @@ def analyze_coverage(base: dict, novel: dict, inputs: dict) -> tuple[dict, list[
         for name in (
             "domains_per_annotated_protein",
             "unambiguous_domains_per_annotated_protein",
+            "repeat_domains_per_annotated_protein",
             "members_per_base_domain",
             "cath_labels",
             "base_domains_per_og",
@@ -270,6 +271,9 @@ def analyze_coverage(base: dict, novel: dict, inputs: dict) -> tuple[dict, list[
             species = species_map[og][acc]
             n_good = sum(not r["ambiguous"] for r in domains)
             hist["domains_per_annotated_protein"][len(domains)] += 1
+            # Proteins in which one CATH superfamily label occurs in more than one domain.
+            if len({r["cath"] for r in domains}) < len(domains):
+                hist["repeat_domains_per_annotated_protein"][len(domains)] += 1
             hist["unambiguous_domains_per_annotated_protein"][n_good] += 1
             per_species[species]["annotated_parent_memberships"] += 1
             per_species[species]["unambiguous_parent_memberships"] += n_good > 0
@@ -376,6 +380,14 @@ def analyze_coverage(base: dict, novel: dict, inputs: dict) -> tuple[dict, list[
         "counts": dict(counters),
         "submitted_ogs": len(index),
         "gate_passed_ogs": len(passed),
+        # Family-domain units: each distinct base domain assigned within a family counts once.
+        "family_domains": {
+            "assigned": sum(k * v for k, v in hist["base_domains_per_og"].items()),
+            "with_unambiguous_members": sum(hist["members_per_base_domain"].values()),
+            "screenable": sum(
+                v for k, v in hist["members_per_base_domain"].items() if k >= gate_min
+            ),
+        },
         "gate_minimum_members": gate_min,
         "distinct_cath_assignment_labels": len(hist["cath_labels"]),
         "distinct_cath_superfamily_components": len(

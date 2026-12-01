@@ -12,12 +12,11 @@ from .noveltree_figures import save
 from .sources import write_json
 from .style import arcadia_style
 
-FIGURES = ("cohort-comparison-coverage", "pair-decoupling")
+FIGURES = ("cohort-comparison-coverage", "pair-decoupling", "pair-rule-checks")
 METRIC_LABELS = {
     "six_properties": "Sequence + surface (6)",
     "sequence_only": "Sequence only (4)",
 }
-MIN_GRID_PAIRS = 100  # sparser cells are shaded as not evaluable in the distance map
 PATTERN_LABELS = {
     "contrast": "Similar sequences, larger property differences",
     "retention": "Divergent sequences, smaller property differences",
@@ -106,94 +105,84 @@ def quantile_box(ax, x, q, color, width=0.32):
 
 
 def decoupling(fig_style, stats, root, baseline):
-    """Main figure: sequence/structure similarity versus property similarity, run-wide."""
+    """Main figure: how property differences change with sequence and structural similarity."""
     import matplotlib.pyplot as plt
     import numpy as np
-    from matplotlib.colors import LogNorm, Normalize
+    from matplotlib.colors import LogNorm
 
     style = fig_style
     rules = stats["rules"]
     grid = baseline["similarity_grid"]
     edges = np.asarray(grid["edges"])
     counts = np.asarray(grid["pairs"], dtype=float)
-    distance = np.array(
-        [[np.nan if v is None else v for v in row] for row in grid["mean_six_property_distance"]]
+    fig = plt.figure(figsize=(14, 7.5))
+    panels = fig.add_gridspec(
+        1, 2, left=0.07, right=0.97, top=0.9, bottom=0.3, wspace=0.42, width_ratios=[1, 1.2]
     )
-    distance[counts < MIN_GRID_PAIRS] = np.nan
-    fig = plt.figure(figsize=(14, 11.5))
-    top = fig.add_gridspec(1, 2, left=0.08, right=0.86, top=0.95, bottom=0.55, wspace=0.55)
-    bottom = fig.add_gridspec(1, 3, left=0.08, right=0.97, top=0.40, bottom=0.16, wspace=0.9)
-
-    def rule_boxes(ax):
-        lo, hi = rules["divergent_sequence_max"], rules["similar_sequence_min"]
-        tm = rules["similar_structure_min"]
-        for x0, x1, color, label in (
-            (0, lo, style["low"], "Identity ≤30%; TM ≥0.8"),
-            (hi, 1, style["high"], "Identity ≥80%; TM ≥0.8"),
-        ):
-            ax.add_patch(
-                plt.Rectangle((x0, tm), x1 - x0, 1 - tm, fill=False, ec=color, lw=1.8, label=label)
-            )
-        ax.set(
-            xlim=(0, 1), ylim=(0, 1), xlabel="Domain sequence identity", ylabel="Pairwise TM-score"
-        )
-        ax.set_aspect("equal")
-
-    ax = fig.add_subplot(top[0, 0])
+    ax = fig.add_subplot(panels[0, 0])
     masked = np.ma.masked_equal(counts.T, 0)
     image = ax.pcolormesh(edges, edges, masked, cmap=style["count_cmap"], norm=LogNorm())
-    rule_boxes(ax)
-    ax.set_title(f"A  Eligible pairs ({int(counts.sum()):,})")
-    fig.colorbar(image, cax=ax.inset_axes([1.08, 0, 0.055, 1]), label="Pairs per cell")
-    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=1)
-    ax = fig.add_subplot(top[0, 1])
-    from matplotlib.patches import Patch, Rectangle
-
-    # Same neutral ramp as panel A; sparse cells are left empty over a hatched
-    # background so "not evaluable" can't be read as a low distance.
-    ax.add_patch(
-        Rectangle(
-            (0, 0),
-            1,
-            1,
-            facecolor="none",
-            edgecolor=style["neutral"],
-            hatch="///",
-            linewidth=0,
-            zorder=0,
+    lo, hi = rules["divergent_sequence_max"], rules["similar_sequence_min"]
+    tm = rules["similar_structure_min"]
+    for x0, x1, color, label in (
+        (hi, 1, style["high"], "Similar sequences: candidates for\nlarger property differences"),
+        (0, lo, style["low"], "Different sequences: candidates for\nsmaller property differences"),
+    ):
+        ax.add_patch(
+            plt.Rectangle((x0, tm), x1 - x0, 1 - tm, fill=False, ec=color, lw=1.8, label=label)
         )
+    ax.set(
+        xlim=(0, 1),
+        ylim=(0, 1),
+        xlabel="Sequence identity",
+        ylabel="Structural similarity (TM-score)",
+        title=f"A  Domain pairs compared ({int(counts.sum()):,})",
     )
-    cmap = style["count_cmap"].copy()
-    cmap.set_bad((0, 0, 0, 0))
-    image = ax.pcolormesh(
-        edges,
-        edges,
-        np.ma.masked_invalid(distance.T),
-        cmap=cmap,
-        norm=Normalize(vmin=0, vmax=0.5),
-        zorder=1,
+    ax.set_aspect("equal")
+    fig.colorbar(image, cax=ax.inset_axes([1.06, 0, 0.05, 1]), label="Pairs")
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.55, -0.16), ncol=1)
+    ax = fig.add_subplot(panels[0, 1])
+    profile = baseline["identity_profile"]
+    for band, label, color, marker in (
+        ("at_least_0.8", "TM-score ≥0.8", style["neutral_dark"], "o"),
+        ("0.5_to_0.8", "0.5 ≤ TM-score <0.8", style["neutral_mid"], "s"),
+        ("below_0.5", "TM-score <0.5", style["neutral"], "^"),
+    ):
+        cells = [c for c in profile["bands"][band] if c["pairs"] >= profile["minimum_pairs"]]
+        ax.plot(
+            [(c["identity_low"] + c["identity_high"]) / 2 for c in cells],
+            [c["mean_distance"] for c in cells],
+            marker=marker,
+            color=color,
+            lw=1.6,
+            ms=6,
+            label=label,
+        )
+    ax.set(
+        xlim=(0, 1),
+        ylim=(0, 0.5),
+        xlabel="Sequence identity",
+        ylabel="Average property difference\n(rank distance, 0–1)",
+        title="B  Mean property distance by identity\nand structural similarity",
     )
-    rule_boxes(ax)
-    ax.set_title("B  Mean property-rank distance")
-    fig.colorbar(image, cax=ax.inset_axes([1.08, 0, 0.055, 1]), label="Mean absolute rank distance")
-    ax.legend(
-        handles=[
-            Patch(
-                facecolor="none",
-                edgecolor=style["neutral"],
-                hatch="///",
-                label=f"Fewer than {MIN_GRID_PAIRS} pairs (not shown)",
-            )
-        ],
-        frameon=False,
-        loc="upper center",
-        bbox_to_anchor=(0.5, -0.14),
-    )
+    ax.legend(frameon=False, loc="lower left", fontsize=13)
+    files = save(fig, root / "figures", FIGURES[1])
+    plt.close(fig)
+    files += rule_checks(style, stats, root, baseline)
+    return files
+
+
+def rule_checks(style, stats, root, baseline):
+    """Summarize raw property differences after applying the two pair rules."""
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch
+
+    fig = plt.figure(figsize=(14, 5.6))
+    bottom = fig.add_gridspec(1, 3, left=0.08, right=0.97, top=0.88, bottom=0.3, wspace=0.9)
     for col, (key, label) in enumerate(
         (("gravy_kyte_doolittle", "GRAVY"), ("isoelectric_point", "pI"))
     ):
         ax = fig.add_subplot(bottom[0, col])
-        positions = []
         for i, pattern in enumerate(PATTERNS):
             p = {
                 **stats["patterns"]["six_properties"][pattern],
@@ -208,38 +197,29 @@ def decoupling(fig_style, stats, root, baseline):
                     ("group_background_median_abs_differences", style["nonoutlier"]),
                 )
             ):
-                x = i * 1.5 + j * 0.6
-                quantile_box(ax, x, p[field][key], color)
-                positions.append(x)
+                quantile_box(ax, i * 1.5 + j * 0.6, p[field][key], color)
         ax.set(
             xticks=[0.3, 1.8],
             xticklabels=["Identity\n≥80%", "Identity\n≤30%"],
             xlim=(-0.4, 2.5),
-            ylabel=f"Within-group median |Δ {label}|",
-            title=f"{'CD'[col]}  Raw {label} differences",
+            ylabel=f"Difference in {label}\n(group median)",
+            title=f"{'AB'[col]}  {label} differences",
         )
-        if col == 0:
-            from matplotlib.patches import Patch
-
-            fig.legend(
-                handles=[
-                    Patch(
-                        color=style["high"], label=PATTERN_LABELS["contrast"].replace(", ", ",\n")
-                    ),
-                    Patch(
-                        color=style["low"], label=PATTERN_LABELS["retention"].replace(", ", ",\n")
-                    ),
-                    Patch(
-                        color=style["nonoutlier"],
-                        label="All pairs meeting the same\nsequence/structure criteria",
-                    ),
-                ],
-                frameon=False,
-                loc="lower center",
-                bbox_to_anchor=(0.5, 0.015),
-                ncol=3,
-            )
         ax.set_ylim(0, None)
+    fig.legend(
+        handles=[
+            Patch(color=style["high"], label="Selected: similar sequences,\nlarger differences"),
+            Patch(color=style["low"], label="Selected: different sequences,\nsmaller differences"),
+            Patch(
+                color=style["nonoutlier"],
+                label="All pairs meeting the same\nidentity and TM criteria",
+            ),
+        ],
+        frameon=False,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 0.0),
+        ncol=3,
+    )
     ax = fig.add_subplot(bottom[0, 2])
     rows = []
     for pattern in PATTERNS:
@@ -254,22 +234,18 @@ def decoupling(fig_style, stats, root, baseline):
                     100 * good / n,
                 )
             )
-    ax.barh(
-        range(len(rows)),
-        [r[1] for r in rows],
-        color=[style["high"]] * 2 + [style["low"]] * 2,
-    )
+    ax.barh(range(len(rows)), [r[1] for r in rows], color=[style["high"]] * 2 + [style["low"]] * 2)
     for i, (_, v) in enumerate(rows):
         ax.text(v + 1.5, i, f"{v:.0f}%", va="center", fontsize=13)
     ax.set(
         yticks=range(len(rows)),
         yticklabels=[r[0] for r in rows],
         xlim=(0, 115),
-        xlabel="Groups in expected direction (%)",
-        title="E  Selected vs matched medians",
+        xlabel="Groups where it holds (%)",
+        title="C  Agreement with ranks",
     )
     ax.invert_yaxis()
-    files = save(fig, root / "figures", FIGURES[1])
+    files = save(fig, root / "figures", FIGURES[2])
     plt.close(fig)
     return files
 
@@ -361,24 +337,26 @@ def build_cohort(root):
         "density. Sequence + surface (6) also includes surface hydrophobicity and the charged "
         "fraction of the surface. This sensitivity comparison tests the effect of including "
         "surface properties without changing the member or pair cohort.",
-        "Run-wide comparison of 30.6 million eligible pairs in 10,647 exact-domain groups. "
-        "A, eligible pairs by domain sequence identity (MSA matches / shorter domain) and "
-        "pairwise TM-score (mean of both normalizations), 0.05-wide cells; boxes mark the "
-        "sequence/structure criteria (identity ≥80% or ≤30%, with TM-score ≥0.8 in both cases). "
-        "B, mean property distance per cell, on the same neutral palette as A (darker cells "
-        "are more different; scale capped at 0.5); hatched cells have fewer than 100 pairs. "
-        "Property distance is the mean absolute difference in normalized within-group ranks "
-        "across six domain properties, listed in the methods. C–D, per-group median absolute "
-        "GRAVY and pI differences for rule-selected pairs "
-        "and for all pairs in the same group that pass the rule's sequence and structure "
-        "criteria. Red pairs additionally have positive property distance at or above their "
-        "group's 90th percentile; blue pairs are at or below the 25th percentile. These "
-        "percentiles use all observed eligible pairs within each domain group. Boxes span the "
-        "25th–75th percentiles of group medians, whiskers the 5th–95th. "
-        "E, share of groups in which the selected median exceeds (red) or falls below "
-        "(blue) the matched median. Selected pairs are included in the background; "
-        "these descriptive contrasts are conditioned on property-based selection, not "
-        "independent validation. Pairs share proteins and are not independent.",
+        f"How property differences change with sequence and structural similarity, across "
+        f"{stats['analyzed']['eligible_pairs']:,} pairs of domains from the same domain group. "
+        "A, each pair placed by its sequence identity and its structural similarity (TM-score, "
+        "where 1 means identical structures); darker cells hold more pairs. The two boxes mark "
+        "where the pair rules look: red, high sequence identity and TM-score ≥0.8; blue, low "
+        "sequence identity and TM-score ≥0.8. B, the pair-weighted mean difference in "
+        "predicted properties for pairs at each level of sequence identity, separately for three "
+        "levels of structural similarity. The difference is the average gap between the two "
+        "domains' rankings within their group across six properties (hydrophobicity, pI, "
+        "surface hydrophobicity, surface charge, cysteines and glycosylation motifs), from 0 "
+        "(same rank) to 1 (opposite ends). Each point needs at least 100 pairs. Pairs share "
+        "proteins, so they are not independent.",
+        "The two pair rules select pairs by their rank within each domain group. This check asks "
+        "how the selected pairs compare in original units. A–B, the typical difference in "
+        "hydrophobicity (GRAVY) and predicted pI for selected pairs (red, blue) and for all pairs "
+        "in the same groups with the same identity and TM-score range (grey). Boxes span the "
+        "middle half of groups and whiskers the 5th–95th percentiles. C, the share of groups in "
+        "which the selected pairs differ more (red) or less (blue) than that background. "
+        "Selected pairs are part of the background. GRAVY and pI also contribute to the score "
+        "used to select the pairs, so these comparisons describe the output of the rules.",
     ]
     for name, caption in zip(FIGURES, captions, strict=True):
         encoded = base64.b64encode((root / "figures" / f"{name}.svg").read_bytes()).decode()

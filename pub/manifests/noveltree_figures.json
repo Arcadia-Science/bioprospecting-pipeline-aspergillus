@@ -3,11 +3,11 @@
   "code": {
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
-    "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
-    "noveltree_report.py": "1110087eaf22a246640cc057955b0fbaa86ccb426361bc568552674ae95fdf6d",
-    "plot_export.py": "a0eddaea08000ecade485facac047190ccbe5518b6793bd3f38daf42e468ce15",
+    "noveltree_figures.py": "227d215601e4e73b254614428b5426702d8f8f183e25726343a06d9532e38797",
+    "noveltree_report.py": "fd8a909b2d4f7be72e98522de05e86d22eebdd9024f6e6aa0a6c25a5dcb5bfb6",
+    "plot_export.py": "314e4239322a063400b697e94ad56f6aaf903a0e3a96bcfd09f3e5a4814c8bd6",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
-    "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
+    "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
   "environment": {
@@ -19,28 +19,28 @@
   },
   "figure_files": {
     "noveltree-occupancy-copy.pdf": {
-      "bytes": 19406,
-      "sha256": "5e068734ddffac1b00b948e64c71aae40d15ed768de8a4b8096952b030b7f267"
+      "bytes": 19421,
+      "sha256": "287d1037e52eddccca083fb480f995d8f39136dcb3d5c811660ed854caeafe94"
     },
     "noveltree-occupancy-copy.png": {
-      "bytes": 22460,
-      "sha256": "0d935481ba1da8b07109bcf732f144eac88d45f2c5f2c02cecfd1a3174d78980"
+      "bytes": 22788,
+      "sha256": "fc4e6e610daeb4a0ac0fcb387422ddc12885d04b0f3925cacee129376d6100c9"
     },
     "noveltree-occupancy-copy.svg": {
-      "bytes": 95609,
-      "sha256": "9645032b08ea908e884b390c4aa255de5f06bcfa0fe3e58c18d9e070b4d44eae"
+      "bytes": 94933,
+      "sha256": "69723455e31f58f564db2e24c62a1f2bd11d06959134cfb10db8065637eb4d94"
     },
     "noveltree-species-sampling.pdf": {
-      "bytes": 31042,
-      "sha256": "e55fc2f4ef0e90fff808e300cc7af6c8eb626ac168ac149776c8d67a5359d5c7"
+      "bytes": 40819,
+      "sha256": "dc1d4a02f48a0a34896e93d81ab0b5525035ac9df75dadfdbb098322ee3bbb0c"
     },
     "noveltree-species-sampling.png": {
-      "bytes": 193255,
-      "sha256": "acb5411b0f84406ac4849b661179eae3899f9a5bccd4c6e3fa8348c74e913a8e"
+      "bytes": 378295,
+      "sha256": "2e0988ee7914f952ad3e3a923c198c724fd860e8a03e80f1a3d3c577abcfe8f2"
     },
     "noveltree-species-sampling.svg": {
-      "bytes": 226125,
-      "sha256": "e7fa1d2b0c3052af4ad11d6f12a2b6f80495b69e5202ea0bdcfaba3136fda660"
+      "bytes": 311824,
+      "sha256": "a8c97f95d6396d94a5cc4243bcbc7eddc2c529242830de42c429c1bec5d3d4cd"
     }
   },
   "font_sha256": {
@@ -56,7 +56,7 @@
   },
   "noveltree_source_lock_sha256": "9a6581af9f350f4bbe7ed8b587030c25458c68881bcc50cb9a5e6b75d68d731d",
   "schema_version": 1,
-  "shared_style_sha256": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6",
+  "shared_style_sha256": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654",
   "source_ids": {
     "base": [
       "families",
@@ -78,11 +78,14 @@
       "universal_single_copy"
     ]
   },
+  "species_annotations_sha256": "2c0d42a0f19410d3727ce7905e480640167872b30deb800d70332f867da61d09",
+  "species_tree_evidence_config_sha256": "00384750c50af2cfc2f91853e79d1b2d0b5803562abdaf2c603d4fd43d4c357c",
+  "species_tree_evidence_lock_sha256": "d840d7df15e416fa49244a70d92dd068291c7fec7d3669f9c5b21a650b2bdd4f",
   "statistics": {
     "noveltree-occupancy-copy": "cohorts.*.occupancy_counts",
     "noveltree-species-sampling": "per_species and species_tree source branch lengths"
   },
-  "stats_sha256": "fe90753cda1b7e68cf9c604732be8d5d724be956304199c9ded89ce3c3c5207d",
+  "stats_sha256": "852886ce7225d502b5000bb6001b7215560c3065151bf9e831c598b79737b4b5",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
     "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
@@ -97,7 +100,7 @@
     "upstream-style-guide.md": "10d242886219e833a624d230db1868682ed4eda218e9acbce305098ff7c57538",
     "upstream_arcadia_style.py.txt": "14c7624622b0a8f95cf5e55f82d52a18b0b8f8288e0167da561d5cf8572babac"
   },
-  "time_unit_note": "Calibration log records reference-chronogram calibration but does not state an absolute time unit. Do not label this axis as millions of years.",
+  "time_unit_note": "Ages come from treePL rate smoothing with secondary calibrations: pairwise divergence times from TimeTree.org (millions of years) for the species TimeTree covers, each bounded to within 20%. Ages are approximate, and species without TimeTree estimates are dated only by rate smoothing.",
   "tree_tip_order": [
     "Aspergillus-tanneri",
     "Aspergillus-melleus",

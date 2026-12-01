@@ -176,10 +176,16 @@ def test_counts_copies_unknown_structures_and_score_denominators(coverage_data):
     assert stats["residue_coverage"]["all_domains"][-1] == 1
     assert stats["residue_coverage"]["unambiguous_domains"][0] == 1
     assert ledger[0]["physchem_scored_parents"] == 1
-    # Both Figure 1D series use OG1; the no-hit OG2 belongs only in exclusion totals.
+    # Both dataset-overview panel D series use OG1; the no-hit OG2 belongs only in exclusion totals.
     assert stats["histograms"]["base_domains_per_screened_og"] == {"2": 1}
     assert stats["histograms"]["base_domains_per_og"] == {"0": 1, "2": 1}
     assert stats["histograms"]["comparable_domains_per_og"] == {"1": 1}
+    # OG1 has two assigned family domains; only one is carried by enough proteins to screen.
+    assert stats["family_domains"]["assigned"] == 2
+    assert stats["family_domains"]["screenable"] == 1
+    # Every fixture domain shares one CATH label, so both two-domain proteins repeat it.
+    assert stats["histograms"]["domains_per_annotated_protein"] == {"1": 1, "2": 2}
+    assert stats["histograms"]["repeat_domains_per_annotated_protein"] == {"2": 2}
 
 
 def test_overlapping_intervals_do_not_double_count_residues():
