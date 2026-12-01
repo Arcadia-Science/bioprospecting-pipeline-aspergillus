@@ -9,6 +9,7 @@ from asp_core.artifacts import sha256
 
 from .cohort import METRICS, PATTERNS, analyze
 from .noveltree_figures import save
+from .plot_export import figure_provenance
 from .sources import write_json
 from .style import arcadia_style
 
@@ -31,7 +32,7 @@ STATUS_LABELS = {
 }
 
 
-def make_figures(root, stats, groups):
+def make_figures(root, stats):
     style = arcadia_style()
     import matplotlib.pyplot as plt
     import numpy as np
@@ -251,42 +252,47 @@ def rule_checks(style, stats, root, baseline):
 
 
 def build_cohort(root):
+    stats, _, exports = analyze(root)
+    return render_cohort(root, stats, exports, redraw=True)
+
+
+def render_cohort(root, stats, exports, *, redraw=False):
     from .report import download, html_table
 
-    stats, groups, exports = analyze(root)
-    files = make_figures(root, stats, groups)
-    style = json.loads((root / "manifests/noveltree_figures.json").read_text())
-    manifest = dict(
-        schema_version=1,
-        inputs=stats["inputs"],
-        config_sha256=sha256(root / "config/cohort.json"),
-        stats_sha256=sha256(root / "stats/cohort.json"),
-        baseline_sha256=sha256(root / "stats/cohortbaseline.json"),
-        code={
-            n: sha256(root / "src" / n)
-            for n in (
-                "cohort.py",
-                "cohort_sources.py",
-                "cohort_report.py",
-                "coverage_sources.py",
-                "sources.py",
-                "outliers.py",
-                "noveltree_figures.py",
-                "style.py",
-                "plot_export.py",
-            )
-        },
-        environment={
-            **style["environment"],
-            **{n: importlib.metadata.version(n) for n in ("pandas", "scipy")},
-        },
-        font_sha256=style["font_sha256"],
-        shared_style_sha256=style["shared_style_sha256"],
-        style_assets=style["style_assets"],
-        figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
-        exports={n: sha256(root / "exports" / n) for n in exports},
-    )
-    write_json(root / "manifests/cohort_figures.json", manifest)
+    if redraw:
+        files = make_figures(root, stats)
+        style = figure_provenance()
+        manifest = dict(
+            schema_version=1,
+            inputs=stats["inputs"],
+            config_sha256=sha256(root / "config/cohort.json"),
+            stats_sha256=sha256(root / "stats/cohort.json"),
+            baseline_sha256=sha256(root / "stats/cohortbaseline.json"),
+            code={
+                n: sha256(root / "src" / n)
+                for n in (
+                    "cohort.py",
+                    "cohort_sources.py",
+                    "cohort_report.py",
+                    "coverage_sources.py",
+                    "sources.py",
+                    "outliers.py",
+                    "noveltree_figures.py",
+                    "style.py",
+                    "plot_export.py",
+                )
+            },
+            environment={
+                **style["environment"],
+                **{n: importlib.metadata.version(n) for n in ("pandas", "scipy")},
+            },
+            font_sha256=style["font_sha256"],
+            shared_style_sha256=style["shared_style_sha256"],
+            style_assets=style["style_assets"],
+            figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
+            exports={n: sha256(root / "exports" / n) for n in exports},
+        )
+        write_json(root / "manifests/cohort_figures.json", manifest)
     panel = (
         '<section id="cohort-comparisons"><h2>Run-wide comparisons from saved domain tables</h2>'
     )

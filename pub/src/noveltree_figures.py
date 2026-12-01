@@ -38,8 +38,10 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict, annotat
     xmax = n_species + 0.5
     # The family-size landscape is drawn in the dataset overview (overview_figure.py);
     # here we only confirm that every family enters each cohort exactly once.
-    bin_sums = {name: int(mask.sum()) for name, mask in data["masks"].items()}
-    if bin_sums["all_families"] != len(data["species_count"]):
+    bin_sums = {
+        name: sum(cohort["occupancy_counts"].values()) for name, cohort in stats["cohorts"].items()
+    }
+    if any(total != stats["cohorts"][name]["families"] for name, total in bin_sums.items()):
         raise ValueError("Family landscape omitted observations")
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 5), layout="constrained")
@@ -144,15 +146,15 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
     fig = plt.figure(figsize=(1000 / 72, height))
     grid = fig.add_gridspec(
         1,
-        5,
-        width_ratios=[2.05, 2.95, 0.95, 0.8, 0.8],
+        4,
+        width_ratios=[2.5, 3.35, 0.94, 0.95],
         wspace=0.04,
         left=0.012,
         right=0.988,
         top=1 - 0.55 / height,
         bottom=0.8 / height,
     )
-    ax_a, ax_b, ax_sec, ax_prot, ax_fam = (fig.add_subplot(grid[0, i]) for i in range(5))
+    ax_a, ax_b, ax_sec, ax_prot = (fig.add_subplot(grid[0, i]) for i in range(4))
     limits = (n - 0.5, -0.5)
     dark = style["neutral_dark"]
 
@@ -172,7 +174,7 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
             fontsize=9.5,
             fontstyle="italic",
         )
-    ax_a.set(xlim=(0, age_max * 1.95), ylim=limits)
+    ax_a.set(xlim=(0, age_max * 2.12), ylim=limits)
     for side in ("left", "top", "right"):
         ax_a.spines[side].set_visible(False)
     ax_a.tick_params(axis="y", left=False, labelleft=False)
@@ -186,7 +188,7 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
     # B: re-rooted on the outgroup lineage, corrected identities, section brackets.
     for k, (_, first, last) in enumerate(sections):
         if k % 2 == 0:
-            for ax in (ax_b, ax_sec, ax_prot, ax_fam):
+            for ax in (ax_b, ax_sec, ax_prot):
                 ax.axhspan(first - 0.5, last + 0.5, color=style["neutral"], alpha=0.25, lw=0)
     _draw_tree(ax_b, tree, x_b, y_b, dark)
     support = data.get("quartet_support", {})
@@ -241,7 +243,7 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
                 fontsize=9,
                 color=style["neutral_mid"],
             )
-    ax_b.set(xlim=(0, depth_b * 2.6), ylim=limits)
+    ax_b.set(xlim=(0, depth_b * 2.82), ylim=limits)
     ax_b.axis("off")
     ax_b.set_title("Re-rooted, updated labels", fontsize=13, loc="left")
     for name, first, last in sections:
@@ -266,18 +268,12 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
         label="Unassigned",
     )
     ax_prot.set_title("Proteins", fontsize=13)
-    families = [rows[t.name]["families_present"] for t in tips]
-    ax_fam.barh(positions, families, color=dark, height=0.72)
-    ax_fam.set_title("Families", fontsize=13)
-    for ax in (ax_prot, ax_fam):
-        ax.set_ylim(limits)
-        ax.tick_params(axis="y", left=False, labelleft=False)
-        ax.spines["left"].set_visible(False)
-        ax.tick_params(axis="x", labelsize=10)
+    ax_prot.set_ylim(limits)
+    ax_prot.tick_params(axis="y", left=False, labelleft=False)
+    ax_prot.spines["left"].set_visible(False)
+    ax_prot.tick_params(axis="x", labelsize=10)
     ax_prot.set_xticks([0, 5000, 10000, 15000])
     ax_prot.set_xticklabels(["0", "5k", "10k", "15k"])
-    ax_fam.set_xticks([0, 5000, 10000])
-    ax_fam.set_xticklabels(["0", "5k", "10k"])
     handles, labels = ax_prot.get_legend_handles_labels()
     tree_handles, tree_labels = ax_b.get_legend_handles_labels()
     fig.legend(

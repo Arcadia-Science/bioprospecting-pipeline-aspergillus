@@ -19,10 +19,20 @@ def main() -> None:
             "fetch-pairs",
             "fetch-fullcontext",
             "build",
+            "render",
             "export-figures",
         ],
     )
+    parser.add_argument(
+        "--figures",
+        nargs="+",
+        default=(),
+        metavar="STAGE",
+        help="With render, redraw these figure stages from saved analysis (or use all).",
+    )
     args = parser.parse_args()
+    if args.figures and args.command != "render":
+        parser.error("--figures is only supported with render")
     root = Path(__file__).resolve().parents[1]
     if args.command == "fetch-pairs":
         import boto3
@@ -79,10 +89,21 @@ def main() -> None:
         fetcher = fetch_sources if args.command == "fetch" else fetch_noveltree
         lock = fetcher(root, boto3.client("s3"))
         print(f"Pinned {len(lock['sources'])} source files")
-    else:
-        from .report import build
+    elif args.command == "render":
+        from .report import write_lock
+        from .saved_render import render
 
-        stats = build(root)
+        try:
+            with write_lock(root):
+                render(root, args.figures)
+        except (ValueError, FileNotFoundError) as error:
+            parser.exit(1, f"Publication render failed: {error}\n")
+        print(f"Rendered {root / 'private/index.html'} from saved analysis")
+    else:
+        from .report import build, write_lock
+
+        with write_lock(root):
+            stats = build(root)
         print(f"Built local report {root / 'private/index.html'}: {stats['counts']}")
 
 

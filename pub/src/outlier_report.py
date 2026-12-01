@@ -16,11 +16,13 @@ from asp_core import artifacts, features, thresholds
 from asp_core.artifacts import sha256
 from aspergillus_bioutility.lib import patristic_peripherality, structural_peripherality, triage
 
+from .analysis_provenance import analysis_fingerprints
 from .coverage_figures import LABELS
 from .coverage_sources import read_lock as coverage_lock
 from .outlier_figures import FIGURES, make_outlier_figures
 from .outlier_sources import offline_outliers
 from .outliers import MODALITIES, summarize, summarize_drivers, validate_sources
+from .plot_export import figure_provenance
 from .sources import cache_path, verify, write_json
 
 
@@ -108,53 +110,62 @@ def analyze(root: Path, base: dict) -> tuple[dict, pd.DataFrame, pd.DataFrame]:
 
 def build_outliers(root: Path, base: dict) -> tuple[dict, str]:
     stats, ledger, cross = analyze(root, base)
-    files = make_outlier_figures(root / "figures", stats, cross)
     write_json(root / "stats/outliers.json", stats)
     export = root / "exports/outlier-memberships.csv.gz"
     export.parent.mkdir(parents=True, exist_ok=True)
     export.write_bytes(
         gzip.compress(ledger.to_csv(index=False, lineterminator="\n").encode(), mtime=0)
     )
-    style = json.loads((root / "manifests/noveltree_figures.json").read_text())
-    manifest = {
-        "schema_version": 1,
-        "source_lock_sha256": sha256(root / "manifests/outlier_sources.json"),
-        "coverage_source_lock_sha256": sha256(root / "manifests/coverage_sources.json"),
-        "stats_sha256": sha256(root / "stats/outliers.json"),
-        "ledger_sha256": sha256(export),
-        "code": {
-            name: sha256(root / "src" / name)
-            for name in (
-                "outliers.py",
-                "outlier_sources.py",
-                "outlier_figures.py",
-                "outlier_report.py",
-                "noveltree_figures.py",
-                "coverage_figures.py",
-                "style.py",
-                "plot_export.py",
-                "sources.py",
-            )
-        },
-        "shared_code": {
-            m.__name__: sha256(Path(inspect.getfile(m)))
-            for m in (
-                artifacts,
-                features,
-                thresholds,
-                triage,
-                patristic_peripherality,
-                structural_peripherality,
-            )
-        },
-        "environment": {**style["environment"], "pandas": importlib.metadata.version("pandas")},
-        "shared_style_sha256": style["shared_style_sha256"],
-        "style_assets": style["style_assets"],
-        "font_sha256": style["font_sha256"],
-        "figure_files": {p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in files},
-        "units": stats["definitions"],
-    }
-    write_json(root / "manifests/outlier_figures.json", manifest)
+    return render_outliers(root, stats, cross=cross)
+
+
+def render_outliers(root, stats, *, cross=None):
+    export = root / "exports/outlier-memberships.csv.gz"
+    if cross is not None:
+        files = make_outlier_figures(root / "figures", stats, cross)
+        style = figure_provenance()
+        manifest = {
+            "schema_version": 1,
+            "source_lock_sha256": sha256(root / "manifests/outlier_sources.json"),
+            "coverage_source_lock_sha256": sha256(root / "manifests/coverage_sources.json"),
+            "stats_sha256": sha256(root / "stats/outliers.json"),
+            "analysis_functions": analysis_fingerprints("outliers"),
+            "ledger_sha256": sha256(export),
+            "code": {
+                name: sha256(root / "src" / name)
+                for name in (
+                    "outliers.py",
+                    "outlier_sources.py",
+                    "outlier_figures.py",
+                    "outlier_report.py",
+                    "noveltree_figures.py",
+                    "coverage_figures.py",
+                    "style.py",
+                    "plot_export.py",
+                    "sources.py",
+                )
+            },
+            "shared_code": {
+                m.__name__: sha256(Path(inspect.getfile(m)))
+                for m in (
+                    artifacts,
+                    features,
+                    thresholds,
+                    triage,
+                    patristic_peripherality,
+                    structural_peripherality,
+                )
+            },
+            "environment": {**style["environment"], "pandas": importlib.metadata.version("pandas")},
+            "shared_style_sha256": style["shared_style_sha256"],
+            "style_assets": style["style_assets"],
+            "font_sha256": style["font_sha256"],
+            "figure_files": {
+                p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in files
+            },
+            "units": stats["definitions"],
+        }
+        write_json(root / "manifests/outlier_figures.json", manifest)
     from .report import download, html_table
 
     panel = '<section id="outliers"><h2>Outlier landscape</h2>'

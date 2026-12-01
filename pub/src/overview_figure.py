@@ -30,12 +30,12 @@ CAPTION = (
     "the gate if at least one domain meets the threshold. Of the {not_screened:,} OGs "
     "that did not pass, {no_assignment:,} have no domain assignment and "
     "{assigned_not_comparable:,} have assignments below the carrier threshold. "
-    "E, domains per annotated protein, counting every occurrence including ambiguous "
-    "assignments. At each count, proteins fall into one of two separate groups: those in which "
-    "no CATH superfamily label occurs twice, and those in which at least one label occurs in "
-    "two or more domains (for example, tandem repeats). The two bars add up to all proteins "
-    "with that many domains. Counts use original NovelTree "
-    "membership before bioprospecting member filtering."
+    "E, percentage of annotated protein entries with at least one exact CATH assignment label "
+    "on two or more of their assigned domains. Every domain occurrence counts toward the row, "
+    "including ambiguous assignments. The right column gives the number of annotated protein "
+    "entries in each row, with six or more domains pooled. A protein with one assigned domain "
+    "cannot have a repeated label. Counts use original NovelTree membership before "
+    "bioprospecting member filtering."
 )
 
 
@@ -80,13 +80,13 @@ def make_overview(root, coverage):
     grid = fig.add_gridspec(
         3,
         2,
-        height_ratios=[1.25, 0.75, 1.0],
-        hspace=0.62,
+        height_ratios=[1.2, 0.73, 1.12],
+        hspace=0.46,
         wspace=0.28,
         left=0.1,
         right=0.97,
         top=0.96,
-        bottom=0.06,
+        bottom=0.12,
     )
     xmax = n_species + 0.5
     ymax = float(sizes.proteins.max()) * 1.15
@@ -221,44 +221,44 @@ def make_overview(root, coverage):
     ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
     ax.legend(
         loc="upper left",
-        frameon=True,
-        framealpha=1,
-        facecolor=fig.get_facecolor(),
-        edgecolor="none",
+        bbox_to_anchor=(0, -0.19),
+        borderaxespad=0,
+        frameon=False,
     )
     ax = fig.add_subplot(grid[2, 1])
     copies = hist["domains_per_annotated_protein"]
     repeats = hist["repeat_domains_per_annotated_protein"]
-    keys = sorted(map(int, copies))
-    total = np.array([copies[str(k)] for k in keys])
-    with_repeat = np.array([repeats.get(str(k), 0) for k in keys])
-    if (with_repeat > total).any() or repeats.get("1", 0):
+    if any(n > copies.get(key, 0) for key, n in repeats.items()) or repeats.get("1", 0):
         raise ValueError("Repeat-domain counts do not reconcile with domains per protein")
-    for offset, values, color, label in (
-        (-0.2, total - with_repeat, style["neutral_mid"], "no superfamily repeated"),
-        (0.2, with_repeat, style["neutral_dark"], "a superfamily repeated"),
-    ):
-        shown = values > 0
-        ax.bar(
-            np.array(keys)[shown] + offset,
-            values[shown],
-            width=0.4,
-            color=color,
-            label=label,
-        )
+    cap = 6
+    total = capped(copies, cap)
+    with_repeat = capped(repeats, cap)
+    keys = np.flatnonzero(total)
+    positions = np.arange(len(keys))
+    percent = 100 * with_repeat[keys] / total[keys]
+    ax.barh(positions, percent, height=0.64, color=style["neutral_dark"])
+    for y, value, count in zip(positions, percent, total[keys], strict=True):
+        ax.text(value + 2, y, f"{value:.0f}%", va="center", fontsize=13)
+        ax.text(130, y, f"{count:,}", ha="right", va="center", fontsize=13)
+    ax.text(130, -0.82, "Total proteins", ha="right", va="center", fontsize=13)
     ax.set(
-        yscale="log",
-        xticks=keys,
-        xlabel="Domains per protein (each occurrence counted)",
-        ylabel="Annotated proteins (log)",
-        title="E  Domains per protein",
+        xlim=(0, 132),
+        ylim=(len(keys) - 0.5, -1.15),
+        xticks=[0, 25, 50, 75, 100],
+        yticks=positions,
+        yticklabels=[f"{k}+" if k == cap else f"{k}" for k in keys],
+        xlabel="Proteins with a repeated label (%)",
+        ylabel="Assigned domains per protein",
+        title="E  Repeated CATH assignment labels",
     )
-    ax.legend(
-        frameon=False,
-        loc="upper right",
-        title="Proteins with",
-        title_fontsize=13,
-        alignment="left",
+    ax.spines["bottom"].set_bounds(0, 100)
+    ax.text(
+        0,
+        -0.22,
+        "A label repeats when the same CATH label\noccurs on at least two domains of one protein.",
+        transform=ax.transAxes,
+        va="top",
+        fontsize=13,
     )
     files = save(fig, root / "figures", FIGURE)
     plt.close(fig)

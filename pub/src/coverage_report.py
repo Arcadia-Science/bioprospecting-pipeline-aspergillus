@@ -8,7 +8,6 @@ import html
 import importlib.metadata
 import inspect
 import io
-import json
 from pathlib import Path
 
 from asp_core import artifacts, context
@@ -17,6 +16,7 @@ from asp_core.artifacts import sha256
 from .coverage import MODALITIES, STATES, analyze_coverage
 from .coverage_figures import FIGURES, LABELS, make_coverage_figures
 from .coverage_sources import offline_coverage
+from .plot_export import figure_provenance
 from .sources import offline_noveltree, write_json
 
 
@@ -24,13 +24,7 @@ def build_coverage(root: Path, base: dict, audit: dict) -> tuple[dict, str]:
     lock, inputs = offline_coverage(root)
     _, _, novel = offline_noveltree(root)
     stats, ledger = analyze_coverage(base, novel, inputs)
-    files = make_coverage_figures(root / "figures", stats, ledger, audit)
     write_json(root / "stats/coverage.json", stats)
-    from .overview_figure import CAPTION as OVERVIEW_CAPTION
-    from .overview_figure import FIGURE as OVERVIEW
-    from .overview_figure import make_overview
-
-    files += make_overview(root, stats)
     stream = io.StringIO(newline="")
     writer = csv.DictWriter(stream, fieldnames=list(ledger[0]), lineterminator="\n")
     writer.writeheader()
@@ -38,46 +32,63 @@ def build_coverage(root: Path, base: dict, audit: dict) -> tuple[dict, str]:
     export = root / "exports/coverage-og-ledger.csv.gz"
     export.parent.mkdir(parents=True, exist_ok=True)
     export.write_bytes(gzip.compress(stream.getvalue().encode(), mtime=0))
-    # The NovelTree build uses the same strict Arcadia environment and fonts.
-    style = json.loads((root / "manifests/noveltree_figures.json").read_text())
-    manifest = {
-        "schema_version": 1,
-        "source_lock_sha256": sha256(root / "manifests/coverage_sources.json"),
-        "objects_sha256": lock["objects_sha256"],
-        "stats_sha256": sha256(root / "stats/coverage.json"),
-        "ledger_sha256": sha256(export),
-        "overview_inputs": {
-            name: sha256(root / name)
-            for name in (
-                "config/noveltree.json",
-                "stats/noveltree.json",
-                "exports/noveltree-family-sizes.csv.gz",
-            )
-        },
-        "code": {
-            name: sha256(root / "src" / name)
-            for name in (
-                "coverage.py",
-                "coverage_sources.py",
-                "coverage_figures.py",
-                "coverage_report.py",
-                "noveltree_figures.py",
-                "overview_figure.py",
-                "style.py",
-                "plot_export.py",
-                "audit.py",
-                "sources.py",
-            )
-        },
-        "shared_code": {m.__name__: sha256(Path(inspect.getfile(m))) for m in (artifacts, context)},
-        "environment": {**style["environment"], "pandas": importlib.metadata.version("pandas")},
-        "shared_style_sha256": style["shared_style_sha256"],
-        "style_assets": style["style_assets"],
-        "font_sha256": style["font_sha256"],
-        "figure_files": {p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in files},
-        "units": stats["definitions"],
-    }
-    write_json(root / "manifests/coverage_figures.json", manifest)
+    return render_coverage(root, stats, audit, plot_inputs=(ledger, lock))
+
+
+def render_coverage(root, stats, audit, *, plot_inputs=None):
+    from .overview_figure import CAPTION as OVERVIEW_CAPTION
+    from .overview_figure import FIGURE as OVERVIEW
+    from .overview_figure import make_overview
+
+    export = root / "exports/coverage-og-ledger.csv.gz"
+    if plot_inputs is not None:
+        ledger, lock = plot_inputs
+        files = make_coverage_figures(root / "figures", stats, ledger, audit)
+        files += make_overview(root, stats)
+        # The NovelTree build uses the same strict Arcadia environment and fonts.
+        style = figure_provenance()
+        manifest = {
+            "schema_version": 1,
+            "source_lock_sha256": sha256(root / "manifests/coverage_sources.json"),
+            "objects_sha256": lock["objects_sha256"],
+            "stats_sha256": sha256(root / "stats/coverage.json"),
+            "ledger_sha256": sha256(export),
+            "overview_inputs": {
+                name: sha256(root / name)
+                for name in (
+                    "config/noveltree.json",
+                    "stats/noveltree.json",
+                    "exports/noveltree-family-sizes.csv.gz",
+                )
+            },
+            "code": {
+                name: sha256(root / "src" / name)
+                for name in (
+                    "coverage.py",
+                    "coverage_sources.py",
+                    "coverage_figures.py",
+                    "coverage_report.py",
+                    "noveltree_figures.py",
+                    "overview_figure.py",
+                    "style.py",
+                    "plot_export.py",
+                    "audit.py",
+                    "sources.py",
+                )
+            },
+            "shared_code": {
+                m.__name__: sha256(Path(inspect.getfile(m))) for m in (artifacts, context)
+            },
+            "environment": {**style["environment"], "pandas": importlib.metadata.version("pandas")},
+            "shared_style_sha256": style["shared_style_sha256"],
+            "style_assets": style["style_assets"],
+            "font_sha256": style["font_sha256"],
+            "figure_files": {
+                p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in files
+            },
+            "units": stats["definitions"],
+        }
+        write_json(root / "manifests/coverage_figures.json", manifest)
     from .report import download, html_table
 
     c = stats["counts"]

@@ -4,7 +4,6 @@ from __future__ import annotations
 import base64
 import importlib.metadata
 import inspect
-import json
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +12,7 @@ from asp_core.artifacts import sha256
 from .case_sources import explorer_module
 from .context_summary import PROPERTIES, analyze
 from .noveltree_figures import save
+from .plot_export import figure_provenance
 from .sources import write_json
 from .style import arcadia_style, contrast_text
 
@@ -130,34 +130,39 @@ def make_figure(root, stats):
 
 
 def build_context_summary(root):
-    from aspergillus_bioutility.lib import domain_properties
+    stats, exports = analyze(root)
+    return render_context_summary(root, stats, exports, redraw=True)
 
+
+def render_context_summary(root, stats, exports, *, redraw=False):
     from .report import download, html_table
 
-    stats, exports = analyze(root)
-    files = make_figure(root, stats)
-    style = json.loads((root / "manifests/noveltree_figures.json").read_text())
-    manifest = dict(
-        schema_version=1,
-        inputs=stats["inputs"],
-        config_sha256=sha256(root / "config/contextsummary.json"),
-        stats_sha256=sha256(root / "stats/contextsummary.json"),
-        code={p.name: sha256(p) for p in sorted((root / "src").glob("*.py"))},
-        shared_code={
-            m.__name__: sha256(Path(inspect.getfile(m)))
-            for m in (explorer_module(), domain_properties)
-        },
-        environment={
-            **style["environment"],
-            **{n: importlib.metadata.version(n) for n in ("pandas", "scipy", "biopython")},
-        },
-        font_sha256=style["font_sha256"],
-        shared_style_sha256=style["shared_style_sha256"],
-        style_assets=style["style_assets"],
-        figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
-        exports={n: sha256(root / "exports" / n) for n in exports},
-    )
-    write_json(root / "manifests/contextsummary_figures.json", manifest)
+    if redraw:
+        from aspergillus_bioutility.lib import domain_properties
+
+        files = make_figure(root, stats)
+        style = figure_provenance()
+        manifest = dict(
+            schema_version=1,
+            inputs=stats["inputs"],
+            config_sha256=sha256(root / "config/contextsummary.json"),
+            stats_sha256=sha256(root / "stats/contextsummary.json"),
+            code={p.name: sha256(p) for p in sorted((root / "src").glob("*.py"))},
+            shared_code={
+                m.__name__: sha256(Path(inspect.getfile(m)))
+                for m in (explorer_module(), domain_properties)
+            },
+            environment={
+                **style["environment"],
+                **{n: importlib.metadata.version(n) for n in ("pandas", "scipy", "biopython")},
+            },
+            font_sha256=style["font_sha256"],
+            shared_style_sha256=style["shared_style_sha256"],
+            style_assets=style["style_assets"],
+            figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
+            exports={n: sha256(root / "exports" / n) for n in exports},
+        )
+        write_json(root / "manifests/contextsummary_figures.json", manifest)
     panel = '<section id="context-summary"><h2>How do the example families behave as a whole?</h2>'
     panel += (
         "<p>These three exact-domain cohorts were chosen for the preceding examples. Here every "

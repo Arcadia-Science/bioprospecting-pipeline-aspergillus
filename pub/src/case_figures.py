@@ -47,6 +47,19 @@ def midpoint_display_tree(saved_tree):
 
 
 def make_case_figures(directory, stats, datasets, evidence):
+    # JSON snapshots sort keys. Keep the figure's focal/central/contrast order explicit.
+    stats = {
+        **stats,
+        "cases": [
+            {
+                **case,
+                "selected": {
+                    role: case["selected"][role] for role in ROLES if role in case["selected"]
+                },
+            }
+            for case in stats["cases"]
+        ],
+    }
     style = arcadia_style()
     import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
@@ -424,6 +437,7 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
     """One candidate traced from all three screens to construct-level properties."""
     import matplotlib.pyplot as plt
     from Bio import Phylo
+    from matplotlib.patches import ConnectionPatch
     from scipy.stats import rankdata
 
     index = next(i for i, c in enumerate(stats["cases"]) if c["role"] == "agreement")
@@ -444,7 +458,9 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
         hspace=0.42,
         wspace=0.35,
     )
-    low = fig.add_gridspec(1, 1, top=0.27, bottom=0.07, left=0.25, right=0.97)
+    low = fig.add_gridspec(
+        1, 2, top=0.28, bottom=0.085, left=0.06, right=0.97, width_ratios=[0.78, 1], wspace=0.78
+    )
     offsets = {r["accession"]: (k % 7 - 3) * 0.065 for k, r in enumerate(records)}
     for j, (m, label, title) in enumerate(
         [
@@ -465,7 +481,7 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
     legend(fig, worked=True)
     tree = midpoint_display_tree(evidence[case["og"]]["tree"])
     # The tree and each tip's full-protein architecture share rows.
-    tree_grid = top[1, :2].subgridspec(1, 2, width_ratios=[1.15, 1], wspace=0.02)
+    tree_grid = top[1, :].subgridspec(1, 2, width_ratios=[1.15, 1], wspace=0.04)
     ax = fig.add_subplot(tree_grid[0])
     Phylo.draw(
         tree,
@@ -482,7 +498,7 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
         yticks=[],
     )
     lo, hi = ax.get_xlim()
-    ax.set_xlim(lo, hi * 2.25)
+    ax.set_xlim(lo, hi * 1.85)
     row_limits = (len(tree.get_terminals()) + 0.8, -4)
     ax.set_ylim(row_limits)
     ax.spines["left"].set_visible(False)
@@ -571,9 +587,26 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
     arch.tick_params(axis="y", left=False, labelleft=False)
     arch.spines["left"].set_visible(False)
     arch.set_title(f"{case['domain']} dark, other domains light", fontsize=13)
+    for record in marked:
+        accession = record["accession"]
+        row = rows[accession]
+        ax.add_artist(
+            ConnectionPatch(
+                xyA=(depths[tips[accession]], row),
+                xyB=(1, row),
+                coordsA=ax.transData,
+                coordsB=arch.transData,
+                arrowstyle="-",
+                linestyle=(0, (1, 2.5)),
+                linewidth=0.9,
+                color=style["neutral_mid"],
+                clip_on=False,
+                zorder=1,
+            )
+        )
     pairs = evidence[case["og"]]["pairs"]
     involved = pairs.acc_a.eq(focal) | pairs.acc_b.eq(focal)
-    ax = fig.add_subplot(top[1, 2])
+    ax = fig.add_subplot(low[0, 0])
     ax.scatter(
         pairs.loc[~involved, "shorter_identity"],
         pairs.loc[~involved, "tm_avg"],
@@ -602,7 +635,7 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
     )
     ax.set_aspect("equal")
     ax.legend(frameon=False, loc="lower right", fontsize=12)
-    ax = fig.add_subplot(low[0])
+    ax = fig.add_subplot(low[0, 1])
     shown = []
     for key, label in PROFILE:
         both = [

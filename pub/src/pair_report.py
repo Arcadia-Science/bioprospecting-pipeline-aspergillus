@@ -4,7 +4,6 @@ from __future__ import annotations
 import base64
 import importlib.metadata
 import inspect
-import json
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +12,7 @@ from asp_core.artifacts import sha256
 from .case_sources import explorer_module
 from .noveltree_figures import save
 from .pairs import analyze_pairs
+from .plot_export import figure_provenance
 from .sources import write_json
 from .style import arcadia_style
 
@@ -145,61 +145,76 @@ def make_figure(root, examples, name=FIGURE, *, full_confidence=False):
 
 
 def build_pairs(root):
-    from aspergillus_bioutility.lib import domain_properties, structure_properties, tm_scores
-
-    from .report import download, html_table
-
-    stats, examples, exports = analyze_pairs(root)
     from .context import analyze_context
 
+    stats, examples, exports = analyze_pairs(root)
     context_stats, context_example, context_exports = analyze_context(root, examples)
-    files = make_figure(root, examples)
-    files += make_figure(root, [context_example], CONTEXT_FIGURE, full_confidence=True)
-    exports += context_exports
-    style = json.loads((root / "manifests/noveltree_figures.json").read_text())
-    manifest = dict(
-        schema_version=1,
-        inputs={**stats["inputs"], "context_source_lock": context_stats["inputs"]["source_lock"]},
-        context_stats_sha256=sha256(root / "stats/context.json"),
-        context_config_sha256=sha256(root / "config/context.json"),
-        config_sha256=sha256(root / "config/pairs.json"),
-        stats_sha256=sha256(root / "stats/pairs.json"),
-        code={
-            n: sha256(root / "src" / n)
-            for n in (
-                "pairs.py",
-                "context.py",
-                "pair_selection.py",
-                "pair_sources.py",
-                "pair_report.py",
-                "case_sources.py",
-                "cohort.py",
-                "cohort_sources.py",
-                "coverage.py",
-                "coverage_sources.py",
-                "sources.py",
-                "outliers.py",
-                "noveltree_figures.py",
-                "style.py",
-                "plot_export.py",
-                "report.py",
-            )
-        },
-        shared_code={
-            m.__name__: sha256(Path(inspect.getfile(m)))
-            for m in (explorer_module(), domain_properties, structure_properties, tm_scores)
-        },
-        environment={
-            **style["environment"],
-            **{n: importlib.metadata.version(n) for n in ("pandas", "scipy", "biopython")},
-        },
-        font_sha256=style["font_sha256"],
-        shared_style_sha256=style["shared_style_sha256"],
-        style_assets=style["style_assets"],
-        figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
-        exports={n: sha256(root / "exports" / n) for n in exports},
+    return render_pairs(
+        root,
+        stats,
+        examples,
+        context_stats,
+        context_example,
+        exports + context_exports,
+        redraw=True,
     )
-    write_json(root / "manifests/pair_figures.json", manifest)
+
+
+def render_pairs(root, stats, examples, context_stats, context_example, exports, *, redraw=False):
+    from .report import download, html_table
+
+    if redraw:
+        from aspergillus_bioutility.lib import domain_properties, structure_properties, tm_scores
+
+        files = make_figure(root, examples)
+        files += make_figure(root, [context_example], CONTEXT_FIGURE, full_confidence=True)
+        style = figure_provenance()
+        manifest = dict(
+            schema_version=1,
+            inputs={
+                **stats["inputs"],
+                "context_source_lock": context_stats["inputs"]["source_lock"],
+            },
+            context_stats_sha256=sha256(root / "stats/context.json"),
+            context_config_sha256=sha256(root / "config/context.json"),
+            config_sha256=sha256(root / "config/pairs.json"),
+            stats_sha256=sha256(root / "stats/pairs.json"),
+            code={
+                n: sha256(root / "src" / n)
+                for n in (
+                    "pairs.py",
+                    "context.py",
+                    "pair_selection.py",
+                    "pair_sources.py",
+                    "pair_report.py",
+                    "case_sources.py",
+                    "cohort.py",
+                    "cohort_sources.py",
+                    "coverage.py",
+                    "coverage_sources.py",
+                    "sources.py",
+                    "outliers.py",
+                    "noveltree_figures.py",
+                    "style.py",
+                    "plot_export.py",
+                    "report.py",
+                )
+            },
+            shared_code={
+                m.__name__: sha256(Path(inspect.getfile(m)))
+                for m in (explorer_module(), domain_properties, structure_properties, tm_scores)
+            },
+            environment={
+                **style["environment"],
+                **{n: importlib.metadata.version(n) for n in ("pandas", "scipy", "biopython")},
+            },
+            font_sha256=style["font_sha256"],
+            shared_style_sha256=style["shared_style_sha256"],
+            style_assets=style["style_assets"],
+            figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
+            exports={n: sha256(root / "exports" / n) for n in exports},
+        )
+        write_json(root / "manifests/pair_figures.json", manifest)
     panel = '<section id="checked-pairs"><h2>Quality-checked examples from the broader screen</h2>'
     panel += (
         "<p>These three pairs illustrate physical-property comparisons, not validated functions. "
