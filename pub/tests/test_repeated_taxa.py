@@ -14,7 +14,7 @@ from pub.src.repeated_taxa import (
     retained_coverage,
 )
 from pub.src.repeated_taxa_pilot import compare_scores, structural_scores
-from pub.src.repeated_taxa_report import FIGURES, taxon_range_table
+from pub.src.repeated_taxa_report import FIGURES, taxon_comparison_tables
 
 
 def test_representative_choices_and_controls_keep_equal_section_counts():
@@ -89,6 +89,7 @@ def test_pairs_match_section_and_exact_group_and_exclude_unresolved_flag_copies(
 
     assert stats["counts"]["strata"] == 1
     assert stats["counts"]["within_only_strata"] == 1
+    assert stats["within_only_by_taxon"]["A"] == {"groups": 1, "pairs": 1}
     assert stats["counts"]["within_pairs"] == 1
     assert stats["counts"]["between_pairs"] == 2
     assert stats["counts"]["within_proteins"] == 2
@@ -184,6 +185,18 @@ def test_committed_repeated_taxa_snapshot_reconciles():
     for name, row in by_taxon.items():
         assert 2 <= row["within_assemblies"] <= stats["taxonomy"]["repeated_taxa"][name]
         assert all(row["within_ranges"][p] <= row["whole_group_ranges"][p] for p in PROPERTIES)
-    table = taxon_range_table(stats)
-    assert table.count("<tr>") == 1 + len(by_taxon)
-    assert "Zero matched domain groups" in table
+    unmatched = stats["agreement"]["within_only_by_taxon"]
+    assert (
+        sum(row["groups"] for row in unmatched.values())
+        == (stats["agreement"]["counts"]["within_only_strata"])
+    )
+    assert (
+        sum(row["pairs"] for row in unmatched.values())
+        == (stats["agreement"]["counts"]["within_only_pairs"])
+    )
+    tables = taxon_comparison_tables(stats)
+    assert tables.count("<tr>") == 2 + 3 * len(by_taxon)
+    for property_name in ("GRAVY", "pI"):
+        assert f"{property_name} within species" in tables
+        assert f"{property_name} all group members" in tables
+    assert "Repeated species without a matched comparison" in tables

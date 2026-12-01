@@ -6,9 +6,9 @@
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
     "plot_export.py": "70c5fdbf3fa3c591cfcfdc0fc12ad554deea102b6abe5f099586dfad45059b21",
-    "repeated_taxa.py": "a9b6b279e9a56cb953f5d3cdbff838d6bbcf4da34737088ddcceec18193a86d2",
+    "repeated_taxa.py": "ccb74da63884cba1b272e76f556319495b8f9d4890294f123fed436ebca62ab4",
     "repeated_taxa_pilot.py": "ba98129af9c98493ed06d6067ad3ac8289a0c1c49524ffc074e0ed291720dc00",
-    "repeated_taxa_report.py": "e920c4a0fabd308c413333c73e5f4d694096ed460a5dfd453b55084c7538f2c3",
+    "repeated_taxa_report.py": "a1f4c2d78024f67acdc36726372901d9072eb73cb74c7e4c719f8e5287da2115",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
@@ -26,16 +26,16 @@
   },
   "figure_files": {
     "repeated-taxa-agreement.pdf": {
-      "bytes": 22963,
-      "sha256": "e949662edee49d4c32b84c6f0cc3ba021e9487134a9ba32434ee447facc6031f"
+      "bytes": 23006,
+      "sha256": "35d77b6aa067a44fc19874343fcdf1bfb033ab1f049a5a083e173c88dbbc6997"
     },
     "repeated-taxa-agreement.png": {
-      "bytes": 65595,
-      "sha256": "b43786422ff2d56a00be8c1c4b608d8a91aeb5a6e91844ddb2add3d2719bf391"
+      "bytes": 67678,
+      "sha256": "154a923baac23332f6f32a4c1a403715cde26adc5f40c493d42ed3d2b3344679"
     },
     "repeated-taxa-agreement.svg": {
-      "bytes": 78989,
-      "sha256": "46df1e3c91d1bf5e8c9b0ff58e57557f4ac5e72f1c348140a4ed5ef6da130e57"
+      "bytes": 79709,
+      "sha256": "74ae5ff0dc778c4fd95d8026a52decfcdea5d199007f8390b3929ed1db545b5e"
     },
     "repeated-taxa-sampling.pdf": {
       "bytes": 16520,
@@ -73,7 +73,7 @@
     "aspergillus_bioutility.lib.structural_peripherality": "05844ce0914845cbea7d8a83d2b1b768203ebaa0658b049e56c9bebcf9948a15"
   },
   "shared_style_sha256": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654",
-  "stats_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
+  "stats_sha256": "c55cde1e83f09e91de3e52c22f0b56a616a72d8090d84965968fa2dd107005bf",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
     "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",

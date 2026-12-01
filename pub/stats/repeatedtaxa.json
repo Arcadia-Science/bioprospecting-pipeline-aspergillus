@@ -428,6 +428,28 @@
     },
     "strata_by_section": {
       "Nigri": 8107
+    },
+    "within_only_by_taxon": {
+      "Aspergillus japonicus": {
+        "groups": 4,
+        "pairs": 4
+      },
+      "Aspergillus luchuensis": {
+        "groups": 1,
+        "pairs": 1
+      },
+      "Aspergillus niger": {
+        "groups": 15,
+        "pairs": 36
+      },
+      "Aspergillus ochraceoroseus": {
+        "groups": 4742,
+        "pairs": 4742
+      },
+      "Aspergillus tubingensis": {
+        "groups": 1,
+        "pairs": 1
+      }
     }
   },
   "assignments": {
@@ -884,6 +906,38 @@
   },
   "taxonomy": {
     "input_proteomes": 90,
+    "repeated_species_eligibility": {
+      "Aspergillus brunneoviolaceus": {
+        "assigned_assemblies": 1,
+        "other_species_in_section": 19,
+        "section": "Nigri"
+      },
+      "Aspergillus japonicus": {
+        "assigned_assemblies": 2,
+        "other_species_in_section": 19,
+        "section": "Nigri"
+      },
+      "Aspergillus luchuensis": {
+        "assigned_assemblies": 2,
+        "other_species_in_section": 19,
+        "section": "Nigri"
+      },
+      "Aspergillus niger": {
+        "assigned_assemblies": 4,
+        "other_species_in_section": 19,
+        "section": "Nigri"
+      },
+      "Aspergillus ochraceoroseus": {
+        "assigned_assemblies": 2,
+        "other_species_in_section": 0,
+        "section": "Ochraceorosei"
+      },
+      "Aspergillus tubingensis": {
+        "assigned_assemblies": 2,
+        "other_species_in_section": 19,
+        "section": "Nigri"
+      }
+    },
     "repeated_taxa": {
       "Aspergillus brunneoviolaceus": 2,
       "Aspergillus japonicus": 2,

@@ -81,6 +81,7 @@ def read_carriers(root, index, members, labels, records, repeats, gate):
     carriers, boundaries, ogs = [], [], []
     trial_groups = {}
     exact_counts = Counter()
+    assigned_assemblies = set()
     unique_flags = set()
     candidate_pairs = {}
     repeated_sets = tuple(map(set, repeats.values()))
@@ -97,6 +98,7 @@ def read_carriers(root, index, members, labels, records, repeats, gate):
         copies = defaultdict(list)
         parent_base_counts = Counter((acc, base_domain(domain)) for acc, domain in manifest)
         for (acc, domain), row in manifest.items():
+            assigned_assemblies.add(members[og][acc])
             if not row["ambiguous"]:
                 bases[base_domain(domain)].add(acc)
                 copies[domain].append(acc)
@@ -136,6 +138,7 @@ def read_carriers(root, index, members, labels, records, repeats, gate):
         candidate_pairs,
         unique_flags,
         trial_groups,
+        assigned_assemblies,
     )
 
 
@@ -195,6 +198,7 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
     section_counts = Counter()
     within_proteins, between_proteins, proteomes = set(), set(), set()
     taxon_counts = defaultdict(Counter)
+    within_only_by_taxon = defaultdict(Counter)
     taxon_proteins = defaultdict(set)
     taxon_assemblies = defaultdict(set)
     taxon_effects = defaultdict(lambda: defaultdict(list))
@@ -211,8 +215,10 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
         if not same.any():
             continue
         if same.all():
+            pair_count = int(same.sum())
             counts["within_only_strata"] += 1
-            counts["within_only_pairs"] += int(same.sum())
+            counts["within_only_pairs"] += pair_count
+            within_only_by_taxon[labels[0]].update(groups=1, pairs=pair_count)
             continue
         counts["strata"] += 1
         comparisons[og, domain] += 1
@@ -318,6 +324,7 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
         "strata_by_section": section_counts,
         "properties": properties,
         "flags": flag_counts,
+        "within_only_by_taxon": within_only_by_taxon,
         "by_taxon": {
             identity: {
                 **taxon_counts[identity],
@@ -371,9 +378,16 @@ def analyze(root: Path):
     rules = yaml.safe_load(base["pipeline_config"].read_text())
     gate = rules["run"]["gating"]["min_domain_members"]
     _, coverage = coverage_lock(root)
-    carriers, boundaries, ogs, assignments, pairs, unique_flags, candidates = read_carriers(
-        root, index, members, labels, coverage, repeats, gate
-    )
+    (
+        carriers,
+        boundaries,
+        ogs,
+        assignments,
+        pairs,
+        unique_flags,
+        candidates,
+        assigned_assemblies,
+    ) = read_carriers(root, index, members, labels, coverage, repeats, gate)
     keep = representative_schedule(proteomes, excluded=[unresolved])
     rng = np.random.default_rng(config["seed"])
     controls = matched_controls(keep, baseline, sections, rng)
@@ -438,6 +452,9 @@ def analyze(root: Path):
         ],
         root / "manifests/sources.json",
     ]
+    species_by_section = defaultdict(set)
+    for record in resolved.values():
+        species_by_section[record["section"]].add(record["identity"])
     stats = {
         "schema_version": 1,
         "inputs": {str(path.relative_to(root)): sha256(path) for path in inputs},
@@ -445,6 +462,17 @@ def analyze(root: Path):
             "input_proteomes": len(proteomes),
             "resolved_taxa": len(groups),
             "repeated_taxa": {name: len(group) for name, group in repeats.items()},
+            "repeated_species_eligibility": {
+                name: {
+                    "assigned_assemblies": len(assigned_assemblies.intersection(group)),
+                    "section": resolved[group[0]]["section"],
+                    "other_species_in_section": len(
+                        species_by_section[resolved[group[0]]["section"]]
+                    )
+                    - 1,
+                }
+                for name, group in repeats.items()
+            },
             "unresolved_proteomes": 1,
         },
         "assignments": assignments,

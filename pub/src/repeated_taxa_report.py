@@ -30,9 +30,10 @@ def captions(stats):
         "each predicted property. Each bar is the median of those group medians. Domain and "
         "full-protein values use the same eligible pairs, and pairs can share proteins. "
         "For ranges, we calculate the max minus min within each repeated species, then take "
-        "the median of those species ranges in each matched group. The full group range uses "
-        "every eligible protein in that exact domain group across sections. Bars show the "
-        "median over matched groups. The full-group spans describe larger samples, "
+        "the median of those species ranges in each matched group. The all-member range uses "
+        "every eligible protein in that exact domain group across sections, including the focal "
+        "species and its own section. Bars show the median over matched groups. The all-member "
+        "spans describe larger samples, "
         "and the matched-pair comparison is shown separately in A.",
         "Family counts come from all choices of one assembly per resolved species and one "
         "random control per choice, matched by the number of removals in each section. "
@@ -53,7 +54,7 @@ def draw_agreement(fig, stats, style):
     fig.text(
         0.034,
         0.944,
-        "How does within-species variation compare with the full group?",
+        "How does within-species variation compare with all eligible group members?",
         weight="semibold",
     )
     fig.text(
@@ -89,7 +90,7 @@ def draw_agreement(fig, stats, style):
             ("within_species_range", "whole_group_range"),
             (
                 f'Same species · {counts["within_proteins"]:,} proteins',
-                f'Full groups · {counts["whole_group_proteins"]:,} proteins / '
+                f'All eligible members · {counts["whole_group_proteins"]:,} proteins / '
                 f'{counts["whole_group_proteomes"]} proteomes',
             ),
         ),
@@ -130,7 +131,7 @@ def draw_agreement(fig, stats, style):
         0.034,
         0.033,
         "Bars show medians across the same matched groups. Each plot has its own scale.\n"
-        "Ranges tend to grow with sample size. Full groups include more proteins per group.",
+        "All-member ranges use proteins across sections and tend to grow with sample size.",
         va="bottom",
         linespacing=1.25,
     )
@@ -223,56 +224,103 @@ def build_repeated_taxa(root):
     return stats, record, panel
 
 
-def taxon_range_table(stats):
+def taxon_comparison_tables(stats):
     from .report import html_table
 
     assemblies = stats["taxonomy"]["repeated_taxa"]
     by_taxon = stats["agreement"]["by_taxon"]
-    table = html_table(
+    species = [(name, name.replace("Aspergillus ", "A. ", 1)) for name in sorted(by_taxon)]
+    sample_table = html_table(
         [
-            "Repeated species",
-            "Assemblies used / sampled",
+            "Species",
+            "Assemblies sampled",
+            "Assemblies used",
             "Distinct proteins",
             "Within-species pairs",
             "Matched domain groups",
-            "Domain pI span",
-            "Full-protein pI span",
         ],
         [
             [
                 name.replace("Aspergillus ", "A. ", 1),
-                f"{row['within_assemblies']} / {assemblies[name]}",
+                assemblies[name],
+                row["within_assemblies"],
                 f"{row['within_proteins']:,}",
                 f"{row['within_pairs']:,}",
                 f"{row['strata']:,}",
-                *[
-                    f"{row['within_ranges'][p]:.3f} / {row['whole_group_ranges'][p]:.3f}"
-                    for p in PROPERTIES
-                    if p.endswith("isoelectric_point")
-                ],
             ]
             for name, row in sorted(by_taxon.items())
         ],
     )
-    missing = ", ".join(
-        f"<i>{html.escape(name.replace('Aspergillus ', 'A. ', 1))}</i> ({count} assemblies)"
-        for name, count in sorted(assemblies.items())
-        if name not in by_taxon
+    range_table = html_table(
+        [
+            "Species",
+            "Sequence",
+            "GRAVY within species",
+            "GRAVY all group members",
+            "pI within species",
+            "pI all group members",
+        ],
+        [
+            [
+                label,
+                level,
+                *[
+                    f"{by_taxon[name][range_key][property_key]:.3f}"
+                    for property_key in properties
+                    for range_key in ("within_ranges", "whole_group_ranges")
+                ],
+            ]
+            for name, label in species
+            for level, properties in (("Domain", PROPERTIES[:2]), ("Full protein", PROPERTIES[2:]))
+        ],
     )
-    notes = (
-        "<p>Each pI cell shows the median span within the species and across the full eligible "
-        "domain group, in that order. An assembly is counted as used if it is represented in "
-        "any matched within-species pair. Proteins are counted once per species. Pairs are "
-        "counted within each domain group, and groups can contribute to multiple species.</p>"
-    )
+    missing = []
+    for name, count in sorted(assemblies.items()):
+        if name in by_taxon:
+            continue
+        label = html.escape(name.replace("Aspergillus ", "A. ", 1))
+        info = stats["taxonomy"]["repeated_species_eligibility"][name]
+        eligible = stats["agreement"]["within_only_by_taxon"].get(name, {})
+        assigned = info["assigned_assemblies"]
+        if assigned < 2:
+            reason = (
+                f"Saved domain assignments were available for {assigned} of {count} sampled "
+                "assemblies. A within-species pair requires two assemblies with assignments."
+            )
+        elif info["other_species_in_section"] == 0:
+            section = html.escape(info["section"])
+            reason = (
+                f"It is the only sampled species in section <i>{section}</i>, "
+                "so there is no same-section reference from a different species."
+            )
+        else:
+            reason = "No exact domain group contained eligible pairs of both kinds."
+        if eligible:
+            reason += (
+                f" The section has {eligible['pairs']:,} eligible within-species pairs "
+                f"for this species in {eligible['groups']:,} groups."
+            )
+        missing.append(f"<li><i>{label}</i>. {reason}</li>")
+    omission_note = ""
     if missing:
-        notes += f"<p>Zero matched domain groups for {missing}.</p>"
+        omission_note = (
+            "<p><strong>Repeated species without a matched comparison</strong></p>"
+            "<p>A matched domain group needs both a within-species pair and a pair from "
+            "different species in the same section.</p><ul>" + "".join(missing) + "</ul>"
+        )
     return (
         '<div class="taxon-spans" id="repeated-species-spans">'
-        "<p><strong>pI spans and sample sizes by repeated species</strong></p>"
-        + table
-        + notes
-        + "</div>"
+        "<p><strong>Observations by repeated species</strong></p>"
+        + sample_table
+        + "<p>Assemblies used and distinct proteins contributed to at least one matched "
+        "within-species pair. Pairs are counted within each domain group. A group can "
+        "contribute to multiple species.</p>"
+        "<p><strong>Median hydropathy and pI spans by repeated species</strong></p>"
+        "<p>A span is the highest minus the lowest value within one exact domain group. "
+        "Within-species columns use eligible proteins from the focal species. All-group "
+        "columns use every eligible protein in that group across the dataset, including "
+        "the focal species and its own section. Each column shows the median of these spans "
+        "across the matched groups for that species.</p>" + range_table + omission_note + "</div>"
     )
 
 
@@ -321,7 +369,7 @@ def render_repeated_taxa(root, stats, *, redraw=False):
         svg = base64.b64encode((root / "figures" / f"{name}.svg").read_bytes()).decode()
         if name == FIGURES[0]:
             caption = (
-                taxon_range_table(stats)
+                taxon_comparison_tables(stats)
                 + "<details><summary>How the comparisons were calculated</summary>"
                 + f"<p>{caption}</p></details>"
             )
