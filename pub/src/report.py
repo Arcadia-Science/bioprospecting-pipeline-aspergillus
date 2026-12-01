@@ -238,6 +238,7 @@ def build(root: Path) -> dict:
     pair_record, pair_panel = None, ""
     context_summary_record, context_summary_panel = None, ""
     fullcontext_record, fullcontext_panel = None, ""
+    repeated_taxa_record, repeated_taxa_panel = None, ""
     if (root / "config/noveltree.json").exists():
         from .noveltree_report import build_overview
 
@@ -296,6 +297,10 @@ def build(root: Path) -> dict:
         from .fullcontext_report import build_fullcontext
 
         fullcontext_record, fullcontext_panel = build_fullcontext(root)
+    if (root / "config/repeated_taxa.json").exists():
+        from .repeated_taxa_report import build_repeated_taxa
+
+        _, repeated_taxa_record, repeated_taxa_panel = build_repeated_taxa(root)
     stages = {
         "noveltree_overview": (overview_record, overview_panel),
         "domain_coverage": (coverage_record, coverage_panel),
@@ -306,6 +311,7 @@ def build(root: Path) -> dict:
         "checked_pairs": (pair_record, pair_panel),
         "context_summary": (context_summary_record, context_summary_panel),
         "fullcontext": (fullcontext_record, fullcontext_panel),
+        "repeated_taxa": (repeated_taxa_record, repeated_taxa_panel),
     }
     return assemble(root, config, lock, stats, data, stages, css)
 

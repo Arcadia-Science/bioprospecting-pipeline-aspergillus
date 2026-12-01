@@ -21,6 +21,7 @@ STAGES = (
     "pair",
     "contextsummary",
     "fullcontext",
+    "repeatedtaxa",
 )
 FORMATS = {
     "integer": ",d",

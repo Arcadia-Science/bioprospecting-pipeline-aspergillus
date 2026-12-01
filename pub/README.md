@@ -40,7 +40,8 @@ python -m pub.src render --figures all
 and the local analysis downloads to assemble the same offline HTML. It leaves
 figure files alone. With `--figures`, it redraws only the named figure stages
 before assembling the report. Stage names are `noveltree`, `coverage`, `outliers`,
-`cases`, `downstream`, `cohort`, `pairs`, `contextsummary`, and `fullcontext`.
+`cases`, `downstream`, `cohort`, `pairs`, `contextsummary`, `fullcontext`, and
+`repeated_taxa`.
 `all` redraws every stage configured in the checkout. Common style changes may
 affect all stages.
 
@@ -372,3 +373,19 @@ template places each with one `{{MAIN_FIGURE:asset}}` token in Results, and all
 other figures stay in their stage sections as supplementary material. Without
 placement tokens, the generic local audit report keeps every figure in its stage
 section and requires no private manuscript.
+
+### Update the repeated-taxa audit
+
+These commands use the pinned source cache and saved publication exports.
+
+```sh
+python -m pub.src repeated-taxa
+python -m pub.src render
+```
+
+The first command rebuilds the audit and its two figures. It checks agreement
+between assemblies, replays the saved family gate, and reruns structural scores
+for selected groups using their saved model comparisons. The analysis treats
+the unresolved assembly separately and holds family and domain assignments
+fixed. To change only the audit figures, use
+`python -m pub.src render --figures repeated_taxa`.

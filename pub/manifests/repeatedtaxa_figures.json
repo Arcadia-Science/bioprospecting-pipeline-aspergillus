@@ -1,0 +1,91 @@
+{
+  "code": {
+    "cohort.py": "a037640503b39657873115ae0fd845c3cf70ee6aeac5d06e073bd0f99cc55918",
+    "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
+    "coverage.py": "227fd981aeb8708dbba91d31e8688f84f5775c555ab58f88b6fb332e4d5e0ee1",
+    "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
+    "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
+    "plot_export.py": "70c5fdbf3fa3c591cfcfdc0fc12ad554deea102b6abe5f099586dfad45059b21",
+    "repeated_taxa.py": "331cf8f1c0c76bf6bad00d00444998a4b27097e6de7f3fbdad7233f155511e30",
+    "repeated_taxa_pilot.py": "ba98129af9c98493ed06d6067ad3ac8289a0c1c49524ffc074e0ed291720dc00",
+    "repeated_taxa_report.py": "29e7fc0c5f923086de0830d740855ddf90f866d115d8de6314e20e99f493c00e",
+    "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
+    "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
+  },
+  "environment": {
+    "biopython": "1.86",
+    "fonttools": "4.63.0",
+    "matplotlib": "3.10.8",
+    "numpy": "2.3.5",
+    "python": "3.12.0"
+  },
+  "exports": {
+    "repeated-taxa-agreement.csv.gz": "9f823fcc5b52a16d21d28ec209855c78e64512cea107745eced1c628885eeb9f",
+    "repeated-taxa-coverage.csv.gz": "63072fe4d5cf011ec39ab4734aac827878da9cf4f90983be6d9aeda2d9bf78d6",
+    "repeated-taxa-structural-pilot.csv.gz": "f68c86dc857a8965df75e07377fb522049b56a6b7f0697b8e9b8c1e51bc90100"
+  },
+  "figure_files": {
+    "repeated-taxa-agreement.pdf": {
+      "bytes": 15180,
+      "sha256": "d96c7a78793b4d76312f23a3a67ec88d57f4d7432488496d66817db81cae6860"
+    },
+    "repeated-taxa-agreement.png": {
+      "bytes": 20362,
+      "sha256": "af5ef2ca32585510849e85fa32670e5089ba07f6d62b36f1a9a2f641850973f4"
+    },
+    "repeated-taxa-agreement.svg": {
+      "bytes": 61095,
+      "sha256": "e3c86e866d837ef0b19e1fe3eb2899cd902d1f143b3997db810198f9b8f4e539"
+    },
+    "repeated-taxa-sampling.pdf": {
+      "bytes": 14926,
+      "sha256": "85b20c5a2719a355136d1a9e3b759655d39454e7fe7a117940c61c7d75fc2fd1"
+    },
+    "repeated-taxa-sampling.png": {
+      "bytes": 26354,
+      "sha256": "b2fd7d168059bdd4069e90794b7aab4c2848faff0dab68ae5acbe84ab25d5edd"
+    },
+    "repeated-taxa-sampling.svg": {
+      "bytes": 59261,
+      "sha256": "1d66a2f4436597353e4164c89ea513ce168b0bbe93e01db3922e47e26d61a98a"
+    }
+  },
+  "font_sha256": {
+    "AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
+    "AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
+    "AtkinsonHyperlegibleNext-Regular.ttf": "60f8c1a1b2e7da47ff7af95c3e5b5b1232ca5b3771e93eb587784f08fb1e6650",
+    "AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6"
+  },
+  "inputs": {
+    "config/repeated_taxa.json": "64e5bf60c3864f498cee31db12227f263066f3288c38ca7e45a6448c073ff14d",
+    "config/species_annotations.json": "2c0d42a0f19410d3727ce7905e480640167872b30deb800d70332f867da61d09",
+    "exports/fullcontext-members.csv.gz": "3a9e98c818db671f70eab3cf2f846fa51341baec073561ac5d47a9e4a4872eb9",
+    "exports/outlier-memberships.csv.gz": "4b4a42873fabc6bbd73b1788ece0602b0c797859d49e6d1213ca69b24d522a90",
+    "manifests/cohort_sources.json": "6a30d0ad68c9c1cafdabf2dc5b38fcf4183bb86b7f23231bb6f7aa9e66740b6b",
+    "manifests/coverage_sources.json": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
+    "manifests/noveltree_sources.json": "9a6581af9f350f4bbe7ed8b587030c25458c68881bcc50cb9a5e6b75d68d731d",
+    "manifests/sources.json": "9e77b70a250205e6728b0a62df7ee374e1bc1c4499785a5d2069da6e3167dec3"
+  },
+  "schema_version": 1,
+  "shared_code": {
+    "aspergillus_bioutility.lib.peripherality_common": "e8fa11a6a300106aed3a848861171c3847c60f51c3161807ddaaac71cf261379",
+    "aspergillus_bioutility.lib.structural_peripherality": "05844ce0914845cbea7d8a83d2b1b768203ebaa0658b049e56c9bebcf9948a15"
+  },
+  "shared_style_sha256": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654",
+  "stats_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+  "style_assets": {
+    "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
+    "fonts/AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
+    "fonts/AtkinsonHyperlegibleNext-Regular.ttf": "60f8c1a1b2e7da47ff7af95c3e5b5b1232ca5b3771e93eb587784f08fb1e6650",
+    "fonts/AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6",
+    "fonts/OFL-Mono.txt": "4f2d9c2617f8a01f148001470d0d5ce990a44bf3e5f9538e954e7939ebe3c4d0",
+    "fonts/OFL-Next.txt": "b5b7a8bc1e0e92be9b64abd8abd92659488733aa5be8d982bc872c36dac73f08",
+    "fonts/manifest.json": "2d2b67c6a10d74630dc95e30bcf8c57b3e8be890b62b19ae51f5dceb3aeca254",
+    "provenance.json": "5e244a1ab1555cc28939fefcbf8d128a75449e45e772ff58a5a5df093bb4f7ea",
+    "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b",
+    "upstream-style-guide.md": "10d242886219e833a624d230db1868682ed4eda218e9acbce305098ff7c57538",
+    "upstream_arcadia_style.py.txt": "14c7624622b0a8f95cf5e55f82d52a18b0b8f8288e0167da561d5cf8572babac"
+  }
+}

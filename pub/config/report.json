@@ -1558,6 +1558,81 @@
       "source": "cohortbaseline.json",
       "pointer": "/identity_profile/similar_structure_90_plus",
       "format": "decimal2"
+    },
+    "rt_taxa": {
+      "source": "repeatedtaxa.json",
+      "pointer": "/taxonomy/resolved_taxa",
+      "format": "integer"
+    },
+    "rt_strata": {
+      "source": "repeatedtaxa.json",
+      "pointer": "/agreement/counts/strata",
+      "format": "integer"
+    },
+    "rt_ogs": {
+      "source": "repeatedtaxa.json",
+      "pointer": "/agreement/counts/orthogroups",
+      "format": "integer"
+    },
+    "rt_domain_gravy_within": {
+      "source": "repeatedtaxa.json",
+      "pointer": "/agreement/properties/domain_gravy_kyte_doolittle/within_stratum_median/0.5",
+      "format": "decimal3"
+    },
+    "rt_domain_gravy_between": {
+      "source": "repeatedtaxa.json",
+      "pointer": "/agreement/properties/domain_gravy_kyte_doolittle/between_stratum_median/0.5",
+      "format": "decimal3"
+    },
+    "rt_domain_pi_within": {
+      "source": "repeatedtaxa.json",
+      "pointer": "/agreement/properties/domain_isoelectric_point/within_stratum_median/0.5",
+      "format": "decimal3"
+    },
+    "rt_domain_pi_between": {
+      "source": "repeatedtaxa.json",
+      "pointer": "/agreement/properties/domain_isoelectric_point/between_stratum_median/0.5",
+      "format": "decimal3"
+    },
+    "rt_representative_trials": {
+      "source": "repeatedtaxa.json",
+      "pointer": "/coverage/one_per_species/trials",
+      "format": "integer"
+    },
+    "rt_baseline_families": {
+      "source": "repeatedtaxa.json",
+      "pointer": "/coverage/resolved_baseline/gate_passing_orthogroups/median",
+      "format": "integer"
+    },
+    "rt_one_per_species_families": {
+      "source": "repeatedtaxa.json",
+      "pointer": "/coverage/one_per_species/gate_passing_orthogroups/median",
+      "format": "integer"
+    },
+    "rt_control_families": {
+      "source": "repeatedtaxa.json",
+      "pointer": "/coverage/matched_removals/gate_passing_orthogroups/median",
+      "format": "integer"
+    },
+    "rt_pilot_groups": {
+      "source": "repeatedtaxa.json",
+      "pointer": "/structural_pilot/groups_replayed",
+      "format": "integer"
+    },
+    "rt_pilot_scores": {
+      "source": "repeatedtaxa.json",
+      "pointer": "/structural_pilot/scores_replayed",
+      "format": "integer"
+    },
+    "rt_pilot_flag_change": {
+      "source": "repeatedtaxa.json",
+      "pointer": "/structural_pilot/scenarios/one_per_species/flag_change_fraction/0.5",
+      "format": "percentage1"
+    },
+    "rt_control_flag_change": {
+      "source": "repeatedtaxa.json",
+      "pointer": "/structural_pilot/scenarios/matched_removals/flag_change_fraction/0.5",
+      "format": "percentage1"
     }
   },
   "figures": [
@@ -1696,6 +1771,16 @@
       "label": "Figure S20",
       "asset": "domain-full-cohort-summary",
       "stage": "contextsummary"
+    },
+    {
+      "label": "Figure S21",
+      "asset": "repeated-taxa-agreement",
+      "stage": "repeatedtaxa"
+    },
+    {
+      "label": "Figure S22",
+      "asset": "repeated-taxa-sampling",
+      "stage": "repeatedtaxa"
     }
   ]
 }
