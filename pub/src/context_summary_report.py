@@ -147,7 +147,11 @@ def render_context_summary(root, stats, exports, *, redraw=False):
             inputs=stats["inputs"],
             config_sha256=sha256(root / "config/contextsummary.json"),
             stats_sha256=sha256(root / "stats/contextsummary.json"),
-            code={p.name: sha256(p) for p in sorted((root / "src").glob("*.py"))},
+            code={
+                p.name: sha256(p)
+                for p in sorted((root / "src").glob("*.py"))
+                if not p.name.startswith("repeated_taxa")
+            },
             shared_code={
                 m.__name__: sha256(Path(inspect.getfile(m)))
                 for m in (explorer_module(), domain_properties)

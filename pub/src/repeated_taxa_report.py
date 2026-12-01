@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 import base64
+import html
 import inspect
 
 from asp_core.artifacts import sha256
@@ -19,21 +20,30 @@ DISPLAY = {
     "full_gravy_kyte_doolittle": "Full-protein hydropathy",
     "full_isoelectric_point": "Full-protein pI",
 }
-CAPTIONS = (
-    "Absolute predicted property differences between pairs from the same or different species. "
-    "The comparison is matched by exact-domain group and taxonomic section. Each matched stratum "
-    "contributes one median per pair class and property. Points show medians across strata and "
-    "lines show the 5th to 95th percentiles of stratum medians. Domain and full-protein values "
-    "come from the same eligible pairs. Pairs share proteins and the reference conditions on "
-    "domain groups where both pair classes were represented.",
-    "A, decline from the 89-proteome baseline in the number of orthogroups passing the carrier "
-    "gate across 192 choices with one assembly per species and their section-matched removals. "
-    "The base-domain assignments and gate threshold are held fixed. B, the share of structural "
-    "flags changing among members still scored in 24 selected exact-domain groups, across "
-    "24 paired trials. The pilot holds model comparisons and the saved length decisions fixed. "
-    "Points and lines show medians and full ranges across trials. The ranges describe trial "
-    "variation, and the pilot applies to the selected domains.",
-)
+
+
+def captions(stats):
+    sections = ", ".join(map(html.escape, stats["agreement"]["strata_by_section"]))
+    coverage = stats["coverage"]
+    baseline = coverage["resolved_baseline"]["proteomes"]["min"]
+    choices = coverage["one_per_species"]["trials"]
+    pilot = stats["structural_pilot"]
+    return (
+        "Absolute predicted property differences between pairs from the same or different species. "
+        "Pairs are matched by exact-domain group and taxonomic section. Sections contributing "
+        f"matched strata are <i>{sections}</i>. Each matched stratum contributes one median per "
+        "pair class and property. Points show medians across strata and lines show the 5th to 95th "
+        "percentiles of stratum medians. Domain and full-protein values come from the same "
+        "eligible pairs. Pairs share proteins. Only strata with both pair classes contribute.",
+        f"A, decline from the {baseline}-proteome baseline in the number of orthogroups "
+        f"passing the carrier gate across {choices} choices with one assembly per species and "
+        "their section-matched random removals. The base-domain assignments and gate threshold "
+        "are held fixed. B, the share of structural flags changing among members still scored "
+        f"in {pilot['groups_replayed']} selected exact-domain groups, across "
+        f"{pilot['trials_per_arm']} paired trials. The pilot holds model comparisons and the "
+        "saved length decisions fixed. Points and lines show medians and full ranges across "
+        "trials. The ranges describe trial variation in the selected domains.",
+    )
 
 
 def interval(ax, y, center, left, right, color, marker, label=None):
@@ -185,7 +195,7 @@ def render_repeated_taxa(root, stats, *, redraw=False):
             for name, row in stats["coverage"].items()
         ],
     )
-    for name, caption in zip(FIGURES, CAPTIONS, strict=True):
+    for name, caption in zip(FIGURES, captions(stats), strict=True):
         svg = base64.b64encode((root / "figures" / f"{name}.svg").read_bytes()).decode()
         panel += (
             f'<figure><img alt="{name}" src="data:image/svg+xml;base64,{svg}">'

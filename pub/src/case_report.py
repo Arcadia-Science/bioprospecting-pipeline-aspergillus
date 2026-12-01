@@ -235,7 +235,11 @@ def render_cases(root, stats, exports, *, plot_inputs=None):
             source_lock_sha256=sha256(root / "manifests/case_sources.json"),
             config_sha256=sha256(root / "config/cases.json"),
             stats_sha256=sha256(root / "stats/cases.json"),
-            code={p.name: sha256(p) for p in sorted((root / "src").glob("*.py"))},
+            code={
+                p.name: sha256(p)
+                for p in sorted((root / "src").glob("*.py"))
+                if not p.name.startswith("repeated_taxa")
+            },
             shared_code={
                 m.__name__: sha256(Path(inspect.getfile(m)))
                 for m in (

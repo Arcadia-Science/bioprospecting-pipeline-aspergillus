@@ -140,6 +140,9 @@ def test_committed_repeated_taxa_snapshot_reconciles():
             assert digest == sha256(root / name)
     for name, digest in manifest["code"].items():
         assert digest == sha256(root / "src" / name)
+    for stage in ("case", "contextsummary"):
+        other = json.loads((root / f"manifests/{stage}_figures.json").read_text())
+        assert not any(name.startswith("repeated_taxa") for name in other["code"])
     assert set(manifest["figure_files"]) == {
         f"{name}.{suffix}" for name in FIGURES for suffix in ("svg", "pdf", "png")
     }

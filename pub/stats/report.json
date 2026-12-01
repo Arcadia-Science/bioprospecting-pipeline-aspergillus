@@ -2494,7 +2494,7 @@
       },
       "label": "Figure 5",
       "main": true,
-      "manifest_sha256": "500749dfc5cca77c6611e480904f367ef0d2f6892343097daf39402183c3d855",
+      "manifest_sha256": "1433714be1bc492a80cf7c04f493c208d4ef66e003c46e987fe4bddc95631dc4",
       "stage": "case"
     },
     {
@@ -2716,7 +2716,7 @@
         }
       },
       "label": "Figure S9",
-      "manifest_sha256": "500749dfc5cca77c6611e480904f367ef0d2f6892343097daf39402183c3d855",
+      "manifest_sha256": "1433714be1bc492a80cf7c04f493c208d4ef66e003c46e987fe4bddc95631dc4",
       "stage": "case"
     },
     {
@@ -2736,7 +2736,7 @@
         }
       },
       "label": "Figure S10",
-      "manifest_sha256": "500749dfc5cca77c6611e480904f367ef0d2f6892343097daf39402183c3d855",
+      "manifest_sha256": "1433714be1bc492a80cf7c04f493c208d4ef66e003c46e987fe4bddc95631dc4",
       "stage": "case"
     },
     {
@@ -2756,7 +2756,7 @@
         }
       },
       "label": "Figure S11",
-      "manifest_sha256": "500749dfc5cca77c6611e480904f367ef0d2f6892343097daf39402183c3d855",
+      "manifest_sha256": "1433714be1bc492a80cf7c04f493c208d4ef66e003c46e987fe4bddc95631dc4",
       "stage": "case"
     },
     {
@@ -2776,7 +2776,7 @@
         }
       },
       "label": "Figure S12",
-      "manifest_sha256": "500749dfc5cca77c6611e480904f367ef0d2f6892343097daf39402183c3d855",
+      "manifest_sha256": "1433714be1bc492a80cf7c04f493c208d4ef66e003c46e987fe4bddc95631dc4",
       "stage": "case"
     },
     {
@@ -2796,7 +2796,7 @@
         }
       },
       "label": "Figure S13",
-      "manifest_sha256": "500749dfc5cca77c6611e480904f367ef0d2f6892343097daf39402183c3d855",
+      "manifest_sha256": "1433714be1bc492a80cf7c04f493c208d4ef66e003c46e987fe4bddc95631dc4",
       "stage": "case"
     },
     {
@@ -2936,7 +2936,7 @@
         }
       },
       "label": "Figure S20",
-      "manifest_sha256": "a540121e7cd835f79e656c1eae29d88b4f78ac2d933ec0df5378fa2559057cbf",
+      "manifest_sha256": "d1dcc1decf00813c26dbd5920bf06bcaa1c7f28b179cc288455ea5bb87188251",
       "stage": "contextsummary"
     },
     {
@@ -2956,7 +2956,7 @@
         }
       },
       "label": "Figure S21",
-      "manifest_sha256": "953f7f82e47e65d26aae6abc17aa788b0675dacd5942b2af130e80547808ac35",
+      "manifest_sha256": "4a3e53e06b891032ee537ea707ec569aac09c79362ddc5805ed2fa91f38e1bb8",
       "stage": "repeatedtaxa"
     },
     {
@@ -2976,7 +2976,7 @@
         }
       },
       "label": "Figure S22",
-      "manifest_sha256": "953f7f82e47e65d26aae6abc17aa788b0675dacd5942b2af130e80547808ac35",
+      "manifest_sha256": "4a3e53e06b891032ee537ea707ec569aac09c79362ddc5805ed2fa91f38e1bb8",
       "stage": "repeatedtaxa"
     }
   ],
