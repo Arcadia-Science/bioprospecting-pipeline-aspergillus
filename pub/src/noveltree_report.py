@@ -208,6 +208,7 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         "species_tree_evidence_lock_sha256": sha256(
             root / "manifests/species_tree_evidence_sources.json"
         ),
+        "species_tree_evidence_config_sha256": sha256(root / "config/species_tree_evidence.json"),
         "time_unit_note": config["tree_unit_note"],
         "statistics": {
             FIGURE_IDS[0]: "cohorts.*.occupancy_counts",
@@ -221,7 +222,7 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
     panel = '<section id="noveltree"><h2>NovelTree overview</h2>'
     panel += (
         f'<p>The OrthoFinder membership tables contain <strong>{stats["input_protein_ids"]:,} '
-        f'distinct protein IDs across {stats["species"]} species</strong>. '
+        f'distinct protein IDs across {stats["species"]} input proteomes</strong>. '
         f'{stats["assigned_protein_ids"]:,} IDs belong to '
         f'{stats["cohorts"]["all_families"]["families"]:,} inferred families; '
         f'{stats["unassigned_protein_ids"]:,} remain unassigned. These are retained input IDs, '
@@ -256,14 +257,16 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         'inputs. The historical filtering script and command are pinned alongside the data.</p>'
     )
     captions = [
-        "A–B. Number of species represented in each family, as a percentage of all inferred "
-        "families (A) and of the bioprospecting subset (B). Family-count denominators are in the "
+        "A–B. Number of input proteomes represented in each family, as a percentage of all "
+        "inferred families (A) and of the bioprospecting subset (B). Family-count denominators are "
+        "in the "
         "panel titles; family size and copy-number composition are in the dataset overview.",
         f"Species tree of the {stats['species']} Aspergillus proteomes inferred by NovelTree "
         "(SpeciesRax). Left, the tree as delivered: NovelTree's root, its treePL ages and the "
         "input proteome names; asterisks mark the "
-        f"{stats['species_identity']['identity_differs_from_label']} proteomes whose label is "
-        "wrong (Table S1). The run had no outgroup, so this root and these ages are not reliable. "
+        f"{stats['species_identity']['identity_differs_from_label']} proteomes whose input label "
+        "was updated for display (Table S1). The run had no outgroup, which limits confidence "
+        "in this root and its ages. "
         "Right, the same tree re-rooted on section Polypaecilum, as in outgroup-rooted "
         "phylogenomic "
         "trees, and drawn as a cladogram (branch lengths not to scale). Re-identified genomes "
@@ -275,7 +278,7 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         "species is well known. Bars show input protein IDs per proteome, split into IDs "
         "assigned to an inferred family and unassigned IDs, and the number of the "
         f"{stats['cohorts']['all_families']['families']:,} inferred families in which each "
-        "species has at least one protein. A. = Aspergillus.",
+        "proteome has at least one protein. A. = Aspergillus.",
     ]
     for name, caption in zip(FIGURE_IDS, captions, strict=True):
         svg = root / "figures" / f"{name}.svg"
@@ -305,39 +308,40 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         ]
 
     base_headers = ["Tree label", "UniProt proteome", "UniProt organism", "Strain", "Assembly"]
-    wrong = [r for _, r in ordered if r["identity"] != r["label"]]
-    right = [r for _, r in ordered if r["identity"] == r["label"]]
-    wrong_headers = [*base_headers, "Identity used here", "Section", "Evidence"]
-    wrong_rows = [
+    updated = [r for _, r in ordered if r["identity"] != r["label"]]
+    unchanged = [r for _, r in ordered if r["identity"] == r["label"]]
+    updated_headers = [*base_headers, "Identity used here", "Section", "Evidence"]
+    updated_rows = [
         [
             *source(r),
             r["identity"],
             r["section"],
             " ".join([r["evidence"], *(f"doi:{d}" for d in r["evidence_dois"])]),
         ]
-        for r in wrong
+        for r in updated
     ]
-    right_headers = [*base_headers, "Section"]
-    right_rows = [[*source(r), r["section"]] for r in right]
+    unchanged_headers = [*base_headers, "Section"]
+    unchanged_rows = [[*source(r), r["section"]] for r in unchanged]
     stream = io.StringIO(newline="")
     writer = csv.writer(stream, lineterminator="\n")
-    writer.writerow([*base_headers, "Label correct", "Identity used here", "Section", "Evidence"])
-    for r, row in zip(wrong, wrong_rows, strict=True):
-        writer.writerow([*source(r), "no", r["identity"], r["section"], row[-1]])
-    for r in right:
-        writer.writerow([*source(r), "yes", r["identity"], r["section"], ""])
+    writer.writerow(
+        [*base_headers, "Input label updated", "Identity used here", "Section", "Evidence"]
+    )
+    for r, row in zip(updated, updated_rows, strict=True):
+        writer.writerow([*source(r), "yes", r["identity"], r["section"], row[-1]])
+    for r in unchanged:
+        writer.writerow([*source(r), "no", r["identity"], r["section"], ""])
     panel += (
         '<section id="table-species-identities"><h3>Table S1. Proteome sources and species '
         "identities</h3><p>Every species-tree tip with its UniProt proteome, the organism name "
         "and strain UniProt gives it, and the genome assembly behind it. Sections follow "
         "Houbraken et al. 2020 (doi:10.1016/j.simyco.2020.05.002) unless the section record "
         "cites another source. UniProt records were retrieved 2026-12-01.</p>"
-        f"<h4>Labels that are wrong ({len(wrong)})</h4><p>A phylogenomic study re-identified "
-        "the genome, or the name is a synonym. The re-rooted species-tree panel uses the "
-        "identity given here.</p>"
-        + html_table(wrong_headers, wrong_rows)
-        + f"<h4>Labels that are correct ({len(right)})</h4>"
-        + html_table(right_headers, right_rows)
+        f"<h4>Input labels updated for display ({len(updated)})</h4><p>Updates reflect "
+        "published re-identifications, synonyms or an uncertain or previously unnamed label.</p>"
+        + html_table(updated_headers, updated_rows)
+        + f"<h4>Input labels retained ({len(unchanged)})</h4>"
+        + html_table(unchanged_headers, unchanged_rows)
         + "<p>"
         + download("species-identities.csv", stream.getvalue().encode(), "text/csv", "CSV")
         + "</p></section>"
@@ -366,7 +370,7 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
     writer.writeheader()
     writer.writerows(stats["per_species"])
     panel += "<p>" + download(
-        "species-summary.csv", stream.getvalue().encode(), "text/csv", "Per-species counts (CSV)"
+        "species-summary.csv", stream.getvalue().encode(), "text/csv", "Per-proteome counts (CSV)"
     )
     panel += " · " + download(
         "noveltree-statistics.json",
@@ -396,8 +400,8 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         "Structure coverage belongs to the next domain-coverage analysis. Family-selection "
         "thresholds were recovered from the executed task command, and the staged historical "
         "script's rules reproduce both saved core lists exactly. The calibrated "
-        "tree is retained without assuming a time unit or interpreting internal node labels "
-        "as calibrated support probabilities.</p></section>"
+        "tree retains its saved ages. Quartet support values are descriptive and are "
+        "not calibrated probabilities.</p></section>"
     )
     # Used only in the ignored report build manifest to bind the embedded panel.
     return {

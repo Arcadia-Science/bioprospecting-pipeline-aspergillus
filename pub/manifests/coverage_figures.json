@@ -3,10 +3,10 @@
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "coverage.py": "227fd981aeb8708dbba91d31e8688f84f5775c555ab58f88b6fb332e4d5e0ee1",
     "coverage_figures.py": "16831e4bda215255f588bacbad488afc055f0da862607d28d6a4faeb0e4b99b3",
-    "coverage_report.py": "698b4a1e817047aa0748ef33c146119ac0e8ce664a73c7d7d48f0fa058360687",
+    "coverage_report.py": "416cb07f37ab2ef75cc28667c63d46879bb7cb779d69ed39d9f0af1f23c44207",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
-    "noveltree_figures.py": "669f277fb909b9c4266d9f307315e3e5f32a1782aea854ec88d6aa038ce98ed2",
-    "overview_figure.py": "38dbf3081fefdf95dbd7ccad5ffcc8707741e577aa223e490d6c65a80cad1d6c",
+    "noveltree_figures.py": "f7f32c805d8b5e8a607a5f2602e7ea0325f945dd9e0b240188baccd8ab9d8901",
+    "overview_figure.py": "4e2cfd6b4173ae27073e204c86122c6e9b1c5e10d46692d9a8848423e33a0c19",
     "plot_export.py": "314e4239322a063400b697e94ad56f6aaf903a0e3a96bcfd09f3e5a4814c8bd6",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
@@ -57,16 +57,16 @@
       "sha256": "f36797445dfcd3c9fb4614370d140f2c0cc60b9e1159c8954a9d0ec39323f302"
     },
     "dataset-overview.pdf": {
-      "bytes": 33081,
-      "sha256": "7dfb0c18c82c14846210218cac6cab30cd8218a46cedf45c616aaf056bc32223"
+      "bytes": 33129,
+      "sha256": "e4fd7bc9c6666d154d79e9a00cf50a9e338cc6c42ca54c2ffb32e2b84bba9e54"
     },
     "dataset-overview.png": {
-      "bytes": 132688,
-      "sha256": "2a975f3d95af20e9033f54bff5bbc9c11ed192a81bb4b54fcc66687f45f5b8ee"
+      "bytes": 135118,
+      "sha256": "bfd08c50a76b6ef877b7636756e206548d06284799f8fc5783e601213275ff6d"
     },
     "dataset-overview.svg": {
-      "bytes": 213761,
-      "sha256": "a53edcf3fc11363c3664019dff9faa81c1b268e3da5baea9c55a92ecc7eb7c1b"
+      "bytes": 214486,
+      "sha256": "db096024a390843704e4d2663d50d0d871633bfe94d533836da6853de05ef7dd"
     }
   },
   "font_sha256": {

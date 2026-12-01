@@ -3,8 +3,8 @@
   "code": {
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
-    "noveltree_figures.py": "669f277fb909b9c4266d9f307315e3e5f32a1782aea854ec88d6aa038ce98ed2",
-    "noveltree_report.py": "8f74ec331931a25c731b952da886e12038367f7ec1adaced7399e810ea2b8604",
+    "noveltree_figures.py": "f7f32c805d8b5e8a607a5f2602e7ea0325f945dd9e0b240188baccd8ab9d8901",
+    "noveltree_report.py": "4415a96875af3cb11d3add5fbb3e130e8f43b409aa79751e33cb12adc823ec85",
     "plot_export.py": "314e4239322a063400b697e94ad56f6aaf903a0e3a96bcfd09f3e5a4814c8bd6",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
@@ -19,16 +19,16 @@
   },
   "figure_files": {
     "noveltree-occupancy-copy.pdf": {
-      "bytes": 19406,
-      "sha256": "5e068734ddffac1b00b948e64c71aae40d15ed768de8a4b8096952b030b7f267"
+      "bytes": 19421,
+      "sha256": "287d1037e52eddccca083fb480f995d8f39136dcb3d5c811660ed854caeafe94"
     },
     "noveltree-occupancy-copy.png": {
-      "bytes": 22460,
-      "sha256": "0d935481ba1da8b07109bcf732f144eac88d45f2c5f2c02cecfd1a3174d78980"
+      "bytes": 22788,
+      "sha256": "fc4e6e610daeb4a0ac0fcb387422ddc12885d04b0f3925cacee129376d6100c9"
     },
     "noveltree-occupancy-copy.svg": {
-      "bytes": 95609,
-      "sha256": "9645032b08ea908e884b390c4aa255de5f06bcfa0fe3e58c18d9e070b4d44eae"
+      "bytes": 94933,
+      "sha256": "69723455e31f58f564db2e24c62a1f2bd11d06959134cfb10db8065637eb4d94"
     },
     "noveltree-species-sampling.pdf": {
       "bytes": 40592,
@@ -79,6 +79,7 @@
     ]
   },
   "species_annotations_sha256": "2c0d42a0f19410d3727ce7905e480640167872b30deb800d70332f867da61d09",
+  "species_tree_evidence_config_sha256": "00384750c50af2cfc2f91853e79d1b2d0b5803562abdaf2c603d4fd43d4c357c",
   "species_tree_evidence_lock_sha256": "d840d7df15e416fa49244a70d92dd068291c7fec7d3669f9c5b21a650b2bdd4f",
   "statistics": {
     "noveltree-occupancy-copy": "cohorts.*.occupancy_counts",

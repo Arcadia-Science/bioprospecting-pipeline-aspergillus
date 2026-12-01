@@ -119,6 +119,7 @@ def build_coverage(root: Path, base: dict, audit: dict) -> tuple[dict, str]:
     not_screened = stats["submitted_ogs"] - stats["gate_passed_ogs"]
     no_assignment = stats["histograms"]["base_domains_per_og"].get("0", 0)
     overview_caption = OVERVIEW_CAPTION.format(
+        gate_minimum=stats["gate_minimum_members"],
         not_screened=not_screened,
         no_assignment=no_assignment,
         assigned_not_comparable=not_screened - no_assignment,

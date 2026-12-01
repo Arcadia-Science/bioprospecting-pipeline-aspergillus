@@ -2,10 +2,10 @@
   "baseline_sha256": "8b80e5f861dc77c4cdcd0a7a9fb7f00a5d7339f2fac0942bf4084be269f4b401",
   "code": {
     "cohort.py": "a037640503b39657873115ae0fd845c3cf70ee6aeac5d06e073bd0f99cc55918",
-    "cohort_report.py": "0ada3a8923c15a6a7d751bb3f1919e15fbe4b2c313be33d245a03f4b060e8dc6",
+    "cohort_report.py": "a0efcf89382fd7579ce4c86eaa0a8ce32b117795191410b8898f76dea03c7e26",
     "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
-    "noveltree_figures.py": "669f277fb909b9c4266d9f307315e3e5f32a1782aea854ec88d6aa038ce98ed2",
+    "noveltree_figures.py": "f7f32c805d8b5e8a607a5f2602e7ea0325f945dd9e0b240188baccd8ab9d8901",
     "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
     "plot_export.py": "314e4239322a063400b697e94ad56f6aaf903a0e3a96bcfd09f3e5a4814c8bd6",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
@@ -39,16 +39,16 @@
       "sha256": "50bb8de7e6333d9db86a361cfd738863bad6ff48ce2f92f80f7982623bd281c4"
     },
     "pair-decoupling.pdf": {
-      "bytes": 31432,
-      "sha256": "bb441487434fdf12e7dbe07213e00e9e4d1fb486b205706dfcba5342f936b792"
+      "bytes": 31149,
+      "sha256": "c114507ea1e5d0e4a6bad54a611eaaf1d11350864132680577e84005f3ef0af1"
     },
     "pair-decoupling.png": {
-      "bytes": 75040,
-      "sha256": "696e3329a32925b7d99433c99f90022f8cab3da3a2a21248827628b53aaf2a99"
+      "bytes": 74765,
+      "sha256": "8e2c845b34106be9865e61784632200e4bb3a2b4256d6970bdd724a8cf916edb"
     },
     "pair-decoupling.svg": {
-      "bytes": 169403,
-      "sha256": "15a9c1aef5c25777b1758071314ae048d26dc059b28a4d6852eb1c9bec8bb4a2"
+      "bytes": 169669,
+      "sha256": "fa872c9746481337939bce6f938bbd766acafce6ffd3424a842391db0347c93d"
     },
     "pair-rule-checks.pdf": {
       "bytes": 18697,

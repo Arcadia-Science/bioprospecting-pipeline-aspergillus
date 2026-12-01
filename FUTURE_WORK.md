@@ -7,11 +7,12 @@ these items under "What we would do differently next time". Apply them to the ne
 bioprospecting run.
 
 - **Validate input proteome identities before NovelTree.** In the 2026-04-20 run, 15 of 90
-  proteomes are not the species their UniProt names say: a phylogenomic study of 710 *Aspergillus*
-  genomes re-identified their assemblies (Steenwyk et al. 2024, doi:10.1128/spectrum.03980-23), or
-  the name is a synonym. Seven species are therefore represented by two to four genomes (for
-  example, the *welwitschiae*, *awamori* and *phoenicis* genomes are all *A. niger*). UniProt
-  takes names from submitters and does not re-check them. Starting from UniProt is still fine
+  input proteome labels differ from the labels used in the re-rooted tree display. The changes
+  include re-identifications from a phylogenomic study of 710 *Aspergillus* genomes (Steenwyk et
+  al. 2024, doi:10.1128/spectrum.03980-23), synonyms, and uncertain or previously unnamed
+  identities. Six species are confirmed to have two to four genomes in the sample, with one
+  additional possible repeat identity depending on the resolution of a contaminated assembly.
+  Starting from UniProt is still useful
   with a gate before the run: check each assembly against NCBI's similarity-based taxonomy check
   and curated phylogenomic sets, prefer type-strain assemblies, and compute pairwise proteome
   similarity (for example, identity across single-copy orthologs) to collapse genomes above a

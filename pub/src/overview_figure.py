@@ -12,22 +12,24 @@ from .style import arcadia_style
 
 FIGURE = "dataset-overview"
 CAPTION = (
-    "A–B, number of species represented and number of proteins (log scale) for every family "
+    "A–B, number of input proteomes represented and number of proteins (log scale) for every "
+    "family "
     "inferred by NovelTree (A) and for the families submitted to bioprospecting (B); hexagons "
     "share bin geometry and a logarithmic color scale, and the dashed line marks one protein "
-    "per represented species. C, percentage of families in each copy-number category, for "
+    "per represented proteome. C, percentage of families in each copy-number category, for "
     "all inferred families and for the bioprospecting subset; each cohort's four bars sum to "
     "100%. Single copy: exactly one protein in "
-    "every species where the family occurs; multicopy: two or more proteins in at least one "
-    "such species. All species: the family occurs in all sampled species; some species: it is "
-    "absent from at least one. "
+    "every input proteome where the family occurs. Multicopy: two or more proteins in at least one "
+    "such proteome. Families can occur in all input proteomes or be missing "
+    "from at least one. "
     "D, every structural (base) domain assigned in a submitted family, counted once per family "
     "and placed by the number of the family's proteins that carry it unambiguously (log "
-    "scale). Domains carried by at least 10 proteins are screened (green); the rest are too "
-    "rare to compare (grey). {ambiguous_only:,} domains seen only in ambiguous assignments "
-    "are counted as not screened but not drawn. A family is screened when at least one of its "
-    "domains is; {not_screened:,} families are not, including {no_assignment:,} with no domain "
-    "assignment and {assigned_not_comparable:,} in which no domain reaches the threshold. "
+    "scale). Domains with at least {gate_minimum} unambiguous carriers meet the carrier "
+    "threshold (green). Domains seen only in ambiguous assignments ({ambiguous_only:,}) "
+    "are included in the below-threshold total and omitted from the histogram. An OG passes "
+    "the gate if at least one domain meets the threshold. Of the {not_screened:,} OGs "
+    "that did not pass, {no_assignment:,} have no domain assignment and "
+    "{assigned_not_comparable:,} have assignments below the carrier threshold. "
     "E, domains per annotated protein, counting every occurrence including ambiguous "
     "assignments. At each count, proteins fall into one of two separate groups: those in which "
     "no CATH superfamily label occurs twice, and those in which at least one label occurs in "
@@ -122,7 +124,7 @@ def make_overview(root, coverage):
         ax.set(
             xlim=(0.5, xmax),
             ylim=(1.5, ymax),
-            xlabel="Species in family",
+            xlabel="Input proteomes in family",
             ylabel="Proteins in family",
             title=f"{'AB'[col]}  {title} (n = {len(x):,})",
         )
@@ -136,10 +138,10 @@ def make_overview(root, coverage):
     ax = fig.add_subplot(grid[1, :])
     # Side-by-side bars per category; each cohort's four bars sum to 100%.
     categories = [
-        ("single_copy_all_species", f"Single copy,\nall {n_species} species"),
-        ("single_copy_subset", "Single copy,\nsome species"),
-        ("multicopy_all_species", f"Multicopy,\nall {n_species} species"),
-        ("multicopy_subset", "Multicopy,\nsome species"),
+        ("single_copy_all_species", f"Single copy,\nall {n_species} proteomes"),
+        ("single_copy_subset", "Single copy,\nsome proteomes"),
+        ("multicopy_all_species", f"Multicopy,\nall {n_species} proteomes"),
+        ("multicopy_subset", "Multicopy,\nsome proteomes"),
     ]
     cohorts = [
         ("all_families", "All inferred families", style["neutral"]),
@@ -181,14 +183,15 @@ def make_overview(root, coverage):
         raise ValueError("Per-domain carrier counts do not reconcile with domain assignments")
     ax = fig.add_subplot(grid[2, 0])
     # Log-spaced bins with an edge exactly at the screening threshold.
-    edges = 10 ** np.arange(0, np.log10(carriers.max()) + 0.2, 0.2)
+    edges = 10 ** np.arange(0, np.log10(max(carriers.max(), gate) + 1) + 0.2, 0.2)
     edges[0] = 0.999
+    edges = np.union1d(edges, [gate])
     counts, _ = np.histogram(carriers, bins=edges)
-    below = edges[:-1] < gate - 1e-9
+    below = edges[:-1] < gate
     not_screened = totals["assigned"] - totals["screenable"]
     for mask, color, label in (
-        (below, style["nonoutlier"], f"Not screened ({not_screened:,})"),
-        (~below, style["focal"], f"Screened ({totals['screenable']:,})"),
+        (below, style["nonoutlier"], f"Below carrier threshold ({not_screened:,})"),
+        (~below, style["focal"], f"Meets carrier threshold ({totals['screenable']:,})"),
     ):
         ax.bar(
             edges[:-1][mask],

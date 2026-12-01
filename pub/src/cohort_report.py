@@ -163,7 +163,7 @@ def decoupling(fig_style, stats, root, baseline):
         ylim=(0, 0.5),
         xlabel="Sequence identity",
         ylabel="Average property difference\n(rank distance, 0–1)",
-        title="B  Mean property distance is lowest\nfor near-identical sequences",
+        title="B  Mean property distance by identity\nand structural similarity",
     )
     ax.legend(frameon=False, loc="lower left", fontsize=13)
     files = save(fig, root / "figures", FIGURES[1])

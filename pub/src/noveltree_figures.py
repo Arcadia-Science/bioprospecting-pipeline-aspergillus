@@ -57,7 +57,7 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict, annotat
         ymax = max(ymax, max(values))
         axes[i].bar(range(1, n_species + 1), values, width=0.85, color=color)
         axes[i].set(
-            xlabel="Species represented in family",
+            xlabel="Input proteomes represented in family",
             ylabel="Families in cohort (%)",
             title=f"{'AB'[i]}  {label} · n={cohort['families']:,}",
             xlim=(0.5, xmax),
