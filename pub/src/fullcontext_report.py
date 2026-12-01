@@ -207,47 +207,52 @@ def make_figure(root, stats, members):
 
 
 def build_fullcontext(root):
+    stats, _, members, exports = analyze(root)
+    return render_fullcontext(root, stats, exports, members=members)
+
+
+def render_fullcontext(root, stats, exports, *, members=None):
     from .report import download, html_table
 
-    stats, groups, members, exports = analyze(root)
-    files = make_figure(root, stats, members)
-    style = json.loads((root / "manifests/noveltree_figures.json").read_text())
-    manifest = dict(
-        schema_version=1,
-        inputs={
-            **stats["inputs"],
-            "pairs_stats": sha256(root / "stats/pairs.json"),
-            "context_stats": sha256(root / "stats/context.json"),
-        },
-        config_sha256=sha256(root / "config/fullcontext.json"),
-        stats_sha256=sha256(root / "stats/fullcontext.json"),
-        code={
-            n: sha256(root / "src" / n)
-            for n in (
-                "fullcontext.py",
-                "fullcontext_sources.py",
-                "fullcontext_report.py",
-                "cohort.py",
-                "cohort_sources.py",
-                "coverage_sources.py",
-                "outliers.py",
-                "sources.py",
-                "noveltree_figures.py",
-                "plot_export.py",
-                "style.py",
-            )
-        },
-        exports={n: sha256(root / "exports" / n) for n in exports},
-        environment={
-            **style["environment"],
-            **{n: importlib.metadata.version(n) for n in ("pandas", "scipy", "biopython")},
-        },
-        font_sha256=style["font_sha256"],
-        shared_style_sha256=style["shared_style_sha256"],
-        style_assets=style["style_assets"],
-        figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
-    )
-    write_json(root / "manifests/fullcontext_figures.json", manifest)
+    if members is not None:
+        files = make_figure(root, stats, members)
+        style = json.loads((root / "manifests/noveltree_figures.json").read_text())
+        manifest = dict(
+            schema_version=1,
+            inputs={
+                **stats["inputs"],
+                "pairs_stats": sha256(root / "stats/pairs.json"),
+                "context_stats": sha256(root / "stats/context.json"),
+            },
+            config_sha256=sha256(root / "config/fullcontext.json"),
+            stats_sha256=sha256(root / "stats/fullcontext.json"),
+            code={
+                n: sha256(root / "src" / n)
+                for n in (
+                    "fullcontext.py",
+                    "fullcontext_sources.py",
+                    "fullcontext_report.py",
+                    "cohort.py",
+                    "cohort_sources.py",
+                    "coverage_sources.py",
+                    "outliers.py",
+                    "sources.py",
+                    "noveltree_figures.py",
+                    "plot_export.py",
+                    "style.py",
+                )
+            },
+            exports={n: sha256(root / "exports" / n) for n in exports},
+            environment={
+                **style["environment"],
+                **{n: importlib.metadata.version(n) for n in ("pandas", "scipy", "biopython")},
+            },
+            font_sha256=style["font_sha256"],
+            shared_style_sha256=style["shared_style_sha256"],
+            style_assets=style["style_assets"],
+            figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
+        )
+        write_json(root / "manifests/fullcontext_figures.json", manifest)
     ex = stats["exclusions"]
     panel = '<section id="fullcontext"><h2>Run-wide domain and full-protein properties</h2>'
     panel += (
@@ -313,4 +318,4 @@ def build_fullcontext(root):
 
 
 def load_members(root):
-    return pd.read_csv(root / "exports/fullcontext-members.csv.gz")
+    return pd.read_csv(root / "exports/fullcontext-members.csv.gz", float_precision="round_trip")

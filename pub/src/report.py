@@ -3,6 +3,7 @@
 from __future__ import annotations
 import base64
 import csv
+import fcntl
 import gzip
 import hashlib
 import html
@@ -12,12 +13,26 @@ import io
 import json
 import platform
 import subprocess
+from contextlib import contextmanager
 from pathlib import Path
 
 from asp_core.artifacts import sha256
 
 from .audit import SELECTION_OPEN_ITEM, SPECIES_OPEN_ITEM, audit
 from .sources import offline_inputs, write_json
+
+
+@contextmanager
+def write_lock(root):
+    """Keep two publication commands from updating the same outputs concurrently."""
+    private = root / "private"
+    private.mkdir(parents=True, exist_ok=True)
+    with (private / ".render.lock").open("a") as stream:
+        try:
+            fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise ValueError("Another publication build or render is running") from error
+        yield
 
 
 def arcadia_css() -> str:
@@ -223,7 +238,6 @@ def build(root: Path) -> dict:
     pair_record, pair_panel = None, ""
     context_summary_record, context_summary_panel = None, ""
     fullcontext_record, fullcontext_panel = None, ""
-    assembly_record = None
     if (root / "config/noveltree.json").exists():
         from .noveltree_report import build_overview
 
@@ -282,19 +296,24 @@ def build(root: Path) -> dict:
         from .fullcontext_report import build_fullcontext
 
         fullcontext_record, fullcontext_panel = build_fullcontext(root)
+    stages = {
+        "noveltree_overview": (overview_record, overview_panel),
+        "domain_coverage": (coverage_record, coverage_panel),
+        "outlier_landscape": (outlier_record, outlier_panel),
+        "worked_examples": (case_record, case_panel),
+        "downstream_comparisons": (downstream_record, downstream_panel),
+        "cohort_comparisons": (cohort_record, cohort_panel),
+        "checked_pairs": (pair_record, pair_panel),
+        "context_summary": (context_summary_record, context_summary_panel),
+        "fullcontext": (fullcontext_record, fullcontext_panel),
+    }
+    return assemble(root, config, lock, stats, data, stages, css)
+
+
+def assemble(root, config, lock, stats, data, stages, css):
     audit_panel, source_panel = panels(config, lock, stats, data)
-    combined_panel = (
-        overview_panel
-        + coverage_panel
-        + outlier_panel
-        + case_panel
-        + downstream_panel
-        + cohort_panel
-        + pair_panel
-        + context_summary_panel
-        + fullcontext_panel
-        + audit_panel
-    )
+    combined_panel = "".join(panel for _, panel in stages.values()) + audit_panel
+    assembly_record = None
     assembly_ledger = None
     if (root / "config/report.json").exists():
         from .assembly import annotate_figures, catalogue_panel, collect
@@ -368,15 +387,7 @@ def build(root: Path) -> dict:
                 "Source hashes identify build code even when the checkout " "has uncommitted edits."
             ),
             "source_lock_sha256": sha256(root / "manifests/sources.json"),
-            "noveltree_overview": overview_record,
-            "domain_coverage": coverage_record,
-            "outlier_landscape": outlier_record,
-            "worked_examples": case_record,
-            "downstream_comparisons": downstream_record,
-            "cohort_comparisons": cohort_record,
-            "checked_pairs": pair_record,
-            "context_summary": context_summary_record,
-            "fullcontext": fullcontext_record,
+            **{key: record for key, (record, _) in stages.items()},
             "report_assembly": assembly_record,
             "build_sources": {
                 str(p.relative_to(root)): sha256(p) for p in sorted(root.glob("src/*.py"))
@@ -390,7 +401,7 @@ def build(root: Path) -> dict:
             "template_sha256": hashlib.sha256(template_text.encode()).hexdigest(),
             "report_sha256": sha256(private / "index.html"),
             "stats_sha256": sha256(root / "stats/audit.json"),
-            "ledger_sha256": sha256(exports / "og-ledger.csv.gz"),
+            "ledger_sha256": hashlib.sha256(data).hexdigest(),
             "style": "arcadia",
             "fonts": "embedded Atkinson Hyperlegible Next and Mono",
         },

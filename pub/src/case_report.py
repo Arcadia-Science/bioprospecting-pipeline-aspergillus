@@ -221,39 +221,46 @@ def panel(root, stats, exports):
 
 def build_cases(root):
     stats, datasets, evidence, exports = analyze_cases(root)
-    files = make_case_figures(root / "figures", stats, datasets, evidence)
     write_json(root / "stats/cases.json", stats)
-    style = json.loads((root / "manifests/noveltree_figures.json").read_text())
-    manifest = dict(
-        schema_version=1,
-        source_lock_sha256=sha256(root / "manifests/case_sources.json"),
-        config_sha256=sha256(root / "config/cases.json"),
-        stats_sha256=sha256(root / "stats/cases.json"),
-        code={p.name: sha256(p) for p in sorted((root / "src").glob("*.py"))},
-        shared_code={
-            m.__name__: sha256(Path(inspect.getfile(m)))
-            for m in (
-                artifacts,
-                layout,
-                cohort,
-                properties,
-                domain_properties,
-                structure_properties,
-                explorer_module(),
-            )
-        },
-        plotting_code={n: sha256(root / "src" / n) for n in ("noveltree_figures.py", "style.py")},
-        exports={name: sha256(root / "exports" / name) for name in exports},
-        figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
-        environment={
-            **style["environment"],
-            **{p: importlib.metadata.version(p) for p in ("pandas", "scipy", "biopython")},
-        },
-        shared_style_sha256=style["shared_style_sha256"],
-        style_assets=style["style_assets"],
-        font_sha256=style["font_sha256"],
-    )
-    write_json(root / "manifests/case_figures.json", manifest)
+    return render_cases(root, stats, exports, plot_inputs=(datasets, evidence))
+
+
+def render_cases(root, stats, exports, *, plot_inputs=None):
+    if plot_inputs is not None:
+        files = make_case_figures(root / "figures", stats, *plot_inputs)
+        style = json.loads((root / "manifests/noveltree_figures.json").read_text())
+        manifest = dict(
+            schema_version=1,
+            source_lock_sha256=sha256(root / "manifests/case_sources.json"),
+            config_sha256=sha256(root / "config/cases.json"),
+            stats_sha256=sha256(root / "stats/cases.json"),
+            code={p.name: sha256(p) for p in sorted((root / "src").glob("*.py"))},
+            shared_code={
+                m.__name__: sha256(Path(inspect.getfile(m)))
+                for m in (
+                    artifacts,
+                    layout,
+                    cohort,
+                    properties,
+                    domain_properties,
+                    structure_properties,
+                    explorer_module(),
+                )
+            },
+            plotting_code={
+                n: sha256(root / "src" / n) for n in ("noveltree_figures.py", "style.py")
+            },
+            exports={name: sha256(root / "exports" / name) for name in exports},
+            figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
+            environment={
+                **style["environment"],
+                **{p: importlib.metadata.version(p) for p in ("pandas", "scipy", "biopython")},
+            },
+            shared_style_sha256=style["shared_style_sha256"],
+            style_assets=style["style_assets"],
+            font_sha256=style["font_sha256"],
+        )
+        write_json(root / "manifests/case_figures.json", manifest)
     return {"figure_manifest_sha256": sha256(root / "manifests/case_figures.json")}, panel(
         root, stats, exports
     )

@@ -3,8 +3,8 @@
   "code": {
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
-    "noveltree_figures.py": "227d215601e4e73b254614428b5426702d8f8f183e25726343a06d9532e38797",
-    "noveltree_report.py": "fd8a909b2d4f7be72e98522de05e86d22eebdd9024f6e6aa0a6c25a5dcb5bfb6",
+    "noveltree_figures.py": "4806e0a1294eeaabb6de4d8188dfb8b103d404e47a40a247e4c05dda2bea226e",
+    "noveltree_report.py": "0b8e30be0baceb7eb5ff40bf1a19c1a5a415b5cf9a6486f76219d562ac91a465",
     "plot_export.py": "314e4239322a063400b697e94ad56f6aaf903a0e3a96bcfd09f3e5a4814c8bd6",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",

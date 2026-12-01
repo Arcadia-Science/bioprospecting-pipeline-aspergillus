@@ -25,6 +25,33 @@ fetches retrieve only the recorded revisions and verify checksums. `build` works
 offline from the verified cache and writes the report to
 `pub/private/index.html`, with its build record in `pub/private/build.json`.
 
+### Edit text or figures using saved analysis
+
+Run the full `build` when preparing the initial snapshot or changing analysis
+inputs, thresholds, or analysis code. For day-to-day edits, use `render`:
+
+```sh
+python -m pub.src render
+python -m pub.src render --figures cohort fullcontext
+python -m pub.src render --figures all
+```
+
+`render` reads the private template, checked statistics, saved figure exports,
+and the local analysis downloads to assemble the same offline HTML. It leaves
+figure files alone. With `--figures`, it redraws only the named figure stages
+before assembling the report. Stage names are `noveltree`, `coverage`, `outliers`,
+`cases`, `downstream`, `cohort`, `pairs`, `contextsummary`, and `fullcontext`.
+`all` redraws every stage configured in the checkout. Common style changes may
+affect all stages.
+
+Keep the local `exports/`, `private/build.json`, and pinned cache from the full
+build. Tree, outlier, and case figures use a few pinned local source files in
+addition to saved statistics and exports. The renderer makes no network requests
+and does not replay the run-wide analyses. It rejects missing or mismatched
+saved artifacts so the previous analysis stays traceable. After changing only
+figure code or labels, use `--figures` for the affected stage to refresh its
+exports and provenance.
+
 `fetch-noveltree` pins additional membership tables, the count matrix, species
 tree, and provenance under a separate lock linked to the original source lock.
 Neither snapshot is silently refreshed. The build reconciles every membership

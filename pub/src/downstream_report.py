@@ -16,49 +16,54 @@ from .sources import write_json
 
 
 def build_downstream(root):
+    stats, pairs, exports = analyze(root)
+    return render_downstream(root, stats, exports, pairs=pairs)
+
+
+def render_downstream(root, stats, exports, *, pairs=None):
     from .report import download, html_table
 
-    stats, pairs, exports = analyze(root)
-    files = make_figures(root, stats, pairs)
-    style = json.loads((root / "manifests/noveltree_figures.json").read_text())
-    from asp_core import cohort
-    from aspergillus_bioutility.lib import tm_scores
+    if pairs is not None:
+        files = make_figures(root, stats, pairs)
+        style = json.loads((root / "manifests/noveltree_figures.json").read_text())
+        from asp_core import cohort
+        from aspergillus_bioutility.lib import tm_scores
 
-    manifest = dict(
-        schema_version=1,
-        inputs=stats["inputs"],
-        stats_sha256=sha256(root / "stats/downstream.json"),
-        code={
-            name: sha256(root / "src" / name)
-            for name in (
-                "downstream.py",
-                "downstream_figures.py",
-                "downstream_report.py",
-                "noveltree_figures.py",
-                "style.py",
-                "plot_export.py",
-                "sources.py",
-                "case_sources.py",
-                "outliers.py",
-                "outlier_figures.py",
-                "observation_summary.py",
-            )
-        },
-        shared_code={
-            name: sha256(Path(inspect.getfile(module)))
-            for name, module in (("tm_scores", tm_scores), ("cohort", cohort))
-        },
-        environment={
-            **style["environment"],
-            **{name: importlib.metadata.version(name) for name in ("pandas", "scipy")},
-        },
-        font_sha256=style["font_sha256"],
-        shared_style_sha256=style["shared_style_sha256"],
-        style_assets=style["style_assets"],
-        figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
-        exports={n: sha256(root / "exports" / n) for n in exports},
-    )
-    write_json(root / "manifests/downstream_figures.json", manifest)
+        manifest = dict(
+            schema_version=1,
+            inputs=stats["inputs"],
+            stats_sha256=sha256(root / "stats/downstream.json"),
+            code={
+                name: sha256(root / "src" / name)
+                for name in (
+                    "downstream.py",
+                    "downstream_figures.py",
+                    "downstream_report.py",
+                    "noveltree_figures.py",
+                    "style.py",
+                    "plot_export.py",
+                    "sources.py",
+                    "case_sources.py",
+                    "outliers.py",
+                    "outlier_figures.py",
+                    "observation_summary.py",
+                )
+            },
+            shared_code={
+                name: sha256(Path(inspect.getfile(module)))
+                for name, module in (("tm_scores", tm_scores), ("cohort", cohort))
+            },
+            environment={
+                **style["environment"],
+                **{name: importlib.metadata.version(name) for name in ("pandas", "scipy")},
+            },
+            font_sha256=style["font_sha256"],
+            shared_style_sha256=style["shared_style_sha256"],
+            style_assets=style["style_assets"],
+            figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},
+            exports={n: sha256(root / "exports" / n) for n in exports},
+        )
+        write_json(root / "manifests/downstream_figures.json", manifest)
     panel = '<section id="downstream"><h2>Family contents and cross-level comparisons</h2>'
     panel += "<p>The family summary accounts for every inferred OG. Pair comparisons use only "
     panel += "the four previously selected examples; they are an exploratory extension, not a "

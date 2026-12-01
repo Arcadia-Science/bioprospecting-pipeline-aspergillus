@@ -24,7 +24,7 @@ from .sources import offline_noveltree, species_tree_evidence, write_json
 def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
     config, lock, paths = offline_noveltree(root)
     stats, data = analyze(base, paths)
-    selection = stats["family_selection"] = audit_selection(base, paths, config)
+    stats["family_selection"] = audit_selection(base, paths, config)
     annotations = json.loads((root / "config/species_annotations.json").read_text())
     proteomes = annotations["proteomes"]
     tips = {t.name for t in data["tree"].get_terminals()}
@@ -50,31 +50,6 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
 
     calibration, calibration_paths = species_tree_evidence(root)
     config = {**config, "tree_unit_note": calibration["tree_unit_note"]}
-    # SpeciesRax had no outgroup; outgroup-rooted phylogenomic trees root Aspergillus at
-    # section Polypaecilum, so the figure shows a re-rooted copy without ages.
-    import copy
-
-    display = copy.deepcopy(data["tree"])
-    outgroup = [
-        k
-        for k, r in annotations["sections"].items()
-        if r["section"] == calibration["outgroup_section"]
-    ]
-    display.root_with_outgroup(display.common_ancestor(*outgroup))
-    # Bio.Phylo leaves a multi-tip outgroup as separate root children; regroup it.
-    tips_out = [c for c in display.root.clades if c.is_terminal() and c.name in outgroup]
-    if len(tips_out) > 1:
-        from Bio.Phylo.BaseTree import Clade
-
-        display.root.clades = [c for c in display.root.clades if c not in tips_out] + [
-            Clade(clades=tips_out)
-        ]
-    if sorted(len(c.get_terminals()) for c in display.root.clades) != sorted(
-        [len(outgroup), stats["species"] - len(outgroup)]
-    ):
-        raise ValueError("Outgroup re-rooting did not split the tree into outgroup and ingroup")
-    display.ladderize(reverse=True)
-    data["display_tree"] = display
     log = paths["calibration_log"].read_text()
     reference = Phylo.read(calibration_paths["reference_chronogram"], "newick")
     reference_depths = reference.depths()
@@ -95,20 +70,7 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         "reference_root_age": round(max(reference_depths.values()), 2),
         "calibrated_root_age": round(stats["tree"]["maximum_root_tip_distance"], 2),
     }
-    # Quartet support (fraction of gene-tree quartets agreeing; 1/3 is no signal) by tip set.
-    quartet_tree = Phylo.read(calibration_paths["quartet_support"], "newick")
-    support = {}
-    for clade in quartet_tree.get_nonterminals():
-        value = clade.confidence if clade.confidence is not None else clade.name
-        if value is not None and len(clade.get_terminals()) < stats["species"]:
-            support[frozenset(t.name for t in clade.get_terminals())] = float(value)
-    tree_sets = {
-        frozenset(t.name for t in c.get_terminals())
-        for c in data["tree"].get_nonterminals()
-        if len(c.get_terminals()) < stats["species"]
-    }
-    if tree_sets != set(support):
-        raise ValueError("Quartet-support tree topology differs from the calibrated species tree")
+    support = quartet_support(data["tree"], calibration_paths["quartet_support"], stats["species"])
     threshold = calibration["weak_support_threshold"]
     sections = annotations["sections"]
     crowns = {}
@@ -149,7 +111,9 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         "families_present_min": min(r["families_present"] for r in per_species),
         "families_present_max": max(r["families_present"] for r in per_species),
     }
-    rendered = make_figures(root / "figures", config, stats, data, annotations)
+    data["display_tree"] = reroot_for_display(
+        data["tree"], annotations, calibration, stats["species"]
+    )
     # Compact per-family sizes for the dataset overview drawn after domain coverage.
     import gzip
 
@@ -166,56 +130,120 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
     (root / "exports/noveltree-family-sizes.csv.gz").write_bytes(
         gzip.compress(sizes.to_csv(index=False, lineterminator="\n").encode(), mtime=0)
     )
-    source_names = list(paths)
     write_json(root / "stats/noveltree.json", stats)
-    environment = {
-        name: importlib.metadata.version(name)
-        for name in ("matplotlib", "numpy", "biopython", "fonttools")
-    }
-    environment["python"] = platform.python_version()
-    from . import style as shared_style
+    return render_overview(root, stats, annotations, lock, plot_inputs=(config, data))
 
-    manifest = {
-        "schema_version": 1,
-        "unit": "OG for family figures; species for tree/protein-ID tracks",
-        "base_source_lock_sha256": lock["base_source_lock_sha256"],
-        "noveltree_source_lock_sha256": sha256(root / "manifests/noveltree_sources.json"),
-        "stats_sha256": sha256(root / "stats/noveltree.json"),
-        "code": {
-            name: sha256(root / "src" / name)
-            for name in (
-                "noveltree.py",
-                "noveltree_figures.py",
-                "noveltree_report.py",
-                "style.py",
-                "plot_export.py",
-                "sources.py",
-                "audit.py",
-                "selection.py",
-            )
-        },
-        "environment": environment,
-        "shared_style_sha256": sha256(Path(inspect.getfile(shared_style))),
-        "style_assets": shared_style.asset_hashes(),
-        "font_sha256": {p.name: sha256(p) for p in (shared_style.ASSETS / "fonts").glob("*.ttf")},
-        "figure_files": {
-            p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in rendered["files"]
-        },
-        "hexbin_observations": rendered["hexbin_observations"],
-        "tree_tip_order": rendered["tree_tip_order"],
-        "source_ids": {"base": ["families", "samples", "submitted"], "noveltree": source_names},
-        "species_annotations_sha256": sha256(root / "config/species_annotations.json"),
-        "species_tree_evidence_lock_sha256": sha256(
-            root / "manifests/species_tree_evidence_sources.json"
-        ),
-        "species_tree_evidence_config_sha256": sha256(root / "config/species_tree_evidence.json"),
-        "time_unit_note": config["tree_unit_note"],
-        "statistics": {
-            FIGURE_IDS[0]: "cohorts.*.occupancy_counts",
-            FIGURE_IDS[1]: "per_species and species_tree source branch lengths",
-        },
+
+def reroot_for_display(tree, annotations, calibration, n_tips):
+    # SpeciesRax had no outgroup; outgroup-rooted phylogenomic trees root Aspergillus at
+    # section Polypaecilum, so the figure shows a re-rooted copy without ages.
+    import copy
+
+    display = copy.deepcopy(tree)
+    outgroup = [
+        k
+        for k, r in annotations["sections"].items()
+        if r["section"] == calibration["outgroup_section"]
+    ]
+    display.root_with_outgroup(display.common_ancestor(*outgroup))
+    # Bio.Phylo leaves a multi-tip outgroup as separate root children; regroup it.
+    tips_out = [c for c in display.root.clades if c.is_terminal() and c.name in outgroup]
+    if len(tips_out) > 1:
+        from Bio.Phylo.BaseTree import Clade
+
+        display.root.clades = [c for c in display.root.clades if c not in tips_out] + [
+            Clade(clades=tips_out)
+        ]
+    if sorted(len(c.get_terminals()) for c in display.root.clades) != sorted(
+        [len(outgroup), n_tips - len(outgroup)]
+    ):
+        raise ValueError("Outgroup re-rooting did not split the tree into outgroup and ingroup")
+    display.ladderize(reverse=True)
+    return display
+
+
+def quartet_support(tree, path, n_tips):
+    # Quartet support (fraction of gene-tree quartets agreeing; 1/3 is no signal) by tip set.
+    from Bio import Phylo
+
+    quartet_tree = Phylo.read(path, "newick")
+    support = {}
+    for clade in quartet_tree.get_nonterminals():
+        value = clade.confidence if clade.confidence is not None else clade.name
+        if value is not None and len(clade.get_terminals()) < n_tips:
+            support[frozenset(t.name for t in clade.get_terminals())] = float(value)
+    tree_sets = {
+        frozenset(t.name for t in c.get_terminals())
+        for c in tree.get_nonterminals()
+        if len(c.get_terminals()) < n_tips
     }
-    write_json(root / "manifests/noveltree_figures.json", manifest)
+    if tree_sets != set(support):
+        raise ValueError("Quartet-support tree topology differs from the calibrated species tree")
+    return support
+
+
+def render_overview(root, stats, annotations, lock, *, plot_inputs=None):
+    manifest_path = root / "manifests/noveltree_figures.json"
+    if plot_inputs is not None:
+        config, data = plot_inputs
+        rendered = make_figures(root / "figures", config, stats, data, annotations)
+        source_names = list(lock["sources"])
+        environment = {
+            name: importlib.metadata.version(name)
+            for name in ("matplotlib", "numpy", "biopython", "fonttools")
+        }
+        environment["python"] = platform.python_version()
+        from . import style as shared_style
+
+        manifest = {
+            "schema_version": 1,
+            "unit": "OG for family figures; species for tree/protein-ID tracks",
+            "base_source_lock_sha256": lock["base_source_lock_sha256"],
+            "noveltree_source_lock_sha256": sha256(root / "manifests/noveltree_sources.json"),
+            "stats_sha256": sha256(root / "stats/noveltree.json"),
+            "code": {
+                name: sha256(root / "src" / name)
+                for name in (
+                    "noveltree.py",
+                    "noveltree_figures.py",
+                    "noveltree_report.py",
+                    "style.py",
+                    "plot_export.py",
+                    "sources.py",
+                    "audit.py",
+                    "selection.py",
+                )
+            },
+            "environment": environment,
+            "shared_style_sha256": sha256(Path(inspect.getfile(shared_style))),
+            "style_assets": shared_style.asset_hashes(),
+            "font_sha256": {
+                p.name: sha256(p) for p in (shared_style.ASSETS / "fonts").glob("*.ttf")
+            },
+            "figure_files": {
+                p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in rendered["files"]
+            },
+            "hexbin_observations": rendered["hexbin_observations"],
+            "tree_tip_order": rendered["tree_tip_order"],
+            "source_ids": {"base": ["families", "samples", "submitted"], "noveltree": source_names},
+            "species_annotations_sha256": sha256(root / "config/species_annotations.json"),
+            "species_tree_evidence_lock_sha256": sha256(
+                root / "manifests/species_tree_evidence_sources.json"
+            ),
+            "species_tree_evidence_config_sha256": sha256(
+                root / "config/species_tree_evidence.json"
+            ),
+            "time_unit_note": config["tree_unit_note"],
+            "statistics": {
+                FIGURE_IDS[0]: "cohorts.*.occupancy_counts",
+                FIGURE_IDS[1]: "per_species and species_tree source branch lengths",
+            },
+        }
+        write_json(manifest_path, manifest)
+    else:
+        manifest = json.loads(manifest_path.read_text())
+    selection = stats["family_selection"]
+    proteomes = annotations["proteomes"]
     # Raw figure provenance never includes the manuscript template or report itself.
     from .report import download, html_table
 

@@ -38,8 +38,10 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict, annotat
     xmax = n_species + 0.5
     # The family-size landscape is drawn in the dataset overview (overview_figure.py);
     # here we only confirm that every family enters each cohort exactly once.
-    bin_sums = {name: int(mask.sum()) for name, mask in data["masks"].items()}
-    if bin_sums["all_families"] != len(data["species_count"]):
+    bin_sums = {
+        name: sum(cohort["occupancy_counts"].values()) for name, cohort in stats["cohorts"].items()
+    }
+    if any(total != stats["cohorts"][name]["families"] for name, total in bin_sums.items()):
         raise ValueError("Family landscape omitted observations")
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 5), layout="constrained")
