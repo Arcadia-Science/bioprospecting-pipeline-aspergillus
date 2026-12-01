@@ -686,6 +686,14 @@
       "source_sha256": "8b80e5f861dc77c4cdcd0a7a9fb7f00a5d7339f2fac0942bf4084be269f4b401",
       "value": 0.21745185852051208
     },
+    "cohort_contrast_sequence_only": {
+      "display": "7,469",
+      "format": "integer",
+      "pointer": "/patterns/sequence_only/contrast/groups",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 7469
+    },
     "cohort_contrast_shared_pairs": {
       "display": "479,317",
       "format": "integer",
@@ -725,6 +733,22 @@
       "source": "cohort.json",
       "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
       "value": 10647
+    },
+    "cohort_inventory_groups": {
+      "display": "14,231",
+      "format": "integer",
+      "pointer": "/inventory/contexts",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 14231
+    },
+    "cohort_no_pair_groups": {
+      "display": "3,011",
+      "format": "integer",
+      "pointer": "/statuses/no_pair_table",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 3011
     },
     "cohort_ogs": {
       "display": "7,579",
@@ -805,6 +829,14 @@
       "source": "cohortbaseline.json",
       "source_sha256": "8b80e5f861dc77c4cdcd0a7a9fb7f00a5d7339f2fac0942bf4084be269f4b401",
       "value": 1079
+    },
+    "cohort_retention_sequence_only": {
+      "display": "1,272",
+      "format": "integer",
+      "pointer": "/patterns/sequence_only/retention/groups",
+      "source": "cohort.json",
+      "source_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
+      "value": 1272
     },
     "cohort_retention_shared_pairs": {
       "display": "129,236",
@@ -1766,7 +1798,7 @@
       "format": "integer",
       "pointer": "/coverage/resolved_baseline/gate_passing_orthogroups/median",
       "source": "repeatedtaxa.json",
-      "source_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
       "value": 7577
     },
     "rt_control_families": {
@@ -1774,7 +1806,7 @@
       "format": "integer",
       "pointer": "/coverage/matched_removals/gate_passing_orthogroups/median",
       "source": "repeatedtaxa.json",
-      "source_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
       "value": 7459
     },
     "rt_control_flag_change": {
@@ -1782,7 +1814,7 @@
       "format": "percentage1",
       "pointer": "/structural_pilot/scenarios/matched_removals/flag_change_fraction/0.5",
       "source": "repeatedtaxa.json",
-      "source_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
       "value": 0.01761546723952739
     },
     "rt_domain_gravy_between": {
@@ -1790,7 +1822,7 @@
       "format": "decimal3",
       "pointer": "/agreement/properties/domain_gravy_kyte_doolittle/between_stratum_median/0.5",
       "source": "repeatedtaxa.json",
-      "source_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
       "value": 0.04025201213880464
     },
     "rt_domain_gravy_within": {
@@ -1798,7 +1830,7 @@
       "format": "decimal3",
       "pointer": "/agreement/properties/domain_gravy_kyte_doolittle/within_stratum_median/0.5",
       "source": "repeatedtaxa.json",
-      "source_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
       "value": 0.007420196856816552
     },
     "rt_domain_pi_between": {
@@ -1806,7 +1838,7 @@
       "format": "decimal3",
       "pointer": "/agreement/properties/domain_isoelectric_point/between_stratum_median/0.5",
       "source": "repeatedtaxa.json",
-      "source_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
       "value": 0.22366142272949308
     },
     "rt_domain_pi_within": {
@@ -1814,7 +1846,7 @@
       "format": "decimal3",
       "pointer": "/agreement/properties/domain_isoelectric_point/within_stratum_median/0.5",
       "source": "repeatedtaxa.json",
-      "source_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
       "value": 0.004319763183595171
     },
     "rt_ogs": {
@@ -1822,7 +1854,7 @@
       "format": "integer",
       "pointer": "/agreement/counts/orthogroups",
       "source": "repeatedtaxa.json",
-      "source_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
       "value": 5803
     },
     "rt_one_per_species_families": {
@@ -1830,7 +1862,7 @@
       "format": "integer",
       "pointer": "/coverage/one_per_species/gate_passing_orthogroups/median",
       "source": "repeatedtaxa.json",
-      "source_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
       "value": 7455
     },
     "rt_pilot_flag_change": {
@@ -1838,7 +1870,7 @@
       "format": "percentage1",
       "pointer": "/structural_pilot/scenarios/one_per_species/flag_change_fraction/0.5",
       "source": "repeatedtaxa.json",
-      "source_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
       "value": 0.025012437628948947
     },
     "rt_pilot_groups": {
@@ -1846,7 +1878,7 @@
       "format": "integer",
       "pointer": "/structural_pilot/groups_replayed",
       "source": "repeatedtaxa.json",
-      "source_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
       "value": 24
     },
     "rt_pilot_scores": {
@@ -1854,7 +1886,7 @@
       "format": "integer",
       "pointer": "/structural_pilot/scores_replayed",
       "source": "repeatedtaxa.json",
-      "source_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
       "value": 873
     },
     "rt_representative_trials": {
@@ -1862,7 +1894,7 @@
       "format": "integer",
       "pointer": "/coverage/one_per_species/trials",
       "source": "repeatedtaxa.json",
-      "source_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
       "value": 192
     },
     "rt_strata": {
@@ -1870,7 +1902,7 @@
       "format": "integer",
       "pointer": "/agreement/counts/strata",
       "source": "repeatedtaxa.json",
-      "source_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
       "value": 8107
     },
     "rt_taxa": {
@@ -1878,7 +1910,7 @@
       "format": "integer",
       "pointer": "/taxonomy/resolved_taxa",
       "source": "repeatedtaxa.json",
-      "source_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
       "value": 80
     },
     "sp_calibration_shared": {
@@ -2411,7 +2443,7 @@
       "value": 15.170397504083171
     }
   },
-  "config_sha256": "33d8858399f536986ca790a0acd713f74ddecf137c371d2fbde2ea6ccc204669",
+  "config_sha256": "19a725b6579bf652e785d5c2635111e368df154f27b791e20c20c34bfff8eaee",
   "figures": [
     {
       "asset": "noveltree-species-sampling",
@@ -2494,7 +2526,7 @@
       },
       "label": "Figure 5",
       "main": true,
-      "manifest_sha256": "1433714be1bc492a80cf7c04f493c208d4ef66e003c46e987fe4bddc95631dc4",
+      "manifest_sha256": "f6f3e5553dcbe114dacd30f7e16a77e5c6a1e74a9017354b4d21f7d9acc5c195",
       "stage": "case"
     },
     {
@@ -2540,126 +2572,6 @@
       "stage": "cohort"
     },
     {
-      "asset": "noveltree-occupancy-copy",
-      "files": {
-        "noveltree-occupancy-copy.pdf": {
-          "bytes": 19421,
-          "sha256": "287d1037e52eddccca083fb480f995d8f39136dcb3d5c811660ed854caeafe94"
-        },
-        "noveltree-occupancy-copy.png": {
-          "bytes": 22788,
-          "sha256": "fc4e6e610daeb4a0ac0fcb387422ddc12885d04b0f3925cacee129376d6100c9"
-        },
-        "noveltree-occupancy-copy.svg": {
-          "bytes": 94933,
-          "sha256": "69723455e31f58f564db2e24c62a1f2bd11d06959134cfb10db8065637eb4d94"
-        }
-      },
-      "label": "Figure S1",
-      "manifest_sha256": "a378c7207efd0f169389378b76d16622e12d9ab6a048e30935fc3c06dd0d59d7",
-      "stage": "noveltree"
-    },
-    {
-      "asset": "coverage-cohort-flow",
-      "files": {
-        "coverage-cohort-flow.pdf": {
-          "bytes": 14634,
-          "sha256": "e840638e8f2d627fd3db37b07515f5b2afa9ed1b83b4c66e39948ae1d73dce01"
-        },
-        "coverage-cohort-flow.png": {
-          "bytes": 64111,
-          "sha256": "7e1882c66f9c1f25f1f8bf3c9b4afdc002a5209b1232b8a3319a4ebdb7096b85"
-        },
-        "coverage-cohort-flow.svg": {
-          "bytes": 69250,
-          "sha256": "89bfa1eb492a3f49bf714d92e6ee32a6481897b225428179eddc215b601ba14f"
-        }
-      },
-      "label": "Figure S2",
-      "manifest_sha256": "bda88158203a512653be4ca7e04b9943c2906651aeaad6dc3775acc9aeb52e4e",
-      "stage": "coverage"
-    },
-    {
-      "asset": "coverage-domain-organization",
-      "files": {
-        "coverage-domain-organization.pdf": {
-          "bytes": 20517,
-          "sha256": "84925d12ed804ac0899c6bdcf880dedf9dcabb90599175c816878f2af8e6bf5e"
-        },
-        "coverage-domain-organization.png": {
-          "bytes": 84000,
-          "sha256": "784af567ad248378b353777fc5e7fedd966d992259525b9054519ca167f4510e"
-        },
-        "coverage-domain-organization.svg": {
-          "bytes": 116972,
-          "sha256": "f36797445dfcd3c9fb4614370d140f2c0cc60b9e1159c8954a9d0ec39323f302"
-        }
-      },
-      "label": "Figure S3",
-      "manifest_sha256": "bda88158203a512653be4ca7e04b9943c2906651aeaad6dc3775acc9aeb52e4e",
-      "stage": "coverage"
-    },
-    {
-      "asset": "coverage-analysis-availability",
-      "files": {
-        "coverage-analysis-availability.pdf": {
-          "bytes": 26150,
-          "sha256": "df386cb461bd1b4c9c0a8756b406d99e1b74408e22efc42bb365f152f0d59476"
-        },
-        "coverage-analysis-availability.png": {
-          "bytes": 136622,
-          "sha256": "bca187cb257e1a48f64a18b79bc273a243d07b7efec0e3861a5a5c9ea8f80952"
-        },
-        "coverage-analysis-availability.svg": {
-          "bytes": 146984,
-          "sha256": "382c389bf52a3943cc22795f633d471050def270f35ecb2a71f346d0b3aebc49"
-        }
-      },
-      "label": "Figure S4",
-      "manifest_sha256": "bda88158203a512653be4ca7e04b9943c2906651aeaad6dc3775acc9aeb52e4e",
-      "stage": "coverage"
-    },
-    {
-      "asset": "outlier-overlap",
-      "files": {
-        "outlier-overlap.pdf": {
-          "bytes": 18371,
-          "sha256": "35dfb1305548eed41b518df7ff5ee4d79cef1b24eb9a43628629be3f4b37ef4d"
-        },
-        "outlier-overlap.png": {
-          "bytes": 63050,
-          "sha256": "983ab22067a8c3f245dc79e501dd92383aca62470dac8332e837d678d04f396e"
-        },
-        "outlier-overlap.svg": {
-          "bytes": 84695,
-          "sha256": "aec063c59dda38eab5fb370e5bf71159d45b659758e07a357f03e25cf7cf6127"
-        }
-      },
-      "label": "Figure S5",
-      "manifest_sha256": "0441c4680366275de0c05c021a6477b36d4df8e78f2469a9514640321ce8b4a7",
-      "stage": "outlier"
-    },
-    {
-      "asset": "outlier-scores-effects",
-      "files": {
-        "outlier-scores-effects.pdf": {
-          "bytes": 25320,
-          "sha256": "f139c200f95af6fdf527505e588ad684352a2b4934abb33cbf908ba1ac5fee21"
-        },
-        "outlier-scores-effects.png": {
-          "bytes": 88457,
-          "sha256": "1561de3bd1bb434bc9221b89ef59025e995629166dce576ca8a5302b6a6bae66"
-        },
-        "outlier-scores-effects.svg": {
-          "bytes": 132883,
-          "sha256": "3af5c1223a50182356d29fb06f0a46414dc71b90d71020f698d069b02f0e6070"
-        }
-      },
-      "label": "Figure S6",
-      "manifest_sha256": "0441c4680366275de0c05c021a6477b36d4df8e78f2469a9514640321ce8b4a7",
-      "stage": "outlier"
-    },
-    {
       "asset": "outlier-sensitivity",
       "files": {
         "outlier-sensitivity.pdf": {
@@ -2675,189 +2587,9 @@
           "sha256": "3c90e071f41477a60908755c27ffebc2c962111cdf02b2e7fa3f2365c1b1a187"
         }
       },
-      "label": "Figure S7",
+      "label": "Figure S1",
       "manifest_sha256": "0441c4680366275de0c05c021a6477b36d4df8e78f2469a9514640321ce8b4a7",
       "stage": "outlier"
-    },
-    {
-      "asset": "outlier-property-drivers",
-      "files": {
-        "outlier-property-drivers.pdf": {
-          "bytes": 18703,
-          "sha256": "4a82c56866ca3ad73939c6b4a027f8c0cb5d519f6c9bd4d3ab62d3ba41aca652"
-        },
-        "outlier-property-drivers.png": {
-          "bytes": 102080,
-          "sha256": "4dd54d35e1e0b51df95f83b37855bfcdb9928cd7605051c376bd87cdc5c55088"
-        },
-        "outlier-property-drivers.svg": {
-          "bytes": 84377,
-          "sha256": "d6a27d1c24af8c042080202739c56d8b5e8dcd86b4a5b5792ac1d13b988cfb3d"
-        }
-      },
-      "label": "Figure S8",
-      "manifest_sha256": "0441c4680366275de0c05c021a6477b36d4df8e78f2469a9514640321ce8b4a7",
-      "stage": "outlier"
-    },
-    {
-      "asset": "case-screen-context",
-      "files": {
-        "case-screen-context.pdf": {
-          "bytes": 73751,
-          "sha256": "722d60297bd00ad1f118b41c4c027aa256068c5b8018c22b1db44885ceb50727"
-        },
-        "case-screen-context.png": {
-          "bytes": 106384,
-          "sha256": "37d68011c000670e58ff8e49b90ff24648d87e6666c7e3367c914c3d2cf67bc7"
-        },
-        "case-screen-context.svg": {
-          "bytes": 187467,
-          "sha256": "b3fa7bf71f16d4e308c9243b85edffdc258b09b9155ccdba8d6c5887ab6df27e"
-        }
-      },
-      "label": "Figure S9",
-      "manifest_sha256": "1433714be1bc492a80cf7c04f493c208d4ef66e003c46e987fe4bddc95631dc4",
-      "stage": "case"
-    },
-    {
-      "asset": "case-domain-full",
-      "files": {
-        "case-domain-full.pdf": {
-          "bytes": 76550,
-          "sha256": "a90dba8792beb6793700d84cf4137cbbb1e208b60c58205b1836805175d3a5ed"
-        },
-        "case-domain-full.png": {
-          "bytes": 141515,
-          "sha256": "0ac57ec955c88ed30a85e42e6732fdbc41d458cfe18240360c9e7e267a4fcfd2"
-        },
-        "case-domain-full.svg": {
-          "bytes": 211303,
-          "sha256": "96724218e6d16b5ff5b128f5084f3a4fdfff08605936b1bbf033179773285529"
-        }
-      },
-      "label": "Figure S10",
-      "manifest_sha256": "1433714be1bc492a80cf7c04f493c208d4ef66e003c46e987fe4bddc95631dc4",
-      "stage": "case"
-    },
-    {
-      "asset": "case-property-ranks",
-      "files": {
-        "case-property-ranks.pdf": {
-          "bytes": 35137,
-          "sha256": "6c1db3b83b8d6161b45cc5d5f1c5ab69524109fd9c184ae929942884bba5b13d"
-        },
-        "case-property-ranks.png": {
-          "bytes": 213166,
-          "sha256": "24700a4a91827eca1853161515af29d78cff42719fcd02fc6a8073c325c4a8ac"
-        },
-        "case-property-ranks.svg": {
-          "bytes": 229148,
-          "sha256": "48a45ce48ab72bd8f6bcd92a1c16b54357bf6325b06ff10d50fc1c4b5bfd725c"
-        }
-      },
-      "label": "Figure S11",
-      "manifest_sha256": "1433714be1bc492a80cf7c04f493c208d4ef66e003c46e987fe4bddc95631dc4",
-      "stage": "case"
-    },
-    {
-      "asset": "case-domain-architecture",
-      "files": {
-        "case-domain-architecture.pdf": {
-          "bytes": 19166,
-          "sha256": "281c0bbc0edd06bfcf2028a6b61ebf3fe50f8b20d5f45d9ebf2d681aad2406c6"
-        },
-        "case-domain-architecture.png": {
-          "bytes": 104322,
-          "sha256": "1bb874b7713433178199f079f0322609816e3074fd8d6e796c7b0cd2c951a69a"
-        },
-        "case-domain-architecture.svg": {
-          "bytes": 96116,
-          "sha256": "9bdbdabb8ac7d687b671131471d38e2601f449b9169e63ecb5e91e20f2656bba"
-        }
-      },
-      "label": "Figure S12",
-      "manifest_sha256": "1433714be1bc492a80cf7c04f493c208d4ef66e003c46e987fe4bddc95631dc4",
-      "stage": "case"
-    },
-    {
-      "asset": "case-tree-structure",
-      "files": {
-        "case-tree-structure.pdf": {
-          "bytes": 26073,
-          "sha256": "ca627a88d448f11c6b4099681e561beb8783487bd4486133e34d940932a4dafc"
-        },
-        "case-tree-structure.png": {
-          "bytes": 117634,
-          "sha256": "649591a4cca82d73a7f1d2bdffe02e835f105a1e9a651e1503264983232b6762"
-        },
-        "case-tree-structure.svg": {
-          "bytes": 122402,
-          "sha256": "1f8ddc795b01ae14c1be5481650616654137908b87ffc052a331e4a8aa0db6e4"
-        }
-      },
-      "label": "Figure S13",
-      "manifest_sha256": "1433714be1bc492a80cf7c04f493c208d4ef66e003c46e987fe4bddc95631dc4",
-      "stage": "case"
-    },
-    {
-      "asset": "family-domain-upset",
-      "files": {
-        "family-domain-upset.pdf": {
-          "bytes": 29051,
-          "sha256": "3db8d77f64c35ef09fe0d473c6cf5c11abb210f12f956a3063bbd1545bd6fc13"
-        },
-        "family-domain-upset.png": {
-          "bytes": 88695,
-          "sha256": "02415360bdaf52ffe1fc45dcde09472c648c7dfb8c5b7b569ec114c1012ee932"
-        },
-        "family-domain-upset.svg": {
-          "bytes": 95501,
-          "sha256": "2e11ffdc45ebaa3165e43e4e3ccb04f1e62ec7e639665b5802fff2edf9e6ae17"
-        }
-      },
-      "label": "Figure S14",
-      "manifest_sha256": "90ae7c7dc64f85895f67d683b13dc1776fb8c7247bf9190bf990a9514fc4e201",
-      "stage": "downstream"
-    },
-    {
-      "asset": "case-cross-level-pairs",
-      "files": {
-        "case-cross-level-pairs.pdf": {
-          "bytes": 72871,
-          "sha256": "293948fadafd62505683f6c816f0a41d7faab5e3752023ef36645de858458ab9"
-        },
-        "case-cross-level-pairs.png": {
-          "bytes": 126737,
-          "sha256": "eddce6490e7b0538245b31130f961fcfa00a0eb8c6605cedf55c55cdd5e57c9a"
-        },
-        "case-cross-level-pairs.svg": {
-          "bytes": 488515,
-          "sha256": "d31b548824c55ede105811bc7fc9bf65822bc4e6780957f41be2e897e327a3bd"
-        }
-      },
-      "label": "Figure S15",
-      "manifest_sha256": "90ae7c7dc64f85895f67d683b13dc1776fb8c7247bf9190bf990a9514fc4e201",
-      "stage": "downstream"
-    },
-    {
-      "asset": "cohort-comparison-coverage",
-      "files": {
-        "cohort-comparison-coverage.pdf": {
-          "bytes": 17867,
-          "sha256": "ae5d905af0fa90514567e3595dc6a3e8b2b0cf8a93286f7d1bfd2f915ed2f8a5"
-        },
-        "cohort-comparison-coverage.png": {
-          "bytes": 58239,
-          "sha256": "3a7ae375e4f1af760b678d41636804a675c3a0a7e471647b7ff34e1b5e500428"
-        },
-        "cohort-comparison-coverage.svg": {
-          "bytes": 71169,
-          "sha256": "50bb8de7e6333d9db86a361cfd738863bad6ff48ce2f92f80f7982623bd281c4"
-        }
-      },
-      "label": "Figure S16",
-      "manifest_sha256": "80a1c7f61cd574cf13f0368d9aa4c267c57948203596ef6b35094f8799294c9f",
-      "stage": "cohort"
     },
     {
       "asset": "pair-rule-checks",
@@ -2875,110 +2607,70 @@
           "sha256": "767e45943cfa8a6585df64966b6619745d6a4505738121d37b2302709641cfb0"
         }
       },
-      "label": "Figure S17",
+      "label": "Figure S2",
       "manifest_sha256": "80a1c7f61cd574cf13f0368d9aa4c267c57948203596ef6b35094f8799294c9f",
       "stage": "cohort"
-    },
-    {
-      "asset": "checked-pair-properties",
-      "files": {
-        "checked-pair-properties.pdf": {
-          "bytes": 36664,
-          "sha256": "dd03c1be3b8629481ef9b30b1d934cae248ed3d5063dabb0536972474d11ebe3"
-        },
-        "checked-pair-properties.png": {
-          "bytes": 175288,
-          "sha256": "e89d79dc4190ee1af72a40034f23e710a22f1916cb06ea4ed189934605b07dee"
-        },
-        "checked-pair-properties.svg": {
-          "bytes": 159038,
-          "sha256": "283ae8d6a46470c043f5211f60d82285d2e331472449d5dd72d8c7188b910122"
-        }
-      },
-      "label": "Figure S18",
-      "manifest_sha256": "58bb5096720d32d71e3836ff7d5f4733f2387952c987f71725c7e130eb462f24",
-      "stage": "pair"
-    },
-    {
-      "asset": "domain-context-contrast",
-      "files": {
-        "domain-context-contrast.pdf": {
-          "bytes": 25220,
-          "sha256": "005acb099d58344122879a14376840b8f2db08b4b05981f328f47a203c2e8e79"
-        },
-        "domain-context-contrast.png": {
-          "bytes": 71081,
-          "sha256": "f1a4b8a88f40755d5cbe8d257794d463837e728d4eed23b6b88776eeea3bdcda"
-        },
-        "domain-context-contrast.svg": {
-          "bytes": 102608,
-          "sha256": "02aa9586a75843d8aca76e74b71f045a5ba8fa7e401ff8538d0c5229d36327e2"
-        }
-      },
-      "label": "Figure S19",
-      "manifest_sha256": "58bb5096720d32d71e3836ff7d5f4733f2387952c987f71725c7e130eb462f24",
-      "stage": "pair"
-    },
-    {
-      "asset": "domain-full-cohort-summary",
-      "files": {
-        "domain-full-cohort-summary.pdf": {
-          "bytes": 23196,
-          "sha256": "ac85b0d8dad32ca2d67d2f900d56c8c04baadec75ee966d4f6a6fa35db51736e"
-        },
-        "domain-full-cohort-summary.png": {
-          "bytes": 105068,
-          "sha256": "cb86375c048fcc45ef66081724c85ed71f02f41f6513b0aace7733679ff99467"
-        },
-        "domain-full-cohort-summary.svg": {
-          "bytes": 102828,
-          "sha256": "d98dafc73b2e4aa835bf2ecc97ea8177f123597acbdf39d5081a0ea7795d4ef7"
-        }
-      },
-      "label": "Figure S20",
-      "manifest_sha256": "d1dcc1decf00813c26dbd5920bf06bcaa1c7f28b179cc288455ea5bb87188251",
-      "stage": "contextsummary"
     },
     {
       "asset": "repeated-taxa-agreement",
       "files": {
         "repeated-taxa-agreement.pdf": {
-          "bytes": 15180,
-          "sha256": "d96c7a78793b4d76312f23a3a67ec88d57f4d7432488496d66817db81cae6860"
+          "bytes": 22725,
+          "sha256": "11e55ba6053aec8c374db26a330e488899a8b0b06f2e92907f42341be425a89c"
         },
         "repeated-taxa-agreement.png": {
-          "bytes": 20362,
-          "sha256": "af5ef2ca32585510849e85fa32670e5089ba07f6d62b36f1a9a2f641850973f4"
+          "bytes": 59021,
+          "sha256": "be081dae6d875726e281ca4dc2fdd6a50f72832045c7a243d2318303b778ea7d"
         },
         "repeated-taxa-agreement.svg": {
-          "bytes": 61095,
-          "sha256": "e3c86e866d837ef0b19e1fe3eb2899cd902d1f143b3997db810198f9b8f4e539"
+          "bytes": 77769,
+          "sha256": "2ec69c9351a814eeaf12627effa6cdf71490aa00336e8058eeff9b5d332e29dd"
         }
       },
-      "label": "Figure S21",
-      "manifest_sha256": "4a3e53e06b891032ee537ea707ec569aac09c79362ddc5805ed2fa91f38e1bb8",
+      "label": "Figure S3",
+      "manifest_sha256": "6cb8e065836894b85334807801948bae9cbc5a76c0eccc8661c4811df3a0594a",
       "stage": "repeatedtaxa"
     },
     {
       "asset": "repeated-taxa-sampling",
       "files": {
         "repeated-taxa-sampling.pdf": {
-          "bytes": 14926,
-          "sha256": "85b20c5a2719a355136d1a9e3b759655d39454e7fe7a117940c61c7d75fc2fd1"
+          "bytes": 16520,
+          "sha256": "e4eec85dc9d4d4925c57d4b65fe7bad7e8df13c46c506e137f771a26e16d810b"
         },
         "repeated-taxa-sampling.png": {
-          "bytes": 26354,
-          "sha256": "b2fd7d168059bdd4069e90794b7aab4c2848faff0dab68ae5acbe84ab25d5edd"
+          "bytes": 69713,
+          "sha256": "5796f2a23c5b2e9678a10582fbf58c86ddfd8a0a076884e062b58ac10f0cfa60"
         },
         "repeated-taxa-sampling.svg": {
-          "bytes": 59261,
-          "sha256": "1d66a2f4436597353e4164c89ea513ce168b0bbe93e01db3922e47e26d61a98a"
+          "bytes": 60962,
+          "sha256": "2e848806ab6905bb2d80938a853418bd901ae0a8e883f4cb12cebe6339a1f135"
         }
       },
-      "label": "Figure S22",
-      "manifest_sha256": "4a3e53e06b891032ee537ea707ec569aac09c79362ddc5805ed2fa91f38e1bb8",
+      "label": "Figure S4",
+      "manifest_sha256": "6cb8e065836894b85334807801948bae9cbc5a76c0eccc8661c4811df3a0594a",
       "stage": "repeatedtaxa"
     }
+  ],
+  "omitted_figures": [
+    "noveltree-occupancy-copy",
+    "coverage-cohort-flow",
+    "coverage-domain-organization",
+    "coverage-analysis-availability",
+    "outlier-overlap",
+    "outlier-scores-effects",
+    "outlier-property-drivers",
+    "case-screen-context",
+    "case-domain-full",
+    "case-property-ranks",
+    "case-domain-architecture",
+    "case-tree-structure",
+    "family-domain-upset",
+    "case-cross-level-pairs",
+    "cohort-comparison-coverage",
+    "checked-pair-properties",
+    "domain-context-contrast",
+    "domain-full-cohort-summary"
   ],
   "schema_version": 1
 }

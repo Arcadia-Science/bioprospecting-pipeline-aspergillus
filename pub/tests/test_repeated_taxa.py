@@ -54,7 +54,7 @@ def test_pairs_match_section_and_exact_group_and_exclude_unresolved_flag_copies(
         "b": {"identity": "B", "section": "X"},
         "c": {"identity": "C", "section": "Y"},
     }
-    values = {"a1": 0, "a2": 1, "b": 4, "c": 1}
+    values = {"a1": 0, "a2": 1, "b": 4, "c": 8}
     members = pd.DataFrame(
         [
             {
@@ -91,14 +91,30 @@ def test_pairs_match_section_and_exact_group_and_exclude_unresolved_flag_copies(
     assert stats["counts"]["within_only_strata"] == 1
     assert stats["counts"]["within_pairs"] == 1
     assert stats["counts"]["between_pairs"] == 2
+    assert stats["counts"]["within_proteins"] == 2
+    assert stats["counts"]["between_proteins"] == 3
+    assert stats["counts"]["proteomes"] == 3
     assert set(strata.within) == {1}
     assert set(strata.between) == {3.5}
+    assert set(strata.within_range) == {1}
+    assert set(strata.group_range) == {8}
+    assert stats["counts"]["whole_group_proteins"] == 4
+    assert stats["counts"]["whole_group_proteomes"] == 4
     assert stats["flags"]["structural"]["within"]["one_flagged"] == 1
     assert stats["flags"]["structural"]["between"]["jointly_scored"] == 2
 
     unique_flags.remove(("OG1", "domain1", "b"))
     stats, _ = paired_agreement(members, flags, taxon, pairs, unique_flags)
     assert stats["flags"]["structural"]["within"]["jointly_scored"] == 0
+
+    same_proteins = members[members.domain.eq("domain1_copy1")].assign(domain="domain2")
+    members = pd.concat([members, same_proteins], ignore_index=True)
+    pairs["OG1", "domain2"] = set(taxon)
+    stats, _ = paired_agreement(members, flags, taxon, pairs, unique_flags)
+    assert stats["counts"]["strata"] == 2
+    assert stats["counts"]["within_pairs"] == 2
+    assert stats["counts"]["within_proteins"] == 2
+    assert stats["counts"]["between_proteins"] == 3
 
 
 def test_structural_score_replay_holds_saved_length_status_fixed():

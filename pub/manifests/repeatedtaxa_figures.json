@@ -6,9 +6,9 @@
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
     "plot_export.py": "70c5fdbf3fa3c591cfcfdc0fc12ad554deea102b6abe5f099586dfad45059b21",
-    "repeated_taxa.py": "331cf8f1c0c76bf6bad00d00444998a4b27097e6de7f3fbdad7233f155511e30",
+    "repeated_taxa.py": "434caf9cf69346c3a2292488f75720fafcaa26ee1176a9eca01fa31eeb9caee5",
     "repeated_taxa_pilot.py": "ba98129af9c98493ed06d6067ad3ac8289a0c1c49524ffc074e0ed291720dc00",
-    "repeated_taxa_report.py": "29e7fc0c5f923086de0830d740855ddf90f866d115d8de6314e20e99f493c00e",
+    "repeated_taxa_report.py": "3c2e007ea8bacee92ccc0cd97625dd2f14bab39f76763097154ffe5cbb8ecd58",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
@@ -20,34 +20,34 @@
     "python": "3.12.0"
   },
   "exports": {
-    "repeated-taxa-agreement.csv.gz": "9f823fcc5b52a16d21d28ec209855c78e64512cea107745eced1c628885eeb9f",
+    "repeated-taxa-agreement.csv.gz": "acdead9fb0463c13ca74868e052ee09feb8f059d6910e08e8c95f051926bbd13",
     "repeated-taxa-coverage.csv.gz": "63072fe4d5cf011ec39ab4734aac827878da9cf4f90983be6d9aeda2d9bf78d6",
     "repeated-taxa-structural-pilot.csv.gz": "f68c86dc857a8965df75e07377fb522049b56a6b7f0697b8e9b8c1e51bc90100"
   },
   "figure_files": {
     "repeated-taxa-agreement.pdf": {
-      "bytes": 15180,
-      "sha256": "d96c7a78793b4d76312f23a3a67ec88d57f4d7432488496d66817db81cae6860"
+      "bytes": 22725,
+      "sha256": "11e55ba6053aec8c374db26a330e488899a8b0b06f2e92907f42341be425a89c"
     },
     "repeated-taxa-agreement.png": {
-      "bytes": 20362,
-      "sha256": "af5ef2ca32585510849e85fa32670e5089ba07f6d62b36f1a9a2f641850973f4"
+      "bytes": 59021,
+      "sha256": "be081dae6d875726e281ca4dc2fdd6a50f72832045c7a243d2318303b778ea7d"
     },
     "repeated-taxa-agreement.svg": {
-      "bytes": 61095,
-      "sha256": "e3c86e866d837ef0b19e1fe3eb2899cd902d1f143b3997db810198f9b8f4e539"
+      "bytes": 77769,
+      "sha256": "2ec69c9351a814eeaf12627effa6cdf71490aa00336e8058eeff9b5d332e29dd"
     },
     "repeated-taxa-sampling.pdf": {
-      "bytes": 14926,
-      "sha256": "85b20c5a2719a355136d1a9e3b759655d39454e7fe7a117940c61c7d75fc2fd1"
+      "bytes": 16520,
+      "sha256": "e4eec85dc9d4d4925c57d4b65fe7bad7e8df13c46c506e137f771a26e16d810b"
     },
     "repeated-taxa-sampling.png": {
-      "bytes": 26354,
-      "sha256": "b2fd7d168059bdd4069e90794b7aab4c2848faff0dab68ae5acbe84ab25d5edd"
+      "bytes": 69713,
+      "sha256": "5796f2a23c5b2e9678a10582fbf58c86ddfd8a0a076884e062b58ac10f0cfa60"
     },
     "repeated-taxa-sampling.svg": {
-      "bytes": 59261,
-      "sha256": "1d66a2f4436597353e4164c89ea513ce168b0bbe93e01db3922e47e26d61a98a"
+      "bytes": 60962,
+      "sha256": "2e848806ab6905bb2d80938a853418bd901ae0a8e883f4cb12cebe6339a1f135"
     }
   },
   "font_sha256": {
@@ -73,7 +73,7 @@
     "aspergillus_bioutility.lib.structural_peripherality": "05844ce0914845cbea7d8a83d2b1b768203ebaa0658b049e56c9bebcf9948a15"
   },
   "shared_style_sha256": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654",
-  "stats_sha256": "2d5f0dbcf43ff2e485fa1d667e13c05c37c101d476cf29811a3246f6dadd1ddb",
+  "stats_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
     "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",

@@ -1633,6 +1633,26 @@
       "source": "repeatedtaxa.json",
       "pointer": "/structural_pilot/scenarios/matched_removals/flag_change_fraction/0.5",
       "format": "percentage1"
+    },
+    "cohort_inventory_groups": {
+      "source": "cohort.json",
+      "pointer": "/inventory/contexts",
+      "format": "integer"
+    },
+    "cohort_no_pair_groups": {
+      "source": "cohort.json",
+      "pointer": "/statuses/no_pair_table",
+      "format": "integer"
+    },
+    "cohort_contrast_sequence_only": {
+      "source": "cohort.json",
+      "pointer": "/patterns/sequence_only/contrast/groups",
+      "format": "integer"
+    },
+    "cohort_retention_sequence_only": {
+      "source": "cohort.json",
+      "pointer": "/patterns/sequence_only/retention/groups",
+      "format": "integer"
     }
   },
   "figures": [
@@ -1674,113 +1694,43 @@
     },
     {
       "label": "Figure S1",
-      "asset": "noveltree-occupancy-copy",
-      "stage": "noveltree"
-    },
-    {
-      "label": "Figure S2",
-      "asset": "coverage-cohort-flow",
-      "stage": "coverage"
-    },
-    {
-      "label": "Figure S3",
-      "asset": "coverage-domain-organization",
-      "stage": "coverage"
-    },
-    {
-      "label": "Figure S4",
-      "asset": "coverage-analysis-availability",
-      "stage": "coverage"
-    },
-    {
-      "label": "Figure S5",
-      "asset": "outlier-overlap",
-      "stage": "outlier"
-    },
-    {
-      "label": "Figure S6",
-      "asset": "outlier-scores-effects",
-      "stage": "outlier"
-    },
-    {
-      "label": "Figure S7",
       "asset": "outlier-sensitivity",
       "stage": "outlier"
     },
     {
-      "label": "Figure S8",
-      "asset": "outlier-property-drivers",
-      "stage": "outlier"
-    },
-    {
-      "label": "Figure S9",
-      "asset": "case-screen-context",
-      "stage": "case"
-    },
-    {
-      "label": "Figure S10",
-      "asset": "case-domain-full",
-      "stage": "case"
-    },
-    {
-      "label": "Figure S11",
-      "asset": "case-property-ranks",
-      "stage": "case"
-    },
-    {
-      "label": "Figure S12",
-      "asset": "case-domain-architecture",
-      "stage": "case"
-    },
-    {
-      "label": "Figure S13",
-      "asset": "case-tree-structure",
-      "stage": "case"
-    },
-    {
-      "label": "Figure S14",
-      "asset": "family-domain-upset",
-      "stage": "downstream"
-    },
-    {
-      "label": "Figure S15",
-      "asset": "case-cross-level-pairs",
-      "stage": "downstream"
-    },
-    {
-      "label": "Figure S16",
-      "asset": "cohort-comparison-coverage",
-      "stage": "cohort"
-    },
-    {
-      "label": "Figure S17",
+      "label": "Figure S2",
       "asset": "pair-rule-checks",
       "stage": "cohort"
     },
     {
-      "label": "Figure S18",
-      "asset": "checked-pair-properties",
-      "stage": "pair"
-    },
-    {
-      "label": "Figure S19",
-      "asset": "domain-context-contrast",
-      "stage": "pair"
-    },
-    {
-      "label": "Figure S20",
-      "asset": "domain-full-cohort-summary",
-      "stage": "contextsummary"
-    },
-    {
-      "label": "Figure S21",
+      "label": "Figure S3",
       "asset": "repeated-taxa-agreement",
       "stage": "repeatedtaxa"
     },
     {
-      "label": "Figure S22",
+      "label": "Figure S4",
       "asset": "repeated-taxa-sampling",
       "stage": "repeatedtaxa"
     }
+  ],
+  "omitted_figures": [
+    "noveltree-occupancy-copy",
+    "coverage-cohort-flow",
+    "coverage-domain-organization",
+    "coverage-analysis-availability",
+    "outlier-overlap",
+    "outlier-scores-effects",
+    "outlier-property-drivers",
+    "case-screen-context",
+    "case-domain-full",
+    "case-property-ranks",
+    "case-domain-architecture",
+    "case-tree-structure",
+    "family-domain-upset",
+    "case-cross-level-pairs",
+    "cohort-comparison-coverage",
+    "checked-pair-properties",
+    "domain-context-contrast",
+    "domain-full-cohort-summary"
   ]
 }

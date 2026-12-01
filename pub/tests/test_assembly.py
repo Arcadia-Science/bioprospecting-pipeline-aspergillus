@@ -85,15 +85,28 @@ def test_main_figure_placement_is_optional_but_complete_when_requested(assembled
     figure = '<figure id="figure-plot"><figcaption>Caption</figcaption></figure>'
     downloads = '<p><a download="plot.svg" href="data:x">SVG</a> · </p>'
     panel = '<section id="audit">' + figure + downloads + "</section>"
-    assert assembly.place_main_figures(panel, ledger) == panel
-    moved = assembly.place_main_figures("{{MAIN_FIGURE:plot}}" + panel, ledger)
+    assert assembly.place_figures(panel, ledger) == panel
+    moved = assembly.place_figures("{{MAIN_FIGURE:plot}}" + panel, ledger)
     assert moved == figure + downloads + '<section id="audit"></section>'
     for tokens in ("{{MAIN_FIGURE:unknown}}", "{{MAIN_FIGURE:plot}}" * 2):
         with pytest.raises(ValueError, match="exactly once"):
-            assembly.place_main_figures(tokens + panel, ledger)
+            assembly.place_figures(tokens + panel, ledger)
     ledger["figures"].append({"asset": "second", "main": True})
     with pytest.raises(ValueError, match="exactly once"):
-        assembly.place_main_figures("{{MAIN_FIGURE:plot}}" + panel, ledger)
+        assembly.place_figures("{{MAIN_FIGURE:plot}}" + panel, ledger)
+
+
+def test_supplementary_figures_move_with_downloads(assembled):
+    ledger = assembly.collect(assembled)
+    plot = '<figure id="figure-plot"><figcaption>Caption</figcaption></figure>'
+    downloads = '<p><a download="plot.svg" href="data:x">SVG</a> · </p>'
+    supplement = '<section id="supplement">{{SUPPLEMENT_FIGURE:plot}}</section>'
+    audit = '<details id="audit">' + plot + downloads + "</details>"
+    assert assembly.place_figures(supplement + audit, ledger) == (
+        '<section id="supplement">' + plot + downloads + '</section><details id="audit"></details>'
+    )
+    with pytest.raises(ValueError, match="exactly once"):
+        assembly.place_figures(supplement * 2 + audit, ledger)
 
 
 @pytest.mark.parametrize("value", [True, None, 1.5, float("inf"), "1234"])
@@ -116,6 +129,44 @@ def test_stale_or_unregistered_figure_fails(assembled):
 def test_incomplete_catalogue_fails(assembled):
     write_json(assembled / "manifests/case_figures.json", {"figure_files": {"extra.svg": {}}})
     with pytest.raises(ValueError, match="every generated figure"):
+        assembly.collect(assembled)
+
+
+def test_omitted_assets_are_accounted_for_but_excluded_from_report_and_bundle(assembled):
+    path = assembled / "manifests/case_figures.json"
+    files = {f"audit-only.{suffix}": {} for suffix in assembly.FIGURE_SUFFIXES}
+    write_json(path, {"figure_files": files})
+    path = assembled / "config/report.json"
+    config = json.loads(path.read_text())
+    config["omitted_figures"] = ["audit-only"]
+    write_json(path, config)
+
+    plot = (
+        '<figure><img alt="plot" src="data:image/svg+xml;base64,abc">'
+        "<figcaption>Retained</figcaption></figure>"
+    )
+    omitted = (
+        '<figure><img alt="audit-only" src="data:image/svg+xml;base64,abc">'
+        "<figcaption>Omitted</figcaption></figure>"
+        '<p><a download="audit-only.svg" href="data:x">SVG</a> · </p>'
+    )
+    table = '<p><a download="audit.csv" href="data:x">Audit data</a></p>'
+    ledger = assembly.collect(assembled)
+    panel = assembly.annotate_figures(plot + omitted + table, ledger)
+    assert "audit-only" not in panel
+    assert table in panel
+    assert "figure-plot" in panel
+    with pytest.raises(ValueError, match="omitted asset"):
+        assembly.annotate_figures(plot + omitted * 2, ledger)
+
+    result = figure_bundle.export_figures(assembled)
+    assert result["image_files"] == 3
+    with zipfile.ZipFile(result["path"]) as archive:
+        assert not any("audit-only" in name for name in archive.namelist())
+
+    config["omitted_figures"].append("plot")
+    write_json(path, config)
+    with pytest.raises(ValueError, match="Duplicate figure"):
         assembly.collect(assembled)
 
 

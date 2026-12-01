@@ -31,6 +31,8 @@ FORMATS = {
     "percentage1": ".1%",
     "text": "",
 }
+FIGURE_SUFFIXES = ("svg", "pdf", "png")
+FIGURE_DOWNLOADS = r"(?:<p>(?:<a download[^>]*>[^<]*</a> · )+</p>)?"
 
 
 def pointer(document, path):
@@ -76,7 +78,17 @@ def collect(root):
             "display": format(value, FORMATS[kind]),
             "source_sha256": sha256(path),
         }
-    seen = set()
+    omitted = config.get("omitted_figures", [])
+    if (
+        not isinstance(omitted, list)
+        or any(
+            not isinstance(asset, str) or not re.fullmatch(r"[a-z0-9-]+", asset)
+            for asset in omitted
+        )
+        or len(omitted) != len(set(omitted))
+    ):
+        raise ValueError("Invalid omitted figure inventory")
+    seen = set(omitted)
     for item in config["figures"]:
         asset, stage, label = item["asset"], item["stage"], item["label"]
         if stage not in STAGES or not re.fullmatch(r"[a-z0-9-]+", asset):
@@ -87,7 +99,7 @@ def collect(root):
         manifest_path = root / "manifests" / f"{stage}_figures.json"
         manifest = json.loads(manifest_path.read_text())
         files = {}
-        for suffix in ("svg", "pdf", "png"):
+        for suffix in FIGURE_SUFFIXES:
             name = f"{asset}.{suffix}"
             path = root / "figures" / name
             if path.is_symlink() or not path.is_file():
@@ -97,7 +109,7 @@ def collect(root):
                 raise ValueError(f"Figure checksum differs from generating manifest: {name}")
             files[name] = expected
         figures.append({**item, "manifest_sha256": sha256(manifest_path), "files": files})
-    registered = {f["asset"] + "." + s for f in figures for s in ("svg", "pdf", "png")}
+    accounted = {f"{asset}.{suffix}" for asset in seen for suffix in FIGURE_SUFFIXES}
     recorded = {
         name
         for stage in STAGES
@@ -105,7 +117,7 @@ def collect(root):
             "figure_files"
         ]
     }
-    if registered != recorded:
+    if accounted != recorded:
         raise ValueError("Figure catalogue does not account for every generated figure")
     ledger = dict(
         schema_version=1,
@@ -113,12 +125,25 @@ def collect(root):
         claims=claims,
         figures=figures,
     )
+    if omitted:
+        ledger["omitted_figures"] = omitted
     write_json(root / "stats/report.json", ledger)
     return ledger
 
 
 def annotate_figures(panel, ledger):
     """Number existing embedded figures once, without duplicating image payloads."""
+    omitted = ledger.get("omitted_figures", [])
+    if omitted:
+        names = "|".join(map(re.escape, omitted))
+        pattern = (
+            rf'<figure\b[^>]*><img\b[^>]*alt="(?P<asset>{names})"[^>]*>'
+            r"<figcaption>[\s\S]*?</figcaption></figure>" + FIGURE_DOWNLOADS
+        )
+        removed = [match["asset"] for match in re.finditer(pattern, panel)]
+        if sorted(removed) != sorted(omitted):
+            raise ValueError("Expected one rendered figure for every omitted asset")
+        panel = re.sub(pattern, "", panel)
     for f in ledger["figures"]:
         asset = f["asset"]
         pattern = rf'(<figure\b[^>]*>)(<img\b[^>]*alt="{re.escape(asset)}"[^>]*>)(<figcaption>)'
@@ -126,8 +151,8 @@ def annotate_figures(panel, ledger):
         def replace(match, f=f):
             opening = match[1].replace(
                 "<figure",
-                f'<figure tabindex="0" aria-label="{html.escape(f["label"])}; '
-                f'scroll horizontally if needed" id="figure-{f["asset"]}"',
+                f'<figure tabindex="0" aria-label="{html.escape(f["label"])}" '
+                f'id="figure-{f["asset"]}"',
                 1,
             )
             return opening + match[2] + match[3] + f'<strong>{html.escape(f["label"])}.</strong> '
@@ -138,29 +163,26 @@ def annotate_figures(panel, ledger):
     return panel
 
 
-def place_main_figures(rendered, ledger):
-    """Move each main figure (and its download line) from its stage panel into Results.
-
-    The private template marks positions with {{MAIN_FIGURE:asset}}; every figure
-    flagged main in config/report.json must be placed exactly once.
-    """
-    main = [f["asset"] for f in ledger["figures"] if f.get("main")]
-    tokens = re.findall(r"\{\{MAIN_FIGURE:([a-z0-9-]+)\}\}", rendered)
-    if not tokens:
-        # Generic audit reports retain figures in their original stage panels.
-        return rendered
-    if sorted(tokens) != sorted(main) or len(set(tokens)) != len(tokens):
-        raise ValueError("Main-figure tokens must place every main figure exactly once")
-    for asset in main:
-        block = (
-            rf'<figure\b[^>]*id="figure-{re.escape(asset)}"[^>]*>[\s\S]*?</figure>'
-            r"(?:<p>(?:<a download[^>]*>[^<]*</a> · )+</p>)?"
-        )
-        found = re.findall(block, rendered)
-        if len(found) != 1:
-            raise ValueError(f"Expected one rendered main figure for {asset}")
-        rendered = rendered.replace(found[0], "", 1)
-        rendered = rendered.replace("{{MAIN_FIGURE:" + asset + "}}", found[0], 1)
+def place_figures(rendered, ledger):
+    """Move figure blocks into the private paper's main and supplementary sections."""
+    for is_main, location in ((True, "MAIN"), (False, "SUPPLEMENT")):
+        token = location + "_FIGURE:"
+        placements = re.findall(r"\{\{" + token + r"([a-z0-9-]+)\}\}", rendered)
+        if not placements:
+            continue
+        expected = [f["asset"] for f in ledger["figures"] if f.get("main", False) == is_main]
+        if sorted(placements) != sorted(expected):
+            raise ValueError(f"{location} figure tokens must place every figure exactly once")
+        for asset in placements:
+            block = (
+                rf'<figure\b[^>]*id="figure-{re.escape(asset)}"[^>]*>[\s\S]*?</figure>'
+                + FIGURE_DOWNLOADS
+            )
+            found = re.findall(block, rendered)
+            if len(found) != 1:
+                raise ValueError(f"Expected one rendered figure for {asset}")
+            rendered = rendered.replace(found[0], "", 1)
+            rendered = rendered.replace("{{" + token + asset + "}}", found[0], 1)
     return rendered
 
 

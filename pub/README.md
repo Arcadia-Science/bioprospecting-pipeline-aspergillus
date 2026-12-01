@@ -281,6 +281,11 @@ after its figure number and before the technical caption. These definitions stay
 in the ignored private template and are absent from the public statistic ledger
 and figure-only bundle. Generic audit builds do not require private takeaways.
 
+The report catalogue lists the figures included in the paper.
+`omitted_figures` accounts for saved audit plots outside that catalogue.
+The private template places selected supplementary figures with
+`{{SUPPLEMENT_FIGURE:asset}}`. Their source tables remain in the audit.
+
 After a successful build, create a local figure-only archive with:
 
 ```sh
