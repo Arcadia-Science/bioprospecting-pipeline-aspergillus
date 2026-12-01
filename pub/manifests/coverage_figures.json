@@ -1,14 +1,14 @@
 {
   "code": {
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
-    "coverage.py": "acfc5dde9e8b1282a4413430a68ded39af8eb865956023951be3591a35b44550",
+    "coverage.py": "227fd981aeb8708dbba91d31e8688f84f5775c555ab58f88b6fb332e4d5e0ee1",
     "coverage_figures.py": "16831e4bda215255f588bacbad488afc055f0da862607d28d6a4faeb0e4b99b3",
-    "coverage_report.py": "ff7a0407d024df2a209bba0be1019b43d1effa767eccdf3f41cceeac8109fd94",
+    "coverage_report.py": "698b4a1e817047aa0748ef33c146119ac0e8ce664a73c7d7d48f0fa058360687",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
-    "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
-    "overview_figure.py": "1c676f3853d0521070fbcf8c254d19f59f19fe825259ea0144423ba2c5fc1f31",
-    "plot_export.py": "a0eddaea08000ecade485facac047190ccbe5518b6793bd3f38daf42e468ce15",
-    "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
+    "noveltree_figures.py": "669f277fb909b9c4266d9f307315e3e5f32a1782aea854ec88d6aa038ce98ed2",
+    "overview_figure.py": "38dbf3081fefdf95dbd7ccad5ffcc8707741e577aa223e490d6c65a80cad1d6c",
+    "plot_export.py": "314e4239322a063400b697e94ad56f6aaf903a0e3a96bcfd09f3e5a4814c8bd6",
+    "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
   "environment": {
@@ -57,16 +57,16 @@
       "sha256": "f36797445dfcd3c9fb4614370d140f2c0cc60b9e1159c8954a9d0ec39323f302"
     },
     "dataset-overview.pdf": {
-      "bytes": 32587,
-      "sha256": "168a7c3611966bf65afb449ed72abd2d133291180b80f716a44b2d07979eab74"
+      "bytes": 33081,
+      "sha256": "7dfb0c18c82c14846210218cac6cab30cd8218a46cedf45c616aaf056bc32223"
     },
     "dataset-overview.png": {
-      "bytes": 127060,
-      "sha256": "d62ccc8dede94c87a4430c5e56776d0cc8547c56d9d7d99c32a8cd356618bf07"
+      "bytes": 132688,
+      "sha256": "2a975f3d95af20e9033f54bff5bbc9c11ed192a81bb4b54fcc66687f45f5b8ee"
     },
     "dataset-overview.svg": {
-      "bytes": 207880,
-      "sha256": "e344209690df27d62900d9ddae2fb94b625fe3de70a4484bd9da73e3f15594cd"
+      "bytes": 213761,
+      "sha256": "a53edcf3fc11363c3664019dff9faa81c1b268e3da5baea9c55a92ecc7eb7c1b"
     }
   },
   "font_sha256": {
@@ -81,16 +81,16 @@
   "overview_inputs": {
     "config/noveltree.json": "c7862d083a2bfba028206a6cab6c7ee78f676e2e85192d0e66c864fd2630af6a",
     "exports/noveltree-family-sizes.csv.gz": "22db1562018b48585d24c0c3caad59edb98ad682a81e9bda6c4eee4b2089653c",
-    "stats/noveltree.json": "fe90753cda1b7e68cf9c604732be8d5d724be956304199c9ded89ce3c3c5207d"
+    "stats/noveltree.json": "852886ce7225d502b5000bb6001b7215560c3065151bf9e831c598b79737b4b5"
   },
   "schema_version": 1,
   "shared_code": {
     "asp_core.artifacts": "16c4767639e2408d223c195ebcfebae40244273f7ac2e9d275e6a9522336b0b9",
     "asp_core.context": "bc5ddef83867ef437b33502c225644093a1e72d977ad56cca4932d57abc58c0f"
   },
-  "shared_style_sha256": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6",
+  "shared_style_sha256": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654",
   "source_lock_sha256": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
-  "stats_sha256": "a78bce86e2fb9e9c5cd26add05b0bc4cadcce07c9274be7ae4590cee5a715d00",
+  "stats_sha256": "ab6b15e1a09981e50f8226c7a8b95c44937696ab9d526947c619a60ca6b965b6",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
     "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",

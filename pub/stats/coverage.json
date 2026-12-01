@@ -61,6 +61,11 @@
     "ok": 10290,
     "skip(too_few_structures)": 564
   },
+  "family_domains": {
+    "assigned": 18383,
+    "screenable": 10690,
+    "with_unambiguous_members": 18129
+  },
   "gate_minimum_members": 10,
   "gate_passed_ogs": 7603,
   "histograms": {
@@ -2962,6 +2967,17 @@
       "97": 24,
       "98": 15,
       "99": 22
+    },
+    "repeat_domains_per_annotated_protein": {
+      "10": 1,
+      "2": 27360,
+      "3": 10547,
+      "4": 5338,
+      "5": 1598,
+      "6": 516,
+      "7": 8,
+      "8": 7,
+      "9": 1
     },
     "unambiguous_domains_per_annotated_protein": {
       "0": 9257,

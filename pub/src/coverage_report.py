@@ -122,6 +122,8 @@ def build_coverage(root: Path, base: dict, audit: dict) -> tuple[dict, str]:
         not_screened=not_screened,
         no_assignment=no_assignment,
         assigned_not_comparable=not_screened - no_assignment,
+        ambiguous_only=stats["family_domains"]["assigned"]
+        - stats["family_domains"]["with_unambiguous_members"],
     )
     for name, caption in zip((*FIGURES, OVERVIEW), (*captions, overview_caption), strict=True):
         svg = root / "figures" / f"{name}.svg"

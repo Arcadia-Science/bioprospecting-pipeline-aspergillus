@@ -4,12 +4,12 @@
     "downstream.py": "50bf1c4daf021c6247bcf59071c4c93d069fd5aa68f14ac1a47d04d8993422c7",
     "downstream_figures.py": "2468b51f36adf0790c0c26a6ff1d5f6b588356f7d27075af57d22ddd5299640a",
     "downstream_report.py": "a5c28d75d65e673b0e3719910f51697062049047b5fa9bf1234ca652f98fe7ae",
-    "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
+    "noveltree_figures.py": "669f277fb909b9c4266d9f307315e3e5f32a1782aea854ec88d6aa038ce98ed2",
     "observation_summary.py": "eff1429496b06ff2546b9877bd784f04a45b34582d7c5f30f42290855e14b013",
-    "outlier_figures.py": "b82e6a4623144fe61b3e53d6a66ed1b1eb5cb23874a0273efa5bfef5789dc7f6",
+    "outlier_figures.py": "a1c9745e7f791c164617b42e5ac934ed111e736920c1ee870191b9803cd60d7c",
     "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
-    "plot_export.py": "a0eddaea08000ecade485facac047190ccbe5518b6793bd3f38daf42e468ce15",
-    "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
+    "plot_export.py": "314e4239322a063400b697e94ad56f6aaf903a0e3a96bcfd09f3e5a4814c8bd6",
+    "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
   "environment": {
@@ -36,7 +36,7 @@
     },
     "case-cross-level-pairs.svg": {
       "bytes": 488515,
-      "sha256": "b8d1c2f269550df7a32396828d37764555dbd6a378f514a47372182920a71456"
+      "sha256": "d31b548824c55ede105811bc7fc9bf65822bc4e6780957f41be2e897e327a3bd"
     },
     "family-domain-upset.pdf": {
       "bytes": 29051,
@@ -70,7 +70,7 @@
     "cohort": "c5db7c3026a23a993077080e34ddebe338ac91e1053daa3cf8881e1426662d64",
     "tm_scores": "5c4c993a87340c3c3272b11e1b0651966387b941a25ce1613c5d19f68b9b3942"
   },
-  "shared_style_sha256": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6",
+  "shared_style_sha256": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654",
   "stats_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",

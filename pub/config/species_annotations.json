@@ -1,0 +1,1608 @@
+{
+  "schema_version": 1,
+  "description": "Curated infrageneric sections (Houbraken et al. 2020 classification unless another source is given) and short notes for well-known species. The build checks that every section is a clade in the NovelTree species tree.",
+  "sections": {
+    "Aspergillus-aculeatinus": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-aculeatus": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-alliaceus": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-arachidicola": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-avenaceus": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-awamori": {
+      "section": "Nigri",
+      "source_doi": "10.3114/sim.2022.102.03",
+      "comment": "Neotype identical to A. welwitschiae (Hong et al. 2013)."
+    },
+    "Aspergillus-bertholletiae": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-bombycis": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2018.06.001",
+      "comment": "Synonym of A. luteovirescens (Frisvad et al. 2019)."
+    },
+    "Aspergillus-brasiliensis": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-brunneoviolaceus": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-caelatus": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-calidoustus": {
+      "section": "Usti",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-campestris": {
+      "section": "Candidi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-candidus": {
+      "section": "Candidi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-carbonarius": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-cavernicola": {
+      "section": "Cavernicolarum",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-chevalieri": {
+      "section": "Aspergillus",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-clavatus": {
+      "section": "Clavati",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-coremiiformis": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-costaricaensis": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002",
+      "comment": "Spelled A. costaricensis in Houbraken et al. 2020."
+    },
+    "Aspergillus-cristatus": {
+      "section": "Aspergillus",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-ellipticus": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-eucalypticola": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-felis": {
+      "section": "Fumigati",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-fijiensis": {
+      "section": "Nigri",
+      "source_doi": "10.3114/sim.2011.69.01",
+      "comment": "Synonym of A. brunneoviolaceus (Jurjevic et al. 2012)."
+    },
+    "Aspergillus-fischeri": {
+      "section": "Fumigati",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-flavus": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-fumigatiaffinis": {
+      "section": "Fumigati",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-fumigatus": {
+      "section": "Fumigati",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-glaucus": {
+      "section": "Aspergillus",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-granulosus": {
+      "section": "Usti",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-heteromorphus": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-hiratsukae": {
+      "section": "Fumigati",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-homomorphus": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-ibericus": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-indologenus": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-japonicus": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-kawachii": {
+      "section": "Nigri",
+      "source_doi": "10.3114/sim.2022.102.03",
+      "comment": "Synonym of A. luchuensis (Hong et al. 2013)."
+    },
+    "Aspergillus-keveii": {
+      "section": "Usti",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-lentulus": {
+      "section": "Fumigati",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-leporis": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-lucknowensis": {
+      "section": "Usti",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-melleus": {
+      "section": "Circumdati",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-minisclerotigenes": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-mulundensis": {
+      "section": "Nidulantes",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-nanangensis": {
+      "section": "Janorum",
+      "source_doi": "10.3767/persoonia.2020.44.11",
+      "comment": "Described in clade Jani (Crous et al. 2020, Fungal Planet 1066); Janorum is the Houbraken et al. 2020 spelling of section Jani."
+    },
+    "Aspergillus-neoniger": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-nidulans": {
+      "section": "Nidulantes",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-niger": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-nomiae": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-novofumigatus": {
+      "section": "Fumigati",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-novoparasiticus": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-ochraceoroseus": {
+      "section": "Ochraceorosei",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-oryzae": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-parasiticus": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-phoenicis": {
+      "section": "Nigri",
+      "source_doi": "10.3114/sim.2022.102.03",
+      "comment": "Rejected name; strains belong to the A. niger complex (Hong et al. 2013)."
+    },
+    "Aspergillus-piperis": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-pseudocaelatus": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-pseudodeflectus": {
+      "section": "Usti",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-pseudonomiae": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-pseudotamarii": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-pseudoustus": {
+      "section": "Usti",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-pseudoviridinutans": {
+      "section": "Fumigati",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-puulaauensis": {
+      "section": "Nidulantes",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-rambellii": {
+      "section": "Ochraceorosei",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-ruber": {
+      "section": "Aspergillus",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-saccharolyticus": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-sclerotialis": {
+      "section": "Polypaecilum",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-sclerotiicarbonarius": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-sclerotioniger": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-sergii": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-steynii": {
+      "section": "Circumdati",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-sydowii": {
+      "section": "Nidulantes",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-taichungensis": {
+      "section": "Candidi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-tamarii": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-tanneri": {
+      "section": "Tannerorum",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-terreus": {
+      "section": "Terrei",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-thermomutatus": {
+      "section": "Fumigati",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-transmontanensis": {
+      "section": "Flavi",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-tubingensis": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-turcosus": {
+      "section": "Fumigati",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-udagawae": {
+      "section": "Fumigati",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-uvarum": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-vadensis": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-versicolor": {
+      "section": "Nidulantes",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-violaceofuscus": {
+      "section": "Nigri",
+      "source_doi": "10.3114/sim.2011.69.01",
+      "comment": "Revived by Varga et al. 2011; not in the Houbraken et al. 2020 accepted list."
+    },
+    "Aspergillus-viridinutans": {
+      "section": "Fumigati",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-welwitschiae": {
+      "section": "Nigri",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-wentii": {
+      "section": "Cremei",
+      "source_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-spHF37": {
+      "section": "Polypaecilum",
+      "source_doi": "10.3390/genes10050381",
+      "confidence": "inferred",
+      "comment": "Assembly GCA_003698115.1 (strain HF37, Hallstatt salt mine, BOKU Vienna) matches the A. salisburgensis EXF-10247 genome of Tafer et al. 2019 in origin, size (21.9 Mb) and gene count (8,895); A. salisburgensis is in sect. Polypaecilum (Houbraken et al. 2020). Identity inferred from metadata, not stated in the record."
+    }
+  },
+  "notes": {
+    "Aspergillus-fumigatus": {
+      "note": "Human pathogen",
+      "doi": "10.1128/CMR.12.2.310"
+    },
+    "Aspergillus-flavus": {
+      "note": "Aflatoxin producer",
+      "doi": "10.1146/annurev-phyto-072910-095221"
+    },
+    "Aspergillus-oryzae": {
+      "note": "Koji fermentation",
+      "doi": "10.1038/nature04300"
+    },
+    "Aspergillus-niger": {
+      "note": "Citric acid, enzymes",
+      "doi": "10.1038/nbt1282"
+    },
+    "Aspergillus-nidulans": {
+      "note": "Genetic model",
+      "doi": "10.1038/nature04341"
+    }
+  },
+  "proteomes": {
+    "Aspergillus-aculeatinus": {
+      "label": "Aspergillus aculeatinus",
+      "uniprot_proteome": "UP000249661",
+      "uniprot_name": "Aspergillus aculeatinus CBS 121060",
+      "uniprot_taxon_id": 1448322,
+      "strain": "CBS 121060",
+      "assembly": "GCA_003184765.1",
+      "section": "Nigri",
+      "identity": "Aspergillus aculeatinus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-aculeatus": {
+      "label": "Aspergillus aculeatus",
+      "uniprot_proteome": "UP000184546",
+      "uniprot_name": "Aspergillus aculeatus (strain ATCC 16872 / CBS 172.66 / WB 5094)",
+      "uniprot_taxon_id": 690307,
+      "strain": "ATCC 16872 / CBS 172.66 / WB 5094",
+      "assembly": "GCA_001890905.1",
+      "section": "Nigri",
+      "identity": "Aspergillus aculeatus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-alliaceus": {
+      "label": "Aspergillus alliaceus",
+      "uniprot_proteome": "UP000541154",
+      "uniprot_name": "Petromyces alliaceus",
+      "uniprot_taxon_id": 209559,
+      "strain": "FRR 5400",
+      "assembly": "GCA_013421405.2",
+      "section": "Flavi",
+      "identity": "Aspergillus alliaceus",
+      "evidence": "UniProt lists the teleomorph name Petromyces alliaceus; phylogenomics confirms A. alliaceus (strain FRR 5400).",
+      "evidence_dois": [
+        "10.1128/spectrum.03980-23"
+      ],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-arachidicola": {
+      "label": "Aspergillus arachidicola",
+      "uniprot_proteome": "UP000231358",
+      "uniprot_name": "Aspergillus arachidicola",
+      "uniprot_taxon_id": 656916,
+      "strain": "CBS 117610",
+      "assembly": "GCA_002749805.1",
+      "section": "Flavi",
+      "identity": "Aspergillus arachidicola",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-avenaceus": {
+      "label": "Aspergillus avenaceus",
+      "uniprot_proteome": "UP000325780",
+      "uniprot_name": "Aspergillus avenaceus",
+      "uniprot_taxon_id": 36643,
+      "strain": "IBT 18842",
+      "assembly": "GCA_009193465.1",
+      "section": "Flavi",
+      "identity": "Aspergillus avenaceus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-awamori": {
+      "label": "Aspergillus awamori",
+      "uniprot_proteome": "UP000286921",
+      "uniprot_name": "Aspergillus awamori",
+      "uniprot_taxon_id": 105351,
+      "strain": "IFM 58123",
+      "assembly": "GCA_003850985.1",
+      "section": "Nigri",
+      "identity": "Aspergillus niger",
+      "evidence": "Phylogenomic re-identification of assembly GCA_003850985.1 (strain IFM 58123), listed on NCBI as Aspergillus awamori.",
+      "evidence_dois": [
+        "10.1128/spectrum.03980-23"
+      ],
+      "section_doi": "10.3114/sim.2022.102.03"
+    },
+    "Aspergillus-bertholletiae": {
+      "label": "Aspergillus bertholletiae",
+      "uniprot_proteome": "UP000326198",
+      "uniprot_name": "Aspergillus bertholletiae",
+      "uniprot_taxon_id": 1226010,
+      "strain": "IBT 29228",
+      "assembly": "GCA_009193595.1",
+      "section": "Flavi",
+      "identity": "Aspergillus bertholletiae",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-bombycis": {
+      "label": "Aspergillus bombycis",
+      "uniprot_proteome": "UP000179179",
+      "uniprot_name": "Aspergillus bombycis",
+      "uniprot_taxon_id": 109264,
+      "strain": "NRRL 26010",
+      "assembly": "GCA_001792695.1",
+      "section": "Flavi",
+      "identity": "Aspergillus luteovirescens",
+      "evidence": "Phylogenomic re-identification of assembly GCF_001792695.1 (strain NRRL 26010), listed on NCBI as Aspergillus bombycis.",
+      "evidence_dois": [
+        "10.1128/spectrum.03980-23"
+      ],
+      "section_doi": "10.1016/j.simyco.2018.06.001"
+    },
+    "Aspergillus-brasiliensis": {
+      "label": "Aspergillus brasiliensis",
+      "uniprot_proteome": "UP000184499",
+      "uniprot_name": "Aspergillus brasiliensis (strain CBS 101740 / IMI 381727 / IBT 21946)",
+      "uniprot_taxon_id": 767769,
+      "strain": "CBS 101740 / IMI 381727 / IBT 21946",
+      "assembly": "GCA_001889945.1",
+      "section": "Nigri",
+      "identity": "Aspergillus brasiliensis",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-brunneoviolaceus": {
+      "label": "Aspergillus brunneoviolaceus",
+      "uniprot_proteome": "UP000249057",
+      "uniprot_name": "Aspergillus brunneoviolaceus CBS 621.78",
+      "uniprot_taxon_id": 1450534,
+      "strain": "CBS 621.78",
+      "assembly": "GCA_003184695.1",
+      "section": "Nigri",
+      "identity": "Aspergillus brunneoviolaceus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-caelatus": {
+      "label": "Aspergillus caelatus",
+      "uniprot_proteome": "UP000326268",
+      "uniprot_name": "Aspergillus caelatus",
+      "uniprot_taxon_id": 61420,
+      "strain": "CBS 763.97",
+      "assembly": "GCA_009193585.1",
+      "section": "Flavi",
+      "identity": "Aspergillus caelatus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-calidoustus": {
+      "label": "Aspergillus calidoustus",
+      "uniprot_proteome": "UP000054771",
+      "uniprot_name": "Aspergillus calidoustus",
+      "uniprot_taxon_id": 454130,
+      "strain": "SF006504",
+      "assembly": "GCA_001511075.1",
+      "section": "Usti",
+      "identity": "Aspergillus calidoustus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-campestris": {
+      "label": "Aspergillus campestris",
+      "uniprot_proteome": "UP000234254",
+      "uniprot_name": "Aspergillus campestris (strain IBT 28561)",
+      "uniprot_taxon_id": 1392248,
+      "strain": "IBT 28561",
+      "assembly": "GCA_002847485.1",
+      "section": "Candidi",
+      "identity": "Aspergillus campestris",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-candidus": {
+      "label": "Aspergillus candidus",
+      "uniprot_proteome": "UP000234585",
+      "uniprot_name": "Aspergillus candidus",
+      "uniprot_taxon_id": 41067,
+      "strain": "CBS 102.13",
+      "assembly": "GCA_002847045.1",
+      "section": "Candidi",
+      "identity": "Aspergillus candidus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-carbonarius": {
+      "label": "Aspergillus carbonarius",
+      "uniprot_proteome": "UP000188318",
+      "uniprot_name": "Aspergillus carbonarius (strain ITEM 5010)",
+      "uniprot_taxon_id": 602072,
+      "strain": "ITEM 5010",
+      "assembly": "GCA_001990825.1",
+      "section": "Nigri",
+      "identity": "Aspergillus carbonarius",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-cavernicola": {
+      "label": "Aspergillus cavernicola",
+      "uniprot_proteome": "UP001610335",
+      "uniprot_name": "Aspergillus cavernicola",
+      "uniprot_taxon_id": 176166,
+      "strain": "CBS 600.67",
+      "assembly": "GCA_044048685.1",
+      "section": "Cavernicolarum",
+      "identity": "Aspergillus cavernicola",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-chevalieri": {
+      "label": "Aspergillus chevalieri",
+      "uniprot_proteome": "UP000637239",
+      "uniprot_name": "Aspergillus chevalieri",
+      "uniprot_taxon_id": 182096,
+      "strain": "M1",
+      "assembly": "GCA_016861735.1",
+      "section": "Aspergillus",
+      "identity": "Aspergillus chevalieri",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-clavatus": {
+      "label": "Aspergillus clavatus",
+      "uniprot_proteome": "UP000006701",
+      "uniprot_name": "Aspergillus clavatus (strain ATCC 1007 / CBS 513.65 / DSM 816 / NCTC 3887 / NRRL 1 / QM 1276 / 107)",
+      "uniprot_taxon_id": 344612,
+      "strain": "ATCC 1007 / CBS 513.65 / DSM 816 / NCTC 3887 / NRRL 1 / QM 1276 / 107",
+      "assembly": "GCA_000002715.1",
+      "section": "Clavati",
+      "identity": "Aspergillus clavatus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-coremiiformis": {
+      "label": "Aspergillus coremiiformis",
+      "uniprot_proteome": "UP000327118",
+      "uniprot_name": "Aspergillus coremiiformis",
+      "uniprot_taxon_id": 138285,
+      "strain": "CBS 553.77",
+      "assembly": "GCA_009193565.1",
+      "section": "Flavi",
+      "identity": "Aspergillus coremiiformis",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-costaricaensis": {
+      "label": "Aspergillus costaricaensis",
+      "uniprot_proteome": "UP000249748",
+      "uniprot_name": "Aspergillus costaricaensis CBS 115574",
+      "uniprot_taxon_id": 1448317,
+      "strain": "CBS 115574",
+      "assembly": "GCA_003184835.1",
+      "section": "Nigri",
+      "identity": "Aspergillus tubingensis",
+      "evidence": "Phylogenomic re-identification of assembly GCF_003184835.1 (strain CBS 115574), listed on NCBI as Aspergillus costaricaensis.",
+      "evidence_dois": [
+        "10.1128/spectrum.03980-23"
+      ],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-cristatus": {
+      "label": "Aspergillus cristatus",
+      "uniprot_proteome": "UP000094569",
+      "uniprot_name": "Aspergillus cristatus",
+      "uniprot_taxon_id": 573508,
+      "strain": "GZAAS20.1005",
+      "assembly": "GCA_001717485.1",
+      "section": "Aspergillus",
+      "identity": "Aspergillus cristatus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-ellipticus": {
+      "label": "Aspergillus ellipticus",
+      "uniprot_proteome": "UP000247810",
+      "uniprot_name": "Aspergillus ellipticus CBS 707.79",
+      "uniprot_taxon_id": 1448320,
+      "strain": "CBS 707.79",
+      "assembly": "GCA_003184645.1",
+      "section": "Nigri",
+      "identity": "Aspergillus ellipticus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-eucalypticola": {
+      "label": "Aspergillus eucalypticola",
+      "uniprot_proteome": "UP000246171",
+      "uniprot_name": "Aspergillus eucalypticola (strain CBS 122712 / IBT 29274)",
+      "uniprot_taxon_id": 1448314,
+      "strain": "CBS 122712 / IBT 29274",
+      "assembly": "GCA_003184535.1",
+      "section": "Nigri",
+      "identity": "Aspergillus eucalypticola",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-felis": {
+      "label": "Aspergillus felis",
+      "uniprot_proteome": "UP000641853",
+      "uniprot_name": "Aspergillus felis",
+      "uniprot_taxon_id": 1287682,
+      "strain": null,
+      "assembly": "GCA_014281915.1",
+      "section": "Fumigati",
+      "identity": "Aspergillus felis",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-fijiensis": {
+      "label": "Aspergillus fijiensis",
+      "uniprot_proteome": "UP000249789",
+      "uniprot_name": "Aspergillus fijiensis CBS 313.89",
+      "uniprot_taxon_id": 1448319,
+      "strain": "CBS 313.89",
+      "assembly": "GCA_003184825.1",
+      "section": "Nigri",
+      "identity": "Aspergillus brunneoviolaceus",
+      "evidence": "Phylogenomic re-identification of assembly GCF_003184825.1 (strain CBS 313.89), listed on NCBI as Aspergillus fijiensis.",
+      "evidence_dois": [
+        "10.1128/spectrum.03980-23"
+      ],
+      "section_doi": "10.3114/sim.2011.69.01"
+    },
+    "Aspergillus-fischeri": {
+      "label": "Aspergillus fischeri",
+      "uniprot_proteome": "UP000006702",
+      "uniprot_name": "Aspergillus fischeri (strain ATCC 1020 / DSM 3700 / CBS 544.65 / FGSC A1164 / JCM 1740 / NRRL 181 / WB 181)",
+      "uniprot_taxon_id": 331117,
+      "strain": "ATCC 1020 / DSM 3700 / CBS 544.65 / FGSC A1164 / JCM 1740 / NRRL 181 / WB 181",
+      "assembly": "GCA_000149645.4",
+      "section": "Fumigati",
+      "identity": "Aspergillus fischeri",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-flavus": {
+      "label": "Aspergillus flavus",
+      "uniprot_proteome": "UP000596276",
+      "uniprot_name": "Aspergillus flavus (strain ATCC 200026 / FGSC A1120 / IAM 13836 / NRRL 3357 / JCM 12722 / SRRC 167)",
+      "uniprot_taxon_id": 332952,
+      "strain": "ATCC 200026 / FGSC A1120 / IAM 13836 / NRRL 3357 / JCM 12722 / SRRC 167",
+      "assembly": "GCA_009017415.1",
+      "section": "Flavi",
+      "identity": "Aspergillus flavus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-fumigatiaffinis": {
+      "label": "Aspergillus fumigatiaffinis",
+      "uniprot_proteome": "UP000653565",
+      "uniprot_name": "Aspergillus fumigatiaffinis",
+      "uniprot_taxon_id": 340414,
+      "strain": "CNM-CM6805",
+      "assembly": "GCA_012656285.1",
+      "section": "Fumigati",
+      "identity": "Aspergillus fumigatiaffinis",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-fumigatus": {
+      "label": "Aspergillus fumigatus",
+      "uniprot_proteome": "UP000002530",
+      "uniprot_name": "Aspergillus fumigatus (strain ATCC MYA-4609 / CBS 101355 / FGSC A1100 / Af293)",
+      "uniprot_taxon_id": 330879,
+      "strain": "ATCC MYA-4609 / CBS 101355 / FGSC A1100 / Af293",
+      "assembly": "GCA_000002655.1",
+      "section": "Fumigati",
+      "identity": "Aspergillus fumigatus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-glaucus": {
+      "label": "Aspergillus glaucus",
+      "uniprot_proteome": "UP000184300",
+      "uniprot_name": "Aspergillus glaucus CBS 516.65",
+      "uniprot_taxon_id": 1160497,
+      "strain": "CBS 516.65",
+      "assembly": "GCA_001890805.1",
+      "section": "Aspergillus",
+      "identity": "Aspergillus glaucus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-granulosus": {
+      "label": "Aspergillus granulosus",
+      "uniprot_proteome": "UP001610334",
+      "uniprot_name": "Aspergillus granulosus",
+      "uniprot_taxon_id": 176169,
+      "strain": "CBS 588.65",
+      "assembly": "GCA_044048675.1",
+      "section": "Usti",
+      "identity": "Aspergillus granulosus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-heteromorphus": {
+      "label": "Aspergillus heteromorphus",
+      "uniprot_proteome": "UP000247233",
+      "uniprot_name": "Aspergillus heteromorphus CBS 117.55",
+      "uniprot_taxon_id": 1448321,
+      "strain": "CBS 117.55",
+      "assembly": "GCA_003184545.1",
+      "section": "Nigri",
+      "identity": "Aspergillus heteromorphus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-hiratsukae": {
+      "label": "Aspergillus hiratsukae",
+      "uniprot_proteome": "UP000630445",
+      "uniprot_name": "Aspergillus hiratsukae",
+      "uniprot_taxon_id": 1194566,
+      "strain": null,
+      "assembly": "GCA_014281905.1",
+      "section": "Fumigati",
+      "identity": "Aspergillus hiratsukae",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-homomorphus": {
+      "label": "Aspergillus homomorphus",
+      "uniprot_proteome": "UP000248961",
+      "uniprot_name": "Aspergillus homomorphus (strain CBS 101889)",
+      "uniprot_taxon_id": 1450537,
+      "strain": "CBS 101889",
+      "assembly": "GCA_003184865.1",
+      "section": "Nigri",
+      "identity": "Aspergillus homomorphus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-ibericus": {
+      "label": "Aspergillus ibericus",
+      "uniprot_proteome": "UP000249402",
+      "uniprot_name": "Aspergillus ibericus CBS 121593",
+      "uniprot_taxon_id": 1448316,
+      "strain": "CBS 121593",
+      "assembly": "GCA_003184845.1",
+      "section": "Nigri",
+      "identity": "Aspergillus ibericus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-indologenus": {
+      "label": "Aspergillus indologenus",
+      "uniprot_proteome": "UP000248817",
+      "uniprot_name": "Aspergillus indologenus CBS 114.80",
+      "uniprot_taxon_id": 1450541,
+      "strain": "CBS 114.80",
+      "assembly": "GCA_003184685.1",
+      "section": "Nigri",
+      "identity": "Aspergillus indologenus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-japonicus": {
+      "label": "Aspergillus japonicus",
+      "uniprot_proteome": "UP000249497",
+      "uniprot_name": "Aspergillus japonicus CBS 114.51",
+      "uniprot_taxon_id": 1448312,
+      "strain": "CBS 114.51",
+      "assembly": "GCA_003184785.1",
+      "section": "Nigri",
+      "identity": "Aspergillus japonicus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-kawachii": {
+      "label": "Aspergillus kawachii",
+      "uniprot_proteome": "UP000661280",
+      "uniprot_name": "Aspergillus kawachii",
+      "uniprot_taxon_id": 1069201,
+      "strain": "NBRC 4308",
+      "assembly": "GCA_016861625.1",
+      "section": "Nigri",
+      "identity": "Aspergillus luchuensis",
+      "evidence": "Name is a synonym of A. luchuensis (Hong et al. 2013).",
+      "evidence_dois": [
+        "10.1371/journal.pone.0063769"
+      ],
+      "section_doi": "10.3114/sim.2022.102.03"
+    },
+    "Aspergillus-keveii": {
+      "label": "Aspergillus keveii",
+      "uniprot_proteome": "UP001610563",
+      "uniprot_name": "Aspergillus keveii",
+      "uniprot_taxon_id": 714993,
+      "strain": "CBS 209.92",
+      "assembly": "GCA_044089335.1",
+      "section": "Usti",
+      "identity": "Aspergillus keveii",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-lentulus": {
+      "label": "Aspergillus lentulus",
+      "uniprot_proteome": "UP000465220",
+      "uniprot_name": "Aspergillus lentulus",
+      "uniprot_taxon_id": 293939,
+      "strain": "IFM 60648",
+      "assembly": "GCA_010724575.1",
+      "section": "Fumigati",
+      "identity": "Aspergillus lentulus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-leporis": {
+      "label": "Aspergillus leporis",
+      "uniprot_proteome": "UP000326565",
+      "uniprot_name": "Aspergillus leporis",
+      "uniprot_taxon_id": 41062,
+      "strain": "CBS 151.66",
+      "assembly": "GCA_009176345.1",
+      "section": "Flavi",
+      "identity": "Aspergillus leporis",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-lucknowensis": {
+      "label": "Aspergillus lucknowensis",
+      "uniprot_proteome": "UP001610432",
+      "uniprot_name": "Aspergillus lucknowensis",
+      "uniprot_taxon_id": 176173,
+      "strain": "CBS 449.75",
+      "assembly": "GCA_044049455.1",
+      "section": "Usti",
+      "identity": "Aspergillus lucknowensis",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-melleus": {
+      "label": "Aspergillus melleus",
+      "uniprot_proteome": "UP001177260",
+      "uniprot_name": "Aspergillus melleus",
+      "uniprot_taxon_id": 138277,
+      "strain": "IMV 1140",
+      "assembly": "GCA_030674015.1",
+      "section": "Circumdati",
+      "identity": "Aspergillus melleus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-minisclerotigenes": {
+      "label": "Aspergillus minisclerotigenes",
+      "uniprot_proteome": "UP000326289",
+      "uniprot_name": "Aspergillus minisclerotigenes",
+      "uniprot_taxon_id": 656917,
+      "strain": "CBS 117635",
+      "assembly": "GCA_009176455.1",
+      "section": "Flavi",
+      "identity": "Aspergillus minisclerotigenes",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-mulundensis": {
+      "label": "Aspergillus mulundensis",
+      "uniprot_proteome": "UP000256690",
+      "uniprot_name": "Aspergillus mulundensis",
+      "uniprot_taxon_id": 1810919,
+      "strain": "DSM 5745",
+      "assembly": "GCA_003369625.1",
+      "section": "Nidulantes",
+      "identity": "Aspergillus mulundensis",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-nanangensis": {
+      "label": "Aspergillus nanangensis",
+      "uniprot_proteome": "UP001194746",
+      "uniprot_name": "Aspergillus nanangensis",
+      "uniprot_taxon_id": 2582783,
+      "strain": "MST-FP2251",
+      "assembly": "GCA_015844325.1",
+      "section": "Janorum",
+      "identity": "Aspergillus nanangensis",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.3767/persoonia.2020.44.11"
+    },
+    "Aspergillus-neoniger": {
+      "label": "Aspergillus neoniger",
+      "uniprot_proteome": "UP000247647",
+      "uniprot_name": "Aspergillus neoniger (strain CBS 115656)",
+      "uniprot_taxon_id": 1448310,
+      "strain": "CBS 115656",
+      "assembly": "GCA_003184625.1",
+      "section": "Nigri",
+      "identity": "Aspergillus tubingensis",
+      "evidence": "Phylogenomic re-identification of assembly GCF_003184625.1 (strain CBS 115656), listed on NCBI as Aspergillus neoniger.",
+      "evidence_dois": [
+        "10.1128/spectrum.03980-23"
+      ],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-nidulans": {
+      "label": "Aspergillus nidulans",
+      "uniprot_proteome": "UP000000560",
+      "uniprot_name": "Aspergillus nidulans (strain FGSC A4 / ATCC 38163 / CBS 112.46 / NRRL 194 / M139)",
+      "uniprot_taxon_id": 227321,
+      "strain": "FGSC A4 / ATCC 38163 / CBS 112.46 / NRRL 194 / M139",
+      "assembly": "GCA_000011425.1",
+      "section": "Nidulantes",
+      "identity": "Aspergillus nidulans",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-niger": {
+      "label": "Aspergillus niger",
+      "uniprot_proteome": "UP000006706",
+      "uniprot_name": "Aspergillus niger (strain ATCC MYA-4892 / CBS 513.88 / FGSC A1513)",
+      "uniprot_taxon_id": 425011,
+      "strain": "ATCC MYA-4892 / CBS 513.88 / FGSC A1513",
+      "assembly": "GCA_000002855.2",
+      "section": "Nigri",
+      "identity": "Aspergillus niger",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-nomiae": {
+      "label": "Aspergillus nomiae",
+      "uniprot_proteome": "UP000037505",
+      "uniprot_name": "Aspergillus nomiae NRRL (strain ATCC 15546 / NRRL 13137 / CBS 260.88 / M93)",
+      "uniprot_taxon_id": 1509407,
+      "strain": "ATCC 15546 / NRRL 13137 / CBS 260.88 / M93",
+      "assembly": "GCA_001204775.2",
+      "section": "Flavi",
+      "identity": "Aspergillus nomiae",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-novofumigatus": {
+      "label": "Aspergillus novofumigatus",
+      "uniprot_proteome": "UP000234474",
+      "uniprot_name": "Aspergillus novofumigatus (strain IBT 16806)",
+      "uniprot_taxon_id": 1392255,
+      "strain": "IBT 16806",
+      "assembly": "GCA_002847465.1",
+      "section": "Fumigati",
+      "identity": "Aspergillus novofumigatus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-novoparasiticus": {
+      "label": "Aspergillus novoparasiticus",
+      "uniprot_proteome": "UP000326799",
+      "uniprot_name": "Aspergillus novoparasiticus",
+      "uniprot_taxon_id": 986946,
+      "strain": "CBS 126849",
+      "assembly": "GCA_009176405.1",
+      "section": "Flavi",
+      "identity": "Aspergillus novoparasiticus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-ochraceoroseus": {
+      "label": "Aspergillus ochraceoroseus",
+      "uniprot_proteome": "UP000034947",
+      "uniprot_name": "Aspergillus ochraceoroseus",
+      "uniprot_taxon_id": 138278,
+      "strain": "SRRC1432",
+      "assembly": "GCA_000986665.1",
+      "section": "Ochraceorosei",
+      "identity": "Aspergillus ochraceoroseus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-oryzae": {
+      "label": "Aspergillus oryzae",
+      "uniprot_proteome": "UP000006564",
+      "uniprot_name": "Aspergillus oryzae (strain ATCC 42149 / RIB 40)",
+      "uniprot_taxon_id": 510516,
+      "strain": "ATCC 42149 / RIB 40",
+      "assembly": "GCA_000184455.3",
+      "section": "Flavi",
+      "identity": "Aspergillus oryzae",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-parasiticus": {
+      "label": "Aspergillus parasiticus",
+      "uniprot_proteome": "UP000326532",
+      "uniprot_name": "Aspergillus parasiticus",
+      "uniprot_taxon_id": 5067,
+      "strain": "CBS 117618",
+      "assembly": "GCA_009176385.1",
+      "section": "Flavi",
+      "identity": "Aspergillus parasiticus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-phoenicis": {
+      "label": "Aspergillus phoenicis",
+      "uniprot_proteome": "UP000254937",
+      "uniprot_name": "Aspergillus phoenicis ATCC 13157",
+      "uniprot_taxon_id": 1353007,
+      "strain": "ATCC 13157",
+      "assembly": "GCA_003344505.1",
+      "section": "Nigri",
+      "identity": "Aspergillus niger",
+      "evidence": "Phylogenomic re-identification of assembly GCA_003344505.1 (strain ATCC 13157), listed on NCBI as Aspergillus phoenicis.",
+      "evidence_dois": [
+        "10.1128/spectrum.03980-23"
+      ],
+      "section_doi": "10.3114/sim.2022.102.03"
+    },
+    "Aspergillus-piperis": {
+      "label": "Aspergillus piperis",
+      "uniprot_proteome": "UP000249526",
+      "uniprot_name": "Aspergillus piperis CBS 112811",
+      "uniprot_taxon_id": 1448313,
+      "strain": "CBS 112811",
+      "assembly": "GCA_003184755.1",
+      "section": "Nigri",
+      "identity": "Aspergillus luchuensis",
+      "evidence": "Phylogenomic re-identification of assembly GCF_003184755.1 (strain CBS 112811), listed on NCBI as Aspergillus piperis.",
+      "evidence_dois": [
+        "10.1128/spectrum.03980-23"
+      ],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-pseudocaelatus": {
+      "label": "Aspergillus pseudocaelatus",
+      "uniprot_proteome": "UP000325395",
+      "uniprot_name": "Aspergillus pseudocaelatus",
+      "uniprot_taxon_id": 1825620,
+      "strain": "CBS 117616",
+      "assembly": "GCA_009193665.1",
+      "section": "Flavi",
+      "identity": "Aspergillus pseudocaelatus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-pseudodeflectus": {
+      "label": "Aspergillus pseudodeflectus",
+      "uniprot_proteome": "UP001610444",
+      "uniprot_name": "Aspergillus pseudodeflectus",
+      "uniprot_taxon_id": 176178,
+      "strain": "CBS 756.74",
+      "assembly": "GCA_044049435.1",
+      "section": "Usti",
+      "identity": "Aspergillus pseudodeflectus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-pseudonomiae": {
+      "label": "Aspergillus pseudonomiae",
+      "uniprot_proteome": "UP000325579",
+      "uniprot_name": "Aspergillus pseudonomiae",
+      "uniprot_taxon_id": 1506151,
+      "strain": "CBS 119388",
+      "assembly": "GCA_009193645.1",
+      "section": "Flavi",
+      "identity": "Aspergillus pseudonomiae",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-pseudotamarii": {
+      "label": "Aspergillus pseudotamarii",
+      "uniprot_proteome": "UP000325672",
+      "uniprot_name": "Aspergillus pseudotamarii",
+      "uniprot_taxon_id": 132259,
+      "strain": "CBS 117625",
+      "assembly": "GCA_009193445.1",
+      "section": "Flavi",
+      "identity": "Aspergillus pseudotamarii",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-pseudoustus": {
+      "label": "Aspergillus pseudoustus",
+      "uniprot_proteome": "UP001610446",
+      "uniprot_name": "Aspergillus pseudoustus",
+      "uniprot_taxon_id": 1810923,
+      "strain": "CBS 123904",
+      "assembly": "GCA_044049465.1",
+      "section": "Usti",
+      "identity": "Aspergillus pseudoustus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-pseudoviridinutans": {
+      "label": "Aspergillus pseudoviridinutans",
+      "uniprot_proteome": "UP001043456",
+      "uniprot_name": "Aspergillus pseudoviridinutans",
+      "uniprot_taxon_id": 1517512,
+      "strain": "IFM 55266",
+      "assembly": "GCA_018340605.1",
+      "section": "Fumigati",
+      "identity": "Aspergillus pseudoviridinutans",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-puulaauensis": {
+      "label": "Aspergillus puulaauensis",
+      "uniprot_proteome": "UP000654913",
+      "uniprot_name": "Aspergillus puulaauensis",
+      "uniprot_taxon_id": 1220207,
+      "strain": "MK2",
+      "assembly": "GCA_016861865.1",
+      "section": "Nidulantes",
+      "identity": "Aspergillus creber",
+      "evidence": "Phylogenomic re-identification of assembly GCF_016861865.1 (strain MK2), listed on NCBI as Aspergillus puulaauensis.",
+      "evidence_dois": [
+        "10.1128/spectrum.03980-23"
+      ],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-rambellii": {
+      "label": "Aspergillus rambellii",
+      "uniprot_proteome": "UP000034291",
+      "uniprot_name": "Aspergillus rambellii",
+      "uniprot_taxon_id": 308745,
+      "strain": "SRRC1468",
+      "assembly": "GCA_000986645.1",
+      "section": "Ochraceorosei",
+      "identity": "Aspergillus ochraceoroseus",
+      "evidence": "Phylogenomic re-identification of assembly GCA_000986645.1 (strain SRRC1468), listed on NCBI as Aspergillus rambellii.",
+      "evidence_dois": [
+        "10.1128/spectrum.03980-23"
+      ],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-ruber": {
+      "label": "Aspergillus ruber",
+      "uniprot_proteome": "UP000019804",
+      "uniprot_name": "Aspergillus ruber (strain CBS 135680)",
+      "uniprot_taxon_id": 1388766,
+      "strain": "CBS 135680",
+      "assembly": "GCA_000600275.1",
+      "section": "Aspergillus",
+      "identity": "Aspergillus ruber",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-saccharolyticus": {
+      "label": "Aspergillus saccharolyticus",
+      "uniprot_proteome": "UP000248349",
+      "uniprot_name": "Aspergillus saccharolyticus JOP 1030-1",
+      "uniprot_taxon_id": 1450539,
+      "strain": "JOP 1030-1",
+      "assembly": "GCA_003184585.1",
+      "section": "Nigri",
+      "identity": "Aspergillus saccharolyticus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-sclerotialis": {
+      "label": "Aspergillus sclerotialis",
+      "uniprot_proteome": "UP000266188",
+      "uniprot_name": "Aspergillus sclerotialis",
+      "uniprot_taxon_id": 2070753,
+      "strain": "CBS 366.77",
+      "assembly": "GCA_003589665.1",
+      "section": "Polypaecilum",
+      "identity": "Aspergillus sclerotialis",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-sclerotiicarbonarius": {
+      "label": "Aspergillus sclerotiicarbonarius",
+      "uniprot_proteome": "UP000248423",
+      "uniprot_name": "Aspergillus sclerotiicarbonarius (strain CBS 121057 / IBT 28362)",
+      "uniprot_taxon_id": 1448318,
+      "strain": "CBS 121057",
+      "assembly": "GCA_003184635.1",
+      "section": "Nigri",
+      "identity": "Aspergillus sclerotiicarbonarius",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-sclerotioniger": {
+      "label": "Aspergillus sclerotioniger",
+      "uniprot_proteome": "UP000246702",
+      "uniprot_name": "Aspergillus sclerotioniger CBS 115572",
+      "uniprot_taxon_id": 1450535,
+      "strain": "CBS 115572",
+      "assembly": "GCA_003184525.1",
+      "section": "Nigri",
+      "identity": "Aspergillus sclerotioniger",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-sergii": {
+      "label": "Aspergillus sergii",
+      "uniprot_proteome": "UP000325945",
+      "uniprot_name": "Aspergillus sergii",
+      "uniprot_taxon_id": 1034303,
+      "strain": "CBS 130017",
+      "assembly": "GCA_009193525.1",
+      "section": "Flavi",
+      "identity": "Aspergillus sergii",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-spHF37": {
+      "label": "Aspergillus sp. HF37",
+      "uniprot_proteome": null,
+      "uniprot_name": null,
+      "uniprot_taxon_id": null,
+      "strain": "HF37",
+      "assembly": "GCA_003698115.1",
+      "section": "Polypaecilum",
+      "ncbi_name": "Aspergillus sp. HF37",
+      "identity": "Aspergillus salisburgensis",
+      "evidence": "Phylogenomic identification of assembly GCA_003698115.1 (strain HF37; NCBI \"Aspergillus sp. HF37\"). Consistent with metadata: BioSample SAMN06341106 records a Hallstatt salt-mine staircase isolate from the group that published the A. salisburgensis genome, whose assembly size (21.9 Mb) and gene count (8,895; this proteome 8,894) match.",
+      "evidence_dois": [
+        "10.1128/spectrum.03980-23",
+        "10.3390/genes10050381"
+      ],
+      "section_doi": "10.3390/genes10050381"
+    },
+    "Aspergillus-steynii": {
+      "label": "Aspergillus steynii",
+      "uniprot_proteome": "UP000234275",
+      "uniprot_name": "Aspergillus steynii IBT 23096",
+      "uniprot_taxon_id": 1392250,
+      "strain": "IBT 23096",
+      "assembly": "GCA_002849105.1",
+      "section": "Circumdati",
+      "identity": "Aspergillus steynii",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-sydowii": {
+      "label": "Aspergillus sydowii",
+      "uniprot_proteome": "UP000184356",
+      "uniprot_name": "Aspergillus sydowii CBS 593.65",
+      "uniprot_taxon_id": 1036612,
+      "strain": "CBS 593.65",
+      "assembly": "GCA_001890705.1",
+      "section": "Nidulantes",
+      "identity": "Aspergillus sydowii",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-taichungensis": {
+      "label": "Aspergillus taichungensis",
+      "uniprot_proteome": "UP000235023",
+      "uniprot_name": "Aspergillus taichungensis",
+      "uniprot_taxon_id": 482145,
+      "strain": "IBT 19404",
+      "assembly": "GCA_002850765.1",
+      "section": "Candidi",
+      "identity": "Aspergillus taichungensis",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-tamarii": {
+      "label": "Aspergillus tamarii",
+      "uniprot_proteome": "UP000326950",
+      "uniprot_name": "Aspergillus tamarii",
+      "uniprot_taxon_id": 41984,
+      "strain": "CBS 117626",
+      "assembly": "GCA_009193485.1",
+      "section": "Flavi",
+      "identity": "Aspergillus tamarii",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-tanneri": {
+      "label": "Aspergillus tanneri",
+      "uniprot_proteome": "UP000308092",
+      "uniprot_name": "Aspergillus tanneri",
+      "uniprot_taxon_id": 1220188,
+      "strain": "NIH1004",
+      "assembly": "GCA_004798825.1",
+      "section": "Tannerorum",
+      "identity": "Aspergillus tanneri",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-terreus": {
+      "label": "Aspergillus terreus",
+      "uniprot_proteome": "UP000452235",
+      "uniprot_name": "Aspergillus terreus",
+      "uniprot_taxon_id": 33178,
+      "strain": "IFO 6365",
+      "assembly": "GCA_009932835.1",
+      "section": "Terrei",
+      "identity": "Aspergillus pseudoterreus",
+      "evidence": "Phylogenomic re-identification of assembly GCA_009932835.1 (strain IFO 6365), listed on NCBI as Aspergillus terreus.",
+      "evidence_dois": [
+        "10.1128/spectrum.03980-23"
+      ],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-thermomutatus": {
+      "label": "Aspergillus thermomutatus",
+      "uniprot_proteome": "UP000215305",
+      "uniprot_name": "Aspergillus thermomutatus",
+      "uniprot_taxon_id": 41047,
+      "strain": "HMR AF 39",
+      "assembly": "GCA_002237265.2",
+      "section": "Fumigati",
+      "identity": "Aspergillus thermomutatus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-transmontanensis": {
+      "label": "Aspergillus transmontanensis",
+      "uniprot_proteome": "UP000325433",
+      "uniprot_name": "Aspergillus transmontanensis",
+      "uniprot_taxon_id": 1034304,
+      "strain": "CBS 130015",
+      "assembly": "GCA_009193505.1",
+      "section": "Flavi",
+      "identity": "Aspergillus parasiticus or Aspergillus sojae",
+      "evidence": "Phylogenomics places assembly GCA_009193505.1 (strain CBS 130015) with A. parasiticus/A. sojae; the authors report the strain as contaminated, so this proteome is not A. transmontanensis.",
+      "evidence_dois": [
+        "10.1128/spectrum.03980-23"
+      ],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-tubingensis": {
+      "label": "Aspergillus tubingensis",
+      "uniprot_proteome": "UP000184304",
+      "uniprot_name": "Aspergillus tubingensis (strain CBS 134.48)",
+      "uniprot_taxon_id": 767770,
+      "strain": "CBS 134.48",
+      "assembly": "GCA_001890745.1",
+      "section": "Nigri",
+      "identity": "Aspergillus tubingensis",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-turcosus": {
+      "label": "Aspergillus turcosus",
+      "uniprot_proteome": "UP000215289",
+      "uniprot_name": "Aspergillus turcosus",
+      "uniprot_taxon_id": 1245748,
+      "strain": "HMR AF 1038",
+      "assembly": "GCA_002234975.2",
+      "section": "Fumigati",
+      "identity": "Aspergillus turcosus",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-udagawae": {
+      "label": "Aspergillus udagawae",
+      "uniprot_proteome": "UP000465266",
+      "uniprot_name": "Aspergillus udagawae",
+      "uniprot_taxon_id": 91492,
+      "strain": "IFM 53868",
+      "assembly": "GCA_010724335.1",
+      "section": "Fumigati",
+      "identity": "Aspergillus udagawae",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-uvarum": {
+      "label": "Aspergillus uvarum",
+      "uniprot_proteome": "UP000248340",
+      "uniprot_name": "Aspergillus uvarum CBS 121591",
+      "uniprot_taxon_id": 1448315,
+      "strain": "CBS 121591",
+      "assembly": "GCA_003184745.1",
+      "section": "Nigri",
+      "identity": "Aspergillus uvarum",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-vadensis": {
+      "label": "Aspergillus vadensis",
+      "uniprot_proteome": "UP000248405",
+      "uniprot_name": "Aspergillus vadensis (strain CBS 113365 / IMI 142717 / IBT 24658)",
+      "uniprot_taxon_id": 1448311,
+      "strain": "CBS 113365",
+      "assembly": "GCA_003184925.1",
+      "section": "Nigri",
+      "identity": "Aspergillus vadensis",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-versicolor": {
+      "label": "Aspergillus versicolor",
+      "uniprot_proteome": "UP000184073",
+      "uniprot_name": "Aspergillus versicolor CBS 583.65",
+      "uniprot_taxon_id": 1036611,
+      "strain": "CBS 583.65",
+      "assembly": "GCA_001890125.1",
+      "section": "Nidulantes",
+      "identity": "Aspergillus versicolor",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-violaceofuscus": {
+      "label": "Aspergillus violaceofuscus",
+      "uniprot_proteome": "UP000249829",
+      "uniprot_name": "Aspergillus violaceofuscus (strain CBS 115571)",
+      "uniprot_taxon_id": 1450538,
+      "strain": "CBS 115571",
+      "assembly": "GCA_003184705.1",
+      "section": "Nigri",
+      "identity": "Aspergillus japonicus",
+      "evidence": "Phylogenomic re-identification of assembly GCA_003184705.1 (strain CBS 115571), listed on NCBI as Aspergillus violaceofuscus.",
+      "evidence_dois": [
+        "10.1128/spectrum.03980-23"
+      ],
+      "section_doi": "10.3114/sim.2011.69.01"
+    },
+    "Aspergillus-viridinutans": {
+      "label": "Aspergillus viridinutans",
+      "uniprot_proteome": "UP000710440",
+      "uniprot_name": "Aspergillus viridinutans",
+      "uniprot_taxon_id": 75553,
+      "strain": "IFM 47045",
+      "assembly": "GCA_018404265.1",
+      "section": "Fumigati",
+      "identity": "Aspergillus viridinutans",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-welwitschiae": {
+      "label": "Aspergillus welwitschiae",
+      "uniprot_proteome": "UP000253729",
+      "uniprot_name": "Aspergillus welwitschiae",
+      "uniprot_taxon_id": 1341132,
+      "strain": "CBS 139.54b",
+      "assembly": "GCA_003344945.1",
+      "section": "Nigri",
+      "identity": "Aspergillus niger",
+      "evidence": "Phylogenomic re-identification of assembly GCF_003344945.1 (strain CBS 139.54b), listed on NCBI as Aspergillus welwitschiae.",
+      "evidence_dois": [
+        "10.1128/spectrum.03980-23"
+      ],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    },
+    "Aspergillus-wentii": {
+      "label": "Aspergillus wentii",
+      "uniprot_proteome": "UP000184383",
+      "uniprot_name": "Aspergillus wentii DTO 134E9",
+      "uniprot_taxon_id": 1073089,
+      "strain": "DTO 134E9",
+      "assembly": "GCA_001890725.1",
+      "section": "Cremei",
+      "identity": "Aspergillus wentii",
+      "evidence": "UniProt proteome name matches the label; no re-identification found.",
+      "evidence_dois": [],
+      "section_doi": "10.1016/j.simyco.2020.05.002"
+    }
+  },
+  "proteome_sources": {
+    "uniprot": "UniProt proteomes REST API (rest.uniprot.org/proteomes), retrieved 2026-12-01",
+    "reidentifications": "Steenwyk et al. 2024 Table 1 (doi:10.1128/spectrum.03980-23)"
+  }
+}

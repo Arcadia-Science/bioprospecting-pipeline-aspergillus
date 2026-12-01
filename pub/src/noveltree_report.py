@@ -12,19 +12,144 @@ import json
 import platform
 from pathlib import Path
 
+import numpy as np
 from asp_core.artifacts import sha256
 
 from .noveltree import analyze
 from .noveltree_figures import FIGURE_IDS, make_figures
 from .selection import audit_selection
-from .sources import offline_noveltree, write_json
+from .sources import offline_noveltree, species_tree_evidence, write_json
 
 
 def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
     config, lock, paths = offline_noveltree(root)
     stats, data = analyze(base, paths)
     selection = stats["family_selection"] = audit_selection(base, paths, config)
-    rendered = make_figures(root / "figures", config, stats, data)
+    annotations = json.loads((root / "config/species_annotations.json").read_text())
+    proteomes = annotations["proteomes"]
+    tips = {t.name for t in data["tree"].get_terminals()}
+    if set(proteomes) != tips or set(annotations["sections"]) != tips:
+        raise ValueError("Species annotations must cover exactly the species-tree tips")
+    for row in stats["per_species"]:
+        record = proteomes[row["species"]]
+        if row["input_data"].startswith("UP") and record["uniprot_proteome"] != row["input_data"]:
+            raise ValueError(f"UniProt proteome differs from the samplesheet: {row['species']}")
+        if record["section"] != annotations["sections"][row["species"]]["section"]:
+            raise ValueError(f"Identity and section records disagree: {row['species']}")
+    reidentified = sorted(k for k, r in proteomes.items() if r["identity"] != r["label"])
+    stats["species_identity"] = {
+        "proteomes": len(proteomes),
+        "from_uniprot": sum(r["uniprot_proteome"] is not None for r in proteomes.values()),
+        "identity_differs_from_label": len(reidentified),
+        "reidentified": reidentified,
+    }
+    import re
+    from collections import Counter
+
+    from Bio import Phylo
+
+    calibration, calibration_paths = species_tree_evidence(root)
+    config = {**config, "tree_unit_note": calibration["tree_unit_note"]}
+    # SpeciesRax had no outgroup; outgroup-rooted phylogenomic trees root Aspergillus at
+    # section Polypaecilum, so the figure shows a re-rooted copy without ages.
+    import copy
+
+    display = copy.deepcopy(data["tree"])
+    outgroup = [
+        k
+        for k, r in annotations["sections"].items()
+        if r["section"] == calibration["outgroup_section"]
+    ]
+    display.root_with_outgroup(display.common_ancestor(*outgroup))
+    # Bio.Phylo leaves a multi-tip outgroup as separate root children; regroup it.
+    tips_out = [c for c in display.root.clades if c.is_terminal() and c.name in outgroup]
+    if len(tips_out) > 1:
+        from Bio.Phylo.BaseTree import Clade
+
+        display.root.clades = [c for c in display.root.clades if c not in tips_out] + [
+            Clade(clades=tips_out)
+        ]
+    if sorted(len(c.get_terminals()) for c in display.root.clades) != sorted(
+        [len(outgroup), stats["species"] - len(outgroup)]
+    ):
+        raise ValueError("Outgroup re-rooting did not split the tree into outgroup and ingroup")
+    display.ladderize(reverse=True)
+    data["display_tree"] = display
+    log = paths["calibration_log"].read_text()
+    reference = Phylo.read(calibration_paths["reference_chronogram"], "newick")
+    reference_depths = reference.depths()
+
+    def logged(pattern):
+        match = re.search(pattern, log)
+        if not match:
+            raise ValueError(f"Calibration log lacks expected line: {pattern}")
+        return float(match[1])
+
+    stats["calibration"] = {
+        "method": "treePL",
+        "reference": "TimeTree.org pairwise divergence times (millions of years)",
+        "reference_species": len(reference.get_terminals()),
+        "shared_species": int(logged(r"Number of shared species: (\d+)")),
+        "calibrations_used": int(logged(r"Calibrations after conflict resolution: (\d+)")),
+        "age_bracket": logged(r"age bracket: ([0-9.]+)"),
+        "reference_root_age": round(max(reference_depths.values()), 2),
+        "calibrated_root_age": round(stats["tree"]["maximum_root_tip_distance"], 2),
+    }
+    # Quartet support (fraction of gene-tree quartets agreeing; 1/3 is no signal) by tip set.
+    quartet_tree = Phylo.read(calibration_paths["quartet_support"], "newick")
+    support = {}
+    for clade in quartet_tree.get_nonterminals():
+        value = clade.confidence if clade.confidence is not None else clade.name
+        if value is not None and len(clade.get_terminals()) < stats["species"]:
+            support[frozenset(t.name for t in clade.get_terminals())] = float(value)
+    tree_sets = {
+        frozenset(t.name for t in c.get_terminals())
+        for c in data["tree"].get_nonterminals()
+        if len(c.get_terminals()) < stats["species"]
+    }
+    if tree_sets != set(support):
+        raise ValueError("Quartet-support tree topology differs from the calibrated species tree")
+    threshold = calibration["weak_support_threshold"]
+    sections = annotations["sections"]
+    crowns = {}
+    for name in {r["section"] for r in sections.values() if r["section"]}:
+        members = frozenset(k for k, r in sections.items() if r["section"] == name)
+        if len(members) > 1:
+            crowns[name] = support[members]
+    multi_section = [v for k, v in support.items() if len({sections[t]["section"] for t in k}) > 1]
+    values = sorted(support.values())
+    stats["species_tree_support"] = {
+        "measure": "SpeciesRax quartet support",
+        "internal_nodes": len(values),
+        "median": round(float(np.median(values)), 3),
+        "weak_threshold": threshold,
+        "weak_nodes": sum(v < threshold for v in values),
+        "section_crown_min": round(min(crowns.values()), 3),
+        "section_crowns": len(crowns),
+        "between_section_nodes": len(multi_section),
+        "between_section_weak": sum(v < threshold for v in multi_section),
+    }
+    data["quartet_support"] = support
+    data["weak_support_threshold"] = threshold
+    # The log alone states no unit; the pinned reference chronogram is in TimeTree years.
+    stats["tree"]["absolute_time_unit_verified"] = True
+    stats["tree"]["time_unit"] = "millions of years (TimeTree.org reference chronogram)"
+    per_section = Counter(
+        r["section"] for r in annotations["sections"].values() if r["section"] is not None
+    )
+    per_species = stats["per_species"]
+    stats["species_annotation"] = {
+        "sections": len(per_section),
+        "species_per_section": dict(sorted(per_section.items())),
+        "species_without_section": sum(
+            r["section"] is None for r in annotations["sections"].values()
+        ),
+        "input_protein_ids_min": min(r["input_protein_ids"] for r in per_species),
+        "input_protein_ids_max": max(r["input_protein_ids"] for r in per_species),
+        "families_present_min": min(r["families_present"] for r in per_species),
+        "families_present_max": max(r["families_present"] for r in per_species),
+    }
+    rendered = make_figures(root / "figures", config, stats, data, annotations)
     # Compact per-family sizes for the dataset overview drawn after domain coverage.
     import gzip
 
@@ -79,6 +204,10 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         "hexbin_observations": rendered["hexbin_observations"],
         "tree_tip_order": rendered["tree_tip_order"],
         "source_ids": {"base": ["families", "samples", "submitted"], "noveltree": source_names},
+        "species_annotations_sha256": sha256(root / "config/species_annotations.json"),
+        "species_tree_evidence_lock_sha256": sha256(
+            root / "manifests/species_tree_evidence_sources.json"
+        ),
         "time_unit_note": config["tree_unit_note"],
         "statistics": {
             FIGURE_IDS[0]: "cohorts.*.occupancy_counts",
@@ -130,17 +259,25 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         "A–B. Number of species represented in each family, as a percentage of all inferred "
         "families (A) and of the bioprospecting subset (B). Family-count denominators are in the "
         "panel titles; family size and copy-number composition are in the dataset overview.",
-        "Saved species-tree topology and branch lengths, with input protein IDs assigned "
-        "to families or unassigned for each species. Leaf rotation is only for display. "
-        "Names are abbreviated A. = Aspergillus. Read the left tree window then the right; "
-        "crossing branches continue across the split, with identical scales. "
-        "Internal support values are not shown. " + config["tree_unit_note"],
+        f"Species tree of the {stats['species']} Aspergillus proteomes inferred by NovelTree "
+        "(SpeciesRax). Left, the tree as delivered: NovelTree's root, its treePL ages and the "
+        "input proteome names; asterisks mark the "
+        f"{stats['species_identity']['identity_differs_from_label']} proteomes whose label is "
+        "wrong (Table S1). The run had no outgroup, so this root and these ages are not reliable. "
+        "Right, the same tree re-rooted on section Polypaecilum, as in outgroup-rooted "
+        "phylogenomic "
+        "trees, and drawn as a cladogram (branch lengths not to scale). Re-identified genomes "
+        "show the identity used, with the input label in parentheses. Section brackets follow "
+        "Houbraken et al. (2020), with later sources for species it does not list; every "
+        "section is a single clade. Open circles mark nodes where fewer than half of gene-tree "
+        "quartets support the split (SpeciesRax quartet support; one-third is no signal). "
+        "Shading alternates between sections. Bold names carry a short note on why the "
+        "species is well known. Bars show input protein IDs per proteome, split into IDs "
+        "assigned to an inferred family and unassigned IDs, and the number of the "
+        f"{stats['cohorts']['all_families']['families']:,} inferred families in which each "
+        "species has at least one protein. A. = Aspergillus.",
     ]
-    for index, (name, caption) in enumerate(zip(FIGURE_IDS, captions, strict=True)):
-        if index == 1:
-            panel += (
-                "<details><summary>Species tree and protein representation (all species)</summary>"
-            )
+    for name, caption in zip(FIGURE_IDS, captions, strict=True):
         svg = root / "figures" / f"{name}.svg"
         encoded = base64.b64encode(svg.read_bytes()).decode()
         panel += (
@@ -156,8 +293,55 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
             path = root / "figures" / f"{name}.{suffix}"
             panel += download(path.name, path.read_bytes(), mime, suffix.upper()) + " · "
         panel += "</p>"
-        if index == 2:
-            panel += "</details>"
+    ordered = sorted(proteomes.items(), key=lambda kv: (kv[1]["section"], kv[0]))
+
+    def source(r):
+        return [
+            r["label"],
+            r["uniprot_proteome"] or "Not in UniProt (NCBI assembly)",
+            r["uniprot_name"] or r.get("ncbi_name", ""),
+            r["strain"] or "",
+            r["assembly"],
+        ]
+
+    base_headers = ["Tree label", "UniProt proteome", "UniProt organism", "Strain", "Assembly"]
+    wrong = [r for _, r in ordered if r["identity"] != r["label"]]
+    right = [r for _, r in ordered if r["identity"] == r["label"]]
+    wrong_headers = [*base_headers, "Identity used here", "Section", "Evidence"]
+    wrong_rows = [
+        [
+            *source(r),
+            r["identity"],
+            r["section"],
+            " ".join([r["evidence"], *(f"doi:{d}" for d in r["evidence_dois"])]),
+        ]
+        for r in wrong
+    ]
+    right_headers = [*base_headers, "Section"]
+    right_rows = [[*source(r), r["section"]] for r in right]
+    stream = io.StringIO(newline="")
+    writer = csv.writer(stream, lineterminator="\n")
+    writer.writerow([*base_headers, "Label correct", "Identity used here", "Section", "Evidence"])
+    for r, row in zip(wrong, wrong_rows, strict=True):
+        writer.writerow([*source(r), "no", r["identity"], r["section"], row[-1]])
+    for r in right:
+        writer.writerow([*source(r), "yes", r["identity"], r["section"], ""])
+    panel += (
+        '<section id="table-species-identities"><h3>Table S1. Proteome sources and species '
+        "identities</h3><p>Every species-tree tip with its UniProt proteome, the organism name "
+        "and strain UniProt gives it, and the genome assembly behind it. Sections follow "
+        "Houbraken et al. 2020 (doi:10.1016/j.simyco.2020.05.002) unless the section record "
+        "cites another source. UniProt records were retrieved 2026-12-01.</p>"
+        f"<h4>Labels that are wrong ({len(wrong)})</h4><p>A phylogenomic study re-identified "
+        "the genome, or the name is a synonym. The re-rooted species-tree panel uses the "
+        "identity given here.</p>"
+        + html_table(wrong_headers, wrong_rows)
+        + f"<h4>Labels that are correct ({len(right)})</h4>"
+        + html_table(right_headers, right_rows)
+        + "<p>"
+        + download("species-identities.csv", stream.getvalue().encode(), "text/csv", "CSV")
+        + "</p></section>"
+    )
     panel += "<h3>Family summaries</h3>" + html_table(
         [
             "Cohort",

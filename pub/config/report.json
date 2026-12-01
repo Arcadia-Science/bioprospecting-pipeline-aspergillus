@@ -1,6 +1,46 @@
 {
   "schema_version": 1,
   "claims": {
+    "sp_sections": {
+      "source": "noveltree.json",
+      "pointer": "/species_annotation/sections",
+      "format": "integer"
+    },
+    "sp_nigri": {
+      "source": "noveltree.json",
+      "pointer": "/species_annotation/species_per_section/Nigri",
+      "format": "integer"
+    },
+    "sp_flavi": {
+      "source": "noveltree.json",
+      "pointer": "/species_annotation/species_per_section/Flavi",
+      "format": "integer"
+    },
+    "sp_fumigati": {
+      "source": "noveltree.json",
+      "pointer": "/species_annotation/species_per_section/Fumigati",
+      "format": "integer"
+    },
+    "sp_proteins_min": {
+      "source": "noveltree.json",
+      "pointer": "/species_annotation/input_protein_ids_min",
+      "format": "integer"
+    },
+    "sp_proteins_max": {
+      "source": "noveltree.json",
+      "pointer": "/species_annotation/input_protein_ids_max",
+      "format": "integer"
+    },
+    "sp_families_min": {
+      "source": "noveltree.json",
+      "pointer": "/species_annotation/families_present_min",
+      "format": "integer"
+    },
+    "sp_families_max": {
+      "source": "noveltree.json",
+      "pointer": "/species_annotation/families_present_max",
+      "format": "integer"
+    },
     "species_entries": {
       "source": "audit.json",
       "pointer": "/counts/species_entries",
@@ -1433,9 +1473,14 @@
       "pointer": "/histograms/base_domains_per_og/0",
       "format": "integer"
     },
-    "ov_one_comparable": {
+    "ov_domains_assigned": {
       "source": "coverage.json",
-      "pointer": "/histograms/comparable_domains_per_og/1",
+      "pointer": "/family_domains/assigned",
+      "format": "integer"
+    },
+    "ov_domains_screenable": {
+      "source": "coverage.json",
+      "pointer": "/family_domains/screenable",
       "format": "integer"
     },
     "ov_single_domain_proteins": {
@@ -1458,35 +1503,96 @@
       "requires": {
         "/modalities/patristic/group_size_bins/5/label": "≥200"
       }
+    },
+    "sp_calibrations": {
+      "source": "noveltree.json",
+      "pointer": "/calibration/calibrations_used",
+      "format": "integer"
+    },
+    "sp_calibration_shared": {
+      "source": "noveltree.json",
+      "pointer": "/calibration/shared_species",
+      "format": "integer"
+    },
+    "sp_support_nodes": {
+      "source": "noveltree.json",
+      "pointer": "/species_tree_support/internal_nodes",
+      "format": "integer"
+    },
+    "sp_support_median": {
+      "source": "noveltree.json",
+      "pointer": "/species_tree_support/median",
+      "format": "decimal2"
+    },
+    "sp_support_crown_min": {
+      "source": "noveltree.json",
+      "pointer": "/species_tree_support/section_crown_min",
+      "format": "decimal2"
+    },
+    "sp_support_between": {
+      "source": "noveltree.json",
+      "pointer": "/species_tree_support/between_section_nodes",
+      "format": "integer"
+    },
+    "sp_support_between_weak": {
+      "source": "noveltree.json",
+      "pointer": "/species_tree_support/between_section_weak",
+      "format": "integer"
+    },
+    "sp_reidentified": {
+      "source": "noveltree.json",
+      "pointer": "/species_identity/identity_differs_from_label",
+      "format": "integer"
+    },
+    "cohort_flat_min": {
+      "source": "cohortbaseline.json",
+      "pointer": "/identity_profile/similar_structure_below_80_min",
+      "format": "decimal2"
+    },
+    "cohort_flat_max": {
+      "source": "cohortbaseline.json",
+      "pointer": "/identity_profile/similar_structure_below_80_max",
+      "format": "decimal2"
+    },
+    "cohort_top_identity": {
+      "source": "cohortbaseline.json",
+      "pointer": "/identity_profile/similar_structure_90_plus",
+      "format": "decimal2"
     }
   },
   "figures": [
     {
       "label": "Figure 1",
+      "asset": "noveltree-species-sampling",
+      "stage": "noveltree",
+      "main": true
+    },
+    {
+      "label": "Figure 3",
       "asset": "dataset-overview",
       "stage": "coverage",
       "main": true
     },
     {
-      "label": "Figure 3",
+      "label": "Figure 4",
       "asset": "screens-overview",
       "stage": "outlier",
       "main": true
     },
     {
-      "label": "Figure 4",
+      "label": "Figure 5",
       "asset": "case-worked-example",
       "stage": "case",
       "main": true
     },
     {
-      "label": "Figure 5",
+      "label": "Figure 6",
       "asset": "domain-full-overview",
       "stage": "fullcontext",
       "main": true
     },
     {
-      "label": "Figure 6",
+      "label": "Figure 7",
       "asset": "pair-decoupling",
       "stage": "cohort",
       "main": true
@@ -1498,82 +1604,82 @@
     },
     {
       "label": "Figure S2",
-      "asset": "noveltree-species-sampling",
-      "stage": "noveltree"
-    },
-    {
-      "label": "Figure S3",
       "asset": "coverage-cohort-flow",
       "stage": "coverage"
     },
     {
-      "label": "Figure S4",
+      "label": "Figure S3",
       "asset": "coverage-domain-organization",
       "stage": "coverage"
     },
     {
-      "label": "Figure S5",
+      "label": "Figure S4",
       "asset": "coverage-analysis-availability",
       "stage": "coverage"
     },
     {
-      "label": "Figure S6",
+      "label": "Figure S5",
       "asset": "outlier-overlap",
       "stage": "outlier"
     },
     {
-      "label": "Figure S7",
+      "label": "Figure S6",
       "asset": "outlier-scores-effects",
       "stage": "outlier"
     },
     {
-      "label": "Figure S8",
+      "label": "Figure S7",
       "asset": "outlier-sensitivity",
       "stage": "outlier"
     },
     {
-      "label": "Figure S9",
+      "label": "Figure S8",
       "asset": "outlier-property-drivers",
       "stage": "outlier"
     },
     {
-      "label": "Figure S10",
+      "label": "Figure S9",
       "asset": "case-screen-context",
       "stage": "case"
     },
     {
-      "label": "Figure S11",
+      "label": "Figure S10",
       "asset": "case-domain-full",
       "stage": "case"
     },
     {
-      "label": "Figure S12",
+      "label": "Figure S11",
       "asset": "case-property-ranks",
       "stage": "case"
     },
     {
-      "label": "Figure S13",
+      "label": "Figure S12",
       "asset": "case-domain-architecture",
       "stage": "case"
     },
     {
-      "label": "Figure S14",
+      "label": "Figure S13",
       "asset": "case-tree-structure",
       "stage": "case"
     },
     {
-      "label": "Figure S15",
+      "label": "Figure S14",
       "asset": "family-domain-upset",
       "stage": "downstream"
     },
     {
-      "label": "Figure S16",
+      "label": "Figure S15",
       "asset": "case-cross-level-pairs",
       "stage": "downstream"
     },
     {
-      "label": "Figure S17",
+      "label": "Figure S16",
       "asset": "cohort-comparison-coverage",
+      "stage": "cohort"
+    },
+    {
+      "label": "Figure S17",
+      "asset": "pair-rule-checks",
       "stage": "cohort"
     },
     {

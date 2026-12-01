@@ -436,17 +436,15 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
     top = fig.add_gridspec(
         2,
         3,
-        height_ratios=[0.5, 1.4],
+        height_ratios=[0.45, 1.6],
         top=0.97,
-        bottom=0.5,
+        bottom=0.36,
         left=0.06,
         right=0.97,
-        hspace=0.55,
+        hspace=0.42,
         wspace=0.35,
     )
-    low = fig.add_gridspec(
-        2, 1, height_ratios=[0.6, 1.0], top=0.42, bottom=0.08, left=0.25, right=0.97, hspace=0.6
-    )
+    low = fig.add_gridspec(1, 1, top=0.27, bottom=0.07, left=0.25, right=0.97)
     offsets = {r["accession"]: (k % 7 - 3) * 0.065 for k, r in enumerate(records)}
     for j, (m, label, title) in enumerate(
         [
@@ -466,7 +464,9 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
         ax.spines["left"].set_visible(False)
     legend(fig, worked=True)
     tree = midpoint_display_tree(evidence[case["og"]]["tree"])
-    ax = fig.add_subplot(top[1, :2])
+    # The tree and each tip's full-protein architecture share rows.
+    tree_grid = top[1, :2].subgridspec(1, 2, width_ratios=[1.15, 1], wspace=0.02)
+    ax = fig.add_subplot(tree_grid[0])
     Phylo.draw(
         tree,
         axes=ax,
@@ -476,14 +476,15 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
         show_confidence=False,
     )
     ax.set(
-        title=f"D  Midpoint-rooted domain tree ({len(tree.get_terminals())} members)",
+        title=f"D  Domain tree and protein architecture ({len(tree.get_terminals())} members)",
         xlabel="Branch length (substitutions/site)",
         ylabel="",
         yticks=[],
     )
     lo, hi = ax.get_xlim()
-    ax.set_xlim(lo, hi * 1.75)
-    ax.set_ylim(len(tree.get_terminals()) + 0.8, -4)
+    ax.set_xlim(lo, hi * 2.25)
+    row_limits = (len(tree.get_terminals()) + 0.8, -4)
+    ax.set_ylim(row_limits)
     ax.spines["left"].set_visible(False)
     tips = {tip.name: tip for tip in tree.get_terminals()}
     depths = tree.depths()
@@ -516,6 +517,60 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
             color=style["hist_kept"],
             arrowprops={"arrowstyle": "-", "color": style["neutral_mid"], "lw": 0.6},
         )
+    arch = fig.add_subplot(tree_grid[1], sharey=ax)
+    by_accession = {r["accession"]: r for r in records}
+    # Architecture is plotted for the physicochemically scored cohort. Show domain
+    # length warnings separately for tree tips outside that cohort.
+    longest = max(len(by_accession[n]["sequence"]) for n in rows if n in by_accession)
+    lengths = evidence[case["og"]]["domain_lengths"]
+    aligned = np.array(list(lengths.values()), dtype=float)
+    n_sd, pad = case["length_bounds"]["n_sd"], case["length_bounds"]["pad_aa"]
+    spread = n_sd * aligned.std(ddof=1) + pad
+    short_limit, long_limit = aligned.mean() - spread, aligned.mean() + spread
+    for name, y in rows.items():
+        if name not in by_accession:
+            length = lengths[name]
+            reason = (
+                "short domain · no physicochemical score"
+                if length < short_limit
+                else "long domain · no physicochemical score"
+                if length > long_limit
+                else "outside physicochemical cohort"
+            )
+            arch.text(
+                longest * 0.01,
+                y,
+                reason,
+                va="center",
+                fontsize=10,
+                color=style["neutral_mid"],
+                fontstyle="italic",
+            )
+            continue
+        r = by_accession[name]
+        arch.plot([1, len(r["sequence"])], [y, y], lw=1.6, color=style["grid_muted"], zorder=0)
+        for a in r["architecture"]:
+            screened = a["domain_label"] == case["domain"]
+            is_focal = name == focal and screened
+            arch.broken_barh(
+                [(int(a["start"]), int(a["end"]) - int(a["start"]) + 1)],
+                (y - 0.32, 0.64),
+                facecolors=colors["focal"]
+                if is_focal
+                else style["neutral_mid"]
+                if screened
+                else style["neutral"],
+                edgecolors=style["neutral_dark"] if is_focal else "none",
+                linewidth=0.8,
+            )
+    arch.set(
+        xlim=(0, longest * 1.03),
+        xlabel="Full-protein residue position",
+    )
+    arch.set_ylim(row_limits)
+    arch.tick_params(axis="y", left=False, labelleft=False)
+    arch.spines["left"].set_visible(False)
+    arch.set_title(f"{case['domain']} dark, other domains light", fontsize=13)
     pairs = evidence[case["og"]]["pairs"]
     involved = pairs.acc_a.eq(focal) | pairs.acc_b.eq(focal)
     ax = fig.add_subplot(top[1, 2])
@@ -548,30 +603,6 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
     ax.set_aspect("equal")
     ax.legend(frameon=False, loc="lower right", fontsize=12)
     ax = fig.add_subplot(low[0])
-    selected = [next(r for r in records if r["accession"] == a) for a in case["selected"].values()]
-    for y, r in enumerate(selected):
-        ax.plot([1, len(r["sequence"])], [y, y], lw=3, color=style["grid_muted"], zorder=0)
-        for a in r["architecture"]:
-            ax.broken_barh(
-                [(int(a["start"]), int(a["end"]) - int(a["start"]) + 1)],
-                (y - 0.2, 0.4),
-                facecolors=colors[r["comparison_role"]]
-                if a["domain_label"] == case["domain"]
-                else style["bar_bg"],
-                edgecolors=style["neutral_dark"]
-                if r["comparison_role"] == "focal" and a["domain_label"] == case["domain"]
-                else "white",
-            )
-    ax.set(
-        yticks=range(len(selected)),
-        yticklabels=[f"{r['accession']}\n{roles[r['accession']]}" for r in selected],
-        ylim=(len(selected) - 0.5, -0.5),
-        xlim=(0, max(len(r["sequence"]) for r in selected) * 1.02),
-        xlabel="Full-protein residue position",
-        title=f"F  {case['domain']} spans residues {member['start']}–{member['end']} "
-        f"of {member['full_length']} in the focal protein",
-    )
-    ax = fig.add_subplot(low[1])
     shown = []
     for key, label in PROFILE:
         both = [
@@ -621,7 +652,7 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
         xlim=(-3, 103),
         ylim=(len(shown) - 0.5, -0.5),
         xlabel="Percentile of the focal protein within its domain cohort",
-        title="G  The focal protein is extreme for most properties at both levels",
+        title="F  The focal protein is extreme for most properties at both levels",
     )
     ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2)
     files = save(fig, directory, FIGURES[5])

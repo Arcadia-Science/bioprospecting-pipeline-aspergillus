@@ -12,6 +12,7 @@ from pub.src.sources import (
     offline_inputs,
     offline_noveltree,
     source_uris,
+    species_tree_evidence,
     write_json,
 )
 
@@ -87,6 +88,34 @@ def test_missing_cache_replays_expected_revision(locked, monkeypatch):
 def test_cache_path_rejects_path_traversal(tmp_path):
     with pytest.raises(ValueError, match="Invalid SHA256"):
         cache_path(tmp_path, {"sha256": "../escape"})
+
+
+def test_noveltree_fetch_replays_pinned_species_tree_evidence(locked, monkeypatch):
+    root, _, base = locked
+    write_json(root / "config/noveltree.json", {"schema_version": 1, "sources": {}})
+    fetch_noveltree(root, Mock())
+    uri = "s3://nt/run/quartet-support.newick"
+    write_json(
+        root / "config/species_tree_evidence.json",
+        {"schema_version": 1, "sources": {"quartet_support": uri}},
+    )
+    record = {**next(iter(base["sources"].values())), "uri": uri}
+    store = Mock()
+    store.get.return_value = (root / "bytes", record)
+    monkeypatch.setattr("pub.src.sources.ArtifactStore", lambda *args: store)
+    client = Mock()
+    fetch_noveltree(root, client)
+    store.get.assert_called_once_with(uri)
+    _, paths = species_tree_evidence(root)
+    paths["quartet_support"].unlink()
+
+    replay = Mock(side_effect=lambda client, uri, dest, expected: dest.write_bytes(b"test"))
+    monkeypatch.setattr("pub.src.sources.fetch", replay)
+    fetch_noveltree(root, client)
+
+    replay.assert_called_once_with(client, uri, paths["quartet_support"], expected=record)
+    store.get.assert_called_once_with(uri)
+    assert species_tree_evidence(root)[1] == paths
 
 
 @pytest.mark.parametrize("key", ["species_trees/tree.newick", "s3://nt/workdir/task/tree.newick"])

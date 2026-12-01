@@ -187,12 +187,35 @@ def test_publication_plots_preserve_all_observations(novel, tmp_path, monkeypatc
     base, inputs, species = novel
     stats, data = analyze(base, inputs)
     config = {"hexbin_gridsize": 10, "tree_axis_label": "Saved tree units"}
-    result = noveltree_figures.make_figures(tmp_path / "figures", config, stats, data)
+    annotations = {
+        "sections": {
+            "Aspergillus-b": {"section": "Beta"},
+            "Aspergillus-c": {"section": "Beta"},
+            "Aspergillus-a": {"section": None},
+        },
+        "notes": {"Aspergillus-a": {"note": "Model"}},
+    }
+    result = noveltree_figures.make_figures(tmp_path / "figures", config, stats, data, annotations)
     assert result["hexbin_observations"] == {"all_families": 5, "submitted": 3}
     assert set(result["tree_tip_order"]) == set(species)
     assert len(result["files"]) == 6
     assert {p.suffix for p in result["files"]} == {".png", ".pdf", ".svg"}
     assert all(p.stat().st_size > 0 for p in result["files"])
+
+
+def test_sections_must_be_clades(novel):
+    from pub.src.noveltree_figures import section_clades
+
+    base, inputs, _ = novel
+    _, data = analyze(base, inputs)
+    tree = data["tree"]
+    assert section_clades(
+        tree, {"Aspergillus-b": {"section": "X"}, "Aspergillus-c": {"section": "X"}}
+    )
+    with pytest.raises(ValueError, match="not a clade"):
+        section_clades(tree, {"Aspergillus-a": {"section": "X"}, "Aspergillus-b": {"section": "X"}})
+    with pytest.raises(ValueError, match="absent from the tree"):
+        section_clades(tree, {"Aspergillus-z": {"section": "X"}})
 
 
 def test_saved_figure_inventory_has_no_private_artifacts():

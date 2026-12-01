@@ -1,13 +1,13 @@
 {
   "code": {
     "coverage_figures.py": "16831e4bda215255f588bacbad488afc055f0da862607d28d6a4faeb0e4b99b3",
-    "noveltree_figures.py": "e3ab5554040732a18e8ab34a7b6edf02b60aa6f0af62b92bd201a84a0703c4ed",
-    "outlier_figures.py": "b82e6a4623144fe61b3e53d6a66ed1b1eb5cb23874a0273efa5bfef5789dc7f6",
+    "noveltree_figures.py": "669f277fb909b9c4266d9f307315e3e5f32a1782aea854ec88d6aa038ce98ed2",
+    "outlier_figures.py": "a1c9745e7f791c164617b42e5ac934ed111e736920c1ee870191b9803cd60d7c",
     "outlier_report.py": "4f9a5ceaeb559014d0b474507e37490d71152b73e2f26da323597babf7d0e87c",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
     "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
-    "plot_export.py": "a0eddaea08000ecade485facac047190ccbe5518b6793bd3f38daf42e468ce15",
-    "sources.py": "e5eb5c041fbfcf0879e3344e074439dc40050e50ea83610d40311c7d59405719",
+    "plot_export.py": "314e4239322a063400b697e94ad56f6aaf903a0e3a96bcfd09f3e5a4814c8bd6",
+    "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
   "coverage_source_lock_sha256": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
@@ -69,16 +69,16 @@
       "sha256": "3c90e071f41477a60908755c27ffebc2c962111cdf02b2e7fa3f2365c1b1a187"
     },
     "screens-overview.pdf": {
-      "bytes": 21264,
-      "sha256": "0672f07cf69dc748bd2ba9d315d700d93db3d58a0abc1e05d8920860d51466ba"
+      "bytes": 21252,
+      "sha256": "82f1e09e8e6c577813d9f5b828958f79e101f2367310e5fbeebfb63fe86259f2"
     },
     "screens-overview.png": {
-      "bytes": 106961,
-      "sha256": "3975cfe637207d6a9dff0cbe067c93a0dab132cd14c440e74701a2133fa48747"
+      "bytes": 106094,
+      "sha256": "1dfda12adaff65886da1576aa4a6be2224843c3c101b5b87f5893813e77691e3"
     },
     "screens-overview.svg": {
-      "bytes": 103089,
-      "sha256": "04b43d679ea383882c173941b2bc2c949e33842f2f40dd7c8ac1c759394c2d19"
+      "bytes": 102997,
+      "sha256": "57302f3df66095f016cf73d5fd3cfc707ba7b24a80134dc1d6009f0d469bd8ba"
     }
   },
   "font_sha256": {
@@ -98,7 +98,7 @@
     "aspergillus_bioutility.lib.structural_peripherality": "05844ce0914845cbea7d8a83d2b1b768203ebaa0658b049e56c9bebcf9948a15",
     "aspergillus_bioutility.lib.triage": "f04bb2534129e034fd6a0e515d2cf5931c2ca7ce87327bcc38e1d044d225c13b"
   },
-  "shared_style_sha256": "f5da3ae17cdbc2e17413d7b8dd3fee60ea2056a7c453327dd328428cf69118e6",
+  "shared_style_sha256": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654",
   "source_lock_sha256": "da0356534cc33b80962a26831438819c64a4ceb004e24480fbd2a974ac05fe49",
   "stats_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
   "style_assets": {

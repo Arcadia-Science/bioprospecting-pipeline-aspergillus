@@ -470,6 +470,39 @@ def analyze(root):
             for dr, cr in zip(grid_distance, grid_count, strict=True)
         ],
     )
+    # Identity profile: pair-weighted mean distance per identity cell within TM-score bands.
+    bands = [("below_0.5", 0.0, 0.5), ("0.5_to_0.8", 0.5, 0.8), ("at_least_0.8", 0.8, 1.01)]
+    lower = edges[:-1]
+    profile = {}
+    for name, lo, hi in bands:
+        cols = (lower >= lo - 1e-9) & (lower < hi - 1e-9)
+        n = grid_count[:, cols].sum(axis=1)
+        total = grid_distance[:, cols].sum(axis=1)
+        profile[name] = [
+            dict(
+                identity_low=float(edges[i]),
+                identity_high=float(edges[i + 1]),
+                pairs=int(n[i]),
+                mean_distance=float(total[i] / n[i]) if n[i] else None,
+            )
+            for i in range(len(lower))
+        ]
+    similar = [
+        c for c in profile["at_least_0.8"] if c["pairs"] >= 100 and c["identity_high"] <= 0.8 + 1e-9
+    ]
+    top = [c for c in profile["at_least_0.8"] if c["identity_low"] >= 0.9 - 1e-9 and c["pairs"]]
+    # Summaries are None when no cell has enough pairs (for example, small test cohorts).
+    baseline["identity_profile"] = dict(
+        minimum_pairs=100,
+        bands=profile,
+        similar_structure_below_80_min=min((c["mean_distance"] for c in similar), default=None),
+        similar_structure_below_80_max=max((c["mean_distance"] for c in similar), default=None),
+        similar_structure_90_plus=(
+            sum(c["mean_distance"] * c["pairs"] for c in top) / sum(c["pairs"] for c in top)
+            if top
+            else None
+        ),
+    )
     exports = ["cohort-groups.jsonl.gz", "cohort-examples.csv.gz"]
     (root / "exports" / exports[0]).write_bytes(
         gzip.compress(
