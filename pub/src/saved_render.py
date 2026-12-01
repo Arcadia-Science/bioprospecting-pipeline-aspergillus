@@ -21,6 +21,7 @@ STAGES = (
     ("pairs", "pair", "pairs", "checked_pairs"),
     ("contextsummary", "contextsummary", "contextsummary", "context_summary"),
     ("fullcontext", "fullcontext", "fullcontext", "fullcontext"),
+    ("repeated_taxa", "repeatedtaxa", "repeatedtaxa", "repeated_taxa"),
 )
 
 # These contain presentation code. The analysis-only modules remain pinned.
@@ -238,6 +239,10 @@ def stage_panel(root, stage, stats, exports, audit, redraw):
         from .context_summary_report import render_context_summary
 
         return render_context_summary(root, stats, exports, redraw=redraw)
+    if stage == "repeated_taxa":
+        from .repeated_taxa_report import render_repeated_taxa
+
+        return render_repeated_taxa(root, stats, redraw=redraw)
 
     from .fullcontext_report import load_members, render_fullcontext
 

@@ -43,6 +43,8 @@ HEIGHTS = {
     "checked-pair-properties": 1100,
     "domain-context-contrast": 460,
     "domain-full-cohort-summary": 850,
+    "repeated-taxa-agreement": 420,
+    "repeated-taxa-sampling": 420,
 }
 
 

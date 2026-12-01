@@ -20,6 +20,7 @@ def main() -> None:
             "fetch-fullcontext",
             "build",
             "render",
+            "repeated-taxa",
             "export-figures",
         ],
     )
@@ -89,6 +90,13 @@ def main() -> None:
         fetcher = fetch_sources if args.command == "fetch" else fetch_noveltree
         lock = fetcher(root, boto3.client("s3"))
         print(f"Pinned {len(lock['sources'])} source files")
+    elif args.command == "repeated-taxa":
+        from .repeated_taxa_report import build_repeated_taxa
+        from .report import write_lock
+
+        with write_lock(root):
+            results, _, _ = build_repeated_taxa(root)
+        print(f"Audited {len(results['taxonomy']['repeated_taxa'])} repeated species offline")
     elif args.command == "render":
         from .report import write_lock
         from .saved_render import render
