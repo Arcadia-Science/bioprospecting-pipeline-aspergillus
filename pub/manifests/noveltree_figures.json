@@ -3,8 +3,8 @@
   "code": {
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
-    "noveltree_figures.py": "f7f32c805d8b5e8a607a5f2602e7ea0325f945dd9e0b240188baccd8ab9d8901",
-    "noveltree_report.py": "4415a96875af3cb11d3add5fbb3e130e8f43b409aa79751e33cb12adc823ec85",
+    "noveltree_figures.py": "227d215601e4e73b254614428b5426702d8f8f183e25726343a06d9532e38797",
+    "noveltree_report.py": "fd8a909b2d4f7be72e98522de05e86d22eebdd9024f6e6aa0a6c25a5dcb5bfb6",
     "plot_export.py": "314e4239322a063400b697e94ad56f6aaf903a0e3a96bcfd09f3e5a4814c8bd6",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
@@ -31,16 +31,16 @@
       "sha256": "69723455e31f58f564db2e24c62a1f2bd11d06959134cfb10db8065637eb4d94"
     },
     "noveltree-species-sampling.pdf": {
-      "bytes": 40592,
-      "sha256": "fea036f34b8a23543db187a4843b9dd3f5b00382e43fd5fa131f938875e7c4d0"
+      "bytes": 40819,
+      "sha256": "dc1d4a02f48a0a34896e93d81ab0b5525035ac9df75dadfdbb098322ee3bbb0c"
     },
     "noveltree-species-sampling.png": {
-      "bytes": 378130,
-      "sha256": "fbaf291621ee663d337119a4817256d4444545ea12d4440bd03ac9c9147a6e23"
+      "bytes": 378295,
+      "sha256": "2e0988ee7914f952ad3e3a923c198c724fd860e8a03e80f1a3d3c577abcfe8f2"
     },
     "noveltree-species-sampling.svg": {
-      "bytes": 311825,
-      "sha256": "1f9095979b712d40acd1a11ba6410ef790bc7a6235df976d1b7b3b3733dbe915"
+      "bytes": 311824,
+      "sha256": "a8c97f95d6396d94a5cc4243bcbc7eddc2c529242830de42c429c1bec5d3d4cd"
     }
   },
   "font_sha256": {

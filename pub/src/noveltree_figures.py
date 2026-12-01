@@ -243,7 +243,7 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
             )
     ax_b.set(xlim=(0, depth_b * 2.6), ylim=limits)
     ax_b.axis("off")
-    ax_b.set_title("Re-rooted, corrected names", fontsize=13, loc="left")
+    ax_b.set_title("Re-rooted, updated labels", fontsize=13, loc="left")
     for name, first, last in sections:
         ax_sec.plot([0.06, 0.06], [first - 0.3, last + 0.3], color=dark, lw=1.6)
         ax_sec.text(0.12, (first + last) / 2, name, va="center", fontsize=10)

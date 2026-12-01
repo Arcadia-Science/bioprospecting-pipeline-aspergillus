@@ -1,7 +1,7 @@
 {
   "code": {
     "coverage_figures.py": "16831e4bda215255f588bacbad488afc055f0da862607d28d6a4faeb0e4b99b3",
-    "noveltree_figures.py": "f7f32c805d8b5e8a607a5f2602e7ea0325f945dd9e0b240188baccd8ab9d8901",
+    "noveltree_figures.py": "227d215601e4e73b254614428b5426702d8f8f183e25726343a06d9532e38797",
     "outlier_figures.py": "a1c9745e7f791c164617b42e5ac934ed111e736920c1ee870191b9803cd60d7c",
     "outlier_report.py": "4f9a5ceaeb559014d0b474507e37490d71152b73e2f26da323597babf7d0e87c",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",

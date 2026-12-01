@@ -241,18 +241,20 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
     panel += (
         '<h3>Why were some families not analysed?</h3><p>The recovered NovelTree task command '
         f'required at least <strong>{thresholds["minimum_sequences"]} proteins across '
-        f'{thresholds["minimum_species"]} species</strong> before alignment and tree analysis. '
+        f'{thresholds["minimum_species"]} input proteomes</strong> before alignment '
+        'and tree analysis. '
         f'{selection["excluded_fewer_than_minimum_sequences"]:,} families had too few proteins; '
         f'another {selection["excluded_enough_sequences_but_too_few_species"]:,} had enough '
-        'proteins but too few species. This reproduces every ID in the saved '
+        'proteins but too few input proteomes. This reproduces every ID in the saved '
         f'{selection["reconstructed_eligible_families"]:,}-family core-list union. '
         'Bioprospecting selected its inputs from those available alignments, then applied its '
         '700-member alignment limit (see cohort audit). These exclusions precede domain '
         'eligibility checks and do not indicate failed outlier analyses.</p>'
         '<p>Within the eligible set, families represented in at least '
-        f'{selection["species_tree_minimum_species"]} species with mean copy number no greater '
+        f'{selection["species_tree_minimum_species"]} input proteomes with mean copy number '
+        'no greater '
         f'than {thresholds["species_tree_maximum_mean_copies_in_present_species"]:g} '
-        'among represented species were routed to species-tree inference; the remaining '
+        'among represented proteomes were routed to species-tree inference; the remaining '
         'eligible families went to gene-tree inference. Both groups supplied bioprospecting '
         'inputs. The historical filtering script and command are pinned alongside the data.</p>'
     )
@@ -350,7 +352,7 @@ def build_overview(root: Path, base: dict[str, Path]) -> tuple[dict, str]:
         [
             "Cohort",
             "Families",
-            "Median species / family",
+            "Median input proteomes / family",
             "Median proteins / family",
             "Universal single-copy families",
         ],
