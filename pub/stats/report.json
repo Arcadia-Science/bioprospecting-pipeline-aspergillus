@@ -2318,21 +2318,21 @@
       "asset": "dataset-overview",
       "files": {
         "dataset-overview.pdf": {
-          "bytes": 33129,
-          "sha256": "e4fd7bc9c6666d154d79e9a00cf50a9e338cc6c42ca54c2ffb32e2b84bba9e54"
+          "bytes": 32557,
+          "sha256": "818d86069a1d24370f2dd16ffcab25408690df95740f4488e90687daa1d16bfe"
         },
         "dataset-overview.png": {
-          "bytes": 135118,
-          "sha256": "bfd08c50a76b6ef877b7636756e206548d06284799f8fc5783e601213275ff6d"
+          "bytes": 144312,
+          "sha256": "ee78f950611a34fd26ac91e1dce0489a7a711a5cfe87a015528664bd663db035"
         },
         "dataset-overview.svg": {
-          "bytes": 214486,
-          "sha256": "db096024a390843704e4d2663d50d0d871633bfe94d533836da6853de05ef7dd"
+          "bytes": 201365,
+          "sha256": "b32371944761233d63ce2b19dc752e2fa4d27b4381a1a8c5a5ebad9ada666dbd"
         }
       },
       "label": "Figure 3",
       "main": true,
-      "manifest_sha256": "8b1460ebd1dbaf47bf8fe5338a220140a84aabb3f5ecf4610acdbfa20e2789e1",
+      "manifest_sha256": "5e4993c006b763bf905723e43a5f2b5a6d4fc34f0f266d4b9d192b52cc3d8744",
       "stage": "coverage"
     },
     {
@@ -2374,7 +2374,7 @@
       },
       "label": "Figure 5",
       "main": true,
-      "manifest_sha256": "39375dc15e5ef57e66a4ef7f380ec0e33616efc4405db120c6f531a4991a45e3",
+      "manifest_sha256": "bd81c40339ca527e38b7ddffd4a8c702f8869498e09e42d637ca6fe14d720dfb",
       "stage": "case"
     },
     {
@@ -2456,7 +2456,7 @@
         }
       },
       "label": "Figure S2",
-      "manifest_sha256": "8b1460ebd1dbaf47bf8fe5338a220140a84aabb3f5ecf4610acdbfa20e2789e1",
+      "manifest_sha256": "5e4993c006b763bf905723e43a5f2b5a6d4fc34f0f266d4b9d192b52cc3d8744",
       "stage": "coverage"
     },
     {
@@ -2476,7 +2476,7 @@
         }
       },
       "label": "Figure S3",
-      "manifest_sha256": "8b1460ebd1dbaf47bf8fe5338a220140a84aabb3f5ecf4610acdbfa20e2789e1",
+      "manifest_sha256": "5e4993c006b763bf905723e43a5f2b5a6d4fc34f0f266d4b9d192b52cc3d8744",
       "stage": "coverage"
     },
     {
@@ -2496,7 +2496,7 @@
         }
       },
       "label": "Figure S4",
-      "manifest_sha256": "8b1460ebd1dbaf47bf8fe5338a220140a84aabb3f5ecf4610acdbfa20e2789e1",
+      "manifest_sha256": "5e4993c006b763bf905723e43a5f2b5a6d4fc34f0f266d4b9d192b52cc3d8744",
       "stage": "coverage"
     },
     {
@@ -2596,7 +2596,7 @@
         }
       },
       "label": "Figure S9",
-      "manifest_sha256": "39375dc15e5ef57e66a4ef7f380ec0e33616efc4405db120c6f531a4991a45e3",
+      "manifest_sha256": "bd81c40339ca527e38b7ddffd4a8c702f8869498e09e42d637ca6fe14d720dfb",
       "stage": "case"
     },
     {
@@ -2616,7 +2616,7 @@
         }
       },
       "label": "Figure S10",
-      "manifest_sha256": "39375dc15e5ef57e66a4ef7f380ec0e33616efc4405db120c6f531a4991a45e3",
+      "manifest_sha256": "bd81c40339ca527e38b7ddffd4a8c702f8869498e09e42d637ca6fe14d720dfb",
       "stage": "case"
     },
     {
@@ -2636,7 +2636,7 @@
         }
       },
       "label": "Figure S11",
-      "manifest_sha256": "39375dc15e5ef57e66a4ef7f380ec0e33616efc4405db120c6f531a4991a45e3",
+      "manifest_sha256": "bd81c40339ca527e38b7ddffd4a8c702f8869498e09e42d637ca6fe14d720dfb",
       "stage": "case"
     },
     {
@@ -2656,7 +2656,7 @@
         }
       },
       "label": "Figure S12",
-      "manifest_sha256": "39375dc15e5ef57e66a4ef7f380ec0e33616efc4405db120c6f531a4991a45e3",
+      "manifest_sha256": "bd81c40339ca527e38b7ddffd4a8c702f8869498e09e42d637ca6fe14d720dfb",
       "stage": "case"
     },
     {
@@ -2676,7 +2676,7 @@
         }
       },
       "label": "Figure S13",
-      "manifest_sha256": "39375dc15e5ef57e66a4ef7f380ec0e33616efc4405db120c6f531a4991a45e3",
+      "manifest_sha256": "bd81c40339ca527e38b7ddffd4a8c702f8869498e09e42d637ca6fe14d720dfb",
       "stage": "case"
     },
     {
@@ -2816,7 +2816,7 @@
         }
       },
       "label": "Figure S20",
-      "manifest_sha256": "2aec302dc3410678b615c30fc046fb43860623b2217fce35a31907ed34c842f4",
+      "manifest_sha256": "7c2d2fd648e6542da7b2a29773014e104fbf2e4e853ed2f681ce0261fe5fe169",
       "stage": "contextsummary"
     }
   ],

@@ -6,7 +6,7 @@
     "coverage_report.py": "6e61fe3b3fc2e8b4493d90e150fddee3814bd1e20c271fc67a927e79c75a2512",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "noveltree_figures.py": "5e8834c9099998811fc84f989729a47888273f7816b57ff38b02ad332a276b10",
-    "overview_figure.py": "4e2cfd6b4173ae27073e204c86122c6e9b1c5e10d46692d9a8848423e33a0c19",
+    "overview_figure.py": "7398baf3581bdea98fcb5943f20edb4b2663cac6e2d6e9e5d43f96820b21fce4",
     "plot_export.py": "31deae74003427cb41c83589fe2cd5efff1e4f2c1b3771b4ebdac587d5a4d7b5",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
@@ -57,16 +57,16 @@
       "sha256": "f36797445dfcd3c9fb4614370d140f2c0cc60b9e1159c8954a9d0ec39323f302"
     },
     "dataset-overview.pdf": {
-      "bytes": 33129,
-      "sha256": "e4fd7bc9c6666d154d79e9a00cf50a9e338cc6c42ca54c2ffb32e2b84bba9e54"
+      "bytes": 32557,
+      "sha256": "818d86069a1d24370f2dd16ffcab25408690df95740f4488e90687daa1d16bfe"
     },
     "dataset-overview.png": {
-      "bytes": 135118,
-      "sha256": "bfd08c50a76b6ef877b7636756e206548d06284799f8fc5783e601213275ff6d"
+      "bytes": 144312,
+      "sha256": "ee78f950611a34fd26ac91e1dce0489a7a711a5cfe87a015528664bd663db035"
     },
     "dataset-overview.svg": {
-      "bytes": 214486,
-      "sha256": "db096024a390843704e4d2663d50d0d871633bfe94d533836da6853de05ef7dd"
+      "bytes": 201365,
+      "sha256": "b32371944761233d63ce2b19dc752e2fa4d27b4381a1a8c5a5ebad9ada666dbd"
     }
   },
   "font_sha256": {
