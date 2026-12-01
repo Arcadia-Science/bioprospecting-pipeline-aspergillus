@@ -437,6 +437,7 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
     """One candidate traced from all three screens to construct-level properties."""
     import matplotlib.pyplot as plt
     from Bio import Phylo
+    from matplotlib.patches import ConnectionPatch
     from scipy.stats import rankdata
 
     index = next(i for i, c in enumerate(stats["cases"]) if c["role"] == "agreement")
@@ -586,6 +587,23 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
     arch.tick_params(axis="y", left=False, labelleft=False)
     arch.spines["left"].set_visible(False)
     arch.set_title(f"{case['domain']} dark, other domains light", fontsize=13)
+    for record in marked:
+        accession = record["accession"]
+        row = rows[accession]
+        ax.add_artist(
+            ConnectionPatch(
+                xyA=(depths[tips[accession]], row),
+                xyB=(1, row),
+                coordsA=ax.transData,
+                coordsB=arch.transData,
+                arrowstyle="-",
+                linestyle=(0, (1, 2.5)),
+                linewidth=0.9,
+                color=style["neutral_mid"],
+                clip_on=False,
+                zorder=1,
+            )
+        )
     pairs = evidence[case["og"]]["pairs"]
     involved = pairs.acc_a.eq(focal) | pairs.acc_b.eq(focal)
     ax = fig.add_subplot(low[0, 0])

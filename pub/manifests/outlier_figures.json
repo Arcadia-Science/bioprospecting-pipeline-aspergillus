@@ -1,12 +1,15 @@
 {
+  "analysis_functions": {
+    "analyze": "d6f386894a65d93b3f4feecd3c24c55815b884db49329d7859107221bfa72b49"
+  },
   "code": {
     "coverage_figures.py": "16831e4bda215255f588bacbad488afc055f0da862607d28d6a4faeb0e4b99b3",
-    "noveltree_figures.py": "4806e0a1294eeaabb6de4d8188dfb8b103d404e47a40a247e4c05dda2bea226e",
+    "noveltree_figures.py": "5e8834c9099998811fc84f989729a47888273f7816b57ff38b02ad332a276b10",
     "outlier_figures.py": "a1c9745e7f791c164617b42e5ac934ed111e736920c1ee870191b9803cd60d7c",
-    "outlier_report.py": "5c6ba4da30a8f309437af423c57b7fad83382ae13d4a4d73eb6d407efd4d83ed",
+    "outlier_report.py": "49322b43c386589e743a28c2096cc9e95028593e58687e06f5cf69717ff5c6d7",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
     "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
-    "plot_export.py": "314e4239322a063400b697e94ad56f6aaf903a0e3a96bcfd09f3e5a4814c8bd6",
+    "plot_export.py": "31deae74003427cb41c83589fe2cd5efff1e4f2c1b3771b4ebdac587d5a4d7b5",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },

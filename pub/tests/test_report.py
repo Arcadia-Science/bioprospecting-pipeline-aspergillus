@@ -133,23 +133,61 @@ def test_external_text_is_escaped():
 
 
 def test_saved_stage_checks_stats_and_scientific_code_but_allows_figure_edits(tmp_path):
-    root = tmp_path
+    root = tmp_path / "pub"
     stats = root / "stats/cohort.json"
     analysis = root / "src/cohort.py"
     figure = root / "src/cohort_report.py"
+    shared = tmp_path / "asp-core/asp_core/cohort.py"
+    svg = root / "figures/example.svg"
     write_json(stats, {"total": 8})
     analysis.parent.mkdir()
     analysis.write_text("total = 8\n")
     figure.write_text("title = 'Pairs'\n")
+    shared.parent.mkdir(parents=True)
+    shared.write_text("total = 8\n")
+    svg.parent.mkdir()
+    svg.write_text("<svg></svg>\n")
     write_json(
         root / "manifests/cohort_figures.json",
         {
             "stats_sha256": sha256(stats),
             "code": {analysis.name: sha256(analysis), figure.name: sha256(figure)},
+            "shared_code": {"asp_core.cohort": sha256(shared)},
+            "figure_files": {svg.name: {"sha256": sha256(svg)}},
         },
     )
     figure.write_text("title = 'All pairs'\n")
     assert stage_data(root, "cohort", "cohort", "cohort") == ({"total": 8}, [])
+    svg.write_text("bad figure\n")
+    with pytest.raises(ValueError, match=r"Saved publication input.*figures/example.svg"):
+        stage_data(root, "cohort", "cohort", "cohort")
+    assert stage_data(root, "cohort", "cohort", "cohort", redraw=True) == ({"total": 8}, [])
+    shared.write_text("total = 9\n")
+    with pytest.raises(ValueError, match=r"Saved publication input.*asp_core/cohort.py"):
+        stage_data(root, "cohort", "cohort", "cohort", redraw=True)
     analysis.write_text("total = 9\n")
     with pytest.raises(ValueError, match=r"Saved publication input.*src/cohort.py"):
-        stage_data(root, "cohort", "cohort", "cohort")
+        stage_data(root, "cohort", "cohort", "cohort", redraw=True)
+
+
+def test_saved_stage_checks_analysis_inside_report_module(tmp_path, monkeypatch):
+    from pub.src import outlier_report
+    from pub.src.analysis_provenance import analysis_fingerprints
+
+    stats = tmp_path / "stats/outliers.json"
+    write_json(stats, {"total": 8})
+    write_json(
+        tmp_path / "manifests/outlier_figures.json",
+        {
+            "stats_sha256": sha256(stats),
+            "code": {},
+            "analysis_functions": analysis_fingerprints("outliers"),
+        },
+    )
+
+    def changed_analysis(root, base):
+        return {"total": 9}
+
+    monkeypatch.setattr(outlier_report, "analyze", changed_analysis)
+    with pytest.raises(ValueError, match="analysis code changed for outliers"):
+        stage_data(tmp_path, "outliers", "outlier", "outliers", redraw=True)

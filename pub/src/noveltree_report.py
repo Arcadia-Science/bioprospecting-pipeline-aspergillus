@@ -5,18 +5,17 @@ import base64
 import csv
 import hashlib
 import html
-import importlib.metadata
-import inspect
 import io
 import json
-import platform
 from pathlib import Path
 
 import numpy as np
 from asp_core.artifacts import sha256
 
+from .analysis_provenance import analysis_fingerprints
 from .noveltree import analyze
 from .noveltree_figures import FIGURE_IDS, make_figures
+from .plot_export import figure_provenance
 from .selection import audit_selection
 from .sources import offline_noveltree, species_tree_evidence, write_json
 
@@ -188,13 +187,6 @@ def render_overview(root, stats, annotations, lock, *, plot_inputs=None):
         config, data = plot_inputs
         rendered = make_figures(root / "figures", config, stats, data, annotations)
         source_names = list(lock["sources"])
-        environment = {
-            name: importlib.metadata.version(name)
-            for name in ("matplotlib", "numpy", "biopython", "fonttools")
-        }
-        environment["python"] = platform.python_version()
-        from . import style as shared_style
-
         manifest = {
             "schema_version": 1,
             "unit": "OG for family figures; species for tree/protein-ID tracks",
@@ -214,12 +206,8 @@ def render_overview(root, stats, annotations, lock, *, plot_inputs=None):
                     "selection.py",
                 )
             },
-            "environment": environment,
-            "shared_style_sha256": sha256(Path(inspect.getfile(shared_style))),
-            "style_assets": shared_style.asset_hashes(),
-            "font_sha256": {
-                p.name: sha256(p) for p in (shared_style.ASSETS / "fonts").glob("*.ttf")
-            },
+            "analysis_functions": analysis_fingerprints("noveltree"),
+            **figure_provenance(),
             "figure_files": {
                 p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in rendered["files"]
             },
@@ -306,9 +294,7 @@ def render_overview(root, stats, annotations, lock, *, plot_inputs=None):
         "quartets support the split (SpeciesRax quartet support; one-third is no signal). "
         "Shading alternates between sections. Bold names carry a short note on why the "
         "species is well known. Bars show input protein IDs per proteome, split into IDs "
-        "assigned to an inferred family and unassigned IDs, and the number of the "
-        f"{stats['cohorts']['all_families']['families']:,} inferred families in which each "
-        "proteome has at least one protein. A. = Aspergillus.",
+        "assigned to an inferred family and unassigned IDs. A. = Aspergillus.",
     ]
     for name, caption in zip(FIGURE_IDS, captions, strict=True):
         svg = root / "figures" / f"{name}.svg"

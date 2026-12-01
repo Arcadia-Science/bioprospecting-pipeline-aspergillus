@@ -9,6 +9,7 @@ from asp_core.artifacts import sha256
 
 from .cohort import METRICS, PATTERNS, analyze
 from .noveltree_figures import save
+from .plot_export import figure_provenance
 from .sources import write_json
 from .style import arcadia_style
 
@@ -260,7 +261,7 @@ def render_cohort(root, stats, exports, *, redraw=False):
 
     if redraw:
         files = make_figures(root, stats)
-        style = json.loads((root / "manifests/noveltree_figures.json").read_text())
+        style = figure_provenance()
         manifest = dict(
             schema_version=1,
             inputs=stats["inputs"],

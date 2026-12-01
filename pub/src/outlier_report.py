@@ -16,11 +16,13 @@ from asp_core import artifacts, features, thresholds
 from asp_core.artifacts import sha256
 from aspergillus_bioutility.lib import patristic_peripherality, structural_peripherality, triage
 
+from .analysis_provenance import analysis_fingerprints
 from .coverage_figures import LABELS
 from .coverage_sources import read_lock as coverage_lock
 from .outlier_figures import FIGURES, make_outlier_figures
 from .outlier_sources import offline_outliers
 from .outliers import MODALITIES, summarize, summarize_drivers, validate_sources
+from .plot_export import figure_provenance
 from .sources import cache_path, verify, write_json
 
 
@@ -121,12 +123,13 @@ def render_outliers(root, stats, *, cross=None):
     export = root / "exports/outlier-memberships.csv.gz"
     if cross is not None:
         files = make_outlier_figures(root / "figures", stats, cross)
-        style = json.loads((root / "manifests/noveltree_figures.json").read_text())
+        style = figure_provenance()
         manifest = {
             "schema_version": 1,
             "source_lock_sha256": sha256(root / "manifests/outlier_sources.json"),
             "coverage_source_lock_sha256": sha256(root / "manifests/coverage_sources.json"),
             "stats_sha256": sha256(root / "stats/outliers.json"),
+            "analysis_functions": analysis_fingerprints("outliers"),
             "ledger_sha256": sha256(export),
             "code": {
                 name: sha256(root / "src" / name)

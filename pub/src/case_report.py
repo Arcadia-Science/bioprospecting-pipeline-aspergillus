@@ -5,7 +5,6 @@ import base64
 import html
 import importlib.metadata
 import inspect
-import json
 from pathlib import Path
 
 from asp_core import artifacts, cohort, layout, properties
@@ -15,6 +14,7 @@ from aspergillus_bioutility.lib import domain_properties, structure_properties
 from .case_figures import FIGURES, make_case_figures
 from .case_sources import explorer_module
 from .cases import analyze_cases
+from .plot_export import figure_provenance
 from .sources import write_json
 
 CAPTIONS = (
@@ -54,7 +54,8 @@ CAPTIONS = (
     "protein. Rerooting preserves pairwise distances and does not infer "
     "an evolutionary origin. Beside each tip, the full protein (grey line) with its saved "
     "domain coordinates: the screened domain in dark grey (lime for the focal protein) and "
-    "other assigned domains in light grey. Architecture is shown for the physicochemical "
+    "other assigned domains in light grey. Dotted guides connect the highlighted tips to their "
+    "architecture rows. Architecture is shown for the physicochemical "
     "cohort. The short-domain tips have evolutionary-distance scores and lack "
     "physicochemical and structural scores. The full-length warning in A–C flags an "
     "atypical parent protein length. "
@@ -228,7 +229,7 @@ def build_cases(root):
 def render_cases(root, stats, exports, *, plot_inputs=None):
     if plot_inputs is not None:
         files = make_case_figures(root / "figures", stats, *plot_inputs)
-        style = json.loads((root / "manifests/noveltree_figures.json").read_text())
+        style = figure_provenance()
         manifest = dict(
             schema_version=1,
             source_lock_sha256=sha256(root / "manifests/case_sources.json"),

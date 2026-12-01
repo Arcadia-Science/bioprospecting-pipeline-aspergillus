@@ -713,6 +713,26 @@ L 60 293.37182
 z
 " style="fill: #fef7f1"/>
    </g>
+   <g id="patch_9">
+    <path d="M 264.688791 715.742601 
+Q 410.197364 715.742601 555.705936 715.742601 
+" style="fill: none; stroke-dasharray: 0.9,2.25; stroke-dashoffset: 0; stroke: #8f8885; stroke-width: 0.9; stroke-linecap: round"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 272.08897 365.77824 
+Q 413.897453 365.77824 555.705936 365.77824 
+" style="fill: none; stroke-dasharray: 0.9,2.25; stroke-dashoffset: 0; stroke: #8f8885; stroke-width: 0.9; stroke-linecap: round"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 189.79911 353.710503 
+Q 372.752523 353.710503 555.705936 353.710503 
+" style="fill: none; stroke-dasharray: 0.9,2.25; stroke-dashoffset: 0; stroke: #8f8885; stroke-width: 0.9; stroke-linecap: round"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 257.1915 546.794289 
+Q 406.448718 546.794289 555.705936 546.794289 
+" style="fill: none; stroke-dasharray: 0.9,2.25; stroke-dashoffset: 0; stroke: #8f8885; stroke-width: 0.9; stroke-linecap: round"/>
+   </g>
    <g id="matplotlib.axis_7">
     <g id="xtick_9">
      <g id="line2d_9">
@@ -1264,7 +1284,7 @@ L 264.012605 739.878074
      <use xlink:href="#m6d39a3e2d2" x="189.79911" y="353.710503" style="fill: #b9afa7; stroke: #f7b846; stroke-width: 0.8"/>
     </g>
    </g>
-   <g id="patch_9">
+   <g id="patch_13">
     <path d="M 60 761.6 
 L 537.200182 761.6 
 " style="fill: none; stroke: #43413f; stroke-width: 0.75; stroke-linejoin: miter; stroke-linecap: square"/>
@@ -1284,7 +1304,7 @@ L 537.200182 761.6
      <use xlink:href="#mf5af5cc739" x="272.08897" y="365.77824" style="fill: #97cd78; stroke: #596f74; stroke-width: 0.8"/>
     </g>
    </g>
-   <g id="patch_10">
+   <g id="patch_14">
     <path d="M 270.681906 715.742601 
 Q 268.684689 715.742601 266.687472 715.742601 
 " style="fill: none; stroke: #8f8885; stroke-width: 0.6; stroke-linecap: round"/>
@@ -1293,7 +1313,7 @@ Q 268.684689 715.742601 266.687472 715.742601
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(274.688791 712.250179)">A0A0L1J6Z9</text>
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(274.688791 727.424085)">Central comparator</text>
    </g>
-   <g id="patch_11">
+   <g id="patch_15">
     <path d="M 284.82791 371.018292 
 Q 279.383693 368.778861 273.939475 366.539429 
 " style="fill: none; stroke: #8f8885; stroke-width: 0.6; stroke-linecap: round"/>
@@ -1302,7 +1322,7 @@ Q 279.383693 368.778861 273.939475 366.539429
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(282.08897 384.397771)">A0A1L9U1Q5</text>
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(282.08897 399.681365)">Focal protein</text>
    </g>
-   <g id="patch_12">
+   <g id="patch_16">
     <path d="M 207.669619 348.2903 
 Q 199.692025 350.709939 191.714431 353.129578 
 " style="fill: none; stroke: #8f8885; stroke-width: 0.6; stroke-linecap: round"/>
@@ -1311,7 +1331,7 @@ Q 199.692025 350.709939 191.714431 353.129578
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(199.79911 327.546441)">A0A5N5WFZ2</text>
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(199.79911 342.830034)">Full-length warning</text>
    </g>
-   <g id="patch_13">
+   <g id="patch_17">
     <path d="M 263.196582 546.794289 
 Q 261.195377 546.794289 259.194171 546.794289 
 " style="fill: none; stroke: #8f8885; stroke-width: 0.6; stroke-linecap: round"/>
@@ -1325,7 +1345,7 @@ Q 261.195377 546.794289 259.194171 546.794289
    </g>
   </g>
   <g id="axes_5">
-   <g id="patch_14">
+   <g id="patch_18">
     <path d="M 555.04332 761.6 
 L 970 761.6 
 L 970 293.37182 
@@ -1795,7 +1815,7 @@ z
     </g>
    </g>
    <g id="matplotlib.axis_10"/>
-   <g id="patch_15">
+   <g id="patch_19">
     <path d="M 555.04332 761.6 
 L 970 761.6 
 " style="fill: none; stroke: #43413f; stroke-width: 0.75; stroke-linejoin: miter; stroke-linecap: square"/>
@@ -1814,7 +1834,7 @@ L 970 761.6
    </g>
   </g>
   <g id="axes_6">
-   <g id="patch_16">
+   <g id="patch_20">
     <path d="M 87.415304 1088.85 
 L 319.465304 1088.85 
 L 319.465304 856.8 
@@ -2509,12 +2529,12 @@ L -3.6 0
      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle; fill: #43413f" x="46.391476" y="972.825" transform="rotate(-90 46.391476 972.825)">Pairwise TM-score</text>
     </g>
    </g>
-   <g id="patch_17">
+   <g id="patch_21">
     <path d="M 87.415304 1088.85 
 L 87.415304 856.8 
 " style="fill: none; stroke: #43413f; stroke-width: 0.75; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
-   <g id="patch_18">
+   <g id="patch_22">
     <path d="M 87.415304 1088.85 
 L 319.465304 1088.85 
 " style="fill: none; stroke: #43413f; stroke-width: 0.75; stroke-linejoin: miter; stroke-linecap: square"/>
@@ -2543,7 +2563,7 @@ L 319.465304 1088.85
    </g>
   </g>
   <g id="axes_7">
-   <g id="patch_19">
+   <g id="patch_23">
     <path d="M 602.204349 1088.85 
 L 970 1088.85 
 L 970 856.8 
@@ -2744,12 +2764,12 @@ L 647.311363 856.8
 L 924.892986 856.8 
 " clip-path="url(#p0e43eccab5)" style="fill: none; stroke-dasharray: 2.96,1.28; stroke-dashoffset: 0; stroke: #b9afa7; stroke-width: 0.8"/>
    </g>
-   <g id="patch_20">
+   <g id="patch_24">
     <path d="M 602.204349 1088.85 
 L 602.204349 856.8 
 " style="fill: none; stroke: #43413f; stroke-width: 0.75; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
-   <g id="patch_21">
+   <g id="patch_25">
     <path d="M 602.204349 1088.85 
 L 970 1088.85 
 " style="fill: none; stroke: #43413f; stroke-width: 0.75; stroke-linejoin: miter; stroke-linecap: square"/>

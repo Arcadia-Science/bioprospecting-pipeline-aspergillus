@@ -4,7 +4,6 @@ from __future__ import annotations
 import base64
 import importlib.metadata
 import inspect
-import json
 from pathlib import Path
 
 from asp_core.artifacts import sha256
@@ -12,6 +11,7 @@ from asp_core.artifacts import sha256
 from .downstream import analyze
 from .downstream_figures import FIGURES, make_figures
 from .outlier_figures import LABELS
+from .plot_export import figure_provenance
 from .sources import write_json
 
 
@@ -25,7 +25,7 @@ def render_downstream(root, stats, exports, *, pairs=None):
 
     if pairs is not None:
         files = make_figures(root, stats, pairs)
-        style = json.loads((root / "manifests/noveltree_figures.json").read_text())
+        style = figure_provenance()
         from asp_core import cohort
         from aspergillus_bioutility.lib import tm_scores
 

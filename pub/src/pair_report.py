@@ -4,7 +4,6 @@ from __future__ import annotations
 import base64
 import importlib.metadata
 import inspect
-import json
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +12,7 @@ from asp_core.artifacts import sha256
 from .case_sources import explorer_module
 from .noveltree_figures import save
 from .pairs import analyze_pairs
+from .plot_export import figure_provenance
 from .sources import write_json
 from .style import arcadia_style
 
@@ -168,7 +168,7 @@ def render_pairs(root, stats, examples, context_stats, context_example, exports,
 
         files = make_figure(root, examples)
         files += make_figure(root, [context_example], CONTEXT_FIGURE, full_confidence=True)
-        style = json.loads((root / "manifests/noveltree_figures.json").read_text())
+        style = figure_provenance()
         manifest = dict(
             schema_version=1,
             inputs={

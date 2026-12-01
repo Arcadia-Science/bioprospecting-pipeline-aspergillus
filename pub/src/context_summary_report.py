@@ -4,7 +4,6 @@ from __future__ import annotations
 import base64
 import importlib.metadata
 import inspect
-import json
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +12,7 @@ from asp_core.artifacts import sha256
 from .case_sources import explorer_module
 from .context_summary import PROPERTIES, analyze
 from .noveltree_figures import save
+from .plot_export import figure_provenance
 from .sources import write_json
 from .style import arcadia_style, contrast_text
 
@@ -141,7 +141,7 @@ def render_context_summary(root, stats, exports, *, redraw=False):
         from aspergillus_bioutility.lib import domain_properties
 
         files = make_figure(root, stats)
-        style = json.loads((root / "manifests/noveltree_figures.json").read_text())
+        style = figure_provenance()
         manifest = dict(
             schema_version=1,
             inputs=stats["inputs"],

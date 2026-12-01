@@ -8,7 +8,6 @@ import html
 import importlib.metadata
 import inspect
 import io
-import json
 from pathlib import Path
 
 from asp_core import artifacts, context
@@ -17,6 +16,7 @@ from asp_core.artifacts import sha256
 from .coverage import MODALITIES, STATES, analyze_coverage
 from .coverage_figures import FIGURES, LABELS, make_coverage_figures
 from .coverage_sources import offline_coverage
+from .plot_export import figure_provenance
 from .sources import offline_noveltree, write_json
 
 
@@ -46,7 +46,7 @@ def render_coverage(root, stats, audit, *, plot_inputs=None):
         files = make_coverage_figures(root / "figures", stats, ledger, audit)
         files += make_overview(root, stats)
         # The NovelTree build uses the same strict Arcadia environment and fonts.
-        style = json.loads((root / "manifests/noveltree_figures.json").read_text())
+        style = figure_provenance()
         manifest = {
             "schema_version": 1,
             "source_lock_sha256": sha256(root / "manifests/coverage_sources.json"),

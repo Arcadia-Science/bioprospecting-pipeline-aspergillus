@@ -12,6 +12,7 @@ from asp_core.artifacts import sha256
 
 from .fullcontext import PROPERTIES, analyze
 from .noveltree_figures import save
+from .plot_export import figure_provenance
 from .sources import write_json
 from .style import arcadia_style
 
@@ -216,7 +217,7 @@ def render_fullcontext(root, stats, exports, *, members=None):
 
     if members is not None:
         files = make_figure(root, stats, members)
-        style = json.loads((root / "manifests/noveltree_figures.json").read_text())
+        style = figure_provenance()
         manifest = dict(
             schema_version=1,
             inputs={

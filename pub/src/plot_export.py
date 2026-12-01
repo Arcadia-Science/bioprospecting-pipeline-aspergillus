@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 import base64
+import importlib.metadata
 import io
+import platform
 import re
 import textwrap
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from asp_core.artifacts import sha256
+
+from . import style
 from .style import ASSETS, BACKGROUND, FONT_SPECS, apply_plot_style, style_plot_text
 
 # Native point dimensions. Dense plots gain space rather than smaller labels.
@@ -39,6 +44,21 @@ HEIGHTS = {
     "domain-context-contrast": 460,
     "domain-full-cohort-summary": 850,
 }
+
+
+def figure_provenance():
+    """Describe the active renderer and assets when a figure is drawn."""
+    environment = {
+        name: importlib.metadata.version(name)
+        for name in ("matplotlib", "numpy", "biopython", "fonttools")
+    }
+    environment["python"] = platform.python_version()
+    return {
+        "environment": environment,
+        "shared_style_sha256": sha256(Path(style.__file__)),
+        "style_assets": style.asset_hashes(),
+        "font_sha256": {path.name: sha256(path) for path in (style.ASSETS / "fonts").glob("*.ttf")},
+    }
 
 
 def embedded_svg_fonts(fig):

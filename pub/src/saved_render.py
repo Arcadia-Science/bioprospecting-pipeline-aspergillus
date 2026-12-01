@@ -7,6 +7,7 @@ from pathlib import Path
 from asp_core.artifacts import sha256
 
 from . import report
+from .analysis_provenance import analysis_fingerprints, shared_analysis_path
 from .sources import cache_path, species_tree_evidence, supplement_lock, validate_lock, verify
 
 # Configuration stem, figure manifest stem, statistics stem, build record key.
@@ -50,7 +51,7 @@ def require_digest(root, name, digest):
     return path
 
 
-def stage_data(root, stage, manifest_name, statistics):
+def stage_data(root, stage, manifest_name, statistics, *, redraw=False):
     manifest = read_json(root / f"manifests/{manifest_name}_figures.json")
     stats = read_json(require_digest(root, f"stats/{statistics}.json", manifest["stats_sha256"]))
     exports = list(manifest.get("exports", {}))
@@ -60,6 +61,21 @@ def stage_data(root, stage, manifest_name, statistics):
     for name, digest in manifest["code"].items():
         if name not in PRESENTATION_FILES and not name.endswith(("_report.py", "_figures.py")):
             require_digest(root, f"src/{name}", digest)
+    for name, digest in manifest.get("shared_code", {}).items():
+        require_digest(root.parent, shared_analysis_path(name), digest)
+    fingerprints = analysis_fingerprints(stage)
+    if fingerprints:
+        if "analysis_functions" not in manifest:
+            name = f"{manifest_name}_report.py"
+            require_digest(root, f"src/{name}", manifest["code"][name])
+        elif manifest["analysis_functions"] != fingerprints:
+            raise ValueError(
+                f"Saved publication analysis code changed for {stage}. Run build first."
+            )
+
+    if not redraw:
+        for name, metadata in manifest.get("figure_files", {}).items():
+            require_digest(root, f"figures/{name}", metadata["sha256"])
 
     if "config_sha256" in manifest:
         require_digest(root, f"config/{stage}.json", manifest["config_sha256"])
@@ -255,7 +271,7 @@ def render(root: Path, figure_stages=()):
 
     # Validate all inputs before writing any figures or HTML.
     saved = {
-        stage: stage_data(root, stage, manifest, stats)
+        stage: stage_data(root, stage, manifest, stats, redraw=stage in requested)
         for stage, manifest, stats, _ in STAGES
         if stage in configured
     }

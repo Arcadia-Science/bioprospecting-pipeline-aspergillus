@@ -1,11 +1,16 @@
 {
+  "analysis_functions": {
+    "build_overview": "882dd6e54565f438bf3930dfde30b179e6bcc9264281157dcdc3082836a68ac9",
+    "quartet_support": "421fc7d8a294a600be2bf82fe315534def19fad29071144e390c521803aaf547",
+    "reroot_for_display": "dd4a0198273a95851f38e5748963fd80a97e7f1018d40dc75af6945b41fdb134"
+  },
   "base_source_lock_sha256": "9e77b70a250205e6728b0a62df7ee374e1bc1c4499785a5d2069da6e3167dec3",
   "code": {
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
-    "noveltree_figures.py": "4806e0a1294eeaabb6de4d8188dfb8b103d404e47a40a247e4c05dda2bea226e",
-    "noveltree_report.py": "0b8e30be0baceb7eb5ff40bf1a19c1a5a415b5cf9a6486f76219d562ac91a465",
-    "plot_export.py": "314e4239322a063400b697e94ad56f6aaf903a0e3a96bcfd09f3e5a4814c8bd6",
+    "noveltree_figures.py": "5e8834c9099998811fc84f989729a47888273f7816b57ff38b02ad332a276b10",
+    "noveltree_report.py": "9c336c920208414306c3cf2808e1dcb65cf9a3354edee0fc8de237c01faae220",
+    "plot_export.py": "31deae74003427cb41c83589fe2cd5efff1e4f2c1b3771b4ebdac587d5a4d7b5",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
@@ -31,16 +36,16 @@
       "sha256": "69723455e31f58f564db2e24c62a1f2bd11d06959134cfb10db8065637eb4d94"
     },
     "noveltree-species-sampling.pdf": {
-      "bytes": 40819,
-      "sha256": "dc1d4a02f48a0a34896e93d81ab0b5525035ac9df75dadfdbb098322ee3bbb0c"
+      "bytes": 38142,
+      "sha256": "889a2eb2f0f25ac2555d8f49e24f22c3f27f6f99937a44ca89bd0015c6d4a974"
     },
     "noveltree-species-sampling.png": {
-      "bytes": 378295,
-      "sha256": "2e0988ee7914f952ad3e3a923c198c724fd860e8a03e80f1a3d3c577abcfe8f2"
+      "bytes": 375885,
+      "sha256": "8acf788910219868befe5641e303c76de3e2aeca6fa09450717e180948ea9a4e"
     },
     "noveltree-species-sampling.svg": {
-      "bytes": 311824,
-      "sha256": "a8c97f95d6396d94a5cc4243bcbc7eddc2c529242830de42c429c1bec5d3d4cd"
+      "bytes": 289628,
+      "sha256": "0cf68eb1342e858ec4062b280ed133ae2bcb3caf23cda0ea3b5e453dba47c4ca"
     }
   },
   "font_sha256": {
