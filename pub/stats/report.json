@@ -1798,7 +1798,7 @@
       "format": "integer",
       "pointer": "/coverage/resolved_baseline/gate_passing_orthogroups/median",
       "source": "repeatedtaxa.json",
-      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
+      "source_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
       "value": 7577
     },
     "rt_control_families": {
@@ -1806,7 +1806,7 @@
       "format": "integer",
       "pointer": "/coverage/matched_removals/gate_passing_orthogroups/median",
       "source": "repeatedtaxa.json",
-      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
+      "source_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
       "value": 7459
     },
     "rt_control_flag_change": {
@@ -1814,7 +1814,7 @@
       "format": "percentage1",
       "pointer": "/structural_pilot/scenarios/matched_removals/flag_change_fraction/0.5",
       "source": "repeatedtaxa.json",
-      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
+      "source_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
       "value": 0.01761546723952739
     },
     "rt_domain_gravy_between": {
@@ -1822,7 +1822,7 @@
       "format": "decimal3",
       "pointer": "/agreement/properties/domain_gravy_kyte_doolittle/between_stratum_median/0.5",
       "source": "repeatedtaxa.json",
-      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
+      "source_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
       "value": 0.04025201213880464
     },
     "rt_domain_gravy_within": {
@@ -1830,7 +1830,7 @@
       "format": "decimal3",
       "pointer": "/agreement/properties/domain_gravy_kyte_doolittle/within_stratum_median/0.5",
       "source": "repeatedtaxa.json",
-      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
+      "source_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
       "value": 0.007420196856816552
     },
     "rt_domain_pi_between": {
@@ -1838,7 +1838,7 @@
       "format": "decimal3",
       "pointer": "/agreement/properties/domain_isoelectric_point/between_stratum_median/0.5",
       "source": "repeatedtaxa.json",
-      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
+      "source_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
       "value": 0.22366142272949308
     },
     "rt_domain_pi_within": {
@@ -1846,7 +1846,7 @@
       "format": "decimal3",
       "pointer": "/agreement/properties/domain_isoelectric_point/within_stratum_median/0.5",
       "source": "repeatedtaxa.json",
-      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
+      "source_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
       "value": 0.004319763183595171
     },
     "rt_ogs": {
@@ -1854,7 +1854,7 @@
       "format": "integer",
       "pointer": "/agreement/counts/orthogroups",
       "source": "repeatedtaxa.json",
-      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
+      "source_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
       "value": 5803
     },
     "rt_one_per_species_families": {
@@ -1862,7 +1862,7 @@
       "format": "integer",
       "pointer": "/coverage/one_per_species/gate_passing_orthogroups/median",
       "source": "repeatedtaxa.json",
-      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
+      "source_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
       "value": 7455
     },
     "rt_pilot_flag_change": {
@@ -1870,7 +1870,7 @@
       "format": "percentage1",
       "pointer": "/structural_pilot/scenarios/one_per_species/flag_change_fraction/0.5",
       "source": "repeatedtaxa.json",
-      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
+      "source_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
       "value": 0.025012437628948947
     },
     "rt_pilot_groups": {
@@ -1878,7 +1878,7 @@
       "format": "integer",
       "pointer": "/structural_pilot/groups_replayed",
       "source": "repeatedtaxa.json",
-      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
+      "source_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
       "value": 24
     },
     "rt_pilot_scores": {
@@ -1886,7 +1886,7 @@
       "format": "integer",
       "pointer": "/structural_pilot/scores_replayed",
       "source": "repeatedtaxa.json",
-      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
+      "source_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
       "value": 873
     },
     "rt_representative_trials": {
@@ -1894,7 +1894,7 @@
       "format": "integer",
       "pointer": "/coverage/one_per_species/trials",
       "source": "repeatedtaxa.json",
-      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
+      "source_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
       "value": 192
     },
     "rt_strata": {
@@ -1902,7 +1902,7 @@
       "format": "integer",
       "pointer": "/agreement/counts/strata",
       "source": "repeatedtaxa.json",
-      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
+      "source_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
       "value": 8107
     },
     "rt_taxa": {
@@ -1910,7 +1910,7 @@
       "format": "integer",
       "pointer": "/taxonomy/resolved_taxa",
       "source": "repeatedtaxa.json",
-      "source_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
+      "source_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
       "value": 80
     },
     "sp_calibration_shared": {
@@ -2628,7 +2628,7 @@
         }
       },
       "label": "Figure S3",
-      "manifest_sha256": "9043b0c909532a8a6770831f3eb2857c27d56e1e92944e61f0146792d1df3b3b",
+      "manifest_sha256": "2b48ab5d4e3131056ba744b0e67474b21fcefeed070985a41506d714badf0816",
       "stage": "repeatedtaxa"
     },
     {
@@ -2648,7 +2648,7 @@
         }
       },
       "label": "Figure S4",
-      "manifest_sha256": "9043b0c909532a8a6770831f3eb2857c27d56e1e92944e61f0146792d1df3b3b",
+      "manifest_sha256": "2b48ab5d4e3131056ba744b0e67474b21fcefeed070985a41506d714badf0816",
       "stage": "repeatedtaxa"
     }
   ],

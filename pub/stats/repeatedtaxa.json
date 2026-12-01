@@ -10,13 +10,27 @@
         },
         "between_pair_contributions": 243224,
         "strata": 6271,
+        "whole_group_ranges": {
+          "domain_gravy_kyte_doolittle": 0.2659777424483306,
+          "domain_isoelectric_point": 1.8508480072021474,
+          "full_gravy_kyte_doolittle": 0.21906338831979855,
+          "full_isoelectric_point": 1.6995994567871104
+        },
+        "within_assemblies": 2,
         "within_medians": {
           "domain_gravy_kyte_doolittle": 0.0,
           "domain_isoelectric_point": 0.0,
           "full_gravy_kyte_doolittle": 0.0010649221751628524,
           "full_isoelectric_point": 0.0
         },
-        "within_pairs": 6271
+        "within_pairs": 6271,
+        "within_proteins": 9085,
+        "within_ranges": {
+          "domain_gravy_kyte_doolittle": 0.0,
+          "domain_isoelectric_point": 0.0,
+          "full_gravy_kyte_doolittle": 0.0010649221751628524,
+          "full_isoelectric_point": 0.0
+        }
       },
       "Aspergillus luchuensis": {
         "anchored_between_medians": {
@@ -27,13 +41,27 @@
         },
         "between_pair_contributions": 237966,
         "strata": 5998,
+        "whole_group_ranges": {
+          "domain_gravy_kyte_doolittle": 0.2653425039549472,
+          "domain_isoelectric_point": 1.8238494873046873,
+          "full_gravy_kyte_doolittle": 0.21955352725044014,
+          "full_isoelectric_point": 1.7030965805053695
+        },
+        "within_assemblies": 2,
         "within_medians": {
           "domain_gravy_kyte_doolittle": 0.004850166570568276,
           "domain_isoelectric_point": 0.0,
           "full_gravy_kyte_doolittle": 0.005320357211163584,
           "full_isoelectric_point": 0.018842124938964755
         },
-        "within_pairs": 5998
+        "within_pairs": 5998,
+        "within_proteins": 8774,
+        "within_ranges": {
+          "domain_gravy_kyte_doolittle": 0.004850166570568276,
+          "domain_isoelectric_point": 0.0,
+          "full_gravy_kyte_doolittle": 0.005320357211163584,
+          "full_isoelectric_point": 0.018842124938964755
+        }
       },
       "Aspergillus niger": {
         "anchored_between_medians": {
@@ -44,13 +72,27 @@
         },
         "between_pair_contributions": 437904,
         "strata": 7156,
+        "whole_group_ranges": {
+          "domain_gravy_kyte_doolittle": 0.2694318508312925,
+          "domain_isoelectric_point": 1.8731246948242197,
+          "full_gravy_kyte_doolittle": 0.22097859558247185,
+          "full_isoelectric_point": 1.710887718200682
+        },
+        "within_assemblies": 4,
         "within_medians": {
           "domain_gravy_kyte_doolittle": 0.010149879877290581,
           "domain_isoelectric_point": 0.03525438308715856,
           "full_gravy_kyte_doolittle": 0.007898894154818314,
           "full_isoelectric_point": 0.05394020080566442
         },
-        "within_pairs": 31943
+        "within_pairs": 31943,
+        "within_proteins": 17915,
+        "within_ranges": {
+          "domain_gravy_kyte_doolittle": 0.01563541148375109,
+          "domain_isoelectric_point": 0.052945518493652255,
+          "full_gravy_kyte_doolittle": 0.011782303842501798,
+          "full_isoelectric_point": 0.08037033081054634
+        }
       },
       "Aspergillus tubingensis": {
         "anchored_between_medians": {
@@ -61,13 +103,27 @@
         },
         "between_pair_contributions": 243818,
         "strata": 6141,
+        "whole_group_ranges": {
+          "domain_gravy_kyte_doolittle": 0.26566683008720715,
+          "domain_isoelectric_point": 1.826009368896484,
+          "full_gravy_kyte_doolittle": 0.21997845785031142,
+          "full_isoelectric_point": 1.7143207550048825
+        },
+        "within_assemblies": 2,
         "within_medians": {
           "domain_gravy_kyte_doolittle": 0.007520891364902527,
           "domain_isoelectric_point": 0.004603958129882457,
           "full_gravy_kyte_doolittle": 0.0067563985624186085,
           "full_isoelectric_point": 0.03919677734375071
         },
-        "within_pairs": 6141
+        "within_pairs": 6141,
+        "within_proteins": 9019,
+        "within_ranges": {
+          "domain_gravy_kyte_doolittle": 0.007520891364902527,
+          "domain_isoelectric_point": 0.004603958129882457,
+          "full_gravy_kyte_doolittle": 0.0067563985624186085,
+          "full_isoelectric_point": 0.03919677734375071
+        }
       }
     },
     "counts": {

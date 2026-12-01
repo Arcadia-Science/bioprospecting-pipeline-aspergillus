@@ -14,7 +14,7 @@ from pub.src.repeated_taxa import (
     retained_coverage,
 )
 from pub.src.repeated_taxa_pilot import compare_scores, structural_scores
-from pub.src.repeated_taxa_report import FIGURES
+from pub.src.repeated_taxa_report import FIGURES, taxon_range_table
 
 
 def test_representative_choices_and_controls_keep_equal_section_counts():
@@ -100,6 +100,11 @@ def test_pairs_match_section_and_exact_group_and_exclude_unresolved_flag_copies(
     assert set(strata.group_range) == {8}
     assert stats["counts"]["whole_group_proteins"] == 4
     assert stats["counts"]["whole_group_proteomes"] == 4
+    taxon_stats = stats["by_taxon"]["A"]
+    assert taxon_stats["within_assemblies"] == 2
+    assert taxon_stats["within_proteins"] == 2
+    assert set(taxon_stats["within_ranges"].values()) == {1}
+    assert set(taxon_stats["whole_group_ranges"].values()) == {8}
     assert stats["flags"]["structural"]["within"]["one_flagged"] == 1
     assert stats["flags"]["structural"]["between"]["jointly_scored"] == 2
 
@@ -115,6 +120,8 @@ def test_pairs_match_section_and_exact_group_and_exclude_unresolved_flag_copies(
     assert stats["counts"]["within_pairs"] == 2
     assert stats["counts"]["within_proteins"] == 2
     assert stats["counts"]["between_proteins"] == 3
+    assert stats["by_taxon"]["A"]["within_proteins"] == 2
+    assert stats["by_taxon"]["A"]["strata"] == 2
 
 
 def test_structural_score_replay_holds_saved_length_status_fixed():
@@ -168,3 +175,15 @@ def test_committed_repeated_taxa_snapshot_reconciles():
     expected = int(np.prod(list(stats["taxonomy"]["repeated_taxa"].values())))
     assert coverage["one_per_species"]["trials"] == coverage["matched_removals"]["trials"]
     assert coverage["one_per_species"]["trials"] == expected
+
+    by_taxon = stats["agreement"]["by_taxon"]
+    assert (
+        sum(row["within_pairs"] for row in by_taxon.values())
+        == (stats["agreement"]["counts"]["within_pairs"])
+    )
+    for name, row in by_taxon.items():
+        assert 2 <= row["within_assemblies"] <= stats["taxonomy"]["repeated_taxa"][name]
+        assert all(row["within_ranges"][p] <= row["whole_group_ranges"][p] for p in PROPERTIES)
+    table = taxon_range_table(stats)
+    assert table.count("<tr>") == 1 + len(by_taxon)
+    assert "Zero matched domain groups" in table

@@ -6,9 +6,9 @@
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
     "plot_export.py": "70c5fdbf3fa3c591cfcfdc0fc12ad554deea102b6abe5f099586dfad45059b21",
-    "repeated_taxa.py": "434caf9cf69346c3a2292488f75720fafcaa26ee1176a9eca01fa31eeb9caee5",
+    "repeated_taxa.py": "a9b6b279e9a56cb953f5d3cdbff838d6bbcf4da34737088ddcceec18193a86d2",
     "repeated_taxa_pilot.py": "ba98129af9c98493ed06d6067ad3ac8289a0c1c49524ffc074e0ed291720dc00",
-    "repeated_taxa_report.py": "6f63943910e565bfdf4d23886221f292d2beaca382883f942f32e4a3fa8161ec",
+    "repeated_taxa_report.py": "ddceb8fc5e0a9a266a487d0851422ca572bce13ae21cbcba53885ab162090dc7",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
@@ -73,7 +73,7 @@
     "aspergillus_bioutility.lib.structural_peripherality": "05844ce0914845cbea7d8a83d2b1b768203ebaa0658b049e56c9bebcf9948a15"
   },
   "shared_style_sha256": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654",
-  "stats_sha256": "05c757bbf83e21268b1dfacfd1dd9706e926118168878a4c78ebce8195f1671d",
+  "stats_sha256": "e276cee5415e5ac4bb0267a648e20f804b2a14c136a41c73ff2a0ba76f470f07",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
     "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",

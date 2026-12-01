@@ -223,6 +223,59 @@ def build_repeated_taxa(root):
     return stats, record, panel
 
 
+def taxon_range_table(stats):
+    from .report import html_table
+
+    assemblies = stats["taxonomy"]["repeated_taxa"]
+    by_taxon = stats["agreement"]["by_taxon"]
+    table = html_table(
+        [
+            "Repeated species",
+            "Assemblies used / sampled",
+            "Distinct proteins",
+            "Within-species pairs",
+            "Matched domain groups",
+            "Domain pI span",
+            "Full-protein pI span",
+        ],
+        [
+            [
+                name.replace("Aspergillus ", "A. ", 1),
+                f"{row['within_assemblies']} / {assemblies[name]}",
+                f"{row['within_proteins']:,}",
+                f"{row['within_pairs']:,}",
+                f"{row['strata']:,}",
+                *[
+                    f"{row['within_ranges'][p]:.3f} / {row['whole_group_ranges'][p]:.3f}"
+                    for p in PROPERTIES
+                    if p.endswith("isoelectric_point")
+                ],
+            ]
+            for name, row in sorted(by_taxon.items())
+        ],
+    )
+    missing = ", ".join(
+        f"<i>{html.escape(name.replace('Aspergillus ', 'A. ', 1))}</i> ({count} assemblies)"
+        for name, count in sorted(assemblies.items())
+        if name not in by_taxon
+    )
+    notes = (
+        "<p>Each pI cell shows the median span within the species and across the full eligible "
+        "domain group, in that order. An assembly is counted as used if it is represented in "
+        "any matched within-species pair. Proteins are counted once per species. Pairs are "
+        "counted within each domain group, and groups can contribute to multiple species.</p>"
+    )
+    if missing:
+        notes += f"<p>Zero matched domain groups for {missing}.</p>"
+    return (
+        '<div class="taxon-spans" id="repeated-species-spans">'
+        "<p><strong>pI spans and sample sizes by repeated species</strong></p>"
+        + table
+        + notes
+        + "</div>"
+    )
+
+
 def render_repeated_taxa(root, stats, *, redraw=False):
     from .report import download, html_table
 
@@ -266,9 +319,10 @@ def render_repeated_taxa(root, stats, *, redraw=False):
     panel = '<section id="repeated-taxa-audit"><h2>Repeated-taxa audit</h2>'
     for name, caption in zip(FIGURES, captions(stats), strict=True):
         svg = base64.b64encode((root / "figures" / f"{name}.svg").read_bytes()).decode()
+        table = taxon_range_table(stats) if name == FIGURES[0] else ""
         panel += (
             f'<figure><img alt="{name}" src="data:image/svg+xml;base64,{svg}">'
-            f"<figcaption>{caption}</figcaption></figure><p>"
+            f"<figcaption>{caption}{table}</figcaption></figure><p>"
         )
         for suffix, mime in (
             ("svg", "image/svg+xml"),
@@ -304,7 +358,7 @@ def render_repeated_taxa(root, stats, *, redraw=False):
         [
             "Repeated taxon",
             "Strata",
-            "Domain property",
+            "Predicted property",
             "Within-species median",
             "Matched between-species median",
         ],
@@ -317,7 +371,7 @@ def render_repeated_taxa(root, stats, *, redraw=False):
                 f"{row['anchored_between_medians'][p]:.4f}",
             ]
             for taxon, row in stats["agreement"]["by_taxon"].items()
-            for p in PROPERTIES[:2]
+            for p in PROPERTIES
         ],
     )
     panel += (

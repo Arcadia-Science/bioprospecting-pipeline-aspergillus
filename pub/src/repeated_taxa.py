@@ -195,6 +195,8 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
     section_counts = Counter()
     within_proteins, between_proteins, proteomes = set(), set(), set()
     taxon_counts = defaultdict(Counter)
+    taxon_proteins = defaultdict(set)
+    taxon_assemblies = defaultdict(set)
     taxon_effects = defaultdict(lambda: defaultdict(list))
     effects = {
         p: {"within": [], "between": [], "within_range": [], "group_range": [], "strata": []}
@@ -227,6 +229,9 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
             within = same & (labels[a] == identity)
             between = ~same & ((labels[a] == identity) | (labels[b] == identity))
             anchored[identity] = within, between
+            taxon_members = subset.loc[labels == identity]
+            taxon_proteins[identity].update(taxon_members.accession)
+            taxon_assemblies[identity].update(taxon_members.proteome)
             taxon_counts[identity].update(
                 strata=1,
                 within_pairs=int(within.sum()),
@@ -238,13 +243,17 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
             for kind, mask in comparable.items():
                 effects[prop][kind].append(float(np.median(gaps[mask])))
             effects[prop]["group_range"].append(float(group_range))
-            effects[prop]["within_range"].append(
-                float(np.median([gaps[within].max() for within, _ in anchored.values()]))
-            )
             effects[prop]["strata"].append((og, domain, section))
+            spans = []
             for identity, (within, between) in anchored.items():
-                taxon_effects[identity][prop].append(float(np.median(gaps[within])))
-                taxon_effects[identity][prop + "_between"].append(float(np.median(gaps[between])))
+                span = float(gaps[within].max())
+                spans.append(span)
+                summary = taxon_effects[identity]
+                summary[prop].append(float(np.median(gaps[within])))
+                summary[prop + "_between"].append(float(np.median(gaps[between])))
+                summary[prop + "_within_range"].append(span)
+                summary[prop + "_group_range"].append(float(group_range))
+            effects[prop]["within_range"].append(float(np.median(spans)))
         resolved = subset.flag_identity_resolved.to_numpy(dtype=bool)
         for modality in MODALITIES:
             scored = subset[f"{modality}_scored"].eq(True).to_numpy(dtype=bool)
@@ -312,9 +321,17 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
         "by_taxon": {
             identity: {
                 **taxon_counts[identity],
+                "within_proteins": len(taxon_proteins[identity]),
+                "within_assemblies": len(taxon_assemblies[identity]),
                 "within_medians": {p: float(np.median(data[p])) for p in PROPERTIES},
                 "anchored_between_medians": {
                     p: float(np.median(data[p + "_between"])) for p in PROPERTIES
+                },
+                "within_ranges": {
+                    p: float(np.median(data[p + "_within_range"])) for p in PROPERTIES
+                },
+                "whole_group_ranges": {
+                    p: float(np.median(data[p + "_group_range"])) for p in PROPERTIES
                 },
             }
             for identity, data in taxon_effects.items()
