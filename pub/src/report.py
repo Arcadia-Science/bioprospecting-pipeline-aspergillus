@@ -342,10 +342,10 @@ def assemble(root, config, lock, stats, data, stages, css):
             raise ValueError(f"Expected one template token {token}")
         rendered = rendered.replace(token, value)
     if assembly_ledger is not None:
-        from .assembly import audit_rendered, expand, figure_takehomes, place_main_figures
+        from .assembly import audit_rendered, expand, figure_takehomes, place_figures
 
         rendered, takehome_count = figure_takehomes(rendered, assembly_ledger)
-        rendered = place_main_figures(rendered, assembly_ledger)
+        rendered = place_figures(rendered, assembly_ledger)
         rendered = expand(rendered, assembly_ledger)
         assembly_record = {
             "ledger_sha256": sha256(root / "stats/report.json"),

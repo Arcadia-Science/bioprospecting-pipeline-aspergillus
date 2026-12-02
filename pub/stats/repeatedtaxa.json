@@ -10,13 +10,27 @@
         },
         "between_pair_contributions": 243224,
         "strata": 6271,
+        "whole_group_ranges": {
+          "domain_gravy_kyte_doolittle": 0.2659777424483306,
+          "domain_isoelectric_point": 1.8508480072021474,
+          "full_gravy_kyte_doolittle": 0.21906338831979855,
+          "full_isoelectric_point": 1.6995994567871104
+        },
+        "within_assemblies": 2,
         "within_medians": {
           "domain_gravy_kyte_doolittle": 0.0,
           "domain_isoelectric_point": 0.0,
           "full_gravy_kyte_doolittle": 0.0010649221751628524,
           "full_isoelectric_point": 0.0
         },
-        "within_pairs": 6271
+        "within_pairs": 6271,
+        "within_proteins": 9085,
+        "within_ranges": {
+          "domain_gravy_kyte_doolittle": 0.0,
+          "domain_isoelectric_point": 0.0,
+          "full_gravy_kyte_doolittle": 0.0010649221751628524,
+          "full_isoelectric_point": 0.0
+        }
       },
       "Aspergillus luchuensis": {
         "anchored_between_medians": {
@@ -27,13 +41,27 @@
         },
         "between_pair_contributions": 237966,
         "strata": 5998,
+        "whole_group_ranges": {
+          "domain_gravy_kyte_doolittle": 0.2653425039549472,
+          "domain_isoelectric_point": 1.8238494873046873,
+          "full_gravy_kyte_doolittle": 0.21955352725044014,
+          "full_isoelectric_point": 1.7030965805053695
+        },
+        "within_assemblies": 2,
         "within_medians": {
           "domain_gravy_kyte_doolittle": 0.004850166570568276,
           "domain_isoelectric_point": 0.0,
           "full_gravy_kyte_doolittle": 0.005320357211163584,
           "full_isoelectric_point": 0.018842124938964755
         },
-        "within_pairs": 5998
+        "within_pairs": 5998,
+        "within_proteins": 8774,
+        "within_ranges": {
+          "domain_gravy_kyte_doolittle": 0.004850166570568276,
+          "domain_isoelectric_point": 0.0,
+          "full_gravy_kyte_doolittle": 0.005320357211163584,
+          "full_isoelectric_point": 0.018842124938964755
+        }
       },
       "Aspergillus niger": {
         "anchored_between_medians": {
@@ -44,13 +72,27 @@
         },
         "between_pair_contributions": 437904,
         "strata": 7156,
+        "whole_group_ranges": {
+          "domain_gravy_kyte_doolittle": 0.2694318508312925,
+          "domain_isoelectric_point": 1.8731246948242197,
+          "full_gravy_kyte_doolittle": 0.22097859558247185,
+          "full_isoelectric_point": 1.710887718200682
+        },
+        "within_assemblies": 4,
         "within_medians": {
           "domain_gravy_kyte_doolittle": 0.010149879877290581,
           "domain_isoelectric_point": 0.03525438308715856,
           "full_gravy_kyte_doolittle": 0.007898894154818314,
           "full_isoelectric_point": 0.05394020080566442
         },
-        "within_pairs": 31943
+        "within_pairs": 31943,
+        "within_proteins": 17915,
+        "within_ranges": {
+          "domain_gravy_kyte_doolittle": 0.01563541148375109,
+          "domain_isoelectric_point": 0.052945518493652255,
+          "full_gravy_kyte_doolittle": 0.011782303842501798,
+          "full_isoelectric_point": 0.08037033081054634
+        }
       },
       "Aspergillus tubingensis": {
         "anchored_between_medians": {
@@ -61,23 +103,42 @@
         },
         "between_pair_contributions": 243818,
         "strata": 6141,
+        "whole_group_ranges": {
+          "domain_gravy_kyte_doolittle": 0.26566683008720715,
+          "domain_isoelectric_point": 1.826009368896484,
+          "full_gravy_kyte_doolittle": 0.21997845785031142,
+          "full_isoelectric_point": 1.7143207550048825
+        },
+        "within_assemblies": 2,
         "within_medians": {
           "domain_gravy_kyte_doolittle": 0.007520891364902527,
           "domain_isoelectric_point": 0.004603958129882457,
           "full_gravy_kyte_doolittle": 0.0067563985624186085,
           "full_isoelectric_point": 0.03919677734375071
         },
-        "within_pairs": 6141
+        "within_pairs": 6141,
+        "within_proteins": 9019,
+        "within_ranges": {
+          "domain_gravy_kyte_doolittle": 0.007520891364902527,
+          "domain_isoelectric_point": 0.004603958129882457,
+          "full_gravy_kyte_doolittle": 0.0067563985624186085,
+          "full_isoelectric_point": 0.03919677734375071
+        }
       }
     },
     "counts": {
       "between_pairs": 1577126,
+      "between_proteins": 115165,
       "domain_groups": 8107,
       "orthogroups": 5803,
+      "proteomes": 25,
       "strata": 8107,
+      "whole_group_proteins": 378176,
+      "whole_group_proteomes": 77,
       "within_only_pairs": 4784,
       "within_only_strata": 4763,
-      "within_pairs": 50353
+      "within_pairs": 50353,
+      "within_proteins": 44793
     },
     "flags": {
       "patristic": {
@@ -138,6 +199,17 @@
         },
         "equal_og_median_between": 0.04169490181335428,
         "equal_og_median_within": 0.008868871996943289,
+        "whole_group_range": {
+          "0": 0.024999999999999994,
+          "0.01": 0.0688521005179359,
+          "0.05": 0.10844690849512817,
+          "0.25": 0.19196527779367104,
+          "0.5": 0.27785936285936286,
+          "0.75": 0.39369843790158526,
+          "0.95": 0.6126539398336774,
+          "0.99": 0.7849747380345508,
+          "1": 1.3577901371894698
+        },
         "within_minus_between": {
           "0": -0.5527958901909322,
           "0.01": -0.1574299312991736,
@@ -150,6 +222,17 @@
           "1": 0.4090433928604962
         },
         "within_smaller_strata": 7336,
+        "within_species_range": {
+          "0": 0.0,
+          "0.01": 0.0,
+          "0.05": 0.0,
+          "0.25": 0.0002506517573892461,
+          "0.5": 0.009477879120148885,
+          "0.75": 0.025598412698412683,
+          "0.95": 0.07933973958547064,
+          "0.99": 0.16784089062579016,
+          "1": 0.5677548682703323
+        },
         "within_stratum_median": {
           "0": 0.0,
           "0.01": 0.0,
@@ -176,6 +259,17 @@
         },
         "equal_og_median_between": 0.2423046112060554,
         "equal_og_median_within": 0.026543807983397727,
+        "whole_group_range": {
+          "0": 0.0,
+          "0.01": 0.16451249694824258,
+          "0.05": 0.3779167556762693,
+          "0.25": 0.9749591827392585,
+          "0.5": 1.9918796539306607,
+          "0.75": 3.352869224548342,
+          "0.95": 4.630216484069825,
+          "0.99": 5.330982170104979,
+          "1": 6.864105606079101
+        },
         "within_minus_between": {
           "0": -3.4318473815917976,
           "0.01": -1.490181926727294,
@@ -188,6 +282,17 @@
           "1": 3.2157516479492196
         },
         "within_smaller_strata": 6811,
+        "within_species_range": {
+          "0": 0.0,
+          "0.01": 0.0,
+          "0.05": 0.0,
+          "0.25": 0.0,
+          "0.5": 0.023885536193848367,
+          "0.75": 0.17125587463378866,
+          "0.95": 0.7285628890991217,
+          "0.99": 1.6921948471069295,
+          "1": 3.8927680969238283
+        },
         "within_stratum_median": {
           "0": 0.0,
           "0.01": 0.0,
@@ -214,6 +319,17 @@
         },
         "equal_og_median_between": 0.03419680677745193,
         "equal_og_median_within": 0.006756756756756771,
+        "whole_group_range": {
+          "0": 0.03560626408511053,
+          "0.01": 0.06525475646129797,
+          "0.05": 0.09032421216647735,
+          "0.25": 0.15675132116259138,
+          "0.5": 0.22854251012145743,
+          "0.75": 0.33378323706113866,
+          "0.95": 0.5507398282340311,
+          "0.99": 0.7654147038093161,
+          "1": 1.7918318523581682
+        },
         "within_minus_between": {
           "0": -0.5540279851897505,
           "0.01": -0.13771422848844073,
@@ -226,6 +342,17 @@
           "1": 0.6219853754975101
         },
         "within_smaller_strata": 7424,
+        "within_species_range": {
+          "0": 0.0,
+          "0.01": 0.0,
+          "0.05": 0.0,
+          "0.25": 0.002248935908180233,
+          "0.5": 0.007158538336855508,
+          "0.75": 0.017404952540218458,
+          "0.95": 0.06877259200116143,
+          "0.99": 0.1807092811943581,
+          "1": 0.6352904805757869
+        },
         "within_stratum_median": {
           "0": 0.0,
           "0.01": 0.0,
@@ -252,6 +379,17 @@
         },
         "equal_og_median_between": 0.2125209808349613,
         "equal_og_median_within": 0.036376953125,
+        "whole_group_range": {
+          "0": 0.0,
+          "0.01": 0.2167853012084946,
+          "0.05": 0.38792610168456854,
+          "0.25": 0.9030256271362265,
+          "0.5": 1.8255546569824226,
+          "0.75": 3.0809581756591795,
+          "0.95": 4.220559997558595,
+          "0.99": 4.957537239074708,
+          "1": 7.267586517333985
+        },
         "within_minus_between": {
           "0": -3.5236209869384787,
           "0.01": -1.3208976249694828,
@@ -264,6 +402,17 @@
           "1": 4.085192871093752
         },
         "within_smaller_strata": 7191,
+        "within_species_range": {
+          "0": 0.0,
+          "0.01": 0.0,
+          "0.05": 0.0,
+          "0.25": 0.0,
+          "0.5": 0.04504489898681685,
+          "0.75": 0.14786663055419957,
+          "0.95": 0.6408916854858385,
+          "0.99": 1.6951161651611288,
+          "1": 3.715796661376954
+        },
         "within_stratum_median": {
           "0": 0.0,
           "0.01": 0.0,
@@ -279,6 +428,28 @@
     },
     "strata_by_section": {
       "Nigri": 8107
+    },
+    "within_only_by_taxon": {
+      "Aspergillus japonicus": {
+        "groups": 4,
+        "pairs": 4
+      },
+      "Aspergillus luchuensis": {
+        "groups": 1,
+        "pairs": 1
+      },
+      "Aspergillus niger": {
+        "groups": 15,
+        "pairs": 36
+      },
+      "Aspergillus ochraceoroseus": {
+        "groups": 4742,
+        "pairs": 4742
+      },
+      "Aspergillus tubingensis": {
+        "groups": 1,
+        "pairs": 1
+      }
     }
   },
   "assignments": {
@@ -397,7 +568,7 @@
     }
   },
   "exports": {
-    "repeated-taxa-agreement.csv.gz": "9f823fcc5b52a16d21d28ec209855c78e64512cea107745eced1c628885eeb9f",
+    "repeated-taxa-agreement.csv.gz": "acdead9fb0463c13ca74868e052ee09feb8f059d6910e08e8c95f051926bbd13",
     "repeated-taxa-coverage.csv.gz": "63072fe4d5cf011ec39ab4734aac827878da9cf4f90983be6d9aeda2d9bf78d6",
     "repeated-taxa-structural-pilot.csv.gz": "f68c86dc857a8965df75e07377fb522049b56a6b7f0697b8e9b8c1e51bc90100"
   },
@@ -735,6 +906,38 @@
   },
   "taxonomy": {
     "input_proteomes": 90,
+    "repeated_species_eligibility": {
+      "Aspergillus brunneoviolaceus": {
+        "assigned_assemblies": 1,
+        "other_species_in_section": 19,
+        "section": "Nigri"
+      },
+      "Aspergillus japonicus": {
+        "assigned_assemblies": 2,
+        "other_species_in_section": 19,
+        "section": "Nigri"
+      },
+      "Aspergillus luchuensis": {
+        "assigned_assemblies": 2,
+        "other_species_in_section": 19,
+        "section": "Nigri"
+      },
+      "Aspergillus niger": {
+        "assigned_assemblies": 4,
+        "other_species_in_section": 19,
+        "section": "Nigri"
+      },
+      "Aspergillus ochraceoroseus": {
+        "assigned_assemblies": 2,
+        "other_species_in_section": 0,
+        "section": "Ochraceorosei"
+      },
+      "Aspergillus tubingensis": {
+        "assigned_assemblies": 2,
+        "other_species_in_section": 19,
+        "section": "Nigri"
+      }
+    },
     "repeated_taxa": {
       "Aspergillus brunneoviolaceus": 2,
       "Aspergillus japonicus": 2,

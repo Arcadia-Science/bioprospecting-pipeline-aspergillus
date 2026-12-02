@@ -14,7 +14,7 @@ from pub.src.repeated_taxa import (
     retained_coverage,
 )
 from pub.src.repeated_taxa_pilot import compare_scores, structural_scores
-from pub.src.repeated_taxa_report import FIGURES
+from pub.src.repeated_taxa_report import FIGURES, taxon_comparison_tables
 
 
 def test_representative_choices_and_controls_keep_equal_section_counts():
@@ -54,7 +54,7 @@ def test_pairs_match_section_and_exact_group_and_exclude_unresolved_flag_copies(
         "b": {"identity": "B", "section": "X"},
         "c": {"identity": "C", "section": "Y"},
     }
-    values = {"a1": 0, "a2": 1, "b": 4, "c": 1}
+    values = {"a1": 0, "a2": 1, "b": 4, "c": 8}
     members = pd.DataFrame(
         [
             {
@@ -89,16 +89,40 @@ def test_pairs_match_section_and_exact_group_and_exclude_unresolved_flag_copies(
 
     assert stats["counts"]["strata"] == 1
     assert stats["counts"]["within_only_strata"] == 1
+    assert stats["within_only_by_taxon"]["A"] == {"groups": 1, "pairs": 1}
     assert stats["counts"]["within_pairs"] == 1
     assert stats["counts"]["between_pairs"] == 2
+    assert stats["counts"]["within_proteins"] == 2
+    assert stats["counts"]["between_proteins"] == 3
+    assert stats["counts"]["proteomes"] == 3
     assert set(strata.within) == {1}
     assert set(strata.between) == {3.5}
+    assert set(strata.within_range) == {1}
+    assert set(strata.group_range) == {8}
+    assert stats["counts"]["whole_group_proteins"] == 4
+    assert stats["counts"]["whole_group_proteomes"] == 4
+    taxon_stats = stats["by_taxon"]["A"]
+    assert taxon_stats["within_assemblies"] == 2
+    assert taxon_stats["within_proteins"] == 2
+    assert set(taxon_stats["within_ranges"].values()) == {1}
+    assert set(taxon_stats["whole_group_ranges"].values()) == {8}
     assert stats["flags"]["structural"]["within"]["one_flagged"] == 1
     assert stats["flags"]["structural"]["between"]["jointly_scored"] == 2
 
     unique_flags.remove(("OG1", "domain1", "b"))
     stats, _ = paired_agreement(members, flags, taxon, pairs, unique_flags)
     assert stats["flags"]["structural"]["within"]["jointly_scored"] == 0
+
+    same_proteins = members[members.domain.eq("domain1_copy1")].assign(domain="domain2")
+    members = pd.concat([members, same_proteins], ignore_index=True)
+    pairs["OG1", "domain2"] = set(taxon)
+    stats, _ = paired_agreement(members, flags, taxon, pairs, unique_flags)
+    assert stats["counts"]["strata"] == 2
+    assert stats["counts"]["within_pairs"] == 2
+    assert stats["counts"]["within_proteins"] == 2
+    assert stats["counts"]["between_proteins"] == 3
+    assert stats["by_taxon"]["A"]["within_proteins"] == 2
+    assert stats["by_taxon"]["A"]["strata"] == 2
 
 
 def test_structural_score_replay_holds_saved_length_status_fixed():
@@ -152,3 +176,27 @@ def test_committed_repeated_taxa_snapshot_reconciles():
     expected = int(np.prod(list(stats["taxonomy"]["repeated_taxa"].values())))
     assert coverage["one_per_species"]["trials"] == coverage["matched_removals"]["trials"]
     assert coverage["one_per_species"]["trials"] == expected
+
+    by_taxon = stats["agreement"]["by_taxon"]
+    assert (
+        sum(row["within_pairs"] for row in by_taxon.values())
+        == (stats["agreement"]["counts"]["within_pairs"])
+    )
+    for name, row in by_taxon.items():
+        assert 2 <= row["within_assemblies"] <= stats["taxonomy"]["repeated_taxa"][name]
+        assert all(row["within_ranges"][p] <= row["whole_group_ranges"][p] for p in PROPERTIES)
+    unmatched = stats["agreement"]["within_only_by_taxon"]
+    assert (
+        sum(row["groups"] for row in unmatched.values())
+        == (stats["agreement"]["counts"]["within_only_strata"])
+    )
+    assert (
+        sum(row["pairs"] for row in unmatched.values())
+        == (stats["agreement"]["counts"]["within_only_pairs"])
+    )
+    tables = taxon_comparison_tables(stats)
+    assert tables.count("<tr>") == 2 + 3 * len(by_taxon)
+    for property_name in ("GRAVY", "pI"):
+        assert f"{property_name} within species" in tables
+        assert f"{property_name} all group members" in tables
+    assert "Repeated species without a matched comparison" in tables

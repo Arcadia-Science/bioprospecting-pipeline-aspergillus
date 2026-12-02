@@ -2719,7 +2719,7 @@ L 267.039825 880
 L 267.039825 841.299734 
 L 240.222434 841.299734 
 z
-" clip-path="url(#p01c70d5553)" style="fill: #97cd78; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
+" clip-path="url(#p01c70d5553)" style="fill: #596f74; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
    </g>
    <g id="patch_30">
     <path d="M 267.039825 880 
@@ -2727,7 +2727,7 @@ L 293.857215 880
 L 293.857215 845.169761 
 L 267.039825 845.169761 
 z
-" clip-path="url(#p01c70d5553)" style="fill: #97cd78; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
+" clip-path="url(#p01c70d5553)" style="fill: #596f74; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
    </g>
    <g id="patch_31">
     <path d="M 293.857215 880 
@@ -2735,7 +2735,7 @@ L 320.674605 880
 L 320.674605 845.129448 
 L 293.857215 845.129448 
 z
-" clip-path="url(#p01c70d5553)" style="fill: #97cd78; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
+" clip-path="url(#p01c70d5553)" style="fill: #596f74; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
    </g>
    <g id="patch_32">
     <path d="M 320.674605 880 
@@ -2743,7 +2743,7 @@ L 347.491996 880
 L 347.491996 823.924928 
 L 320.674605 823.924928 
 z
-" clip-path="url(#p01c70d5553)" style="fill: #97cd78; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
+" clip-path="url(#p01c70d5553)" style="fill: #596f74; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
    </g>
    <g id="patch_33">
     <path d="M 347.491996 880 
@@ -2751,7 +2751,7 @@ L 374.309386 880
 L 374.309386 655.175644 
 L 347.491996 655.175644 
 z
-" clip-path="url(#p01c70d5553)" style="fill: #97cd78; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
+" clip-path="url(#p01c70d5553)" style="fill: #596f74; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
    </g>
    <g id="patch_34">
     <path d="M 374.309386 880 
@@ -2759,7 +2759,7 @@ L 401.126776 880
 L 401.126776 851.176365 
 L 374.309386 851.176365 
 z
-" clip-path="url(#p01c70d5553)" style="fill: #97cd78; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
+" clip-path="url(#p01c70d5553)" style="fill: #596f74; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
    </g>
    <g id="patch_35">
     <path d="M 401.126776 880 
@@ -2767,7 +2767,7 @@ L 427.944167 880
 L 427.944167 870.284621 
 L 401.126776 870.284621 
 z
-" clip-path="url(#p01c70d5553)" style="fill: #97cd78; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
+" clip-path="url(#p01c70d5553)" style="fill: #596f74; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
    </g>
    <g id="patch_36">
     <path d="M 427.944167 880 
@@ -2775,7 +2775,7 @@ L 454.761557 880
 L 454.761557 877.218418 
 L 427.944167 877.218418 
 z
-" clip-path="url(#p01c70d5553)" style="fill: #97cd78; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
+" clip-path="url(#p01c70d5553)" style="fill: #596f74; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
    </g>
    <g id="patch_37">
     <path d="M 454.761557 880 
@@ -2783,7 +2783,7 @@ L 481.578947 880
 L 481.578947 879.677498 
 L 454.761557 879.677498 
 z
-" clip-path="url(#p01c70d5553)" style="fill: #97cd78; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
+" clip-path="url(#p01c70d5553)" style="fill: #596f74; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
    </g>
    <g id="matplotlib.axis_9">
     <g id="xtick_11">
@@ -3089,7 +3089,7 @@ L 133.6 981.446209
 L 133.6 971.646209 
 L 105.6 971.646209 
 z
-" style="fill: #97cd78; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
+" style="fill: #596f74; stroke: #596f74; stroke-width: 0.6; stroke-linejoin: miter"/>
     </g>
     <g id="publication-body-603">
      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="144.8" y="981.446209" transform="rotate(-0 144.8 981.446209)">Meets carrier threshold (10,690)</text>

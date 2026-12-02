@@ -81,6 +81,7 @@ def read_carriers(root, index, members, labels, records, repeats, gate):
     carriers, boundaries, ogs = [], [], []
     trial_groups = {}
     exact_counts = Counter()
+    assigned_assemblies = set()
     unique_flags = set()
     candidate_pairs = {}
     repeated_sets = tuple(map(set, repeats.values()))
@@ -97,6 +98,7 @@ def read_carriers(root, index, members, labels, records, repeats, gate):
         copies = defaultdict(list)
         parent_base_counts = Counter((acc, base_domain(domain)) for acc, domain in manifest)
         for (acc, domain), row in manifest.items():
+            assigned_assemblies.add(members[og][acc])
             if not row["ambiguous"]:
                 bases[base_domain(domain)].add(acc)
                 copies[domain].append(acc)
@@ -136,6 +138,7 @@ def read_carriers(root, index, members, labels, records, repeats, gate):
         candidate_pairs,
         unique_flags,
         trial_groups,
+        assigned_assemblies,
     )
 
 
@@ -164,13 +167,17 @@ def describe_trials(frame):
 
 def paired_agreement(members, flags, taxon, pairs, unique_flags):
     """Match within/between comparisons in the same exact-domain group and section."""
-    present = members[
+    eligible = members[members["proteome"].isin(taxon)]
+    if not np.isfinite(eligible[list(PROPERTIES)].to_numpy(dtype=float)).all():
+        raise ValueError("Full-context export contains nonfinite properties")
+    grouped = eligible.groupby(GROUP)[list(PROPERTIES)]
+    group_spans = grouped.max() - grouped.min()
+    present = eligible[
         [
             (og, d) in pairs and acc in pairs[og, d]
-            for og, d, acc in members[GROUP + ["accession"]].itertuples(index=False, name=None)
+            for og, d, acc in eligible[GROUP + ["accession"]].itertuples(index=False, name=None)
         ]
     ].copy()
-    present = present[present["proteome"].isin(taxon)]
     present["identity"] = present["proteome"].map(lambda label: taxon[label]["identity"])
     present["section"] = present["proteome"].map(lambda label: taxon[label]["section"])
     present["base"] = present.domain.map(base_domain)
@@ -189,9 +196,16 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
     counts = Counter()
     comparisons = Counter()
     section_counts = Counter()
+    within_proteins, between_proteins, proteomes = set(), set(), set()
     taxon_counts = defaultdict(Counter)
+    within_only_by_taxon = defaultdict(Counter)
+    taxon_proteins = defaultdict(set)
+    taxon_assemblies = defaultdict(set)
     taxon_effects = defaultdict(lambda: defaultdict(list))
-    effects = {p: {"within": [], "between": [], "strata": []} for p in PROPERTIES}
+    effects = {
+        p: {"within": [], "between": [], "within_range": [], "group_range": [], "strata": []}
+        for p in PROPERTIES
+    }
     flag_counts = {m: {"within": Counter(), "between": Counter()} for m in MODALITIES}
     present["flag_identity_resolved"] = one_copy
     for (og, domain, section), subset in present.groupby([*GROUP, "section"], sort=True):
@@ -201,12 +215,18 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
         if not same.any():
             continue
         if same.all():
+            pair_count = int(same.sum())
             counts["within_only_strata"] += 1
-            counts["within_only_pairs"] += int(same.sum())
+            counts["within_only_pairs"] += pair_count
+            within_only_by_taxon[labels[0]].update(groups=1, pairs=pair_count)
             continue
         counts["strata"] += 1
         comparisons[og, domain] += 1
         section_counts[section] += 1
+        within_proteins.update(subset.accession.iloc[np.unique(np.r_[a[same], b[same]])])
+        # Every member of a stratum with at least two species has a between-species partner.
+        between_proteins.update(subset.accession)
+        proteomes.update(subset.proteome)
         comparable = {"within": same, "between": ~same}
         for kind, mask in comparable.items():
             counts[f"{kind}_pairs"] += int(mask.sum())
@@ -215,22 +235,31 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
             within = same & (labels[a] == identity)
             between = ~same & ((labels[a] == identity) | (labels[b] == identity))
             anchored[identity] = within, between
+            taxon_members = subset.loc[labels == identity]
+            taxon_proteins[identity].update(taxon_members.accession)
+            taxon_assemblies[identity].update(taxon_members.proteome)
             taxon_counts[identity].update(
                 strata=1,
                 within_pairs=int(within.sum()),
                 between_pair_contributions=int(between.sum()),
             )
-        for prop in PROPERTIES:
+        for prop, group_range in zip(PROPERTIES, group_spans.loc[(og, domain)], strict=True):
             values = subset[prop].to_numpy(dtype=float)
             gaps = np.abs(values[a] - values[b])
-            if not np.isfinite(gaps).all():
-                raise ValueError("Full-context export contains nonfinite properties")
             for kind, mask in comparable.items():
                 effects[prop][kind].append(float(np.median(gaps[mask])))
+            effects[prop]["group_range"].append(float(group_range))
             effects[prop]["strata"].append((og, domain, section))
+            spans = []
             for identity, (within, between) in anchored.items():
-                taxon_effects[identity][prop].append(float(np.median(gaps[within])))
-                taxon_effects[identity][prop + "_between"].append(float(np.median(gaps[between])))
+                span = float(gaps[within].max())
+                spans.append(span)
+                summary = taxon_effects[identity]
+                summary[prop].append(float(np.median(gaps[within])))
+                summary[prop + "_between"].append(float(np.median(gaps[between])))
+                summary[prop + "_within_range"].append(span)
+                summary[prop + "_group_range"].append(float(group_range))
+            effects[prop]["within_range"].append(float(np.median(spans)))
         resolved = subset.flag_identity_resolved.to_numpy(dtype=bool)
         for modality in MODALITIES:
             scored = subset[f"{modality}_scored"].eq(True).to_numpy(dtype=bool)
@@ -247,6 +276,14 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
                 summary["one_flagged"] += int((matched & (flagged[a] ^ flagged[b])).sum())
     counts["domain_groups"] = len(comparisons)
     counts["orthogroups"] = len({og for og, _ in comparisons})
+    counts["within_proteins"] = len(within_proteins)
+    counts["between_proteins"] = len(between_proteins)
+    counts["proteomes"] = len(proteomes)
+    matched_members = eligible.merge(
+        pd.DataFrame(comparisons.keys(), columns=GROUP), on=GROUP, validate="many_to_one"
+    )
+    counts["whole_group_proteins"] = int(matched_members.accession.nunique())
+    counts["whole_group_proteomes"] = int(matched_members.proteome.nunique())
     table_rows = []
     properties = {}
     for name, data in effects.items():
@@ -257,12 +294,23 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
             "between_stratum_median": quantiles(b),
             "within_minus_between": quantiles(difference),
             "within_smaller_strata": int((difference < 0).sum()),
+            "within_species_range": quantiles(data["within_range"]),
+            "whole_group_range": quantiles(data["group_range"]),
         }
         table_rows.extend(
             dict(
-                og=og, domain=domain, section=section, property=name, within=within, between=between
+                og=og,
+                domain=domain,
+                section=section,
+                property=name,
+                within=within,
+                between=between,
+                within_range=within_range,
+                group_range=group_range,
             )
-            for (og, domain, section), within, between in zip(data["strata"], a, b, strict=True)
+            for (og, domain, section), within, between, within_range, group_range in zip(
+                data["strata"], a, b, data["within_range"], data["group_range"], strict=True
+            )
         )
     matched = pd.DataFrame(table_rows)
     if not matched.empty:
@@ -276,12 +324,21 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
         "strata_by_section": section_counts,
         "properties": properties,
         "flags": flag_counts,
+        "within_only_by_taxon": within_only_by_taxon,
         "by_taxon": {
             identity: {
                 **taxon_counts[identity],
+                "within_proteins": len(taxon_proteins[identity]),
+                "within_assemblies": len(taxon_assemblies[identity]),
                 "within_medians": {p: float(np.median(data[p])) for p in PROPERTIES},
                 "anchored_between_medians": {
                     p: float(np.median(data[p + "_between"])) for p in PROPERTIES
+                },
+                "within_ranges": {
+                    p: float(np.median(data[p + "_within_range"])) for p in PROPERTIES
+                },
+                "whole_group_ranges": {
+                    p: float(np.median(data[p + "_group_range"])) for p in PROPERTIES
                 },
             }
             for identity, data in taxon_effects.items()
@@ -321,9 +378,16 @@ def analyze(root: Path):
     rules = yaml.safe_load(base["pipeline_config"].read_text())
     gate = rules["run"]["gating"]["min_domain_members"]
     _, coverage = coverage_lock(root)
-    carriers, boundaries, ogs, assignments, pairs, unique_flags, candidates = read_carriers(
-        root, index, members, labels, coverage, repeats, gate
-    )
+    (
+        carriers,
+        boundaries,
+        ogs,
+        assignments,
+        pairs,
+        unique_flags,
+        candidates,
+        assigned_assemblies,
+    ) = read_carriers(root, index, members, labels, coverage, repeats, gate)
     keep = representative_schedule(proteomes, excluded=[unresolved])
     rng = np.random.default_rng(config["seed"])
     controls = matched_controls(keep, baseline, sections, rng)
@@ -388,6 +452,9 @@ def analyze(root: Path):
         ],
         root / "manifests/sources.json",
     ]
+    species_by_section = defaultdict(set)
+    for record in resolved.values():
+        species_by_section[record["section"]].add(record["identity"])
     stats = {
         "schema_version": 1,
         "inputs": {str(path.relative_to(root)): sha256(path) for path in inputs},
@@ -395,6 +462,17 @@ def analyze(root: Path):
             "input_proteomes": len(proteomes),
             "resolved_taxa": len(groups),
             "repeated_taxa": {name: len(group) for name, group in repeats.items()},
+            "repeated_species_eligibility": {
+                name: {
+                    "assigned_assemblies": len(assigned_assemblies.intersection(group)),
+                    "section": resolved[group[0]]["section"],
+                    "other_species_in_section": len(
+                        species_by_section[resolved[group[0]]["section"]]
+                    )
+                    - 1,
+                }
+                for name, group in repeats.items()
+            },
             "unresolved_proteomes": 1,
         },
         "assignments": assignments,
