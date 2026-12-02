@@ -2470,21 +2470,21 @@
       "asset": "dataset-overview",
       "files": {
         "dataset-overview.pdf": {
-          "bytes": 32557,
-          "sha256": "818d86069a1d24370f2dd16ffcab25408690df95740f4488e90687daa1d16bfe"
+          "bytes": 32546,
+          "sha256": "f5e31bd23a8e702f450114fbb40d9d1169593ba28040f83abd30a1ba2622fe75"
         },
         "dataset-overview.png": {
-          "bytes": 144312,
-          "sha256": "ee78f950611a34fd26ac91e1dce0489a7a711a5cfe87a015528664bd663db035"
+          "bytes": 144187,
+          "sha256": "4bcde35d46cb5ffb01aa11102fede19c1617817a3e33988e937e004bd888cf17"
         },
         "dataset-overview.svg": {
           "bytes": 201365,
-          "sha256": "b32371944761233d63ce2b19dc752e2fa4d27b4381a1a8c5a5ebad9ada666dbd"
+          "sha256": "bcf0a2d7d857d7ac44d749070bb2011fe9c81bc54db95cf90b0230d8af32266d"
         }
       },
       "label": "Figure 3",
       "main": true,
-      "manifest_sha256": "bda88158203a512653be4ca7e04b9943c2906651aeaad6dc3775acc9aeb52e4e",
+      "manifest_sha256": "f9ea5a3a7ca1499f311583da10e91a3e67a8d91806b17fc6654e6c7efac5703b",
       "stage": "coverage"
     },
     {
@@ -2526,7 +2526,7 @@
       },
       "label": "Figure 5",
       "main": true,
-      "manifest_sha256": "f6f3e5553dcbe114dacd30f7e16a77e5c6a1e74a9017354b4d21f7d9acc5c195",
+      "manifest_sha256": "72b6222671fe8f123df50824eb1f02c18bbb3c9be7752a21bc508c4c83de18c1",
       "stage": "case"
     },
     {

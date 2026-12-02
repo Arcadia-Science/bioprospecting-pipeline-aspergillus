@@ -191,7 +191,7 @@ def make_overview(root, coverage):
     not_screened = totals["assigned"] - totals["screenable"]
     for mask, color, label in (
         (below, style["nonoutlier"], f"Below carrier threshold ({not_screened:,})"),
-        (~below, style["focal"], f"Meets carrier threshold ({totals['screenable']:,})"),
+        (~below, style["neutral_dark"], f"Meets carrier threshold ({totals['screenable']:,})"),
     ):
         ax.bar(
             edges[:-1][mask],
