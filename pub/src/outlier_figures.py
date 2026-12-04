@@ -202,7 +202,17 @@ def make_outlier_figures(directory: Path, stats: dict, cross) -> list[Path]:
     combos.tick_params(axis="x", labelsize=13)
     combos.margins(y=0.15)
     plot_property_deviations(deviations, deviation_labels, data, style)
-    files += save(fig, directory, FIGURES[4])
+    files += save(
+        fig,
+        directory,
+        FIGURES[4],
+        description=(
+            "A shows the proportion of member-domains flagged by each screen. "
+            "B counts flags by screen combination among member-domains scored by all three. "
+            "C shows the proportions with unusually high and low values for each "
+            "physicochemical property among physicochemically flagged member-domains."
+        ),
+    )
     plt.close(fig)
 
     # Supplementary: score availability and size dependence of the flag rate.

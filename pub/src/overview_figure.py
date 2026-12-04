@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from .plot_export import save
-from .style import BACKGROUND, COLORS, arcadia_style
+from .style import COLORS, arcadia_style, positive_count_colormap
 
 FIGURE = "dataset-overview"
 CAPTION = (
@@ -93,14 +93,15 @@ def make_overview(root, coverage):
     xmax = n_species + 0.5
     ymax = float(sizes.proteins.max()) * 1.15
     norm = colors.LogNorm(vmin=1, vmax=2)
-    neutral_cmap = colors.LinearSegmentedColormap.from_list(
-        "all-family-count", [BACKGROUND, COLORS["Crow"]]
-    )
     hexes = []
     for col, (mask, title, cmap) in enumerate(
         [
-            (np.ones(len(sizes), dtype=bool), "All inferred families", neutral_cmap),
-            (sizes.submitted.to_numpy(bool), "Bioprospecting subset", style["count_cmap"]),
+            (
+                np.ones(len(sizes), dtype=bool),
+                "All inferred families",
+                positive_count_colormap(COLORS["Crow"]),
+            ),
+            (sizes.submitted.to_numpy(bool), "Bioprospecting subset", positive_count_colormap()),
         ]
     ):
         ax = fig.add_subplot(grid[0, col])

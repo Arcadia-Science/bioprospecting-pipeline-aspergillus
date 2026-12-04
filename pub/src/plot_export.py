@@ -166,12 +166,15 @@ def prepare(fig, name):
     style_plot_text(fig)
 
 
-def save(fig, directory: Path, name: str) -> list[Path]:
+def save(fig, directory: Path, name: str, *, description: str | None = None) -> list[Path]:
     prepare(fig, name)
     directory.mkdir(parents=True, exist_ok=True)
     paths = []
     title = name.replace("-", " ").capitalize()
-    description = "; ".join(ax.get_title().replace("\n", " ") for ax in fig.axes if ax.get_title())
+    if description is None:
+        description = "; ".join(
+            ax.get_title().replace("\n", " ") for ax in fig.axes if ax.get_title()
+        )
     for suffix in ("svg", "pdf", "png"):
         path = directory / f"{name}.{suffix}"
         metadata = {"Title": title}

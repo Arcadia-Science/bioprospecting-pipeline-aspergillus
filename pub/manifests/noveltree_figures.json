@@ -10,10 +10,10 @@
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
     "noveltree_figures.py": "6f5e6f62bdd2ed4a0e25a82d3186c90da1963696b0eb2262e55974f789ddf77f",
     "noveltree_report.py": "273ba8406ff1296fa7e02ffa4267666021b56c3e059f0675c6651efa0340e6bc",
-    "plot_export.py": "973a661cbc49232b684ddaab0af9421fcc998660a642e5b7f2faef01cb4dcb68",
+    "plot_export.py": "048c6fe9f0ffc8fc4a13c62d491428868fd3cc3338a3fb389a3d3e5cf9a5a35c",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
+    "style.py": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33"
   },
   "environment": {
     "biopython": "1.86",
@@ -61,7 +61,7 @@
   },
   "noveltree_source_lock_sha256": "9a6581af9f350f4bbe7ed8b587030c25458c68881bcc50cb9a5e6b75d68d731d",
   "schema_version": 1,
-  "shared_style_sha256": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654",
+  "shared_style_sha256": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33",
   "source_ids": {
     "base": [
       "families",

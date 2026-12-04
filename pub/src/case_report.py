@@ -57,7 +57,8 @@ CAPTIONS = (
     "the pipeline’s eligible mean-TM cohort. Diagonal values are one by convention. "
     "F/C/H labels locate the candidates.",
     "A–C, position of each domain cohort member on the three screens' raw statistics. "
-    "The rescaled modified z-scores appear directly above the lime squares for the focal protein. "
+    "The focal protein’s original modified z-score for physicochemistry and rescaled modified "
+    "z-scores for evolutionary distance and structure appear above the lime squares. "
     "The flag threshold is 3.5. Blue rings mark other members flagged in each screen. "
     "Vertical offsets separate points for readability. The dark brown circle marks the unusually "
     "long protein (A0A5N5WFZ2), which also flags in all three screens. Four more members "

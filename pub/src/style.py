@@ -165,6 +165,16 @@ def colormaps():
     )
 
 
+def positive_count_colormap(high=COLORS["Forest"]):
+    """Keep the smallest populated bins visible on the figure background."""
+    from matplotlib.colors import LinearSegmentedColormap, to_rgb
+
+    low = tuple(
+        0.76 * bg + 0.24 * fg for bg, fg in zip(to_rgb(BACKGROUND), to_rgb(high), strict=True)
+    )
+    return LinearSegmentedColormap.from_list("positive-count", [low, high])
+
+
 def contrast_text(rgba):
     """Pick dark or white cell labels using relative luminance."""
 

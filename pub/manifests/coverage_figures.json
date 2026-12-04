@@ -6,10 +6,10 @@
     "coverage_report.py": "e7dc701fb6ba7969ea9f4fd4a871af7c0a6ec1736cd499304951b60ff67cb6bd",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "noveltree_figures.py": "6f5e6f62bdd2ed4a0e25a82d3186c90da1963696b0eb2262e55974f789ddf77f",
-    "overview_figure.py": "0426f56616f54d0631520cd2f56a13b705c0ec0ec9872fd42368cf8f9e314b80",
-    "plot_export.py": "973a661cbc49232b684ddaab0af9421fcc998660a642e5b7f2faef01cb4dcb68",
+    "overview_figure.py": "9674c3feb8eebfdbd6c9131ecc6b248124c5669eaf5d243fcb24c27dc601605c",
+    "plot_export.py": "048c6fe9f0ffc8fc4a13c62d491428868fd3cc3338a3fb389a3d3e5cf9a5a35c",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
+    "style.py": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33"
   },
   "environment": {
     "biopython": "1.86",
@@ -57,16 +57,16 @@
       "sha256": "f36797445dfcd3c9fb4614370d140f2c0cc60b9e1159c8954a9d0ec39323f302"
     },
     "dataset-overview.pdf": {
-      "bytes": 34695,
-      "sha256": "b70a17443c139f462afc13d74706111a907c03c7c23a71f6383fb8bce34e2b21"
+      "bytes": 34854,
+      "sha256": "17ce2fba4b5a78dc9bad78f9d9d88879f0b08cc9e3de0d1a7af19fc517b18b16"
     },
     "dataset-overview.png": {
-      "bytes": 138930,
-      "sha256": "b55641c96910227b9ef0891115a37f8c3a076bc0d9dc3252a30bcd035eea6031"
+      "bytes": 144827,
+      "sha256": "6f317fc9cea23a109cd7e4ae8b87d97e064eba694be6603d4e75eef3f7e4d87a"
     },
     "dataset-overview.svg": {
-      "bytes": 210183,
-      "sha256": "656df25b12d83cb73a92c88688e8ad4ba1d19279b3e079dc745ea3a1ebb0ade3"
+      "bytes": 210175,
+      "sha256": "37837ef386205fd87b92885e84c4301f606d093ea7f86fe1c5089707d8b8a178"
     }
   },
   "font_sha256": {
@@ -88,7 +88,7 @@
     "asp_core.artifacts": "16c4767639e2408d223c195ebcfebae40244273f7ac2e9d275e6a9522336b0b9",
     "asp_core.context": "bc5ddef83867ef437b33502c225644093a1e72d977ad56cca4932d57abc58c0f"
   },
-  "shared_style_sha256": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654",
+  "shared_style_sha256": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33",
   "source_lock_sha256": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
   "stats_sha256": "ab6b15e1a09981e50f8226c7a8b95c44937696ab9d526947c619a60ca6b965b6",
   "style_assets": {

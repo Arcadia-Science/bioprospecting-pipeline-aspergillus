@@ -11,7 +11,7 @@ from .cohort import METRICS, PATTERNS, analyze
 from .noveltree_figures import save
 from .plot_export import figure_provenance
 from .sources import write_json
-from .style import arcadia_style
+from .style import arcadia_style, positive_count_colormap
 
 FIGURES = ("cohort-comparison-coverage", "pair-decoupling", "pair-rule-checks")
 # Ordered from highest to lowest similarity to match the plot legends.
@@ -169,7 +169,7 @@ def decoupling(fig_style, stats, root, baseline):
     )
     ax = fig.add_subplot(panels[0, 0])
     masked = np.ma.masked_equal(counts.T, 0)
-    image = ax.pcolormesh(edges, edges, masked, cmap=style["count_cmap"], norm=LogNorm())
+    image = ax.pcolormesh(edges, edges, masked, cmap=positive_count_colormap(), norm=LogNorm())
     symbol_edge = 1.045
     tm_cutoffs = sorted(lo for _, lo, _, _ in TM_BANDS if lo > 0)
     seq_cutoffs = sorted(lo for lo, _, _ in IDENTITY_BANDS if lo > 0)
@@ -263,7 +263,16 @@ def decoupling(fig_style, stats, root, baseline):
     for letter, panel_ax in zip("ABC", (ax, identity_ax, structure_ax), strict=True):
         panel_left = panel_ax.get_position(original=True).x0
         fig.text(panel_left - 0.04, 0.925, letter, fontsize=38, va="top")
-    files = save(fig, root / "figures", FIGURES[1])
+    files = save(
+        fig,
+        root / "figures",
+        FIGURES[1],
+        description=(
+            "A shows the number of same-group domain pairs by sequence identity and TM-score. "
+            "B shows mean property differences by sequence identity for three TM-score ranges. "
+            "C shows mean property differences by TM-score for three sequence identity ranges."
+        ),
+    )
     plt.close(fig)
     files += rule_checks(style, stats, root, baseline)
     return files
