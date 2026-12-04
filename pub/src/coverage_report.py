@@ -130,6 +130,7 @@ def render_coverage(root, stats, audit, *, plot_inputs=None):
     not_screened = stats["submitted_ogs"] - stats["gate_passed_ogs"]
     no_assignment = stats["histograms"]["base_domains_per_og"].get("0", 0)
     overview_caption = OVERVIEW_CAPTION.format(
+        assigned_domains=stats["family_domains"]["assigned"],
         gate_minimum=stats["gate_minimum_members"],
         not_screened=not_screened,
         no_assignment=no_assignment,

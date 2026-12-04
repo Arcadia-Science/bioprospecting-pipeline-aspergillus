@@ -2,20 +2,31 @@
 
 from __future__ import annotations
 import base64
+import csv
 import html
 import importlib.metadata
 import inspect
+import json
+import math
 from pathlib import Path
 
-from asp_core import artifacts, cohort, layout, properties
+from asp_core import artifacts, cohort, layout, properties, thresholds
 from asp_core.artifacts import sha256
+from asp_core.features import PHYS_FEATURE_KEYS
 from aspergillus_bioutility.lib import domain_properties, structure_properties
 
-from .case_figures import FIGURES, make_case_figures
+from .case_figures import (
+    FIGURES,
+    WORKED_PROFILE_LIMIT,
+    make_case_figures,
+    paired_property_values,
+    property_groups,
+)
 from .case_sources import explorer_module
 from .cases import analyze_cases
+from .outlier_sources import read_lock
 from .plot_export import figure_provenance
-from .sources import write_json
+from .sources import cache_path, verify, write_json
 
 CAPTIONS = (
     "Raw domain screening statistics within each exact-domain physicochemical score cohort. "
@@ -45,27 +56,61 @@ CAPTIONS = (
     "the physicochemical cohort and may include length-filtered members; they do not redefine "
     "the pipeline’s eligible mean-TM cohort. Diagonal values are one by convention. "
     "F/C/H labels locate the candidates.",
-    "A–C, position of each member of the domain cohort on the three screens' raw statistics; "
-    "titles give the focal protein's rescaled modified z (flag threshold 3.5). Vertical offsets "
-    "separate points and carry no meaning. Lime squares mark the focal protein; yellow "
-    "outlines mark quality warnings (here, a full-length warning for A0A5N5WFZ2). "
-    "D, midpoint-rooted domain tree with the focal protein and the central and hydrophobicity "
-    "comparators labeled in words; tip symbols match A–C, including the length-warning "
-    "protein. Rerooting preserves pairwise distances and does not infer "
+    "A–C, position of each domain cohort member on the three screens' raw statistics. "
+    "The rescaled modified z-scores appear directly above the lime squares for the focal protein. "
+    "The flag threshold is 3.5. Blue rings mark other members flagged in each screen. "
+    "Vertical offsets separate points for readability. The dark brown circle marks the unusually "
+    "long protein (A0A5N5WFZ2), which also flags in all three screens. Four more members "
+    "flagged only in the structural screen. "
+    "D, midpoint-rooted domain tree with accessions and symbols for the three highlighted "
+    "proteins. Blue rings mark the other members flagged in any of A–C. Rerooting preserves "
+    "pairwise distances and does not infer "
     "an evolutionary origin. Beside each tip, the full protein (grey line) with its saved "
     "domain coordinates: the screened domain in dark grey (lime for the focal protein) and "
     "other assigned domains in light grey. Dotted guides connect the highlighted tips to their "
     "architecture rows. Architecture is shown for the physicochemical "
-    "cohort. The short-domain tips have evolutionary-distance scores and lack "
-    "physicochemical and structural scores. The full-length warning in A–C flags an "
-    "atypical parent protein length. "
-    "E, saved domain sequence identity "
-    "and pairwise TM-score (mean of both length normalizations) for every saved pair, with "
-    "pairs involving the focal protein highlighted. "
-    "F, percentile of the focal protein among cohort members with both a domain and a "
-    "full-protein value; dashed lines mark the 10% tails. Surface properties use residues with "
-    "pLDDT ≥70 in the intact model.",
+    "cohort. Blank rows correspond to tree tips whose domains fall below the length cutoff "
+    "for physicochemical and structural scoring. "
+    f"E, paired domain and whole-protein values for the {WORKED_PROFILE_LIMIT} properties "
+    "with the largest shares of the focal domain’s positive Isolation Forest path-length "
+    "attribution. Each property is plotted in its original units, with fractions shown "
+    "as percentages. The violins show smoothed distributions for the 31 proteins with values "
+    "for both the domain and the whole protein, including the three highlighted proteins. "
+    "Horizontal lines mark the medians. Cysteine fractions cluster at zero. The three "
+    "highlighted proteins appear to the right of each violin using the same symbols as A–D. "
+    "Close values are separated horizontally for readability. The table gives "
+    "the ranges and SHAP shares for all model features and the ranges of two extra surface "
+    "measures restricted to residues with pLDDT ≥70 in the intact model.",
 )
+
+
+def worked_property_details(root, stats):
+    from .report import html_table
+
+    case = next(c for c in stats["cases"] if c["role"] == "agreement")
+    cohorts = json.loads((root / "exports/case-all-cohort.json").read_text())["datasets"]
+    dataset = next(d for d in cohorts if (d["og"], d["domain"]) == (case["og"], case["domain"]))
+    features = {feature["key"]: feature for feature in dataset["features"]}
+    manifest = json.loads((root / "manifests/case_figures.json").read_text())
+    shares = manifest["focal_attribution"]["positive_shares"]
+    shown = paired_property_values(dataset["records"])
+    rows = []
+    for _, keys in property_groups(shown, shares):
+        for key in keys:
+            values, _ = shown[key]
+            ranges = [f"{column.min():.6g} to {column.max():.6g}" for column in values.T]
+            share = f"{shares[key]:.1%}" if key in shares else "Outside the model"
+            rows.append(
+                [features[key]["label"], features[key]["unit"], len(values), *ranges, share]
+            )
+    return (
+        "<details><summary>Property ranges and SHAP shares</summary>"
+        + html_table(
+            ["Property", "Units", "Paired n", "Domain range", "Whole-protein range", "SHAP share"],
+            rows,
+        )
+        + "</details>"
+    )
 
 
 def panel(root, stats, exports):
@@ -162,10 +207,13 @@ def panel(root, stats, exports):
     for name, caption in zip(FIGURES, CAPTIONS, strict=True):
         svg = root / "figures" / f"{name}.svg"
         encoded = base64.b64encode(svg.read_bytes()).decode()
+        caption_markup = html.escape(caption)
+        if name == "case-worked-example":
+            caption_markup += worked_property_details(root, stats)
         out += (
             f'<figure style="margin:24px 0"><img style="width:100%;height:auto" alt="{name}" '
             f'src="data:image/svg+xml;base64,{encoded}"><figcaption>'
-            f"{html.escape(caption)}</figcaption></figure><p>"
+            f"{caption_markup}</figcaption></figure><p>"
         )
         for suffix, mime in [
             ("svg", "image/svg+xml"),
@@ -226,15 +274,47 @@ def build_cases(root):
     return render_cases(root, stats, exports, plot_inputs=(datasets, evidence))
 
 
+def focal_attribution(root, stats):
+    case = next(c for c in stats["cases"] if c["role"] == "agreement")
+    focal = next(m for m in case["members"] if m["accession"] == case["selected"]["focal"])
+    key = f"{case['og']}_{case['domain']}"
+    _, records = read_lock(root)
+    record = next(r for r in records if r["kind"] == "driver" and r["key"] == key)
+    path = cache_path(root, record)
+    verify(path, record)
+    with path.open(newline="") as stream:
+        rows = [
+            r
+            for r in csv.DictReader(stream, delimiter="\t")
+            if r["protein_id"] == focal["protein_id"]
+        ]
+    if len(rows) != 1 or not math.isclose(float(rows[0]["iso_score"]), focal["raw"]["physchem"]):
+        raise ValueError("Saved attribution does not match the exact focal domain score")
+    attribution = {k: float(rows[0][f"{k}_attr"]) for k in PHYS_FEATURE_KEYS}
+    positive_mass = sum(max(value, 0) for value in attribution.values())
+    if not all(math.isfinite(value) for value in attribution.values()) or positive_mass <= 0:
+        raise ValueError("The focal domain lacks a complete positive attribution profile")
+    return {k: max(value, 0) / positive_mass for k, value in attribution.items()}, record
+
+
 def render_cases(root, stats, exports, *, plot_inputs=None):
     if plot_inputs is not None:
-        files = make_case_figures(root / "figures", stats, *plot_inputs)
+        shares, driver_record = focal_attribution(root, stats)
+        files = make_case_figures(root / "figures", stats, *plot_inputs, attribution=shares)
         style = figure_provenance()
         manifest = dict(
             schema_version=1,
             source_lock_sha256=sha256(root / "manifests/case_sources.json"),
             config_sha256=sha256(root / "config/cases.json"),
             stats_sha256=sha256(root / "stats/cases.json"),
+            inputs={"outlier_sources": sha256(root / "manifests/outlier_sources.json")},
+            focal_attribution={
+                "source": driver_record["key"],
+                "source_sha256": driver_record["sha256"],
+                "driver_cutoff": thresholds.DRIVER_ATTR_SHARE_THRESHOLD,
+                "display_top_n": WORKED_PROFILE_LIMIT,
+                "positive_shares": shares,
+            },
             code={
                 p.name: sha256(p)
                 for p in sorted((root / "src").glob("*.py"))
@@ -247,6 +327,7 @@ def render_cases(root, stats, exports, *, plot_inputs=None):
                     layout,
                     cohort,
                     properties,
+                    thresholds,
                     domain_properties,
                     structure_properties,
                     explorer_module(),

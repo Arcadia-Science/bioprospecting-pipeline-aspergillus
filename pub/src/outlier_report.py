@@ -239,7 +239,9 @@ def render_outliers(root, stats, *, cross=None):
         "distance; S, structural. C, among physicochemically flagged domains, the percentage "
         "with each standardized model-input feature at z ≤ −2 (left) or z ≥ 2 (right) relative "
         "to the domain group, after median imputation; denominators exclude unavailable or "
-        "constant features. Sequons, cysteine content and instability are computational proxies.",
+        "constant features. Brackets group related properties. Each bar represents "
+        "a single feature. Motif density, cysteine content and the instability index are "
+        "computational proxies.",
     ]
     for name, caption in zip(FIGURES, captions, strict=True):
         svg = root / "figures" / f"{name}.svg"

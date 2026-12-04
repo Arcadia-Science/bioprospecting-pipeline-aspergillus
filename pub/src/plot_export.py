@@ -43,7 +43,7 @@ HEIGHTS = {
     "checked-pair-properties": 1100,
     "domain-context-contrast": 460,
     "domain-full-cohort-summary": 850,
-    "repeated-taxa-agreement": 420,
+    "repeated-taxa-agreement": 550,
     "repeated-taxa-sampling": 420,
 }
 
@@ -151,6 +151,8 @@ def prepare(fig, name):
         row_top = spec.get_position(fig).y1 if spec is not None else bounds.y1
         title_top = ax.title.get_window_extent(renderer).y1 * 72 / fig.dpi
         top = min(height - 8, max(row_top * height + 34, title_top))
+        if name == "domain-full-overview":
+            top = min(height - 4, top + 5)
         letter = fig.text(
             max(8, bounds.x0 * width - 40) / width,
             top / height,

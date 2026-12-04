@@ -3,11 +3,11 @@
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "coverage.py": "227fd981aeb8708dbba91d31e8688f84f5775c555ab58f88b6fb332e4d5e0ee1",
     "coverage_figures.py": "16831e4bda215255f588bacbad488afc055f0da862607d28d6a4faeb0e4b99b3",
-    "coverage_report.py": "6e61fe3b3fc2e8b4493d90e150fddee3814bd1e20c271fc67a927e79c75a2512",
+    "coverage_report.py": "e7dc701fb6ba7969ea9f4fd4a871af7c0a6ec1736cd499304951b60ff67cb6bd",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
-    "noveltree_figures.py": "5e8834c9099998811fc84f989729a47888273f7816b57ff38b02ad332a276b10",
-    "overview_figure.py": "e9a7463da9513aa5d0229cf7db30611641637a1ec5e6c7f902773443ceb10e35",
-    "plot_export.py": "70c5fdbf3fa3c591cfcfdc0fc12ad554deea102b6abe5f099586dfad45059b21",
+    "noveltree_figures.py": "6f5e6f62bdd2ed4a0e25a82d3186c90da1963696b0eb2262e55974f789ddf77f",
+    "overview_figure.py": "0426f56616f54d0631520cd2f56a13b705c0ec0ec9872fd42368cf8f9e314b80",
+    "plot_export.py": "973a661cbc49232b684ddaab0af9421fcc998660a642e5b7f2faef01cb4dcb68",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
@@ -57,16 +57,16 @@
       "sha256": "f36797445dfcd3c9fb4614370d140f2c0cc60b9e1159c8954a9d0ec39323f302"
     },
     "dataset-overview.pdf": {
-      "bytes": 32546,
-      "sha256": "f5e31bd23a8e702f450114fbb40d9d1169593ba28040f83abd30a1ba2622fe75"
+      "bytes": 34695,
+      "sha256": "b70a17443c139f462afc13d74706111a907c03c7c23a71f6383fb8bce34e2b21"
     },
     "dataset-overview.png": {
-      "bytes": 144187,
-      "sha256": "4bcde35d46cb5ffb01aa11102fede19c1617817a3e33988e937e004bd888cf17"
+      "bytes": 138930,
+      "sha256": "b55641c96910227b9ef0891115a37f8c3a076bc0d9dc3252a30bcd035eea6031"
     },
     "dataset-overview.svg": {
-      "bytes": 201365,
-      "sha256": "bcf0a2d7d857d7ac44d749070bb2011fe9c81bc54db95cf90b0230d8af32266d"
+      "bytes": 210183,
+      "sha256": "656df25b12d83cb73a92c88688e8ad4ba1d19279b3e079dc745ea3a1ebb0ade3"
     }
   },
   "font_sha256": {

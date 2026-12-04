@@ -187,6 +187,14 @@ def place_figures(rendered, ledger):
 
 
 def expand(template, ledger):
+    for match in re.finditer(r"\{\{SUPPLEMENT_TABLE:([a-z0-9-]+)\}\}", template):
+        table = match[1]
+        block = rf'<section\b[^>]*\bid="{table}"[^>]*>[\s\S]*?</section>'
+        sections = re.findall(block, template)
+        if len(sections) != 1 or template.count(match[0]) != 1:
+            raise ValueError(f"Expected one rendered table and one placement for {table}")
+        template = template.replace(sections[0], "", 1).replace(match[0], sections[0], 1)
+
     def claim(match):
         key = match[1]
         if key not in ledger["claims"]:
@@ -211,10 +219,10 @@ def expand(template, ledger):
 
 
 def figure_takehomes(rendered, ledger):
-    """Move optional private, plain-text lead sentences to every figure caption.
+    """Move private lead sentences and optional caption paragraphs into figures.
 
-    Text remains in the ignored manuscript template, never in public statistics.
-    STAT tokens are expanded afterwards by the existing checked template engine.
+    Paragraphs replace generated caption prose while preserving appended tables
+    and disclosures. STAT tokens are expanded after the captions are placed.
     """
     pattern = r'<template data-figure-takehome="([a-z0-9-]+)">([\s\S]*?)</template>'
     matches = re.findall(pattern, rendered)
@@ -229,24 +237,111 @@ def figure_takehomes(rendered, ledger):
         raise ValueError("Private takeaways must cover every registered figure exactly once")
     rendered = re.sub(pattern, "", rendered)
     for asset, text in matches:
-        text = " ".join(text.split())
-        if not text:
+        heading, body_start, body = text.partition("<p>")
+        heading = " ".join(heading.split())
+        if not heading:
             raise ValueError("Figure takeaway cannot be empty")
         caption = (
             rf'(<figure\b[^>]*id="figure-{re.escape(asset)}"[^>]*>'
             r"<img\b[^>]*><figcaption><strong>[^<]+</strong> )"
         )
+        content = '<strong class="figure-takehome">' + html.escape(heading) + "</strong> "
+        if body_start:
+            caption += r"[\s\S]*?(?=<(?:div|details)\b|</figcaption>)"
+            content += f'<div class="figure-caption-body">{body_start}{body.strip()}</div>'
         rendered, count = re.subn(
             caption,
-            lambda m, text=text: m[1]
-            + '<strong class="figure-takehome">'
-            + html.escape(text)
-            + "</strong> ",
+            lambda m, content=content: m[1] + content,
             rendered,
         )
         if count != 1:
             raise ValueError(f"Expected one numbered caption for {asset}")
     return rendered, len(matches)
+
+
+def publication_figures(rendered, ledger):
+    """Add copy-ready media blocks and named references to a private manuscript."""
+    pattern = r'<template id="publication-figures">([\s\S]*?)</template>'
+    definitions = re.findall(pattern, rendered)
+    if not definitions:
+        return rendered
+    if len(definitions) != 1:
+        raise ValueError("Expected one publication figure registry")
+    figures = json.loads(definitions[0])
+    if not {f["asset"] for f in ledger["figures"]}.issubset(figures):
+        raise ValueError("Publication figure names must cover every registered figure")
+    assets_by_id = {}
+    for asset, figure in figures.items():
+        name = figure["id"]
+        if not re.fullmatch(r"[a-z0-9-]+", asset) or not re.fullmatch(r"[A-Z]+", name):
+            raise ValueError(f"Invalid publication figure name or asset: {name}, {asset}")
+        if name in assets_by_id or not figure["alt"].strip():
+            raise ValueError(f"Duplicate publication figure name or missing alt text: {name}")
+        assets_by_id[name] = asset
+    rendered = re.sub(pattern, "", rendered)
+
+    def reference(match):
+        name = match[1]
+        if name not in assets_by_id:
+            raise ValueError(f"Unknown publication figure reference: {name}")
+        return f'<a href="#figure-{assets_by_id[name]}">{match[0]}</a>'
+
+    rendered = re.sub(r":ref\{#([^}]+)\}", reference, rendered)
+
+    def text_content(markup):
+        markup = re.sub(r"</?(?:i|em)>", "*", markup)
+        return " ".join(html.unescape(re.sub(r"<[^>]+>", "", markup)).split())
+
+    for asset, figure in figures.items():
+        name = figure["id"]
+        alt = figure["alt"]
+        block = rf'(<figure\b[^>]*id="figure-{asset}"[^>]*>)([\s\S]*?)</figure>'
+        caption = (
+            r"(<figcaption\b[^>]*>)(?:<strong>[^<]*</strong> )?"
+            r'<strong class="figure-takehome">([\s\S]*?)</strong>\s*'
+            r'<div class="figure-caption-body">([\s\S]*?)</div>'
+        )
+        match = re.search(block, rendered)
+        if not match:
+            raise ValueError(f"Missing publication figure: {asset}")
+        opening, body = match.groups()
+        details = re.search(caption, body)
+        if not details:
+            raise ValueError(f"Missing publication caption: {asset}")
+        caption_open, title, paragraphs = details.groups()
+        media = "\n".join(
+            [
+                ":::media",
+                ":type: image",
+                f":id: {name}",
+                ":width:",
+                ":align:",
+                f":alt: {alt}",
+                ":src:",
+                text_content(title),
+                *(text_content(p) for p in re.findall(r"<p>([\s\S]*?)</p>", paragraphs)),
+                ":::",
+            ]
+        )
+        caption_start = (
+            f'{caption_open}<pre class="publication-media">{html.escape(media)}</pre>'
+            f'<div class="publication-print-caption"><strong>{name}</strong>'
+            f'<strong class="figure-takehome">{title}</strong>'
+            f'<div class="figure-caption-body">{paragraphs}</div></div>'
+        )
+        body = body[: details.start()] + caption_start + body[details.end() :]
+        body, count = re.subn(
+            r'(<img\b[^>]*?\balt=")[^"]*(")',
+            lambda m, alt=alt: m[1] + html.escape(alt, quote=True) + m[2],
+            body,
+        )
+        if count != 1:
+            raise ValueError(f"Expected one figure image with alt text: {asset}")
+        opening = re.sub(r'aria-label="[^"]*"', f'aria-label="{name}"', opening)
+        rendered = (
+            rendered[: match.start()] + opening + body + "</figure>" + rendered[match.end() :]
+        )
+    return rendered
 
 
 class ReportAudit(HTMLParser):
@@ -287,7 +382,7 @@ def catalogue_panel(root, ledger):
     from .report import download, html_table
 
     panel = '<section id="figure-index"><h2>Figure and statistic index</h2>'
-    panel += "<p>Figure numbering is shared by the report and the figure-only export. "
+    panel += "<p>The index uses the figure numbers from the figure-only export. "
     panel += "The statistic ledger records each template value and its source pointer.</p>"
     panel += (
         "<ul>"

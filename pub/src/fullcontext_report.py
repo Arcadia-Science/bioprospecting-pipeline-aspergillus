@@ -14,20 +14,20 @@ from .fullcontext import PROPERTIES, analyze
 from .noveltree_figures import save
 from .plot_export import figure_provenance
 from .sources import write_json
-from .style import arcadia_style
+from .style import COLORS, arcadia_style
 
 FIGURE = "domain-full-overview"
 LABELS = {"gravy_kyte_doolittle": "Hydrophobicity (GRAVY)", "isoelectric_point": "pI"}
 CAPTION = (
-    "A, fraction of each protein covered by its scored domain, for every analyzed member "
+    "A, fraction of each protein covered by its scored domain, across {n_members:,} members "
     "(exact-domain groups with ≥10 eligible members after excluding full-length warnings). "
     "B, within-group Spearman correlation between domain and full-protein values, by the "
     "group's median domain coverage; boxes span the 25th–75th percentiles of groups, whiskers "
     "the 5th–95th. C, of members in the top or bottom 10% of their group for a domain property, "
     "the percentage that remain in the same tail for the full protein, by member coverage; "
     "diamonds give retention among physicochemically flagged members already in the relevant "
-    "domain tail, pooled over coverage. Colour "
-    "identifies the property in B–E (dark teal: GRAVY; pink: pI). D–E, two "
+    "domain tail, pooled over coverage. Gold identifies GRAVY and pink identifies pI in B–E. "
+    "D–E, two "
     "quality-checked pairs: a large domain pI contrast that shrinks in the full proteins "
     "(OG0000419), and near-identical domain hydrophobicity hiding a full-protein contrast "
     "carried by N-terminal sequence outside the domain (OG0000419); solid and dashed lines "
@@ -66,12 +66,13 @@ def make_figure(root, stats, members):
         }
     )
     colors = {
-        "gravy_kyte_doolittle": style["neutral_dark"],
+        "gravy_kyte_doolittle": COLORS["Canary"],
         "isoelectric_point": style["property_alt"],
     }
     fig = plt.figure(figsize=(14, 12.5))
     grid = fig.add_gridspec(3, 4, height_ratios=[1, 1, 1], hspace=0.85, wspace=0.6)
     ax = fig.add_subplot(grid[0, :2])
+    ax._publication_panel_letter = "A"
     ax.hist(members.coverage, bins=np.linspace(0, 1, 21), color=style["nonoutlier"])
     median = float(np.median(members.coverage))
     ax.axvline(median, color=style["axis_zero"], ls="--", lw=1)
@@ -79,11 +80,11 @@ def make_figure(root, stats, members):
     ax.set(
         xlabel="Domain length / full-protein length",
         ylabel="Member-domains",
-        title=f"A  Domains often cover part of the protein (n={len(members):,})",
     )
     ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:,.0f}"))
     labels = bin_labels(stats)
     ax = fig.add_subplot(grid[0, 2:])
+    ax._publication_panel_letter = "B"
     for i, key in enumerate(PROPERTIES):
         bins = stats["properties"][key]["spearman_by_coverage"]
         for j, b in enumerate(bins):
@@ -93,7 +94,11 @@ def make_figure(root, stats, members):
             x = j + (i - 0.5) * 0.3
             ax.add_patch(
                 plt.Rectangle(
-                    (x - 0.12, q["0.25"]), 0.24, q["0.75"] - q["0.25"], color=colors[key], lw=0
+                    (x - 0.12, q["0.25"]),
+                    0.24,
+                    q["0.75"] - q["0.25"],
+                    color=colors[key],
+                    lw=0,
                 )
             )
             ax.plot([x, x], [q["0.05"], q["0.25"]], color=colors[key], lw=1)
@@ -108,10 +113,10 @@ def make_figure(root, stats, members):
         ylim=(-0.5, 1.02),
         xlabel="Group median domain coverage",
         ylabel="Domain vs full rank correlation",
-        title="B  Rank agreement rises with domain coverage",
     )
     ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(0, -0.28), ncol=2)
     ax = fig.add_subplot(grid[1, :])
+    ax._publication_panel_letter = "C"
     for i, key in enumerate(PROPERTIES):
         tail = stats["properties"][key]["tail"]
         values = [
@@ -119,7 +124,13 @@ def make_figure(root, stats, members):
             for b in tail["by_member_coverage"]
         ]
         # Property colors match the legend under panel B.
-        ax.plot(range(len(values)), values, marker="o", color=colors[key], label=LABELS[key])
+        ax.plot(
+            range(len(values)),
+            values,
+            marker="o",
+            color=colors[key],
+            label=LABELS[key],
+        )
         if tail["flagged_fraction"] is None:
             continue
         ax.scatter(
@@ -144,8 +155,6 @@ def make_figure(root, stats, members):
         ylim=(0, 100),
         xlabel="Member domain coverage",
         ylabel="Domain extremes still extreme\nin the full protein (%)",
-        title="C  Most domain-level extremes are not full-protein extremes unless the "
-        "domain is most of the protein",
     )
     pairs = json.loads((root / "stats/pairs.json").read_text())
     pi_pair = next(e for e in pairs["examples"] if e["role"] == "pi_contrast")
@@ -290,10 +299,11 @@ def render_fullcontext(root, stats, exports, *, members=None):
     )
     svg = root / "figures" / f"{FIGURE}.svg"
     encoded = base64.b64encode(svg.read_bytes()).decode()
+    caption = CAPTION.format(n_members=stats["analyzed"]["members"])
     panel += (
         f'<figure style="margin:24px 0"><img style="width:100%;height:auto" alt="{FIGURE}" '
         f'src="data:image/svg+xml;base64,{encoded}">'
-        f"<figcaption>{html.escape(CAPTION)}</figcaption></figure><p>"
+        f"<figcaption>{html.escape(caption)}</figcaption></figure><p>"
     )
     for suffix, mime in [
         ("svg", "image/svg+xml"),

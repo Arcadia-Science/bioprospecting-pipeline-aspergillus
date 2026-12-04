@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 from copy import deepcopy
+from functools import partial
 
 import numpy as np
+from asp_core.features import PHYS_FEATURE_KEYS, PHYS_FEATURE_LABELS
+from asp_core.thresholds import DRIVER_ATTR_SHARE_THRESHOLD
 
 from .noveltree_figures import save
-from .style import arcadia_style
+from .style import COLORS, arcadia_style
 
 FIGURES = (
     "case-screen-context",
@@ -23,6 +26,9 @@ MARKERS = {"focal": "s", "central": "^", "hydrophobicity_contrast": "D", "backgr
 HIGHLIGHT_AREA = 36
 MARKER_AREA = {"s": 1.0, "^": 0.5, "D": 1.0, "o": np.pi / 4}
 MARKER_EDGE_WIDTH = 0.8
+FLAG_RING_SIZE = 100
+FLAG_RING_WIDTH = 1.1
+WORKED_LENGTH_COLOR = COLORS["Redwood"]
 
 
 def marker_size(role, *, warning=False):
@@ -30,11 +36,29 @@ def marker_size(role, *, warning=False):
     return area / MARKER_AREA[MARKERS[role]]
 
 
+def screen_flag_rings(ax, records, x, y):
+    ax.scatter(
+        [x(r) for r in records],
+        [y(r) for r in records],
+        s=FLAG_RING_SIZE,
+        marker="o",
+        facecolors="none",
+        edgecolors=COLORS["Lapis"],
+        linewidths=FLAG_RING_WIDTH,
+        zorder=4,
+    )
+
+
 ROLES = {
     "focal": "Focal protein",
     "central": "Central comparator",
     "hydrophobicity_contrast": "Hydrophobicity comparator",
     "background": "Other scored members",
+}
+WORKED_ROLES = {
+    "focal": ROLES["focal"],
+    "central": "Typical across screens",
+    "background": ROLES["background"],
 }
 
 
@@ -46,7 +70,7 @@ def midpoint_display_tree(saved_tree):
     return tree
 
 
-def make_case_figures(directory, stats, datasets, evidence):
+def make_case_figures(directory, stats, datasets, evidence, *, attribution):
     # JSON snapshots sort keys. Keep the figure's focal/central/contrast order explicit.
     stats = {
         **stats,
@@ -86,6 +110,7 @@ def make_case_figures(directory, stats, datasets, evidence):
     }
 
     def legend(fig, *, worked=False):
+        role_labels = WORKED_ROLES if worked else ROLES
         handles = [
             Line2D(
                 [],
@@ -96,9 +121,9 @@ def make_case_figures(directory, stats, datasets, evidence):
                 markerfacecolor=colors[k],
                 markeredgecolor=style["neutral_dark"] if k == "focal" else "white",
                 markeredgewidth=MARKER_EDGE_WIDTH,
-                label=v,
+                label=label,
             )
-            for k, v in ROLES.items()
+            for k, label in role_labels.items()
         ]
         handles.append(
             Line2D(
@@ -107,17 +132,30 @@ def make_case_figures(directory, stats, datasets, evidence):
                 marker="o",
                 linestyle="",
                 markersize=np.sqrt(marker_size("background", warning=True)),
-                markerfacecolor=colors["background"],
-                markeredgecolor=style["warning"],
+                markerfacecolor=WORKED_LENGTH_COLOR if worked else colors["background"],
+                markeredgecolor=WORKED_LENGTH_COLOR if worked else style["warning"],
                 markeredgewidth=MARKER_EDGE_WIDTH,
-                label="Quality warning" if worked else "Quality warning (see table)",
+                label="Unusually long protein" if worked else "Quality warning (see table)",
             )
         )
         if worked:
+            handles.append(
+                Line2D(
+                    [],
+                    [],
+                    marker="o",
+                    linestyle="",
+                    markersize=np.sqrt(FLAG_RING_SIZE),
+                    markerfacecolor="none",
+                    markeredgecolor=COLORS["Lapis"],
+                    markeredgewidth=FLAG_RING_WIDTH,
+                    label="Other flagged protein",
+                )
+            )
             fig.legend(
                 handles=handles,
                 loc="upper center",
-                bbox_to_anchor=(0.5, 0.825),
+                bbox_to_anchor=(0.5, 0.824),
                 ncol=5,
                 frameon=False,
                 columnspacing=0.9,
@@ -126,7 +164,7 @@ def make_case_figures(directory, stats, datasets, evidence):
         else:
             fig.legend(handles=handles, loc="lower center", ncol=2, frameon=False)
 
-    def points(ax, records, x, y):
+    def points(ax, records, x, y, *, scale=1, warning_color=None):
         for role in ("background", "central", "hydrophobicity_contrast", "focal"):
             for r in records:
                 if r["comparison_role"] != role:
@@ -134,15 +172,16 @@ def make_case_figures(directory, stats, datasets, evidence):
                 xx, yy = x(r), y(r)
                 if xx is None or yy is None:
                     continue
+                warning = bool(r["quality_warnings"])
                 ax.scatter(
                     xx,
                     yy,
-                    s=marker_size(role, warning=bool(r["quality_warnings"])),
+                    s=scale * marker_size(role, warning=warning),
                     marker=MARKERS[role],
-                    c=colors[role],
-                    # Lime needs a dark edge on parchment; warnings keep a yellow ring.
-                    edgecolors=style["warning"]
-                    if r["quality_warnings"]
+                    c=warning_color if warning and warning_color else colors[role],
+                    # Lime needs a dark edge on parchment.
+                    edgecolors=(warning_color or style["warning"])
+                    if warning
                     else (style["neutral_dark"] if role == "focal" else "white"),
                     linewidths=MARKER_EDGE_WIDTH,
                     zorder=2 if role == "background" else 3,
@@ -417,35 +456,66 @@ def make_case_figures(directory, stats, datasets, evidence):
     )
     output += save(fig, directory, FIGURES[4])
     plt.close(fig)
-    output += worked_example(directory, stats, datasets, evidence, style, colors, points, legend)
+    output += worked_example(
+        directory,
+        stats,
+        datasets,
+        evidence,
+        style,
+        colors,
+        partial(points, warning_color=WORKED_LENGTH_COLOR),
+        legend,
+        attribution,
+    )
     return output
 
 
-PROFILE = (
-    ("gravy_kyte_doolittle", "Hydrophobicity (GRAVY)"),
-    ("isoelectric_point", "Isoelectric point"),
-    ("charge_at_pH_7", "Net charge at pH 7"),
-    ("cys_fraction", "Cysteine fraction"),
-    ("glyc_sequon_density", "N-glycosylation sequons"),
-    ("instability_index", "Instability index"),
-    ("confident_surface_gravy", "Surface hydrophobicity*"),
-    ("confident_frac_charged_surface", "Charged surface fraction*"),
+PROFILE_LABELS = {
+    **{key: label[:1].upper() + label[1:] for key, label in PHYS_FEATURE_LABELS},
+    "gravy_kyte_doolittle": "Hydrophobicity (GRAVY)",
+    "isoelectric_point": "Isoelectric point",
+    "charge_at_pH_7": "Net charge at pH 7",
+    "cys_fraction": "Cysteine fraction",
+    "glyc_sequon_density": "N-glyc. motifs / 100 aa",
+    "instability_index": "Instability index",
+    "confident_surface_gravy": "Surface hydrophobicity*",
+    "confident_frac_charged_surface": "Charged surface fraction*",
+    "flexibility_mean": "Mean flexibility",
+    "molar_ext_coeff_reduced": "Extinction at 280 nm",
+    "acid_charge_shift": "Charge shift (pH 3 vs. 7)",
+    "surface_charge_at_pH7": "Surface charge at pH 7",
+    "surface_gravy": "Surface hydrophobicity",
+    "frac_charged_surface": "Charged surface fraction",
+}
+PROFILE_KEYS = (
+    *PHYS_FEATURE_KEYS,
+    "confident_surface_gravy",
+    "confident_frac_charged_surface",
 )
+WORKED_PROFILE_LIMIT = 3
 
 
-def worked_example(directory, stats, datasets, evidence, style, colors, points, legend):
+def worked_example(
+    directory, stats, datasets, evidence, style, colors, points, legend, attribution
+):
     """One candidate traced from all three screens to construct-level properties."""
     import matplotlib.pyplot as plt
     from Bio import Phylo
-    from matplotlib.patches import ConnectionPatch
-    from scipy.stats import rankdata
+    from matplotlib.patches import ConnectionPatch, Patch
 
     index = next(i for i, c in enumerate(stats["cases"]) if c["role"] == "agreement")
     case, data = stats["cases"][index], datasets[index]
     focal = case["selected"]["focal"]
-    roles = {acc: ROLES[role] for role, acc in case["selected"].items()}
-    records = sorted(data["records"], key=lambda r: r["accession"])
+    selected_accessions = {acc for role, acc in case["selected"].items() if role in WORKED_ROLES}
+    records = sorted(
+        (
+            r if r["comparison_role"] in WORKED_ROLES else {**r, "comparison_role": "background"}
+            for r in data["records"]
+        ),
+        key=lambda r: r["accession"],
+    )
     member = next(m for m in case["members"] if m["accession"] == focal)
+    focal_record = next(r for r in records if r["accession"] == focal)
     fig = plt.figure(figsize=(14, 16.5))
     top = fig.add_gridspec(
         2,
@@ -458,24 +528,49 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
         hspace=0.42,
         wspace=0.35,
     )
-    low = fig.add_gridspec(
-        1, 2, top=0.28, bottom=0.085, left=0.06, right=0.97, width_ratios=[0.78, 1], wspace=0.78
-    )
+    low = fig.add_gridspec(1, 1, top=0.293, bottom=0.076, left=0.085, right=0.97)
     offsets = {r["accession"]: (k % 7 - 3) * 0.065 for k, r in enumerate(records)}
-    for j, (m, label, title) in enumerate(
+    for j, (m, label, heading) in enumerate(
         [
-            ("physchem", "IsolationForest anomaly score", "Physicochemical"),
-            ("patristic", "Mean patristic distance", "Evolutionary"),
-            ("structural", "Mean TM-score (lower = peripheral)", "Structural"),
+            ("physchem", "Isolation Forest anomaly score", "Physicochemical"),
+            ("patristic", "Mean patristic distance", "Gene tree distance"),
+            ("structural", "Mean TM-score", "Structure"),
         ]
     ):
         ax = fig.add_subplot(top[0, j])
-        points(ax, records, lambda r, m=m: r["raw"][m], lambda r: offsets[r["accession"]])
+        ax._publication_panel_letter = "ABC"[j]
+        flagged = [r for r in records if r["accession"] != focal and r["screen_flags"][m]]
+        panel_offsets = dict(offsets)
+        if len(flagged) > 1:
+            panel_offsets.update(
+                (r["accession"], y)
+                for r, y in zip(flagged, np.linspace(-0.28, 0.28, len(flagged)), strict=True)
+            )
+        points(
+            ax,
+            records,
+            lambda r, m=m: r["raw"][m],
+            lambda r, positions=panel_offsets: positions[r["accession"]],
+        )
+        screen_flag_rings(
+            ax,
+            flagged,
+            lambda r, m=m: r["raw"][m],
+            lambda r, positions=panel_offsets: positions[r["accession"]],
+        )
         ax.set(
             yticks=[],
             ylim=(-0.4, 0.4),
             xlabel=label,
-            title=f"{'ABC'[j]}  {title} (z = {member['screen_z'][m]:.1f})",
+            title=heading,
+        )
+        ax.annotate(
+            f"z = {member['screen_z'][m]:.1f}",
+            xy=(focal_record["raw"][m], offsets[focal]),
+            xytext=(0, 8),
+            textcoords="offset points",
+            ha="center",
+            va="bottom",
         )
         ax.spines["left"].set_visible(False)
     legend(fig, worked=True)
@@ -491,8 +586,8 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
         label_colors=lambda name: style["hist_kept"],
         show_confidence=False,
     )
+    ax._publication_panel_letter = "D"
     ax.set(
-        title=f"D  Domain tree and protein architecture ({len(tree.get_terminals())} members)",
         xlabel="Branch length (substitutions/site)",
         ylabel="",
         yticks=[],
@@ -509,59 +604,46 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
     marked = [
         r
         for r in records
-        if r["accession"] in tips and (r["accession"] in roles or r["quality_warnings"])
+        if r["accession"] in tips
+        and (r["accession"] in selected_accessions or r["quality_warnings"])
     ]
-    points(ax, marked, lambda r: depths[tips[r["accession"]]], lambda r: rows[r["accession"]])
+    flagged_tips = [
+        r
+        for r in records
+        if r["accession"] != focal and r["accession"] in tips and any(r["screen_flags"].values())
+    ]
+    tip_symbols = {r["accession"]: r for r in (*marked, *flagged_tips)}
+    points(
+        ax,
+        tip_symbols.values(),
+        lambda r: depths[tips[r["accession"]]],
+        lambda r: rows[r["accession"]],
+    )
+    screen_flag_rings(
+        ax,
+        flagged_tips,
+        lambda r: depths[tips[r["accession"]]],
+        lambda r: rows[r["accession"]],
+    )
     for r in marked:
         acc = r["accession"]
-        warning = bool(r["quality_warnings"])
-        label = roles.get(
-            acc,
-            "Full-length warning"
-            if all("Full-length warning" in w for w in r["quality_warnings"])
-            else "Quality warning",
-        )
-        # The warning and focal tips are adjacent; leader lines separate their labels
-        # while symbols stay exactly at the corresponding tip coordinates.
-        offset = 8 if warning else -8 if acc == focal else 0
+        # Label leaders keep the accessions clear of the dotted architecture guides.
+        offset = -8 if acc == focal else 8
         ax.annotate(
-            f"{acc}\n{label}",
+            acc,
             xy=(depths[tips[acc]], rows[acc]),
             xytext=(10, offset),
             textcoords="offset points",
-            va="bottom" if warning else "top" if acc == focal else "center",
+            va="top" if offset < 0 else "bottom",
             color=style["hist_kept"],
             arrowprops={"arrowstyle": "-", "color": style["neutral_mid"], "lw": 0.6},
         )
     arch = fig.add_subplot(tree_grid[1], sharey=ax)
     by_accession = {r["accession"]: r for r in records}
-    # Architecture is plotted for the physicochemically scored cohort. Show domain
-    # length warnings separately for tree tips outside that cohort.
+    # Keep the tree rows aligned and leave gaps for tips outside the scored cohort.
     longest = max(len(by_accession[n]["sequence"]) for n in rows if n in by_accession)
-    lengths = evidence[case["og"]]["domain_lengths"]
-    aligned = np.array(list(lengths.values()), dtype=float)
-    n_sd, pad = case["length_bounds"]["n_sd"], case["length_bounds"]["pad_aa"]
-    spread = n_sd * aligned.std(ddof=1) + pad
-    short_limit, long_limit = aligned.mean() - spread, aligned.mean() + spread
     for name, y in rows.items():
         if name not in by_accession:
-            length = lengths[name]
-            reason = (
-                "short domain · no physicochemical score"
-                if length < short_limit
-                else "long domain · no physicochemical score"
-                if length > long_limit
-                else "outside physicochemical cohort"
-            )
-            arch.text(
-                longest * 0.01,
-                y,
-                reason,
-                va="center",
-                fontsize=10,
-                color=style["neutral_mid"],
-                fontstyle="italic",
-            )
             continue
         r = by_accession[name]
         arch.plot([1, len(r["sequence"])], [y, y], lw=1.6, color=style["grid_muted"], zorder=0)
@@ -586,7 +668,43 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
     arch.set_ylim(row_limits)
     arch.tick_params(axis="y", left=False, labelleft=False)
     arch.spines["left"].set_visible(False)
-    arch.set_title(f"{case['domain']} dark, other domains light", fontsize=13)
+    arch.legend(
+        handles=[
+            Patch(
+                facecolor=colors["focal"],
+                edgecolor=style["neutral_dark"],
+                linewidth=MARKER_EDGE_WIDTH,
+                label=f"Focal domain ({case['domain']})",
+            ),
+            Patch(facecolor=style["neutral_mid"], label="Same domain in other proteins"),
+            Patch(facecolor=style["neutral"], label="Other domains"),
+        ],
+        loc="upper left",
+        ncol=2,
+        frameon=False,
+        handlelength=1.2,
+        columnspacing=0.8,
+        borderaxespad=0,
+        labelspacing=0.2,
+    )
+    missing = rows.keys() - by_accession.keys()
+    if missing:
+        lengths = evidence[case["og"]]["domain_lengths"]
+        aligned = np.array(list(lengths.values()), dtype=float)
+        n_sd, pad = case["length_bounds"]["n_sd"], case["length_bounds"]["pad_aa"]
+        short_limit = aligned.mean() - (n_sd * aligned.std(ddof=1) + pad)
+        reason = (
+            "assigned domains below the length cutoff"
+            if all(lengths[name] < short_limit for name in missing)
+            else "proteins outside the physicochemically scored set"
+        )
+        arch.text(
+            0.01,
+            -0.35,
+            f"{len(missing)} blank rows · {reason}",
+            transform=arch.get_yaxis_transform(),
+            va="center",
+        )
     for record in marked:
         accession = record["accession"]
         row = rows[accession]
@@ -604,90 +722,122 @@ def worked_example(directory, stats, datasets, evidence, style, colors, points, 
                 zorder=1,
             )
         )
-    pairs = evidence[case["og"]]["pairs"]
-    involved = pairs.acc_a.eq(focal) | pairs.acc_b.eq(focal)
-    ax = fig.add_subplot(low[0, 0])
-    ax.scatter(
-        pairs.loc[~involved, "shorter_identity"],
-        pairs.loc[~involved, "tm_avg"],
-        s=10,
-        color=style["neutral"],
-        alpha=0.8,
-        linewidths=0,
-        label="Other pairs",
+    contribution_violins(
+        fig, low[0, 0], records, marked, data["features"], style, attribution, points
     )
-    ax.scatter(
-        pairs.loc[involved, "shorter_identity"],
-        pairs.loc[involved, "tm_avg"],
-        s=marker_size("focal"),
-        marker=MARKERS["focal"],
-        color=colors["focal"],
-        edgecolors=style["neutral_dark"],
-        linewidths=MARKER_EDGE_WIDTH,
-        label=f"Pairs with {focal}",
-    )
-    ax.set(
-        xlim=(0, 1.02),
-        ylim=(0, 1.02),
-        xlabel="Domain sequence identity",
-        ylabel="Pairwise TM-score",
-        title=f"E  Focal pairs vs others ({len(pairs):,} pairs)",
-    )
-    ax.set_aspect("equal")
-    ax.legend(frameon=False, loc="lower right", fontsize=12)
-    ax = fig.add_subplot(low[0, 1])
-    shown = []
-    for key, label in PROFILE:
+    files = save(fig, directory, FIGURES[5])
+    plt.close(fig)
+    return files
+
+
+def paired_property_values(records):
+    scopes = ("domain", "full")
+    shown = {}
+    for key in PROFILE_KEYS:
         both = [
             r
             for r in records
             if all(
                 r["values"][s].get(key) is not None and np.isfinite(r["values"][s][key])
-                for s in ("domain", "full")
+                for s in scopes
             )
         ]
-        if focal not in {r["accession"] for r in both} or len(both) < 3:
+        if len(both) < 3:
             continue
-        position = [r["accession"] for r in both].index(focal)
-        pct = {
-            s: 100 * (rankdata([r["values"][s][key] for r in both])[position] - 1) / (len(both) - 1)
-            for s in ("domain", "full")
+        values = np.array([[r["values"][s][key] for s in scopes] for r in both])
+        shown[key] = values, both
+    return shown
+
+
+def property_groups(shown, attribution):
+    cutoff = DRIVER_ATTR_SHARE_THRESHOLD
+    model_keys = sorted(
+        (k for k in shown if k in attribution), key=attribution.__getitem__, reverse=True
+    )
+    return (
+        (f"Driver ≥{cutoff:.0%}", [k for k in model_keys if attribution[k] >= cutoff]),
+        ("Other model inputs", [k for k in model_keys if attribution[k] < cutoff]),
+        ("Additional\nsurface measures", [k for k in shown if k not in attribution]),
+    )
+
+
+def contribution_violins(fig, slot, records, marked, features, style, attribution, points):
+    """Show paired values for the properties with the largest positive SHAP shares."""
+    from matplotlib.ticker import MaxNLocator
+
+    highlighted = {r["accession"] for r in marked}
+    shown = paired_property_values(records)
+    selected_keys = sorted(
+        (key for key in shown if attribution.get(key, 0) > 0),
+        key=attribution.__getitem__,
+        reverse=True,
+    )[:WORKED_PROFILE_LIMIT]
+    if not selected_keys:
+        ax = fig.add_subplot(slot)
+        ax._publication_panel_letter = "E"
+        ax.set_axis_off()
+        ax.text(0.5, 0.5, "No positive SHAP shares available", ha="center", va="center")
+        return
+
+    grid = slot.subgridspec(1, len(selected_keys), wspace=0.52)
+    units = {feature["key"]: feature["unit"] for feature in features}
+    counts = {len(shown[key][1]) for key in selected_keys}
+    peer_color = style["neutral_mid"]
+    fills = (style["neutral"], "none")
+    positions = (0, 1)
+    for j, key in enumerate(selected_keys):
+        ax = fig.add_subplot(grid[0, j])
+        if j == 0:
+            ax._publication_panel_letter = "E"
+        values, both = shown[key]
+        unit = units[key]
+        if unit == "fraction":
+            unit = "% of residues" if key == "cys_fraction" else "%"
+            values = values * 100
+        violins = ax.violinplot(
+            values,
+            positions=positions,
+            widths=0.50,
+            showextrema=False,
+            showmedians=True,
+        )
+        for body, fill in zip(violins["bodies"], fills, strict=True):
+            body.set_facecolor(fill)
+            body.set_edgecolor(peer_color)
+            body.set_alpha(1)
+            body.set_linewidth(0.75)
+        violins["cmedians"].set_color(style["hist_kept"])
+        violins["cmedians"].set_linewidth(1)
+        selected = [r for r in both if r["accession"] in highlighted]
+        by_accession = {
+            r["accession"]: pair
+            for r, pair in zip(both, values, strict=True)
+            if r["accession"] in highlighted
         }
-        shown.append((label, pct, len(both)))
-    y = np.arange(len(shown))
-    for i, (_, pct, _) in enumerate(shown):
-        ax.plot([pct["domain"], pct["full"]], [i, i], color=style["grid_muted"], lw=2, zorder=1)
-    ax.scatter(
-        [p["full"] for _, p, _ in shown],
-        y,
-        facecolors="white",
-        edgecolors=style["neutral_dark"],
-        s=130,
-        linewidths=1.5,
-        zorder=2,
-        label="Full protein",
-    )
-    ax.scatter(
-        [p["domain"] for _, p, _ in shown],
-        y,
-        color=colors["focal"],
-        edgecolors=style["neutral_dark"],
-        linewidths=0.8,
-        s=60,
-        zorder=3,
-        label="Domain",
-    )
-    for x in (10, 90):
-        ax.axvline(x, color=style["axis_zero"], ls="--", lw=0.8)
-    ax.set(
-        yticks=y,
-        yticklabels=[f"{label} (n={n})" for label, _, n in shown],
-        xlim=(-3, 103),
-        ylim=(len(shown) - 0.5, -0.5),
-        xlabel="Percentile of the focal protein within its domain cohort",
-        title="F  The focal protein is extreme for most properties at both levels",
-    )
-    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2)
-    files = save(fig, directory, FIGURES[5])
-    plt.close(fig)
-    return files
+        for column, position in enumerate(positions):
+            # Place markers in one column beside the violin. Separate only
+            # values close enough for the markers to cover one another.
+            ordered = sorted(by_accession, key=lambda acc: by_accession[acc][column])
+            heights = [by_accession[acc][column] for acc in ordered]
+            gaps = np.flatnonzero(np.diff(heights) > 0.04 * np.ptp(values)) + 1
+            marker_x = {}
+            for group in np.split(np.asarray(ordered), gaps):
+                offsets = 0.09 * (np.arange(len(group)) - (len(group) - 1) / 2)
+                marker_x.update(zip(group, position + 0.39 + offsets, strict=True))
+            points(
+                ax,
+                selected,
+                lambda r, marker_x=marker_x: marker_x[r["accession"]],
+                lambda r, column=column, values=by_accession: values[r["accession"]][column],
+                scale=0.85,
+            )
+        ax.set(
+            title=f"{PROFILE_LABELS[key]}\n{attribution[key]:.1%} SHAP share",
+            ylabel=unit,
+            xticks=positions,
+            xticklabels=("Domain", "Whole protein"),
+            xlabel=f"{len(both)} proteins with both values" if len(counts) > 1 else "",
+            xlim=(-0.42, 1.59),
+        )
+        ax.margins(y=0.12)
+        ax.yaxis.set_major_locator(MaxNLocator(nbins=4))

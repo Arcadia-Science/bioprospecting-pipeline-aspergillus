@@ -5,10 +5,10 @@
     "coverage.py": "227fd981aeb8708dbba91d31e8688f84f5775c555ab58f88b6fb332e4d5e0ee1",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
-    "plot_export.py": "70c5fdbf3fa3c591cfcfdc0fc12ad554deea102b6abe5f099586dfad45059b21",
+    "plot_export.py": "973a661cbc49232b684ddaab0af9421fcc998660a642e5b7f2faef01cb4dcb68",
     "repeated_taxa.py": "ccb74da63884cba1b272e76f556319495b8f9d4890294f123fed436ebca62ab4",
     "repeated_taxa_pilot.py": "ba98129af9c98493ed06d6067ad3ac8289a0c1c49524ffc074e0ed291720dc00",
-    "repeated_taxa_report.py": "a1f4c2d78024f67acdc36726372901d9072eb73cb74c7e4c719f8e5287da2115",
+    "repeated_taxa_report.py": "69787e8c7de7f19cf5bed818730755818a3c522d6e5440f5b15e8694dc7a00b0",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
   },
@@ -26,28 +26,28 @@
   },
   "figure_files": {
     "repeated-taxa-agreement.pdf": {
-      "bytes": 23006,
-      "sha256": "35d77b6aa067a44fc19874343fcdf1bfb033ab1f049a5a083e173c88dbbc6997"
+      "bytes": 32125,
+      "sha256": "5fe3b88313b19d4b374bcd540c8ae7a8c710527a6b979588517c4dcbf9e3aafc"
     },
     "repeated-taxa-agreement.png": {
-      "bytes": 67678,
-      "sha256": "154a923baac23332f6f32a4c1a403715cde26adc5f40c493d42ed3d2b3344679"
+      "bytes": 79471,
+      "sha256": "9070e0e7eb9ebaf41a6b68c160d039e7c0881305f69c9c1e915b1c6dd89278e9"
     },
     "repeated-taxa-agreement.svg": {
-      "bytes": 79709,
-      "sha256": "74ae5ff0dc778c4fd95d8026a52decfcdea5d199007f8390b3929ed1db545b5e"
+      "bytes": 108269,
+      "sha256": "687f489f7a098ea1c386db3c191bd245b7f5a9f9fc1f7a76ab47550563ce4fa1"
     },
     "repeated-taxa-sampling.pdf": {
-      "bytes": 16520,
-      "sha256": "e4eec85dc9d4d4925c57d4b65fe7bad7e8df13c46c506e137f771a26e16d810b"
+      "bytes": 23448,
+      "sha256": "a41c6522748c6b1c9939fc1272f194f162bf5b947bb6b2d28d5c9dbd1f3fbd5f"
     },
     "repeated-taxa-sampling.png": {
-      "bytes": 69713,
-      "sha256": "5796f2a23c5b2e9678a10582fbf58c86ddfd8a0a076884e062b58ac10f0cfa60"
+      "bytes": 70341,
+      "sha256": "60f4ddf372af7b41d07235df4f4f94aad88ef67c935f37b164580e48250e0da4"
     },
     "repeated-taxa-sampling.svg": {
-      "bytes": 60962,
-      "sha256": "2e848806ab6905bb2d80938a853418bd901ae0a8e883f4cb12cebe6339a1f135"
+      "bytes": 82219,
+      "sha256": "93639b2155bb018a05a25732378b2d0ebde90318e3c172e1c53e210c3485be01"
     }
   },
   "font_sha256": {
