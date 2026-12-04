@@ -11,9 +11,20 @@ from .cohort import METRICS, PATTERNS, analyze
 from .noveltree_figures import save
 from .plot_export import figure_provenance
 from .sources import write_json
-from .style import arcadia_style
+from .style import arcadia_style, positive_count_colormap
 
 FIGURES = ("cohort-comparison-coverage", "pair-decoupling", "pair-rule-checks")
+# Ordered from highest to lowest similarity to match the plot legends.
+TM_BANDS = (
+    ("at_least_0.8", 0.8, 1, "TM-score ≥0.8"),
+    ("0.5_to_0.8", 0.5, 0.8, "0.5 ≤ TM-score <0.8"),
+    ("below_0.5", 0, 0.5, "TM-score <0.5"),
+)
+IDENTITY_BANDS = (
+    (0.9, 1, "Identity ≥90%"),
+    (0.5, 0.9, "50% ≤ identity <90%"),
+    (0, 0.5, "Identity <50%"),
+)
 METRIC_LABELS = {
     "six_properties": "Sequence + surface (6)",
     "sequence_only": "Sequence only (4)",
@@ -105,69 +116,163 @@ def quantile_box(ax, x, q, color, width=0.32):
     ax.plot([x - width / 2, x + width / 2], [q["0.5"]] * 2, color="black", lw=1.2)
 
 
+def structure_profile(grid, minimum_pairs):
+    """Pool the saved cell means by pair count within sequence-identity bands."""
+    import numpy as np
+
+    lower = np.asarray(grid["edges"][:-1])
+    counts = np.asarray(grid["pairs"])
+    means = np.asarray(grid["mean_six_property_distance"], dtype=float)
+    if not np.isfinite(means[counts > 0]).all():
+        raise ValueError("Populated similarity cells must have a mean property distance")
+    distance_sums = np.multiply(counts, means, where=counts > 0, out=np.zeros_like(means))
+    profiles = []
+    for lo, hi, label in IDENTITY_BANDS:
+        rows = (lower >= lo - 1e-9) & (lower < hi - 1e-9)
+        n = counts[rows].sum(axis=0)
+        distance = np.divide(
+            distance_sums[rows].sum(axis=0),
+            n,
+            where=n >= minimum_pairs,
+            out=np.full(n.shape, np.nan),
+        )
+        profiles.append((label, distance))
+    return profiles
+
+
 def decoupling(fig_style, stats, root, baseline):
     """Main figure: how property differences change with sequence and structural similarity."""
     import matplotlib.pyplot as plt
     import numpy as np
     from matplotlib.colors import LogNorm
+    from matplotlib.ticker import PercentFormatter
 
     style = fig_style
-    rules = stats["rules"]
+    band_styles = (
+        (style["hist_kept"], "o"),
+        (style["neutral_mid"], "s"),
+        (style["neutral"], "^"),
+    )
     grid = baseline["similarity_grid"]
     edges = np.asarray(grid["edges"])
     counts = np.asarray(grid["pairs"], dtype=float)
     fig = plt.figure(figsize=(14, 7.5))
     panels = fig.add_gridspec(
-        1, 2, left=0.07, right=0.97, top=0.9, bottom=0.3, wspace=0.42, width_ratios=[1, 1.2]
+        1,
+        3,
+        left=0.07,
+        right=0.984,
+        top=0.83,
+        bottom=0.33,
+        wspace=0.40,
+        width_ratios=[1.2, 1, 1],
     )
     ax = fig.add_subplot(panels[0, 0])
     masked = np.ma.masked_equal(counts.T, 0)
-    image = ax.pcolormesh(edges, edges, masked, cmap=style["count_cmap"], norm=LogNorm())
-    lo, hi = rules["divergent_sequence_max"], rules["similar_sequence_min"]
-    tm = rules["similar_structure_min"]
-    for x0, x1, color, label in (
-        (hi, 1, style["high"], "Similar sequences: candidates for\nlarger property differences"),
-        (0, lo, style["low"], "Different sequences: candidates for\nsmaller property differences"),
+    image = ax.pcolormesh(edges, edges, masked, cmap=positive_count_colormap(), norm=LogNorm())
+    symbol_edge = 1.045
+    tm_cutoffs = sorted(lo for _, lo, _, _ in TM_BANDS if lo > 0)
+    seq_cutoffs = sorted(lo for lo, _, _ in IDENTITY_BANDS if lo > 0)
+    cutoff_style = dict(colors=style["neutral_alt"], linewidths=2.3, clip_on=False)
+    ax.hlines(tm_cutoffs, 0, symbol_edge, **cutoff_style)
+    ax.vlines(seq_cutoffs, 0, symbol_edge, **cutoff_style)
+    for (_, tm_low, tm_high, _), (seq_low, seq_high, _), (color, marker) in zip(
+        TM_BANDS, IDENTITY_BANDS, band_styles, strict=True
     ):
-        ax.add_patch(
-            plt.Rectangle((x0, tm), x1 - x0, 1 - tm, fill=False, ec=color, lw=1.8, label=label)
+        ax.plot(
+            [(seq_low + seq_high) / 2, symbol_edge],
+            [symbol_edge, (tm_low + tm_high) / 2],
+            linestyle="none",
+            marker=marker,
+            color=color,
+            markersize=7,
+            clip_on=False,
         )
     ax.set(
         xlim=(0, 1),
         ylim=(0, 1),
-        xlabel="Sequence identity",
+        xticks=[0, *seq_cutoffs, 1],
+        yticks=[0, *tm_cutoffs, 1],
+        xlabel="Sequence identity (%)",
         ylabel="Structural similarity (TM-score)",
-        title=f"A  Domain pairs compared ({int(counts.sum()):,})",
     )
+    ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0, symbol=""))
+    ax.yaxis.set_major_formatter("{x:g}")
     ax.set_aspect("equal")
-    fig.colorbar(image, cax=ax.inset_axes([1.06, 0, 0.05, 1]), label="Pairs")
-    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.55, -0.16), ncol=1)
-    ax = fig.add_subplot(panels[0, 1])
+    fig.colorbar(
+        image,
+        cax=ax.inset_axes([0, -0.29, 1, 0.055]),
+        orientation="horizontal",
+        label="Pairs per cell",
+    )
+    identity_ax = fig.add_subplot(panels[0, 1])
+    # Allow more room for the y-axis label next to the heatmap's band symbols.
+    identity_ax.set_position(identity_ax.get_position().translated(0.024, 0))
     profile = baseline["identity_profile"]
-    for band, label, color, marker in (
-        ("at_least_0.8", "TM-score ≥0.8", style["neutral_dark"], "o"),
-        ("0.5_to_0.8", "0.5 ≤ TM-score <0.8", style["neutral_mid"], "s"),
-        ("below_0.5", "TM-score <0.5", style["neutral"], "^"),
-    ):
-        cells = [c for c in profile["bands"][band] if c["pairs"] >= profile["minimum_pairs"]]
-        ax.plot(
-            [(c["identity_low"] + c["identity_high"]) / 2 for c in cells],
-            [c["mean_distance"] for c in cells],
+    minimum_pairs = profile["minimum_pairs"]
+    midpoints = (edges[:-1] + edges[1:]) / 2
+    for (band, _, _, label), (color, marker) in zip(TM_BANDS, band_styles, strict=True):
+        distances = np.array(
+            [
+                c["mean_distance"] if c["pairs"] >= minimum_pairs else np.nan
+                for c in profile["bands"][band]
+            ]
+        )
+        identity_ax.plot(
+            midpoints,
+            distances,
             marker=marker,
             color=color,
             lw=1.6,
-            ms=6,
+            ms=4.5,
             label=label,
         )
-    ax.set(
+        shown = np.flatnonzero(np.isfinite(distances))
+        for i in np.flatnonzero(np.diff(shown) > 1):
+            endpoints = shown[i : i + 2]
+            identity_ax.plot(
+                midpoints[endpoints],
+                distances[endpoints],
+                color=color,
+                linestyle=(0, (2, 2)),
+                lw=1.6,
+            )
+    identity_ax.set(
         xlim=(0, 1),
         ylim=(0, 0.5),
-        xlabel="Sequence identity",
+        xticks=seq_cutoffs,
+        xlabel="Sequence identity (%)",
         ylabel="Average property difference\n(rank distance, 0–1)",
-        title="B  Mean property distance by identity\nand structural similarity",
     )
-    ax.legend(frameon=False, loc="lower left", fontsize=13)
-    files = save(fig, root / "figures", FIGURES[1])
+    identity_ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0, symbol=""))
+    structure_ax = fig.add_subplot(panels[0, 2], sharey=identity_ax)
+    for (label, distance), (color, marker) in zip(
+        structure_profile(grid, minimum_pairs), band_styles, strict=True
+    ):
+        structure_ax.plot(
+            midpoints, distance, marker=marker, color=color, lw=1.6, ms=4.5, label=label
+        )
+    structure_ax.set(xlim=(0, 1), xticks=tm_cutoffs, xlabel="TM-score")
+    structure_ax.xaxis.set_major_formatter("{x:g}")
+    structure_ax.tick_params(axis="y", labelleft=False)
+    for profile_ax in (identity_ax, structure_ax):
+        profile_ax.set_xticks(np.linspace(0, 1, 11), minor=True)
+        profile_ax.legend(
+            frameon=False, loc="upper left", bbox_to_anchor=(0, -0.21), borderaxespad=0, fontsize=13
+        )
+    for letter, panel_ax in zip("ABC", (ax, identity_ax, structure_ax), strict=True):
+        panel_left = panel_ax.get_position(original=True).x0
+        fig.text(panel_left - 0.04, 0.925, letter, fontsize=38, va="top")
+    files = save(
+        fig,
+        root / "figures",
+        FIGURES[1],
+        description=(
+            "A shows the number of same-group domain pairs by sequence identity and TM-score. "
+            "B shows mean property differences by sequence identity for three TM-score ranges. "
+            "C shows mean property differences by TM-score for three sequence identity ranges."
+        ),
+    )
     plt.close(fig)
     files += rule_checks(style, stats, root, baseline)
     return files
@@ -346,14 +451,19 @@ def render_cohort(root, stats, exports, *, redraw=False):
         f"How property differences change with sequence and structural similarity, across "
         f"{stats['analyzed']['eligible_pairs']:,} pairs of domains from the same domain group. "
         "A, each pair placed by its sequence identity and its structural similarity (TM-score, "
-        "where 1 means identical structures); darker cells hold more pairs. The two boxes mark "
-        "where the pair rules look: red, high sequence identity and TM-score ≥0.8; blue, low "
-        "sequence identity and TM-score ≥0.8. B, the pair-weighted mean difference in "
-        "predicted properties for pairs at each level of sequence identity, separately for three "
-        "levels of structural similarity. The difference is the average gap between the two "
+        "where 1 means identical structures). Darker cells hold more pairs. Pale lines mark "
+        "the sequence-identity and TM-score cutoffs, also labeled on the x-axes of B and C, "
+        "respectively. Symbols along the right edge match the TM-score bands in B. "
+        "Symbols along the top edge match the sequence-identity bands in C. "
+        "B, the pair-weighted mean difference in "
+        "predicted properties by sequence identity, separately for three TM-score bands. "
+        "C, the same comparison by TM-score, separately for three sequence-identity bands. "
+        "The difference is the average gap between the two "
         "domains' rankings within their group across six properties (hydrophobicity, pI, "
         "surface hydrophobicity, surface charge, cysteines and glycosylation motifs), from 0 "
-        "(same rank) to 1 (opposite ends). Each point needs at least 100 pairs. Pairs share "
+        "(same rank) to 1 (opposite ends). Points represent bins 5 percentage points wide in B "
+        "and 0.05 TM-score units wide in C. Each point requires at least "
+        "100 pairs. Dashed segments in B bridge bins that fall below this minimum. Pairs share "
         "proteins, so they are not independent.",
         "The two pair rules select pairs by their rank within each domain group. This check asks "
         "how the selected pairs compare in original units. A–B, the typical difference in "

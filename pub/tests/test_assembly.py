@@ -1,4 +1,5 @@
 from __future__ import annotations
+import html
 import json
 import zipfile
 
@@ -239,3 +240,91 @@ def test_private_takeaway_precedes_caption_and_binds_statistics(assembled):
         with pytest.raises(ValueError):
             assembly.figure_takehomes(bad + caption, ledger)
     assert assembly.figure_takehomes(caption, ledger) == (caption, 0)
+
+
+def test_private_caption_paragraphs_keep_generated_disclosures(assembled):
+    ledger = assembly.collect(assembled)
+    figure = assembly.annotate_figures(
+        '<figure><img alt="plot" src="data:image/svg+xml;base64,abc">'
+        "<figcaption>Generated caption. <details><summary>Supporting data</summary>"
+        "<p>Data for the figure.</p></details></figcaption></figure>",
+        ledger,
+    )
+    definition = (
+        '<template data-figure-takehome="plot">Private takeaway.\n'
+        "<p>Shared methods.</p>\n"
+        "<p>(A) Count of {{STAT:count}}.</p>\n"
+        "<p>(B) Comparison.</p></template>"
+    )
+    rendered, count = assembly.figure_takehomes(definition + figure, ledger)
+    rendered = assembly.expand(rendered, ledger)
+    assert count == 1
+    assert "Generated caption." not in rendered
+    assert "<p>(A) Count of <span" in rendered
+    assert "1,234</span>.</p>" in rendered
+    assert "<p>(B) Comparison.</p></div><details>" in rendered
+    assert "<summary>Supporting data</summary><p>Data for the figure.</p>" in rendered
+
+
+def test_publication_figures_provide_copyable_panels_and_linked_references(assembled):
+    ledger = assembly.collect(assembled)
+    figure = (
+        '<figure id="figure-plot" aria-label="Figure 1">'
+        '<img alt="plot" src="data:image/svg+xml;base64,abc">'
+        "<figcaption><strong>Figure 1.</strong> "
+        '<strong class="figure-takehome">Takeaway.</strong> '
+        '<div class="figure-caption-body"><p>Common context for both panels.</p>'
+        "<p>(A) Count of {{STAT:count}}.</p>\n"
+        "<p>(B) Results for <i>Aspergillus</i>.</p></div>"
+        "<details><summary>Supporting data</summary></details></figcaption></figure>"
+    )
+    figure = assembly.expand(figure, ledger)
+    assert assembly.publication_figures(figure, ledger) == figure
+    definitions = (
+        '<template id="publication-figures">'
+        '{"plot": {"id": "COVERAGE", "alt": "A & B"}}'
+        "</template>"
+    )
+    rendered = assembly.publication_figures(definitions + "<p>:ref{#COVERAGE}</p>" + figure, ledger)
+    assert "<template" not in rendered
+    assert 'href="#figure-plot">:ref{#COVERAGE}</a>' in rendered
+    assert 'aria-label="COVERAGE"' in rendered
+    assert 'alt="A &amp; B"' in rendered
+    assert "<summary>Supporting data</summary>" in rendered
+    media_start = '<figcaption><pre class="publication-media">'
+    assert html.unescape(rendered.split(media_start)[1].split("</pre>")[0]).splitlines() == [
+        ":::media",
+        ":type: image",
+        ":id: COVERAGE",
+        ":width:",
+        ":align:",
+        ":alt: A & B",
+        ":src:",
+        "Takeaway.",
+        "Common context for both panels.",
+        "(A) Count of 1,234.",
+        "(B) Results for *Aspergillus*.",
+        ":::",
+    ]
+    assembly.audit_rendered(rendered, ledger)
+    with pytest.raises(ValueError, match="Unknown publication figure reference"):
+        assembly.publication_figures(definitions + ":ref{#MISSING}" + figure, ledger)
+
+
+def test_supplementary_table_moves_from_audit_to_its_template_position():
+    ledger = {"claims": {}, "figures": []}
+    table = '<section id="table-species-identities"><h3>Table S1</h3><table></table></section>'
+    audit = f'<details id="audit">{table}<p>Other audit records</p></details>'
+    token = "{{SUPPLEMENT_TABLE:table-species-identities}}"
+    supplement = '<section id="supplement"><h2>Supplementary tables</h2>'
+    later_table = '<section id="table-score-sensitivity"><h3>Table S2</h3></section>'
+    rendered = assembly.expand(supplement + token + later_table + "</section>" + audit, ledger)
+    assert rendered == (
+        supplement + table + later_table + "</section>"
+        '<details id="audit"><p>Other audit records</p></details>'
+    )
+    assert assembly.expand(audit, ledger) == audit
+    with pytest.raises(ValueError, match="Expected one rendered table"):
+        assembly.expand(token + token + audit, ledger)
+    with pytest.raises(ValueError, match="Expected one rendered table"):
+        assembly.expand(token + later_table, ledger)

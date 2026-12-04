@@ -4,14 +4,14 @@
   },
   "code": {
     "coverage_figures.py": "16831e4bda215255f588bacbad488afc055f0da862607d28d6a4faeb0e4b99b3",
-    "noveltree_figures.py": "5e8834c9099998811fc84f989729a47888273f7816b57ff38b02ad332a276b10",
-    "outlier_figures.py": "a1c9745e7f791c164617b42e5ac934ed111e736920c1ee870191b9803cd60d7c",
-    "outlier_report.py": "49322b43c386589e743a28c2096cc9e95028593e58687e06f5cf69717ff5c6d7",
+    "noveltree_figures.py": "6f5e6f62bdd2ed4a0e25a82d3186c90da1963696b0eb2262e55974f789ddf77f",
+    "outlier_figures.py": "d92d56f66eb5ea9f5e80bd4f76e54df9f819ef99736eac0fafbdec5f7ee18127",
+    "outlier_report.py": "d12c74509e4b20ee5bda8cf620ec3d84dfc16afbdb664eeb366c3d6385ee09c1",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
     "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
-    "plot_export.py": "70c5fdbf3fa3c591cfcfdc0fc12ad554deea102b6abe5f099586dfad45059b21",
+    "plot_export.py": "048c6fe9f0ffc8fc4a13c62d491428868fd3cc3338a3fb389a3d3e5cf9a5a35c",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
+    "style.py": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33"
   },
   "coverage_source_lock_sha256": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
   "environment": {
@@ -72,16 +72,16 @@
       "sha256": "3c90e071f41477a60908755c27ffebc2c962111cdf02b2e7fa3f2365c1b1a187"
     },
     "screens-overview.pdf": {
-      "bytes": 21252,
-      "sha256": "82f1e09e8e6c577813d9f5b828958f79e101f2367310e5fbeebfb63fe86259f2"
+      "bytes": 20673,
+      "sha256": "f32c1378ea7cfc54401f077fa10b88a496d5518ce2a306b7f616944479ceceaa"
     },
     "screens-overview.png": {
-      "bytes": 106094,
-      "sha256": "1dfda12adaff65886da1576aa4a6be2224843c3c101b5b87f5893813e77691e3"
+      "bytes": 104109,
+      "sha256": "5e86d7961672a4fca7ef950fd0833290d82f69648b33fd3675a6b0b3d1e41a1d"
     },
     "screens-overview.svg": {
-      "bytes": 102997,
-      "sha256": "57302f3df66095f016cf73d5fd3cfc707ba7b24a80134dc1d6009f0d469bd8ba"
+      "bytes": 101960,
+      "sha256": "df85b2a18b42e48a51b1026ea694c6b7a931dd00937448d312b629fc17cc2d26"
     }
   },
   "font_sha256": {
@@ -101,7 +101,7 @@
     "aspergillus_bioutility.lib.structural_peripherality": "05844ce0914845cbea7d8a83d2b1b768203ebaa0658b049e56c9bebcf9948a15",
     "aspergillus_bioutility.lib.triage": "f04bb2534129e034fd6a0e515d2cf5931c2ca7ce87327bcc38e1d044d225c13b"
   },
-  "shared_style_sha256": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654",
+  "shared_style_sha256": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33",
   "source_lock_sha256": "da0356534cc33b80962a26831438819c64a4ceb004e24480fbd2a974ac05fe49",
   "stats_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
   "style_assets": {

@@ -280,8 +280,8 @@ def render_overview(root, stats, annotations, lock, *, plot_inputs=None):
         "in the "
         "panel titles; family size and copy-number composition are in the dataset overview.",
         f"Species tree of the {stats['species']} Aspergillus proteomes inferred by NovelTree "
-        "(SpeciesRax). Left, the tree as delivered: NovelTree's root, its treePL ages and the "
-        "input proteome names; asterisks mark the "
+        "(SpeciesRax). The raw tree on the left shows the NovelTree root, treePL ages and "
+        "input proteome names. Asterisks mark the "
         f"{stats['species_identity']['identity_differs_from_label']} proteomes whose input label "
         "was updated for display (Table S1). The run had no outgroup, which limits confidence "
         "in this root and its ages. "

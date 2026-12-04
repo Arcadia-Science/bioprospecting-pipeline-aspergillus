@@ -8,24 +8,26 @@ import numpy as np
 import pandas as pd
 
 from .plot_export import save
-from .style import arcadia_style
+from .style import COLORS, arcadia_style, positive_count_colormap
 
 FIGURE = "dataset-overview"
 CAPTION = (
     "A–B, number of input proteomes represented and number of proteins (log scale) for every "
     "family "
-    "inferred by NovelTree (A) and for the families submitted to bioprospecting (B); hexagons "
-    "share bin geometry and a logarithmic color scale, and the dashed line marks one protein "
-    "per represented proteome. C, percentage of families in each copy-number category, for "
+    "inferred by NovelTree (A, neutral colors) and for the families submitted to bioprospecting "
+    "(B, teal). Both panels use the same bins and logarithmic count limits. The dashed line "
+    "marks one protein per represented proteome. C, percentage of families in each "
+    "copy-number category, for "
     "all inferred families and for the bioprospecting subset; each cohort's four bars sum to "
     "100%. Single copy: exactly one protein in "
     "every input proteome where the family occurs. Multicopy: two or more proteins in at least one "
     "such proteome. Families can occur in all input proteomes or be missing "
     "from at least one. "
-    "D, every structural (base) domain assigned in a submitted family, counted once per family "
-    "and placed by the number of the family's proteins that carry it unambiguously (log "
-    "scale). Domains with at least {gate_minimum} unambiguous carriers meet the carrier "
-    "threshold (green). Domains seen only in ambiguous assignments ({ambiguous_only:,}) "
+    "D, {assigned_domains:,} structural domain assignments, counted once per base domain "
+    "and submitted family. The axis shows how many proteins in the family carry that domain "
+    "unambiguously (log scale). Domains with at least {gate_minimum} unambiguous carriers meet "
+    "the carrier threshold (dark bars). Domains seen only in ambiguous assignments "
+    "({ambiguous_only:,}) "
     "are included in the below-threshold total and omitted from the histogram. An OG passes "
     "the gate if at least one domain meets the threshold. Of the {not_screened:,} OGs "
     "that did not pass, {no_assignment:,} have no domain assignment and "
@@ -92,10 +94,14 @@ def make_overview(root, coverage):
     ymax = float(sizes.proteins.max()) * 1.15
     norm = colors.LogNorm(vmin=1, vmax=2)
     hexes = []
-    for col, (mask, title) in enumerate(
+    for col, (mask, title, cmap) in enumerate(
         [
-            (np.ones(len(sizes), dtype=bool), "All inferred families"),
-            (sizes.submitted.to_numpy(bool), "Bioprospecting subset"),
+            (
+                np.ones(len(sizes), dtype=bool),
+                "All inferred families",
+                positive_count_colormap(COLORS["Crow"]),
+            ),
+            (sizes.submitted.to_numpy(bool), "Bioprospecting subset", positive_count_colormap()),
         ]
     ):
         ax = fig.add_subplot(grid[0, col])
@@ -108,7 +114,7 @@ def make_overview(root, coverage):
             extent=[0.5, xmax, math.log10(1.5), math.log10(ymax)],
             mincnt=1,
             norm=norm,
-            cmap=style["count_cmap"],
+            cmap=cmap,
             linewidths=0,
         )
         if int(dots.get_array().sum()) != len(x):
@@ -130,11 +136,9 @@ def make_overview(root, coverage):
         )
         ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
         hexes.append((ax, dots))
-    for _, dots in hexes:
+    for ax, dots in hexes:
         dots.set_norm(norm)
-    fig.colorbar(
-        hexes[1][1], ax=[a for a, _ in hexes], shrink=0.8, pad=0.02, label="Families per hexagon"
-    )
+        fig.colorbar(dots, ax=ax, shrink=0.8, pad=0.025, label="Families per hexagon")
     ax = fig.add_subplot(grid[1, :])
     # Side-by-side bars per category; each cohort's four bars sum to 100%.
     categories = [
@@ -165,8 +169,8 @@ def make_overview(root, coverage):
         ylim=(0, 70),
         yticks=[0, 20, 40, 60],
         ylabel="Families (%)",
-        title="C  Copy-number composition",
     )
+    ax._publication_panel_letter = "C"
     ax.legend(frameon=False, loc="upper left", fontsize=13)
     hist = coverage["histograms"]
     gate = coverage["gate_minimum_members"]
@@ -190,8 +194,8 @@ def make_overview(root, coverage):
     below = edges[:-1] < gate
     not_screened = totals["assigned"] - totals["screenable"]
     for mask, color, label in (
-        (below, style["nonoutlier"], f"Below carrier threshold ({not_screened:,})"),
-        (~below, style["neutral_dark"], f"Meets carrier threshold ({totals['screenable']:,})"),
+        (below, style["nonoutlier"], f"Below carrier threshold (n = {not_screened:,})"),
+        (~below, style["neutral_dark"], f"Meets carrier threshold (n = {totals['screenable']:,})"),
     ):
         ax.bar(
             edges[:-1][mask],
@@ -215,8 +219,8 @@ def make_overview(root, coverage):
         xlim=(0.9, edges[-1]),
         xlabel="Proteins in the family carrying the domain",
         ylabel="Domains, counted per family",
-        title=f"D  All assigned domains (n = {totals['assigned']:,})",
     )
+    ax._publication_panel_letter = "D"
     ax.xaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
     ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
     ax.legend(
@@ -247,10 +251,10 @@ def make_overview(root, coverage):
         xticks=[0, 25, 50, 75, 100],
         yticks=positions,
         yticklabels=[f"{k}+" if k == cap else f"{k}" for k in keys],
-        xlabel="Proteins with a repeated label (%)",
+        xlabel="Proteins with a repeated CATH assignment label (%)",
         ylabel="Assigned domains per protein",
-        title="E  Repeated CATH assignment labels",
     )
+    ax._publication_panel_letter = "E"
     ax.spines["bottom"].set_bounds(0, 100)
     ax.text(
         0,

@@ -14,7 +14,7 @@ from pub.src.repeated_taxa import (
     retained_coverage,
 )
 from pub.src.repeated_taxa_pilot import compare_scores, structural_scores
-from pub.src.repeated_taxa_report import FIGURES, taxon_comparison_tables
+from pub.src.repeated_taxa_report import FIGURES, unmatched_species_note
 
 
 def test_representative_choices_and_controls_keep_equal_section_counts():
@@ -194,9 +194,13 @@ def test_committed_repeated_taxa_snapshot_reconciles():
         sum(row["pairs"] for row in unmatched.values())
         == (stats["agreement"]["counts"]["within_only_pairs"])
     )
-    tables = taxon_comparison_tables(stats)
-    assert tables.count("<tr>") == 2 + 3 * len(by_taxon)
-    for property_name in ("GRAVY", "pI"):
-        assert f"{property_name} within species" in tables
-        assert f"{property_name} all group members" in tables
-    assert "Repeated species without a matched comparison" in tables
+    svg = (root / "figures" / f"{FIGURES[0]}.svg").read_text()
+    for name, row in by_taxon.items():
+        assert name.replace("Aspergillus ", "A. ", 1) in svg
+        sampled = stats["taxonomy"]["repeated_taxa"][name]
+        assert (
+            f'{row["within_assemblies"]}/{sampled} assemblies · {row["within_proteins"]:,} proteins'
+            in svg
+        )
+        assert f'{row["within_pairs"]:,} pairs · {row["strata"]:,} groups' in svg
+    assert "Repeated species outside the matched comparison" in unmatched_species_note(stats)

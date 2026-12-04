@@ -8,12 +8,12 @@
   "code": {
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
-    "noveltree_figures.py": "5e8834c9099998811fc84f989729a47888273f7816b57ff38b02ad332a276b10",
-    "noveltree_report.py": "9c336c920208414306c3cf2808e1dcb65cf9a3354edee0fc8de237c01faae220",
-    "plot_export.py": "70c5fdbf3fa3c591cfcfdc0fc12ad554deea102b6abe5f099586dfad45059b21",
+    "noveltree_figures.py": "6f5e6f62bdd2ed4a0e25a82d3186c90da1963696b0eb2262e55974f789ddf77f",
+    "noveltree_report.py": "273ba8406ff1296fa7e02ffa4267666021b56c3e059f0675c6651efa0340e6bc",
+    "plot_export.py": "048c6fe9f0ffc8fc4a13c62d491428868fd3cc3338a3fb389a3d3e5cf9a5a35c",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654"
+    "style.py": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33"
   },
   "environment": {
     "biopython": "1.86",
@@ -36,16 +36,16 @@
       "sha256": "69723455e31f58f564db2e24c62a1f2bd11d06959134cfb10db8065637eb4d94"
     },
     "noveltree-species-sampling.pdf": {
-      "bytes": 38142,
-      "sha256": "889a2eb2f0f25ac2555d8f49e24f22c3f27f6f99937a44ca89bd0015c6d4a974"
+      "bytes": 38424,
+      "sha256": "0d36725942f6a40624eb8084042933929b6f484a4d05487044535ed7c7c3f2e6"
     },
     "noveltree-species-sampling.png": {
-      "bytes": 375885,
-      "sha256": "8acf788910219868befe5641e303c76de3e2aeca6fa09450717e180948ea9a4e"
+      "bytes": 377847,
+      "sha256": "e65b198466a75bf85c5f4c34c0d6c6892fe4846defefd11310342ce5976a709a"
     },
     "noveltree-species-sampling.svg": {
-      "bytes": 289628,
-      "sha256": "0cf68eb1342e858ec4062b280ed133ae2bcb3caf23cda0ea3b5e453dba47c4ca"
+      "bytes": 291334,
+      "sha256": "4e0129d47981e91dc6ae958ea4b0f9eeaf5d95f33a602284a47d96911cc77b0d"
     }
   },
   "font_sha256": {
@@ -61,7 +61,7 @@
   },
   "noveltree_source_lock_sha256": "9a6581af9f350f4bbe7ed8b587030c25458c68881bcc50cb9a5e6b75d68d731d",
   "schema_version": 1,
-  "shared_style_sha256": "a1cc6a9f3c2ae1c46bc1b06c14ae68663d95b77ac46e673265a34af33b91a654",
+  "shared_style_sha256": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33",
   "source_ids": {
     "base": [
       "families",

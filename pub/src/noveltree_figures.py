@@ -162,7 +162,7 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
         record = proteomes.get(name)
         return bool(record) and record["identity"] != record["label"]
 
-    # A: as delivered, with NovelTree's root, treePL ages and input labels.
+    # A: the raw NovelTree tree, with its root, treePL ages and input labels.
     _draw_tree(ax_a, naive, x_a, y_a, dark)
     age_max = max(x_a.values())
     for tip in tips_a:
@@ -183,7 +183,6 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
     ax_a.set_xticks([age_max - a for a in ages])
     ax_a.set_xticklabels([str(a) for a in ages], fontsize=10)
     ax_a.set_xlabel("NovelTree ages (millions of years)", fontsize=11, loc="left")
-    ax_a.set_title("As delivered", fontsize=13, loc="left")
 
     # B: re-rooted on the outgroup lineage, corrected identities, section brackets.
     for k, (_, first, last) in enumerate(sections):
@@ -245,7 +244,6 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
             )
     ax_b.set(xlim=(0, depth_b * 2.82), ylim=limits)
     ax_b.axis("off")
-    ax_b.set_title("Re-rooted, updated labels", fontsize=13, loc="left")
     for name, first, last in sections:
         ax_sec.plot([0.06, 0.06], [first - 0.3, last + 0.3], color=dark, lw=1.6)
         ax_sec.text(0.12, (first + last) / 2, name, va="center", fontsize=10)
@@ -267,13 +265,30 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
         height=0.72,
         label="Unassigned",
     )
-    ax_prot.set_title("Proteins", fontsize=13)
     ax_prot.set_ylim(limits)
     ax_prot.tick_params(axis="y", left=False, labelleft=False)
     ax_prot.spines["left"].set_visible(False)
     ax_prot.tick_params(axis="x", labelsize=10)
     ax_prot.set_xticks([0, 5000, 10000, 15000])
     ax_prot.set_xticklabels(["0", "5k", "10k", "15k"])
+    for ax, letter, title in (
+        (ax_a, "A", "Raw Noveltree tree"),
+        (ax_b, "B", "Re-rooted, updated labels"),
+        (ax_prot, "C", "Proteins"),
+    ):
+        # Place the letter beside the heading within the current header space.
+        heading_offset = 36 / (1000 * ax.get_position().width)
+        ax.set_title(title, fontsize=13, loc="left", x=heading_offset)
+        ax.annotate(
+            letter,
+            xy=(0, 1),
+            xycoords="axes fraction",
+            xytext=(0, 6),
+            textcoords="offset points",
+            fontsize=38,
+            va="baseline",
+            annotation_clip=False,
+        )
     handles, labels = ax_prot.get_legend_handles_labels()
     tree_handles, tree_labels = ax_b.get_legend_handles_labels()
     fig.legend(

@@ -25,183 +25,282 @@ DISPLAY = {
 def captions(stats):
     sections = ", ".join(map(html.escape, stats["agreement"]["strata_by_section"]))
     return (
-        f"Pairs are matched by exact domain group and taxonomic section (<i>{sections}</i>). "
-        "Within each matched group and pair class, we take the median absolute difference in "
-        "each predicted property. Each bar is the median of those group medians. Domain and "
-        "full-protein values use the same eligible pairs, and pairs can share proteins. "
-        "For ranges, we calculate the max minus min within each repeated species, then take "
-        "the median of those species ranges in each matched group. The all-member range uses "
-        "every eligible protein in that exact domain group across sections, including the focal "
-        "species and its own section. Bars show the median over matched groups. The all-member "
-        "spans describe larger samples, "
-        "and the matched-pair comparison is shown separately in A.",
-        "Family counts come from all choices of one assembly per resolved species and one "
-        "random control per choice, matched by the number of removals in each section. "
-        "The structural pilot reuses the saved model comparisons and length decisions. "
-        "Flag changes use the scores available both before and after each trial. "
-        "Ranges are the minimum and maximum across trials.",
+        "Rows show the assemblies used out of those sampled, distinct proteins, within-species "
+        "pairs and matched domain groups for each species. "
+        f"In A, matched pairs come from taxonomic section <i>{sections}</i>. The plot compares "
+        "the median absolute difference between members of the focal species with the "
+        "difference between the focal species and other species in the same exact domain groups. "
+        "In B, the range is the maximum minus minimum property value within each group. "
+        "The reference includes all eligible group members across sections. "
+        "Points show medians of the group-level values.",
+        "A, median absolute property differences within species and across species in "
+        f"section <i>{sections}</i>. Points are medians of matched group-level medians. "
+        "B, family coverage and structural flag changes after keeping one assembly per "
+        "species or randomly removing the same number of assemblies per section. "
+        "Dots mark trial medians and lines span the minimum to maximum. The structural "
+        "pilot includes domains scored both before and after each trial.",
     )
 
 
 def draw_agreement(fig, stats, style):
     from matplotlib.lines import Line2D
-    from matplotlib.patches import Rectangle
+    from matplotlib.ticker import MaxNLocator
 
     agreement = stats["agreement"]
-    counts = agreement["counts"]
-    sections = ", ".join(agreement["strata_by_section"])
-    colors = (style["neutral_dark"], style["neutral_mid"])
-    fig.text(
-        0.034,
-        0.944,
-        "How does within-species variation compare with all eligible group members?",
-        weight="semibold",
-    )
-    fig.text(
-        0.034,
-        0.876,
-        f'{counts["domain_groups"]:,} matched exact-domain groups · pair reference from '
-        f'{counts["proteomes"]} proteomes in section {sections}',
-    )
-    fig.add_artist(
-        Line2D(
-            [0.502, 0.502],
-            [0.15, 0.815],
-            color=style["axis_zero"],
-            lw=0.8,
-            transform=fig.transFigure,
+    species = sorted(agreement["by_taxon"].items())
+    samples = stats["taxonomy"]["repeated_taxa"]
+    within_color, reference_color = style["neutral_dark"], style["neutral_mid"]
+    separators = range(3, 3 * len(species), 3)
+    y_limits = (3 * len(species), 0)
+    top, bottom = 0.79, 0.13
+
+    sample_ax = fig.add_axes([0.032, bottom, 0.29, top - bottom])
+    sample_ax.set(xlim=(0, 1), ylim=y_limits)
+    sample_ax.set_axis_off()
+    sample_ax.set_title("Within-species sample", loc="left", weight="semibold")
+    for i, (name, row) in enumerate(species):
+        y = 3 * i
+        sample_ax.text(
+            0,
+            y + 0.55,
+            name.replace("Aspergillus ", "A. ", 1),
+            fontstyle="italic",
+            weight="semibold",
+            va="center",
         )
-    )
+        sample_ax.text(
+            0,
+            y + 1.45,
+            f'{row["within_assemblies"]}/{samples[name]} assemblies · '
+            f'{row["within_proteins"]:,} proteins',
+            va="center",
+        )
+        sample_ax.text(
+            0,
+            y + 2.35,
+            f'{row["within_pairs"]:,} pairs · {row["strata"]:,} groups',
+            va="center",
+        )
+        sample_ax.text(1, y + 0.9, "Domain", ha="right", va="center")
+        sample_ax.text(1, y + 2.1, "Full protein", ha="right", va="center")
+
     comparisons = (
         (
-            0.034,
-            "A  Median pairwise difference",
-            ("within_stratum_median", "between_stratum_median"),
-            (
-                f'Same species · {counts["within_proteins"]:,} proteins / '
-                f'{counts["within_pairs"]:,} pairs',
-                f'Different species · {counts["between_proteins"]:,} proteins / '
-                f'{counts["between_pairs"]:,} pairs',
-            ),
+            "A",
+            0.345,
+            "Median pairwise difference",
+            "Reference: other species in the same section",
+            "within_medians",
+            "anchored_between_medians",
         ),
         (
-            0.535,
-            "B  Median property range (max − min)",
-            ("within_species_range", "whole_group_range"),
-            (
-                f'Same species · {counts["within_proteins"]:,} proteins',
-                f'All eligible members · {counts["whole_group_proteins"]:,} proteins / '
-                f'{counts["whole_group_proteomes"]} proteomes',
-            ),
+            "B",
+            0.675,
+            "Median property range (max − min)",
+            "Reference: all eligible group members",
+            "within_ranges",
+            "whole_group_ranges",
         ),
     )
-    for left, heading, keys, labels in comparisons:
-        fig.text(left, 0.79, heading, weight="semibold")
-        for y, color, label in zip((0.728, 0.677), colors, labels, strict=True):
-            fig.add_artist(
-                Rectangle((left, y - 0.01), 0.014, 0.033, color=color, transform=fig.transFigure)
+    plot_axes = [sample_ax]
+    for letter, left, heading, reference, within_key, reference_key in comparisons:
+        fig.text(left, 0.923, letter, fontsize=38)
+        fig.text(left + 0.038, 0.923, heading, weight="semibold")
+        fig.text(left, 0.874, reference)
+        for col, (domain_prop, full_prop, label) in enumerate(
+            zip(
+                PROPERTIES[:2],
+                PROPERTIES[2:],
+                ("Hydropathy (GRAVY)", "Isoelectric point (pI)"),
+                strict=True,
             )
-            fig.text(left + 0.022, y, label)
-        for index, (prop, label) in enumerate(
-            zip(PROPERTIES[:2], ("Hydropathy (GRAVY)", "Isoelectric point (pI)"), strict=True)
         ):
-            full = "full_" + prop.removeprefix("domain_")
-            ax = fig.add_axes([left + 0.088 + 0.185 * index, 0.153, 0.171, 0.421])
-            values = [
-                agreement["properties"][key][measure]["0.5"]
-                for key in (prop, full)
-                for measure in keys
+            ax = fig.add_axes([left + 0.16 * col, bottom, 0.131, top - bottom])
+            plot_axes.append(ax)
+            points = [
+                (3 * i + offset, row[within_key][prop], row[reference_key][prop])
+                for i, (_, row) in enumerate(species)
+                for offset, prop in ((0.9, domain_prop), (2.1, full_prop))
             ]
-            positions = (3.00, 2.15, 0.85, 0.00)
-            ax.barh(positions, values, height=0.58, color=colors * 2)
-            span = max(values) or 1
-            for y, value in zip(positions, values, strict=True):
-                ax.text(value + span * 0.033, y, f"{value:.3f}", va="center")
+            x_max = max((max(a, b) for _, a, b in points), default=0)
             ax.set(
                 title=label,
-                yticks=[0.425, 2.575] if index == 0 else [],
-                yticklabels=["Full protein", "Domain"] if index == 0 else [],
-                ylim=(-0.57, 3.60),
-                xlim=(0, span * 1.52),
+                xlim=(0, 1.16 * x_max if x_max else 1),
+                ylim=y_limits,
+                yticks=[],
             )
-            ax.xaxis.set_visible(False)
-            ax.spines["bottom"].set_visible(False)
-            ax.tick_params(axis="y", length=0, pad=8)
-    fig.text(
-        0.034,
-        0.033,
-        "Bars show medians across the same matched groups. Each plot has its own scale.\n"
-        "All-member ranges use proteins across sections and tend to grow with sample size.",
-        va="bottom",
-        linespacing=1.25,
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=3))
+            ax.xaxis.set_major_formatter("{x:g}")
+            ax.spines["left"].set_visible(False)
+            for y, within, compare in points:
+                ax.plot([within, compare], [y, y], color=reference_color, ls=":", lw=1.4)
+                ax.plot(
+                    compare, y, marker="s", ms=6, mfc="white", color=reference_color, clip_on=False
+                )
+                ax.plot(within, y, marker="o", ms=6, color=within_color, clip_on=False)
+
+    for ax in plot_axes:
+        for y in separators:
+            ax.axhline(y, color=style["grid_muted"], alpha=0.65, lw=0.7, zorder=0)
+
+    fig.legend(
+        handles=[
+            Line2D(
+                [], [], marker="o", color=within_color, linestyle="none", label="Within species"
+            ),
+            Line2D(
+                [],
+                [],
+                marker="s",
+                mfc="white",
+                color=reference_color,
+                linestyle="none",
+                label="Reference (see panel headings)",
+            ),
+        ],
+        loc="lower left",
+        bbox_to_anchor=(0.027, 0.025),
+        ncol=2,
+        frameon=False,
     )
 
 
 def draw_sampling(fig, stats, style):
-    baseline = stats["coverage"]["resolved_baseline"]
-    trials = stats["coverage"]["one_per_species"]["trials"]
-    start = baseline["proteomes"]["min"]
-    kept = stats["coverage"]["one_per_species"]["proteomes"]["min"]
-    pilot = stats["structural_pilot"]
-    fig.text(0.04, 0.925, "What changes when we keep one assembly per species?", weight="semibold")
-    fig.text(
-        0.04,
-        0.853,
-        f"Both designs keep {kept} of {start} proteomes. Random removals match the number "
-        "removed from each section.",
-    )
-    ax = fig.add_axes([0.04, 0.13, 0.92, 0.665])
-    ax.set(xlim=(0, 1), ylim=(0, 1))
-    ax.set_axis_off()
-    columns = (0.0, 0.36, 0.69)
-    for x, heading, sample in zip(
-        columns,
-        ("Sampling design", "Families passing the domain gate", "Structural flags that changed"),
-        (
-            "",
-            f"{trials} trials per design",
-            f"{pilot['groups_replayed']} domain groups · "
-            f"{pilot['trials_per_arm']} trials per design",
-        ),
-        strict=True,
-    ):
-        ax.text(x, 0.95, heading, weight="semibold")
-        ax.text(x, 0.875, sample)
-    ax.hlines((0.82, 0.635, 0.363), 0, 1, color=style["axis_zero"], linewidth=0.8)
+    from matplotlib.lines import Line2D
 
-    before = baseline["gate_passing_orthogroups"]["median"]
-    scored = pilot["original_to_resolved"]["comparable_scored"]
-    ax.text(columns[0], 0.71, "Before removal")
-    ax.text(columns[1], 0.71, f"{before:,.0f}")
-    ax.text(columns[2], 0.71, f"{scored:,} scored protein domains")
+    agreement = stats["agreement"]["properties"]
+    baseline = stats["coverage"]["resolved_baseline"]
+    coverage = stats["coverage"]["one_per_species"]
+    start = baseline["proteomes"]["min"]
+    kept = coverage["proteomes"]["min"]
+    pilot = stats["structural_pilot"]
+    ink, light = style["neutral_dark"], style["neutral_mid"]
+
+    for x, letter, title, subtitle in (
+        (0.04, "A", "Median property differences", "Within and between species in section Nigri"),
+        (
+            0.54,
+            "B",
+            "Effect of keeping one assembly per species",
+            f"Both designs retain {kept} of {start} assemblies",
+        ),
+    ):
+        fig.text(x, 0.965, letter, fontsize=38, va="top")
+        fig.text(x + 0.042, 0.925, title, weight="semibold")
+        fig.text(x + 0.042, 0.864, subtitle)
+    fig.text(0.082, 0.816, f"{stats['agreement']['counts']['strata']:,} matched domain groups")
+    fig.text(0.582, 0.816, "Random removals match the number removed per section")
+
+    for bottom, key, title, ticks in (
+        (0.58, "gravy_kyte_doolittle", "Hydropathy (GRAVY)", (0, 0.02, 0.04)),
+        (0.22, "isoelectric_point", "Isoelectric point (pI)", (0, 0.1, 0.2)),
+    ):
+        ax = fig.add_axes([0.14, bottom, 0.35, 0.165])
+        ax.set(
+            xlim=(0, 1.17 * ticks[-1]),
+            xticks=ticks,
+            ylim=(-0.5, 1.6),
+            yticks=[1, 0],
+            yticklabels=["Domain", "Full protein"],
+        )
+        ax.set_title(title, loc="left")
+        ax.xaxis.set_major_formatter("{x:g}")
+        ax.spines["left"].set_visible(False)
+        ax.tick_params(axis="y", length=0)
+        for y, scale in ((1, "domain"), (0, "full")):
+            row = agreement[f"{scale}_{key}"]
+            within = row["within_stratum_median"]["0.5"]
+            between = row["between_stratum_median"]["0.5"]
+            ax.plot([within, between], [y, y], color=light, lw=1.5)
+            ax.plot(within, y, marker="o", color=ink, clip_on=False)
+            ax.plot(between, y, marker="s", mfc="white", color=ink, clip_on=False)
+            for value in (within, between):
+                ax.annotate(
+                    f"{value:.3f}",
+                    (value, y),
+                    xytext=(0, 6),
+                    textcoords="offset points",
+                    ha="center",
+                    fontsize=12,
+                )
+    fig.legend(
+        handles=[
+            Line2D([], [], marker="o", color=ink, linestyle="none", label="Within species"),
+            Line2D(
+                [],
+                [],
+                marker="s",
+                mfc="white",
+                color=ink,
+                linestyle="none",
+                label="Different species",
+            ),
+        ],
+        loc="lower left",
+        bbox_to_anchor=(0.135, 0.026),
+        ncol=2,
+        frameon=False,
+    )
 
     arms = ("one_per_species", "matched_removals")
-    for y, arm, name in zip(
-        (0.54, 0.265),
-        arms,
-        ("One assembly per species", "Random removals matched by section"),
-        strict=True,
+    for bottom, title, values, limits, ticks, formatter, median_format in (
+        (
+            0.58,
+            "Families passing the domain gate",
+            [
+                tuple(
+                    stats["coverage"][arm]["gate_passing_orthogroups"][k]
+                    for k in ("min", "median", "max")
+                )
+                for arm in arms
+            ],
+            (7_400, 7_610),
+            (7_400, 7_500, 7_600),
+            "{x:,.0f}",
+            ",.0f",
+        ),
+        (
+            0.22,
+            "Structural flags that changed",
+            [
+                tuple(pilot["scenarios"][arm]["flag_change_fraction"][k] for k in ("0", "0.5", "1"))
+                for arm in arms
+            ],
+            (0, 0.032),
+            (0, 0.01, 0.02, 0.03),
+            "{x:.0%}",
+            ".1%",
+        ),
     ):
-        families = stats["coverage"][arm]["gate_passing_orthogroups"]
-        scores = pilot["scenarios"][arm]
-        flags = scores["flag_change_fraction"]
-        comparable = scores["comparable_scored"]
-        ax.text(columns[0], y, name, weight="semibold")
-        ax.text(columns[1], y, f"{families['median']:,.0f}")
-        ax.text(columns[1], y - 0.069, f"{families['min']:,}–{families['max']:,} across trials")
-        ax.text(columns[2], y, f"{flags['0.5']:.1%}")
-        ax.text(columns[2], y - 0.069, f"{100 * flags['0']:.1f}–{flags['1']:.1%} across trials")
-        ax.text(
-            columns[2],
-            y - 0.138,
-            f"{comparable['0']:,.0f}–{comparable['1']:,.0f} domains had both scores",
+        ax = fig.add_axes([0.69, bottom, 0.28, 0.165])
+        ax.set(
+            xlim=limits,
+            xticks=ticks,
+            ylim=(-0.5, 1.6),
+            yticks=[1, 0],
+            yticklabels=["One per species", "Matched random"],
         )
-    fig.text(
-        0.04,
-        0.05,
-        "Values show trial medians and ranges. Flag rates use protein domains scored before "
-        "and after each trial.",
-    )
+        ax.set_title(title, loc="left")
+        ax.xaxis.set_major_formatter(formatter)
+        ax.spines["left"].set_visible(False)
+        ax.tick_params(axis="y", length=0)
+        for y, (lo, median, hi) in zip((1, 0), values, strict=True):
+            ax.plot([lo, hi], [y, y], color=light, lw=2)
+            ax.plot(median, y, marker="o", color=ink)
+            ax.annotate(
+                format(median, median_format),
+                (median, y),
+                xytext=(0, 6),
+                textcoords="offset points",
+                ha="center",
+                fontsize=12,
+            )
+        if bottom > 0.5:
+            before = baseline["gate_passing_orthogroups"]["median"]
+            ax.axvline(before, color=light, ls=":", lw=1, zorder=0)
+            ax.text(before - 4, 0.57, f"Baseline {before:,.0f}", ha="right", fontsize=12)
+
+    fig.text(0.68, 0.056, "Dots show medians. Lines show trial ranges.", fontsize=13)
 
 
 def draw_figures(root, stats):
@@ -224,56 +323,9 @@ def build_repeated_taxa(root):
     return stats, record, panel
 
 
-def taxon_comparison_tables(stats):
-    from .report import html_table
-
+def unmatched_species_note(stats):
     assemblies = stats["taxonomy"]["repeated_taxa"]
     by_taxon = stats["agreement"]["by_taxon"]
-    species = [(name, name.replace("Aspergillus ", "A. ", 1)) for name in sorted(by_taxon)]
-    sample_table = html_table(
-        [
-            "Species",
-            "Assemblies sampled",
-            "Assemblies used",
-            "Distinct proteins",
-            "Within-species pairs",
-            "Matched domain groups",
-        ],
-        [
-            [
-                name.replace("Aspergillus ", "A. ", 1),
-                assemblies[name],
-                row["within_assemblies"],
-                f"{row['within_proteins']:,}",
-                f"{row['within_pairs']:,}",
-                f"{row['strata']:,}",
-            ]
-            for name, row in sorted(by_taxon.items())
-        ],
-    )
-    range_table = html_table(
-        [
-            "Species",
-            "Sequence",
-            "GRAVY within species",
-            "GRAVY all group members",
-            "pI within species",
-            "pI all group members",
-        ],
-        [
-            [
-                label,
-                level,
-                *[
-                    f"{by_taxon[name][range_key][property_key]:.3f}"
-                    for property_key in properties
-                    for range_key in ("within_ranges", "whole_group_ranges")
-                ],
-            ]
-            for name, label in species
-            for level, properties in (("Domain", PROPERTIES[:2]), ("Full protein", PROPERTIES[2:]))
-        ],
-    )
     missing = []
     for name, count in sorted(assemblies.items()):
         if name in by_taxon:
@@ -301,26 +353,12 @@ def taxon_comparison_tables(stats):
                 f"for this species in {eligible['groups']:,} groups."
             )
         missing.append(f"<li><i>{label}</i>. {reason}</li>")
-    omission_note = ""
-    if missing:
-        omission_note = (
-            "<p><strong>Repeated species without a matched comparison</strong></p>"
-            "<p>A matched domain group needs both a within-species pair and a pair from "
-            "different species in the same section.</p><ul>" + "".join(missing) + "</ul>"
-        )
+    if not missing:
+        return ""
     return (
-        '<div class="taxon-spans" id="repeated-species-spans">'
-        "<p><strong>Observations by repeated species</strong></p>"
-        + sample_table
-        + "<p>Assemblies used and distinct proteins contributed to at least one matched "
-        "within-species pair. Pairs are counted within each domain group. A group can "
-        "contribute to multiple species.</p>"
-        "<p><strong>Median hydropathy and pI spans by repeated species</strong></p>"
-        "<p>A span is the highest minus the lowest value within one exact domain group. "
-        "Within-species columns use eligible proteins from the focal species. All-group "
-        "columns use every eligible protein in that group across the dataset, including "
-        "the focal species and its own section. Each column shows the median of these spans "
-        "across the matched groups for that species.</p>" + range_table + omission_note + "</div>"
+        "<details><summary>Repeated species outside the matched comparison</summary>"
+        "<p>A matched domain group needs both a within-species pair and a pair from "
+        "different species in the same section.</p><ul>" + "".join(missing) + "</ul></details>"
     )
 
 
@@ -368,11 +406,7 @@ def render_repeated_taxa(root, stats, *, redraw=False):
     for name, caption in zip(FIGURES, captions(stats), strict=True):
         svg = base64.b64encode((root / "figures" / f"{name}.svg").read_bytes()).decode()
         if name == FIGURES[0]:
-            caption = (
-                taxon_comparison_tables(stats)
-                + "<details><summary>How the comparisons were calculated</summary>"
-                + f"<p>{caption}</p></details>"
-            )
+            caption += unmatched_species_note(stats)
         panel += (
             f'<figure><img alt="{name}" src="data:image/svg+xml;base64,{svg}">'
             f"<figcaption>{caption}</figcaption></figure><p>"
