@@ -9,6 +9,7 @@ from html.parser import HTMLParser
 
 import pytest
 from asp_core.artifacts import sha256
+from PIL import Image
 
 from pub.src import report
 from pub.src.saved_render import render, stage_data
@@ -54,19 +55,29 @@ def test_offline_build_and_embedded_downloads_reconcile(
         "captured_utc": "test snapshot",
     }
     write_json(root / "manifests/sources.json", lock)
+    workflow = root / report.WORKFLOW_EXPORT
+    workflow.parent.mkdir()
+    Image.new("RGB", (2, 2)).save(workflow)
+    png = base64.b64encode(workflow.read_bytes())
     if private_template:
         (root / "private").mkdir()
         (root / "private/report.html").write_text(
-            report.default_template().replace("<h1>", "<p>PRIVATE_DRAFT_SENTINEL</p><h1>")
+            report.default_template().replace(
+                "<h1>",
+                '<p>PRIVATE_DRAFT_SENTINEL</p><img alt="Workflow" '
+                'src="data:image/png;base64,{{WORKFLOW_PNG}}"><h1>',
+            )
         )
     monkeypatch.setattr(report, "arcadia_css", lambda: "/* test style */")
     monkeypatch.setattr(report, "checkout_revision", lambda _: "test-checkout")
     stats = report.build(root)
     output = (root / "private/index.html").read_bytes()
     assert (b"PRIVATE_DRAFT_SENTINEL" in output) is private_template
+    assert b"data:image/png;base64," + png in output
     assert not (root / "index.html").exists()
     assert not (root / "manifests/build.json").exists()
     build_record = json.loads((root / "private/build.json").read_text())
+    assert build_record["workflow_sha256"] == sha256(workflow)
     assert build_record["template_source"] == (
         "private/report.html" if private_template else "builtin"
     )
@@ -103,6 +114,11 @@ def test_offline_build_and_embedded_downloads_reconcile(
             render(root)
         audit_file.write_bytes(original)
         assert (root / "private/index.html").read_bytes() == output
+        workflow_bytes = workflow.read_bytes()
+        workflow.write_bytes(workflow_bytes + b"\n")
+        with pytest.raises(ValueError, match=r"Saved publication input.*pipeline-overview.png"):
+            render(root)
+        workflow.write_bytes(workflow_bytes)
         if private_template:
             template = root / "private/report.html"
             template.write_text(template.read_text().replace("PRIVATE_DRAFT_SENTINEL", "EDITED"))

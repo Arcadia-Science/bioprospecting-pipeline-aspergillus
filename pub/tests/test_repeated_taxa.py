@@ -14,7 +14,7 @@ from pub.src.repeated_taxa import (
     retained_coverage,
 )
 from pub.src.repeated_taxa_pilot import compare_scores, structural_scores
-from pub.src.repeated_taxa_report import FIGURES, unmatched_species_note
+from pub.src.repeated_taxa_report import FIGURE, unmatched_species_note
 
 
 def test_representative_choices_and_controls_keep_equal_section_counts():
@@ -167,7 +167,7 @@ def test_committed_repeated_taxa_snapshot_reconciles():
     cases = json.loads((root / "manifests/case_figures.json").read_text())
     assert not any(name.startswith("repeated_taxa") for name in cases["code"])
     assert set(manifest["figure_files"]) == {
-        f"{name}.{suffix}" for name in FIGURES for suffix in ("svg", "pdf", "png")
+        f"{FIGURE}.{suffix}" for suffix in ("svg", "pdf", "png")
     }
     for name, record in manifest["figure_files"].items():
         assert record["sha256"] == sha256(root / "figures" / name)
@@ -181,6 +181,24 @@ def test_committed_repeated_taxa_snapshot_reconciles():
         sum(row["within_pairs"] for row in by_taxon.values())
         == (stats["agreement"]["counts"]["within_pairs"])
     )
+    length = stats["agreement"]["length_differences"]
+    assert length["property_gap_quantile"] == 0.95
+    assert length["minimum_residues"] == 10
+    for comparison in length["properties"].values():
+        assert (
+            sum(r["pairs"] for r in comparison.values())
+            == stats["agreement"]["counts"]["within_pairs"]
+        )
+    domain_gravy = length["properties"]["domain_gravy_kyte_doolittle"]
+    full_gravy = length["properties"]["full_gravy_kyte_doolittle"]
+    assert (
+        domain_gravy["upper_tail"]["domain_length"],
+        domain_gravy["other"]["domain_length"],
+    ) == (1395, 3763)
+    assert (full_gravy["upper_tail"]["full_length"], full_gravy["other"]["full_length"]) == (
+        2179,
+        7127,
+    )
     for name, row in by_taxon.items():
         assert 2 <= row["within_assemblies"] <= stats["taxonomy"]["repeated_taxa"][name]
         assert all(row["within_ranges"][p] <= row["whole_group_ranges"][p] for p in PROPERTIES)
@@ -193,7 +211,7 @@ def test_committed_repeated_taxa_snapshot_reconciles():
         sum(row["pairs"] for row in unmatched.values())
         == (stats["agreement"]["counts"]["within_only_pairs"])
     )
-    svg = (root / "figures" / f"{FIGURES[0]}.svg").read_text()
+    svg = (root / "figures" / f"{FIGURE}.svg").read_text()
     for name, row in by_taxon.items():
         assert name.replace("Aspergillus ", "A. ", 1) in svg
         sampled = stats["taxonomy"]["repeated_taxa"][name]

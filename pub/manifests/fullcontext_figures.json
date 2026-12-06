@@ -1,16 +1,15 @@
 {
   "code": {
-    "cohort.py": "a037640503b39657873115ae0fd845c3cf70ee6aeac5d06e073bd0f99cc55918",
+    "cohort.py": "f2cefc89acf2122857401fa3a00de6b097b0d950b3817d2de31dc6d1ef262180",
     "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "fullcontext.py": "e0117f29242caf6ad9d2439ab4f8a4e59f4e11697247903717259742ceffc95d",
-    "fullcontext_report.py": "68cb8ca9b9de25590131d5d5b0c86b574d67f938a766795086bc77104496d637",
+    "fullcontext_report.py": "08838b65756afd8d657bb3b6827b4ed7c967a5c04d859254e7e09a5f4170ea0f",
     "fullcontext_sources.py": "92462a2138cd28d7257034f8ada58616e5538bf012768c949f0cb34cc3ae0088",
-    "noveltree_figures.py": "6f5e6f62bdd2ed4a0e25a82d3186c90da1963696b0eb2262e55974f789ddf77f",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "b81debb274b38ad5247a55a9e86574fe0c177275d6539b08967dd2cfa173f98d",
+    "plot_export.py": "af2c0877adc465c936c3839215e7770748e16bea19191c1808eab24bb9c0d167",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33"
+    "style.py": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2"
   },
   "config_sha256": "7dfbbd2d767229b85935ece6361374fbd7427efdfc43fda645d48bb530931719",
   "environment": {
@@ -28,16 +27,16 @@
   },
   "figure_files": {
     "domain-full-overview.pdf": {
-      "bytes": 25650,
-      "sha256": "19c2a73f862744bfde2003f9d586f9576ec9a8af595a227a288d9264639a3b6c"
+      "bytes": 24121,
+      "sha256": "b3c69d72a711fc789787658c07a5c96428eea6f03a4daf1e06916e44aa807324"
     },
     "domain-full-overview.png": {
-      "bytes": 104775,
-      "sha256": "2d1ba5e381017461218b958972cfc2209d46e717f65dcc4f7706c3ee620d87a4"
+      "bytes": 102219,
+      "sha256": "7a94b2762b0f13c4e0ef8693311ef265c0489e871d0f0b0148ae7d924009b241"
     },
     "domain-full-overview.svg": {
-      "bytes": 121943,
-      "sha256": "4742f88dd46d1c7cfe9191dcd7cb7475d8f918c26d842a471f7655ea15b70c75"
+      "bytes": 121094,
+      "sha256": "8166b8fece8431782944f84a31c1b00b9bb889820f700b41e297586d76cfe6de"
     }
   },
   "font_sha256": {
@@ -56,7 +55,7 @@
     "pairs_stats": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5"
   },
   "schema_version": 1,
-  "shared_style_sha256": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33",
+  "shared_style_sha256": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2",
   "stats_sha256": "b0c3338d9767fa379f6f761dbc04d98e2110cfa2de06d569af62861cfd4cce4d",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
@@ -67,9 +66,7 @@
     "fonts/OFL-Mono.txt": "4f2d9c2617f8a01f148001470d0d5ce990a44bf3e5f9538e954e7939ebe3c4d0",
     "fonts/OFL-Next.txt": "b5b7a8bc1e0e92be9b64abd8abd92659488733aa5be8d982bc872c36dac73f08",
     "fonts/manifest.json": "2d2b67c6a10d74630dc95e30bcf8c57b3e8be890b62b19ae51f5dceb3aeca254",
-    "provenance.json": "5e244a1ab1555cc28939fefcbf8d128a75449e45e772ff58a5a5df093bb4f7ea",
-    "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b",
-    "upstream-style-guide.md": "10d242886219e833a624d230db1868682ed4eda218e9acbce305098ff7c57538",
-    "upstream_arcadia_style.py.txt": "14c7624622b0a8f95cf5e55f82d52a18b0b8f8288e0167da561d5cf8572babac"
+    "provenance.json": "992ebe2424c9b1eff8dff92c5bf68ded8fb87bcc5ea18da78840f2790a154f77",
+    "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b"
   }
 }

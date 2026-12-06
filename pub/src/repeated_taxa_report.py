@@ -1,7 +1,6 @@
 """Standalone figures and a local report panel for the repeated-taxa audit."""
 
 from __future__ import annotations
-import base64
 import html
 import inspect
 
@@ -9,11 +8,11 @@ from asp_core.artifacts import sha256
 from aspergillus_bioutility.lib import peripherality_common, structural_peripherality
 
 from .plot_export import figure_provenance, save
-from .repeated_taxa import PROPERTIES, analyze
+from .repeated_taxa import LENGTH_MEASURES, PROPERTIES, analyze
 from .sources import write_json
 from .style import arcadia_style
 
-FIGURES = ("repeated-taxa-agreement", "repeated-taxa-sampling")
+FIGURE = "repeated-taxa-agreement"
 DISPLAY = {
     "domain_gravy_kyte_doolittle": "Domain hydropathy",
     "domain_isoelectric_point": "Domain pI",
@@ -22,7 +21,7 @@ DISPLAY = {
 }
 
 
-def captions(stats):
+def agreement_caption(stats):
     sections = ", ".join(map(html.escape, stats["agreement"]["strata_by_section"]))
     return (
         "Rows show the assemblies used out of those sampled, distinct proteins, within-species "
@@ -32,13 +31,7 @@ def captions(stats):
         "difference between the focal species and other species in the same exact domain groups. "
         "In B, the range is the maximum minus minimum property value within each group. "
         "The reference includes all eligible group members across sections. "
-        "Points show medians of the group-level values.",
-        "A, median absolute property differences within species and across species in "
-        f"section <i>{sections}</i>. Points are medians of matched group-level medians. "
-        "B, family coverage and structural flag changes after keeping one assembly per "
-        "species or randomly removing the same number of assemblies per section. "
-        "Dots mark trial medians and lines span the minimum to maximum. The structural "
-        "pilot includes domains scored both before and after each trial.",
+        "Points show medians of the group-level values."
     )
 
 
@@ -165,155 +158,15 @@ def draw_agreement(fig, stats, style):
     )
 
 
-def draw_sampling(fig, stats, style):
-    from matplotlib.lines import Line2D
-
-    agreement = stats["agreement"]["properties"]
-    baseline = stats["coverage"]["resolved_baseline"]
-    coverage = stats["coverage"]["one_per_species"]
-    start = baseline["proteomes"]["min"]
-    kept = coverage["proteomes"]["min"]
-    pilot = stats["structural_pilot"]
-    ink, light = style["neutral_dark"], style["neutral_mid"]
-
-    for x, letter, title, subtitle in (
-        (0.04, "A", "Median property differences", "Within and between species in section Nigri"),
-        (
-            0.54,
-            "B",
-            "Effect of keeping one assembly per species",
-            f"Both designs retain {kept} of {start} assemblies",
-        ),
-    ):
-        fig.text(x, 0.965, letter, fontsize=38, va="top")
-        fig.text(x + 0.042, 0.925, title, weight="semibold")
-        fig.text(x + 0.042, 0.864, subtitle)
-    fig.text(0.082, 0.816, f"{stats['agreement']['counts']['strata']:,} matched domain groups")
-    fig.text(0.582, 0.816, "Random removals match the number removed per section")
-
-    for bottom, key, title, ticks in (
-        (0.58, "gravy_kyte_doolittle", "Hydropathy (GRAVY)", (0, 0.02, 0.04)),
-        (0.22, "isoelectric_point", "Isoelectric point (pI)", (0, 0.1, 0.2)),
-    ):
-        ax = fig.add_axes([0.14, bottom, 0.35, 0.165])
-        ax.set(
-            xlim=(0, 1.17 * ticks[-1]),
-            xticks=ticks,
-            ylim=(-0.5, 1.6),
-            yticks=[1, 0],
-            yticklabels=["Domain", "Full protein"],
-        )
-        ax.set_title(title, loc="left")
-        ax.xaxis.set_major_formatter("{x:g}")
-        ax.spines["left"].set_visible(False)
-        ax.tick_params(axis="y", length=0)
-        for y, scale in ((1, "domain"), (0, "full")):
-            row = agreement[f"{scale}_{key}"]
-            within = row["within_stratum_median"]["0.5"]
-            between = row["between_stratum_median"]["0.5"]
-            ax.plot([within, between], [y, y], color=light, lw=1.5)
-            ax.plot(within, y, marker="o", color=ink, clip_on=False)
-            ax.plot(between, y, marker="s", mfc="white", color=ink, clip_on=False)
-            for value in (within, between):
-                ax.annotate(
-                    f"{value:.3f}",
-                    (value, y),
-                    xytext=(0, 6),
-                    textcoords="offset points",
-                    ha="center",
-                    fontsize=12,
-                )
-    fig.legend(
-        handles=[
-            Line2D([], [], marker="o", color=ink, linestyle="none", label="Within species"),
-            Line2D(
-                [],
-                [],
-                marker="s",
-                mfc="white",
-                color=ink,
-                linestyle="none",
-                label="Different species",
-            ),
-        ],
-        loc="lower left",
-        bbox_to_anchor=(0.135, 0.026),
-        ncol=2,
-        frameon=False,
-    )
-
-    arms = ("one_per_species", "matched_removals")
-    for bottom, title, values, limits, ticks, formatter, median_format in (
-        (
-            0.58,
-            "Families passing the domain gate",
-            [
-                tuple(
-                    stats["coverage"][arm]["gate_passing_orthogroups"][k]
-                    for k in ("min", "median", "max")
-                )
-                for arm in arms
-            ],
-            (7_400, 7_610),
-            (7_400, 7_500, 7_600),
-            "{x:,.0f}",
-            ",.0f",
-        ),
-        (
-            0.22,
-            "Structural flags that changed",
-            [
-                tuple(pilot["scenarios"][arm]["flag_change_fraction"][k] for k in ("0", "0.5", "1"))
-                for arm in arms
-            ],
-            (0, 0.032),
-            (0, 0.01, 0.02, 0.03),
-            "{x:.0%}",
-            ".1%",
-        ),
-    ):
-        ax = fig.add_axes([0.69, bottom, 0.28, 0.165])
-        ax.set(
-            xlim=limits,
-            xticks=ticks,
-            ylim=(-0.5, 1.6),
-            yticks=[1, 0],
-            yticklabels=["One per species", "Matched random"],
-        )
-        ax.set_title(title, loc="left")
-        ax.xaxis.set_major_formatter(formatter)
-        ax.spines["left"].set_visible(False)
-        ax.tick_params(axis="y", length=0)
-        for y, (lo, median, hi) in zip((1, 0), values, strict=True):
-            ax.plot([lo, hi], [y, y], color=light, lw=2)
-            ax.plot(median, y, marker="o", color=ink)
-            ax.annotate(
-                format(median, median_format),
-                (median, y),
-                xytext=(0, 6),
-                textcoords="offset points",
-                ha="center",
-                fontsize=12,
-            )
-        if bottom > 0.5:
-            before = baseline["gate_passing_orthogroups"]["median"]
-            ax.axvline(before, color=light, ls=":", lw=1, zorder=0)
-            ax.text(before - 4, 0.57, f"Baseline {before:,.0f}", ha="right", fontsize=12)
-
-    fig.text(0.68, 0.056, "Dots show medians. Lines show trial ranges.", fontsize=13)
-
-
 def draw_figures(root, stats):
     import matplotlib.pyplot as plt
 
     style = arcadia_style()
     plt.rcParams.update({"svg.hashsalt": "aspergillus-repeated-taxa-v2"})
-    files = []
-    for name, draw in zip(FIGURES, (draw_agreement, draw_sampling), strict=True):
-        fig = plt.figure(figsize=(1000 / 72, 420 / 72))
-        draw(fig, stats, style)
-        files += save(fig, root / "figures", name)
-        plt.close(fig)
+    fig = plt.figure(figsize=(1000 / 72, 420 / 72))
+    draw_agreement(fig, stats, style)
+    files = save(fig, root / "figures", FIGURE)
+    plt.close(fig)
     return files
 
 
@@ -362,8 +215,31 @@ def unmatched_species_note(stats):
     )
 
 
+def length_summary(stats):
+    from .report import html_table
+
+    analysis = stats["agreement"]["length_differences"]
+    rows = []
+    for prop in PROPERTIES:
+        for key, name in (("upper_tail", "Upper tail"), ("other", "Other pairs")):
+            counts = analysis["properties"][prop][key]
+            n = counts["pairs"]
+            values = [f"{counts[k]:,} ({counts[k] / n:.1%})" if n else "—" for k in LENGTH_MEASURES]
+            rows.append([DISPLAY[prop], name, f"{n:,}", *values])
+    return (
+        "<details><summary>Length differences in matched within-species pairs</summary>"
+        f"<p>The upper tail starts above each species’ "
+        f"{analysis['property_gap_quantile']:.0%} property-gap quantile. "
+        f"Counts use a length difference of at least {analysis['minimum_residues']} residues.</p>"
+        + html_table(
+            ["Property", "Pair class", "Pairs", "Full protein", "Domain", "Either flank"], rows
+        )
+        + "</details>"
+    )
+
+
 def render_repeated_taxa(root, stats, *, redraw=False):
-    from .report import download, html_table
+    from .report import download, figure_panel, html_table
 
     manifest = root / "manifests/repeatedtaxa_figures.json"
     if redraw:
@@ -403,22 +279,8 @@ def render_repeated_taxa(root, stats, *, redraw=False):
         )
 
     panel = '<section id="repeated-taxa-audit"><h2>Repeated-taxa audit</h2>'
-    for name, caption in zip(FIGURES, captions(stats), strict=True):
-        svg = base64.b64encode((root / "figures" / f"{name}.svg").read_bytes()).decode()
-        if name == FIGURES[0]:
-            caption += unmatched_species_note(stats)
-        panel += (
-            f'<figure><img alt="{name}" src="data:image/svg+xml;base64,{svg}">'
-            f"<figcaption>{caption}</figcaption></figure><p>"
-        )
-        for suffix, mime in (
-            ("svg", "image/svg+xml"),
-            ("pdf", "application/pdf"),
-            ("png", "image/png"),
-        ):
-            path = root / "figures" / f"{name}.{suffix}"
-            panel += download(path.name, path.read_bytes(), mime, suffix.upper()) + " · "
-        panel += "</p>"
+    panel += figure_panel(root, FIGURE, agreement_caption(stats) + unmatched_species_note(stats))
+    panel += length_summary(stats)
     panel += html_table(
         ["Sampling design", "Trials", "Proteomes", "Gate-passing OGs, median (range)"],
         [

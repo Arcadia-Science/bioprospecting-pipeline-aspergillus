@@ -75,17 +75,7 @@ def collect(root):
             "display": format(value, FORMATS[kind]),
             "source_sha256": sha256(path),
         }
-    omitted = config.get("omitted_figures", [])
-    if (
-        not isinstance(omitted, list)
-        or any(
-            not isinstance(asset, str) or not re.fullmatch(r"[a-z0-9-]+", asset)
-            for asset in omitted
-        )
-        or len(omitted) != len(set(omitted))
-    ):
-        raise ValueError("Invalid omitted figure inventory")
-    seen = set(omitted)
+    seen = set()
     for item in config["figures"]:
         asset, stage, label = item["asset"], item["stage"], item["label"]
         if stage not in STAGES or not re.fullmatch(r"[a-z0-9-]+", asset):
@@ -122,25 +112,12 @@ def collect(root):
         claims=claims,
         figures=figures,
     )
-    if omitted:
-        ledger["omitted_figures"] = omitted
     write_json(root / "stats/report.json", ledger)
     return ledger
 
 
 def annotate_figures(panel, ledger):
     """Number existing embedded figures once, without duplicating image payloads."""
-    omitted = ledger.get("omitted_figures", [])
-    if omitted:
-        names = "|".join(map(re.escape, omitted))
-        pattern = (
-            rf'<figure\b[^>]*><img\b[^>]*alt="(?P<asset>{names})"[^>]*>'
-            r"<figcaption>[\s\S]*?</figcaption></figure>" + FIGURE_DOWNLOADS
-        )
-        removed = [match["asset"] for match in re.finditer(pattern, panel)]
-        if sorted(removed) != sorted(omitted):
-            raise ValueError("Expected one rendered figure for every omitted asset")
-        panel = re.sub(pattern, "", panel)
     for f in ledger["figures"]:
         asset = f["asset"]
         pattern = rf'(<figure\b[^>]*>)(<img\b[^>]*alt="{re.escape(asset)}"[^>]*>)(<figcaption>)'

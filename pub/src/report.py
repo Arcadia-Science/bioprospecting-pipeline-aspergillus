@@ -21,6 +21,8 @@ from asp_core.artifacts import sha256
 from .audit import SELECTION_OPEN_ITEM, SPECIES_OPEN_ITEM, audit
 from .sources import offline_inputs, write_json
 
+WORKFLOW_EXPORT = "exports/pipeline-overview.png"
+
 
 @contextmanager
 def write_lock(root):
@@ -63,6 +65,28 @@ def download(name: str, data: bytes, mime: str, label: str) -> str:
     return (
         f'<a download="{html.escape(name, quote=True)}" '
         f'href="data:{mime};base64,{encoded}">{html.escape(label)}</a>'
+    )
+
+
+def figure_panel(root, asset, caption_html):
+    formats = (("svg", "image/svg+xml"), ("pdf", "application/pdf"), ("png", "image/png"))
+    paths = {suffix: root / "figures" / f"{asset}.{suffix}" for suffix, _ in formats}
+    svg = paths["svg"].read_bytes()
+    image = base64.b64encode(svg).decode("ascii")
+    downloads = "".join(
+        download(
+            paths[suffix].name,
+            svg if suffix == "svg" else paths[suffix].read_bytes(),
+            mime,
+            suffix.upper(),
+        )
+        + " · "
+        for suffix, mime in formats
+    )
+    return (
+        f'<figure><img alt="{html.escape(asset, quote=True)}" '
+        f'src="data:image/svg+xml;base64,{image}">'
+        f"<figcaption>{caption_html}</figcaption></figure><p>{downloads}</p>"
     )
 
 
@@ -249,7 +273,7 @@ def build(root: Path) -> dict:
     if (root / "config/coverage.json").exists():
         from .coverage_report import build_coverage
 
-        coverage_record, coverage_panel = build_coverage(root, paths, stats)
+        coverage_record, coverage_panel = build_coverage(root, paths)
         stats["open_items"] = [
             "Score availability is audited at protein/base-domain level; exact-copy "
             "outlier concordance and effect-size analysis follow in PR 4."
@@ -291,6 +315,10 @@ def build(root: Path) -> dict:
         from .repeated_taxa_report import build_repeated_taxa
 
         _, repeated_taxa_record, repeated_taxa_panel = build_repeated_taxa(root)
+    if (root / "config/report.json").exists():
+        from .workflow_figure import draw_workflow
+
+        draw_workflow(root / WORKFLOW_EXPORT)
     stages = {
         "noveltree_overview": (overview_record, overview_panel),
         "domain_coverage": (coverage_record, coverage_panel),
@@ -318,8 +346,27 @@ def assemble(root, config, lock, stats, data, stages, css):
 
     private = root / "private"
     template = private / "report.html"
-    template_text = template.read_text() if template.exists() else default_template()
+    has_template = template.exists()
+    template_text = template.read_text() if has_template else default_template()
     rendered = template_text
+    workflow = root / WORKFLOW_EXPORT
+    workflow_sha256 = None
+    if workflow.is_file():
+        workflow_bytes = workflow.read_bytes()
+        workflow_sha256 = hashlib.sha256(workflow_bytes).hexdigest()
+        png = base64.b64encode(workflow_bytes).decode("ascii")
+        if has_template:
+            rendered = rendered.replace("{{WORKFLOW_PNG}}", png)
+        else:
+            combined_panel = (
+                '<figure id="figure-pipeline-architecture">'
+                '<img alt="Workflow from proteomes to candidate review" '
+                f'src="data:image/png;base64,{png}">'
+                "<figcaption><strong>Figure 1.</strong> Evolution-guided bioprospecting from "
+                "proteomes to candidate review.</figcaption></figure>" + combined_panel
+            )
+    elif "{{WORKFLOW_PNG}}" in rendered:
+        raise ValueError("Run build to generate the workflow figure")
     for key, value in {
         "ARCADIA_CSS": css,
         "AUDIT_PANEL": combined_panel,
@@ -390,6 +437,7 @@ def assemble(root, config, lock, stats, data, stages, css):
             "source_lock_sha256": sha256(root / "manifests/sources.json"),
             **{key: record for key, (record, _) in stages.items()},
             "report_assembly": assembly_record,
+            "workflow_sha256": workflow_sha256,
             "build_sources": {
                 str(p.relative_to(root)): sha256(p) for p in sorted(root.glob("src/*.py"))
             },

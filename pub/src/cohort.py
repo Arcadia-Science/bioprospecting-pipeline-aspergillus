@@ -21,6 +21,7 @@ from .sources import cache_path, verify, write_json
 PATTERNS = ("contrast", "retention")
 METRICS = ("six_properties", "sequence_only")
 GRID_BINS = 20
+HIGH_TM = 0.8
 
 
 def configuration(root):
@@ -147,7 +148,7 @@ def validate_pairs(pairs, og, domain, manifest_ids):
     return pairs[cols].notna().all(axis=1)
 
 
-def compare(pairs, eligible, cfg):
+def compare(pairs, eligible, cfg, *, property_totals=None):
     """Same pair cohort for both metrics; within-group empirical quantiles include ties."""
     pairs = pairs.copy().reset_index(drop=True)
     indices = {a: i for i, a in enumerate(eligible.index)}
@@ -164,7 +165,18 @@ def compare(pairs, eligible, cfg):
     ):
         values = eligible[keys].to_numpy(float)
         ranks = (rankdata(values, axis=0, method="average") - 1) / (len(eligible) - 1)
-        distance = np.abs(ranks[a] - ranks[b]).mean(axis=1)
+        gaps = np.abs(ranks[a] - ranks[b])
+        distance = gaps.mean(axis=1)
+        if property_totals is not None and metric == "six_properties":
+            selected = pairs.tm_avg.ge(HIGH_TM).to_numpy()
+            identity = pairs.shorter_identity.to_numpy()[selected]
+            edges = np.linspace(0, 1, GRID_BINS + 1)
+            bins = np.searchsorted(edges, identity, side="right") - 1
+            bins[identity == edges[-1]] = GRID_BINS - 1
+            for column, property_gaps in enumerate(gaps[selected].T):
+                property_totals[:, column] += np.bincount(
+                    bins, weights=property_gaps, minlength=GRID_BINS
+                )
         varying = int((np.ptp(values, axis=0) > 0).sum())
         far = float(np.quantile(distance, cfg["property_far_quantile"]))
         close = float(np.quantile(distance, cfg["property_close_quantile"]))
@@ -182,14 +194,10 @@ def compare(pairs, eligible, cfg):
                 for pattern, flag in flags.items():
                     pairs[metric + "_" + pattern] = flag
                     chosen = pairs.loc[flag]
-                    # Matched background: every pair passing the same sequence and
-                    # structure criteria, before the property-distance rule.
-                    matched = pairs.loc[
-                        (close_sequence if pattern == "contrast" else far_sequence) & structure
-                    ]
+                    sequence = close_sequence if pattern == "contrast" else far_sequence
                     row[pattern] = dict(
                         pairs=len(chosen),
-                        sequence_structure_pairs=len(matched),
+                        sequence_structure_pairs=int((sequence & structure).sum()),
                         member_domains=len(set(chosen.acc_a) | set(chosen.acc_b)),
                         median_abs_differences={
                             k: float(chosen[k + "_abs_difference"].median())
@@ -197,28 +205,9 @@ def compare(pairs, eligible, cfg):
                             else None
                             for k in keys
                         },
-                        background_median_abs_differences={
-                            k: float(matched[k + "_abs_difference"].median())
-                            if len(matched)
-                            else None
-                            for k in keys
-                        },
                     )
         summary[metric] = row
     return summary, pairs
-
-
-def baseline_shift(pairs_bg, key):
-    """Within-group rule-selected median minus matched-background median, group-weighted."""
-    shifts = np.array([chosen[key] - bg[key] for chosen, bg in pairs_bg], dtype=float)
-    if not np.isfinite(shifts).all():
-        raise ValueError("Qualifying group lacks a finite matched background")
-    return dict(
-        quantiles(shifts.tolist()),
-        groups_above=int((shifts > 0).sum()),
-        groups_equal=int((shifts == 0).sum()),
-        groups_below=int((shifts < 0).sum()),
-    )
 
 
 def analyze(root):
@@ -235,11 +224,11 @@ def analyze(root):
     if not {og for og, _ in contexts} <= passed:
         raise ValueError("Cohort input outside passed domain gate")
     groups, examples = [], []
-    backgrounds = {}
     # Run-wide identity x TM grid over every analyzed eligible pair (equal-width bins).
     edges = np.linspace(0, 1, GRID_BINS + 1)
     grid_count = np.zeros((GRID_BINS, GRID_BINS))
     grid_distance = np.zeros((GRID_BINS, GRID_BINS))
+    property_totals = np.zeros((GRID_BINS, len(cfg["property_keys"])))
     current_og, frames = None, {}
     for index, ((og, domain), sources) in enumerate(sorted(contexts.items())):
         row = dict(
@@ -303,7 +292,9 @@ def analyze(root):
                     row["status"] = "no_eligible_pairs"
                 else:
                     row["status"] = "analyzed"
-                    summary, result = compare(pairs.loc[endpoints & valid], eligible, cfg)
+                    summary, result = compare(
+                        pairs.loc[endpoints & valid], eligible, cfg, property_totals=property_totals
+                    )
                     counts_2d, _, _ = np.histogram2d(
                         result.shorter_identity, result.tm_avg, bins=(edges, edges)
                     )
@@ -315,15 +306,6 @@ def analyze(root):
                     )
                     grid_count += counts_2d
                     grid_distance += sums_2d
-                    # Matched backgrounds go to a separate statistics file so the
-                    # historical cohort statistics and group export stay byte-identical.
-                    backgrounds[(og, domain)] = {
-                        m: {
-                            p: summary[m][p].pop("background_median_abs_differences")
-                            for p in PATTERNS
-                        }
-                        for m in METRICS
-                    }
                     row.update(summary)
                     row["overlap"] = {
                         p: int((result["six_properties_" + p] & result["sequence_only_" + p]).sum())
@@ -434,41 +416,13 @@ def analyze(root):
     if grid_count.sum() != stats["analyzed"]["eligible_pairs"]:
         raise ValueError("Similarity grid does not account for every eligible pair")
     baseline = dict(
-        schema_version=1,
-        inputs=dict(cohort_config=sha256(root / "config/cohort.json")),
-        patterns={},
+        schema_version=1, inputs=dict(cohort_config=sha256(root / "config/cohort.json"))
     )
-    for metric in METRICS:
-        baseline["patterns"][metric] = {}
-        for pattern in PATTERNS:
-            selected = [r for r in analyzed if r[metric][pattern]["pairs"]]
-            pairs_bg = [
-                (
-                    r[metric][pattern]["median_abs_differences"],
-                    backgrounds[(r["og"], r["domain"])][metric][pattern],
-                )
-                for r in selected
-            ]
-            baseline["patterns"][metric][pattern] = dict(
-                groups=len(selected),
-                # Same qualifying groups; background is never empty when a pair qualifies.
-                group_background_median_abs_differences={
-                    k: quantiles([bg[k] for _, bg in pairs_bg])
-                    for k in cfg["sequence_property_keys"]
-                },
-                group_median_minus_background={
-                    k: baseline_shift(pairs_bg, k) for k in cfg["sequence_property_keys"]
-                },
-            )
     baseline["similarity_grid"] = dict(
         edges=edges.tolist(),
         axis_0="shorter_identity",
         axis_1="tm_avg",
         pairs=grid_count.astype(int).tolist(),
-        mean_six_property_distance=[
-            [float(d / c) if c else None for d, c in zip(dr, cr, strict=True)]
-            for dr, cr in zip(grid_distance, grid_count, strict=True)
-        ],
     )
     # Identity profile: pair-weighted mean distance per identity cell within TM-score bands.
     bands = [("below_0.5", 0.0, 0.5), ("0.5_to_0.8", 0.5, 0.8), ("at_least_0.8", 0.8, 1.01)]
@@ -503,6 +457,13 @@ def analyze(root):
             else None
         ),
     )
+    high_tm = profile["at_least_0.8"]
+    for i, cell in enumerate(high_tm):
+        n = cell["pairs"]
+        means = property_totals[i] / n if n else [None] * len(cfg["property_keys"])
+        if n and not np.isclose(np.mean(means), cell["mean_distance"], rtol=0, atol=1e-12):
+            raise ValueError("Individual property profiles do not reproduce the composite")
+        cell["property_distances"] = dict(zip(cfg["property_keys"], means, strict=True))
     exports = ["cohort-groups.jsonl.gz", "cohort-examples.csv.gz"]
     (root / "exports" / exports[0]).write_bytes(
         gzip.compress(
@@ -517,5 +478,5 @@ def analyze(root):
     )
     write_json(root / "stats/cohort.json", stats)
     baseline["inputs"]["cohort_stats"] = sha256(root / "stats/cohort.json")
-    write_json(root / "stats/cohortbaseline.json", baseline)
+    write_json(root / "stats/similarity.json", baseline)
     return stats, groups, exports

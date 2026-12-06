@@ -3,11 +3,10 @@
 Keep the publication narrative, captions, methods and planning content in the
 single generated `pub/private/index.html`; edit `pub/private/report.html` and
 rebuild. Both files and the report build manifest are local-only and ignored by
-Git. Never commit, upload, attach to public PRs, or publish the HTML or manuscript
-template. The agreed six-PR plan is in that private report: source audit,
-NovelTree overview, domain coverage, outlier landscape, case studies, and final
-report assembly. Use Arcadia plotting styles and embedded Atkinson
-fonts; publication builds must not silently fall back to generic styling.
+Git. Never commit, upload, attach to a public PR, or publish the HTML or
+manuscript template. Use Arcadia plotting styles and bundled Atkinson fonts.
+Keep the analysis and source records needed to replay the published figures
+and statistics, including evidence used to select displayed examples.
 
 For every implementation PR, follow the user's explicit review workflow:
 

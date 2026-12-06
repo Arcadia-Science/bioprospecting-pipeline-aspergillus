@@ -1,7 +1,6 @@
 """Offline outlier figures and local-only report assembly."""
 
 from __future__ import annotations
-import base64
 import gzip
 import html
 import importlib.metadata
@@ -17,16 +16,16 @@ from asp_core.artifacts import sha256
 from aspergillus_bioutility.lib import patristic_peripherality, structural_peripherality, triage
 
 from .analysis_provenance import analysis_fingerprints
-from .coverage_figures import LABELS
+from .coverage import LABELS
 from .coverage_sources import read_lock as coverage_lock
-from .outlier_figures import FIGURES, make_outlier_figures
+from .outlier_figures import FIGURE, make_outlier_figure
 from .outlier_sources import offline_outliers
 from .outliers import MODALITIES, summarize, summarize_drivers, validate_sources
 from .plot_export import figure_provenance
 from .sources import cache_path, verify, write_json
 
 
-def analyze(root: Path, base: dict) -> tuple[dict, pd.DataFrame, pd.DataFrame]:
+def analyze(root: Path, base: dict) -> tuple[dict, pd.DataFrame]:
     config = json.loads((root / "config/outliers.json").read_text())
     saved = yaml.safe_load(base["pipeline_config"].read_text())
     cutoffs = saved["analysis"]["thresholds"]
@@ -105,24 +104,24 @@ def analyze(root: Path, base: dict) -> tuple[dict, pd.DataFrame, pd.DataFrame]:
             "related members and features are not independent"
         ),
     }
-    return stats, ledger, cross
+    return stats, ledger
 
 
 def build_outliers(root: Path, base: dict) -> tuple[dict, str]:
-    stats, ledger, cross = analyze(root, base)
+    stats, ledger = analyze(root, base)
     write_json(root / "stats/outliers.json", stats)
     export = root / "exports/outlier-memberships.csv.gz"
     export.parent.mkdir(parents=True, exist_ok=True)
     export.write_bytes(
         gzip.compress(ledger.to_csv(index=False, lineterminator="\n").encode(), mtime=0)
     )
-    return render_outliers(root, stats, cross=cross)
+    return render_outliers(root, stats, redraw=True)
 
 
-def render_outliers(root, stats, *, cross=None):
+def render_outliers(root, stats, *, redraw=False):
     export = root / "exports/outlier-memberships.csv.gz"
-    if cross is not None:
-        files = make_outlier_figures(root / "figures", stats, cross)
+    if redraw:
+        files = make_outlier_figure(root / "figures", stats)
         style = figure_provenance()
         manifest = {
             "schema_version": 1,
@@ -138,8 +137,7 @@ def render_outliers(root, stats, *, cross=None):
                     "outlier_sources.py",
                     "outlier_figures.py",
                     "outlier_report.py",
-                    "noveltree_figures.py",
-                    "coverage_figures.py",
+                    "coverage.py",
                     "style.py",
                     "plot_export.py",
                     "sources.py",
@@ -166,7 +164,7 @@ def render_outliers(root, stats, *, cross=None):
             "units": stats["definitions"],
         }
         write_json(root / "manifests/outlier_figures.json", manifest)
-    from .report import download, html_table
+    from .report import download, figure_panel, html_table
 
     panel = '<section id="outliers"><h2>Outlier landscape</h2>'
     panel += (
@@ -212,27 +210,7 @@ def render_outliers(root, stats, *, cross=None):
         f'flagging screens; {stats["multi_flag"]["different_copies"]:,} combine different copies. '
         'The exclusive overlap plot uses only jointly scored memberships.</p>'
     )
-    captions = [
-        "Score availability and flag-rate dependence on group size. A, every membership in the "
-        "triage table by which screens produced a finite score (P/E/S order); missing scores "
-        "are not negative results. B, flagged / scored memberships pooled within bins of scored "
-        "group size; bins differ by screen and exact denominators are listed below.",
-        "Scores and raw effects. Curves are empirical CDFs sampled at up to 2,001 ranks including "
-        "both endpoints. Symlog score axes retain extreme tails. Raw effects compare each member "
-        "with its scoring-group median: higher IsolationForest anomaly score, greater mean "
-        "tree distance, or lower mean TM-score. The three units are not interchangeable. Effects "
-        "are shown only where original and rescaled winners name the same copy.",
-        "Robustness of screening designations. The scale comparison uses members scored on both "
-        "bases. Threshold sensitivity uses rescaled scores, with cutoffs 3.0, 3.5 and 4.0. "
-        "Low dispersion means the group MAD on the transformed input scale is below 1% of the "
-        "modality-wide median group MAD. These flags are retained; "
-        "statistics also give sensitivity "
-        "counts with those groups excluded. Small changes in tight groups "
-        "can have very large z.",
-        "IsolationForest attribution for physicochemically scored domains. Bars give the share "
-        "of domains in which a feature carries at least 15% of the positive path-length "
-        "attribution, among complete finite attribution vectors. Attribution explains the "
-        "detector, not biochemical causation.",
+    caption = (
         "A, flagged / scored member-domains for each screen (modified z ≥3.5; rescaled basis for "
         "evolutionary and structural scores). B, exclusive flag combinations among the "
         "member-domains scored by all three screens; P, physicochemical; E, evolutionary "
@@ -241,24 +219,9 @@ def render_outliers(root, stats, *, cross=None):
         "to the domain group, after median imputation; denominators exclude unavailable or "
         "constant features. Brackets group related properties. Each bar represents "
         "a single feature. Motif density, cysteine content and the instability index are "
-        "computational proxies.",
-    ]
-    for name, caption in zip(FIGURES, captions, strict=True):
-        svg = root / "figures" / f"{name}.svg"
-        encoded = base64.b64encode(svg.read_bytes()).decode()
-        panel += (
-            f'<figure style="margin:24px 0"><img style="width:100%;height:auto" alt="{name}" '
-            f'src="data:image/svg+xml;base64,{encoded}">'
-            f"<figcaption>{html.escape(caption)}</figcaption></figure><p>"
-        )
-        for suffix, mime in [
-            ("svg", "image/svg+xml"),
-            ("pdf", "application/pdf"),
-            ("png", "image/png"),
-        ]:
-            p = root / "figures" / f"{name}.{suffix}"
-            panel += download(p.name, p.read_bytes(), mime, suffix.upper()) + " · "
-        panel += "</p>"
+        "computational proxies."
+    )
+    panel += figure_panel(root, FIGURE, html.escape(caption))
     panel += "<details><summary>Overlap and eligible group-size denominators</summary>"
     panel += html_table(
         ["P/E/S flags", "Jointly scored", "Partially scored (missing ≠ negative)"],

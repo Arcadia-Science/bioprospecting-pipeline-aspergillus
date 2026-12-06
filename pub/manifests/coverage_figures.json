@@ -1,15 +1,13 @@
 {
   "code": {
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
-    "coverage.py": "227fd981aeb8708dbba91d31e8688f84f5775c555ab58f88b6fb332e4d5e0ee1",
-    "coverage_figures.py": "16831e4bda215255f588bacbad488afc055f0da862607d28d6a4faeb0e4b99b3",
-    "coverage_report.py": "e7dc701fb6ba7969ea9f4fd4a871af7c0a6ec1736cd499304951b60ff67cb6bd",
+    "coverage.py": "ccd6598196bca93389ab9f6e385c69ab6f087d1e94302e8809e8791de41f53f4",
+    "coverage_report.py": "cea6fcd2a579202b7071e0ef8e60199e3fb40eb896e497ed0bdaadb8d4500c7d",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
-    "noveltree_figures.py": "6f5e6f62bdd2ed4a0e25a82d3186c90da1963696b0eb2262e55974f789ddf77f",
     "overview_figure.py": "9674c3feb8eebfdbd6c9131ecc6b248124c5669eaf5d243fcb24c27dc601605c",
-    "plot_export.py": "b81debb274b38ad5247a55a9e86574fe0c177275d6539b08967dd2cfa173f98d",
+    "plot_export.py": "af2c0877adc465c936c3839215e7770748e16bea19191c1808eab24bb9c0d167",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33"
+    "style.py": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2"
   },
   "environment": {
     "biopython": "1.86",
@@ -20,42 +18,6 @@
     "python": "3.12.0"
   },
   "figure_files": {
-    "coverage-analysis-availability.pdf": {
-      "bytes": 26150,
-      "sha256": "df386cb461bd1b4c9c0a8756b406d99e1b74408e22efc42bb365f152f0d59476"
-    },
-    "coverage-analysis-availability.png": {
-      "bytes": 136622,
-      "sha256": "bca187cb257e1a48f64a18b79bc273a243d07b7efec0e3861a5a5c9ea8f80952"
-    },
-    "coverage-analysis-availability.svg": {
-      "bytes": 146984,
-      "sha256": "382c389bf52a3943cc22795f633d471050def270f35ecb2a71f346d0b3aebc49"
-    },
-    "coverage-cohort-flow.pdf": {
-      "bytes": 14634,
-      "sha256": "e840638e8f2d627fd3db37b07515f5b2afa9ed1b83b4c66e39948ae1d73dce01"
-    },
-    "coverage-cohort-flow.png": {
-      "bytes": 64111,
-      "sha256": "7e1882c66f9c1f25f1f8bf3c9b4afdc002a5209b1232b8a3319a4ebdb7096b85"
-    },
-    "coverage-cohort-flow.svg": {
-      "bytes": 69250,
-      "sha256": "89bfa1eb492a3f49bf714d92e6ee32a6481897b225428179eddc215b601ba14f"
-    },
-    "coverage-domain-organization.pdf": {
-      "bytes": 20517,
-      "sha256": "84925d12ed804ac0899c6bdcf880dedf9dcabb90599175c816878f2af8e6bf5e"
-    },
-    "coverage-domain-organization.png": {
-      "bytes": 84000,
-      "sha256": "784af567ad248378b353777fc5e7fedd966d992259525b9054519ca167f4510e"
-    },
-    "coverage-domain-organization.svg": {
-      "bytes": 116972,
-      "sha256": "f36797445dfcd3c9fb4614370d140f2c0cc60b9e1159c8954a9d0ec39323f302"
-    },
     "dataset-overview.pdf": {
       "bytes": 34854,
       "sha256": "17ce2fba4b5a78dc9bad78f9d9d88879f0b08cc9e3de0d1a7af19fc517b18b16"
@@ -88,7 +50,7 @@
     "asp_core.artifacts": "16c4767639e2408d223c195ebcfebae40244273f7ac2e9d275e6a9522336b0b9",
     "asp_core.context": "bc5ddef83867ef437b33502c225644093a1e72d977ad56cca4932d57abc58c0f"
   },
-  "shared_style_sha256": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33",
+  "shared_style_sha256": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2",
   "source_lock_sha256": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
   "stats_sha256": "ab6b15e1a09981e50f8226c7a8b95c44937696ab9d526947c619a60ca6b965b6",
   "style_assets": {
@@ -100,10 +62,8 @@
     "fonts/OFL-Mono.txt": "4f2d9c2617f8a01f148001470d0d5ce990a44bf3e5f9538e954e7939ebe3c4d0",
     "fonts/OFL-Next.txt": "b5b7a8bc1e0e92be9b64abd8abd92659488733aa5be8d982bc872c36dac73f08",
     "fonts/manifest.json": "2d2b67c6a10d74630dc95e30bcf8c57b3e8be890b62b19ae51f5dceb3aeca254",
-    "provenance.json": "5e244a1ab1555cc28939fefcbf8d128a75449e45e772ff58a5a5df093bb4f7ea",
-    "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b",
-    "upstream-style-guide.md": "10d242886219e833a624d230db1868682ed4eda218e9acbce305098ff7c57538",
-    "upstream_arcadia_style.py.txt": "14c7624622b0a8f95cf5e55f82d52a18b0b8f8288e0167da561d5cf8572babac"
+    "provenance.json": "992ebe2424c9b1eff8dff92c5bf68ded8fb87bcc5ea18da78840f2790a154f77",
+    "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b"
   },
   "units": {
     "complete": "Saved complete-member subset: a length-compatible, unambiguous domain of every base type with a sliced structure. Not a synonym for all scored proteins.",

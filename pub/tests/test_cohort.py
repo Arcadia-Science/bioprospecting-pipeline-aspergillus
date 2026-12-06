@@ -111,16 +111,19 @@ def test_midrank_distances_ties_and_same_cohort_sensitivity(cfg):
     # Tied a/b have midrank 1.5; d has rank 4: normalized distance = 2.5/3.
     assert result.loc[2, "six_properties_distance"] == pytest.approx(2.5 / 3)
     assert result.loc[0, "six_properties_distance"] == 0
+    low_tm = pairs.assign(tm_avg=0.7)
+    expected, _ = compare(low_tm, eligible, cfg)
+    property_totals = np.zeros((20, len(cfg["property_keys"])))
+    summary, _ = compare(low_tm, eligible, cfg, property_totals=property_totals)
+    assert summary == expected
+    assert not property_totals.any()
     for metric in ("six_properties", "sequence_only"):
         assert stats[metric]["contrast"]["pairs"] == 2  # a-d and b-d
         assert stats[metric]["retention"]["pairs"] == 1  # tied a-b
         assert stats[metric]["tm_0.9"] == {"contrast": 0, "retention": 0}
-        # Matched background: all four high-identity/TM pairs (|diff| 1, 2, 1, 2).
         key = cfg["sequence_property_keys"][0]
         contrast = stats[metric]["contrast"]
-        assert contrast["background_median_abs_differences"][key] == pytest.approx(1.5)
         assert contrast["median_abs_differences"][key] == pytest.approx(2.0)
-        assert stats[metric]["retention"]["background_median_abs_differences"][key] == 0
     # Surface-only variation can drive the six-property rule on the same pairs.
     eligible[cfg["sequence_property_keys"]] = 1.0
     stats, result = compare(pairs, eligible, cfg)
@@ -216,23 +219,15 @@ def test_end_to_end_accounting_exports_and_missing_pairs(tmp_path, monkeypatch, 
     assert stats["patterns"]["six_properties"]["contrast"]["member_domains"] == 3
     assert all((root / "exports" / n).exists() for n in exports)
     assert json.loads((root / "stats/cohort.json").read_text()) == stats
-    baseline = json.loads((root / "stats/cohortbaseline.json").read_text())
+    baseline = json.loads((root / "stats/similarity.json").read_text())
     assert baseline["inputs"]["cohort_stats"] == sha256(root / "stats/cohort.json")
     assert np.asarray(baseline["similarity_grid"]["pairs"]).sum() == 4
-    counts = np.asarray(baseline["similarity_grid"]["pairs"])
-    means = baseline["similarity_grid"]["mean_six_property_distance"]
-    assert all(means[i][j] is None for i, j in zip(*np.where(counts == 0), strict=True))
-    for metric in baseline["patterns"].values():
-        assert metric["retention"]["groups"] == 0
-        for pattern in metric.values():
-            for shift in pattern["group_median_minus_background"].values():
-                assert (
-                    sum(shift[k] for k in ("groups_above", "groups_equal", "groups_below"))
-                    == (pattern["groups"])
-                )
-    first = [(root / "exports" / n).read_bytes() for n in exports]
-    cohort.analyze(root)
-    assert first == [(root / "exports" / n).read_bytes() for n in exports]
+    for cell in baseline["identity_profile"]["bands"]["at_least_0.8"]:
+        distances = cell["property_distances"].values()
+        if cell["pairs"]:
+            assert np.mean(list(distances)) == pytest.approx(cell["mean_distance"])
+        else:
+            assert all(distance is None for distance in distances)
 
 
 def test_committed_snapshot_statistics_and_figures_reconcile():

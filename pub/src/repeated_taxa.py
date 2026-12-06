@@ -24,6 +24,9 @@ PROPERTIES = (
     "full_isoelectric_point",
 )
 GROUP = ["og", "domain"]
+LENGTH_MEASURES = ("full_length", "domain_length", "flank_length")
+PROPERTY_TAIL_QUANTILE = 0.95
+LENGTH_DIFFERENCE = 10
 EXPORTS = tuple(
     f"repeated-taxa-{name}.csv.gz" for name in ("coverage", "agreement", "structural-pilot")
 )
@@ -125,7 +128,10 @@ def read_carriers(root, index, members, labels, records, repeats, gate):
             if not passes:
                 continue
             eligible = {acc for acc in accessions if counts[members[og][acc]] == 1}
-            candidate_pairs[og, domain] = eligible
+            candidate_pairs[og, domain] = {
+                acc: (manifest[acc, domain]["start"], manifest[acc, domain]["end"])
+                for acc in eligible
+            }
             base = base_domain(domain)
             unique_flags.update(
                 (og, base, acc) for acc in eligible if parent_base_counts[acc, base] == 1
@@ -165,7 +171,26 @@ def describe_trials(frame):
     }
 
 
-def paired_agreement(members, flags, taxon, pairs, unique_flags):
+def length_differences(pairs):
+    """Count length changes above each species' upper property-gap quantile."""
+    results = {}
+    for prop in PROPERTIES:
+        cutoff = pairs.groupby("taxon")[prop].transform("quantile", q=PROPERTY_TAIL_QUANTILE)
+        tail = pairs[prop].gt(cutoff)
+        results[prop] = {
+            name: {
+                "pairs": int(mask.sum()),
+                **{
+                    key: int(pairs.loc[mask, key].ge(LENGTH_DIFFERENCE).sum())
+                    for key in LENGTH_MEASURES
+                },
+            }
+            for name, mask in (("upper_tail", tail), ("other", ~tail))
+        }
+    return results
+
+
+def paired_agreement(members, flags, taxon, pairs, unique_flags, *, check_lengths=False):
     """Match within/between comparisons in the same exact-domain group and section."""
     eligible = members[members["proteome"].isin(taxon)]
     if not np.isfinite(eligible[list(PROPERTIES)].to_numpy(dtype=float)).all():
@@ -207,6 +232,7 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
         for p in PROPERTIES
     }
     flag_counts = {m: {"within": Counter(), "between": Counter()} for m in MODALITIES}
+    within_length_gaps = []
     present["flag_identity_resolved"] = one_copy
     for (og, domain, section), subset in present.groupby([*GROUP, "section"], sort=True):
         labels = subset.identity.to_numpy()
@@ -230,6 +256,17 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
         comparable = {"within": same, "between": ~same}
         for kind, mask in comparable.items():
             counts[f"{kind}_pairs"] += int(mask.sum())
+        if check_lengths:
+            starts, ends = np.asarray([pairs[og, domain][acc] for acc in subset.accession]).T
+            if not (subset.domain_length.eq(ends - starts + 1) & subset.full_length.ge(ends)).all():
+                raise ValueError(f"Saved full-protein or domain lengths disagree for {og}/{domain}")
+            measures = subset[[*PROPERTIES, "full_length", "domain_length"]].assign(
+                n_flank=starts - 1, c_flank=subset.full_length - ends
+            )
+            values = measures.to_numpy(dtype=float)
+            gap = pd.DataFrame(np.abs(values[a[same]] - values[b[same]]), columns=measures.columns)
+            gap["flank_length"] = gap[["n_flank", "c_flank"]].max(axis=1)
+            within_length_gaps.append(gap.assign(taxon=labels[a[same]]))
         anchored = {}
         for identity in np.unique(labels[a[same]]):
             within = same & (labels[a] == identity)
@@ -319,7 +356,7 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
             matched_ogs = by_og.loc[name]
             properties[name]["equal_og_median_within"] = float(matched_ogs.within.median())
             properties[name]["equal_og_median_between"] = float(matched_ogs.between.median())
-    return {
+    stats = {
         "counts": counts,
         "strata_by_section": section_counts,
         "properties": properties,
@@ -343,7 +380,19 @@ def paired_agreement(members, flags, taxon, pairs, unique_flags):
             }
             for identity, data in taxon_effects.items()
         },
-    }, matched
+    }
+    if within_length_gaps:
+        length_pairs = pd.concat(within_length_gaps, ignore_index=True)
+        if len(length_pairs) != counts["within_pairs"]:
+            raise ValueError(
+                "Length comparison does not account for the matched within-species pairs"
+            )
+        stats["length_differences"] = {
+            "property_gap_quantile": PROPERTY_TAIL_QUANTILE,
+            "minimum_residues": LENGTH_DIFFERENCE,
+            "properties": length_differences(length_pairs),
+        }
+    return stats, matched
 
 
 def analyze(root: Path):
@@ -408,7 +457,9 @@ def analyze(root: Path):
     member_path = checked_export(root, "fullcontext", "fullcontext-members.csv.gz")
     flag_path = checked_export(root, "outlier", "outlier-memberships.csv.gz", "ledger_sha256")
     annotated = pd.read_csv(
-        member_path, usecols=[*GROUP, "accession", *PROPERTIES], float_precision="round_trip"
+        member_path,
+        usecols=[*GROUP, "accession", *PROPERTIES, "full_length", "domain_length"],
+        float_precision="round_trip",
     )
     annotated["proteome"] = [
         members[og][acc]
@@ -418,7 +469,9 @@ def analyze(root: Path):
     flags = pd.read_csv(flag_path, usecols=["orthogroup", "domain", "accession", *flag_columns])
     for col in flag_columns:
         flags[col] = booleans(flags[col])
-    agreement, matched = paired_agreement(annotated, flags, resolved, pairs, unique_flags)
+    agreement, matched = paired_agreement(
+        annotated, flags, resolved, pairs, unique_flags, check_lengths=True
+    )
     if matched.empty:
         raise ValueError("No exact-domain and section strata with both pair classes")
     chosen = sorted(

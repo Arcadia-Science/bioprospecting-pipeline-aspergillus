@@ -1,17 +1,16 @@
 {
   "analysis_functions": {
-    "analyze": "d6f386894a65d93b3f4feecd3c24c55815b884db49329d7859107221bfa72b49"
+    "analyze": "6d94644d377da1f90ec1f3382ac0e6ee34cb22b955ae9da8b6622fb52d7562b5"
   },
   "code": {
-    "coverage_figures.py": "16831e4bda215255f588bacbad488afc055f0da862607d28d6a4faeb0e4b99b3",
-    "noveltree_figures.py": "6f5e6f62bdd2ed4a0e25a82d3186c90da1963696b0eb2262e55974f789ddf77f",
-    "outlier_figures.py": "d92d56f66eb5ea9f5e80bd4f76e54df9f819ef99736eac0fafbdec5f7ee18127",
-    "outlier_report.py": "d12c74509e4b20ee5bda8cf620ec3d84dfc16afbdb664eeb366c3d6385ee09c1",
+    "coverage.py": "ccd6598196bca93389ab9f6e385c69ab6f087d1e94302e8809e8791de41f53f4",
+    "outlier_figures.py": "cc0c267ab77a3b6d76fe10aed0caaaefe5284f833d955a8624075b4cb170e779",
+    "outlier_report.py": "be79d3a56f12e722f5f67a97ee12b46b278b79c4fea6612a818d16fb0ba144dd",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "b81debb274b38ad5247a55a9e86574fe0c177275d6539b08967dd2cfa173f98d",
+    "plot_export.py": "af2c0877adc465c936c3839215e7770748e16bea19191c1808eab24bb9c0d167",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33"
+    "style.py": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2"
   },
   "coverage_source_lock_sha256": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
   "environment": {
@@ -23,54 +22,6 @@
     "python": "3.12.0"
   },
   "figure_files": {
-    "outlier-overlap.pdf": {
-      "bytes": 18371,
-      "sha256": "35dfb1305548eed41b518df7ff5ee4d79cef1b24eb9a43628629be3f4b37ef4d"
-    },
-    "outlier-overlap.png": {
-      "bytes": 63050,
-      "sha256": "983ab22067a8c3f245dc79e501dd92383aca62470dac8332e837d678d04f396e"
-    },
-    "outlier-overlap.svg": {
-      "bytes": 84695,
-      "sha256": "aec063c59dda38eab5fb370e5bf71159d45b659758e07a357f03e25cf7cf6127"
-    },
-    "outlier-property-drivers.pdf": {
-      "bytes": 18703,
-      "sha256": "4a82c56866ca3ad73939c6b4a027f8c0cb5d519f6c9bd4d3ab62d3ba41aca652"
-    },
-    "outlier-property-drivers.png": {
-      "bytes": 102080,
-      "sha256": "4dd54d35e1e0b51df95f83b37855bfcdb9928cd7605051c376bd87cdc5c55088"
-    },
-    "outlier-property-drivers.svg": {
-      "bytes": 84377,
-      "sha256": "d6a27d1c24af8c042080202739c56d8b5e8dcd86b4a5b5792ac1d13b988cfb3d"
-    },
-    "outlier-scores-effects.pdf": {
-      "bytes": 25320,
-      "sha256": "f139c200f95af6fdf527505e588ad684352a2b4934abb33cbf908ba1ac5fee21"
-    },
-    "outlier-scores-effects.png": {
-      "bytes": 88457,
-      "sha256": "1561de3bd1bb434bc9221b89ef59025e995629166dce576ca8a5302b6a6bae66"
-    },
-    "outlier-scores-effects.svg": {
-      "bytes": 132883,
-      "sha256": "3af5c1223a50182356d29fb06f0a46414dc71b90d71020f698d069b02f0e6070"
-    },
-    "outlier-sensitivity.pdf": {
-      "bytes": 18062,
-      "sha256": "6b32fdc1ff16c9bbc8902016d09e75254fbb4c92877fae1e7e4b40d3b9deafd1"
-    },
-    "outlier-sensitivity.png": {
-      "bytes": 54212,
-      "sha256": "07a83500aaa82fe7a5a4ed9eca99bda9972163a21cb159e6372babb48ef3a93c"
-    },
-    "outlier-sensitivity.svg": {
-      "bytes": 82920,
-      "sha256": "3c90e071f41477a60908755c27ffebc2c962111cdf02b2e7fa3f2365c1b1a187"
-    },
     "screens-overview.pdf": {
       "bytes": 20673,
       "sha256": "f32c1378ea7cfc54401f077fa10b88a496d5518ce2a306b7f616944479ceceaa"
@@ -101,7 +52,7 @@
     "aspergillus_bioutility.lib.structural_peripherality": "05844ce0914845cbea7d8a83d2b1b768203ebaa0658b049e56c9bebcf9948a15",
     "aspergillus_bioutility.lib.triage": "f04bb2534129e034fd6a0e515d2cf5931c2ca7ce87327bcc38e1d044d225c13b"
   },
-  "shared_style_sha256": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33",
+  "shared_style_sha256": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2",
   "source_lock_sha256": "da0356534cc33b80962a26831438819c64a4ceb004e24480fbd2a974ac05fe49",
   "stats_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
   "style_assets": {
@@ -113,10 +64,8 @@
     "fonts/OFL-Mono.txt": "4f2d9c2617f8a01f148001470d0d5ce990a44bf3e5f9538e954e7939ebe3c4d0",
     "fonts/OFL-Next.txt": "b5b7a8bc1e0e92be9b64abd8abd92659488733aa5be8d982bc872c36dac73f08",
     "fonts/manifest.json": "2d2b67c6a10d74630dc95e30bcf8c57b3e8be890b62b19ae51f5dceb3aeca254",
-    "provenance.json": "5e244a1ab1555cc28939fefcbf8d128a75449e45e772ff58a5a5df093bb4f7ea",
-    "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b",
-    "upstream-style-guide.md": "10d242886219e833a624d230db1868682ed4eda218e9acbce305098ff7c57538",
-    "upstream_arcadia_style.py.txt": "14c7624622b0a8f95cf5e55f82d52a18b0b8f8288e0167da561d5cf8572babac"
+    "provenance.json": "992ebe2424c9b1eff8dff92c5bf68ded8fb87bcc5ea18da78840f2790a154f77",
+    "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b"
   },
   "units": {
     "attribution": "feature share of positive IsolationForest path-length attribution, not a share of anomaly score or causation",

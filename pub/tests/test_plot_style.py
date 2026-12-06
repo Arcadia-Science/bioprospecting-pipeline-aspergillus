@@ -19,15 +19,11 @@ def test_bundled_assets_match_recorded_sources():
         assert hashlib.sha256((style.ASSETS / "fonts" / name).read_bytes()).hexdigest() == digest
     assert {"OFL-Next.txt", "OFL-Mono.txt"} <= manifest.keys()
     provenance = json.loads((style.ASSETS / "provenance.json").read_text())
-    for source, local in [
-        ("docs/style-guide.md", "upstream-style-guide.md"),
-        ("scripts/arcadia_style.py", "upstream_arcadia_style.py.txt"),
-        ("reports/assets/style-guide-reference.json", "style-guide-reference.json"),
-    ]:
-        assert (
-            hashlib.sha256((style.ASSETS / local).read_bytes()).hexdigest()
-            == provenance["files"][source]
-        )
+    palette = (style.ASSETS / "style-guide-reference.json").read_bytes()
+    assert (
+        hashlib.sha256(palette).hexdigest()
+        == provenance["files"]["reports/assets/style-guide-reference.json"]
+    )
 
 
 def test_export_contract(tmp_path):

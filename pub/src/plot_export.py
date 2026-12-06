@@ -18,26 +18,12 @@ from .style import ASSETS, BACKGROUND, FONT_SPECS, apply_plot_style, style_plot_
 # Native point dimensions. Dense plots gain space rather than smaller labels.
 HEIGHTS = {
     "dataset-overview": 1000,
-    "noveltree-occupancy-copy": 500,
     "noveltree-species-sampling": 1190,
-    "coverage-cohort-flow": 600,
-    "coverage-domain-organization": 840,
-    "coverage-analysis-availability": 900,
-    "outlier-overlap": 480,
-    "outlier-scores-effects": 780,
-    "outlier-sensitivity": 620,
-    "outlier-property-drivers": 900,
-    "case-screen-context": 1050,
-    "case-domain-full": 1160,
-    "case-property-ranks": 1160,
-    "case-domain-architecture": 950,
-    "case-tree-structure": 1000,
     "case-worked-example": 1190,
     "screens-overview": 720,
     "domain-full-overview": 900,
-    "pair-decoupling": 540,
+    "pair-decoupling": 385,
     "repeated-taxa-agreement": 550,
-    "repeated-taxa-sampling": 420,
 }
 
 
