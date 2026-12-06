@@ -66,6 +66,28 @@ def download(name: str, data: bytes, mime: str, label: str) -> str:
     )
 
 
+def figure_panel(root, asset, caption_html):
+    formats = (("svg", "image/svg+xml"), ("pdf", "application/pdf"), ("png", "image/png"))
+    paths = {suffix: root / "figures" / f"{asset}.{suffix}" for suffix, _ in formats}
+    svg = paths["svg"].read_bytes()
+    image = base64.b64encode(svg).decode("ascii")
+    downloads = "".join(
+        download(
+            paths[suffix].name,
+            svg if suffix == "svg" else paths[suffix].read_bytes(),
+            mime,
+            suffix.upper(),
+        )
+        + " · "
+        for suffix, mime in formats
+    )
+    return (
+        f'<figure><img alt="{html.escape(asset, quote=True)}" '
+        f'src="data:image/svg+xml;base64,{image}">'
+        f"<figcaption>{caption_html}</figcaption></figure><p>{downloads}</p>"
+    )
+
+
 def ledger_bytes(ledger):
     """Canonical compressed ledger, also used to bootstrap downstream fetching."""
     stream = io.StringIO(newline="")
@@ -249,7 +271,7 @@ def build(root: Path) -> dict:
     if (root / "config/coverage.json").exists():
         from .coverage_report import build_coverage
 
-        coverage_record, coverage_panel = build_coverage(root, paths, stats)
+        coverage_record, coverage_panel = build_coverage(root, paths)
         stats["open_items"] = [
             "Score availability is audited at protein/base-domain level; exact-copy "
             "outlier concordance and effect-size analysis follow in PR 4."
@@ -291,6 +313,10 @@ def build(root: Path) -> dict:
         from .repeated_taxa_report import build_repeated_taxa
 
         _, repeated_taxa_record, repeated_taxa_panel = build_repeated_taxa(root)
+    if (root / "config/report.json").exists():
+        from .workflow_figure import draw_workflow
+
+        draw_workflow(exports / "pipeline-overview.png")
     stages = {
         "noveltree_overview": (overview_record, overview_panel),
         "domain_coverage": (coverage_record, coverage_panel),

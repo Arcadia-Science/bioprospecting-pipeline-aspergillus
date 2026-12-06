@@ -2,19 +2,18 @@
   "code": {
     "case_comparisons.py": "be3fc900e089c0342e94f7d812cff4fb94c3bff52b65c16b538eb4ba25a2488a",
     "case_evidence.py": "d75cda6745ec37c6ddec216607ef2728553cfff37fb46e895b6177cb6b5ed718",
-    "case_figures.py": "b3a512740f5e71cddef01e955db3d8d03ff7b170adc6bd826a8ee87524bf75d7",
-    "case_report.py": "c43b7d3bc67f671d20b02b887d71dcde283af1605e097a20fe538ddbd195e554",
+    "case_figures.py": "53c4734b89a61a4f406e1a9265eaad7b10f90fed4b6993f0488ba2bb05b5e8ed",
+    "case_report.py": "4bb6382f5450bed7ba4e1d0127a2ab914d5e2d32e1a14dd1be593e02bc31047e",
     "case_selection.py": "7df0ec4330fcedf47884248fd455514e36a0be954820c4ec6088b4b109f00ee8",
     "case_sources.py": "c852fe9cdd6104cd12367ad05b53eef477f3e6549eb9909aedeb4ca2d43ee701",
     "cases.py": "5f977b520f5b193eb60a7cbc7ee8f635fba58e2f87ce196f7ffa57be655cd54b",
-    "coverage.py": "227fd981aeb8708dbba91d31e8688f84f5775c555ab58f88b6fb332e4d5e0ee1",
+    "coverage.py": "ccd6598196bca93389ab9f6e385c69ab6f087d1e94302e8809e8791de41f53f4",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
-    "noveltree_figures.py": "6f5e6f62bdd2ed4a0e25a82d3186c90da1963696b0eb2262e55974f789ddf77f",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "b81debb274b38ad5247a55a9e86574fe0c177275d6539b08967dd2cfa173f98d",
+    "plot_export.py": "af2c0877adc465c936c3839215e7770748e16bea19191c1808eab24bb9c0d167",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33"
+    "style.py": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2"
   },
   "config_sha256": "34312c8e30073bedee7d17f60d31887d0c4cfa19f64dd5398978b0ef93a82f29",
   "environment": {
@@ -37,66 +36,6 @@
     "case-selected-properties.csv": "e6ac13dec65bdd9d4abe3c35cdafcae0f202fe2b5b115e861df79125ed90033e"
   },
   "figure_files": {
-    "case-domain-architecture.pdf": {
-      "bytes": 19166,
-      "sha256": "281c0bbc0edd06bfcf2028a6b61ebf3fe50f8b20d5f45d9ebf2d681aad2406c6"
-    },
-    "case-domain-architecture.png": {
-      "bytes": 104322,
-      "sha256": "1bb874b7713433178199f079f0322609816e3074fd8d6e796c7b0cd2c951a69a"
-    },
-    "case-domain-architecture.svg": {
-      "bytes": 96116,
-      "sha256": "9bdbdabb8ac7d687b671131471d38e2601f449b9169e63ecb5e91e20f2656bba"
-    },
-    "case-domain-full.pdf": {
-      "bytes": 76550,
-      "sha256": "a90dba8792beb6793700d84cf4137cbbb1e208b60c58205b1836805175d3a5ed"
-    },
-    "case-domain-full.png": {
-      "bytes": 141515,
-      "sha256": "0ac57ec955c88ed30a85e42e6732fdbc41d458cfe18240360c9e7e267a4fcfd2"
-    },
-    "case-domain-full.svg": {
-      "bytes": 211303,
-      "sha256": "96724218e6d16b5ff5b128f5084f3a4fdfff08605936b1bbf033179773285529"
-    },
-    "case-property-ranks.pdf": {
-      "bytes": 35137,
-      "sha256": "6c1db3b83b8d6161b45cc5d5f1c5ab69524109fd9c184ae929942884bba5b13d"
-    },
-    "case-property-ranks.png": {
-      "bytes": 213166,
-      "sha256": "24700a4a91827eca1853161515af29d78cff42719fcd02fc6a8073c325c4a8ac"
-    },
-    "case-property-ranks.svg": {
-      "bytes": 229148,
-      "sha256": "48a45ce48ab72bd8f6bcd92a1c16b54357bf6325b06ff10d50fc1c4b5bfd725c"
-    },
-    "case-screen-context.pdf": {
-      "bytes": 73751,
-      "sha256": "722d60297bd00ad1f118b41c4c027aa256068c5b8018c22b1db44885ceb50727"
-    },
-    "case-screen-context.png": {
-      "bytes": 106384,
-      "sha256": "37d68011c000670e58ff8e49b90ff24648d87e6666c7e3367c914c3d2cf67bc7"
-    },
-    "case-screen-context.svg": {
-      "bytes": 187467,
-      "sha256": "b3fa7bf71f16d4e308c9243b85edffdc258b09b9155ccdba8d6c5887ab6df27e"
-    },
-    "case-tree-structure.pdf": {
-      "bytes": 26073,
-      "sha256": "ca627a88d448f11c6b4099681e561beb8783487bd4486133e34d940932a4dafc"
-    },
-    "case-tree-structure.png": {
-      "bytes": 117634,
-      "sha256": "649591a4cca82d73a7f1d2bdffe02e835f105a1e9a651e1503264983232b6762"
-    },
-    "case-tree-structure.svg": {
-      "bytes": 122402,
-      "sha256": "1f8ddc795b01ae14c1be5481650616654137908b87ffc052a331e4a8aa0db6e4"
-    },
     "case-worked-example.pdf": {
       "bytes": 53511,
       "sha256": "89b57593dd1b4bff1ada8c724456437acd76ffbc4805b24def4604128beda104"
@@ -142,10 +81,6 @@
   "inputs": {
     "outlier_sources": "da0356534cc33b80962a26831438819c64a4ceb004e24480fbd2a974ac05fe49"
   },
-  "plotting_code": {
-    "noveltree_figures.py": "6f5e6f62bdd2ed4a0e25a82d3186c90da1963696b0eb2262e55974f789ddf77f",
-    "style.py": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33"
-  },
   "schema_version": 1,
   "shared_code": {
     "asp_core.artifacts": "16c4767639e2408d223c195ebcfebae40244273f7ac2e9d275e6a9522336b0b9",
@@ -157,7 +92,7 @@
     "aspergillus_bioutility.lib.structure_properties": "50b0484cbcf7b17f45962c1be176afadea2670fe1a5b4fd2d41f67105745bd0b",
     "validation_og_explorer.data": "01195e430d3249ace2c374f20678700e4a946cd6839c34fc9b29cd5e5b07ef5a"
   },
-  "shared_style_sha256": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33",
+  "shared_style_sha256": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2",
   "source_lock_sha256": "81efc08da0523a7ba669da80d1d0a77a5bf7b3bdff202d42877e7617a34c7146",
   "stats_sha256": "4d4c2bb1e34b7ed55ea13c0044ea36364dd1ced981b2f9a677b21d38ec116fa5",
   "style_assets": {
@@ -169,9 +104,7 @@
     "fonts/OFL-Mono.txt": "4f2d9c2617f8a01f148001470d0d5ce990a44bf3e5f9538e954e7939ebe3c4d0",
     "fonts/OFL-Next.txt": "b5b7a8bc1e0e92be9b64abd8abd92659488733aa5be8d982bc872c36dac73f08",
     "fonts/manifest.json": "2d2b67c6a10d74630dc95e30bcf8c57b3e8be890b62b19ae51f5dceb3aeca254",
-    "provenance.json": "5e244a1ab1555cc28939fefcbf8d128a75449e45e772ff58a5a5df093bb4f7ea",
-    "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b",
-    "upstream-style-guide.md": "10d242886219e833a624d230db1868682ed4eda218e9acbce305098ff7c57538",
-    "upstream_arcadia_style.py.txt": "14c7624622b0a8f95cf5e55f82d52a18b0b8f8288e0167da561d5cf8572babac"
+    "provenance.json": "992ebe2424c9b1eff8dff92c5bf68ded8fb87bcc5ea18da78840f2790a154f77",
+    "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b"
   }
 }

@@ -11,8 +11,7 @@ import pandas as pd
 from asp_core.artifacts import sha256
 
 from .fullcontext import PROPERTIES, analyze
-from .noveltree_figures import save
-from .plot_export import figure_provenance
+from .plot_export import figure_provenance, save
 from .sources import write_json
 from .style import COLORS, arcadia_style
 
@@ -150,7 +149,10 @@ def make_figure(root, stats, members):
         )
     ax.set(
         xticks=[*range(len(labels)), len(labels) + 0.42],
-        xticklabels=[*labels, "Flagged domain-tail\nmembers (pooled)"],
+        xticklabels=[
+            *labels,
+            "Top or bottom 10% and\nphysicochemically flagged\n(all coverage bins)",
+        ],
         xlim=(-0.6, len(labels) + 1),
         ylim=(0, 100),
         xlabel="Member domain coverage",
@@ -159,18 +161,14 @@ def make_figure(root, stats, members):
     pairs = json.loads((root / "stats/pairs.json").read_text())
     pi_pair = next(e for e in pairs["examples"] if e["role"] == "pi_contrast")
     context = json.loads((root / "stats/context.json").read_text())["example"]
-    for col, (example, key, title, unit) in enumerate(
+    for col, (example, key, letter, unit) in enumerate(
         [
-            (pi_pair, "isoelectric_point", "D  Domain pI contrast shrinks", "Predicted pI"),
-            (
-                context,
-                "gravy_kyte_doolittle",
-                "E  Similar domains, different full proteins",
-                "GRAVY",
-            ),
+            (pi_pair, "isoelectric_point", "D", "Predicted pI"),
+            (context, "gravy_kyte_doolittle", "E", "GRAVY"),
         ]
     ):
         ax = fig.add_subplot(grid[2, 2 * col : 2 * col + 2])
+        ax._publication_panel_letter = letter
         # Each panel shows one property, so both proteins take that property's colour;
         # line style (solid / dashed) identifies the protein.
         for record, linestyle in zip(example["records"], ("-", "--"), strict=True):
@@ -205,13 +203,23 @@ def make_figure(root, stats, members):
             xticklabels=["Domain", "Full protein"],
             xlim=(-0.5, 1.5),
             ylabel=unit,
-            title=f"{title}\n{example['og']} · identity "
-            f"{example['evidence']['shorter_identity']:.1%}",
+            title=f"{example['og']} identity " f"{example['evidence']['shorter_identity']:.1%}",
         )
         ax.margins(y=0.25)
         ax.legend(frameon=False, loc="best", fontsize=13)
     fig.subplots_adjust(left=0.1, right=0.97, top=0.95, bottom=0.06)
-    files = save(fig, root / "figures", FIGURE)
+    files = save(
+        fig,
+        root / "figures",
+        FIGURE,
+        description=(
+            "Panels A and B show domain coverage and agreement between domain and full-protein "
+            "ranks. Panel C shows how often domain members in the top or bottom 10% stay in the "
+            "same category for the full protein. The diamonds show the subset also flagged by "
+            "the physicochemical screen across all coverage bins. "
+            "Panels D and E show paired examples."
+        ),
+    )
     plt.close(fig)
     return files
 
@@ -247,7 +255,6 @@ def render_fullcontext(root, stats, exports, *, members=None):
                     "coverage_sources.py",
                     "outliers.py",
                     "sources.py",
-                    "noveltree_figures.py",
                     "plot_export.py",
                     "style.py",
                 )

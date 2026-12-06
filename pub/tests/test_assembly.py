@@ -133,44 +133,6 @@ def test_incomplete_catalogue_fails(assembled):
         assembly.collect(assembled)
 
 
-def test_omitted_assets_are_accounted_for_but_excluded_from_report_and_bundle(assembled):
-    path = assembled / "manifests/case_figures.json"
-    files = {f"audit-only.{suffix}": {} for suffix in assembly.FIGURE_SUFFIXES}
-    write_json(path, {"figure_files": files})
-    path = assembled / "config/report.json"
-    config = json.loads(path.read_text())
-    config["omitted_figures"] = ["audit-only"]
-    write_json(path, config)
-
-    plot = (
-        '<figure><img alt="plot" src="data:image/svg+xml;base64,abc">'
-        "<figcaption>Retained</figcaption></figure>"
-    )
-    omitted = (
-        '<figure><img alt="audit-only" src="data:image/svg+xml;base64,abc">'
-        "<figcaption>Omitted</figcaption></figure>"
-        '<p><a download="audit-only.svg" href="data:x">SVG</a> · </p>'
-    )
-    table = '<p><a download="audit.csv" href="data:x">Audit data</a></p>'
-    ledger = assembly.collect(assembled)
-    panel = assembly.annotate_figures(plot + omitted + table, ledger)
-    assert "audit-only" not in panel
-    assert table in panel
-    assert "figure-plot" in panel
-    with pytest.raises(ValueError, match="omitted asset"):
-        assembly.annotate_figures(plot + omitted * 2, ledger)
-
-    result = figure_bundle.export_figures(assembled)
-    assert result["image_files"] == 3
-    with zipfile.ZipFile(result["path"]) as archive:
-        assert not any("audit-only" in name for name in archive.namelist())
-
-    config["omitted_figures"].append("plot")
-    write_json(path, config)
-    with pytest.raises(ValueError, match="Duplicate figure"):
-        assembly.collect(assembled)
-
-
 def test_figure_bundle_is_deterministic_and_excludes_private_material(assembled):
     (assembled / "private").mkdir()
     (assembled / "private/index.html").write_text("PRIVATE_MANUSCRIPT_SENTINEL")

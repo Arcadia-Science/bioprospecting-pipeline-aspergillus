@@ -373,28 +373,6 @@
       "comment": "Assembly GCA_003698115.1 (strain HF37, Hallstatt salt mine, BOKU Vienna) matches the A. salisburgensis EXF-10247 genome of Tafer et al. 2019 in origin, size (21.9 Mb) and gene count (8,895); A. salisburgensis is in sect. Polypaecilum (Houbraken et al. 2020). Identity inferred from metadata, not stated in the record."
     }
   },
-  "notes": {
-    "Aspergillus-fumigatus": {
-      "note": "Human pathogen",
-      "doi": "10.1128/CMR.12.2.310"
-    },
-    "Aspergillus-flavus": {
-      "note": "Aflatoxin producer",
-      "doi": "10.1146/annurev-phyto-072910-095221"
-    },
-    "Aspergillus-oryzae": {
-      "note": "Koji fermentation",
-      "doi": "10.1038/nature04300"
-    },
-    "Aspergillus-niger": {
-      "note": "Citric acid, enzymes",
-      "doi": "10.1038/nbt1282"
-    },
-    "Aspergillus-nidulans": {
-      "note": "Genetic model",
-      "doi": "10.1038/nature04341"
-    }
-  },
   "proteomes": {
     "Aspergillus-aculeatinus": {
       "label": "Aspergillus aculeatinus",

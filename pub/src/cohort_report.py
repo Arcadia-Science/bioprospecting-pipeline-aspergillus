@@ -1,17 +1,15 @@
 """Run-wide saved-table comparison figures and the private audit panel."""
 
 from __future__ import annotations
-import base64
 import importlib.metadata
 import json
 
 from asp_core.artifacts import sha256
 
 from .cohort import analyze
-from .noveltree_figures import save
-from .plot_export import figure_provenance
+from .plot_export import HEIGHTS, figure_provenance, save
 from .sources import write_json
-from .style import arcadia_style, positive_count_colormap
+from .style import COLORS, INK, arcadia_style, positive_count_colormap
 
 FIGURE = "pair-decoupling"
 # Ordered from highest to lowest similarity to match the plot legends.
@@ -20,195 +18,185 @@ TM_BANDS = (
     ("0.5_to_0.8", 0.5, 0.8, "0.5 ≤ TM-score <0.8"),
     ("below_0.5", 0, 0.5, "TM-score <0.5"),
 )
-IDENTITY_BANDS = (
-    (0.9, 1, "Identity ≥90%"),
-    (0.5, 0.9, "50% ≤ identity <90%"),
-    (0, 0.5, "Identity <50%"),
+PROPERTY_LABELS = (
+    (
+        "Sequence",
+        (
+            ("gravy_kyte_doolittle", "GRAVY"),
+            ("isoelectric_point", "pI"),
+            ("cys_fraction", "Cysteine fraction"),
+            ("glyc_sequon_density", "Glycosylation motifs"),
+        ),
+    ),
+    (
+        "Structure",
+        (
+            ("surface_gravy", "Surface hydropathy"),
+            ("frac_charged_surface", "Charged surface"),
+        ),
+    ),
 )
 
 
-def make_figures(root, stats):
+def make_figures(root):
     style = arcadia_style()
-    import matplotlib.pyplot as plt
-
-    plt.rcParams.update(
-        {
-            "svg.hashsalt": "aspergillus-cohort-v1",
-            "svg.fonttype": "none",
-            "pdf.fonttype": 42,
-            "font.size": 15,
-            "axes.titlesize": 15,
-            "axes.labelsize": 15,
-            "xtick.labelsize": 14.5,
-            "ytick.labelsize": 14.5,
-            "legend.fontsize": 15,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-        }
-    )
-    baseline = json.loads((root / "stats/cohortbaseline.json").read_text())
-    return decoupling(fig_style=style, stats=stats, root=root, baseline=baseline)
-
-
-def structure_profile(grid, minimum_pairs):
-    """Pool the saved cell means by pair count within sequence-identity bands."""
-    import numpy as np
-
-    lower = np.asarray(grid["edges"][:-1])
-    counts = np.asarray(grid["pairs"])
-    means = np.asarray(grid["mean_six_property_distance"], dtype=float)
-    if not np.isfinite(means[counts > 0]).all():
-        raise ValueError("Populated similarity cells must have a mean property distance")
-    distance_sums = np.multiply(counts, means, where=counts > 0, out=np.zeros_like(means))
-    profiles = []
-    for lo, hi, label in IDENTITY_BANDS:
-        rows = (lower >= lo - 1e-9) & (lower < hi - 1e-9)
-        n = counts[rows].sum(axis=0)
-        distance = np.divide(
-            distance_sums[rows].sum(axis=0),
-            n,
-            where=n >= minimum_pairs,
-            out=np.full(n.shape, np.nan),
-        )
-        profiles.append((label, distance))
-    return profiles
-
-
-def decoupling(fig_style, stats, root, baseline):
-    """Main figure: how property differences change with sequence and structural similarity."""
     import matplotlib.pyplot as plt
     import numpy as np
     from matplotlib.colors import LogNorm
     from matplotlib.ticker import PercentFormatter
 
-    style = fig_style
-    band_styles = (
-        (style["hist_kept"], "o"),
-        (style["neutral_mid"], "s"),
-        (style["neutral"], "^"),
-    )
+    plt.rcParams.update({"svg.hashsalt": "aspergillus-cohort-v1"})
+    baseline = json.loads((root / "stats/similarity.json").read_text())
     grid = baseline["similarity_grid"]
+    profile = baseline["identity_profile"]
+    minimum = profile["minimum_pairs"]
     edges = np.asarray(grid["edges"])
+    midpoints = (edges[:-1] + edges[1:]) / 2
+    ticks = np.linspace(0, 1, 6)
+    height = HEIGHTS[FIGURE]
+    panel_height, panel_bottom = 220, 112
+    fig = plt.figure(figsize=(1000 / 72, height / 72))
+    axes = []
+    for letter, left, width in zip("ABC", (0.065, 0.382, 0.69), (0.22, 0.27, 0.27), strict=True):
+        ax = fig.add_axes([left, panel_bottom / height, width, panel_height / height])
+        fig.text(left - 0.04, 1 - 8 / height, letter, fontsize=38, va="top")
+        ax.set(xlim=(0, 1), xticks=ticks, xlabel="Sequence identity (%)")
+        ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0, symbol=""))
+        axes.append(ax)
+    heatmap, similarity, properties = axes
+    properties.sharey(similarity)
+    properties.tick_params(axis="y", labelleft=False)
+    for ax in (similarity, properties):
+        ax.set_xticks(np.linspace(0, 1, 11), minor=True)
     counts = np.asarray(grid["pairs"], dtype=float)
-    fig = plt.figure(figsize=(14, 7.5))
-    panels = fig.add_gridspec(
-        1,
-        3,
-        left=0.07,
-        right=0.984,
-        top=0.83,
-        bottom=0.33,
-        wspace=0.40,
-        width_ratios=[1.2, 1, 1],
+    image = heatmap.pcolormesh(
+        edges,
+        edges,
+        np.ma.masked_equal(counts.T, 0),
+        cmap=positive_count_colormap(),
+        norm=LogNorm(),
     )
-    ax = fig.add_subplot(panels[0, 0])
-    masked = np.ma.masked_equal(counts.T, 0)
-    image = ax.pcolormesh(edges, edges, masked, cmap=positive_count_colormap(), norm=LogNorm())
     symbol_edge = 1.045
-    tm_cutoffs = sorted(lo for _, lo, _, _ in TM_BANDS if lo > 0)
-    seq_cutoffs = sorted(lo for lo, _, _ in IDENTITY_BANDS if lo > 0)
-    cutoff_style = dict(colors=style["neutral_alt"], linewidths=2.3, clip_on=False)
-    ax.hlines(tm_cutoffs, 0, symbol_edge, **cutoff_style)
-    ax.vlines(seq_cutoffs, 0, symbol_edge, **cutoff_style)
-    for (_, tm_low, tm_high, _), (seq_low, seq_high, _), (color, marker) in zip(
-        TM_BANDS, IDENTITY_BANDS, band_styles, strict=True
-    ):
-        ax.plot(
-            [(seq_low + seq_high) / 2, symbol_edge],
-            [symbol_edge, (tm_low + tm_high) / 2],
+    cutoffs = sorted(lo for _, lo, _, _ in TM_BANDS if lo > 0)
+    heatmap.hlines(
+        cutoffs, 0, symbol_edge, colors=style["neutral_alt"], linewidths=2.3, clip_on=False
+    )
+    heatmap.set(ylim=(0, 1), yticks=[0, *cutoffs, 1], ylabel="Structural similarity (TM-score)")
+    heatmap.yaxis.set_major_formatter("{x:g}")
+    heatmap.set_aspect("equal")
+    fig.colorbar(
+        image,
+        cax=heatmap.inset_axes([0, -0.29, 1, 0.055]),
+        orientation="horizontal",
+        label="Pairs per cell",
+    )
+    band_styles = ((style["hist_kept"], "o"), (style["neutral_mid"], "s"), (style["neutral"], "^"))
+    for (band, lo, hi, label), (color, marker) in zip(TM_BANDS, band_styles, strict=True):
+        heatmap.plot(
+            symbol_edge,
+            (lo + hi) / 2,
             linestyle="none",
             marker=marker,
             color=color,
             markersize=7,
             clip_on=False,
         )
-    ax.set(
-        xlim=(0, 1),
-        ylim=(0, 1),
-        xticks=[0, *seq_cutoffs, 1],
-        yticks=[0, *tm_cutoffs, 1],
-        xlabel="Sequence identity (%)",
-        ylabel="Structural similarity (TM-score)",
-    )
-    ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0, symbol=""))
-    ax.yaxis.set_major_formatter("{x:g}")
-    ax.set_aspect("equal")
-    fig.colorbar(
-        image,
-        cax=ax.inset_axes([0, -0.29, 1, 0.055]),
-        orientation="horizontal",
-        label="Pairs per cell",
-    )
-    identity_ax = fig.add_subplot(panels[0, 1])
-    # Allow more room for the y-axis label next to the heatmap's band symbols.
-    identity_ax.set_position(identity_ax.get_position().translated(0.024, 0))
-    profile = baseline["identity_profile"]
-    minimum_pairs = profile["minimum_pairs"]
-    midpoints = (edges[:-1] + edges[1:]) / 2
-    for (band, _, _, label), (color, marker) in zip(TM_BANDS, band_styles, strict=True):
-        distances = np.array(
+        values = np.array(
             [
-                c["mean_distance"] if c["pairs"] >= minimum_pairs else np.nan
+                1 - c["mean_distance"] if c["pairs"] >= minimum else np.nan
                 for c in profile["bands"][band]
             ]
         )
-        identity_ax.plot(
-            midpoints,
-            distances,
-            marker=marker,
-            color=color,
-            lw=1.6,
-            ms=4.5,
-            label=label,
-        )
-        shown = np.flatnonzero(np.isfinite(distances))
+        similarity.plot(midpoints, values, marker=marker, color=color, lw=1.6, ms=4.5, label=label)
+        shown = np.flatnonzero(np.isfinite(values))
         for i in np.flatnonzero(np.diff(shown) > 1):
             endpoints = shown[i : i + 2]
-            identity_ax.plot(
-                midpoints[endpoints],
-                distances[endpoints],
-                color=color,
-                linestyle=(0, (2, 2)),
-                lw=1.6,
+            similarity.plot(
+                midpoints[endpoints], values[endpoints], color=color, lw=1.6, linestyle=(0, (2, 2))
             )
-    identity_ax.set(
-        xlim=(0, 1),
-        ylim=(0, 0.5),
-        xticks=seq_cutoffs,
-        xlabel="Sequence identity (%)",
-        ylabel="Average property difference\n(rank distance, 0–1)",
+    similarity.set(ylabel="Mean property similarity\n(1 − rank distance)")
+    similarity.legend(
+        frameon=False, loc="upper left", bbox_to_anchor=(0, -0.21), borderaxespad=0, fontsize=13
     )
-    identity_ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0, symbol=""))
-    structure_ax = fig.add_subplot(panels[0, 2], sharey=identity_ax)
-    for (label, distance), (color, marker) in zip(
-        structure_profile(grid, minimum_pairs), band_styles, strict=True
-    ):
-        structure_ax.plot(
-            midpoints, distance, marker=marker, color=color, lw=1.6, ms=4.5, label=label
-        )
-    structure_ax.set(xlim=(0, 1), xticks=tm_cutoffs, xlabel="TM-score")
-    structure_ax.xaxis.set_major_formatter("{x:g}")
-    structure_ax.tick_params(axis="y", labelleft=False)
-    for profile_ax in (identity_ax, structure_ax):
-        profile_ax.set_xticks(np.linspace(0, 1, 11), minor=True)
-        profile_ax.legend(
-            frameon=False, loc="upper left", bbox_to_anchor=(0, -0.21), borderaxespad=0, fontsize=13
-        )
-    for letter, panel_ax in zip("ABC", (ax, identity_ax, structure_ax), strict=True):
-        panel_left = panel_ax.get_position(original=True).x0
-        fig.text(panel_left - 0.04, 0.925, letter, fontsize=38, va="top")
+
+    high_tm = profile["bands"]["at_least_0.8"]
+    plot_properties(properties, high_tm, midpoints, minimum, panel_height, style)
     files = save(
         fig,
         root / "figures",
         FIGURE,
         description=(
-            "A shows the number of same-group domain pairs by sequence identity and TM-score. "
-            "B shows mean property differences by sequence identity for three TM-score ranges. "
-            "C shows mean property differences by TM-score for three sequence identity ranges."
+            "A shows the density of domain pairs by sequence identity and TM-score. "
+            "B shows mean property similarity by sequence identity in three TM-score bands. "
+            "C shows each of the six properties and their mean for pairs with TM-score ≥0.8. "
+            "Higher positions indicate greater similarity in every panel."
         ),
     )
     plt.close(fig)
     return files
+
+
+def plot_properties(ax, bins, midpoints, minimum, panel_height, style):
+    import numpy as np
+
+    usable = [i for i, row in enumerate(bins) if row["pairs"] >= minimum]
+    ax.set_title("TM-score ≥0.8", loc="left", pad=10)
+    if not usable:
+        ax.set_ylim(0.5, 1)
+        return
+    labels = {key: label for _, group in PROPERTY_LABELS for key, label in group}
+    last = usable[-1]
+    distances = bins[last]["property_distances"]
+    numbers = {key: i for i, key in enumerate(sorted(labels, key=distances.__getitem__), start=1)}
+    highlights = {
+        "gravy_kyte_doolittle": COLORS["Canary"],
+        "isoelectric_point": style["property_alt"],
+    }
+    endpoints = []
+    for key in labels:
+        color = highlights.get(key, style["neutral_mid"])
+        values = [
+            1 - row["property_distances"][key] if i in usable else np.nan
+            for i, row in enumerate(bins)
+        ]
+        ax.plot(midpoints, values, color=color, lw=1.6, zorder=2)
+        endpoints.append((values[last], key, color))
+    composite = [1 - row["mean_distance"] if i in usable else np.nan for i, row in enumerate(bins)]
+    ax.plot(midpoints, composite, color=COLORS["Black"], marker="o", ms=4.5, lw=2.2, zorder=5)
+    low = min(0.5, min(np.nanmin(line.get_ydata()) for line in ax.lines))
+    lower = np.floor(low * 10 + 1e-9) / 10
+    ax.set_ylim(lower, 1)
+
+    key_y = 0.98
+    for heading, group in PROPERTY_LABELS:
+        ax.text(
+            0.035, key_y, heading, transform=ax.transAxes, va="top", weight="semibold", color=INK
+        )
+        key_y -= 0.075
+        for key, label in sorted(group, key=lambda item: numbers[item[0]]):
+            ax.text(
+                0.052,
+                key_y - 0.033,
+                str(numbers[key]),
+                transform=ax.transAxes,
+                ha="center",
+                va="center",
+                color=INK,
+            )
+            ax.text(0.082, key_y, label, transform=ax.transAxes, va="top", color=INK)
+            key_y -= 0.075
+
+    endpoints.sort()
+    spacing = 19 / panel_height * (1 - lower)
+    levels = np.array([y for y, *_ in endpoints])
+    for i in range(1, len(levels)):
+        levels[i] = max(levels[i], levels[i - 1] + spacing)
+    levels[-1] = min(levels[-1], 1 - spacing / 2)
+    for i in range(len(levels) - 2, -1, -1):
+        levels[i] = min(levels[i], levels[i + 1] - spacing)
+    for (y, key, color), level in zip(endpoints, levels, strict=True):
+        ax.plot([midpoints[last], 1, 1.065], [y, y, level], color=color, lw=1.1, clip_on=False)
+        ax.text(1.1, level, str(numbers[key]), ha="center", va="center", clip_on=False, color=INK)
 
 
 def build_cohort(root):
@@ -217,17 +205,17 @@ def build_cohort(root):
 
 
 def render_cohort(root, stats, exports, *, redraw=False):
-    from .report import download, html_table
+    from .report import download, figure_panel, html_table
 
     if redraw:
-        files = make_figures(root, stats)
+        files = make_figures(root)
         style = figure_provenance()
         manifest = dict(
             schema_version=1,
             inputs=stats["inputs"],
             config_sha256=sha256(root / "config/cohort.json"),
             stats_sha256=sha256(root / "stats/cohort.json"),
-            baseline_sha256=sha256(root / "stats/cohortbaseline.json"),
+            similarity_stats_sha256=sha256(root / "stats/similarity.json"),
             code={
                 n: sha256(root / "src" / n)
                 for n in (
@@ -237,7 +225,6 @@ def render_cohort(root, stats, exports, *, redraw=False):
                     "coverage_sources.py",
                     "sources.py",
                     "outliers.py",
-                    "noveltree_figures.py",
                     "style.py",
                     "plot_export.py",
                 )
@@ -288,40 +275,17 @@ def render_cohort(root, stats, exports, *, redraw=False):
         ],
     )
     caption = (
-        f"How property differences change with sequence and structural similarity, across "
-        f"{stats['analyzed']['eligible_pairs']:,} pairs of domains from the same domain group. "
-        "A, each pair placed by its sequence identity and its structural similarity (TM-score, "
-        "where 1 means identical structures). Darker cells hold more pairs. Pale lines mark "
-        "the sequence-identity and TM-score cutoffs, also labeled on the x-axes of B and C, "
-        "respectively. Symbols along the right edge match the TM-score bands in B. "
-        "Symbols along the top edge match the sequence-identity bands in C. "
-        "B, the pair-weighted mean difference in "
-        "predicted properties by sequence identity, separately for three TM-score bands. "
-        "C, the same comparison by TM-score, separately for three sequence-identity bands. "
-        "The difference is the average gap between the two "
-        "domains' rankings within their group across six properties (hydrophobicity, pI, "
-        "surface hydrophobicity, surface charge, cysteines and glycosylation motifs), from 0 "
-        "(same rank) to 1 (opposite ends). Points represent bins 5 percentage points wide in B "
-        "and 0.05 TM-score units wide in C. Each point requires at least "
-        "100 pairs. Dashed segments in B bridge bins that fall below this minimum. Pairs share "
-        "proteins, so they are not independent."
+        f"The figure summarizes {stats['analyzed']['eligible_pairs']:,} within-group domain pairs. "
+        "A shows pair density by sequence identity and TM-score. B shows the six-property mean "
+        "within five-point identity bins for three TM-score bands. C shows the six individual "
+        "profiles and their mean in the TM-score ≥0.8 band. Similarity is one minus the "
+        "absolute difference in within-group ranks scaled to [0, 1]. Every plotted bin contains "
+        "at least 100 pairs. Dashed segments bridge bins below this minimum."
     )
-    encoded = base64.b64encode((root / "figures" / f"{FIGURE}.svg").read_bytes()).decode()
-    panel += (
-        f'<figure style="margin:24px 0"><img alt="{FIGURE}" style="width:100%;height:auto" '
-        f'src="data:image/svg+xml;base64,{encoded}"><figcaption>{caption}'
-        "</figcaption></figure><p>"
-    )
-    for suffix, mime in (
-        ("svg", "image/svg+xml"),
-        ("pdf", "application/pdf"),
-        ("png", "image/png"),
-    ):
-        path = root / "figures" / f"{FIGURE}.{suffix}"
-        panel += download(path.name, path.read_bytes(), mime, suffix.upper()) + " · "
-    panel += "</p><p>"
+    panel += figure_panel(root, FIGURE, caption) + "<p>"
     for n, directory, mime in [(n, "exports", "application/gzip") for n in exports] + [
         ("cohort.json", "stats", "application/json"),
+        ("similarity.json", "stats", "application/json"),
         ("cohort_figures.json", "manifests", "application/json"),
     ]:
         panel += download(n, (root / directory / n).read_bytes(), mime, n) + " · "

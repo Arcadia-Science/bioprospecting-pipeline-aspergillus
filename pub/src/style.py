@@ -2,7 +2,7 @@
 
 Palette values live in the copied guide reference. HTML-only builds use the
 standard library; Matplotlib is imported only when building scientific figures.
-See pub/assets/upstream-style-guide.md for the reference specification.
+The palette and its source checksum are recorded in pub/assets.
 Scientific color roles below belong to the Aspergillus case study.
 """
 

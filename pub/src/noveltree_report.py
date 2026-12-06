@@ -1,7 +1,6 @@
 """Embed standalone figure exports into the ignored local report."""
 
 from __future__ import annotations
-import base64
 import csv
 import hashlib
 import html
@@ -14,7 +13,7 @@ from asp_core.artifacts import sha256
 
 from .analysis_provenance import analysis_fingerprints
 from .noveltree import analyze
-from .noveltree_figures import FIGURE_IDS, make_figures
+from .noveltree_figures import FIGURE, make_figures
 from .plot_export import figure_provenance
 from .selection import audit_selection
 from .sources import offline_noveltree, species_tree_evidence, write_json
@@ -223,8 +222,7 @@ def render_overview(root, stats, annotations, lock, *, plot_inputs=None):
             ),
             "time_unit_note": config["tree_unit_note"],
             "statistics": {
-                FIGURE_IDS[0]: "cohorts.*.occupancy_counts",
-                FIGURE_IDS[1]: "per_species and species_tree source branch lengths",
+                FIGURE: "per_species and species_tree source branch lengths",
             },
         }
         write_json(manifest_path, manifest)
@@ -233,7 +231,7 @@ def render_overview(root, stats, annotations, lock, *, plot_inputs=None):
     selection = stats["family_selection"]
     proteomes = annotations["proteomes"]
     # Raw figure provenance never includes the manuscript template or report itself.
-    from .report import download, html_table
+    from .report import download, figure_panel, html_table
 
     panel = '<section id="noveltree"><h2>NovelTree overview</h2>'
     panel += (
@@ -274,11 +272,7 @@ def render_overview(root, stats, annotations, lock, *, plot_inputs=None):
         'eligible families went to gene-tree inference. Both groups supplied bioprospecting '
         'inputs. The historical filtering script and command are pinned alongside the data.</p>'
     )
-    captions = [
-        "A–B. Number of input proteomes represented in each family, as a percentage of all "
-        "inferred families (A) and of the bioprospecting subset (B). Family-count denominators are "
-        "in the "
-        "panel titles; family size and copy-number composition are in the dataset overview.",
+    caption = (
         f"Species tree of the {stats['species']} Aspergillus proteomes inferred by NovelTree "
         "(SpeciesRax). The raw tree on the left shows the NovelTree root, treePL ages and "
         "input proteome names. Asterisks mark the "
@@ -292,26 +286,11 @@ def render_overview(root, stats, annotations, lock, *, plot_inputs=None):
         "Houbraken et al. (2020), with later sources for species it does not list; every "
         "section is a single clade. Open circles mark nodes where fewer than half of gene-tree "
         "quartets support the split (SpeciesRax quartet support; one-third is no signal). "
-        "Shading alternates between sections. Bold names carry a short note on why the "
-        "species is well known. Bars show input protein IDs per proteome, split into IDs "
-        "assigned to an inferred family and unassigned IDs. A. = Aspergillus.",
-    ]
-    for name, caption in zip(FIGURE_IDS, captions, strict=True):
-        svg = root / "figures" / f"{name}.svg"
-        encoded = base64.b64encode(svg.read_bytes()).decode()
-        panel += (
-            f'<figure style="margin:24px 0"><img alt="{html.escape(name)}" '
-            f'style="width:100%;height:auto" src="data:image/svg+xml;base64,{encoded}">'
-            f"<figcaption>{html.escape(caption)}</figcaption></figure><p>"
-        )
-        for suffix, mime in [
-            ("svg", "image/svg+xml"),
-            ("pdf", "application/pdf"),
-            ("png", "image/png"),
-        ]:
-            path = root / "figures" / f"{name}.{suffix}"
-            panel += download(path.name, path.read_bytes(), mime, suffix.upper()) + " · "
-        panel += "</p>"
+        "Shading alternates between sections. Bars show input protein IDs per proteome, split into "
+        "IDs "
+        "assigned to an inferred family and unassigned IDs. A. = Aspergillus."
+    )
+    panel += figure_panel(root, FIGURE, html.escape(caption))
     ordered = sorted(proteomes.items(), key=lambda kv: (kv[1]["section"], kv[0]))
 
     def source(r):

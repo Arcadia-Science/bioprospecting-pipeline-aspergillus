@@ -198,7 +198,7 @@ def test_publication_plots_preserve_all_observations(novel, tmp_path, monkeypatc
     result = noveltree_figures.make_figures(tmp_path / "figures", config, stats, data, annotations)
     assert result["hexbin_observations"] == {"all_families": 5, "submitted": 3}
     assert set(result["tree_tip_order"]) == set(species)
-    assert len(result["files"]) == 6
+    assert len(result["files"]) == 3
     assert {p.suffix for p in result["files"]} == {".png", ".pdf", ".svg"}
     assert all(p.stat().st_size > 0 for p in result["files"])
 

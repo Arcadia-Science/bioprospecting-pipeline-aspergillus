@@ -92,7 +92,7 @@ def stage_data(root, stage, manifest_name, statistics, *, redraw=False):
         "species_tree_evidence_lock_sha256": "manifests/species_tree_evidence_sources.json",
         "species_tree_evidence_config_sha256": "config/species_tree_evidence.json",
         "species_annotations_sha256": "config/species_annotations.json",
-        "baseline_sha256": "stats/cohortbaseline.json",
+        "similarity_stats_sha256": "stats/similarity.json",
         "context_stats_sha256": "stats/context.json",
         "context_config_sha256": "config/context.json",
     }.items():
@@ -152,24 +152,6 @@ def overview(root, stats, redraw):
     return render_overview(root, stats, annotations, lock, plot_inputs=plot_inputs)
 
 
-def outlier_plot_table(root):
-    import pandas as pd
-
-    from .outlier_sources import read_lock
-    from .outliers import MODALITIES
-
-    _, records = read_lock(root)
-    record = next(r for r in records if r["key"] == "cross")
-    path = cache_path(root, record)
-    verify(path, record)
-    columns = [
-        f"{m}_{field}"
-        for m in MODALITIES
-        for field in ("z_rescaled", "source_domain", "rescaled_source_domain", "effect")
-    ]
-    return pd.read_csv(path, usecols=columns, low_memory=False)
-
-
 def case_plot_inputs(root):
     from .case_evidence import validate_evidence
 
@@ -188,24 +170,19 @@ def case_plot_inputs(root):
     return datasets, evidence
 
 
-def stage_panel(root, stage, stats, exports, audit, redraw):
+def stage_panel(root, stage, stats, exports, redraw):
     # Import only the renderers needed by the configured report.
     if stage == "noveltree":
         return overview(root, stats, redraw)
     if stage == "coverage":
         from .coverage_report import render_coverage
 
-        inputs = None
-        if redraw:
-            import pandas as pd
-
-            ledger = pd.read_csv(root / "exports/coverage-og-ledger.csv.gz").to_dict("records")
-            inputs = ledger, read_json(root / "manifests/coverage_sources.json")
-        return render_coverage(root, stats, audit, plot_inputs=inputs)
+        lock = read_json(root / "manifests/coverage_sources.json") if redraw else None
+        return render_coverage(root, stats, coverage_lock=lock)
     if stage == "outliers":
         from .outlier_report import render_outliers
 
-        return render_outliers(root, stats, cross=outlier_plot_table(root) if redraw else None)
+        return render_outliers(root, stats, redraw=redraw)
     if stage == "cases":
         from .case_report import render_cases
 
@@ -266,7 +243,7 @@ def render(root: Path, figure_stages=()):
         if stage in configured
     }
     panels = {
-        key: stage_panel(root, stage, *saved[stage], audit, redraw=stage in requested)
+        key: stage_panel(root, stage, *saved[stage], redraw=stage in requested)
         if stage in configured
         else (None, "")
         for stage, _, _, key in STAGES

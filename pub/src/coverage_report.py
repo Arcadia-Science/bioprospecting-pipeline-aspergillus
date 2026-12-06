@@ -1,7 +1,6 @@
 """Domain-coverage statistics and figures embedded only in the local HTML report."""
 
 from __future__ import annotations
-import base64
 import csv
 import gzip
 import html
@@ -13,14 +12,13 @@ from pathlib import Path
 from asp_core import artifacts, context
 from asp_core.artifacts import sha256
 
-from .coverage import MODALITIES, STATES, analyze_coverage
-from .coverage_figures import FIGURES, LABELS, make_coverage_figures
+from .coverage import LABELS, MODALITIES, STATES, analyze_coverage
 from .coverage_sources import offline_coverage
 from .plot_export import figure_provenance
 from .sources import offline_noveltree, write_json
 
 
-def build_coverage(root: Path, base: dict, audit: dict) -> tuple[dict, str]:
+def build_coverage(root: Path, base: dict) -> tuple[dict, str]:
     lock, inputs = offline_coverage(root)
     _, _, novel = offline_noveltree(root)
     stats, ledger = analyze_coverage(base, novel, inputs)
@@ -32,25 +30,23 @@ def build_coverage(root: Path, base: dict, audit: dict) -> tuple[dict, str]:
     export = root / "exports/coverage-og-ledger.csv.gz"
     export.parent.mkdir(parents=True, exist_ok=True)
     export.write_bytes(gzip.compress(stream.getvalue().encode(), mtime=0))
-    return render_coverage(root, stats, audit, plot_inputs=(ledger, lock))
+    return render_coverage(root, stats, coverage_lock=lock)
 
 
-def render_coverage(root, stats, audit, *, plot_inputs=None):
+def render_coverage(root, stats, *, coverage_lock=None):
     from .overview_figure import CAPTION as OVERVIEW_CAPTION
     from .overview_figure import FIGURE as OVERVIEW
     from .overview_figure import make_overview
 
     export = root / "exports/coverage-og-ledger.csv.gz"
-    if plot_inputs is not None:
-        ledger, lock = plot_inputs
-        files = make_coverage_figures(root / "figures", stats, ledger, audit)
-        files += make_overview(root, stats)
+    if coverage_lock is not None:
+        files = make_overview(root, stats)
         # The NovelTree build uses the same strict Arcadia environment and fonts.
         style = figure_provenance()
         manifest = {
             "schema_version": 1,
             "source_lock_sha256": sha256(root / "manifests/coverage_sources.json"),
-            "objects_sha256": lock["objects_sha256"],
+            "objects_sha256": coverage_lock["objects_sha256"],
             "stats_sha256": sha256(root / "stats/coverage.json"),
             "ledger_sha256": sha256(export),
             "overview_inputs": {
@@ -66,9 +62,7 @@ def render_coverage(root, stats, audit, *, plot_inputs=None):
                 for name in (
                     "coverage.py",
                     "coverage_sources.py",
-                    "coverage_figures.py",
                     "coverage_report.py",
-                    "noveltree_figures.py",
                     "overview_figure.py",
                     "style.py",
                     "plot_export.py",
@@ -89,7 +83,7 @@ def render_coverage(root, stats, audit, *, plot_inputs=None):
             "units": stats["definitions"],
         }
         write_json(root / "manifests/coverage_figures.json", manifest)
-    from .report import download, html_table
+    from .report import download, figure_panel, html_table
 
     c = stats["counts"]
     panel = '<section id="coverage"><h2>From protein families to comparable domains</h2>'
@@ -110,23 +104,6 @@ def render_coverage(root, stats, audit, *, plot_inputs=None):
         'at least one base domain. It opens downstream analysis for the OG; it does not '
         'guarantee a score for every domain or protein. The three score branches are parallel.</p>'
     )
-    captions = [
-        "A. All counts are families (OGs). NovelTree eligibility and the alignment-size limit "
-        "precede the domain gate. Each right-hand branch counts families with at least one "
-        "finite saved score; branches overlap and are not a sequential funnel.",
-        "A, distinct unambiguously assigned proteins per OG/base domain; the dashed line marks "
-        "the gate minimum. Residue coverage is the union of assigned intervals divided by "
-        "Foldseek query length, in the same structure-chain coordinate frame; only annotated "
-        "proteins with recorded lengths enter this panel. CATH bars count exact assignment "
-        "labels; hyphenated labels represent competing superfamilies and are not split into "
-        "multiple domain instances.",
-        "A–C. Score availability uses protein/base-domain memberships; any scored copy "
-        "suffices, so different modalities may represent different copies. Structural and "
-        "evolutionary scores use saved rescaled z; physicochemical scores use their original "
-        "z. Other unavailable states are detailed below. Family-size panels use original "
-        "NovelTree membership counts. Species denominators are original submitted-cohort "
-        "accession memberships, before member filtering; they are not all downloaded proteomes.",
-    ]
     not_screened = stats["submitted_ogs"] - stats["gate_passed_ogs"]
     no_assignment = stats["histograms"]["base_domains_per_og"].get("0", 0)
     overview_caption = OVERVIEW_CAPTION.format(
@@ -138,22 +115,7 @@ def render_coverage(root, stats, audit, *, plot_inputs=None):
         ambiguous_only=stats["family_domains"]["assigned"]
         - stats["family_domains"]["with_unambiguous_members"],
     )
-    for name, caption in zip((*FIGURES, OVERVIEW), (*captions, overview_caption), strict=True):
-        svg = root / "figures" / f"{name}.svg"
-        encoded = base64.b64encode(svg.read_bytes()).decode()
-        panel += (
-            f'<figure style="margin:24px 0"><img style="width:100%;height:auto" '
-            f'alt="{name}" src="data:image/svg+xml;base64,{encoded}">'
-            f"<figcaption>{html.escape(caption)}</figcaption></figure><p>"
-        )
-        for suffix, mime in [
-            ("svg", "image/svg+xml"),
-            ("pdf", "application/pdf"),
-            ("png", "image/png"),
-        ]:
-            p = root / "figures" / f"{name}.{suffix}"
-            panel += download(p.name, p.read_bytes(), mime, suffix.upper()) + " · "
-        panel += "</p>"
+    panel += figure_panel(root, OVERVIEW, html.escape(overview_caption))
     panel += "<h3>What “unavailable” means</h3>" + html_table(
         ["Protein/base-domain state", *[LABELS[m] for m in MODALITIES]],
         [

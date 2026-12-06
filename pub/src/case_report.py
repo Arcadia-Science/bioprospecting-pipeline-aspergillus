@@ -1,7 +1,6 @@
 """Local-only case audit, reproducible exports and standalone figure provenance."""
 
 from __future__ import annotations
-import base64
 import csv
 import html
 import importlib.metadata
@@ -16,7 +15,7 @@ from asp_core.features import PHYS_FEATURE_KEYS
 from aspergillus_bioutility.lib import domain_properties, structure_properties
 
 from .case_figures import (
-    FIGURES,
+    FIGURE,
     WORKED_PROFILE_LIMIT,
     make_case_figures,
     paired_property_values,
@@ -28,34 +27,7 @@ from .outlier_sources import read_lock
 from .plot_export import figure_provenance
 from .sources import cache_path, verify, write_json
 
-CAPTIONS = (
-    "Raw domain screening statistics within each exact-domain physicochemical score cohort. "
-    "Vertical offsets separate overlapping points and have no statistical meaning. "
-    "Greater anomaly score or tree distance, and lower mean TM-score, indicate peripherality. "
-    "Colors identify selected examples, not screening flags; "
-    "yellow outlines mark quality warnings.",
-    "Domain and full-protein properties for the same sequences. Axes use equal limits and equal "
-    "scales; dashed lines indicate equality. Domain surface exposure is calculated in the intact "
-    "model, not an isolated domain. All finite pairs remain visible, including quality warnings. "
-    "The hydrophobicity comparator contrasts with the focal domain; "
-    "it need not be a full-protein extreme.",
-    "Rank agreement across all properties, with paired-value denominators. Average tied ranks "
-    "and 10% tails on either axis define member weights (5 in a tail, 1 otherwise); pair weights "
-    "are their sum. The tie-aware concordance ranges from −1 to +1, with no p-value. Quality "
-    "sensitivity excludes full-length warnings, low-confidence models and failed model parity; "
-    "it is not a new pipeline filter. A dash means not evaluable: no rank variation "
-    "or insufficient pairs.",
-    "Exact saved domain coordinates on untrimmed parent sequences. Colored blocks identify "
-    "the focal domain group; gray blocks are other assigned domains and thin lines the full "
-    "sequence. Composite CATH labels in the table describe uncertain classifications, not "
-    "additional domain copies. Length warnings and confidence criteria are retained separately.",
-    "Saved domain tree for the evolutionary example and pairwise TM-scores for the structural "
-    "example. Crosses mark unavailable TM pairs, separately from zero. "
-    "Tree distances reproduce the saved matrix; the display is midpoint-rooted, "
-    "not rooted at an inferred evolutionary origin. TM pairs include members outside "
-    "the physicochemical cohort and may include length-filtered members; they do not redefine "
-    "the pipeline’s eligible mean-TM cohort. Diagonal values are one by convention. "
-    "F/C/H labels locate the candidates.",
+CAPTION = (
     "A–C, position of each domain cohort member on the three screens' raw statistics. "
     "The focal protein’s original modified z-score for physicochemistry and rescaled modified "
     "z-scores for evolutionary distance and structure appear above the lime squares. "
@@ -81,7 +53,7 @@ CAPTIONS = (
     "highlighted proteins appear to the right of each violin using the same symbols as A–D. "
     "Close values are separated horizontally for readability. The table gives "
     "the ranges and SHAP shares for all model features and the ranges of two extra surface "
-    "measures restricted to residues with pLDDT ≥70 in the intact model.",
+    "measures restricted to residues with pLDDT ≥70 in the intact model."
 )
 
 
@@ -115,33 +87,14 @@ def worked_property_details(root, stats):
 
 
 def panel(root, stats, exports):
-    from .report import download, html_table
+    from .report import download, figure_panel, html_table
 
-    out = '<section id="cases"><h2>Worked examples: from domain screens to candidate proteins</h2>'
-    out += "<p>Four illustrative examples contrast a physicochemical-only, structural-only, "
-    out += "evolutionary-only and three-screen designation (finite saved rescaled z ≥3.5). "
-    out += "Selection favors strong raw effects in manageable families; these examples do not "
-    out += "estimate how common any biological mechanism is.</p>"
-    out += html_table(
-        [
-            "Example",
-            "OG / domain",
-            "Focal protein",
-            "Scored cohort / original OG",
-            "Quality-checked subset",
-        ],
-        [
-            [
-                c["role"],
-                c["og"] + " / " + c["domain"],
-                c["accession"],
-                f"{c['cohort_n']} / {c['original_og_n']}",
-                c["quality_checked_n"],
-            ]
-            for c in stats["cases"]
-        ],
+    out = '<section id="cases"><h2>Worked example flagged by all three screens</h2>'
+    out += (
+        "<p>The case selection audit retains the earlier comparator cohorts because the "
+        "search for the published pI and GRAVY pairs excludes their orthogroups.</p>"
     )
-    for case in stats["cases"]:
+    for case in (c for c in stats["cases"] if c["role"] == "agreement"):
         out += (
             f"<h3>{html.escape(case['role'].capitalize())} · {case['og']} / {case['domain']}</h3>"
         )
@@ -205,25 +158,7 @@ def panel(root, stats, exports):
         out += "<p>Functional identity is not assigned from an outlier designation or CATH label. "
         out += "The exported sequences define proposed constructs; the values are predictions, "
         out += "not measurements of activity, stability, solubility or utility.</p>"
-    for name, caption in zip(FIGURES, CAPTIONS, strict=True):
-        svg = root / "figures" / f"{name}.svg"
-        encoded = base64.b64encode(svg.read_bytes()).decode()
-        caption_markup = html.escape(caption)
-        if name == "case-worked-example":
-            caption_markup += worked_property_details(root, stats)
-        out += (
-            f'<figure style="margin:24px 0"><img style="width:100%;height:auto" alt="{name}" '
-            f'src="data:image/svg+xml;base64,{encoded}"><figcaption>'
-            f"{caption_markup}</figcaption></figure><p>"
-        )
-        for suffix, mime in [
-            ("svg", "image/svg+xml"),
-            ("pdf", "application/pdf"),
-            ("png", "image/png"),
-        ]:
-            p = root / "figures" / f"{name}.{suffix}"
-            out += download(p.name, p.read_bytes(), mime, suffix.upper()) + " · "
-        out += "</p>"
+    out += figure_panel(root, FIGURE, html.escape(CAPTION) + worked_property_details(root, stats))
     out += "<details><summary>Selection, comparison definitions and denominators</summary>"
     out += html_table(["Definition", "Rule"], [[k, v] for k, v in stats["definitions"].items()])
     out += html_table(
@@ -328,7 +263,6 @@ def render_cases(root, stats, exports, *, plot_inputs=None):
                     "cases.py",
                     "coverage.py",
                     "coverage_sources.py",
-                    "noveltree_figures.py",
                     "outlier_sources.py",
                     "outliers.py",
                     "plot_export.py",
@@ -348,9 +282,6 @@ def render_cases(root, stats, exports, *, plot_inputs=None):
                     structure_properties,
                     explorer_module(),
                 )
-            },
-            plotting_code={
-                n: sha256(root / "src" / n) for n in ("noveltree_figures.py", "style.py")
             },
             exports={name: sha256(root / "exports" / name) for name in exports},
             figure_files={p.name: dict(sha256=sha256(p), bytes=p.stat().st_size) for p in files},

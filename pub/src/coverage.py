@@ -14,6 +14,13 @@ from asp_core.context import DomainId
 
 from .audit import boolean, exact, integer, table
 
+LABELS = {
+    "physchem": "Physicochemical",
+    "patristic": "Evolutionary distance",
+    "structural": "Structural",
+}
+
+
 MODALITIES = ("physchem", "patristic", "structural")
 STATES = (
     "scored",

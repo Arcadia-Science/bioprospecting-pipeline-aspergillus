@@ -7,10 +7,7 @@ from .noveltree import depths_from_root
 from .plot_export import save
 from .style import BACKGROUND, arcadia_style
 
-FIGURE_IDS = (
-    "noveltree-occupancy-copy",
-    "noveltree-species-sampling",
-)
+FIGURE = "noveltree-species-sampling"
 
 
 def make_figures(directory: Path, config: dict, stats: dict, data: dict, annotations: dict) -> dict:
@@ -33,9 +30,6 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict, annotat
             "legend.fontsize": 15,
         }
     )
-    output = []
-    n_species = stats["species"]
-    xmax = n_species + 0.5
     # The family-size landscape is drawn in the dataset overview (overview_figure.py);
     # here we only confirm that every family enters each cohort exactly once.
     bin_sums = {
@@ -44,35 +38,10 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict, annotat
     if any(total != stats["cohorts"][name]["families"] for name, total in bin_sums.items()):
         raise ValueError("Family landscape omitted observations")
 
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5), layout="constrained")
-    names = [
-        ("all_families", "All families", style["nonoutlier"]),
-        ("submitted", "Bioprospecting subset", style["neutral_dark"]),
-    ]
-    ymax = 0
-    for i, (key, label, color) in enumerate(names):
-        cohort = stats["cohorts"][key]
-        values = [
-            100 * cohort["occupancy_counts"].get(str(s), 0) / cohort["families"]
-            for s in range(1, n_species + 1)
-        ]
-        ymax = max(ymax, max(values))
-        axes[i].bar(range(1, n_species + 1), values, width=0.85, color=color)
-        axes[i].set(
-            xlabel="Input proteomes represented in family",
-            ylabel="Families in cohort (%)",
-            title=f"{'AB'[i]}  {label} · n={cohort['families']:,}",
-            xlim=(0.5, xmax),
-        )
-    for ax in axes[:2]:
-        ax.set_ylim(0, ymax * 1.07)
-    output += save(fig, directory, FIGURE_IDS[0])
-    plt.close(fig)
-
     tree = data["tree"]
     tips = tree.get_terminals()
     tip_order = [t.name for t in tips]
-    output += species_tree_figure(directory, config, stats, data, annotations, style)
+    output = species_tree_figure(directory, config, stats, data, annotations, style)
     return {"files": output, "hexbin_observations": bin_sums, "tree_tip_order": tip_order}
 
 
@@ -135,7 +104,6 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
     naive = data["tree"]
     tree = data.get("display_tree", naive)
     proteomes = annotations.get("proteomes", {})
-    notes = annotations["notes"]
     rows = {r["species"]: r for r in data["per_species"]}
     sections = section_clades(tree, annotations["sections"])
     tips_a, x_a, y_a = _layout(naive, ages=True)
@@ -221,27 +189,14 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
             identity = record["identity"]
             identity = "A. parasiticus/sojae" if " or " in identity else _short(identity)
             label = f"{identity} ({label.removeprefix('A. ')})"
-        note = notes.get(tip.name)
-        name = ax_b.text(
+        ax_b.text(
             depth_b * 1.02,
             y_b[tip],
             label,
             va="center",
             fontsize=9.5,
             fontstyle="italic",
-            fontweight="bold" if note else "normal",
         )
-        if note:
-            ax_b.annotate(
-                note["note"],
-                xy=(1, 0.5),
-                xycoords=name,
-                xytext=(5, 0),
-                textcoords="offset points",
-                va="center",
-                fontsize=9,
-                color=style["neutral_mid"],
-            )
     ax_b.set(xlim=(0, depth_b * 2.82), ylim=limits)
     ax_b.axis("off")
     for name, first, last in sections:
@@ -300,6 +255,6 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
         frameon=False,
         fontsize=10.5,
     )
-    files = save(fig, directory, FIGURE_IDS[1])
+    files = save(fig, directory, FIGURE)
     plt.close(fig)
     return files
