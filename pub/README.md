@@ -44,7 +44,7 @@ the saved alignments, trees, structures and scores.
 | 6. Domain and full-protein agreement | `figures/domain-full-overview.*`, `stats/fullcontext.json`, `stats/pairs.json` and `stats/context.json` |
 | 7. Pairwise property similarity | `figures/pair-decoupling.*`, `stats/similarity.json` and `stats/cohort.json` |
 | 8. Repeated assemblies | `figures/repeated-taxa-agreement.*`, `stats/repeatedtaxa.json` |
-| Table S1. Proteome identities | `config/species_annotations.json`, with the CSV in `exports/` |
+| Table S1. Proteome identities | `config/species_annotations.json`, with a CSV download under Table S1 in the report |
 | Table S2. Sensitivity to score scaling and cutoff | `stats/outliers.json`, under each modality's `scale_comparison` and `sensitivity` |
 
 Figures 2–8 have SVG, PDF and 72 DPI PNG exports. The matching `*_figures.json`
@@ -54,7 +54,8 @@ bundled palette, font files and font licenses are in `assets/`.
 Read the audit tables and download the analysis ledgers in
 [`private/index.html`](private/index.html) after a build. A fresh checkout
 builds a generic report. A local `private/report.html` template adds the draft
-manuscript. The report, template, source cache and bulk exports stay local.
+manuscript and can embed the generated workflow PNG with `{{WORKFLOW_PNG}}`
+as the base64 payload. The report, template, source cache and bulk exports stay local.
 
 ## Reuse a completed build
 

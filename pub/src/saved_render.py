@@ -226,6 +226,8 @@ def render(root: Path, figure_stages=()):
     require_digest(root, "manifests/sources.json", receipt["source_lock_sha256"])
     audit = read_json(require_digest(root, "stats/audit.json", receipt["stats_sha256"]))
     ledger = require_digest(root, "exports/og-ledger.csv.gz", receipt["ledger_sha256"]).read_bytes()
+    if workflow_sha256 := receipt.get("workflow_sha256"):
+        require_digest(root, report.WORKFLOW_EXPORT, workflow_sha256)
     css = report.arcadia_css()
     configured = {stage for stage, *_ in STAGES if (root / f"config/{stage}.json").exists()}
     figure_stage_names = configured - {"pairs"}

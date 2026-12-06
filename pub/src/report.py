@@ -21,6 +21,8 @@ from asp_core.artifacts import sha256
 from .audit import SELECTION_OPEN_ITEM, SPECIES_OPEN_ITEM, audit
 from .sources import offline_inputs, write_json
 
+WORKFLOW_EXPORT = "exports/pipeline-overview.png"
+
 
 @contextmanager
 def write_lock(root):
@@ -316,7 +318,7 @@ def build(root: Path) -> dict:
     if (root / "config/report.json").exists():
         from .workflow_figure import draw_workflow
 
-        draw_workflow(exports / "pipeline-overview.png")
+        draw_workflow(root / WORKFLOW_EXPORT)
     stages = {
         "noveltree_overview": (overview_record, overview_panel),
         "domain_coverage": (coverage_record, coverage_panel),
@@ -344,8 +346,27 @@ def assemble(root, config, lock, stats, data, stages, css):
 
     private = root / "private"
     template = private / "report.html"
-    template_text = template.read_text() if template.exists() else default_template()
+    has_template = template.exists()
+    template_text = template.read_text() if has_template else default_template()
     rendered = template_text
+    workflow = root / WORKFLOW_EXPORT
+    workflow_sha256 = None
+    if workflow.is_file():
+        workflow_bytes = workflow.read_bytes()
+        workflow_sha256 = hashlib.sha256(workflow_bytes).hexdigest()
+        png = base64.b64encode(workflow_bytes).decode("ascii")
+        if has_template:
+            rendered = rendered.replace("{{WORKFLOW_PNG}}", png)
+        else:
+            combined_panel = (
+                '<figure id="figure-pipeline-architecture">'
+                '<img alt="Workflow from proteomes to candidate review" '
+                f'src="data:image/png;base64,{png}">'
+                "<figcaption><strong>Figure 1.</strong> Evolution-guided bioprospecting from "
+                "proteomes to candidate review.</figcaption></figure>" + combined_panel
+            )
+    elif "{{WORKFLOW_PNG}}" in rendered:
+        raise ValueError("Run build to generate the workflow figure")
     for key, value in {
         "ARCADIA_CSS": css,
         "AUDIT_PANEL": combined_panel,
@@ -416,6 +437,7 @@ def assemble(root, config, lock, stats, data, stages, css):
             "source_lock_sha256": sha256(root / "manifests/sources.json"),
             **{key: record for key, (record, _) in stages.items()},
             "report_assembly": assembly_record,
+            "workflow_sha256": workflow_sha256,
             "build_sources": {
                 str(p.relative_to(root)): sha256(p) for p in sorted(root.glob("src/*.py"))
             },

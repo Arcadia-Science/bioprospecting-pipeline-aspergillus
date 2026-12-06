@@ -263,7 +263,7 @@ def render_cohort(root, stats, exports, *, redraw=False):
             ],
             ["Eligible member-domains in analyzed groups", stats["analyzed"]["eligible_members"]],
             [
-                "Observed eligible pairs / possible endpoint pairs",
+                "Eligible pairs with both similarity scores / possible endpoint pairs",
                 f"{stats['analyzed']['eligible_pairs']:,} / "
                 f"{stats['analyzed']['expected_eligible_pairs']:,}",
             ],
@@ -279,8 +279,8 @@ def render_cohort(root, stats, exports, *, redraw=False):
         "A shows pair density by sequence identity and TM-score. B shows the six-property mean "
         "within five-point identity bins for three TM-score bands. C shows the six individual "
         "profiles and their mean in the TM-score ≥0.8 band. Similarity is one minus the "
-        "absolute difference in within-group ranks scaled to [0, 1]. Every plotted bin contains "
-        "at least 100 pairs. Dashed segments bridge bins below this minimum."
+        "absolute difference in within-group ranks scaled to [0, 1]. Each value in B and C "
+        "averages at least 100 pairs. Dashed segments in B bridge bins below that minimum."
     )
     panel += figure_panel(root, FIGURE, caption) + "<p>"
     for n, directory, mime in [(n, "exports", "application/gzip") for n in exports] + [
