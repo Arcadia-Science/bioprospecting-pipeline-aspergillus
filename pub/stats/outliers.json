@@ -606,6 +606,11 @@
     "patristic",
     "structural"
   ],
+  "screen_overlap": {
+    "jointly_scored_flagged": 73921,
+    "jointly_scored_single_flag": 57560,
+    "single_flag_percent": 77.86691197359343
+  },
   "threshold": 3.5,
   "threshold_sensitivity": [
     3.0,

@@ -16,10 +16,8 @@ STAGES = (
     ("coverage", "coverage", "coverage", "domain_coverage"),
     ("outliers", "outlier", "outliers", "outlier_landscape"),
     ("cases", "case", "cases", "worked_examples"),
-    ("downstream", "downstream", "downstream", "downstream_comparisons"),
     ("cohort", "cohort", "cohort", "cohort_comparisons"),
     ("pairs", "pair", "pairs", "checked_pairs"),
-    ("contextsummary", "contextsummary", "contextsummary", "context_summary"),
     ("fullcontext", "fullcontext", "fullcontext", "fullcontext"),
     ("repeated_taxa", "repeatedtaxa", "repeatedtaxa", "repeated_taxa"),
 )
@@ -53,7 +51,8 @@ def require_digest(root, name, digest):
 
 
 def stage_data(root, stage, manifest_name, statistics, *, redraw=False):
-    manifest = read_json(root / f"manifests/{manifest_name}_figures.json")
+    manifest_file = "pair_evidence.json" if stage == "pairs" else f"{manifest_name}_figures.json"
+    manifest = read_json(root / "manifests" / manifest_file)
     stats = read_json(require_digest(root, f"stats/{statistics}.json", manifest["stats_sha256"]))
     exports = list(manifest.get("exports", {}))
     for name, digest in manifest.get("exports", {}).items():
@@ -213,17 +212,6 @@ def stage_panel(root, stage, stats, exports, audit, redraw):
         return render_cases(
             root, stats, exports, plot_inputs=case_plot_inputs(root) if redraw else None
         )
-    if stage == "downstream":
-        from .downstream_report import render_downstream
-
-        pairs = None
-        if redraw:
-            import pandas as pd
-
-            pairs = pd.read_csv(
-                root / "exports/case-pair-patterns.csv.gz", float_precision="round_trip"
-            )
-        return render_downstream(root, stats, exports, pairs=pairs)
     if stage == "cohort":
         from .cohort_report import render_cohort
 
@@ -232,13 +220,8 @@ def stage_panel(root, stage, stats, exports, audit, redraw):
         from .pair_report import render_pairs
 
         examples = read_json(root / "exports/pair-checked-examples.json")["examples"]
-        context = read_json(root / "stats/context.json")
         example = read_json(root / "exports/context-checked-example.json")
-        return render_pairs(root, stats, examples, context, example, exports, redraw=redraw)
-    if stage == "contextsummary":
-        from .context_summary_report import render_context_summary
-
-        return render_context_summary(root, stats, exports, redraw=redraw)
+        return render_pairs(root, examples, example, exports)
     if stage == "repeated_taxa":
         from .repeated_taxa_report import render_repeated_taxa
 
@@ -268,11 +251,13 @@ def render(root: Path, figure_stages=()):
     ledger = require_digest(root, "exports/og-ledger.csv.gz", receipt["ledger_sha256"]).read_bytes()
     css = report.arcadia_css()
     configured = {stage for stage, *_ in STAGES if (root / f"config/{stage}.json").exists()}
+    figure_stage_names = configured - {"pairs"}
     requested = set(figure_stages)
     if requested == {"all"}:
-        requested = configured
-    if not requested <= configured:
-        raise ValueError(f"Unavailable figure stages: {', '.join(sorted(requested - configured))}")
+        requested = figure_stage_names
+    if not requested <= figure_stage_names:
+        unavailable = ", ".join(sorted(requested - figure_stage_names))
+        raise ValueError(f"Unavailable figure stages: {unavailable}")
 
     # Validate all inputs before writing any figures or HTML.
     saved = {

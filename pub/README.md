@@ -39,10 +39,9 @@ python -m pub.src render --figures all
 `render` reads the private template, checked statistics, saved figure exports,
 and the local analysis downloads to assemble the same offline HTML. It leaves
 figure files alone. With `--figures`, it redraws only the named figure stages
-before assembling the report. Stage names are `noveltree`, `coverage`, `outliers`,
-`cases`, `downstream`, `cohort`, `pairs`, `contextsummary`, `fullcontext`, and
-`repeated_taxa`.
-`all` redraws every stage configured in the checkout. Common style changes may
+before assembling the report. Figure stages are `noveltree`, `coverage`, `outliers`,
+`cases`, `cohort`, `fullcontext`, and `repeated_taxa`.
+`all` redraws every figure stage configured in the checkout. Common style changes may
 affect all stages.
 
 Keep the local `exports/`, `private/build.json`, and pinned cache from the full
@@ -144,26 +143,9 @@ The case configuration records the earlier bio-utility search perspective as
 a reference. The private narrative relates the screens to candidate-finding;
 comparative patterns alone do not establish functional novelty or utility.
 
-The downstream stage accounts for all original families in an exclusive-state
-bar chart and an OG-level UpSet plot. Its fourth set requires a domain group
-with a jointly scored member and no recorded flag in any member; it does not
-count ordinary members inside an outlier-containing domain group as an
-unflagged domain. Partial scores and families excluded from analysis remain
-explicit. The full family-state ledger stays in ignored exports.
-
-Within the four worked-example cohorts, the stage compares saved sequence
-identity and structural similarity with the mean absolute difference in six
-domain-property rank percentiles. Sequence identity is independently checked
-against the frozen domain alignment. `config/downstream.json` declares the
-exploratory thresholds, and the report shows raw property differences and a
-TM-threshold sensitivity check. These descriptive pair rules address property
-contrast and retention; they do not demonstrate functional novelty, conserved
-function or convergence. Pairs sharing proteins are not independent samples.
-Outputs are `stats/downstream.json`, `manifests/downstream_figures.json`, two
-standalone figures and ignored CSV.gz downloads.
-
-The run-wide comparison stage extends these exploratory pair rules to saved
-exact-domain tables across the passed cohort. Fetch its immutable inputs once:
+The run-wide comparison stage compares sequence identity, structural similarity,
+and physicochemical property similarity across saved pairs in exact domain groups.
+Fetch its immutable inputs once:
 
 ```sh
 python -m pub.src fetch-cohort
@@ -193,10 +175,10 @@ distinct member-domain endpoints, exact groups and OGs. Raw-effect distributions
 weight each qualifying domain group once. These are descriptive comparisons,
 not functional evidence or independent discoveries.
 
-Outputs are `stats/cohort.json`, `manifests/cohort_figures.json` and two standalone
-figure sets. The complete context/status ledger and one illustrative pair per
-metric/pattern/group remain in ignored `exports/cohort-groups.jsonl.gz` and
-`exports/cohort-examples.csv.gz`, embedded only in the local report.
+The stage produces the similarity figure and records its provenance in
+`manifests/cohort_figures.json`. `stats/cohort.json` contains the cohort counts.
+The group ledger and the representative pairs used to select the checked examples
+are in ignored `exports/cohort-groups.jsonl.gz` and `exports/cohort-examples.csv.gz`.
 
 A separate checked-pair stage selects three new examples from the identical
 representative pairs exported under both cohort metrics, excluding the four
@@ -211,15 +193,12 @@ It then freezes only the needed original FASTAs, alignments and endpoint models
 in `manifests/pair_sources.json` (52 objects, about 9.2 MB in this run). Replays
 cannot silently change the chosen pairs or request new objects.
 
-Checks replay broad-screen eligibility/flags, domain slices and alignment identity,
-full-model sequence/numbering, saved-property parity, full-length warnings,
-alignment coverage and model confidence for both endpoints. Saved TM values are
-not recalculated. Domain boundaries remain pipeline assignments; profiles expose
-local confidence variation. The standalone figure compares domain/full-protein
-GRAVY and pI on common property scales across examples, alongside domain pLDDT.
-Compact results are in `stats/pairs.json`. Ignored downloads provide CSV properties,
-full/domain FASTAs and JSON with alignment strings, profiles and the selection
-audit. The private narrative and takeaways remain excluded from Git.
+Checks replay pair eligibility, domain slices and alignment identity,
+full-model sequence and numbering, saved properties, full-protein lengths,
+alignment coverage and model confidence for both endpoints. The comparison
+uses saved TM values. `stats/pairs.json` records the selection for the pI
+contrast in the domain and full-protein figure. Ignored downloads provide
+properties, sequences, alignment strings, confidence profiles and the selection audit.
 
 The same fetch/build commands also perform a bounded opposite-direction search
 inside those three checked OG/domain cohorts (`config/context.json`). This uses
@@ -230,29 +209,10 @@ ranking the increase in absolute GRAVY difference from domain to full protein.
 snapshot's sequences, alignments and recorded absences. The opposite example may
 reuse an OG, and is not a new run-wide selection.
 
-`stats/context.json` and a second figure report the opposite-direction case.
-Outside-domain composition must reconstruct full GRAVY by residue weighting;
-outside confidence is disclosed separately. A normal cohort length does not prove
-annotation completeness. Context properties, sequences and detailed evidence
-remain ignored downloads. A low-confidence outside segment supports a sequence
-comparison but cannot establish a structural or functional difference.
-
-The context-summary stage (`config/contextsummary.json`) then describes every
-observed eligible pair in those same three frozen cohorts, with no additional
-identity, TM or contrast/retention cutoff. It excludes full-length warnings and
-requires finite domain/full GRAVY and pI for both endpoints, keeping the same
-pair denominator for both properties. These values use all residues in the
-assigned domain or full sequence, without surface/confidence restrictions.
-No additional source download is needed.
-`stats/contextsummary.json` records eligibility losses, per-family gap-size
-changes, order reversals, ties and raw-effect quantiles. The figure uses bars
-for direction counts and median/5th–95th percentile intervals for magnitudes.
-These intervals describe related pairs, not sampling uncertainty. Counts are
-conditional on the selected families, and model confidence is not rechecked
-for every endpoint. The numerical tolerance (1e-9) is not a biochemical cutoff.
-Full-length bounds are inherited from the explorer's finite-score cohort and
-are not recalculated after exclusions. Ignored pair-value and observed-pair
-status CSVs preserve the calculations; absent pairs are counted separately.
+`stats/context.json` records the selection for the full-protein GRAVY contrast.
+Residue-count weighting of the domain and outside-domain composition must
+reproduce full-protein GRAVY. `manifests/pair_evidence.json` binds the selection
+inputs, checks and exports used to reproduce both displayed examples.
 
 `config/report.json` assigns figure numbers and binds local template statistics
 to JSON pointers in audited summaries. Use `{{STAT:claim_id}}` and
@@ -261,13 +221,9 @@ declared cohort identities, figure checksums, complete figure registration,
 offline image embedding and internal anchors. `stats/report.json` records the
 values, source checksums and figure mapping; it contains no manuscript prose.
 
-The downstream statistics also provide an observation summary: screen-specific
-denominators, single-screen overlap among jointly scored flagged memberships,
-pair counts alongside distinct member-domain endpoints, sequence/structure
-eligibility denominators, and raw property-difference distributions. Pair
-summaries remain descriptive and pair-weighted; related pairs are not independent
-discoveries. These calculations support the private reader guide without storing
-the manuscript in Git.
+The outlier stage records screen overlap in `stats/outliers.json` from members
+with scores in all three screens. The report reads the number with any flag,
+the number with exactly one flag, and the single-flag percentage from that summary.
 
 Private templates can define a plain-text opening sentence for every legend:
 

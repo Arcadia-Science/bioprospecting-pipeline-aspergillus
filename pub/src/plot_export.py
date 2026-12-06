@@ -27,8 +27,6 @@ HEIGHTS = {
     "outlier-scores-effects": 780,
     "outlier-sensitivity": 620,
     "outlier-property-drivers": 900,
-    "family-domain-upset": 950,
-    "case-cross-level-pairs": 1000,
     "case-screen-context": 1050,
     "case-domain-full": 1160,
     "case-property-ranks": 1160,
@@ -37,12 +35,7 @@ HEIGHTS = {
     "case-worked-example": 1190,
     "screens-overview": 720,
     "domain-full-overview": 900,
-    "cohort-comparison-coverage": 620,
     "pair-decoupling": 540,
-    "pair-rule-checks": 400,
-    "checked-pair-properties": 1100,
-    "domain-context-contrast": 460,
-    "domain-full-cohort-summary": 850,
     "repeated-taxa-agreement": 550,
     "repeated-taxa-sampling": 420,
 }
@@ -130,13 +123,6 @@ def prepare(fig, name):
                     )
                 )
     style_plot_text(fig)
-    # Recompute automatic layouts at final typography and physical size.
-    if name in {"checked-pair-properties", "domain-context-contrast"}:
-        fig.tight_layout(h_pad=3, w_pad=2.5)
-    elif name == "domain-full-cohort-summary":
-        fig.tight_layout(h_pad=4.5, w_pad=2.5, rect=(0, 0.10, 1, 1))
-    elif name.startswith("cohort-comparison"):
-        fig.tight_layout(w_pad=3, rect=(0, 0.14, 1, 1))
     fig.canvas.draw()
     # Position after layout: square plots can occupy less than their grid cell,
     # but letters in the same row should still share the grid's upper edge.

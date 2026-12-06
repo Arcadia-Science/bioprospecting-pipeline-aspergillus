@@ -233,10 +233,8 @@ def build(root: Path) -> dict:
     coverage_record, coverage_panel = None, ""
     outlier_record, outlier_panel = None, ""
     case_record, case_panel = None, ""
-    downstream_record, downstream_panel = None, ""
     cohort_record, cohort_panel = None, ""
     pair_record, pair_panel = None, ""
-    context_summary_record, context_summary_panel = None, ""
     fullcontext_record, fullcontext_panel = None, ""
     repeated_taxa_record, repeated_taxa_panel = None, ""
     if (root / "config/noveltree.json").exists():
@@ -277,10 +275,6 @@ def build(root: Path) -> dict:
     exports.mkdir(parents=True, exist_ok=True)
     (exports / "og-ledger.csv.gz").write_bytes(data)
     write_json(root / "stats/audit.json", stats)
-    if (root / "config/downstream.json").exists():
-        from .downstream_report import build_downstream
-
-        downstream_record, downstream_panel = build_downstream(root)
     if (root / "config/cohort.json").exists():
         from .cohort_report import build_cohort
 
@@ -289,10 +283,6 @@ def build(root: Path) -> dict:
         from .pair_report import build_pairs
 
         pair_record, pair_panel = build_pairs(root)
-    if (root / "config/contextsummary.json").exists():
-        from .context_summary_report import build_context_summary
-
-        context_summary_record, context_summary_panel = build_context_summary(root)
     if (root / "config/fullcontext.json").exists():
         from .fullcontext_report import build_fullcontext
 
@@ -306,10 +296,8 @@ def build(root: Path) -> dict:
         "domain_coverage": (coverage_record, coverage_panel),
         "outlier_landscape": (outlier_record, outlier_panel),
         "worked_examples": (case_record, case_panel),
-        "downstream_comparisons": (downstream_record, downstream_panel),
         "cohort_comparisons": (cohort_record, cohort_panel),
         "checked_pairs": (pair_record, pair_panel),
-        "context_summary": (context_summary_record, context_summary_panel),
         "fullcontext": (fullcontext_record, fullcontext_panel),
         "repeated_taxa": (repeated_taxa_record, repeated_taxa_panel),
     }

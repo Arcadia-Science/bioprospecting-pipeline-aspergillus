@@ -237,6 +237,8 @@ def summarize(cross: pd.DataFrame, config: dict) -> tuple[dict, pd.DataFrame]:
     complete = a.all(axis=1)
     any_score = a.any(axis=1)
     nflags = f.sum(axis=1)
+    joint_flagged = int((complete & nflags.gt(0)).sum())
+    joint_single = int((complete & nflags.eq(1)).sum())
     # Agreement is copy-coincident only if all FLAGGING modalities name the same copy.
     sources = pd.DataFrame(
         {m: cross[f"{m}_rescaled_source_domain"].where(f[m]) for m in MODALITIES}
@@ -251,6 +253,13 @@ def summarize(cross: pd.DataFrame, config: dict) -> tuple[dict, pd.DataFrame]:
             "any_scored": reach(cross[any_score]),
             "any_flagged": reach(cross[nflags.gt(0)]),
             "complete_case_flags": pattern_counts(f[complete]),
+            "screen_overlap": {
+                "jointly_scored_flagged": joint_flagged,
+                "jointly_scored_single_flag": joint_single,
+                "single_flag_percent": 100 * joint_single / joint_flagged
+                if joint_flagged
+                else None,
+            },
             "partial_case_flags": pattern_counts(f[any_score & ~complete]),
             "multi_flag": {
                 "collapsed_memberships": int(nflags.ge(2).sum()),
