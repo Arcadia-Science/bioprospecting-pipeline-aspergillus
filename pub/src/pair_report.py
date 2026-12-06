@@ -3,6 +3,7 @@
 from __future__ import annotations
 import importlib.metadata
 import inspect
+import platform
 
 from asp_core.artifacts import sha256
 
@@ -24,6 +25,13 @@ def build_pairs(root):
 def write_pair_evidence(root, stats, context_stats, exports):
     from aspergillus_bioutility.lib import domain_properties, structure_properties, tm_scores
 
+    environment = {"python": platform.python_version()}
+    environment.update(
+        {
+            name: importlib.metadata.version(name)
+            for name in ("numpy", "pandas", "scipy", "biopython")
+        }
+    )
     manifest = dict(
         schema_version=1,
         inputs={
@@ -54,9 +62,7 @@ def write_pair_evidence(root, stats, context_stats, exports):
             module.__name__: sha256(inspect.getfile(module))
             for module in (explorer_module(), domain_properties, structure_properties, tm_scores)
         },
-        environment={
-            name: importlib.metadata.version(name) for name in ("pandas", "scipy", "biopython")
-        },
+        environment=environment,
         exports={name: sha256(root / "exports" / name) for name in exports},
     )
     write_json(root / "manifests/pair_evidence.json", manifest)
