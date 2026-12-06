@@ -317,9 +317,24 @@ def render_cases(root, stats, exports, *, plot_inputs=None):
                 "positive_shares": shares,
             },
             code={
-                p.name: sha256(p)
-                for p in sorted((root / "src").glob("*.py"))
-                if not p.name.startswith("repeated_taxa")
+                name: sha256(root / "src" / name)
+                for name in (
+                    "case_comparisons.py",
+                    "case_evidence.py",
+                    "case_figures.py",
+                    "case_report.py",
+                    "case_selection.py",
+                    "case_sources.py",
+                    "cases.py",
+                    "coverage.py",
+                    "coverage_sources.py",
+                    "noveltree_figures.py",
+                    "outlier_sources.py",
+                    "outliers.py",
+                    "plot_export.py",
+                    "sources.py",
+                    "style.py",
+                )
             },
             shared_code={
                 m.__name__: sha256(Path(inspect.getfile(m)))

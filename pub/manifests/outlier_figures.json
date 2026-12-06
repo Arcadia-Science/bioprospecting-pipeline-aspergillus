@@ -8,8 +8,8 @@
     "outlier_figures.py": "d92d56f66eb5ea9f5e80bd4f76e54df9f819ef99736eac0fafbdec5f7ee18127",
     "outlier_report.py": "d12c74509e4b20ee5bda8cf620ec3d84dfc16afbdb664eeb366c3d6385ee09c1",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
-    "outliers.py": "493b3e06464c871257d0276dab7162c6dbfb25c6f3e147ac325c84a573f7dc75",
-    "plot_export.py": "048c6fe9f0ffc8fc4a13c62d491428868fd3cc3338a3fb389a3d3e5cf9a5a35c",
+    "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
+    "plot_export.py": "b81debb274b38ad5247a55a9e86574fe0c177275d6539b08967dd2cfa173f98d",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33"
   },
@@ -103,7 +103,7 @@
   },
   "shared_style_sha256": "8dd4f9d4f9e9e8c6fa500b20865105660ca594f83880fb822e1f22a77d4b0b33",
   "source_lock_sha256": "da0356534cc33b80962a26831438819c64a4ceb004e24480fbd2a974ac05fe49",
-  "stats_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+  "stats_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
     "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",

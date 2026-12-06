@@ -52,6 +52,11 @@ def test_missing_is_not_negative_and_denominators_are_scored(cross):
     assert stats["complete_case_flags"]["001"] == 1
     assert sum(stats["complete_case_flags"].values()) == 2
     assert stats["partial_case_flags"]["100"] == 1
+    assert stats["screen_overlap"] == {
+        "jointly_scored_flagged": 2,
+        "jointly_scored_single_flag": 1,
+        "single_flag_percent": 50.0,
+    }
     assert stats["availability_patterns"]["000"] == 1
     assert stats["any_flagged"]["memberships"] == 3
     assert stats["any_flagged"]["families"] == 1
@@ -179,6 +184,16 @@ def test_production_outlier_artifacts_reconcile_without_downloads():
     stats = json.loads((root / "stats/outliers.json").read_text())
     assert sum(stats["availability_patterns"].values()) == stats["triage_rows"]
     assert sum(stats["complete_case_flags"].values()) == stats["jointly_scored"]["memberships"]
+    overlap = stats["screen_overlap"]
+    assert overlap["jointly_scored_flagged"] == sum(
+        n for pattern, n in stats["complete_case_flags"].items() if "1" in pattern
+    )
+    assert overlap["jointly_scored_single_flag"] == sum(
+        n for pattern, n in stats["complete_case_flags"].items() if pattern.count("1") == 1
+    )
+    assert overlap["single_flag_percent"] == pytest.approx(
+        100 * overlap["jointly_scored_single_flag"] / overlap["jointly_scored_flagged"]
+    )
     assert sum(stats["partial_case_flags"].values()) == stats["partially_scored"]["memberships"]
     assert stats["multi_flag"]["collapsed_memberships"] == (
         stats["multi_flag"]["same_copy"] + stats["multi_flag"]["different_copies"]

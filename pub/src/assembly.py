@@ -16,10 +16,7 @@ STAGES = (
     "coverage",
     "outlier",
     "case",
-    "downstream",
     "cohort",
-    "pair",
-    "contextsummary",
     "fullcontext",
     "repeatedtaxa",
 )

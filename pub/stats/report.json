@@ -5,7 +5,7 @@
       "format": "integer",
       "pointer": "/complete_case_flags/111",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 3001
     },
     "ambiguous_instances": {
@@ -934,162 +934,6 @@
       "source_sha256": "fd7c7c68785d73b84ec4bfe9b3477f05db44d531fe5b8dfff4cc64ff66bda98e",
       "value": "OG0000419"
     },
-    "context_summary_0_gravy_larger": {
-      "display": "54.9%",
-      "format": "percentage1",
-      "pointer": "/groups/0/properties/gravy_kyte_doolittle/magnitude_fractions/larger",
-      "requires": {
-        "/groups/0/domain": "domain2",
-        "/groups/0/og": "OG0004633"
-      },
-      "source": "contextsummary.json",
-      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
-      "value": 0.5494261384672343
-    },
-    "context_summary_0_gravy_median": {
-      "display": "0.007",
-      "format": "decimal3",
-      "pointer": "/groups/0/properties/gravy_kyte_doolittle/change_in_absolute_difference/median",
-      "requires": {
-        "/groups/0/domain": "domain2",
-        "/groups/0/og": "OG0004633"
-      },
-      "source": "contextsummary.json",
-      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
-      "value": 0.006535947712418305
-    },
-    "context_summary_0_pairs": {
-      "display": "2,701",
-      "format": "integer",
-      "pointer": "/groups/0/counts/analyzed_pairs",
-      "requires": {
-        "/groups/0/domain": "domain2",
-        "/groups/0/og": "OG0004633"
-      },
-      "source": "contextsummary.json",
-      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
-      "value": 2701
-    },
-    "context_summary_0_pi_larger": {
-      "display": "67.3%",
-      "format": "percentage1",
-      "pointer": "/groups/0/properties/isoelectric_point/magnitude_fractions/larger",
-      "requires": {
-        "/groups/0/domain": "domain2",
-        "/groups/0/og": "OG0004633"
-      },
-      "source": "contextsummary.json",
-      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
-      "value": 0.6734542761940022
-    },
-    "context_summary_1_gravy_larger": {
-      "display": "40.3%",
-      "format": "percentage1",
-      "pointer": "/groups/1/properties/gravy_kyte_doolittle/magnitude_fractions/larger",
-      "requires": {
-        "/groups/1/domain": "domain1",
-        "/groups/1/og": "OG0000419"
-      },
-      "source": "contextsummary.json",
-      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
-      "value": 0.40347868691817734
-    },
-    "context_summary_1_gravy_median": {
-      "display": "-0.010",
-      "format": "decimal3",
-      "pointer": "/groups/1/properties/gravy_kyte_doolittle/change_in_absolute_difference/median",
-      "requires": {
-        "/groups/1/domain": "domain1",
-        "/groups/1/og": "OG0000419"
-      },
-      "source": "contextsummary.json",
-      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
-      "value": -0.010342831471949254
-    },
-    "context_summary_1_pairs": {
-      "display": "12,246",
-      "format": "integer",
-      "pointer": "/groups/1/counts/analyzed_pairs",
-      "requires": {
-        "/groups/1/domain": "domain1",
-        "/groups/1/og": "OG0000419"
-      },
-      "source": "contextsummary.json",
-      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
-      "value": 12246
-    },
-    "context_summary_1_pi_smaller": {
-      "display": "61.6%",
-      "format": "percentage1",
-      "pointer": "/groups/1/properties/isoelectric_point/magnitude_fractions/smaller",
-      "requires": {
-        "/groups/1/domain": "domain1",
-        "/groups/1/og": "OG0000419"
-      },
-      "source": "contextsummary.json",
-      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
-      "value": 0.6162828678752246
-    },
-    "context_summary_2_gravy_larger": {
-      "display": "51.6%",
-      "format": "percentage1",
-      "pointer": "/groups/2/properties/gravy_kyte_doolittle/magnitude_fractions/larger",
-      "requires": {
-        "/groups/2/domain": "domain1",
-        "/groups/2/og": "OG0008142"
-      },
-      "source": "contextsummary.json",
-      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
-      "value": 0.5163398692810458
-    },
-    "context_summary_2_gravy_median": {
-      "display": "0.004",
-      "format": "decimal3",
-      "pointer": "/groups/2/properties/gravy_kyte_doolittle/change_in_absolute_difference/median",
-      "requires": {
-        "/groups/2/domain": "domain1",
-        "/groups/2/og": "OG0008142"
-      },
-      "source": "contextsummary.json",
-      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
-      "value": 0.0038691007825226303
-    },
-    "context_summary_2_pairs": {
-      "display": "153",
-      "format": "integer",
-      "pointer": "/groups/2/counts/analyzed_pairs",
-      "requires": {
-        "/groups/2/domain": "domain1",
-        "/groups/2/og": "OG0008142"
-      },
-      "source": "contextsummary.json",
-      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
-      "value": 153
-    },
-    "context_summary_2_pi_smaller": {
-      "display": "67.3%",
-      "format": "percentage1",
-      "pointer": "/groups/2/properties/isoelectric_point/magnitude_fractions/smaller",
-      "requires": {
-        "/groups/2/domain": "domain1",
-        "/groups/2/og": "OG0008142"
-      },
-      "source": "contextsummary.json",
-      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
-      "value": 0.673202614379085
-    },
-    "context_summary_pi_domain_ties": {
-      "display": "1,715",
-      "format": "integer",
-      "pointer": "/groups/0/properties/isoelectric_point/order_counts/domain_tie_only",
-      "requires": {
-        "/groups/0/domain": "domain2",
-        "/groups/0/og": "OG0004633"
-      },
-      "source": "contextsummary.json",
-      "source_sha256": "ed748ad35a5a367a33dfbf0f4265156d21ebe7fa9fcca9180321c77a36025778",
-      "value": 1715
-    },
     "context_tm": {
       "display": "0.999",
       "format": "decimal3",
@@ -1127,7 +971,7 @@
         "/modalities/patristic/group_size_bins/5/label": "\u2265200"
       },
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 0.013164310092637738
     },
     "evo_rate_small": {
@@ -1138,7 +982,7 @@
         "/modalities/patristic/group_size_bins/1/label": "10\u201319"
       },
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 0.11266792611251049
     },
     "excluded_enough_sequences_but_too_few_species": {
@@ -1164,30 +1008,6 @@
       "source": "audit.json",
       "source_sha256": "32fe9299e6a3fbe374ab0add3a8630c4419b72c7c3fefa07dbf3a831433dcffa",
       "value": 15
-    },
-    "families_has_flags": {
-      "display": "7,013",
-      "format": "integer",
-      "pointer": "/families/states/has_flags",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 7013
-    },
-    "families_not_eligible": {
-      "display": "7,741",
-      "format": "integer",
-      "pointer": "/families/states/not_eligible",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 7741
-    },
-    "families_scored_no_flags": {
-      "display": "590",
-      "format": "integer",
-      "pointer": "/families/states/scored_no_flags",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 590
     },
     "fc_eligible": {
       "display": "691,591",
@@ -1402,7 +1222,7 @@
       "format": "integer",
       "pointer": "/any_flagged/memberships",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 77116
     },
     "flagged_ogs": {
@@ -1410,7 +1230,7 @@
       "format": "integer",
       "pointer": "/any_flagged/families",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 7013
     },
     "flagged_parents": {
@@ -1418,7 +1238,7 @@
       "format": "integer",
       "pointer": "/any_flagged/parent_memberships",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 70206
     },
     "gate_excluded": {
@@ -1458,7 +1278,7 @@
       "format": "integer",
       "pointer": "/jointly_scored/memberships",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 691591
     },
     "minimum_sequences": {
@@ -1482,7 +1302,7 @@
       "format": "integer",
       "pointer": "/multi_flag/collapsed_memberships",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 16485
     },
     "noveltree_families": {
@@ -1549,144 +1369,12 @@
       "source_sha256": "ab6b15e1a09981e50f8226c7a8b95c44937696ab9d526947c619a60ca6b965b6",
       "value": 564
     },
-    "pairs0_divergent_properties": {
-      "display": "120",
-      "format": "integer",
-      "pointer": "/cases/0/divergent_properties",
-      "requires": {
-        "/cases/0/og": "OG0008002"
-      },
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 120
-    },
-    "pairs0_eligible_pairs": {
-      "display": "1,176",
-      "format": "integer",
-      "pointer": "/cases/0/eligible_pairs",
-      "requires": {
-        "/cases/0/og": "OG0008002"
-      },
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 1176
-    },
-    "pairs0_retained_properties": {
-      "display": "0",
-      "format": "integer",
-      "pointer": "/cases/0/retained_properties",
-      "requires": {
-        "/cases/0/og": "OG0008002"
-      },
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 0
-    },
-    "pairs1_divergent_properties": {
-      "display": "23",
-      "format": "integer",
-      "pointer": "/cases/1/divergent_properties",
-      "requires": {
-        "/cases/1/og": "OG0008006"
-      },
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 23
-    },
-    "pairs1_eligible_pairs": {
-      "display": "351",
-      "format": "integer",
-      "pointer": "/cases/1/eligible_pairs",
-      "requires": {
-        "/cases/1/og": "OG0008006"
-      },
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 351
-    },
-    "pairs1_retained_properties": {
-      "display": "0",
-      "format": "integer",
-      "pointer": "/cases/1/retained_properties",
-      "requires": {
-        "/cases/1/og": "OG0008006"
-      },
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 0
-    },
-    "pairs2_divergent_properties": {
-      "display": "0",
-      "format": "integer",
-      "pointer": "/cases/2/divergent_properties",
-      "requires": {
-        "/cases/2/og": "OG0008601"
-      },
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 0
-    },
-    "pairs2_eligible_pairs": {
-      "display": "300",
-      "format": "integer",
-      "pointer": "/cases/2/eligible_pairs",
-      "requires": {
-        "/cases/2/og": "OG0008601"
-      },
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 300
-    },
-    "pairs2_retained_properties": {
-      "display": "6",
-      "format": "integer",
-      "pointer": "/cases/2/retained_properties",
-      "requires": {
-        "/cases/2/og": "OG0008601"
-      },
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 6
-    },
-    "pairs3_divergent_properties": {
-      "display": "16",
-      "format": "integer",
-      "pointer": "/cases/3/divergent_properties",
-      "requires": {
-        "/cases/3/og": "OG0009012"
-      },
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 16
-    },
-    "pairs3_eligible_pairs": {
-      "display": "435",
-      "format": "integer",
-      "pointer": "/cases/3/eligible_pairs",
-      "requires": {
-        "/cases/3/og": "OG0009012"
-      },
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 435
-    },
-    "pairs3_retained_properties": {
-      "display": "0",
-      "format": "integer",
-      "pointer": "/cases/3/retained_properties",
-      "requires": {
-        "/cases/3/og": "OG0009012"
-      },
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 0
-    },
     "patristic_flagged": {
       "display": "32,939",
       "format": "integer",
       "pointer": "/modalities/patristic/flagged/memberships",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 32939
     },
     "patristic_flags_z3": {
@@ -1694,7 +1382,7 @@
       "format": "integer",
       "pointer": "/modalities/patristic/sensitivity/3.0/flagged",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 42554
     },
     "patristic_flags_z4": {
@@ -1702,7 +1390,7 @@
       "format": "integer",
       "pointer": "/modalities/patristic/sensitivity/4.0/flagged",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 26166
     },
     "patristic_original_only": {
@@ -1710,7 +1398,7 @@
       "format": "integer",
       "pointer": "/modalities/patristic/scale_comparison/original_only",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 7515
     },
     "patristic_scored": {
@@ -1718,7 +1406,7 @@
       "format": "integer",
       "pointer": "/modalities/patristic/scored/memberships",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 714503
     },
     "phy_lowdisp": {
@@ -1726,7 +1414,7 @@
       "format": "integer",
       "pointer": "/modalities/patristic/low_dispersion/flagged",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 779
     },
     "phy_rescaled_only": {
@@ -1734,7 +1422,7 @@
       "format": "integer",
       "pointer": "/modalities/patristic/scale_comparison/rescaled_only",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 3
     },
     "physchem_flagged": {
@@ -1742,7 +1430,7 @@
       "format": "integer",
       "pointer": "/modalities/physchem/flagged/memberships",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 14210
     },
     "physchem_flags_z3": {
@@ -1750,7 +1438,7 @@
       "format": "integer",
       "pointer": "/modalities/physchem/sensitivity/3.0/flagged",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 22324
     },
     "physchem_flags_z4": {
@@ -1758,7 +1446,7 @@
       "format": "integer",
       "pointer": "/modalities/physchem/sensitivity/4.0/flagged",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 9185
     },
     "physchem_original_only": {
@@ -1766,7 +1454,7 @@
       "format": "integer",
       "pointer": "/modalities/physchem/scale_comparison/original_only",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 0
     },
     "physchem_scored": {
@@ -1774,7 +1462,7 @@
       "format": "integer",
       "pointer": "/modalities/physchem/scored/memberships",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 691663
     },
     "pipeline_commit": {
@@ -2062,7 +1750,7 @@
       "format": "integer",
       "pointer": "/modalities/structural/flagged/memberships",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 49453
     },
     "structural_flags_z3": {
@@ -2070,7 +1758,7 @@
       "format": "integer",
       "pointer": "/modalities/structural/sensitivity/3.0/flagged",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 59776
     },
     "structural_flags_z4": {
@@ -2078,7 +1766,7 @@
       "format": "integer",
       "pointer": "/modalities/structural/sensitivity/4.0/flagged",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 41808
     },
     "structural_original_only": {
@@ -2086,7 +1774,7 @@
       "format": "integer",
       "pointer": "/modalities/structural/scale_comparison/original_only",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 20341
     },
     "structural_scored": {
@@ -2094,7 +1782,7 @@
       "format": "integer",
       "pointer": "/modalities/structural/scored/memberships",
       "source": "outliers.json",
-      "source_sha256": "b3ed0632b42453eb5d7f24f275609429c55b6560f73e0539af75b83490894927",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 695167
     },
     "submitted": {
@@ -2105,232 +1793,29 @@
       "source_sha256": "32fe9299e6a3fbe374ab0add3a8630c4419b72c7c3fefa07dbf3a831433dcffa",
       "value": 16530
     },
-    "summary_contrast_eligible_sequence_structure_pairs": {
-      "display": "1,888",
-      "format": "integer",
-      "pointer": "/observation_summary/pair_patterns/divergent_properties/eligible_sequence_structure_pairs",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 1888
-    },
-    "summary_contrast_families": {
-      "display": "3",
-      "format": "integer",
-      "pointer": "/observation_summary/pair_patterns/divergent_properties/families",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 3
-    },
-    "summary_contrast_gravy_kyte_doolittle_max": {
-      "display": "0.168",
-      "format": "decimal3",
-      "pointer": "/observation_summary/pair_patterns/divergent_properties/absolute_differences/gravy_kyte_doolittle/max",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 0.16804611971353356
-    },
-    "summary_contrast_gravy_kyte_doolittle_median": {
-      "display": "0.057",
-      "format": "decimal3",
-      "pointer": "/observation_summary/pair_patterns/divergent_properties/absolute_differences/gravy_kyte_doolittle/median",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 0.056920427050155153
-    },
-    "summary_contrast_isoelectric_point_max": {
-      "display": "1.046",
-      "format": "decimal3",
-      "pointer": "/observation_summary/pair_patterns/divergent_properties/absolute_differences/isoelectric_point/max",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 1.046121597290039
-    },
-    "summary_contrast_isoelectric_point_median": {
-      "display": "0.019",
-      "format": "decimal3",
-      "pointer": "/observation_summary/pair_patterns/divergent_properties/absolute_differences/isoelectric_point/median",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 0.018695831298828125
-    },
-    "summary_contrast_member_domains": {
-      "display": "78",
-      "format": "integer",
-      "pointer": "/observation_summary/pair_patterns/divergent_properties/member_domains",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 78
-    },
-    "summary_contrast_pairs": {
-      "display": "159",
-      "format": "integer",
-      "pointer": "/observation_summary/pair_patterns/divergent_properties/pairs",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 159
-    },
-    "summary_example_identity": {
-      "display": "96.9%",
-      "format": "percentage1",
-      "pointer": "/cases/0/examples/divergent_properties/0/shorter_identity",
-      "requires": {
-        "/cases/0/examples/divergent_properties/0/acc_a": "A0A2J5HKR1",
-        "/cases/0/examples/divergent_properties/0/acc_b": "A0A5N5WQN2",
-        "/cases/0/og": "OG0008002"
-      },
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 0.96875
-    },
-    "summary_example_pi": {
-      "display": "0.88",
-      "format": "decimal2",
-      "pointer": "/cases/0/examples/divergent_properties/0/isoelectric_point_abs_difference",
-      "requires": {
-        "/cases/0/examples/divergent_properties/0/acc_a": "A0A2J5HKR1",
-        "/cases/0/examples/divergent_properties/0/acc_b": "A0A5N5WQN2",
-        "/cases/0/og": "OG0008002"
-      },
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 0.8779918670654299
-    },
-    "summary_example_tm": {
-      "display": "0.998",
-      "format": "decimal3",
-      "pointer": "/cases/0/examples/divergent_properties/0/tm_avg",
-      "requires": {
-        "/cases/0/examples/divergent_properties/0/acc_a": "A0A2J5HKR1",
-        "/cases/0/examples/divergent_properties/0/acc_b": "A0A5N5WQN2",
-        "/cases/0/og": "OG0008002"
-      },
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 0.9978993628250841
-    },
     "summary_jointly_scored_flagged": {
       "display": "73,921",
       "format": "integer",
-      "pointer": "/observation_summary/screening/jointly_scored_flagged",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
+      "pointer": "/screen_overlap/jointly_scored_flagged",
+      "source": "outliers.json",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 73921
     },
     "summary_jointly_scored_single_flag": {
       "display": "57,560",
       "format": "integer",
-      "pointer": "/observation_summary/screening/jointly_scored_single_flag",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
+      "pointer": "/screen_overlap/jointly_scored_single_flag",
+      "source": "outliers.json",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 57560
-    },
-    "summary_patristic_percent": {
-      "display": "4.6",
-      "format": "decimal1",
-      "pointer": "/observation_summary/screening/screens/patristic/flagged_percent",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 4.610057620471853
-    },
-    "summary_physchem_percent": {
-      "display": "2.1",
-      "format": "decimal1",
-      "pointer": "/observation_summary/screening/screens/physchem/flagged_percent",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 2.0544687224847937
-    },
-    "summary_retention_eligible_sequence_structure_pairs": {
-      "display": "23",
-      "format": "integer",
-      "pointer": "/observation_summary/pair_patterns/retained_properties/eligible_sequence_structure_pairs",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 23
-    },
-    "summary_retention_families": {
-      "display": "1",
-      "format": "integer",
-      "pointer": "/observation_summary/pair_patterns/retained_properties/families",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 1
-    },
-    "summary_retention_gravy_kyte_doolittle_max": {
-      "display": "0.104",
-      "format": "decimal3",
-      "pointer": "/observation_summary/pair_patterns/retained_properties/absolute_differences/gravy_kyte_doolittle/max",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 0.10427439532944119
-    },
-    "summary_retention_gravy_kyte_doolittle_median": {
-      "display": "0.035",
-      "format": "decimal3",
-      "pointer": "/observation_summary/pair_patterns/retained_properties/absolute_differences/gravy_kyte_doolittle/median",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 0.03458305351643008
-    },
-    "summary_retention_isoelectric_point_max": {
-      "display": "0.943",
-      "format": "decimal3",
-      "pointer": "/observation_summary/pair_patterns/retained_properties/absolute_differences/isoelectric_point/max",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 0.9427314758300787
-    },
-    "summary_retention_isoelectric_point_median": {
-      "display": "0.493",
-      "format": "decimal3",
-      "pointer": "/observation_summary/pair_patterns/retained_properties/absolute_differences/isoelectric_point/median",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 0.49344768524170046
-    },
-    "summary_retention_member_domains": {
-      "display": "7",
-      "format": "integer",
-      "pointer": "/observation_summary/pair_patterns/retained_properties/member_domains",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 7
-    },
-    "summary_retention_pairs": {
-      "display": "6",
-      "format": "integer",
-      "pointer": "/observation_summary/pair_patterns/retained_properties/pairs",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 6
-    },
-    "summary_retention_strict_pairs": {
-      "display": "0",
-      "format": "integer",
-      "pointer": "/cases/2/sensitivity/2/retained_properties",
-      "requires": {
-        "/cases/2/og": "OG0008601",
-        "/cases/2/sensitivity/2/tm_min": 0.9
-      },
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 0
     },
     "summary_single_flag_percent": {
       "display": "77.9",
       "format": "decimal1",
-      "pointer": "/observation_summary/screening/single_flag_percent",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
+      "pointer": "/screen_overlap/single_flag_percent",
+      "source": "outliers.json",
+      "source_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
       "value": 77.86691197359343
-    },
-    "summary_structural_percent": {
-      "display": "7.1",
-      "format": "decimal1",
-      "pointer": "/observation_summary/screening/screens/structural/flagged_percent",
-      "source": "downstream.json",
-      "source_sha256": "1c64fc01a8246d0ed5343ce265884285b2cc925d75bbc7e8eadf50ffa04b5dc2",
-      "value": 7.113830201951473
     },
     "unassigned_protein_ids": {
       "display": "39,372",
@@ -2451,7 +1936,7 @@
       "value": 15.170397504083171
     }
   },
-  "config_sha256": "71b71666cf76bb92a37a334bee7cf9bcda7b3ffff2d883dc0d34e81690432ee8",
+  "config_sha256": "b05a85ca54bd9ee48c4d091fdc1dfa5489a71dc3868d8bf5f014e0660094e3f4",
   "figures": [
     {
       "asset": "noveltree-species-sampling",
@@ -2471,7 +1956,7 @@
       },
       "label": "Figure 2",
       "main": true,
-      "manifest_sha256": "8f88b4662a2d496b96377f90e00e2d7877eafad8ef90af5851355f50914b1ce1",
+      "manifest_sha256": "978531f947612f2cf92aad41e1b9951ff41a4774d9f430cdb767d8243876c7e2",
       "stage": "noveltree"
     },
     {
@@ -2492,7 +1977,7 @@
       },
       "label": "Figure 3",
       "main": true,
-      "manifest_sha256": "ce03dd4936b17237c300fefc1f20e16d22e974cf0a6ae9fc14e3512b10551e53",
+      "manifest_sha256": "67577f0af5dc48f8025449d83ad0d726d25410883b188c81aa5bece32ed60827",
       "stage": "coverage"
     },
     {
@@ -2513,7 +1998,7 @@
       },
       "label": "Figure 4",
       "main": true,
-      "manifest_sha256": "9b0dff2ea1669aef1a9ce5f5c05f80ac8e952847191027245bc63e0694021477",
+      "manifest_sha256": "bcdb57d856935d7710429a8d720db8349a1d85d5f60d7d996cdcc3ab994221fe",
       "stage": "outlier"
     },
     {
@@ -2534,7 +2019,7 @@
       },
       "label": "Figure 5",
       "main": true,
-      "manifest_sha256": "aabcc1956fa3418e8e61fd40e89f083092f3bc504c305be0a9daf1573ed95aea",
+      "manifest_sha256": "8b8867a86da841a175ade4bb10c94e5ba06979dfdf4f53168fee1f47950a5aa6",
       "stage": "case"
     },
     {
@@ -2555,7 +2040,7 @@
       },
       "label": "Figure 6",
       "main": true,
-      "manifest_sha256": "68ed95859eb42aa4fdaf4e3516c270c7110fbfc9df719cd0a61ad7adccfd6094",
+      "manifest_sha256": "f2b0dcdac353371ac4f694b06d6782be0e946182f90cd3f451425f6b2017f280",
       "stage": "fullcontext"
     },
     {
@@ -2576,7 +2061,7 @@
       },
       "label": "Figure 7",
       "main": true,
-      "manifest_sha256": "3d272768ef4b366db2e9a5d9ed1c407a06c6dd5c5a797854461dfd0bdd8decee",
+      "manifest_sha256": "e71caf6d3f30c3826c31f4d49058e2020670d69ef47451d7c3fdad4d008e561b",
       "stage": "cohort"
     },
     {
@@ -2597,7 +2082,7 @@
       },
       "label": "Figure 8",
       "main": true,
-      "manifest_sha256": "59e73addce620c2aa21ee7e581cb1b1fc037b2f35140adf838cd3292a8c2bb60",
+      "manifest_sha256": "0994ff6be8d89cd766fce3129db84032e1722fffa1ceff65c7a645d3c181b7ad",
       "stage": "repeatedtaxa"
     }
   ],
@@ -2615,13 +2100,6 @@
     "case-property-ranks",
     "case-domain-architecture",
     "case-tree-structure",
-    "family-domain-upset",
-    "case-cross-level-pairs",
-    "cohort-comparison-coverage",
-    "pair-rule-checks",
-    "checked-pair-properties",
-    "domain-context-contrast",
-    "domain-full-cohort-summary",
     "repeated-taxa-sampling"
   ],
   "schema_version": 1

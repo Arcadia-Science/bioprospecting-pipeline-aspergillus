@@ -266,13 +266,11 @@ def test_committed_pair_snapshots_evidence_and_figures_reconcile():
         assert outside["reconstructed_full_gravy"] == pytest.approx(
             r["values"]["full"]["gravy_kyte_doolittle"]
         )
-    manifest = json.loads((root / "manifests/pair_figures.json").read_text())
+    manifest = json.loads((root / "manifests/pair_evidence.json").read_text())
     assert manifest["stats_sha256"] == sha256(root / "stats/pairs.json")
     assert manifest["context_stats_sha256"] == sha256(root / "stats/context.json")
     for name, digest in manifest["code"].items():
         assert sha256(root / "src" / name) == digest
-    for name, record in manifest["figure_files"].items():
-        assert sha256(root / "figures" / name) == record["sha256"]
 
 
 def test_context_exports_properties_once_and_enforces_parent_cohorts(tmp_path, monkeypatch):
