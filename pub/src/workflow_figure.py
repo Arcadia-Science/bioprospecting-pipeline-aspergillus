@@ -3,6 +3,7 @@
 from .style import BACKGROUND, BASE_DPI, BODY_SIZE, COLORS, INK, arcadia_style
 
 WIDTH, HEIGHT = 1000, 860
+ANALYSIS_ROW_SPACING = 52
 WORKFLOW_EXPORT = "figures/WORKFLOW.png"
 WORKFLOW_MANIFEST = "manifests/workflow_figures.json"
 
@@ -120,7 +121,7 @@ def screen_pills(ax, x, y, width, style):
             ("Structural similarity", "TM-align", "screen_structural"),
         )
     ):
-        top = y + 52 * index
+        top = y + ANALYSIS_ROW_SPACING * index
         ax.add_patch(
             FancyBboxPatch(
                 (x, top),
@@ -222,41 +223,45 @@ def draw_workflow(path):
     branch_top = 370
     branch_bottom = 570
     branch_height = branch_bottom - branch_top
+    first_row = branch_top + 38
     connector(ax, (629, 333), (629, 351), arrow=False)
     connector(ax, (311.5, 351), (852, 351), arrow=False)
     for x in (311.5, 580.5, 852):
         connector(ax, (x, 351), (x, branch_top))
     card(ax, 185, branch_top, 253, branch_height, "Compare protein domains", title_at_top=True)
-    screen_pills(ax, 202.5, 408, 218, style)
-    card(
-        ax,
-        453,
-        branch_top,
-        255,
-        branch_height,
-        "Compare whole proteins\n(full mode)",
+    screen_pills(ax, 202.5, first_row, 218, style)
+    for left, width, title, analyses in (
         (
-            "Original and dated\ntree distances",
-            "Physicochemistry\n(Isolation Forest)",
-            "Structural and sequence\nsimilarity",
+            453,
+            255,
+            "Compare whole proteins\n(full mode)",
+            (
+                "Original and dated\ntree distances",
+                "Physicochemistry\n(Isolation Forest)",
+                "Structural and sequence\nsimilarity",
+            ),
         ),
-        spacing=44,
-    )
-    card(
-        ax,
-        724,
-        branch_top,
-        256,
-        branch_height,
-        "Additional analyses",
         (
-            "Compare domain trees with\nfamily trees",
-            "Check alignment complexity",
-            "Find variable residues across\ndomains",
-            "Align structures by shared\ndomain or full protein",
+            724,
+            256,
+            "Additional analyses",
+            (
+                "Compare domain trees with\nfamily trees",
+                "Check alignment complexity",
+                "Find variable residues across\ndomains",
+            ),
         ),
-        spacing=38,
-    )
+    ):
+        card(ax, left, branch_top, width, branch_height, title, title_at_top=True)
+        for index, label in enumerate(analyses):
+            ax.text(
+                left + 15,
+                first_row + 24 + ANALYSIS_ROW_SPACING * index,
+                label,
+                va="center",
+                color=INK,
+                zorder=4,
+            )
 
     database(ax, 185, 610, 158, "UniProt\nannotations")
     card(ax, 357, 610, 293, 46, "Join domain flags (modified z ≥ 3.5)")
