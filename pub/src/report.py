@@ -51,6 +51,9 @@ body { font-size: 18px; }
 figure { overflow-x: auto; }
 figure:focus-visible { outline: 2px solid #2B66A2; }
 figure img { min-width: 1000px; }
+#figure-pair-decoupling img {
+  display: block; width: 100%; min-width: 0; max-width: 1000px; height: auto;
+}
 figcaption { font-size: 16px; }
 @media print { figure img { min-width: 0; } }
 """
@@ -421,7 +424,7 @@ def assemble(root, config, lock, stats, data, stages, css):
     from . import style
 
     versions = {"python": platform.python_version()}
-    for package in ("fonttools", "matplotlib", "PyYAML"):
+    for package in ("arcadia-pycolor", "fonttools", "matplotlib", "PyYAML"):
         try:
             versions[package] = importlib.metadata.version(package)
         except importlib.metadata.PackageNotFoundError:

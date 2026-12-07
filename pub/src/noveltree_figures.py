@@ -15,21 +15,7 @@ def make_figures(directory: Path, config: dict, stats: dict, data: dict, annotat
     import matplotlib.pyplot as plt
 
     # Fixed metadata and SVG IDs make rebuilds stable within the recorded environment.
-    plt.rcParams.update(
-        {
-            "svg.hashsalt": "aspergillus-noveltree-v1",
-            "svg.fonttype": "none",
-            "pdf.fonttype": 42,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-            "font.size": 15,
-            "axes.labelsize": 15,
-            "axes.titlesize": 15,
-            "xtick.labelsize": 14.5,
-            "ytick.labelsize": 14.5,
-            "legend.fontsize": 15,
-        }
-    )
+    plt.rcParams["svg.hashsalt"] = "aspergillus-noveltree-v1"
     # The family-size landscape is drawn in the dataset overview (overview_figure.py);
     # here we only confirm that every family enters each cohort exactly once.
     bin_sums = {

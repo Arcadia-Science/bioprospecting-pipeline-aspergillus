@@ -10,7 +10,7 @@ from aspergillus_bioutility.lib import peripherality_common, structural_peripher
 from .plot_export import figure_provenance, save
 from .repeated_taxa import LENGTH_MEASURES, PROPERTIES, analyze
 from .sources import write_json
-from .style import arcadia_style
+from .style import COLORS, arcadia_style
 
 FIGURE = "repeated-taxa-agreement"
 DISPLAY = {
@@ -128,7 +128,14 @@ def draw_agreement(fig, stats, style):
             for y, within, compare in points:
                 ax.plot([within, compare], [y, y], color=reference_color, ls=":", lw=1.4)
                 ax.plot(
-                    compare, y, marker="s", ms=6, mfc="white", color=reference_color, clip_on=False
+                    compare,
+                    y,
+                    marker="s",
+                    ms=6,
+                    mfc=COLORS["White"],
+                    mew=0.75,
+                    color=reference_color,
+                    clip_on=False,
                 )
                 ax.plot(within, y, marker="o", ms=6, color=within_color, clip_on=False)
 
@@ -145,7 +152,8 @@ def draw_agreement(fig, stats, style):
                 [],
                 [],
                 marker="s",
-                mfc="white",
+                mfc=COLORS["White"],
+                mew=0.75,
                 color=reference_color,
                 linestyle="none",
                 label="Reference (see panel headings)",

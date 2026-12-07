@@ -6,6 +6,8 @@ import re
 import xml.etree.ElementTree as ET
 
 import pytest
+from arcadia_pycolor import colors
+from arcadia_pycolor.style_defaults import ARCADIA_MATPLOTLIB_RC_PARAMS
 from PIL import Image
 
 from pub.src import style
@@ -24,12 +26,17 @@ def test_bundled_assets_match_recorded_sources():
         hashlib.sha256(palette).hexdigest()
         == provenance["files"]["reports/assets/style-guide-reference.json"]
     )
+    assert style.COLORS == {
+        name: str(getattr(colors, name.lower())) for name in json.loads(palette)["core_colours"]
+    }
 
 
 def test_export_contract(tmp_path):
     style.arcadia_style()
     import matplotlib.pyplot as plt
 
+    for key in ("axes.edgecolor", "axes.prop_cycle", "xtick.major.size", "legend.fontsize"):
+        assert plt.rcParams[key] == ARCADIA_MATPLOTLIB_RC_PARAMS[key]
     fig, ax = plt.subplots()
     ax.plot([0, 1], [1, 2])
     ax.set(xlabel="Domain value", ylabel="Full value", title="A  Example & comparison")

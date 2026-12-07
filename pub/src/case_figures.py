@@ -64,15 +64,9 @@ def make_case_figures(directory, stats, datasets, evidence, *, attribution):
     plt.rcParams.update(
         {
             "svg.hashsalt": "aspergillus-cases-v1",
-            "svg.fonttype": "none",
-            "pdf.fonttype": 42,
-            "font.size": 15,
-            "axes.titlesize": 15,
-            "axes.labelsize": 15,
-            "xtick.labelsize": 14.5,
-            "ytick.labelsize": 14.5,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
+            # Keep axis labels and the adjacent legend and violin titles apart.
+            "axes.labelpad": 4,
+            "axes.titlepad": 6,
         }
     )
     colors = {
@@ -90,7 +84,7 @@ def make_case_figures(directory, stats, datasets, evidence, *, attribution):
                 linestyle="",
                 markersize=np.sqrt(marker_size(k)),
                 markerfacecolor=colors[k],
-                markeredgecolor=style["neutral_dark"] if k == "focal" else "white",
+                markeredgecolor=style["neutral_dark"] if k == "focal" else COLORS["White"],
                 markeredgewidth=MARKER_EDGE_WIDTH,
                 label=label,
             )
@@ -128,6 +122,7 @@ def make_case_figures(directory, stats, datasets, evidence, *, attribution):
             bbox_to_anchor=(0.5, 0.824),
             ncol=5,
             frameon=False,
+            borderaxespad=0.5,
             columnspacing=0.9,
             handletextpad=0.4,
         )
@@ -150,7 +145,7 @@ def make_case_figures(directory, stats, datasets, evidence, *, attribution):
                     # Lime needs a dark edge on parchment.
                     edgecolors=WORKED_LENGTH_COLOR
                     if warning
-                    else (style["neutral_dark"] if role == "focal" else "white"),
+                    else (style["neutral_dark"] if role == "focal" else COLORS["White"]),
                     linewidths=MARKER_EDGE_WIDTH,
                     zorder=2 if role == "background" else 3,
                 )

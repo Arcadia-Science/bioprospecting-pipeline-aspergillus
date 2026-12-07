@@ -5,14 +5,15 @@
     "coverage.py": "ccd6598196bca93389ab9f6e385c69ab6f087d1e94302e8809e8791de41f53f4",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "fb3c63269fe4d0f9191da729934c140307a72d50411fe681b1e1fb16b242cf49",
+    "plot_export.py": "1f0bbb6b60737af888ee22da81f63a4180c5120d866cedbd1acb8e4dd4848304",
     "repeated_taxa.py": "4ddb13e35b3803825f47079fe5f306e985e7e0adc51317c650b877f5dae4f600",
     "repeated_taxa_pilot.py": "ba98129af9c98493ed06d6067ad3ac8289a0c1c49524ffc074e0ed291720dc00",
-    "repeated_taxa_report.py": "15d88449f62161ac5b000d182b85ffd96d57646d034bbc992487ef7f75626fe2",
+    "repeated_taxa_report.py": "9551cce5b01913b994a602b75017abf57fdd7623f0eb15393fed982bc0a72895",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2"
+    "style.py": "e9c398d65baabbdbe4fd4658540b4aefc43141bf2ef76f910303ecd94ae8af28"
   },
   "environment": {
+    "arcadia-pycolor": "0.8.0",
     "biopython": "1.86",
     "fonttools": "4.63.0",
     "matplotlib": "3.10.8",
@@ -26,16 +27,16 @@
   },
   "figure_files": {
     "AGREEMENT.pdf": {
-      "bytes": 32125,
-      "sha256": "5fe3b88313b19d4b374bcd540c8ae7a8c710527a6b979588517c4dcbf9e3aafc"
+      "bytes": 98646,
+      "sha256": "5e7d2462271991fc59825c2d3f78923461cb5be8ee8f7e76aa50ab5e207ef0f6"
     },
     "AGREEMENT.png": {
-      "bytes": 79471,
-      "sha256": "9070e0e7eb9ebaf41a6b68c160d039e7c0881305f69c9c1e915b1c6dd89278e9"
+      "bytes": 80003,
+      "sha256": "795b037b6a153fdd281f38bfdae4ddbcca78928beb89beef37e5d1998b035055"
     },
     "AGREEMENT.svg": {
-      "bytes": 108269,
-      "sha256": "687f489f7a098ea1c386db3c191bd245b7f5a9f9fc1f7a76ab47550563ce4fa1"
+      "bytes": 107781,
+      "sha256": "6619cbcd7bfbc686ca0e72d2e43b46525d55031b1bf01b32b8ce519ecc7f8778"
     }
   },
   "font_sha256": {
@@ -60,7 +61,7 @@
     "aspergillus_bioutility.lib.peripherality_common": "e8fa11a6a300106aed3a848861171c3847c60f51c3161807ddaaac71cf261379",
     "aspergillus_bioutility.lib.structural_peripherality": "05844ce0914845cbea7d8a83d2b1b768203ebaa0658b049e56c9bebcf9948a15"
   },
-  "shared_style_sha256": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2",
+  "shared_style_sha256": "e9c398d65baabbdbe4fd4658540b4aefc43141bf2ef76f910303ecd94ae8af28",
   "stats_sha256": "9882a05cc990572543abcfb0e45a28f775a959e5a69ddf31751d66a222216c6e",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",

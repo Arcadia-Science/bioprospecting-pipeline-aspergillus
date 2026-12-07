@@ -4,12 +4,13 @@
     "coverage.py": "ccd6598196bca93389ab9f6e385c69ab6f087d1e94302e8809e8791de41f53f4",
     "coverage_report.py": "cea6fcd2a579202b7071e0ef8e60199e3fb40eb896e497ed0bdaadb8d4500c7d",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
-    "overview_figure.py": "9674c3feb8eebfdbd6c9131ecc6b248124c5669eaf5d243fcb24c27dc601605c",
-    "plot_export.py": "fb3c63269fe4d0f9191da729934c140307a72d50411fe681b1e1fb16b242cf49",
+    "overview_figure.py": "8d5dba0c20640f5f674a8b2e6217adb28273b13e099a927f7df435cb8467a691",
+    "plot_export.py": "1f0bbb6b60737af888ee22da81f63a4180c5120d866cedbd1acb8e4dd4848304",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2"
+    "style.py": "e9c398d65baabbdbe4fd4658540b4aefc43141bf2ef76f910303ecd94ae8af28"
   },
   "environment": {
+    "arcadia-pycolor": "0.8.0",
     "biopython": "1.86",
     "fonttools": "4.63.0",
     "matplotlib": "3.10.8",
@@ -19,16 +20,16 @@
   },
   "figure_files": {
     "COVERAGE.pdf": {
-      "bytes": 34854,
-      "sha256": "17ce2fba4b5a78dc9bad78f9d9d88879f0b08cc9e3de0d1a7af19fc517b18b16"
+      "bytes": 145069,
+      "sha256": "febd3185455b1ebf394173c6506db60716664e56ba9b8cfe5b818a64d28da471"
     },
     "COVERAGE.png": {
-      "bytes": 144827,
-      "sha256": "6f317fc9cea23a109cd7e4ae8b87d97e064eba694be6603d4e75eef3f7e4d87a"
+      "bytes": 146364,
+      "sha256": "e9e405fccde726ec29cfe98b3d5c89b710e033e0f41d9ac0ebf8f3484cd87de4"
     },
     "COVERAGE.svg": {
-      "bytes": 210175,
-      "sha256": "37837ef386205fd87b92885e84c4301f606d093ea7f86fe1c5089707d8b8a178"
+      "bytes": 206412,
+      "sha256": "c41ac5e60ca1fd7d6145e5c0583202fdb4b573bc291bd1ca2a623d9f70a30c99"
     }
   },
   "font_sha256": {
@@ -50,7 +51,7 @@
     "asp_core.artifacts": "16c4767639e2408d223c195ebcfebae40244273f7ac2e9d275e6a9522336b0b9",
     "asp_core.context": "bc5ddef83867ef437b33502c225644093a1e72d977ad56cca4932d57abc58c0f"
   },
-  "shared_style_sha256": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2",
+  "shared_style_sha256": "e9c398d65baabbdbe4fd4658540b4aefc43141bf2ef76f910303ecd94ae8af28",
   "source_lock_sha256": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
   "stats_sha256": "ab6b15e1a09981e50f8226c7a8b95c44937696ab9d526947c619a60ca6b965b6",
   "style_assets": {
