@@ -48,7 +48,9 @@ def card_background(ax, x, y, width, height):
     )
 
 
-def card(ax, x, y, width, height, title, lines=(), *, spacing=22, title_at_top=False):
+def card(
+    ax, x, y, width, height, title, lines=(), *, spacing=22, title_at_top=False, weight="semibold"
+):
     card_background(ax, x, y, width, height)
     title_at_top = title_at_top or bool(lines)
     title_y = y + 11 if title_at_top else y + height / 2
@@ -57,7 +59,7 @@ def card(ax, x, y, width, height, title, lines=(), *, spacing=22, title_at_top=F
         title_y,
         title,
         fontsize=BODY_SIZE,
-        weight="semibold",
+        weight=weight,
         ha="left" if title_at_top else "center",
         va="top" if title_at_top else "center",
         color=INK,
@@ -264,7 +266,9 @@ def draw_workflow(path):
             )
 
     database(ax, 185, 610, 158, "UniProt\nannotations")
-    card(ax, 357, 610, 293, 46, r"Join domain flags (modified $\mathit{z}$ ≥ 3.5)")
+    card(
+        ax, 357, 610, 293, 46, r"Join domain flags (modified $\mathit{z}$ ≥ 3.5)", weight="regular"
+    )
     card(ax, 670, 610, 310, 46, "Save analyses and coverage")
     connector(ax, (311.5, 570), (311.5, 590), (503.5, 590), (503.5, 610))
     connector(ax, (343, 633), (357, 633))
