@@ -781,21 +781,21 @@
       "asset": "noveltree-species-sampling",
       "files": {
         "PHYLOGENY.pdf": {
-          "bytes": 195633,
-          "sha256": "911a150177c28dfa2a1899e4d2a738b01ee9567a616abeb37dd985fb039fc622"
+          "bytes": 195799,
+          "sha256": "5826d270da97151a9a9c7d350da261ddcbad15c7562ab48d42045ea428c8a462"
         },
         "PHYLOGENY.png": {
-          "bytes": 364109,
-          "sha256": "998160256e16ea896265babe5eb155e63e3eb06e45f21eac1eefb6416238c911"
+          "bytes": 364296,
+          "sha256": "7d8a741c4609a0f6d15c294b9323ace1d8a04f4bdc251731d089840057fa0778"
         },
         "PHYLOGENY.svg": {
-          "bytes": 279603,
-          "sha256": "5ea0b99d6182dfd0ccd16042d9ba93fc5a5e6d47ca845c4a13adf29fd35f3734"
+          "bytes": 279710,
+          "sha256": "6f08f8a1f4e2f89629df4a4f4ab80700e2f9cf1a17ede635a1ffdc0b2c870bfd"
         }
       },
       "label": "Figure 2",
       "main": true,
-      "manifest_sha256": "3a828088721885b799cf5c9baf20b1445fc853a63acb6f1746f446e0fa382d86",
+      "manifest_sha256": "96fb4f2b1787c9cc256cce22462770ecd6efad07a1b1cf6f0bf0d22e065de87a",
       "stage": "noveltree"
     },
     {

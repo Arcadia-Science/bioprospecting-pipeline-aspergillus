@@ -97,6 +97,7 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
     n = len(tips)
     all_tips = frozenset(t.name for t in tips)
     canvas_height = HEIGHTS[FIGURE]
+    axes_bottom = 100 / canvas_height
     fig = plt.figure(figsize=(1000 / BASE_DPI, canvas_height / BASE_DPI))
     grid = fig.add_gridspec(
         1,
@@ -106,14 +107,14 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
         left=0.012,
         right=0.988,
         top=1 - 40 / canvas_height,
-        bottom=100 / canvas_height,
+        bottom=axes_bottom,
     )
     ax_a, ax_b, ax_sec, ax_prot = (fig.add_subplot(grid[0, i]) for i in range(4))
     for ax, left_pad, right_pad in (
         (ax_a, 0.008, 0.010),
         (ax_b, 0.010, 0.007),
         (ax_sec, -0.006, 0.010),
-        (ax_prot, 0.016, 0.007),
+        (ax_prot, 0.002, 0.021),
     ):
         left, bottom, width, height = ax.get_position().bounds
         ax.set_position([left + left_pad, bottom, width - left_pad - right_pad, height])
@@ -221,10 +222,14 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
     legend_top = 50 / canvas_height
     if weak:
         ax_b.legend(
-            loc="upper left", bbox_to_anchor=(0.340, legend_top), bbox_transform=fig.transFigure
+            loc="center left",
+            bbox_to_anchor=(ax_b.get_position().x0, axes_bottom),
+            bbox_transform=fig.transFigure,
         )
     ax_prot.legend(
-        loc="upper left", bbox_to_anchor=(0.891, legend_top), bbox_transform=fig.transFigure
+        loc="upper left",
+        bbox_to_anchor=(ax_prot.get_position().x0, legend_top),
+        bbox_transform=fig.transFigure,
     )
     files = save(
         fig,
