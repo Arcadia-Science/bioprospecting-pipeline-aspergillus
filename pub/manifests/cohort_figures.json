@@ -5,7 +5,7 @@
     "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "238b41ca3d8e9d94bf6b986647de6b977b4f8ec9a4d965f21494cd7f42fd00ef",
+    "plot_export.py": "e9e8c318e623cad4812e3f1dc3f8e407333ac73f9f65a08d212bca9cfd21a485",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "e9c398d65baabbdbe4fd4658540b4aefc43141bf2ef76f910303ecd94ae8af28"
   },
@@ -27,15 +27,15 @@
   "figure_files": {
     "SIMILARITY.pdf": {
       "bytes": 134133,
-      "sha256": "bd3782e5a63effbcc4b7fb73eba5a3ce711cf263a36928d30fb969d1040546af"
+      "sha256": "126a9caa2081cfbff27f2b8f594286ffc47161f2de64b0aadba126c6ff56a22d"
     },
     "SIMILARITY.png": {
-      "bytes": 93434,
-      "sha256": "765355c757187f462358690847fa09869609ff3f13e552fb85d1c39ead364602"
+      "bytes": 93437,
+      "sha256": "a765395b782fb1e3ae109f9476e03b184e02f38d728980bb295da74bb71b59e2"
     },
     "SIMILARITY.svg": {
       "bytes": 158857,
-      "sha256": "49e44ff45ee24ef06dfaf40944f6d798466247ad94e5cc0668aaf9c635acef92"
+      "sha256": "452cd53eb2212ee419e0afb337202cb50180ae3f2099a2a5981440831252a6f9"
     }
   },
   "font_sha256": {

@@ -82,7 +82,7 @@ All eight figures are in `figures/` under their report names and are included
 in the figure archive.
 All have 72 DPI PNGs, and Figures 2–8 also have SVG and PDF versions.
 The SIMILARITY PNG is 600 pixels wide. The other PNGs are 1000 pixels wide.
-Multipanel plots have transparent gaps between parchment panels.
+Multipanel plots have 20-pixel transparent gaps between parchment panels.
 The matching `*_figures.json` records in `manifests/` give the figure checksums
 and rendering provenance. Figures use `arcadia-pycolor` for named colours,
 Matplotlib defaults, font loading and count gradients. The publication style

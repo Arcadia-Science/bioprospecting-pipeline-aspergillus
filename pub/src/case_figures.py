@@ -221,7 +221,7 @@ def worked_example(
         hspace=0.42,
         wspace=0.35,
     )
-    low = fig.add_gridspec(1, 1, top=0.282, bottom=0.076, left=0.085, right=0.97)
+    low = fig.add_gridspec(1, 1, top=0.273, bottom=0.076, left=0.085, right=0.97)
     offsets = {r["accession"]: (k % 7 - 3) * 0.065 for k, r in enumerate(records)}
     for j, (m, label, heading) in enumerate(
         [

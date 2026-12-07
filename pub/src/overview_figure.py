@@ -70,8 +70,8 @@ def make_overview(root, coverage):
         3,
         2,
         height_ratios=[1.2, 0.73, 1.12],
-        hspace=0.46,
-        wspace=0.28,
+        hspace=0.49,
+        wspace=0.33,
         left=0.1,
         right=0.97,
         top=0.96,
@@ -238,7 +238,7 @@ def make_overview(root, coverage):
         xticks=[0, 25, 50, 75, 100],
         yticks=positions,
         yticklabels=[f"{k}+" if k == cap else f"{k}" for k in keys],
-        xlabel="Proteins with a repeated CATH assignment label (%)",
+        xlabel="Repeated CATH label (% of proteins)",
         ylabel="Assigned domains per protein",
     )
     ax._publication_panel_letter = "E"

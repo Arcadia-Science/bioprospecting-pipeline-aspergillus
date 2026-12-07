@@ -69,7 +69,7 @@ def make_figure(root, stats, members):
         "isoelectric_point": style["property_alt"],
     }
     fig = plt.figure(figsize=(14, 12.5))
-    grid = fig.add_gridspec(3, 4, height_ratios=[1, 1, 1], hspace=0.85, wspace=0.6)
+    grid = fig.add_gridspec(3, 4, height_ratios=[1, 1, 1], hspace=0.85, wspace=0.9)
     ax = fig.add_subplot(grid[0, :2])
     ax._publication_panel_letter = "A"
     ax.hist(members.coverage, bins=np.linspace(0, 1, 21), color=style["nonoutlier"])

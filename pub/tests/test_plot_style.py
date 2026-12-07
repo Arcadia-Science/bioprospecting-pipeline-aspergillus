@@ -131,8 +131,8 @@ def test_registered_exports_have_native_editable_canvases():
             draw = ImageDraw.Draw(gutters)
             for left, top, right, bottom in panels:
                 draw.rectangle((left, top, right - 1, bottom - 1), fill=0)
-            assert alpha.getextrema() == (0, 255), record["asset"]
             assert ImageChops.multiply(alpha, gutters).getbbox() is None, record["asset"]
+            assert ImageChops.lighter(alpha, gutters).getextrema() == (255, 255), record["asset"]
         else:
             assert alpha.getextrema() == (255, 255), record["asset"]
         assert png.getpixel((0, 0)) == (254, 247, 241, 255), record["asset"]

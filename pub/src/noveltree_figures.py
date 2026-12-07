@@ -102,13 +102,15 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
         1,
         4,
         width_ratios=[2.5, 3.35, 0.94, 0.95],
-        wspace=0.04,
+        wspace=0.085,
         left=0.012,
         right=0.988,
         top=1 - 0.55 / height,
         bottom=0.8 / height,
     )
     ax_a, ax_b, ax_sec, ax_prot = (fig.add_subplot(grid[0, i]) for i in range(4))
+    left, bottom, width, height = ax_prot.get_position().bounds
+    ax_prot.set_position([left + 0.009, bottom, width - 0.009, height])
     limits = (n - 0.5, -0.5)
     dark = style["neutral_dark"]
 

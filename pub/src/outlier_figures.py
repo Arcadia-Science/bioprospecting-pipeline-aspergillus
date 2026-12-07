@@ -125,12 +125,15 @@ def make_outlier_figure(directory: Path, stats: dict) -> list[Path]:
         top=0.93,
         bottom=0.175,
         wspace=0.07,
-        hspace=0.4,
+        hspace=0.52,
     )
     rates = fig.add_subplot(grid[0, 0])
     rates._publication_panel_letter = "A"
     combos = fig.add_subplot(grid[1, 0])
     combos._publication_panel_letter = "B"
+    for ax in (rates, combos):
+        left, bottom, width, height = ax.get_position().bounds
+        ax.set_position([left, bottom, width - 0.014, height])
     deviations = fig.add_subplot(grid[:, 2])
     deviation_labels = fig.add_subplot(grid[:, 1], sharey=deviations)
     fig.text(0.453, 0.976, "C", fontsize=38, va="top")

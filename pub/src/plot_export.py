@@ -29,54 +29,55 @@ FIGURE_STEMS = {
 HEIGHTS = {
     "dataset-overview": 1000,
     "noveltree-species-sampling": 1190,
-    "case-worked-example": 1190,
+    "case-worked-example": 1220,
     "screens-overview": 720,
     "domain-full-overview": 900,
     "pair-decoupling": 1060,
     "repeated-taxa-agreement": 550,
 }
 WIDTHS = {"pair-decoupling": 600}
+GUTTER = 20
 
 # Parchment panels on the native canvas, measured from its top-left corner.
 # Shared legends stay with the panels they describe.
 PANEL_BACKGROUNDS = {
     "noveltree-species-sampling": (
-        (0, 0, 314, 1190),
-        (326, 0, 864, 1137),
-        (870, 0, 1000, 1137),
-        (326, 1137, 1000, 1190),
+        (0, 0, 308, 1190),
+        (308 + GUTTER, 0, 861, 1137),
+        (861 + GUTTER, 0, 1000, 1137),
+        (308 + GUTTER, 1137, 1000, 1190),
     ),
     "dataset-overview": (
-        (0, 0, 496, 344),
-        (503, 0, 1000, 344),
-        (0, 354, 1000, 592),
-        (0, 602, 510, 1000),
-        (520, 602, 1000, 1000),
+        (0, 0, 490, 339),
+        (490 + GUTTER, 0, 1000, 339),
+        (0, 339 + GUTTER, 1000, 589),
+        (0, 589 + GUTTER, 505, 1000),
+        (505 + GUTTER, 589 + GUTTER, 1000, 1000),
     ),
     "screens-overview": (
-        (0, 0, 436, 270),
-        (0, 276, 436, 720),
-        (446, 0, 1000, 720),
+        (0, 0, 426, 263),
+        (0, 263 + GUTTER, 426, 720),
+        (426 + GUTTER, 0, 1000, 720),
     ),
     "case-worked-example": (
-        (0, 0, 322, 210),
-        (338, 0, 659, 210),
-        (671, 0, 1000, 210),
-        (0, 213, 1000, 245),
-        (0, 254, 1000, 805),
-        (0, 813, 1000, 1190),
+        (0, 0, 322, 216),
+        (322 + GUTTER, 0, 657, 216),
+        (657 + GUTTER, 0, 1000, 216),
+        (0, 216, 1000, 247),
+        (0, 247 + GUTTER, 1000, 825),
+        (0, 825 + GUTTER, 1000, 1220),
     ),
     "domain-full-overview": (
-        (0, 0, 496, 289),
-        (505, 0, 1000, 289),
-        (0, 301, 1000, 620),
-        (0, 632, 496, 900),
-        (505, 632, 1000, 900),
+        (0, 0, 492, 284),
+        (492 + GUTTER, 0, 1000, 284),
+        (0, 284 + GUTTER, 1000, 616),
+        (0, 616 + GUTTER, 492, 900),
+        (492 + GUTTER, 616 + GUTTER, 1000, 900),
     ),
     "pair-decoupling": (
         (0, 0, 600, 380),
-        (0, 391, 600, 708),
-        (0, 720, 600, 1060),
+        (0, 380 + GUTTER, 600, 702),
+        (0, 702 + GUTTER, 600, 1060),
     ),
 }
 

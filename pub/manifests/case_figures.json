@@ -2,7 +2,7 @@
   "code": {
     "case_comparisons.py": "be3fc900e089c0342e94f7d812cff4fb94c3bff52b65c16b538eb4ba25a2488a",
     "case_evidence.py": "d75cda6745ec37c6ddec216607ef2728553cfff37fb46e895b6177cb6b5ed718",
-    "case_figures.py": "2dd5d6764ed1b5a4706232c7b25d765eb2903392dda04360daa5299914301909",
+    "case_figures.py": "e84aa2be326071b49449ba7723507381b04a2c0499207a08be83b394f62d30c9",
     "case_report.py": "4bb6382f5450bed7ba4e1d0127a2ab914d5e2d32e1a14dd1be593e02bc31047e",
     "case_selection.py": "7df0ec4330fcedf47884248fd455514e36a0be954820c4ec6088b4b109f00ee8",
     "case_sources.py": "c852fe9cdd6104cd12367ad05b53eef477f3e6549eb9909aedeb4ca2d43ee701",
@@ -11,7 +11,7 @@
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "238b41ca3d8e9d94bf6b986647de6b977b4f8ec9a4d965f21494cd7f42fd00ef",
+    "plot_export.py": "e9e8c318e623cad4812e3f1dc3f8e407333ac73f9f65a08d212bca9cfd21a485",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "e9c398d65baabbdbe4fd4658540b4aefc43141bf2ef76f910303ecd94ae8af28"
   },
@@ -38,16 +38,16 @@
   },
   "figure_files": {
     "CANDIDATE.pdf": {
-      "bytes": 202111,
-      "sha256": "6fb79dc30361297d825f774f6377def02fd60270d889014a971ba5052779641d"
+      "bytes": 202036,
+      "sha256": "8c51c0fb020afa5c1b1396252d0841f50df1227ac7e3e6943271d62e5f7e3391"
     },
     "CANDIDATE.png": {
-      "bytes": 113577,
-      "sha256": "fe637e99e1e68e7ed28a71020f18ec31541ad9f1114016c3bcfdf191795419bf"
+      "bytes": 113414,
+      "sha256": "22705187f631e566f3b010b9ea981e5dc11d515056d0794bfce09c7d41d5f5b3"
     },
     "CANDIDATE.svg": {
-      "bytes": 204389,
-      "sha256": "6f96aa46f7ea7ab5be1b2171806e805e508ca2777849af438ef56ea166e76810"
+      "bytes": 204509,
+      "sha256": "b2307716d3e206a43b981d8d4bda963c375ed21bfe4bf5916c44d49d75aae5a2"
     }
   },
   "focal_attribution": {
