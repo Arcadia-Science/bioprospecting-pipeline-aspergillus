@@ -1,16 +1,47 @@
 # Reproduce the Aspergillus publication analysis
 
 This directory rebuilds the case-study figures and statistics from the archived
-NovelTree and bioprospecting outputs. The archived run IDs and pipeline commit
+NovelTree and bioprospecting outputs. The case study used the full eligible
+cohort of 16,530 submitted orthogroups. The archived run IDs and pipeline commit
 are in [`config/run.json`](config/run.json). For instructions on running the
 pipeline on new inputs, see the [repository README](../README.md).
 
-## Fetch the archived inputs and build
+## Prepare the environment
 
-Run these commands from the repository root in the
+Run either restore method from the repository root in the
 [project Python environment](../README.md#installation). The analysis requires
 the installed `asp-core` and pipeline packages, Matplotlib, and FontTools. The
 figure manifests record the exact package versions used for each export.
+
+## Restore the Zenodo inputs and build offline
+
+Use the Git revision listed in the deposit README. Download `SHA256SUMS` and
+all four ZIPs from the case-study data deposit. Set `deposit_dir` to the folder
+containing those files, then run this block from the repository root.
+
+```sh
+(
+  set -e
+  deposit_dir=/absolute/path/to/aspergillus-bioutility-zenodo
+  (cd "$deposit_dir" && shasum -a 256 -c SHA256SUMS)
+  for archive in 01-run-and-noveltree.zip \
+      02-domain-coverage-and-scores.zip \
+      03-domain-pair-comparisons.zip \
+      04-case-evidence-and-full-sequences.zip; do
+    unzip -n -q "$deposit_dir/$archive" -d .
+  done
+  python -m pub.src build
+)
+```
+
+The ZIPs restore `pub/cache/inputs/`. The build verifies the restored inputs
+against the source locks in `pub/manifests/` and reproduces the publication
+analysis from the local cache. Allow about 13 GB for the extracted inputs.
+
+## Fetch the archived inputs from S3
+
+Use this route if you have read access to the original S3 objects listed in
+`pub/manifests/`.
 
 ```sh
 python -m pub.src fetch
@@ -24,10 +55,8 @@ python -m pub.src fetch-fullcontext
 python -m pub.src build
 ```
 
-Fetching requires read access to the S3 objects listed in `pub/manifests/`.
 These commands retrieve the pinned revisions and verify their checksums.
-Interruptions can be resumed by rerunning the fetch command. Allow about 13 GB
-for the source cache, plus space for generated exports. On a fresh cache,
+Rerun the fetch command to resume an interrupted download. On a fresh cache,
 `fetch-pairs` also replays the candidate ranking to identify the needed models.
 Once fetched, `build` runs offline and recomputes the publication analyses from
 the saved alignments, trees, structures and scores.
@@ -36,20 +65,23 @@ the saved alignments, trees, structures and scores.
 
 | Publication item | Reproducible output |
 | --- | --- |
-| 1. Pipeline workflow | `exports/pipeline-overview.png`, drawn by `src/workflow_figure.py` |
-| 2. Species tree and proteome coverage | `figures/noveltree-species-sampling.*`, `stats/noveltree.json` |
-| 3. Orthogroup and domain coverage | `figures/dataset-overview.*`, `stats/coverage.json` |
-| 4. Screen agreement | `figures/screens-overview.*`, `stats/outliers.json` |
-| 5. Worked example | `figures/case-worked-example.*`, `stats/cases.json` |
-| 6. Domain and full-protein agreement | `figures/domain-full-overview.*`, `stats/fullcontext.json`, `stats/pairs.json` and `stats/context.json` |
-| 7. Pairwise property similarity | `figures/pair-decoupling.*`, `stats/similarity.json` and `stats/cohort.json` |
-| 8. Repeated assemblies | `figures/repeated-taxa-agreement.*`, `stats/repeatedtaxa.json` |
+| 1. Pipeline workflow | `figures/WORKFLOW.png`, drawn by `src/workflow_figure.py` |
+| 2. Species tree and proteome coverage | `figures/PHYLOGENY.*`, `stats/noveltree.json` |
+| 3. Orthogroup and domain coverage | `figures/COVERAGE.*`, `stats/coverage.json` |
+| 4. Screen agreement | `figures/SCREENS.*`, `stats/outliers.json` |
+| 5. Worked example | `figures/CANDIDATE.*`, `stats/cases.json` |
+| 6. Domain and full-protein agreement | `figures/CONTEXT.*`, `stats/fullcontext.json`, `stats/pairs.json` and `stats/context.json` |
+| 7. Pairwise property similarity | `figures/SIMILARITY.*`, `stats/similarity.json` and `stats/cohort.json` |
+| 8. Repeated assemblies | `figures/AGREEMENT.*`, `stats/repeatedtaxa.json` |
 | Table S1. Proteome identities | `config/species_annotations.json`, with a CSV download under Table S1 in the report |
 | Table S2. Sensitivity to score scaling and cutoff | `stats/outliers.json`, under each modality's `scale_comparison` and `sensitivity` |
 
-Figures 2–8 have SVG, PDF and 72 DPI PNG exports. The matching `*_figures.json`
-records in `manifests/` give each figure's input and output checksums. The
-bundled palette, font files and font licenses are in `assets/`.
+All eight figures are in `figures/` under their report names and are included
+in the figure archive.
+All have 72 DPI PNGs, and Figures 2–8 also have SVG and PDF versions. The
+matching `*_figures.json` records in `manifests/` give the figure checksums
+and rendering provenance. The bundled palette, font files and font licenses
+are in `assets/`.
 
 Read the audit tables and download the analysis ledgers in
 [`private/index.html`](private/index.html) after a build. A fresh checkout
@@ -70,7 +102,7 @@ pytest pub/tests/ -q
 to redraw `noveltree`, `coverage`, `outliers`, `cases`, `cohort`, `fullcontext`
 or `repeated_taxa` from saved analysis. Use `--figures all` to redraw all seven.
 Use `build` after changing analysis code or inputs. `export-figures` writes
-the seven registered figure sets and a checksum manifest to the local
+all eight figures and a checksum manifest to the local
 `exports/publication-figures.zip`.
 
 ## Follow the evidence

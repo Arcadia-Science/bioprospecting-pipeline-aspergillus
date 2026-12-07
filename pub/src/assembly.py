@@ -9,6 +9,7 @@ from html.parser import HTMLParser
 
 from asp_core.artifacts import sha256
 
+from .plot_export import figure_filename
 from .sources import write_json
 
 STAGES = (
@@ -87,7 +88,7 @@ def collect(root):
         manifest = json.loads(manifest_path.read_text())
         files = {}
         for suffix in FIGURE_SUFFIXES:
-            name = f"{asset}.{suffix}"
+            name = figure_filename(asset, suffix)
             path = root / "figures" / name
             if path.is_symlink() or not path.is_file():
                 raise ValueError(f"Figure must be a regular local file: {name}")
@@ -96,7 +97,7 @@ def collect(root):
                 raise ValueError(f"Figure checksum differs from generating manifest: {name}")
             files[name] = expected
         figures.append({**item, "manifest_sha256": sha256(manifest_path), "files": files})
-    accounted = {f"{asset}.{suffix}" for asset in seen for suffix in FIGURE_SUFFIXES}
+    accounted = {name for figure in figures for name in figure["files"]}
     recorded = {
         name
         for stage in STAGES

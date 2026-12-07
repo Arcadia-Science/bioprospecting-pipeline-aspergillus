@@ -19,9 +19,9 @@ from pathlib import Path
 from asp_core.artifacts import sha256
 
 from .audit import SELECTION_OPEN_ITEM, SPECIES_OPEN_ITEM, audit
+from .plot_export import figure_filename
 from .sources import offline_inputs, write_json
-
-WORKFLOW_EXPORT = "exports/pipeline-overview.png"
+from .workflow_figure import WORKFLOW_EXPORT
 
 
 @contextmanager
@@ -70,7 +70,7 @@ def download(name: str, data: bytes, mime: str, label: str) -> str:
 
 def figure_panel(root, asset, caption_html):
     formats = (("svg", "image/svg+xml"), ("pdf", "application/pdf"), ("png", "image/png"))
-    paths = {suffix: root / "figures" / f"{asset}.{suffix}" for suffix, _ in formats}
+    paths = {suffix: root / "figures" / figure_filename(asset, suffix) for suffix, _ in formats}
     svg = paths["svg"].read_bytes()
     image = base64.b64encode(svg).decode("ascii")
     downloads = "".join(
@@ -316,9 +316,9 @@ def build(root: Path) -> dict:
 
         _, repeated_taxa_record, repeated_taxa_panel = build_repeated_taxa(root)
     if (root / "config/report.json").exists():
-        from .workflow_figure import draw_workflow
+        from .workflow_figure import build_workflow_figure
 
-        draw_workflow(root / WORKFLOW_EXPORT)
+        build_workflow_figure(root)
     stages = {
         "noveltree_overview": (overview_record, overview_panel),
         "domain_coverage": (coverage_record, coverage_panel),

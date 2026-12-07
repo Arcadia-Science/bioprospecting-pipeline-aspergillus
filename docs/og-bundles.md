@@ -11,7 +11,7 @@ shared local package installed (`pip install -e asp-core/` from this repository)
 AWS credentials need read/list access to the run and its upstream input buckets;
 replaying versioned objects also requires `s3:GetObjectVersion`.
 
-Create `ogs.txt` with one ID per line:
+Create `bundle-ogs.txt` with one ID per line:
 
 ```text
 OG0001458
@@ -22,8 +22,8 @@ From the repository root:
 
 ```bash
 python scripts/download_og_bundle.py download \
-  --run-id 2026_10_human473_main_2e5b6b8 \
-  --ogs ogs.txt \
+  --run-id 2026_11_all16530_main_b311b1d \
+  --ogs bundle-ogs.txt \
   --out ~/Downloads/OG_bundle
 ```
 

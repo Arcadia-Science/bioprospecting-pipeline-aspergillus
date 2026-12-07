@@ -15,6 +15,16 @@ from asp_core.artifacts import sha256
 from . import style
 from .style import ASSETS, BACKGROUND, FONT_SPECS, apply_plot_style, style_plot_text
 
+FIGURE_STEMS = {
+    "noveltree-species-sampling": "PHYLOGENY",
+    "dataset-overview": "COVERAGE",
+    "screens-overview": "SCREENS",
+    "case-worked-example": "CANDIDATE",
+    "domain-full-overview": "CONTEXT",
+    "pair-decoupling": "SIMILARITY",
+    "repeated-taxa-agreement": "AGREEMENT",
+}
+
 # Native point dimensions. Dense plots gain space rather than smaller labels.
 HEIGHTS = {
     "dataset-overview": 1000,
@@ -25,6 +35,10 @@ HEIGHTS = {
     "pair-decoupling": 385,
     "repeated-taxa-agreement": 550,
 }
+
+
+def figure_filename(asset, suffix):
+    return f"{FIGURE_STEMS.get(asset, asset)}.{suffix}"
 
 
 def figure_provenance():
@@ -148,7 +162,7 @@ def save(fig, directory: Path, name: str, *, description: str | None = None) -> 
             ax.get_title().replace("\n", " ") for ax in fig.axes if ax.get_title()
         )
     for suffix in ("svg", "pdf", "png"):
-        path = directory / f"{name}.{suffix}"
+        path = directory / figure_filename(name, suffix)
         metadata = {"Title": title}
         if suffix == "svg":
             metadata = {"Date": None, "Description": description}

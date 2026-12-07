@@ -52,7 +52,7 @@ matching `cath-domain-list-<release>.txt`.
   actually *dropped/reclassified* 16 domain ids that the v4.3.0-built DB still lists as targets
   (`1zrtQ01`, `1ohfA01`, `2fbwP02`, …). Those are ~0.008% of the 195k DB targets, so short runs
   never hit them — but a hit strands the whole orthogroup, since `resolve_cath` (correctly)
-  raises on any classic (non-`af_`) target it cannot map. The full-human-OG run tripped exactly
-  this on `OG0000991` (a foldseek hit to `1zrtQ01`). `af_*` targets carry their code in the
+  raises on any classic (non-`af_`) target it cannot map. A hit to `1zrtQ01` in
+  `OG0000991` exposed this mismatch. `af_*` targets carry their code in the
   header and are unaffected regardless of list version; only classic ids use the lookup.
 - Tested with **foldseek 9.427df8a** (pinned in `envs/dev.yml`).

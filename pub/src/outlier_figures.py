@@ -177,15 +177,17 @@ def make_outlier_figure(directory: Path, stats: dict) -> list[Path]:
     combos.bar(range(7), counts, width=0.6, color=bar_colors)
     for i, count in enumerate(counts):
         combos.text(i, count, f"{count / 1000:.1f}k", ha="center", va="bottom", fontsize=13)
-    combos.set(
-        xticks=range(7),
-        xticklabels=[
+    combos.set_xticks(
+        range(7),
+        labels=[
             "+".join(k for k, bit in zip(["P", "E", "S"], p, strict=True) if bit == "1")
             for p in patterns
         ],
-        ylabel="Flagged member-domains",
-        xlabel="Screens flagging the member-domain",
+        rotation=45,
+        ha="right",
+        rotation_mode="anchor",
     )
+    combos.set(ylabel="Flagged member-domains", xlabel="Screens flagging the member-domain")
     combos.yaxis.set_major_formatter(comma)
     combos.tick_params(axis="x", labelsize=13)
     combos.margins(y=0.15)

@@ -11,7 +11,7 @@
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "af2c0877adc465c936c3839215e7770748e16bea19191c1808eab24bb9c0d167",
+    "plot_export.py": "fb3c63269fe4d0f9191da729934c140307a72d50411fe681b1e1fb16b242cf49",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2"
   },
@@ -36,15 +36,15 @@
     "case-selected-properties.csv": "e6ac13dec65bdd9d4abe3c35cdafcae0f202fe2b5b115e861df79125ed90033e"
   },
   "figure_files": {
-    "case-worked-example.pdf": {
+    "CANDIDATE.pdf": {
       "bytes": 53511,
       "sha256": "89b57593dd1b4bff1ada8c724456437acd76ffbc4805b24def4604128beda104"
     },
-    "case-worked-example.png": {
+    "CANDIDATE.png": {
       "bytes": 112614,
       "sha256": "dd447cbbd666c0e3dd5498ef4c4f6a2b638f7ff87a89b4ff8b7a2091a912de7e"
     },
-    "case-worked-example.svg": {
+    "CANDIDATE.svg": {
       "bytes": 204275,
       "sha256": "13b97b93d8729473b625c8e376c4c526f6be2bf78fca731075dd953d52df4eb7"
     }

@@ -39,6 +39,8 @@ from aspergillus_bioutility.lib import triage
 from aspergillus_bioutility.lib.peripherality_common import _mad_z
 
 RUN_ID = "2026_08_human473"
+# SHA-256 of the archived input IDs, sorted with one newline-terminated ID per line.
+ARCHIVED_COHORT_SHA256 = "7516785202469745f7b8a74c4a85181215a5f5be2992b0469af9c64aa48acabf"
 BASELINE = "7bf2e099096c2374f1b4dd819a2f056121af810d"
 REPO = Path(__file__).resolve().parents[1]
 MODALITIES = ("physchem", "patristic", "structural")
@@ -122,11 +124,12 @@ def load_baseline():
 
 
 def compare(cache: Path, output: Path) -> dict:
-    old = load_baseline()
     index = pd.read_csv(cache / "domain_index.csv")
+    recorded_ids = "".join(f"{og}\n" for og in sorted(index.orthogroup))
+    if hashlib.sha256(recorded_ids.encode("ascii")).hexdigest() != ARCHIVED_COHORT_SHA256:
+        raise ValueError("Domain index does not match the archived scoring-review cohort")
+    old = load_baseline()
     passed = set(index.loc[index.gate_open, "orthogroup"])
-    requested = set((REPO / "ogs.txt").read_text().split())
-    assert requested == set(index.orthogroup), "domain index must cover the 473 input OGs"
     report = {
         "run_id": RUN_ID,
         "baseline_commit": BASELINE,

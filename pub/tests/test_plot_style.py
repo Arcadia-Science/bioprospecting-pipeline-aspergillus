@@ -10,7 +10,7 @@ from PIL import Image
 
 from pub.src import style
 from pub.src.pair_sources import selection_manifest
-from pub.src.plot_export import save
+from pub.src.plot_export import figure_filename, save
 
 
 def test_bundled_assets_match_recorded_sources():
@@ -105,19 +105,22 @@ def test_registered_exports_have_native_editable_opaque_canvases():
     root = style.ROOT
     ns = {"s": "http://www.w3.org/2000/svg"}
     for record in json.loads((root / "config/report.json").read_text())["figures"]:
-        base = root / "figures" / record["asset"]
-        svg = ET.parse(base.with_suffix(".svg")).getroot()
+        paths = {
+            suffix: root / "figures" / figure_filename(record["asset"], suffix)
+            for suffix in ("svg", "pdf", "png")
+        }
+        svg = ET.parse(paths["svg"]).getroot()
         width, height = (float(svg.attrib[k].removesuffix("pt")) for k in ("width", "height"))
         assert width in (490, 1000), record["asset"]
         assert height < 1200, record["asset"]
         assert svg.findall(".//s:text", ns), record["asset"]
         assert svg.find("s:title", ns) is not None
         assert svg.find("s:desc", ns) is not None
-        png = Image.open(base.with_suffix(".png")).convert("RGBA")
+        png = Image.open(paths["png"]).convert("RGBA")
         assert png.size == (width, height), record["asset"]
         assert png.getchannel("A").getextrema() == (255, 255), record["asset"]
         assert png.getpixel((0, 0)) == (254, 247, 241, 255), record["asset"]
-        pdf = base.with_suffix(".pdf").read_bytes()
+        pdf = paths["pdf"].read_bytes()
         box = re.search(rb"/MediaBox\s*\[([^]]+)\]", pdf)
         assert [float(n) for n in box[1].split()] == [0, 0, width, height], record["asset"]
         assert b"/FontFile2" in pdf

@@ -154,7 +154,7 @@ Historical record of pipeline-refactor delivery, captured as the checklists that
   reduce, and written CSVs for copy baselines, excluded members, and changed thresholds.
   Includes CLI/config ranking selection and executed gallery JavaScript sorting regressions.
 - Compared pre-fix and corrected triage using `testbed/data/{physchem,patristic,structural}.csv.gz`
-  from `2026_08_human473`, reconstructing rescaled scores with the production transforms. The
+  from the archived scoring-review run, reconstructing rescaled scores with the production transforms. The
   run's S3 `summaries/domain_index.csv` confirms that all **430 gate-passing OGs** are covered;
   the other 43 of the 473 input OGs had closed gates. Compared all 45,816 joined rows under each
   ordering, with annotation and structure-availability lookups skipped in both runs. Original
@@ -216,9 +216,9 @@ Historical record of pipeline-refactor delivery, captured as the checklists that
   (8.4% of structural rows at the ceiling; its top 500 holds two distinct values), so it is a
   tie-break rather than a primary key. Derived family size and `max_calibrated` are omitted with it
   — they were its only consumers.
-- **Verification.** Checked against `aspergillus_rescale_ground_truth.tsv` (1,686 rows) over run
-  `2026_08_human473`: every corpus checksum exact, `z_old` unmoved on every row, `z_new` exact,
-  0 flags gained, physchem identical, and the set of rows changing state is exactly the expected set.
+- **Verification.** Checked against `aspergillus_rescale_ground_truth.tsv` (1,686 rows) from
+  the archived scoring-review run. Corpus checksums, `z_old`, `z_new`, and physicochemical
+  results all matched expectations. The expected rows changed flag status and none gained a flag.
 - **Tests / lint.** 515 passed, 4 deselected (baseline 484). New coverage for the dual-z invariant,
   the `_Z_BASIS` map pinned against the modality libs' own transforms, degenerate-scale on the log
   scale vs raw TM, effect orientation and percentile bounds, censoring parity against the uncensored
@@ -768,7 +768,7 @@ Tests: 3 new in `test_config.py` covering sticky-from-lock, fallback-to-auto, an
 ## 2026-06-15 — Audit pass
 
 - Bugs: cached boto3 S3 client (one client across millions of `download_pdb` calls); reordered writes in `domain_splitting.process_orthogroup` and `domain_properties.process_orthogroup` so the skip-if-done sentinel is the last artifact written; captured MAFFT/IQ-TREE stderr on `CalledProcessError`; warned when every TM-align fails between two fold clusters; dropped `mode` from `Config.fingerprint` so `pipeline.lock` is consistent with Snakefile mode overrides.
-- Tooling: dropped `--exit-zero` from `make lint`; ruff `--fix` + `format` swept 80+ issues; excluded legacy `notebooks/` from ruff; deleted duplicate `ogs_hum_orthologs.txt`; unified error-counting idiom across all 6 step drivers; patristic `aggregate` no longer returns 1 when `n_pairs=0`.
+- Tooling: dropped `--exit-zero` from `make lint`; ruff `--fix` + `format` swept 80+ issues; excluded legacy `notebooks/` from ruff; deleted a duplicate cohort list; unified error-counting idiom across all 6 step drivers; patristic `aggregate` no longer returns 1 when `n_pairs=0`.
 - Stats: `aggregate_discordance` emits NaN slope/SD/r² for OGs with <5 pairs (was producing wild z-scores); uses `n-1` dof; raised `MIN_N_FOR_OUTLIER` from 4 to 10.
 - Perf: new `io.listdir_cached` wired into 4 per-OG hot paths; new `lib/patristic_distances.pairwise_patristic_matrix` (LCA-based) replaces ete3 per-pair `get_distance` in both `domain_rf` and `patristic_distances`; narrowed broad `except Exception` in `download_pdb` and the TM-align wrappers.
 - Tests: new `tests/test_steps.py` with 22 step-driver smoke tests (`--help`, `MODES` contract, mode-skip short-circuit, summary-CSV write, error-counting). Bumped from 131 to 167 offline tests; ruff clean.

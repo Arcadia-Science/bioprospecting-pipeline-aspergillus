@@ -8,6 +8,7 @@ from asp_core.artifacts import sha256
 
 from pub.src import assembly, figure_bundle
 from pub.src.sources import write_json
+from pub.src.workflow_figure import WORKFLOW_EXPORT, WORKFLOW_MANIFEST
 
 
 @pytest.fixture
@@ -151,6 +152,22 @@ def test_figure_bundle_is_deterministic_and_excludes_private_material(assembled)
             b"PRIVATE_MANUSCRIPT_SENTINEL" not in archive.read(n) for n in archive.namelist()
         )
         assert len(json.loads(archive.read("manifest.json"))["files"]) == 3
+
+
+def test_figure_bundle_includes_workflow_and_checks_its_manifest(assembled):
+    workflow = assembled / WORKFLOW_EXPORT
+    workflow.write_bytes(b"\x89PNG\r\n\x1a\n")
+    record = {"bytes": workflow.stat().st_size, "sha256": sha256(workflow)}
+    write_json(assembled / WORKFLOW_MANIFEST, {"figure_files": {workflow.name: record}})
+    export = figure_bundle.export_figures(assembled)
+    with zipfile.ZipFile(export["path"]) as archive:
+        assert archive.read(WORKFLOW_EXPORT) == workflow.read_bytes()
+        inventory = json.loads(archive.read("manifest.json"))["files"]
+        assert {"file": WORKFLOW_EXPORT, "figure": "Figure 1", **record} in inventory
+
+    workflow.write_bytes(workflow.read_bytes() + b"extra bytes")
+    with pytest.raises(ValueError, match="Figure checksum differs"):
+        figure_bundle.export_figures(assembled)
 
 
 @pytest.mark.parametrize(
