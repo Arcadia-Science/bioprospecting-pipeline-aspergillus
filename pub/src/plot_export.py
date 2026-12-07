@@ -27,7 +27,7 @@ FIGURE_STEMS = {
 
 # Native point dimensions. Dense plots gain space rather than smaller labels.
 HEIGHTS = {
-    "dataset-overview": 1000,
+    "dataset-overview": 1024,
     "noveltree-species-sampling": 1250,
     "case-worked-example": 1220,
     "screens-overview": 720,
@@ -50,8 +50,8 @@ PANEL_BACKGROUNDS = {
         ("A", 0, 0, 490, 339),
         ("B", 490 + GUTTER, 0, 1000, 339),
         ("C", 0, 339 + GUTTER, 1000, 589),
-        ("D", 0, 589 + GUTTER, 505, 1000),
-        ("E", 505 + GUTTER, 589 + GUTTER, 1000, 1000),
+        ("D", 0, 589 + GUTTER, 505, HEIGHTS["dataset-overview"]),
+        ("E", 505 + GUTTER, 589 + GUTTER, 1000, HEIGHTS["dataset-overview"]),
     ),
     "screens-overview": (
         ("A", 0, 0, 426, 263),
