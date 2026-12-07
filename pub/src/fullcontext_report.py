@@ -11,7 +11,7 @@ import pandas as pd
 from asp_core.artifacts import sha256
 
 from .fullcontext import PROPERTIES, analyze
-from .plot_export import figure_provenance, save
+from .plot_export import figure_filename, figure_provenance, save
 from .sources import write_json
 from .style import COLORS, arcadia_style
 
@@ -304,7 +304,7 @@ def render_fullcontext(root, stats, exports, *, members=None):
             for k, p in stats["properties"].items()
         ],
     )
-    svg = root / "figures" / f"{FIGURE}.svg"
+    svg = root / "figures" / figure_filename(FIGURE, "svg")
     encoded = base64.b64encode(svg.read_bytes()).decode()
     caption = CAPTION.format(n_members=stats["analyzed"]["members"])
     panel += (
@@ -317,7 +317,7 @@ def render_fullcontext(root, stats, exports, *, members=None):
         ("pdf", "application/pdf"),
         ("png", "image/png"),
     ]:
-        p = root / "figures" / f"{FIGURE}.{suffix}"
+        p = root / "figures" / figure_filename(FIGURE, suffix)
         panel += download(p.name, p.read_bytes(), mime, suffix.upper()) + " · "
     panel += "</p><p>"
     # The per-member table (~35 MB) stays a local file; embedding it would double the report.

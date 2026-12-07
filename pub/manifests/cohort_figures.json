@@ -5,7 +5,7 @@
     "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "af2c0877adc465c936c3839215e7770748e16bea19191c1808eab24bb9c0d167",
+    "plot_export.py": "fb3c63269fe4d0f9191da729934c140307a72d50411fe681b1e1fb16b242cf49",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2"
   },
@@ -24,15 +24,15 @@
     "cohort-groups.jsonl.gz": "ffc3dbb184472c85ef51197c32ce3d83ebc5e107bb334de6dcfe42733e9958c4"
   },
   "figure_files": {
-    "pair-decoupling.pdf": {
+    "SIMILARITY.pdf": {
       "bytes": 33878,
       "sha256": "343236c2ad3df52590857d9b7345e1a2f44a9369731c443325c348daa84805d8"
     },
-    "pair-decoupling.png": {
+    "SIMILARITY.png": {
       "bytes": 70887,
       "sha256": "bf3e7405553290534980fec93b5b928264121361af529e337e008204524904cd"
     },
-    "pair-decoupling.svg": {
+    "SIMILARITY.svg": {
       "bytes": 163046,
       "sha256": "ed44dfdbeebbcbd33db6486009f6845d9813fd0e6f93e07ee7ee9c1807714231"
     }

@@ -116,7 +116,7 @@ def test_offline_build_and_embedded_downloads_reconcile(
         assert (root / "private/index.html").read_bytes() == output
         workflow_bytes = workflow.read_bytes()
         workflow.write_bytes(workflow_bytes + b"\n")
-        with pytest.raises(ValueError, match=r"Saved publication input.*pipeline-overview.png"):
+        with pytest.raises(ValueError, match=r"Saved publication input.*WORKFLOW\.png"):
             render(root)
         workflow.write_bytes(workflow_bytes)
         if private_template:

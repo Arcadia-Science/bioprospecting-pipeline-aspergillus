@@ -8,7 +8,7 @@
     "outlier_report.py": "be79d3a56f12e722f5f67a97ee12b46b278b79c4fea6612a818d16fb0ba144dd",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "af2c0877adc465c936c3839215e7770748e16bea19191c1808eab24bb9c0d167",
+    "plot_export.py": "fb3c63269fe4d0f9191da729934c140307a72d50411fe681b1e1fb16b242cf49",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2"
   },
@@ -22,15 +22,15 @@
     "python": "3.12.0"
   },
   "figure_files": {
-    "screens-overview.pdf": {
+    "SCREENS.pdf": {
       "bytes": 20743,
       "sha256": "81853f3487477b80ea8ba124ec37a094f09391e977c00f272c065a874ea04271"
     },
-    "screens-overview.png": {
+    "SCREENS.png": {
       "bytes": 107519,
       "sha256": "c94ee998ee25dfe147d2c17287a74af98a602a5bb2f059441d7f4f6840052524"
     },
-    "screens-overview.svg": {
+    "SCREENS.svg": {
       "bytes": 101946,
       "sha256": "cf7ff7309eefeedc15788085d0ae094ec8215b5bb0a76414d4b29c8a496e9df7"
     }

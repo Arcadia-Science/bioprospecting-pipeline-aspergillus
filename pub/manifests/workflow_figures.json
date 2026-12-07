@@ -1,6 +1,6 @@
 {
   "code": {
-    "workflow_figure.py": "ca796d35b281bb22906042c1f4b9fda608771934eeff7898ea5f870451a2c7dd"
+    "workflow_figure.py": "c8d1ae945403add160e35e18d09f5cdd9f075dd70251aabf9e2adba14935c78b"
   },
   "environment": {
     "biopython": "1.86",
@@ -10,7 +10,7 @@
     "python": "3.12.0"
   },
   "figure_files": {
-    "pipeline-overview.png": {
+    "WORKFLOW.png": {
       "bytes": 125756,
       "sha256": "c8232e539a22213cb45d89166580a7996e53148489842cd629d6d1c7f1694710"
     }

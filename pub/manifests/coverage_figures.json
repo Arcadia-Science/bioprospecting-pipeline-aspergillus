@@ -5,7 +5,7 @@
     "coverage_report.py": "cea6fcd2a579202b7071e0ef8e60199e3fb40eb896e497ed0bdaadb8d4500c7d",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "overview_figure.py": "9674c3feb8eebfdbd6c9131ecc6b248124c5669eaf5d243fcb24c27dc601605c",
-    "plot_export.py": "af2c0877adc465c936c3839215e7770748e16bea19191c1808eab24bb9c0d167",
+    "plot_export.py": "fb3c63269fe4d0f9191da729934c140307a72d50411fe681b1e1fb16b242cf49",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2"
   },
@@ -18,15 +18,15 @@
     "python": "3.12.0"
   },
   "figure_files": {
-    "dataset-overview.pdf": {
+    "COVERAGE.pdf": {
       "bytes": 34854,
       "sha256": "17ce2fba4b5a78dc9bad78f9d9d88879f0b08cc9e3de0d1a7af19fc517b18b16"
     },
-    "dataset-overview.png": {
+    "COVERAGE.png": {
       "bytes": 144827,
       "sha256": "6f317fc9cea23a109cd7e4ae8b87d97e064eba694be6603d4e75eef3f7e4d87a"
     },
-    "dataset-overview.svg": {
+    "COVERAGE.svg": {
       "bytes": 210175,
       "sha256": "37837ef386205fd87b92885e84c4301f606d093ea7f86fe1c5089707d8b8a178"
     }

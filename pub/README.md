@@ -65,18 +65,19 @@ the saved alignments, trees, structures and scores.
 
 | Publication item | Reproducible output |
 | --- | --- |
-| 1. Pipeline workflow | `figures/pipeline-overview.png`, drawn by `src/workflow_figure.py` |
-| 2. Species tree and proteome coverage | `figures/noveltree-species-sampling.*`, `stats/noveltree.json` |
-| 3. Orthogroup and domain coverage | `figures/dataset-overview.*`, `stats/coverage.json` |
-| 4. Screen agreement | `figures/screens-overview.*`, `stats/outliers.json` |
-| 5. Worked example | `figures/case-worked-example.*`, `stats/cases.json` |
-| 6. Domain and full-protein agreement | `figures/domain-full-overview.*`, `stats/fullcontext.json`, `stats/pairs.json` and `stats/context.json` |
-| 7. Pairwise property similarity | `figures/pair-decoupling.*`, `stats/similarity.json` and `stats/cohort.json` |
-| 8. Repeated assemblies | `figures/repeated-taxa-agreement.*`, `stats/repeatedtaxa.json` |
+| 1. Pipeline workflow | `figures/WORKFLOW.png`, drawn by `src/workflow_figure.py` |
+| 2. Species tree and proteome coverage | `figures/PHYLOGENY.*`, `stats/noveltree.json` |
+| 3. Orthogroup and domain coverage | `figures/COVERAGE.*`, `stats/coverage.json` |
+| 4. Screen agreement | `figures/SCREENS.*`, `stats/outliers.json` |
+| 5. Worked example | `figures/CANDIDATE.*`, `stats/cases.json` |
+| 6. Domain and full-protein agreement | `figures/CONTEXT.*`, `stats/fullcontext.json`, `stats/pairs.json` and `stats/context.json` |
+| 7. Pairwise property similarity | `figures/SIMILARITY.*`, `stats/similarity.json` and `stats/cohort.json` |
+| 8. Repeated assemblies | `figures/AGREEMENT.*`, `stats/repeatedtaxa.json` |
 | Table S1. Proteome identities | `config/species_annotations.json`, with a CSV download under Table S1 in the report |
 | Table S2. Sensitivity to score scaling and cutoff | `stats/outliers.json`, under each modality's `scale_comparison` and `sensitivity` |
 
-All eight figures are in `figures/` and are included in the figure archive.
+All eight figures are in `figures/` under their report names and are included
+in the figure archive.
 All have 72 DPI PNGs, and Figures 2–8 also have SVG and PDF versions. The
 matching `*_figures.json` records in `manifests/` give the figure checksums
 and rendering provenance. The bundled palette, font files and font licenses
@@ -101,7 +102,7 @@ pytest pub/tests/ -q
 to redraw `noveltree`, `coverage`, `outliers`, `cases`, `cohort`, `fullcontext`
 or `repeated_taxa` from saved analysis. Use `--figures all` to redraw all seven.
 Use `build` after changing analysis code or inputs. `export-figures` writes
-the seven registered figure sets and a checksum manifest to the local
+all eight figures and a checksum manifest to the local
 `exports/publication-figures.zip`.
 
 ## Follow the evidence

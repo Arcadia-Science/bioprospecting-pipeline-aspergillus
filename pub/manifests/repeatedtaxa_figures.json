@@ -5,7 +5,7 @@
     "coverage.py": "ccd6598196bca93389ab9f6e385c69ab6f087d1e94302e8809e8791de41f53f4",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "af2c0877adc465c936c3839215e7770748e16bea19191c1808eab24bb9c0d167",
+    "plot_export.py": "fb3c63269fe4d0f9191da729934c140307a72d50411fe681b1e1fb16b242cf49",
     "repeated_taxa.py": "4ddb13e35b3803825f47079fe5f306e985e7e0adc51317c650b877f5dae4f600",
     "repeated_taxa_pilot.py": "ba98129af9c98493ed06d6067ad3ac8289a0c1c49524ffc074e0ed291720dc00",
     "repeated_taxa_report.py": "15d88449f62161ac5b000d182b85ffd96d57646d034bbc992487ef7f75626fe2",
@@ -25,15 +25,15 @@
     "repeated-taxa-structural-pilot.csv.gz": "f68c86dc857a8965df75e07377fb522049b56a6b7f0697b8e9b8c1e51bc90100"
   },
   "figure_files": {
-    "repeated-taxa-agreement.pdf": {
+    "AGREEMENT.pdf": {
       "bytes": 32125,
       "sha256": "5fe3b88313b19d4b374bcd540c8ae7a8c710527a6b979588517c4dcbf9e3aafc"
     },
-    "repeated-taxa-agreement.png": {
+    "AGREEMENT.png": {
       "bytes": 79471,
       "sha256": "9070e0e7eb9ebaf41a6b68c160d039e7c0881305f69c9c1e915b1c6dd89278e9"
     },
-    "repeated-taxa-agreement.svg": {
+    "AGREEMENT.svg": {
       "bytes": 108269,
       "sha256": "687f489f7a098ea1c386db3c191bd245b7f5a9f9fc1f7a76ab47550563ce4fa1"
     }

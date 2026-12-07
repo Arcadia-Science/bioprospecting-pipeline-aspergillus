@@ -4,7 +4,7 @@ from .style import BACKGROUND, BODY_SIZE, COLORS, INK, arcadia_style
 
 WIDTH, HEIGHT = 1058, 790
 EXPORT_WIDTH = 1000
-WORKFLOW_EXPORT = "figures/pipeline-overview.png"
+WORKFLOW_EXPORT = "figures/WORKFLOW.png"
 WORKFLOW_MANIFEST = "manifests/workflow_figures.json"
 
 

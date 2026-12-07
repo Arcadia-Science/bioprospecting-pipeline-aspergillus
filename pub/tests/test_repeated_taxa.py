@@ -6,6 +6,7 @@ import pandas as pd
 from asp_core.artifacts import sha256
 
 from pub.src.outliers import MODALITIES
+from pub.src.plot_export import figure_filename
 from pub.src.repeated_taxa import (
     PROPERTIES,
     matched_controls,
@@ -167,7 +168,7 @@ def test_committed_repeated_taxa_snapshot_reconciles():
     cases = json.loads((root / "manifests/case_figures.json").read_text())
     assert not any(name.startswith("repeated_taxa") for name in cases["code"])
     assert set(manifest["figure_files"]) == {
-        f"{FIGURE}.{suffix}" for suffix in ("svg", "pdf", "png")
+        figure_filename(FIGURE, suffix) for suffix in ("svg", "pdf", "png")
     }
     for name, record in manifest["figure_files"].items():
         assert record["sha256"] == sha256(root / "figures" / name)
@@ -211,7 +212,7 @@ def test_committed_repeated_taxa_snapshot_reconciles():
         sum(row["pairs"] for row in unmatched.values())
         == (stats["agreement"]["counts"]["within_only_pairs"])
     )
-    svg = (root / "figures" / f"{FIGURE}.svg").read_text()
+    svg = (root / "figures" / figure_filename(FIGURE, "svg")).read_text()
     for name, row in by_taxon.items():
         assert name.replace("Aspergillus ", "A. ", 1) in svg
         sampled = stats["taxonomy"]["repeated_taxa"][name]

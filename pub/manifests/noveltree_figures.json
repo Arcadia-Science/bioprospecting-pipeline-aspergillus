@@ -10,7 +10,7 @@
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
     "noveltree_figures.py": "09766df47792cf16fb9b68442a47959d551685badb32e4785d4bb2182180347f",
     "noveltree_report.py": "6759cd455bfed10d5f24711b5d8c23b1b501c3f3924d8fec18ddbb7271bdafc5",
-    "plot_export.py": "af2c0877adc465c936c3839215e7770748e16bea19191c1808eab24bb9c0d167",
+    "plot_export.py": "fb3c63269fe4d0f9191da729934c140307a72d50411fe681b1e1fb16b242cf49",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2"
@@ -23,15 +23,15 @@
     "python": "3.12.0"
   },
   "figure_files": {
-    "noveltree-species-sampling.pdf": {
+    "PHYLOGENY.pdf": {
       "bytes": 37709,
       "sha256": "a0aedf2c9536bbb245183a473945941c4d25496a61dc766d18cb7c54f00e839d"
     },
-    "noveltree-species-sampling.png": {
+    "PHYLOGENY.png": {
       "bytes": 370089,
       "sha256": "7a3fb614691a0a1f0a9b98a7e28f450d183b09093296b2112f0d1ee400519dec"
     },
-    "noveltree-species-sampling.svg": {
+    "PHYLOGENY.svg": {
       "bytes": 287094,
       "sha256": "c77fb83195909edfe683da15285a250fa3ddcaf814b0c071d5d464bcbb1e3ca4"
     }

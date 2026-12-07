@@ -19,6 +19,7 @@ from pathlib import Path
 from asp_core.artifacts import sha256
 
 from .audit import SELECTION_OPEN_ITEM, SPECIES_OPEN_ITEM, audit
+from .plot_export import figure_filename
 from .sources import offline_inputs, write_json
 from .workflow_figure import WORKFLOW_EXPORT
 
@@ -69,7 +70,7 @@ def download(name: str, data: bytes, mime: str, label: str) -> str:
 
 def figure_panel(root, asset, caption_html):
     formats = (("svg", "image/svg+xml"), ("pdf", "application/pdf"), ("png", "image/png"))
-    paths = {suffix: root / "figures" / f"{asset}.{suffix}" for suffix, _ in formats}
+    paths = {suffix: root / "figures" / figure_filename(asset, suffix) for suffix, _ in formats}
     svg = paths["svg"].read_bytes()
     image = base64.b64encode(svg).decode("ascii")
     downloads = "".join(
