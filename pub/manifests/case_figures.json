@@ -2,7 +2,7 @@
   "code": {
     "case_comparisons.py": "be3fc900e089c0342e94f7d812cff4fb94c3bff52b65c16b538eb4ba25a2488a",
     "case_evidence.py": "d75cda6745ec37c6ddec216607ef2728553cfff37fb46e895b6177cb6b5ed718",
-    "case_figures.py": "8e9bc4b8e64493b12a2790438c346b13bae3d5e3b7a42b9a914fbdd760791d46",
+    "case_figures.py": "3068e8c0f050ddf85dbda7ee2e9142b85d5637e69a296f5b232ce35a94a2171f",
     "case_report.py": "d1d35ca534ca819414738a56202fc68224c76dacd1b609ba5a3c979090f9241e",
     "case_selection.py": "7df0ec4330fcedf47884248fd455514e36a0be954820c4ec6088b4b109f00ee8",
     "case_sources.py": "c852fe9cdd6104cd12367ad05b53eef477f3e6549eb9909aedeb4ca2d43ee701",
@@ -38,16 +38,16 @@
   },
   "figure_files": {
     "CANDIDATE.pdf": {
-      "bytes": 202706,
-      "sha256": "3d61384705389160136658fa2df54288b5588d427d3f04b8f6a7a5d13f8df74c"
+      "bytes": 202703,
+      "sha256": "41e9b2101de8608257d9e0e97db41ada958e88099980966da1251e374fdd6d31"
     },
     "CANDIDATE.png": {
       "bytes": 122530,
-      "sha256": "228ebc1858f9f9d3162707428393601bd995e94e9d42051484119087324c6814"
+      "sha256": "feb146e03a49c73bcd436233903cac66cadcd181642f570cd7bd0e3f33408426"
     },
     "CANDIDATE.svg": {
-      "bytes": 213881,
-      "sha256": "bb87868a0ccafc944223a91b14310d42a10cd5c3dfdf448978483f51063b7421"
+      "bytes": 213880,
+      "sha256": "ca8822d7bedd7ed24355be1c28318c408113f5404cec62070b446f8c0723a5b1"
     }
   },
   "focal_attribution": {
