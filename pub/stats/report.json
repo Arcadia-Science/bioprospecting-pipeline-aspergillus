@@ -844,21 +844,21 @@
       "asset": "case-worked-example",
       "files": {
         "CANDIDATE.pdf": {
-          "bytes": 202606,
-          "sha256": "378e63344c8a48c3047633a1c47abe26ff944c0ac5e2e83385144a6da5a569fc"
+          "bytes": 202871,
+          "sha256": "74e1f936a64dcfecacef07a8f2e9e2ddc789963bc08ee892a6a25b68381aca39"
         },
         "CANDIDATE.png": {
-          "bytes": 121922,
-          "sha256": "fadc2f44ee31fde47e97bb8ca43e6a816bced318373bd8cb7eedbf9d2f66b3ce"
+          "bytes": 127622,
+          "sha256": "3693d1d726a71d275413eb4ae91c1293c2be2713dffa0ae62d012620ff846b8c"
         },
         "CANDIDATE.svg": {
-          "bytes": 214343,
-          "sha256": "132816f250f6852b48b4a2a2e0ea2e4c1794bb2d15d95d123a7fb0174be6cd7e"
+          "bytes": 214601,
+          "sha256": "a894f237ad38d4137e0450e903c7373c85bfe2fb998d03e9c5a134d5e68fecff"
         }
       },
       "label": "Figure 5",
       "main": true,
-      "manifest_sha256": "931579125cb329349df8f0b1a0c726d6e226ec978ebde9d609cb739fb98a9fac",
+      "manifest_sha256": "8fb25f636ca244cfae027c98daaea6821627641725e1a48af5e07e197a0d4df9",
       "stage": "case"
     },
     {

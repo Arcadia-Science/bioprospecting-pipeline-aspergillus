@@ -93,8 +93,8 @@ def make_case_figures(directory, stats, datasets, evidence, *, attribution):
     edges = {"focal": "none", "central": "none", "background": COLORS["White"]}
 
     def legend(fig):
-        handles = [
-            Line2D(
+        handles = {
+            k: Line2D(
                 [],
                 [],
                 marker=MARKERS[k],
@@ -106,42 +106,40 @@ def make_case_figures(directory, stats, datasets, evidence, *, attribution):
                 label=label,
             )
             for k, label in WORKED_ROLES.items()
-        ]
-        handles.append(
-            Line2D(
-                [],
-                [],
-                marker="o",
-                linestyle="",
-                markersize=np.sqrt(SCREEN_MARKER_SCALE * marker_size("background", warning=True)),
-                markerfacecolor=COMPARISON_MARKER_COLOR,
-                markeredgecolor="none",
-                label="Unusually long protein",
+        }
+        long_protein = Line2D(
+            [],
+            [],
+            marker="o",
+            linestyle="",
+            markersize=np.sqrt(SCREEN_MARKER_SCALE * marker_size("background", warning=True)),
+            markerfacecolor=COMPARISON_MARKER_COLOR,
+            markeredgecolor="none",
+            label="Unusually long protein",
+        )
+        flag = Line2D(
+            [],
+            [],
+            marker="o",
+            linestyle="",
+            markersize=np.sqrt(SCREEN_MARKER_SCALE * FLAG_RING_SIZE),
+            markerfacecolor="none",
+            markeredgecolor=FLAG_RING_COLOR,
+            markeredgewidth=FLAG_RING_WIDTH,
+            label="Flagged protein",
+        )
+        rows = ((handles["focal"], handles["central"], long_protein), (handles["background"], flag))
+        for row_number, row in enumerate(rows, start=1):
+            y = CANDIDATE_LEGEND_HEIGHT * row_number / 3
+            fig.legend(
+                handles=row,
+                loc="center",
+                bbox_to_anchor=(0.5, 1 - y / HEIGHTS[FIGURE]),
+                ncol=len(row),
+                frameon=False,
+                columnspacing=2,
+                handletextpad=0.4,
             )
-        )
-        handles.append(
-            Line2D(
-                [],
-                [],
-                marker="o",
-                linestyle="",
-                markersize=np.sqrt(SCREEN_MARKER_SCALE * FLAG_RING_SIZE),
-                markerfacecolor="none",
-                markeredgecolor=FLAG_RING_COLOR,
-                markeredgewidth=FLAG_RING_WIDTH,
-                label="Flagged protein",
-            )
-        )
-        fig.legend(
-            handles=handles,
-            loc="center",
-            bbox_to_anchor=(0.5, 1 - CANDIDATE_LEGEND_HEIGHT / (2 * HEIGHTS[FIGURE])),
-            ncol=3,
-            frameon=False,
-            columnspacing=2,
-            handletextpad=0.4,
-            labelspacing=0.8,
-        )
 
     def points(ax, records, x, y, *, scale=1, transform=None):
         for role in ("background", "central", "focal"):
@@ -414,6 +412,7 @@ def worked_example(
             Patch(facecolor=style["neutral"], label="Other domains"),
         ],
         loc="upper left",
+        bbox_to_anchor=(0, 1.025),
         frameon=False,
         handlelength=0.8,
         handletextpad=0.45,
@@ -495,6 +494,7 @@ def property_groups(shown, attribution):
 
 def contribution_violins(fig, slot, records, marked, features, style, attribution, points):
     """Show paired values for the properties with the largest positive SHAP shares."""
+    from matplotlib.patches import Patch
     from matplotlib.ticker import MaxNLocator
 
     highlighted = {r["accession"] for r in marked}
@@ -514,7 +514,7 @@ def contribution_violins(fig, slot, records, marked, features, style, attributio
     units = {feature["key"]: feature["unit"] for feature in features}
     counts = {len(shown[key][1]) for key in selected_keys}
     peer_color = style["neutral_mid"]
-    fills = (style["neutral"], "none")
+    fills = (style["focal"], "none")
     positions = (0, 1.22)
     for j, key in enumerate(selected_keys):
         ax = fig.add_subplot(grid[0, j])
@@ -568,12 +568,24 @@ def contribution_violins(fig, slot, records, marked, features, style, attributio
                 scale=0.85,
             )
         ax.set(
-            title=f"{PROFILE_LABELS[key]}\n{attribution[key]:.1%} SHAP share",
-            ylabel=unit,
+            ylabel=f"{PROFILE_LABELS[key]} ({unit})",
             xticks=positions,
             xticklabels=("Domain", "Whole protein"),
             xlabel=f"{len(both)} proteins with both values" if len(counts) > 1 else "",
             xlim=(-0.37, 1.83),
+        )
+        ax.legend(
+            handles=[
+                Patch(
+                    facecolor="none", edgecolor="none", label=f"{attribution[key]:.1%} SHAP share"
+                )
+            ],
+            loc="lower center",
+            bbox_to_anchor=(0.5, 1.01),
+            frameon=False,
+            handlelength=0,
+            handletextpad=0,
+            borderaxespad=0,
         )
         ax.margins(y=0.12)
         ax.yaxis.set_major_locator(MaxNLocator(nbins=4))
