@@ -47,7 +47,7 @@ def make_figures(root):
     fig = plt.figure(figsize=(width / BASE_DPI, height / BASE_DPI))
     axes = []
     for left, top, plot_width, plot_height in (
-        (180, 24, 240, 240),
+        (92, 24, 452, 240),
         (92, 425, 307, 221),
         (92, 766, 307, 229),
     ):
@@ -81,7 +81,6 @@ def make_figures(root):
     )
     heatmap.set(ylim=(0, 1), yticks=[0, *cutoffs, 1], ylabel="Structural similarity (TM-score)")
     heatmap.yaxis.set_major_formatter("{x:g}")
-    heatmap.set_aspect("equal")
     count_bar = fig.colorbar(
         image,
         cax=heatmap.inset_axes([0, -0.25, 1, 0.05]),
@@ -96,7 +95,7 @@ def make_figures(root):
             linestyle="none",
             marker=marker,
             color=color,
-            markersize=7,
+            markersize=13,
             clip_on=False,
         )
         values = np.array(
@@ -105,7 +104,7 @@ def make_figures(root):
                 for c in profile["bands"][band]
             ]
         )
-        similarity.plot(midpoints, values, marker=marker, color=color, lw=1.6, ms=4.5, label=label)
+        similarity.plot(midpoints, values, marker=marker, color=color, lw=1.6, ms=8.5, label=label)
         shown = np.flatnonzero(np.isfinite(values))
         for i in np.flatnonzero(np.diff(shown) > 1):
             endpoints = shown[i : i + 2]
@@ -114,7 +113,11 @@ def make_figures(root):
             )
     similarity.set(ylabel="Mean property similarity\n(1 − rank distance)")
     similarity.legend(
-        frameon=False, loc="center left", bbox_to_anchor=(1.055, 0.55), borderaxespad=0
+        frameon=False,
+        loc="center left",
+        bbox_to_anchor=(1.055, 0.55),
+        borderaxespad=0,
+        markerscale=1.25,
     )
 
     high_tm = profile["bands"]["at_least_0.8"]
@@ -139,7 +142,6 @@ def plot_properties(ax, bins, midpoints, minimum, style):
     import numpy as np
 
     usable = [i for i, row in enumerate(bins) if row["pairs"] >= minimum]
-    ax.set_title("TM-score ≥0.8", loc="left", pad=10)
     if not usable:
         ax.set_ylim(0.5, 1)
         return
@@ -158,7 +160,7 @@ def plot_properties(ax, bins, midpoints, minimum, style):
         ax.plot(midpoints, values, color=color, lw=1.6, zorder=2)
         endpoints.append((values[last], label))
     composite = [1 - row["mean_distance"] if i in usable else np.nan for i, row in enumerate(bins)]
-    ax.plot(midpoints, composite, color=COLORS["Black"], marker="o", ms=4.5, lw=2.2, zorder=5)
+    ax.plot(midpoints, composite, color=COLORS["Black"], marker="o", ms=8.5, lw=2.2, zorder=5)
     low = min(0.5, min(np.nanmin(line.get_ydata()) for line in ax.lines))
     lower = np.floor(low * 10 + 1e-9) / 10
     ax.set_ylim(lower, 1)

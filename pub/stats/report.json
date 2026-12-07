@@ -886,21 +886,21 @@
       "asset": "pair-decoupling",
       "files": {
         "SIMILARITY.pdf": {
-          "bytes": 134233,
-          "sha256": "c9882c3d4d8d646768f991e91b94813f1053dcf4866603cfcffd603579e1ff6f"
+          "bytes": 146639,
+          "sha256": "87bfc3089273c524c7003587a78d51e3521bd0610e2841b22af71a3d55ccc6d0"
         },
         "SIMILARITY.png": {
-          "bytes": 93467,
-          "sha256": "c37b3b165ac0401cf129a5de666bf26a5103b6062f726223aa7c35b065c8f23f"
+          "bytes": 92081,
+          "sha256": "61bc2adf0991a8aa8b214891f75c04185de3831da033283d2cbdb9d3d32a4853"
         },
         "SIMILARITY.svg": {
-          "bytes": 158757,
-          "sha256": "b0d0c15c59f5e1e1d515bdcaf31f6013c591ceb9ff623855046e920207bca1ab"
+          "bytes": 174608,
+          "sha256": "50289bd8958587851ca89b485f842ffd10ae06cbde45bd1f240220d2e636ac96"
         }
       },
       "label": "Figure 7",
       "main": true,
-      "manifest_sha256": "f296c99eb00b1311c4c808c0dc5b65f37d766ea9fd2952c03b963fcc2592c403",
+      "manifest_sha256": "e936aae1970e713ef278b28ef8ede681e1e6c4163f5635d2cf72131c999f7e36",
       "stage": "cohort"
     },
     {
