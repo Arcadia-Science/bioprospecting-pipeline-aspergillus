@@ -198,6 +198,7 @@ def draw_workflow(path):
     connector(ax, (437.5, 122), (437.5, 162))
     connector(ax, (510, 185), (533, 185))
     connector(ax, (738, 185), (753, 185))
+    connector(ax, (630.5, 122), (630.5, 141), (800, 141), (800, 162))
     connector(ax, (866.5, 122), (866.5, 162))
 
     database(ax, 185, 256, 150, "CATH50")
@@ -247,7 +248,7 @@ def draw_workflow(path):
         branch_top,
         256,
         branch_height,
-        "Extra checks",
+        "Additional analyses",
         (
             "Compare domain trees with\nfamily trees",
             "Check how complex each\nalignment is",
