@@ -128,6 +128,7 @@ def screen_pills(ax, x, y, width, style):
                 27,
                 boxstyle="round,pad=0,rounding_size=13.5",
                 facecolor=style[role],
+                alpha=0.65,
                 edgecolor="none",
                 zorder=3,
             )
@@ -138,7 +139,7 @@ def screen_pills(ax, x, y, width, style):
             label,
             ha="center",
             va="center",
-            weight="semibold",
+            weight="medium",
             color=COLORS["Black"],
             zorder=4,
         )
