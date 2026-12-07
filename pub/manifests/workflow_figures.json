@@ -1,6 +1,6 @@
 {
   "code": {
-    "workflow_figure.py": "737177123df29755f84fc38d3fe10901e49b0dbee8b4fe6c07b29a2e4725ff9c"
+    "workflow_figure.py": "18df502e62071cb0f75afc12ceb8af15e979414f55835f6a8fe75d110707e1e7"
   },
   "environment": {
     "arcadia-pycolor": "0.8.0",
@@ -12,8 +12,8 @@
   },
   "figure_files": {
     "WORKFLOW.png": {
-      "bytes": 125764,
-      "sha256": "8f72fb16d19d76108aa9e51eeb084fc5f6d6864728c050da6f770c6fcaca4ce0"
+      "bytes": 133872,
+      "sha256": "8883a2a878937834257d30899a8720a34ee7177576f97eb19186fc4d7f1e67d4"
     }
   },
   "font_sha256": {

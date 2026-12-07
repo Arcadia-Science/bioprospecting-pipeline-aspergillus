@@ -2,8 +2,7 @@
 
 from .style import BACKGROUND, BASE_DPI, BODY_SIZE, COLORS, INK, arcadia_style
 
-WIDTH, HEIGHT = 1058, 790
-EXPORT_WIDTH = 1000
+WIDTH, HEIGHT = 1000, 860
 WORKFLOW_EXPORT = "figures/WORKFLOW.png"
 WORKFLOW_MANIFEST = "manifests/workflow_figures.json"
 
@@ -31,8 +30,8 @@ def build_workflow_figure(root):
     )
 
 
-def card(ax, x, y, width, height, title, lines=(), *, tint=None, spacing=22):
-    from matplotlib.patches import FancyBboxPatch, Rectangle
+def card_background(ax, x, y, width, height):
+    from matplotlib.patches import FancyBboxPatch
 
     ax.add_patch(
         FancyBboxPatch(
@@ -46,23 +45,27 @@ def card(ax, x, y, width, height, title, lines=(), *, tint=None, spacing=22):
             zorder=2,
         )
     )
-    if tint:
-        ax.add_patch(Rectangle((x + 1, y + 10), 4, height - 20, color=COLORS[tint], lw=0, zorder=3))
-    title_y = y + 11 if lines else y + height / 2
+
+
+def card(ax, x, y, width, height, title, lines=(), *, spacing=22, title_at_top=False):
+    card_background(ax, x, y, width, height)
+    title_at_top = title_at_top or bool(lines)
+    title_y = y + 11 if title_at_top else y + height / 2
     ax.text(
-        x + 15,
+        x + (15 if title_at_top else width / 2),
         title_y,
         title,
         fontsize=BODY_SIZE,
         weight="semibold",
-        va="top" if lines else "center",
+        ha="left" if title_at_top else "center",
+        va="top" if title_at_top else "center",
         color=INK,
         zorder=4,
     )
     for index, line in enumerate(lines):
         ax.text(
             x + 15,
-            y + 38 + index * spacing,
+            y + 38 + title.count("\n") * 18 + index * spacing,
             line,
             fontsize=BODY_SIZE,
             va="top",
@@ -74,25 +77,72 @@ def card(ax, x, y, width, height, title, lines=(), *, tint=None, spacing=22):
 def database(ax, x, y, width, title):
     from matplotlib.patches import Ellipse, Rectangle
 
-    center = x + width / 2
-    top, bottom = y + 8, y + 40
+    card_background(ax, x, y, width, 46)
+    x += 12
+    icon_width = 18
+    center = x + icon_width / 2
+    top, bottom = y + 13, y + 33
     edge = COLORS["Bark"]
     fill = COLORS["Shell"]
-    ax.add_patch(Ellipse((center, bottom), width, 16, fc=fill, ec=edge, lw=0.85, zorder=2))
-    ax.add_patch(Rectangle((x, top), width, bottom - top, fc=fill, ec="none", zorder=3))
-    for side in (x, x + width):
+    ax.add_patch(Ellipse((center, bottom), icon_width, 7, fc=fill, ec=edge, lw=0.85, zorder=3))
+    ax.add_patch(Rectangle((x, top), icon_width, bottom - top, fc=fill, ec="none", zorder=3))
+    for side in (x, x + icon_width):
         ax.plot([side, side], [top, bottom], color=edge, lw=0.85, zorder=3)
-    ax.add_patch(Ellipse((center, top), width, 16, fc=COLORS["Taupe"], ec=edge, lw=0.85, zorder=4))
+    ax.add_patch(
+        Ellipse((center, top), icon_width, 7, fc=COLORS["Taupe"], ec=edge, lw=0.85, zorder=4)
+    )
     ax.text(
-        center,
-        y + 26,
+        x + icon_width + 9,
+        y + 23,
         title,
         fontsize=BODY_SIZE,
         weight="semibold",
-        ha="center",
         va="center",
+        color=INK,
         zorder=5,
     )
+
+
+def stage_label(ax, top, bottom, title):
+    ax.plot([164, 164], [top, bottom], color=COLORS["Chateau"], lw=1.3)
+    ax.text(
+        18, (top + bottom) / 2, title, fontsize=BODY_SIZE, weight="semibold", va="center", color=INK
+    )
+
+
+def screen_pills(ax, x, y, width, style):
+    from matplotlib.patches import FancyBboxPatch
+
+    for index, (label, tool, role) in enumerate(
+        (
+            ("Evolutionary distance", "MAFFT and IQ-TREE", "screen_patristic"),
+            ("Physicochemical properties", "Isolation Forest", "screen_physchem"),
+            ("Structural similarity", "TM-align", "screen_structural"),
+        )
+    ):
+        top = y + 52 * index
+        ax.add_patch(
+            FancyBboxPatch(
+                (x, top),
+                width,
+                27,
+                boxstyle="round,pad=0,rounding_size=13.5",
+                facecolor=style[role],
+                edgecolor="none",
+                zorder=3,
+            )
+        )
+        ax.text(
+            x + width / 2,
+            top + 13.5,
+            label,
+            ha="center",
+            va="center",
+            weight="semibold",
+            color=COLORS["Black"],
+            zorder=4,
+        )
+        ax.text(x + width / 2, top + 40, tool, ha="center", va="center", color=INK, zorder=4)
 
 
 def connector(ax, *points, arrow=True):
@@ -119,169 +169,111 @@ def connector(ax, *points, arrow=True):
 
 
 def draw_workflow(path):
-    arcadia_style()
+    style = arcadia_style()
     import matplotlib.pyplot as plt
 
-    export_height = round(HEIGHT * EXPORT_WIDTH / WIDTH)
-    fig, ax = plt.subplots(
-        figsize=(EXPORT_WIDTH / BASE_DPI, export_height / BASE_DPI), dpi=BASE_DPI
-    )
+    fig, ax = plt.subplots(figsize=(WIDTH / BASE_DPI, HEIGHT / BASE_DPI), dpi=BASE_DPI)
     fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
     ax.set(xlim=(0, WIDTH), ylim=(HEIGHT, 0))
     ax.set_axis_off()
-    database(ax, 28, 70, 175, "UniProt proteomes")
-    database(ax, 28, 139, 175, "AlphaFold DB")
-    database(ax, 786, 12, 244, "TimeTree")
-    card(ax, 245, 71, 190, 46, "Select proteomes")
-    card(ax, 481, 71, 255, 46, "NovelTree families and trees")
-    card(ax, 481, 140, 255, 46, "Retrieve protein structures")
-    card(ax, 786, 71, 244, 46, "Date species and family trees")
-    card(ax, 786, 140, 244, 46, "Gather family inputs")
-    connector(ax, (203, 94), (245, 94))
-    connector(ax, (435, 94), (481, 94))
-    connector(ax, (340, 117), (340, 163), arrow=False)
-    connector(ax, (203, 163), (481, 163))
-    connector(ax, (908, 60), (908, 71))
-    connector(ax, (736, 94), (786, 94))
-    connector(ax, (759, 94), (759, 163), arrow=False)
-    connector(ax, (736, 163), (786, 163))
-    connector(ax, (908, 117), (908, 140))
 
-    database(ax, 28, 238, 175, "CATH50")
+    stage_label(ax, 18, 126, "Proteome selection\nand NovelTree")
+    stage_label(ax, 151, 662, "Bioprospecting\npipeline")
+    stage_label(ax, 686, 839, "Data exploration\nand export")
+
+    database(ax, 185, 76, 158, "UniProt\nproteomes")
+    card(ax, 365, 76, 145, 46, "Select proteomes")
+    card(ax, 533, 76, 195, 46, "NovelTree families\nand trees")
+    database(ax, 792, 18, 149, "TimeTree")
+    card(ax, 753, 76, 227, 46, "Date species and family trees")
+
+    database(ax, 365, 162, 145, "AlphaFold DB")
+    card(ax, 533, 162, 205, 46, "Retrieve protein structures")
+    card(ax, 753, 162, 227, 46, "Gather family inputs")
+    connector(ax, (343, 99), (365, 99))
+    connector(ax, (510, 99), (533, 99))
+    connector(ax, (728, 99), (753, 99))
+    connector(ax, (866.5, 64), (866.5, 76))
+    connector(ax, (437.5, 122), (437.5, 162))
+    connector(ax, (510, 185), (533, 185))
+    connector(ax, (738, 185), (753, 185))
+    connector(ax, (866.5, 122), (866.5, 162))
+
+    database(ax, 185, 256, 150, "CATH50")
     card(
         ax,
-        250,
-        213,
-        516,
-        98,
+        374,
+        231,
+        510,
+        102,
         "Find comparable domains",
-        [
+        (
             "Match domains with Foldseek and group similar shapes",
             "Tell repeated copies apart within each protein",
             "Continue if 10 or more proteins clearly share one domain type",
-        ],
-        tint="Lapis",
-        spacing=18,
+        ),
+        spacing=19,
     )
-    card(ax, 803, 239, 227, 46, "Skip and record counts")
-    connector(ax, (908, 186), (908, 199), (532, 199), (532, 213))
-    connector(ax, (203, 262), (250, 262))
-    connector(ax, (766, 262), (803, 262))
-    connector(ax, (532, 311), (532, 335), arrow=False)
-    connector(ax, (188, 335), (869, 335), arrow=False)
-    branch_top = 353
-    branch_height = 170
-    branch_bottom = branch_top + branch_height
-    for x in (188, 528, 869):
-        connector(ax, (x, 335), (x, branch_top))
-    ax.text(544, 313, "Enough proteins", fontsize=BODY_SIZE, va="top", color=COLORS["Charcoal"])
+    connector(ax, (866.5, 208), (866.5, 219), (629, 219), (629, 231))
+    connector(ax, (335, 279), (374, 279))
 
+    branch_top = 370
+    branch_bottom = 570
+    branch_height = branch_bottom - branch_top
+    connector(ax, (629, 333), (629, 351), arrow=False)
+    connector(ax, (311.5, 351), (852, 351), arrow=False)
+    for x in (311.5, 580.5, 852):
+        connector(ax, (x, 351), (x, branch_top))
+    card(ax, 185, branch_top, 253, branch_height, "Compare protein domains", title_at_top=True)
+    screen_pills(ax, 202.5, 408, 218, style)
     card(
         ax,
-        28,
+        453,
         branch_top,
-        320,
+        255,
         branch_height,
-        "Compare protein domains",
-        [
-            "Tree distance (MAFFT and IQ-TREE)",
-            "Physicochemistry (Isolation Forest)",
-            "Structural similarity (TM-align)",
-        ],
-        tint="Lapis",
-        spacing=32,
+        "Compare whole proteins\n(full mode)",
+        (
+            "Physicochemistry\n(Isolation Forest)",
+            "Structural and sequence\nsimilarity",
+            "Original and dated\ntree distances",
+        ),
+        spacing=44,
     )
     card(
         ax,
-        366,
+        724,
         branch_top,
-        324,
-        branch_height,
-        "Compare whole proteins (full mode)",
-        [
-            "Physicochemistry (Isolation Forest)",
-            "Structural and sequence similarity",
-            "Original and dated tree distances",
-        ],
-        tint="Forest",
-        spacing=32,
-    )
-    card(
-        ax,
-        707,
-        branch_top,
-        323,
+        256,
         branch_height,
         "Extra checks",
-        [
-            "Compare domain trees with family trees",
-            "Check how complex each alignment is",
-            "Find sites where domain sequences differ",
-            "Overlay domain and full-protein shapes",
-        ],
-        tint="Bark",
-        spacing=32,
+        (
+            "Compare domain trees with\nfamily trees",
+            "Check how complex each\nalignment is",
+            "Find sites where domain\nsequences differ",
+            "Overlay domain and full-protein\nshapes",
+        ),
+        spacing=38,
     )
 
-    results_top = branch_bottom + 38
-    results_height = 50
-    results_bottom = results_top + results_height
-    database(ax, 28, results_top + 1, 176, "UniProt annotations")
-    card(
-        ax,
-        214,
-        results_top,
-        320,
-        results_height,
-        "Join domain flags (modified z ≥ 3.5)",
-        tint="Lapis",
-    )
-    card(
-        ax,
-        550,
-        results_top,
-        480,
-        results_height,
-        "Save analyses and coverage",
-        tint="Forest",
-    )
-    fork = branch_bottom + 18
-    connector(ax, (188, branch_bottom), (188, fork), (374, fork), (374, results_top))
-    connector(ax, (204, results_top + 25), (214, results_top + 25))
-    connector(ax, (528, branch_bottom), (528, fork), (790, fork), (790, results_top))
-    connector(ax, (869, branch_bottom), (869, fork), (790, fork), arrow=False)
+    database(ax, 185, 610, 158, "UniProt\nannotations")
+    card(ax, 357, 610, 293, 46, "Join domain flags (modified z ≥ 3.5)")
+    card(ax, 670, 610, 310, 46, "Save analyses and coverage")
+    connector(ax, (311.5, 570), (311.5, 590), (503.5, 590), (503.5, 610))
+    connector(ax, (343, 633), (357, 633))
+    connector(ax, (580.5, 570), (580.5, 590), (825, 590), (825, 610))
+    connector(ax, (852, 570), (852, 590), (825, 590), arrow=False)
 
-    review_top = results_bottom + 32
-    review_height = 46
-    card(
-        ax,
-        267,
-        review_top,
-        524,
-        review_height,
-        "Review results in figures or through MCP",
-        tint="Bark",
-    )
-    merge = results_bottom + 15
-    connector(ax, (374, results_bottom), (374, merge), (529, merge), (529, review_top))
-    connector(ax, (790, results_bottom), (790, merge), (529, merge), arrow=False)
+    card(ax, 340, 696, 485, 46, "Review results in figures or through MCP")
+    connector(ax, (503.5, 656), (503.5, 676), (582.5, 676), (582.5, 696))
+    connector(ax, (825, 656), (825, 676), (582.5, 676), arrow=False)
 
-    follow_up_top = review_top + review_height + 36
-    card(ax, 28, follow_up_top, 491, 48, "Download orthogroup bundles", tint="Bark")
-    card(
-        ax,
-        539,
-        follow_up_top,
-        491,
-        48,
-        "Select candidates in the Validation OG Explorer",
-        tint="Bark",
-    )
-    fork = follow_up_top - 18
-    connector(ax, (529, review_top + review_height), (529, fork), arrow=False)
-    connector(ax, (274, fork), (784, fork), arrow=False)
-    for x in (274, 784):
-        connector(ax, (x, fork), (x, follow_up_top))
+    card(ax, 185, 789, 375, 48, "Download orthogroup bundles")
+    card(ax, 580, 789, 400, 48, "Select candidates in the Validation OG Explorer")
+    connector(ax, (582.5, 742), (582.5, 765), arrow=False)
+    connector(ax, (372.5, 765), (780, 765), arrow=False)
+    for x in (372.5, 780):
+        connector(ax, (x, 765), (x, 789))
 
     fig.savefig(path, dpi=BASE_DPI, facecolor=BACKGROUND, transparent=False)
     plt.close(fig)
