@@ -209,6 +209,7 @@ def worked_example(
     import matplotlib.pyplot as plt
     from Bio import Phylo
     from matplotlib.patches import Patch
+    from matplotlib.ticker import MaxNLocator, StrMethodFormatter
     from matplotlib.transforms import Affine2D, ScaledTranslation
 
     index = next(i for i, c in enumerate(stats["cases"]) if c["role"] == "agreement")
@@ -332,13 +333,16 @@ def worked_example(
         ylabel="",
         yticks=[],
     )
-    lo, hi = ax.get_xlim()
-    ax.set_xlim(lo, hi * 1.85)
+    lo, _ = ax.get_xlim()
+    depths = tree.depths()
+    # Reserve the last fifth of the tree axes for markers and accessions.
+    ax.set_xlim(lo, max(1, lo + (max(depths.values()) - lo) / 0.8))
+    ax.xaxis.set_major_locator(MaxNLocator(nbins=5))
+    ax.xaxis.set_major_formatter(StrMethodFormatter("{x:g}"))
     row_limits = (len(tree.get_terminals()) + 0.8, -4)
     ax.set_ylim(row_limits)
     ax.spines["left"].set_visible(False)
     tips = {tip.name: tip for tip in tree.get_terminals()}
-    depths = tree.depths()
     # Bio.Phylo.draw places terminal rows at 1..N in get_terminals() order.
     rows = {tip.name: i for i, tip in enumerate(tree.get_terminals(), start=1)}
     marked = [
@@ -406,16 +410,16 @@ def worked_example(
                 edgecolor="none",
                 label=f"Focal domain ({case['domain']})",
             ),
-            Patch(facecolor=style["neutral_mid"], label="Same domain in other proteins"),
+            Patch(facecolor=style["neutral_mid"], label="Matching domain"),
             Patch(facecolor=style["neutral"], label="Other domains"),
         ],
         loc="upper left",
-        ncol=2,
         frameon=False,
-        handlelength=1.2,
-        columnspacing=0.8,
+        handlelength=0.8,
+        handletextpad=0.45,
         borderaxespad=0,
-        labelspacing=0.2,
+        borderpad=0.2,
+        labelspacing=0.12,
     )
     label_transform = marker_transform + ScaledTranslation(10 / BASE_DPI, 0, fig.dpi_scale_trans)
     for record in marked:
@@ -511,7 +515,7 @@ def contribution_violins(fig, slot, records, marked, features, style, attributio
     counts = {len(shown[key][1]) for key in selected_keys}
     peer_color = style["neutral_mid"]
     fills = (style["neutral"], "none")
-    positions = (0, 1)
+    positions = (0, 1.22)
     for j, key in enumerate(selected_keys):
         ax = fig.add_subplot(grid[0, j])
         values, both = shown[key]
@@ -522,7 +526,7 @@ def contribution_violins(fig, slot, records, marked, features, style, attributio
         violins = ax.violinplot(
             values,
             positions=positions,
-            widths=0.50,
+            widths=0.55,
             showextrema=False,
             showmedians=True,
         )
@@ -547,8 +551,8 @@ def contribution_violins(fig, slot, records, marked, features, style, attributio
             gaps = np.flatnonzero(np.diff(heights) > 0.04 * np.ptp(values)) + 1
             marker_x = {}
             for group in np.split(np.asarray(ordered), gaps):
-                offsets = 0.11 * (np.arange(len(group)) - (len(group) - 1) / 2)
-                marker_x.update(zip(group, position + 0.39 + offsets, strict=True))
+                offsets = 0.12 * (np.arange(len(group)) - (len(group) - 1) / 2)
+                marker_x.update(zip(group, position + 0.42 + offsets, strict=True))
             points(
                 ax,
                 selected,
@@ -569,7 +573,7 @@ def contribution_violins(fig, slot, records, marked, features, style, attributio
             xticks=positions,
             xticklabels=("Domain", "Whole protein"),
             xlabel=f"{len(both)} proteins with both values" if len(counts) > 1 else "",
-            xlim=(-0.42, 1.59),
+            xlim=(-0.37, 1.83),
         )
         ax.margins(y=0.12)
         ax.yaxis.set_major_locator(MaxNLocator(nbins=4))
