@@ -279,6 +279,9 @@ def test_write_outlier_summary_csv_carries_both_driver_signals(tmp_path, cfg_loc
     """The MCP-facing CSV must carry BOTH the univariate z (`{f}_z`/`{f}_dir`) and
     the iForest attribution (`{f}_attr` raw + `{f}_attr_share` 0..1) per feature."""
     import csv as _csv
+    import json
+    from dataclasses import replace
+    from hashlib import sha256
 
     rows = [
         {
@@ -311,7 +314,11 @@ def test_write_outlier_summary_csv_carries_both_driver_signals(tmp_path, cfg_loc
         }
     ]
     out = tmp_path / "outlier_summary.csv"
-    fig_lib.write_outlier_summary_csv(rows, {}, out, cfg=cfg_local, effective_mode="domain_only")
+    cfg = replace(cfg_local, s3_bucket="external-results", s3_prefix="project/my-run")
+    fig_lib.write_outlier_summary_csv(rows, {}, out, cfg=cfg, effective_mode="domain_only")
+    meta = json.loads(out.with_suffix(".meta.json").read_text())
+    assert meta["run_root"] == "s3://external-results/project/my-run"
+    assert meta["csv_sha256"] == sha256(out.read_bytes()).hexdigest()
     r = next(_csv.DictReader(out.open()))
     for col in (
         "charge_at_pH_7_z",

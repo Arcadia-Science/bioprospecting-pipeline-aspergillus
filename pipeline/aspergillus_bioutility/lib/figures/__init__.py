@@ -1334,8 +1334,8 @@ def write_outlier_summary_csv(
 
     This is the structured form the MCP server reads directly, so it never has
     to parse the HTML `<script id="gallery-data">` blob. The `.meta.json`
-    sidecar carries run_id / mode / config_hash (the server needs run_id for
-    its Tier-2 S3 fetches).
+    sidecar records the full run root and CSV checksum alongside the run ID,
+    mode, and config hash.
     """
     feat_keys = [p for p, _, _ in _PHYS_DRIVER_FEATURES]
     records: list[dict] = []
@@ -1389,10 +1389,12 @@ def write_outlier_summary_csv(
 
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     df = pd.DataFrame.from_records(records)
-    bio_io.atomic_write_dataframe(df, csv_path, index=False)
+    csv_sha256 = bio_io.atomic_write_dataframe(df, csv_path, index=False, checksum=True)
 
     meta = {
         "run_id": cfg.run_id,
+        "run_root": paths.run_root(cfg),
+        "csv_sha256": csv_sha256,
         "mode": effective_mode,
         "config_hash": cfg.fingerprint(),
         "n_rows": len(records),
