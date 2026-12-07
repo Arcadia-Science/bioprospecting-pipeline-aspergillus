@@ -164,7 +164,7 @@ def plot_properties(ax, bins, midpoints, minimum, style):
             1 - row["property_distances"][key] if i in usable else np.nan
             for i, row in enumerate(bins)
         ]
-        ax.plot(midpoints, values, color=color, lw=1.6, zorder=2)
+        ax.plot(midpoints, values, color=color, lw=1.6, zorder=3 if key in highlights else 2)
         endpoints.append((midpoints[last], values[last], label))
     composite = [1 - row["mean_distance"] if i in usable else np.nan for i, row in enumerate(bins)]
     ax.plot(midpoints, composite, color=COLORS["Black"], marker="o", ms=8.5, lw=2.2, zorder=5)

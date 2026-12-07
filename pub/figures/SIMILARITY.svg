@@ -3711,48 +3711,6 @@ z
     </g>
    </g>
    <g id="line2d_111">
-    <path d="M 130.375 958.23303 
-L 145.725 949.73974 
-L 161.075 952.474602 
-L 176.425 955.801657 
-L 191.775 953.07882 
-L 207.125 953.605054 
-L 222.475 952.923802 
-L 237.825 953.480915 
-L 253.175 952.06022 
-L 268.525 951.7006 
-L 283.875 949.486349 
-L 299.225 946.998272 
-L 314.575 944.628651 
-L 329.925 943.960824 
-L 345.275 942.898161 
-L 360.625 940.328524 
-L 375.975 933.505585 
-L 391.325 891.57345 
-" clip-path="url(#p7c03591571)" style="fill: none; stroke: #f7b846; stroke-width: 1.6; stroke-linecap: round"/>
-   </g>
-   <g id="line2d_112">
-    <path d="M 130.375 948.593267 
-L 145.725 953.92004 
-L 161.075 951.517811 
-L 176.425 950.046884 
-L 191.775 949.695796 
-L 207.125 949.546145 
-L 222.475 950.753974 
-L 237.825 950.615297 
-L 253.175 950.977883 
-L 268.525 949.713651 
-L 283.875 948.405105 
-L 299.225 947.554997 
-L 314.575 945.49971 
-L 329.925 944.524381 
-L 345.275 942.90386 
-L 360.625 941.937034 
-L 375.975 932.965691 
-L 391.325 879.735465 
-" clip-path="url(#p7c03591571)" style="fill: none; stroke: #f898ae; stroke-width: 1.6; stroke-linecap: round"/>
-   </g>
-   <g id="line2d_113">
     <path d="M 130.375 960.245375 
 L 145.725 959.536718 
 L 161.075 951.564201 
@@ -3773,7 +3731,7 @@ L 375.975 871.495123
 L 391.325 836.549048 
 " clip-path="url(#p7c03591571)" style="fill: none; stroke: #8f8885; stroke-width: 1.6; stroke-linecap: round"/>
    </g>
-   <g id="line2d_114">
+   <g id="line2d_112">
     <path d="M 130.375 949.59674 
 L 145.725 940.603375 
 L 161.075 939.654695 
@@ -3794,7 +3752,7 @@ L 375.975 861.600019
 L 391.325 825.271627 
 " clip-path="url(#p7c03591571)" style="fill: none; stroke: #8f8885; stroke-width: 1.6; stroke-linecap: round"/>
    </g>
-   <g id="line2d_115">
+   <g id="line2d_113">
     <path d="M 130.375 966.88867 
 L 145.725 943.707275 
 L 161.075 948.96985 
@@ -3815,7 +3773,7 @@ L 375.975 932.965041
 L 391.325 910.130619 
 " clip-path="url(#p7c03591571)" style="fill: none; stroke: #8f8885; stroke-width: 1.6; stroke-linecap: round"/>
    </g>
-   <g id="line2d_116">
+   <g id="line2d_114">
     <path d="M 130.375 964.479399 
 L 145.725 948.496598 
 L 161.075 950.278461 
@@ -3836,37 +3794,37 @@ L 375.975 931.003707
 L 391.325 905.729548 
 " clip-path="url(#p7c03591571)" style="fill: none; stroke: #8f8885; stroke-width: 1.6; stroke-linecap: round"/>
    </g>
-   <g id="line2d_117">
+   <g id="line2d_115">
     <path d="M 391.325 910.130619 
 L 399 910.130619 
 L 415.885 910.130619 
 " style="fill: none; stroke-dasharray: 1.1,1.815; stroke-dashoffset: 0; stroke: #8a99ad; stroke-width: 1.1"/>
    </g>
-   <g id="line2d_118">
+   <g id="line2d_116">
     <path d="M 391.325 905.729548 
 L 399 905.729548 
 L 415.885 889.130619 
 " style="fill: none; stroke-dasharray: 1.1,1.815; stroke-dashoffset: 0; stroke: #8a99ad; stroke-width: 1.1"/>
    </g>
-   <g id="line2d_119">
+   <g id="line2d_117">
     <path d="M 391.325 891.57345 
 L 399 891.57345 
 L 415.885 868.130619 
 " style="fill: none; stroke-dasharray: 1.1,1.815; stroke-dashoffset: 0; stroke: #8a99ad; stroke-width: 1.1"/>
    </g>
-   <g id="line2d_120">
+   <g id="line2d_118">
     <path d="M 391.325 879.735465 
 L 399 879.735465 
 L 415.885 847.130619 
 " style="fill: none; stroke-dasharray: 1.1,1.815; stroke-dashoffset: 0; stroke: #8a99ad; stroke-width: 1.1"/>
    </g>
-   <g id="line2d_121">
+   <g id="line2d_119">
     <path d="M 391.325 836.549048 
 L 399 836.549048 
 L 415.885 826.130619 
 " style="fill: none; stroke-dasharray: 1.1,1.815; stroke-dashoffset: 0; stroke: #8a99ad; stroke-width: 1.1"/>
    </g>
-   <g id="line2d_122">
+   <g id="line2d_120">
     <path d="M 391.325 825.271627 
 L 399 825.271627 
 L 415.885 805.130619 
@@ -3881,6 +3839,48 @@ L 92 786
     <path d="M 92 1015 
 L 399 1015 
 " style="fill: none; stroke: #000000; stroke-width: 0.75; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_121">
+    <path d="M 130.375 958.23303 
+L 145.725 949.73974 
+L 161.075 952.474602 
+L 176.425 955.801657 
+L 191.775 953.07882 
+L 207.125 953.605054 
+L 222.475 952.923802 
+L 237.825 953.480915 
+L 253.175 952.06022 
+L 268.525 951.7006 
+L 283.875 949.486349 
+L 299.225 946.998272 
+L 314.575 944.628651 
+L 329.925 943.960824 
+L 345.275 942.898161 
+L 360.625 940.328524 
+L 375.975 933.505585 
+L 391.325 891.57345 
+" clip-path="url(#p7c03591571)" style="fill: none; stroke: #f7b846; stroke-width: 1.6; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_122">
+    <path d="M 130.375 948.593267 
+L 145.725 953.92004 
+L 161.075 951.517811 
+L 176.425 950.046884 
+L 191.775 949.695796 
+L 207.125 949.546145 
+L 222.475 950.753974 
+L 237.825 950.615297 
+L 253.175 950.977883 
+L 268.525 949.713651 
+L 283.875 948.405105 
+L 299.225 947.554997 
+L 314.575 945.49971 
+L 329.925 944.524381 
+L 345.275 942.90386 
+L 360.625 941.937034 
+L 375.975 932.965691 
+L 391.325 879.735465 
+" clip-path="url(#p7c03591571)" style="fill: none; stroke: #f898ae; stroke-width: 1.6; stroke-linecap: round"/>
    </g>
    <g id="publication-body-258">
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="422.025" y="914.300151" transform="rotate(-0 422.025 914.300151)">Surface hydropathy</text>
