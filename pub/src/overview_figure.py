@@ -122,8 +122,8 @@ def make_overview(root, coverage):
             ylim=(1.5, ymax),
             xlabel="Input proteomes in family",
             ylabel="Proteins in family",
-            title=f"{title} ($n$ = {len(x):,})",
         )
+        ax.set_title(f"{title} ($n$ = {len(x):,})", fontweight="regular")
         ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
         hexes.append((ax, dots))
     for ax, dots in hexes:
@@ -191,8 +191,12 @@ def make_overview(root, coverage):
     below = edges[:-1] < gate
     not_screened = totals["assigned"] - totals["screenable"]
     for mask, color, label in (
-        (below, style["nonoutlier"], f"Below carrier threshold (n = {not_screened:,})"),
-        (~below, style["neutral_dark"], f"Meets carrier threshold (n = {totals['screenable']:,})"),
+        (below, style["nonoutlier"], f"Below carrier threshold ($n$ = {not_screened:,})"),
+        (
+            ~below,
+            style["neutral_dark"],
+            f"Meets carrier threshold ($n$ = {totals['screenable']:,})",
+        ),
     ):
         ax.bar(
             edges[:-1][mask],
