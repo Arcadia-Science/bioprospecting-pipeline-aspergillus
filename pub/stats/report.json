@@ -795,7 +795,7 @@
       },
       "label": "Figure 2",
       "main": true,
-      "manifest_sha256": "3c1c8d1fefbe242ef17e1a44ddc3a11e5198a7beff7806e69e269e3a1a6524e4",
+      "manifest_sha256": "d7922df3865edc0dadde816322a67b562d495621d35a7e8fdfcae4942c782f5c",
       "stage": "noveltree"
     },
     {
@@ -816,7 +816,7 @@
       },
       "label": "Figure 3",
       "main": true,
-      "manifest_sha256": "682e7f41e074c94a63c69ae164e7abe1ca7a558bfcf6345f7e1f7101b56d7922",
+      "manifest_sha256": "b6ebdc30360ca9ef20d650befdda3a0abe70345e6c06f5666f4e317a9eda0cd3",
       "stage": "coverage"
     },
     {
@@ -837,7 +837,7 @@
       },
       "label": "Figure 4",
       "main": true,
-      "manifest_sha256": "35bc6a6fa3562639eff1ff7a9462db7252f3713a3b767c06c03910599879056e",
+      "manifest_sha256": "63ac06ce20682f49f9b29db6dbdf318bc6dc920b8393568c7bf0afd46107649f",
       "stage": "outlier"
     },
     {
@@ -858,7 +858,7 @@
       },
       "label": "Figure 5",
       "main": true,
-      "manifest_sha256": "e915bad35d8cb5a77fc4d7453f02bb82e575223e5fa9182b348442741d157e55",
+      "manifest_sha256": "2a0bc032716e41cc08724ecdc38e7fb249d1ea1414c77f37efe3585f8237940a",
       "stage": "case"
     },
     {
@@ -879,28 +879,28 @@
       },
       "label": "Figure 6",
       "main": true,
-      "manifest_sha256": "793a2a6d04af6425e4ad7de72148ef93871bb66d5cee7bb1ab135afd09c4c780",
+      "manifest_sha256": "fa9a7ff656e23d23f197a23416ad6ca67e0626a21e1cfc9c12ea7aec82f46612",
       "stage": "fullcontext"
     },
     {
       "asset": "pair-decoupling",
       "files": {
         "SIMILARITY.pdf": {
-          "bytes": 146639,
-          "sha256": "87bfc3089273c524c7003587a78d51e3521bd0610e2841b22af71a3d55ccc6d0"
+          "bytes": 146137,
+          "sha256": "f0d1c0166954897e094caab9b1f03d7b7122427f1436996c57116cf2df434232"
         },
         "SIMILARITY.png": {
-          "bytes": 92081,
-          "sha256": "61bc2adf0991a8aa8b214891f75c04185de3831da033283d2cbdb9d3d32a4853"
+          "bytes": 94663,
+          "sha256": "d523db009849693335a177f0ec0c5a635420b5475b0500db769bbc155beb2c33"
         },
         "SIMILARITY.svg": {
-          "bytes": 174608,
-          "sha256": "50289bd8958587851ca89b485f842ffd10ae06cbde45bd1f240220d2e636ac96"
+          "bytes": 179007,
+          "sha256": "57a6b681e9727ac1f23e651f986ffab7781c18f0e7269e58f9204f75e69b304c"
         }
       },
       "label": "Figure 7",
       "main": true,
-      "manifest_sha256": "e936aae1970e713ef278b28ef8ede681e1e6c4163f5635d2cf72131c999f7e36",
+      "manifest_sha256": "289cacfdf27575fffc15522c51b19b1851d1b9147e52173de7d0bdc02e4f00e0",
       "stage": "cohort"
     },
     {
@@ -921,7 +921,7 @@
       },
       "label": "Figure 8",
       "main": true,
-      "manifest_sha256": "195aa8036796f2550300285bccfad5542827eab4e0d5a45678d8d9aadab25ddd",
+      "manifest_sha256": "e47851089bf0d0dbde1ec621d0c852b02a47fce22722a4e518162f90b990db83",
       "stage": "repeatedtaxa"
     }
   ],

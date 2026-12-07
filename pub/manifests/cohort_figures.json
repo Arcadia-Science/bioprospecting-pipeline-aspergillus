@@ -1,11 +1,11 @@
 {
   "code": {
     "cohort.py": "f2cefc89acf2122857401fa3a00de6b097b0d950b3817d2de31dc6d1ef262180",
-    "cohort_report.py": "3266355c073db349c4f4abda98492eb29b3153a878df43bc972f03620776a3c7",
+    "cohort_report.py": "0202c51df282301c90ed7c9cc9e8ddbc095bf2d46b16fedce4dd477b07ce3a8f",
     "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "57d66ba6a26e2ada5bda1ad1f0aa51cb40524c72a372d437d637252cbe495010",
+    "plot_export.py": "a525d19f500c4e60c4c238a578c30cde82d08f273c1dc8c3050d2f023f3ec140",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "e9f620ac0c8c637d796700132091919085d0f9680d768bf2947616a98d61d7d3"
   },
@@ -26,16 +26,16 @@
   },
   "figure_files": {
     "SIMILARITY.pdf": {
-      "bytes": 146639,
-      "sha256": "87bfc3089273c524c7003587a78d51e3521bd0610e2841b22af71a3d55ccc6d0"
+      "bytes": 146137,
+      "sha256": "f0d1c0166954897e094caab9b1f03d7b7122427f1436996c57116cf2df434232"
     },
     "SIMILARITY.png": {
-      "bytes": 92081,
-      "sha256": "61bc2adf0991a8aa8b214891f75c04185de3831da033283d2cbdb9d3d32a4853"
+      "bytes": 94663,
+      "sha256": "d523db009849693335a177f0ec0c5a635420b5475b0500db769bbc155beb2c33"
     },
     "SIMILARITY.svg": {
-      "bytes": 174608,
-      "sha256": "50289bd8958587851ca89b485f842ffd10ae06cbde45bd1f240220d2e636ac96"
+      "bytes": 179007,
+      "sha256": "57a6b681e9727ac1f23e651f986ffab7781c18f0e7269e58f9204f75e69b304c"
     }
   },
   "font_sha256": {

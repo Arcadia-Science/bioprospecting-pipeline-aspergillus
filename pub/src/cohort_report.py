@@ -7,7 +7,15 @@ import json
 from asp_core.artifacts import sha256
 
 from .cohort import analyze
-from .plot_export import HEIGHTS, WIDTHS, figure_provenance, save
+from .plot_export import (
+    GUTTER,
+    HEIGHTS,
+    SIMILARITY_A_BOTTOM,
+    SIMILARITY_B_BOTTOM,
+    WIDTHS,
+    figure_provenance,
+    save,
+)
 from .sources import write_json
 from .style import BASE_DPI, COLORS, INK, arcadia_style, positive_count_colormap
 
@@ -46,10 +54,11 @@ def make_figures(root):
     width, height = WIDTHS[FIGURE], HEIGHTS[FIGURE]
     fig = plt.figure(figsize=(width / BASE_DPI, height / BASE_DPI))
     axes = []
+    line_plot_top_inset = 44
     for left, top, plot_width, plot_height in (
-        (92, 24, 452, 240),
-        (92, 425, 307, 221),
-        (92, 766, 307, 229),
+        (92, 24, 356, 281),
+        (92, SIMILARITY_A_BOTTOM + GUTTER + line_plot_top_inset, 307, 221),
+        (92, SIMILARITY_B_BOTTOM + GUTTER + line_plot_top_inset, 307, 229),
     ):
         ax = fig.add_axes(
             [
@@ -83,11 +92,12 @@ def make_figures(root):
     heatmap.yaxis.set_major_formatter("{x:g}")
     count_bar = fig.colorbar(
         image,
-        cax=heatmap.inset_axes([0, -0.25, 1, 0.05]),
-        orientation="horizontal",
+        cax=heatmap.inset_axes([1.145, 0, 0.04, 1]),
+        orientation="vertical",
     )
-    count_bar.set_label("Pairs per cell", labelpad=3)
+    count_bar.set_label("Pairs per cell", labelpad=7)
     band_styles = ((style["hist_kept"], "o"), (style["neutral_mid"], "s"), (style["neutral"], "^"))
+    band_endpoints = []
     for (band, lo, hi, label), (color, marker) in zip(TM_BANDS, band_styles, strict=True):
         heatmap.plot(
             symbol_edge,
@@ -104,25 +114,22 @@ def make_figures(root):
                 for c in profile["bands"][band]
             ]
         )
-        similarity.plot(midpoints, values, marker=marker, color=color, lw=1.6, ms=8.5, label=label)
+        similarity.plot(midpoints, values, marker=marker, color=color, lw=1.6, ms=8.5)
         shown = np.flatnonzero(np.isfinite(values))
+        if shown.size:
+            last = shown[-1]
+            band_endpoints.append((midpoints[last], values[last], label))
         for i in np.flatnonzero(np.diff(shown) > 1):
             endpoints = shown[i : i + 2]
             similarity.plot(
                 midpoints[endpoints], values[endpoints], color=color, lw=1.6, linestyle=(0, (2, 2))
             )
     similarity.set(ylabel="Mean property similarity\n(1 − rank distance)")
-    similarity.legend(
-        frameon=False,
-        loc="center left",
-        bbox_to_anchor=(1.055, 0.55),
-        borderaxespad=0,
-        markerscale=1.25,
-    )
 
     high_tm = profile["bands"]["at_least_0.8"]
     properties.set_ylabel("Property similarity\n(1 − rank distance)")
     plot_properties(properties, high_tm, midpoints, minimum, style)
+    label_curves(similarity, band_endpoints)
     files = save(
         fig,
         root / "figures",
@@ -158,25 +165,34 @@ def plot_properties(ax, bins, midpoints, minimum, style):
             for i, row in enumerate(bins)
         ]
         ax.plot(midpoints, values, color=color, lw=1.6, zorder=2)
-        endpoints.append((values[last], label))
+        endpoints.append((midpoints[last], values[last], label))
     composite = [1 - row["mean_distance"] if i in usable else np.nan for i, row in enumerate(bins)]
     ax.plot(midpoints, composite, color=COLORS["Black"], marker="o", ms=8.5, lw=2.2, zorder=5)
     low = min(0.5, min(np.nanmin(line.get_ydata()) for line in ax.lines))
     lower = np.floor(low * 10 + 1e-9) / 10
     ax.set_ylim(lower, 1)
+    label_curves(ax, endpoints)
 
-    endpoints.sort()
+
+def label_curves(ax, endpoints):
+    """Directly label plotted curves at the last eligible bin."""
+    import numpy as np
+
+    if not endpoints:
+        return
+    endpoints = sorted(endpoints, key=lambda point: point[1])
+    lower, upper = ax.get_ylim()
     panel_height = ax.get_position().height * ax.figure.get_figheight() * BASE_DPI
-    spacing = 21 / panel_height * (1 - lower)
-    levels = np.array([y for y, _ in endpoints])
+    spacing = 21 / panel_height * (upper - lower)
+    levels = np.array([y for _, y, _ in endpoints])
     for i in range(1, len(levels)):
         levels[i] = max(levels[i], levels[i - 1] + spacing)
-    levels[-1] = min(levels[-1], 1 - spacing / 2)
+    levels[-1] = min(levels[-1], upper - spacing / 2)
     for i in range(len(levels) - 2, -1, -1):
         levels[i] = min(levels[i], levels[i + 1] - spacing)
-    for (y, label), level in zip(endpoints, levels, strict=True):
+    for (x, y, label), level in zip(endpoints, levels, strict=True):
         ax.plot(
-            [midpoints[last], 1, 1.055],
+            [x, 1, 1.055],
             [y, y, level],
             color=COLORS["Marine"],
             linestyle=":",
