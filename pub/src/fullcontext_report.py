@@ -8,10 +8,11 @@ import json
 
 import numpy as np
 import pandas as pd
+from arcadia_pycolor import colors as arcadia_colors
 from asp_core.artifacts import sha256
 
 from .fullcontext import PROPERTIES, analyze
-from .plot_export import figure_filename, figure_provenance, save
+from .plot_export import CONTEXT_TOP_ROW_EXTRA, HEIGHTS, figure_filename, figure_provenance, save
 from .sources import write_json
 from .style import COLORS, arcadia_style
 
@@ -28,8 +29,9 @@ CAPTION = (
     "domain tail, pooled over coverage. Gold identifies GRAVY and pink identifies pI in B–E. "
     "D–E, two "
     "quality-checked pairs: a large domain pI contrast that shrinks in the full proteins "
-    "(OG0000419), and near-identical domain hydrophobicity hiding a full-protein contrast "
-    "carried by N-terminal sequence outside the domain (OG0000419); solid and dashed lines "
+    "(OG0000419, {pi_identity:.1%} domain sequence identity), and near-identical domain "
+    "hydrophobicity hiding a full-protein contrast carried by N-terminal sequence outside "
+    "the domain (OG0000419, {gravy_identity:.1%} domain sequence identity); solid and dashed lines "
     "are the two proteins of each pair. Pair identity is normalized by the shorter domain. "
     "Full-protein values are recalculated from the original NovelTree sequences. The cohort "
     "excludes domain slices that do not reproduce the saved values."
@@ -39,15 +41,16 @@ CAPTION = (
 def bin_labels(stats):
     """Readable percent ranges; the final bin's upper edge includes complete coverage."""
     bins = [b["bin"].split("-") for b in stats["properties"][PROPERTIES[0]]["spearman_by_coverage"]]
-    labels = [f"{100 * float(a):.0f}–{100 * float(b):.0f}%" for a, b in bins]
-    labels[0] = f"<{100 * float(bins[0][1]):.0f}%"
-    labels[-1] = f"≥{100 * float(bins[-1][0]):.0f}%"
+    labels = [f"{100 * float(a):.0f}–{100 * float(b):.0f}" for a, b in bins]
+    labels[0] = f"<{100 * float(bins[0][1]):.0f}"
+    labels[-1] = f"≥{100 * float(bins[-1][0]):.0f}"
     return labels
 
 
-def make_figure(root, stats, members):
+def make_figure(root, stats, members, examples):
     style = arcadia_style()
     import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch
 
     plt.rcParams.update(
         {
@@ -66,14 +69,14 @@ def make_figure(root, stats, members):
     )
     colors = {
         "gravy_kyte_doolittle": COLORS["Canary"],
-        "isoelectric_point": style["property_alt"],
+        "isoelectric_point": str(arcadia_colors.candy),
     }
     fig = plt.figure(figsize=(14, 12.5))
     grid = fig.add_gridspec(3, 4, height_ratios=[1, 1, 1], hspace=0.85, wspace=0.9)
     ax = fig.add_subplot(grid[0, :2])
     ax.hist(members.coverage, bins=np.linspace(0, 1, 21), color=style["nonoutlier"])
     median = float(np.median(members.coverage))
-    ax.axvline(median, color=style["axis_zero"], ls="--", lw=1)
+    ax.axvline(median, color=COLORS["Slate"], ls="--", lw=1)
     ax.text(median + 0.02, ax.get_ylim()[1] * 0.9, f"median {median:.2f}")
     ax.set(
         xlabel="Domain length / full-protein length",
@@ -103,7 +106,6 @@ def make_figure(root, stats, members):
             ax.plot([x, x], [q["0.05"], q["0.25"]], color=colors[key], lw=1)
             ax.plot([x, x], [q["0.75"], q["0.95"]], color=colors[key], lw=1)
             ax.plot([x - 0.12, x + 0.12], [q["0.5"]] * 2, color=COLORS["Black"], lw=1.2)
-        ax.plot([], [], color=colors[key], lw=8, label=LABELS[key])
     ax.axhline(0, color=style["axis_zero"], lw=0.8)
     ax.set(
         xticks=range(len(labels)),
@@ -112,8 +114,20 @@ def make_figure(root, stats, members):
         ylim=(-0.5, 1.02),
         ylabel="Spearman rank correlation",
     )
-    ax.set_xlabel("Group median domain coverage", labelpad=4)
-    ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(0, -0.28), ncol=2)
+    ax.set_xlabel("Group median domain coverage (%)", labelpad=4)
+    legend_labels = LABELS | {"isoelectric_point": "pH at zero net charge (pI)"}
+    ax.legend(
+        handles=[
+            Patch(facecolor=colors[key], edgecolor="none", label=legend_labels[key])
+            for key in PROPERTIES
+        ],
+        frameon=False,
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.39),
+        ncol=2,
+        handlelength=1.15,
+        columnspacing=1.45,
+    )
     ax = fig.add_subplot(grid[1, :])
     for i, key in enumerate(PROPERTIES):
         tail = stats["properties"][key]["tail"]
@@ -155,11 +169,9 @@ def make_figure(root, stats, members):
         xlim=(-0.6, len(labels) + 1),
         ylim=(0, 100),
     )
-    ax.set_xlabel("Member domain coverage", labelpad=4)
+    ax.set_xlabel("Member domain coverage (%)", labelpad=4)
     ax.set_ylabel("Domain extremes still extreme\nin the full protein (%)", y=0.46)
-    pairs = json.loads((root / "stats/pairs.json").read_text())
-    pi_pair = next(e for e in pairs["examples"] if e["role"] == "pi_contrast")
-    context = json.loads((root / "stats/context.json").read_text())["example"]
+    pi_pair, context = examples
     for col, (example, key, unit) in enumerate(
         [
             (pi_pair, "isoelectric_point", "Predicted pI"),
@@ -174,7 +186,6 @@ def make_figure(root, stats, members):
             ax.plot(
                 [0, 1],
                 values,
-                marker="o",
                 linestyle=linestyle,
                 color=colors[key],
                 label=record["accession"],
@@ -182,7 +193,7 @@ def make_figure(root, stats, members):
             other = next(r for r in example["records"] if r is not record)
             for x, v in zip((0, 1), values, strict=True):
                 partner = other["values"][("domain", "full")[x]][key]
-                # Separate labels of near-equal endpoints; the markers stay exact.
+                # Separate labels of near-equal endpoints without moving the lines.
                 nudge = (
                     0.0
                     if abs(v - partner) > 0.04 * max(abs(v), 1)
@@ -199,13 +210,34 @@ def make_figure(root, stats, members):
         ax.set(
             xticks=[0, 1],
             xticklabels=["Domain", "Full protein"],
-            xlim=(-0.5, 1.5),
+            xlim=(-0.45, 1.45),
             ylabel=unit,
-            title=f"{example['og']} identity " f"{example['evidence']['shorter_identity']:.1%}",
         )
         ax.margins(y=0.25)
-        ax.legend(frameon=False, loc="best", fontsize=13)
+        ax.legend(
+            frameon=False,
+            loc="upper right" if col == 0 else "upper left",
+            bbox_to_anchor=(0.95 if col == 0 else 0.06, 0.98),
+            alignment="left",
+            handlelength=2.3,
+            borderaxespad=0,
+            labelspacing=0.25,
+        )
     fig.subplots_adjust(left=0.1, right=0.97, top=0.95, bottom=0.06)
+    canvas_height = HEIGHTS[FIGURE]
+    plot_height = canvas_height - CONTEXT_TOP_ROW_EXTRA
+    # Inset the plots in the taller top row while preserving their native heights.
+    for index, ax in enumerate(fig.axes):
+        left, bottom, width, height = ax.get_position().bounds
+        shift = CONTEXT_TOP_ROW_EXTRA - 12 if index < 2 else 0
+        ax.set_position(
+            [
+                left,
+                (bottom * plot_height + shift) / canvas_height,
+                width,
+                height * plot_height / canvas_height,
+            ]
+        )
     files = save(
         fig,
         root / "figures",
@@ -230,8 +262,11 @@ def build_fullcontext(root):
 def render_fullcontext(root, stats, exports, *, members=None):
     from .report import download, html_table
 
+    pairs = json.loads((root / "stats/pairs.json").read_text())
+    pi_pair = next(e for e in pairs["examples"] if e["role"] == "pi_contrast")
+    context = json.loads((root / "stats/context.json").read_text())["example"]
     if members is not None:
-        files = make_figure(root, stats, members)
+        files = make_figure(root, stats, members, (pi_pair, context))
         style = figure_provenance()
         manifest = dict(
             schema_version=1,
@@ -304,7 +339,11 @@ def render_fullcontext(root, stats, exports, *, members=None):
     )
     svg = root / "figures" / figure_filename(FIGURE, "svg")
     encoded = base64.b64encode(svg.read_bytes()).decode()
-    caption = CAPTION.format(n_members=stats["analyzed"]["members"])
+    caption = CAPTION.format(
+        n_members=stats["analyzed"]["members"],
+        pi_identity=pi_pair["evidence"]["shorter_identity"],
+        gravy_identity=context["evidence"]["shorter_identity"],
+    )
     panel += (
         f'<figure style="margin:24px 0"><img style="width:100%;height:auto" alt="{FIGURE}" '
         f'src="data:image/svg+xml;base64,{encoded}">'

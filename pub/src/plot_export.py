@@ -31,6 +31,7 @@ CANDIDATE_SCREEN_TOP = CANDIDATE_LEGEND_HEIGHT + GUTTER
 CANDIDATE_SCREEN_BOTTOM = CANDIDATE_SCREEN_TOP + 216
 CANDIDATE_TREE_TOP = CANDIDATE_SCREEN_BOTTOM + GUTTER
 CANDIDATE_PROPERTY_TOP = CANDIDATE_TREE_TOP + 558 + GUTTER
+CONTEXT_TOP_ROW_EXTRA = 50
 
 # Native point dimensions. Dense plots gain space rather than smaller labels.
 HEIGHTS = {
@@ -38,7 +39,7 @@ HEIGHTS = {
     "noveltree-species-sampling": 1250,
     "case-worked-example": CANDIDATE_PROPERTY_TOP + 375,
     "screens-overview": 720,
-    "domain-full-overview": 900,
+    "domain-full-overview": 900 + CONTEXT_TOP_ROW_EXTRA,
     "pair-decoupling": 1060,
     "repeated-taxa-agreement": 550,
 }
@@ -73,11 +74,17 @@ PANEL_BACKGROUNDS = {
         ("E", 0, CANDIDATE_PROPERTY_TOP, 1000, HEIGHTS["case-worked-example"]),
     ),
     "domain-full-overview": (
-        ("A", 0, 0, 492, 284),
-        ("B", 492 + GUTTER, 0, 1000, 284),
-        ("C", 0, 284 + GUTTER, 1000, 616),
-        ("D", 0, 616 + GUTTER, 492, 900),
-        ("E", 492 + GUTTER, 616 + GUTTER, 1000, 900),
+        ("A", 0, 0, 492, 284 + CONTEXT_TOP_ROW_EXTRA),
+        ("B", 492 + GUTTER, 0, 1000, 284 + CONTEXT_TOP_ROW_EXTRA),
+        ("C", 0, 284 + CONTEXT_TOP_ROW_EXTRA + GUTTER, 1000, 616 + CONTEXT_TOP_ROW_EXTRA),
+        ("D", 0, 616 + CONTEXT_TOP_ROW_EXTRA + GUTTER, 492, HEIGHTS["domain-full-overview"]),
+        (
+            "E",
+            492 + GUTTER,
+            616 + CONTEXT_TOP_ROW_EXTRA + GUTTER,
+            1000,
+            HEIGHTS["domain-full-overview"],
+        ),
     ),
     "pair-decoupling": (
         ("A", 0, 0, 600, 380),
