@@ -17,7 +17,7 @@ Plotly dependency with `python -m pip install plotly==6.9.0` first.
 ```bash
 conda activate aspergillus-bioutility-env
 python scripts/serve_validation_og_explorer.py \
-  --run-id 2026_10_human473_main_2e5b6b8
+  --run-id 2026_11_all16530_main_b311b1d
 ```
 
 Open **http://127.0.0.1:8765**, enter an OG such as `OG0001443`, then choose a

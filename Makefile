@@ -19,10 +19,10 @@ pre-commit:
 # `python` inside the tasks). Override the knobs below on the command line.
 #
 #   make nextflow RUN_ID=2026_07_x OG_SPEC=ogs_functionaltest.txt MODE=domain_only
-#   make nextflow RUN_ID=2026_07_x OG_SPEC=ogs.txt                          # full mode (the YAML default)
+#   make nextflow RUN_ID=2026_12_all_example OG_SPEC=$(HOME)/bioutility-all-ogs.txt
 #   make nextflow-acquire SAMPLESHEET=data/noveltree_inputs/<sheet>.csv ACQUIRE_TEST=--acquire_test
 # -----------------------------------------------------------------------------
-OG_SPEC ?= ogs.txt
+OG_SPEC ?=
 MODE ?= full
 RUN_ID ?=
 # supersplit (and all domain-splitting knobs) now live in pipeline.yaml
@@ -37,8 +37,9 @@ ACQUIRE_TEST ?=
 .PHONY: nextflow nextflow-acquire
 nextflow:
 	@test -n "$(RUN_ID)" || (echo "ERROR: set RUN_ID"; exit 1)
+	@test -n "$(OG_SPEC)" || (echo "ERROR: set OG_SPEC to the orthogroup list for this run"; exit 1)
 	nextflow run $(NF_MAIN) -profile $(NF_PROFILE) \
-		--run_id $(RUN_ID) --orthogroups $(OG_SPEC) --mode $(MODE) \
+		--run_id $(RUN_ID) --orthogroups "$(OG_SPEC)" --mode $(MODE) \
 		$(NFFLAGS)
 
 nextflow-acquire:

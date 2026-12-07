@@ -1,7 +1,8 @@
 # Selecting OGs for AWS runs
 
-Supply a text file with one unique OG ID per line. The tracked `ogs.txt` is the
-human-associated cohort. You can also write a custom list, such as a smoke test:
+Supply a text file with one unique OG ID per line. For the full cohort, use
+the commands below to include every family within the pipeline's member limit.
+For a smoke test, write a short list:
 
 ```bash
 cohort="$HOME/bioutility-smoke.txt"

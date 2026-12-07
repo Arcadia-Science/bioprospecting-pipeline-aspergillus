@@ -76,24 +76,32 @@ Access uses the ambient AWS credential chain (`~/.aws` / env vars); no credentia
 
 The pipeline runs under **Nextflow** (needs Nextflow + JDK 17+); each per-OG task calls the step library directly. See `pipeline/nextflow/README.md` for profiles.
 
+For a complete run, use the [full-cohort selection commands](docs/aws-cohorts.md)
+to generate the OG list within the pipeline's member limit. Then run:
+
 ```bash
-# Small subset: list OGs, one per line
-cat > ogs.txt <<EOF
+make nextflow RUN_ID=2026_12_all_example OG_SPEC="$HOME/bioutility-all-ogs.txt" MODE=full
+make figures RUN_ID=2026_12_all_example
+make triage RUN_ID=2026_12_all_example
+```
+
+For a smoke run, write a short list with one OG ID per line and use its own run ID:
+
+```bash
+cat > smoke-ogs.txt <<EOF
 OG0000967
 OG0000742
 OG0002186
 EOF
 
-make nextflow RUN_ID=2026_07_x OG_SPEC=ogs.txt MODE=domain_only   # MODE=full adds the 3 whole-protein steps
-make figures                                                       # aggregate + per-OG plots → S3 + local gallery
-make triage                                                        # ranked candidates → <run_prefix>/triage/cross_modality.csv (+ local copy)
+make nextflow RUN_ID=2026_12_smoke_example OG_SPEC=smoke-ogs.txt MODE=domain_only
 ```
 
-Resolve the full ~16,500-OG list once with `OG_SPEC=all` (or `python -m aspergillus_bioutility.orthogroups --orthogroups all --out og_list.csv`). If a run dies partway, re-invoke the same line with `NFFLAGS=-resume`; Nextflow picks up exactly the missing or stale (step, OG) tasks.
+If a run stops partway through, repeat the command with `NFFLAGS=-resume` to resume missing or stale tasks.
 
 | Target | What |
 |---|---|
-| `make nextflow` | Execute the DAG. Set `RUN_ID`; override `OG_SPEC`, `MODE`, `SUPERSPLIT`. `NFFLAGS=-resume` to resume. |
+| `make nextflow` | Execute the DAG. Set `RUN_ID` and `OG_SPEC`. Override `MODE` or `SUPERSPLIT` as needed. `NFFLAGS=-resume` to resume. |
 | `make nextflow-acquire` | Once-per-species-set reference/structure bootstrap (`acquire.nf`). Set `SAMPLESHEET`. |
 | `make figures` | Re-execute the summary-figures notebook (style + per-OG cap from `analysis.presentation` in `pipeline.yaml`). |
 | `make triage` | Rank outliers, flag cross-modality candidates, annotate with UniProt names. Thresholds from `analysis.thresholds` in `pipeline.yaml`; `TRIAGE_FLAGS` for operational toggles (`--skip-uniprot`, `--skip-gene-lookup`). |
@@ -233,29 +241,7 @@ structure availability, flags and standalone HTML export.
 
 See how we recognize [feedback and contributions to our code](https://github.com/Arcadia-Science/arcadia-software-handbook/blob/main/guides-and-standards/guide--credit-for-contributions.md). When changing a knob or path, update the corresponding entry in the "Decisions" table in `ARCHITECTURE.md`.
 
-## Reproducing the scoring review comparison
-
-The comparison replays existing measurements from `2026_08_human473` against the
-pre-review implementation at commit `867cd5e`. It checks all 430 gate-passing OGs
-from the 473 inputs and writes before/after CSVs and `comparison.json`, including
-input hashes. Copy handling has synthetic regression coverage because this cohort
-contains no copy rows. This does not rerun alignments, trees, or annotation lookups.
-
-With the pipeline environment installed and read access to the run's S3 bucket:
-
-```bash
-python scripts/verify_triage_scoring.py --fetch \
-  --cache-dir /tmp/triage-review-inputs --output-dir /tmp/triage-review-results
-```
-
-Omit `--fetch` to replay the downloaded cache offline. The fetch also recovers the
-physchem raw measurements from the archived per-domain outlier TSVs, so a clean
-checkout does not require the author's untracked testbed files. If the baseline
-commit is absent from local history, first run
-`git fetch origin 867cd5ee776e3ebbd06cbc343afa524865316440`.
-
-
-### Review fixes: existing-run recovery
+## Review fixes for existing runs
 
 Acquisition distinguishes confirmed AlphaFold DB absence from unresolved transfers. Structure download/upload errors and transient sequence-fetch errors stop completion while preserving successful checkpoints. Inspect `<UPID>_download_log.csv` and retry. Older inventories that recorded transfer failures as absence need a forced acquisition rerun (`--acquire_force` in Nextflow).
 

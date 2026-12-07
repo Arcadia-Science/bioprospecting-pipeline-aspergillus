@@ -121,7 +121,6 @@ bioprospecting run.
   differences still warrant scrutiny. The **inconsistent domain tiling** hypothesised above (OG0004356 domain2 spanning 4-84 to 28-116) was never
   investigated; it remains a plausible contributor.
 
-  Revised advice: rather than treating `structural_z > 20` as suspect, check
-  `structural_degenerate_scale` and read `structural_effect` — the TM gap in real units — alongside
-  the z. With effects restricted to scored members, 32% of structural flags in
-  `2026_08_human473` have a TM gap below 0.01; inspect these small differences alongside z.
+  Read `structural_degenerate_scale` and `structural_effect`, the TM gap in
+  its original units, alongside the structural z-score. Small TM gaps can
+  still correspond to large z-scores in groups with low dispersion.

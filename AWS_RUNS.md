@@ -43,15 +43,15 @@ in `@sha256:…`. Rebuild when code, dependencies, configuration, or references 
 
 ## 2. Prepare a run folder — laptop
 
-Choose a **new run ID** and an OG list. The tracked `ogs.txt` contains the 473
-human-associated OGs; custom lists have one ID per line. For all OGs, use the
-[cohort-selection commands](docs/aws-cohorts.md) to exclude families above the
-700-member limit. For a new image, first use a small smoke cohort and wait for
-it to finish before launching the full cohort under a different run ID.
+Choose a **new run ID** and an OG list. Use the
+[cohort-selection commands](docs/aws-cohorts.md) to generate the full eligible
+cohort and record families above the 700-member limit. For a new image, first
+use a small smoke cohort and wait for it to finish before launching the full
+cohort under a different run ID.
 
 ```bash
-run_id=2026_12_human473_example
-cohort="$repo_root/ogs.txt"
+run_id=2026_12_all_example
+cohort="$HOME/bioutility-all-ogs.txt"
 batch_image='PASTE_IMAGE_URI_WITH_DIGEST'
 run_dir="$HOME/bioutility-runs/$run_id"
 run_uri="s3://alphafold-v6-aspergillus-structures/aspergillus_bioutility_pipeline/$run_id"
@@ -144,7 +144,7 @@ aws sts get-caller-identity
 needed on the head node. Now use the same run ID you prepared locally:
 
 ```bash
-run_id=2026_12_human473_example
+run_id=2026_12_all_example
 run_dir="/home/ec2-user/bioutility-runs/$run_id"
 cd "$run_dir"
 export AWS_DEFAULT_REGION=$(cat "$run_dir/region.txt")

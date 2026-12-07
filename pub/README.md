@@ -1,16 +1,47 @@
 # Reproduce the Aspergillus publication analysis
 
 This directory rebuilds the case-study figures and statistics from the archived
-NovelTree and bioprospecting outputs. The archived run IDs and pipeline commit
+NovelTree and bioprospecting outputs. The case study used the full eligible
+cohort of 16,530 submitted orthogroups. The archived run IDs and pipeline commit
 are in [`config/run.json`](config/run.json). For instructions on running the
 pipeline on new inputs, see the [repository README](../README.md).
 
-## Fetch the archived inputs and build
+## Prepare the environment
 
-Run these commands from the repository root in the
+Run either restore method from the repository root in the
 [project Python environment](../README.md#installation). The analysis requires
 the installed `asp-core` and pipeline packages, Matplotlib, and FontTools. The
 figure manifests record the exact package versions used for each export.
+
+## Restore the Zenodo inputs and build offline
+
+Use the Git revision listed in the deposit README. Download `SHA256SUMS` and
+all four ZIPs from the case-study data deposit. Set `deposit_dir` to the folder
+containing those files, then run this block from the repository root.
+
+```sh
+(
+  set -e
+  deposit_dir=/absolute/path/to/aspergillus-bioutility-zenodo
+  (cd "$deposit_dir" && shasum -a 256 -c SHA256SUMS)
+  for archive in 01-run-and-noveltree.zip \
+      02-domain-coverage-and-scores.zip \
+      03-domain-pair-comparisons.zip \
+      04-case-evidence-and-full-sequences.zip; do
+    unzip -n -q "$deposit_dir/$archive" -d .
+  done
+  python -m pub.src build
+)
+```
+
+The ZIPs restore `pub/cache/inputs/`. The build verifies the restored inputs
+against the source locks in `pub/manifests/` and reproduces the publication
+analysis from the local cache. Allow about 13 GB for the extracted inputs.
+
+## Fetch the archived inputs from S3
+
+Use this route if you have read access to the original S3 objects listed in
+`pub/manifests/`.
 
 ```sh
 python -m pub.src fetch
@@ -24,10 +55,8 @@ python -m pub.src fetch-fullcontext
 python -m pub.src build
 ```
 
-Fetching requires read access to the S3 objects listed in `pub/manifests/`.
 These commands retrieve the pinned revisions and verify their checksums.
-Interruptions can be resumed by rerunning the fetch command. Allow about 13 GB
-for the source cache, plus space for generated exports. On a fresh cache,
+Rerun the fetch command to resume an interrupted download. On a fresh cache,
 `fetch-pairs` also replays the candidate ranking to identify the needed models.
 Once fetched, `build` runs offline and recomputes the publication analyses from
 the saved alignments, trees, structures and scores.
