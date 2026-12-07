@@ -38,7 +38,6 @@ HEIGHTS = {
 WIDTHS = {"pair-decoupling": 600}
 GUTTER = 20
 LETTER_INSET = (10, 8)
-LETTER_INSETS = {("noveltree-species-sampling", "A"): (20, 8)}
 
 # Parchment panels on the native canvas, measured from its top-left corner.
 # Shared legends stay with the panels they describe.
@@ -151,7 +150,7 @@ def prepare(fig, name):
             )
         )
         if letter:
-            dx, dy = LETTER_INSETS.get((name, letter), LETTER_INSET)
+            dx, dy = LETTER_INSET
             fig.text((left + dx) / width, 1 - (top + dy) / height, letter, fontsize=38, va="top")
     panel_axes = []
     for ax in fig.axes:
