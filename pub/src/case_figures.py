@@ -25,8 +25,9 @@ MARKERS = {"focal": "s", "central": "^", "background": "o"}
 HIGHLIGHT_AREA = 36
 MARKER_AREA = {"s": 1.0, "^": 0.5, "o": np.pi / 4}
 MARKER_EDGE_WIDTH = 0.8
-FLAG_RING_SIZE = 100
-FLAG_RING_WIDTH = 1.1
+FLAG_RING_SIZE = 110
+FLAG_RING_WIDTH = 1.6
+FLAG_RING_COLOR = COLORS["Aegean"]
 SCREEN_MARKER_SCALE = 1.4
 WORKED_LENGTH_COLOR = COLORS["Redwood"]
 
@@ -43,7 +44,7 @@ def screen_flag_rings(ax, records, x, y, *, scale=1):
         s=scale * FLAG_RING_SIZE,
         marker="o",
         facecolors="none",
-        edgecolors=COLORS["Lapis"],
+        edgecolors=FLAG_RING_COLOR,
         linewidths=FLAG_RING_WIDTH,
         zorder=4,
     )
@@ -119,9 +120,9 @@ def make_case_figures(directory, stats, datasets, evidence, *, attribution):
                 linestyle="",
                 markersize=np.sqrt(SCREEN_MARKER_SCALE * FLAG_RING_SIZE),
                 markerfacecolor="none",
-                markeredgecolor=COLORS["Lapis"],
+                markeredgecolor=FLAG_RING_COLOR,
                 markeredgewidth=FLAG_RING_WIDTH,
-                label="Other flagged protein",
+                label="Flagged protein",
             )
         )
         fig.legend(
@@ -259,12 +260,15 @@ def worked_example(
             style[role],
             pill_transform,
         )
-        flagged = [r for r in records if r["accession"] != focal and r["screen_flags"][m]]
+        flagged = [r for r in records if r["screen_flags"][m]]
+        flagged_peers = [r for r in flagged if r["accession"] != focal]
         panel_offsets = dict(offsets)
-        if len(flagged) > 1:
+        if len(flagged_peers) > 1:
             panel_offsets.update(
                 (r["accession"], y)
-                for r, y in zip(flagged, np.linspace(-0.28, 0.28, len(flagged)), strict=True)
+                for r, y in zip(
+                    flagged_peers, np.linspace(-0.28, 0.28, len(flagged_peers)), strict=True
+                )
             )
         points(
             ax,
@@ -337,9 +341,7 @@ def worked_example(
         and (r["accession"] in selected_accessions or r["quality_warnings"])
     ]
     flagged_tips = [
-        r
-        for r in records
-        if r["accession"] != focal and r["accession"] in tips and any(r["screen_flags"].values())
+        r for r in records if r["accession"] in tips and any(r["screen_flags"].values())
     ]
     tip_symbols = {r["accession"]: r for r in (*marked, *flagged_tips)}
     points(
@@ -557,11 +559,18 @@ def contribution_violins(fig, slot, records, marked, features, style, attributio
             gaps = np.flatnonzero(np.diff(heights) > 0.04 * np.ptp(values)) + 1
             marker_x = {}
             for group in np.split(np.asarray(ordered), gaps):
-                offsets = 0.09 * (np.arange(len(group)) - (len(group) - 1) / 2)
+                offsets = 0.11 * (np.arange(len(group)) - (len(group) - 1) / 2)
                 marker_x.update(zip(group, position + 0.39 + offsets, strict=True))
             points(
                 ax,
                 selected,
+                lambda r, marker_x=marker_x: marker_x[r["accession"]],
+                lambda r, column=column, values=by_accession: values[r["accession"]][column],
+                scale=0.85,
+            )
+            screen_flag_rings(
+                ax,
+                [r for r in selected if any(r["screen_flags"].values())],
                 lambda r, marker_x=marker_x: marker_x[r["accession"]],
                 lambda r, column=column, values=by_accession: values[r["accession"]][column],
                 scale=0.85,
