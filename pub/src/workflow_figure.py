@@ -210,9 +210,9 @@ def draw_workflow(path):
         102,
         "Find comparable domains",
         (
-            "Match domains with Foldseek and group similar shapes",
-            "Tell repeated copies apart within each protein",
-            "Continue if 10 or more proteins clearly share one domain type",
+            "• Match domains with Foldseek and group similar shapes",
+            "• Tell repeated copies apart within each protein",
+            "• Continue if 10 or more proteins clearly share one domain type",
         ),
         spacing=19,
     )
@@ -251,9 +251,9 @@ def draw_workflow(path):
         "Additional analyses",
         (
             "Compare domain trees with\nfamily trees",
-            "Check how complex each\nalignment is",
-            "Find sites where domain\nsequences differ",
-            "Overlay domain and full-protein\nshapes",
+            "Check alignment complexity",
+            "Find variable residues across\ndomains",
+            "Align structures by shared\ndomain or full protein",
         ),
         spacing=38,
     )
