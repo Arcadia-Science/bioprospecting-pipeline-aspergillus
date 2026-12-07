@@ -86,6 +86,8 @@ def _short(name: str) -> str:
 def species_tree_figure(directory, config, stats, data, annotations, style) -> list[Path]:
     """Left, the tree as NovelTree delivered it; right, re-rooted with corrected identities."""
     import matplotlib.pyplot as plt
+    from matplotlib.patches import Rectangle
+    from matplotlib.transforms import blended_transform_factory
 
     naive = data["tree"]
     tree = data.get("display_tree", naive)
@@ -149,10 +151,24 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
     ax_a.set_xlabel("NovelTree ages (millions of years)", fontsize=11, loc="left")
 
     # B: re-rooted on the outgroup lineage, corrected identities, section brackets.
+    band_left = ax_b.get_position().x0
+    band_width = ax_prot.get_position().x1 - band_left
+    band_transform = blended_transform_factory(fig.transFigure, ax_b.transData)
     for k, (_, first, last) in enumerate(sections):
         if k % 2 == 0:
-            for ax in (ax_b, ax_sec, ax_prot):
-                ax.axhspan(first - 0.5, last + 0.5, color=style["neutral"], alpha=0.25, lw=0)
+            pad = 0.69 if first == last else 0.5
+            fig.add_artist(
+                Rectangle(
+                    (band_left, first - pad),
+                    band_width,
+                    last - first + 2 * pad,
+                    transform=band_transform,
+                    facecolor=style["neutral"],
+                    alpha=0.25,
+                    linewidth=0,
+                    zorder=-0.5,
+                )
+            )
     _draw_tree(ax_b, tree, x_b, y_b, dark)
     support = data.get("quartet_support", {})
     threshold = data.get("weak_support_threshold")

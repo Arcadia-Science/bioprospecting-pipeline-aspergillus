@@ -8,9 +8,9 @@
   "code": {
     "audit.py": "4f34f8a86f6e07bf49f235644fbaa084adb666660f64da26cb6a1d263106e57b",
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
-    "noveltree_figures.py": "7f39fa04a8487affcb25046129246e22d9b9a09fe0ac91432290dd45d4259a72",
+    "noveltree_figures.py": "8244767df547a4e4fe2aae716cfe00676fb96ec78914d4f21bd6f0343a4f785a",
     "noveltree_report.py": "89789430c2afa3a158fc251ba23d4be1fbb41bce9f8311de3bfc82e411bbdb80",
-    "plot_export.py": "dd2b73da4ffa48f22391d6394dbc3e62c391ddeb2bab3f11ad52882c2a88283e",
+    "plot_export.py": "a43a54c43dfdc01750a608a9526f9ac208c3e75ccd5d774aa49f6c822badad5a",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "e9c398d65baabbdbe4fd4658540b4aefc43141bf2ef76f910303ecd94ae8af28"
@@ -25,16 +25,16 @@
   },
   "figure_files": {
     "PHYLOGENY.pdf": {
-      "bytes": 195799,
-      "sha256": "5826d270da97151a9a9c7d350da261ddcbad15c7562ab48d42045ea428c8a462"
+      "bytes": 189741,
+      "sha256": "548e53ebb7289515eb7537b0a31348c49d17fc6e416a02611816a5cecc6c9c0b"
     },
     "PHYLOGENY.png": {
-      "bytes": 364296,
-      "sha256": "7d8a741c4609a0f6d15c294b9323ace1d8a04f4bdc251731d089840057fa0778"
+      "bytes": 363730,
+      "sha256": "731afdabb545bf7cbbdd4d8378623171f636f8b13cb159f7447eb018cf6afec2"
     },
     "PHYLOGENY.svg": {
-      "bytes": 279710,
-      "sha256": "6f08f8a1f4e2f89629df4a4f4ab80700e2f9cf1a17ede635a1ffdc0b2c870bfd"
+      "bytes": 276010,
+      "sha256": "d372b7b4244bb5cc8caf1b0681d502ff62dd1937ded889033a83d8eb7e998365"
     }
   },
   "font_sha256": {

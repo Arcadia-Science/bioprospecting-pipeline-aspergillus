@@ -15,6 +15,7 @@ from pub.src.pair_sources import selection_manifest
 from pub.src.plot_export import (
     HEIGHTS,
     LETTER_INSET,
+    LETTER_INSETS,
     PANEL_BACKGROUNDS,
     WIDTHS,
     figure_filename,
@@ -149,7 +150,9 @@ def test_registered_exports_have_native_editable_canvases():
             for node in group.findall("s:text", ns)
         }
         assert letters == {
-            letter: left + LETTER_INSET[0] for letter, left, *_ in panels or () if letter
+            letter: left + LETTER_INSETS.get((record["asset"], letter), LETTER_INSET)[0]
+            for letter, left, *_ in panels or ()
+            if letter
         }, record["asset"]
         assert png.getpixel((0, 0)) == (254, 247, 241, 255), record["asset"]
         pdf = paths["pdf"].read_bytes()
