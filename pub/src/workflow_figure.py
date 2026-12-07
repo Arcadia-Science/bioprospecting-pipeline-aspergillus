@@ -235,9 +235,9 @@ def draw_workflow(path):
         branch_height,
         "Compare whole proteins\n(full mode)",
         (
+            "Original and dated\ntree distances",
             "Physicochemistry\n(Isolation Forest)",
             "Structural and sequence\nsimilarity",
-            "Original and dated\ntree distances",
         ),
         spacing=44,
     )
