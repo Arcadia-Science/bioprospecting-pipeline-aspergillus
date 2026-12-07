@@ -1,6 +1,6 @@
 """Render the pipeline workflow schematic as a standalone 72 DPI PNG."""
 
-from .style import BACKGROUND, BASE_DPI, BODY_SIZE, COLORS, INK, arcadia_style
+from .style import BACKGROUND, BASE_DPI, BODY_FONT, BODY_SIZE, COLORS, INK, arcadia_style
 
 WIDTH, HEIGHT = 1000, 860
 ANALYSIS_ROW_SPACING = 52
@@ -48,9 +48,7 @@ def card_background(ax, x, y, width, height):
     )
 
 
-def card(
-    ax, x, y, width, height, title, lines=(), *, spacing=22, title_at_top=False, weight="semibold"
-):
+def card(ax, x, y, width, height, title, lines=(), *, spacing=22, title_at_top=False):
     card_background(ax, x, y, width, height)
     title_at_top = title_at_top or bool(lines)
     title_y = y + 11 if title_at_top else y + height / 2
@@ -59,7 +57,7 @@ def card(
         title_y,
         title,
         fontsize=BODY_SIZE,
-        weight=weight,
+        weight="semibold",
         ha="left" if title_at_top else "center",
         va="top" if title_at_top else "center",
         color=INK,
@@ -266,9 +264,7 @@ def draw_workflow(path):
             )
 
     database(ax, 185, 610, 158, "UniProt\nannotations")
-    card(
-        ax, 357, 610, 293, 46, r"Join domain flags (modified $\mathit{z}$ ≥ 3.5)", weight="regular"
-    )
+    card(ax, 357, 610, 293, 46, r"Join domain flags (modified $\mathbfit{z}$ ≥ 3.5)")
     card(ax, 670, 610, 310, 46, "Save analyses and coverage")
     connector(ax, (311.5, 570), (311.5, 590), (503.5, 590), (503.5, 610))
     connector(ax, (343, 633), (357, 633))
@@ -286,5 +282,6 @@ def draw_workflow(path):
     for x in (372.5, 780):
         connector(ax, (x, 765), (x, 789))
 
-    fig.savefig(path, dpi=BASE_DPI, facecolor=BACKGROUND, transparent=False)
+    with plt.rc_context({"mathtext.bfit": f"{BODY_FONT}:style=italic:weight=semibold"}):
+        fig.savefig(path, dpi=BASE_DPI, facecolor=BACKGROUND, transparent=False)
     plt.close(fig)

@@ -9,7 +9,7 @@ import pandas as pd
 from arcadia_pycolor import colors as arcadia_colors
 
 from .plot_export import HEIGHTS, save
-from .style import BASE_DPI, arcadia_style, positive_count_colormap
+from .style import BASE_DPI, BODY_FONT, arcadia_style, positive_count_colormap
 
 FIGURE = "dataset-overview"
 CAPTION = (
@@ -123,7 +123,7 @@ def make_overview(root, coverage):
             xlabel="Input proteomes in family",
             ylabel="Proteins in family",
         )
-        ax.set_title(f"{title} ($n$ = {len(x):,})", fontweight="regular")
+        ax.set_title(rf"{title} ($\mathbfit{{n}}$ = {len(x):,})")
         ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
         hexes.append((ax, dots))
     for ax, dots in hexes:
@@ -259,6 +259,7 @@ def make_overview(root, coverage):
         ylabel="Assigned domains per protein",
     )
     ax.spines["bottom"].set_bounds(0, 100)
-    files = save(fig, root / "figures", FIGURE)
+    with plt.rc_context({"mathtext.bfit": f"{BODY_FONT}:style=italic:weight=medium"}):
+        files = save(fig, root / "figures", FIGURE)
     plt.close(fig)
     return files

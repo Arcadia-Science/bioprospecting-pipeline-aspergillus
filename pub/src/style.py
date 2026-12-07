@@ -26,6 +26,8 @@ FONT_SPECS = [
     ("AtkinsonHyperlegibleNext-Medium.ttf", BODY_FONT, 500, "normal"),
     ("AtkinsonHyperlegibleNext-SemiBold.ttf", BODY_FONT, 600, "normal"),
     ("AtkinsonHyperlegibleNext-Italic.ttf", BODY_FONT, 400, "italic"),
+    ("AtkinsonHyperlegibleNext-MediumItalic.ttf", BODY_FONT, 500, "italic"),
+    ("AtkinsonHyperlegibleNext-SemiBoldItalic.ttf", BODY_FONT, 600, "italic"),
     ("AtkinsonHyperlegibleMono-Regular.ttf", NUMBER_FONT, 400, "normal"),
 ]
 

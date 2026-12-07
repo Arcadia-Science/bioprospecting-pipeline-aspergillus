@@ -59,7 +59,7 @@ def draw_agreement(fig, stats, style):
             y + 0.55,
             name.replace("Aspergillus ", "A. ", 1),
             fontstyle="italic",
-            weight="semibold",
+            weight="regular",
             va="center",
         )
         sample_ax.text(

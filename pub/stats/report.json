@@ -795,49 +795,49 @@
       },
       "label": "Figure 2",
       "main": true,
-      "manifest_sha256": "c9430f867fad83e39d468365f607959c0fb3c555eb2a494e84cf05b3f88614a6",
+      "manifest_sha256": "aec18268a70de3290a00a7a0c1a2ac5d9bafe235ecb3fbbcacdea920b4199903",
       "stage": "noveltree"
     },
     {
       "asset": "dataset-overview",
       "files": {
         "COVERAGE.pdf": {
-          "bytes": 149954,
-          "sha256": "0b23d90aabc97a405caab2a8e415899f82a1c4fffb547c67d21183ceb484474b"
+          "bytes": 154503,
+          "sha256": "88c3a69489186de07d5c721658b1914b6a1e6794f1d817545326adbf04dab234"
         },
         "COVERAGE.png": {
-          "bytes": 132524,
-          "sha256": "ef32040c4a71498e5f9f50b1f6b64d41610c7d4d48f036a088f9bf9c854d067f"
+          "bytes": 132646,
+          "sha256": "5d565db1ff52bfaa89f4acf41492c5bb166334608d8b5cfccb6925d86715c08a"
         },
         "COVERAGE.svg": {
-          "bytes": 225607,
-          "sha256": "75d7e2141331a261ad53972b0edd472d2442fd5d4a3469071db24d787c6fb701"
+          "bytes": 241565,
+          "sha256": "6c218ded2cea956805db6e7e0a3383bc3337b8640577a3fe0cbb77349bc0c44d"
         }
       },
       "label": "Figure 3",
       "main": true,
-      "manifest_sha256": "e6a4b0b1a9170d78daa11917a1bb37a018d6bfb9f7a6b5b1e5eca5e68b332704",
+      "manifest_sha256": "52330c1a7e4bca7311369ffbb398564052b896f9852cc19752fedcd769d17d47",
       "stage": "coverage"
     },
     {
       "asset": "screens-overview",
       "files": {
         "SCREENS.pdf": {
-          "bytes": 69624,
-          "sha256": "d1fd9250560c024014ff73d2b78deeb8e0686dd5cfda900006cdcca9b43b6238"
+          "bytes": 73501,
+          "sha256": "35fa90cb06774e2f4f4f5cfcb3ff20c26ae309bec09bce15cc920adafd0d11cf"
         },
         "SCREENS.png": {
-          "bytes": 107819,
-          "sha256": "13426055ca2010d0ff6ce5fbed40aa8ed5a89f57b10ab241f7ec0a1e135e1196"
+          "bytes": 108916,
+          "sha256": "0114377e61ea83be834a62567caaa1cdd12c742e82c49e3c341eae10eeb1ee20"
         },
         "SCREENS.svg": {
-          "bytes": 101515,
-          "sha256": "f4608bd98d19cdac59260ef1f7a4188212c72bf7254a2564c15f578846ce934f"
+          "bytes": 105948,
+          "sha256": "83dc45de21837df53bd68a8ea215d090f9dcd7ec86c13d2021150cb6ac6b9066"
         }
       },
       "label": "Figure 4",
       "main": true,
-      "manifest_sha256": "655f9b242d42749eab6e27bc9897dfefd4d692b1de11250783bd0a74af1bb842",
+      "manifest_sha256": "68b50a5eeec9ed05d9ba21cccf9b426dc8aea0b1898d563f12b67c0f26451293",
       "stage": "outlier"
     },
     {
@@ -858,7 +858,7 @@
       },
       "label": "Figure 5",
       "main": true,
-      "manifest_sha256": "5b1e5d8ce72299eecd022737c0c768d0058bf65f0bc39f30e8fe94e74aa13847",
+      "manifest_sha256": "d45e6f63dfd171e8ab295525e945d3e04d25d366f90ebf193568c032bae0a5e4",
       "stage": "case"
     },
     {
@@ -879,7 +879,7 @@
       },
       "label": "Figure 6",
       "main": true,
-      "manifest_sha256": "153c715af918dab2a4a5409fa1417bf9612066d782ccc0f09e019afe3c80de51",
+      "manifest_sha256": "eb9652b579eb5361fcea6180a100ece41d72e69a58bf28036c5ea9c3f1bf50c1",
       "stage": "fullcontext"
     },
     {
@@ -900,7 +900,7 @@
       },
       "label": "Figure 7",
       "main": true,
-      "manifest_sha256": "c34ecda30033dc4f1785c160943d27f98dbedffa2fd4a0887694f44a316e672e",
+      "manifest_sha256": "2edfd1d1e2a3c4df6e0bd06f3c5100e4fbf46a09847dbbcf6d12375740818cbe",
       "stage": "cohort"
     },
     {
@@ -915,13 +915,13 @@
           "sha256": "a531ba35d6fc9d890eef6dd449c3ac8baa38d1fd00be2e9333167370c3b9c99e"
         },
         "AGREEMENT.svg": {
-          "bytes": 106260,
-          "sha256": "440ea09b10bca5a3bc5862890ec928f48c446cad588fe186bc367500058cb22d"
+          "bytes": 106188,
+          "sha256": "d566edcd4e420192fd3a3609630f723e152e6724a6e241db0345614d004986b3"
         }
       },
       "label": "Figure 8",
       "main": true,
-      "manifest_sha256": "2a98136bf9a5952e7d95e1c370c0ea059c2f8a3dcb0b963c9e647c2cad4f5b61",
+      "manifest_sha256": "e23f9734f0e75c351d6b3a9b72eb1edd256cd73cbc4069c526232e8231c76fa3",
       "stage": "repeatedtaxa"
     }
   ],

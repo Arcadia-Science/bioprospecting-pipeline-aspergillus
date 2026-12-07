@@ -100,7 +100,7 @@ def figure_provenance():
     }
 
 
-def embedded_svg_fonts(fig):
+def embedded_svg_fonts(fig, svg):
     """Subset licensed fonts to this figure's glyphs; preserve editable SVG text.
 
     Fonts inside an HTML page do not propagate into SVG img documents. Embedding
@@ -110,8 +110,18 @@ def embedded_svg_fonts(fig):
     from matplotlib.text import Text
 
     chars = "".join(t.get_text() for t in fig.findobj(Text)) + "0123456789−−.×"
+    styles = re.findall(r'<(?:text|tspan)\b[^>]*style="([^"]+)"', svg)
     rules = []
     for filename, family, weight, slant in FONT_SPECS:
+        if (
+            slant == "italic"
+            and weight > 400
+            and not any(
+                "italic" in declaration and re.search(rf"\b{weight}\b", declaration)
+                for declaration in styles
+            )
+        ):
+            continue
         options = subset.Options()
         options.recalc_timestamp = False
         font = subset.load_font(str(ASSETS / "fonts" / filename), options)
@@ -175,7 +185,7 @@ def prepare(fig, name):
                 )
         for text in (ax.title, ax.xaxis.label):
             value = text.get_text()
-            if value:
+            if value and "$" not in value:
                 text.set_text(
                     "\n".join(
                         textwrap.fill(line, max(22, int(axis_width / 7.5)), break_long_words=False)
@@ -227,11 +237,11 @@ def save(fig, directory: Path, name: str, *, description: str | None = None) -> 
                 + svg[start:]
             )
             start = svg.index(">", svg.index("<svg")) + 1
+            fonts = escape(embedded_svg_fonts(fig, svg))
             svg = (
                 svg[:start] + f'<title id="figure-title">{escape(title)}</title>'
                 f'<desc id="figure-description">{escape(description)}</desc>'
-                f'<defs><style type="text/css">{escape(embedded_svg_fonts(fig))}</style></defs>'
-                + svg[start:]
+                f'<defs><style type="text/css">{fonts}</style></defs>' + svg[start:]
             )
             path.write_text(svg)
         paths.append(path)
