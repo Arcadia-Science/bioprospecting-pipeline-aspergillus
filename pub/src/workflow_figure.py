@@ -4,6 +4,31 @@ from .style import BACKGROUND, BODY_SIZE, COLORS, INK, arcadia_style
 
 WIDTH, HEIGHT = 1058, 790
 EXPORT_WIDTH = 1000
+WORKFLOW_EXPORT = "figures/pipeline-overview.png"
+WORKFLOW_MANIFEST = "manifests/workflow_figures.json"
+
+
+def build_workflow_figure(root):
+    from pathlib import Path
+
+    from asp_core.artifacts import sha256
+
+    from .plot_export import figure_provenance
+    from .sources import write_json
+
+    path = root / WORKFLOW_EXPORT
+    path.parent.mkdir(parents=True, exist_ok=True)
+    draw_workflow(path)
+    source = Path(__file__)
+    write_json(
+        root / WORKFLOW_MANIFEST,
+        {
+            "schema_version": 1,
+            "code": {source.name: sha256(source)},
+            "figure_files": {path.name: {"sha256": sha256(path), "bytes": path.stat().st_size}},
+            **figure_provenance(),
+        },
+    )
 
 
 def card(ax, x, y, width, height, title, lines=(), *, tint=None, spacing=22):

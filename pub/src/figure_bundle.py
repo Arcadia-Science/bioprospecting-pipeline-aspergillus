@@ -1,14 +1,17 @@
 """Create a deterministic figure-only archive; never traverse report or cache directories."""
 
 from __future__ import annotations
+import hashlib
 import io
 import json
 import zipfile
+from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from asp_core.artifacts import sha256
 
 from .assembly import collect
+from .workflow_figure import WORKFLOW_EXPORT, WORKFLOW_MANIFEST
 
 
 def validate_image(name, data):
@@ -33,12 +36,22 @@ def validate_image(name, data):
 
 def export_figures(root):
     ledger = collect(root)
+    figures = ledger["figures"]
+    workflow_manifest = root / WORKFLOW_MANIFEST
+    if workflow_manifest.exists() or (root / WORKFLOW_EXPORT).exists():
+        name = Path(WORKFLOW_EXPORT).name
+        workflow_record = json.loads(workflow_manifest.read_text())["figure_files"][name]
+        figures = [{"label": "Figure 1", "files": {name: workflow_record}}, *figures]
     payloads = {}
     inventory = []
-    for figure in ledger["figures"]:
+    for figure in figures:
         for name, record in figure["files"].items():
             path = root / "figures" / name
+            if path.is_symlink() or not path.is_file():
+                raise ValueError(f"Figure must be a regular local file: {name}")
             data = path.read_bytes()
+            if len(data) != record["bytes"] or hashlib.sha256(data).hexdigest() != record["sha256"]:
+                raise ValueError(f"Figure checksum differs from generating manifest: {name}")
             validate_image(name, data)
             payloads["figures/" + name] = data
             inventory.append(dict(file="figures/" + name, figure=figure["label"], **record))

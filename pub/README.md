@@ -65,7 +65,7 @@ the saved alignments, trees, structures and scores.
 
 | Publication item | Reproducible output |
 | --- | --- |
-| 1. Pipeline workflow | `exports/pipeline-overview.png`, drawn by `src/workflow_figure.py` |
+| 1. Pipeline workflow | `figures/pipeline-overview.png`, drawn by `src/workflow_figure.py` |
 | 2. Species tree and proteome coverage | `figures/noveltree-species-sampling.*`, `stats/noveltree.json` |
 | 3. Orthogroup and domain coverage | `figures/dataset-overview.*`, `stats/coverage.json` |
 | 4. Screen agreement | `figures/screens-overview.*`, `stats/outliers.json` |
@@ -76,9 +76,11 @@ the saved alignments, trees, structures and scores.
 | Table S1. Proteome identities | `config/species_annotations.json`, with a CSV download under Table S1 in the report |
 | Table S2. Sensitivity to score scaling and cutoff | `stats/outliers.json`, under each modality's `scale_comparison` and `sensitivity` |
 
-Figures 2–8 have SVG, PDF and 72 DPI PNG exports. The matching `*_figures.json`
-records in `manifests/` give each figure's input and output checksums. The
-bundled palette, font files and font licenses are in `assets/`.
+All eight figures are in `figures/` and are included in the figure archive.
+All have 72 DPI PNGs, and Figures 2–8 also have SVG and PDF versions. The
+matching `*_figures.json` records in `manifests/` give the figure checksums
+and rendering provenance. The bundled palette, font files and font licenses
+are in `assets/`.
 
 Read the audit tables and download the analysis ledgers in
 [`private/index.html`](private/index.html) after a build. A fresh checkout

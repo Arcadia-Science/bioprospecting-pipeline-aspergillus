@@ -20,8 +20,7 @@ from asp_core.artifacts import sha256
 
 from .audit import SELECTION_OPEN_ITEM, SPECIES_OPEN_ITEM, audit
 from .sources import offline_inputs, write_json
-
-WORKFLOW_EXPORT = "exports/pipeline-overview.png"
+from .workflow_figure import WORKFLOW_EXPORT
 
 
 @contextmanager
@@ -316,9 +315,9 @@ def build(root: Path) -> dict:
 
         _, repeated_taxa_record, repeated_taxa_panel = build_repeated_taxa(root)
     if (root / "config/report.json").exists():
-        from .workflow_figure import draw_workflow
+        from .workflow_figure import build_workflow_figure
 
-        draw_workflow(root / WORKFLOW_EXPORT)
+        build_workflow_figure(root)
     stages = {
         "noveltree_overview": (overview_record, overview_panel),
         "domain_coverage": (coverage_record, coverage_panel),
