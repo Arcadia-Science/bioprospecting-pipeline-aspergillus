@@ -187,7 +187,7 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
             [x_b[node] for node in weak],
             [y_b[node] for node in weak],
             s=25,
-            color=COLORS["Dragon"],
+            color=COLORS["Amber"],
             linewidths=0,
             zorder=3,
             label=f"Quartet support < {threshold:g}",
@@ -253,7 +253,7 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
         FIGURE,
         description=(
             "A shows the original dated NovelTree species tree. B shows the same tree re-rooted "
-            "and relabelled, with solid red dots marking low quartet support. The aligned bars "
+            "and relabelled, with orange dots marking low quartet support. The aligned bars "
             "in B show protein counts by proteome, with light blue for proteins assigned to a "
             "family and dark blue for unassigned proteins."
         ),

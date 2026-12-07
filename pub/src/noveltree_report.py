@@ -284,7 +284,7 @@ def render_overview(root, stats, annotations, lock, *, plot_inputs=None):
         "trees, and drawn as a cladogram (branch lengths not to scale). Re-identified genomes "
         "show the identity used, with the input label in parentheses. Section brackets follow "
         "Houbraken et al. (2020), with later sources for species it does not list; every "
-        "section is a single clade. Solid red dots mark nodes where fewer than half of gene-tree "
+        "section is a single clade. Orange dots mark nodes where fewer than half of gene-tree "
         "quartets support the split (SpeciesRax quartet support; one-third is no signal). "
         "Shading alternates between sections. The aligned bars show input protein IDs per "
         "proteome. Light blue marks IDs assigned to an inferred family and dark blue marks "

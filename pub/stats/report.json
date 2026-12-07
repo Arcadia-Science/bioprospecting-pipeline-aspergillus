@@ -782,20 +782,20 @@
       "files": {
         "PHYLOGENY.pdf": {
           "bytes": 189741,
-          "sha256": "548e53ebb7289515eb7537b0a31348c49d17fc6e416a02611816a5cecc6c9c0b"
+          "sha256": "e58dfd4e87ba52ad68b03185046619639b109ef6d959565c80b74fc5a65ecc7f"
         },
         "PHYLOGENY.png": {
-          "bytes": 363730,
-          "sha256": "731afdabb545bf7cbbdd4d8378623171f636f8b13cb159f7447eb018cf6afec2"
+          "bytes": 363765,
+          "sha256": "99617a7b39662a263693921ee24601eb594eb6ba094f00c6525f6b20c4974101"
         },
         "PHYLOGENY.svg": {
-          "bytes": 276010,
-          "sha256": "d372b7b4244bb5cc8caf1b0681d502ff62dd1937ded889033a83d8eb7e998365"
+          "bytes": 276004,
+          "sha256": "70c3be0c0a10fd5dc870da92e41d53bfeb1d9506d4bc9170608169c143345dbe"
         }
       },
       "label": "Figure 2",
       "main": true,
-      "manifest_sha256": "819b5b47078a5549e7489cff3b3aae09344c53aaf75d49c9f30f47aa6c6dadf4",
+      "manifest_sha256": "5a657e6325da8c53d6721def2579434125a179301eee14c34950e29cad8b7e94",
       "stage": "noveltree"
     },
     {
