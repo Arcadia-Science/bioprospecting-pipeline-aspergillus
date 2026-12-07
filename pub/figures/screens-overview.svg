@@ -235,7 +235,7 @@ z
       </g>
      </g>
      <g id="publication-body-33">
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle; fill: #43413f" x="179.110465" y="611.719531" transform="rotate(-0 179.110465 611.719531)">S</text>
+      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="186.619607" y="608.609143" transform="rotate(-45 186.619607 608.609143)">S</text>
      </g>
     </g>
     <g id="xtick_5">
@@ -245,7 +245,7 @@ z
       </g>
      </g>
      <g id="publication-body-35">
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle; fill: #43413f" x="217.381043" y="611.719531" transform="rotate(-0 217.381043 611.719531)">E</text>
+      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="224.890186" y="608.609143" transform="rotate(-45 224.890186 608.609143)">E</text>
      </g>
     </g>
     <g id="xtick_6">
@@ -255,7 +255,7 @@ z
       </g>
      </g>
      <g id="publication-body-37">
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle; fill: #43413f" x="255.651622" y="611.719531" transform="rotate(-0 255.651622 611.719531)">E+S</text>
+      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="263.160765" y="608.609143" transform="rotate(-45 263.160765 608.609143)">E+S</text>
      </g>
     </g>
     <g id="xtick_7">
@@ -265,7 +265,7 @@ z
       </g>
      </g>
      <g id="publication-body-39">
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle; fill: #43413f" x="293.922201" y="611.719531" transform="rotate(-0 293.922201 611.719531)">P</text>
+      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="301.431343" y="608.609143" transform="rotate(-45 301.431343 608.609143)">P</text>
      </g>
     </g>
     <g id="xtick_8">
@@ -275,7 +275,7 @@ z
       </g>
      </g>
      <g id="publication-body-41">
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle; fill: #43413f" x="332.19278" y="611.719531" transform="rotate(-0 332.19278 611.719531)">P+S</text>
+      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="339.701922" y="608.609143" transform="rotate(-45 339.701922 608.609143)">P+S</text>
      </g>
     </g>
     <g id="xtick_9">
@@ -285,7 +285,7 @@ z
       </g>
      </g>
      <g id="publication-body-43">
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle; fill: #43413f" x="370.463358" y="611.719531" transform="rotate(-0 370.463358 611.719531)">P+E</text>
+      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="377.972501" y="608.609143" transform="rotate(-45 377.972501 608.609143)">P+E</text>
      </g>
     </g>
     <g id="xtick_10">
@@ -295,11 +295,11 @@ z
       </g>
      </g>
      <g id="publication-body-45">
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle; fill: #43413f" x="408.733937" y="611.719531" transform="rotate(-0 408.733937 611.719531)">P+E+S</text>
+      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="416.24308" y="608.609143" transform="rotate(-45 416.24308 608.609143)">P+E+S</text>
      </g>
     </g>
     <g id="publication-body-31">
-     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle; fill: #43413f" x="293.922201" y="628.919531" transform="rotate(-0 293.922201 628.919531)">Screens flagging the member-domain</text>
+     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle; fill: #43413f" x="293.922201" y="656.545849" transform="rotate(-0 293.922201 656.545849)">Screens flagging the member-domain</text>
     </g>
    </g>
    <g id="matplotlib.axis_4">

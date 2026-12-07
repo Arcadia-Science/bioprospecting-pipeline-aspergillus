@@ -81,9 +81,9 @@ to generate the OG list within the pipeline's member limit. Then run:
 
 ```bash
 make nextflow RUN_ID=2026_12_all_example OG_SPEC="$HOME/bioutility-all-ogs.txt" MODE=full
-make figures RUN_ID=2026_12_all_example
-make triage RUN_ID=2026_12_all_example
 ```
+
+Nextflow runs triage and generates figures by default.
 
 For a smoke run, write a short list with one OG ID per line and use its own run ID:
 
@@ -101,7 +101,7 @@ If a run stops partway through, repeat the command with `NFFLAGS=-resume` to res
 
 | Target | What |
 |---|---|
-| `make nextflow` | Execute the DAG. Set `RUN_ID` and `OG_SPEC`. Override `MODE` or `SUPERSPLIT` as needed. `NFFLAGS=-resume` to resume. |
+| `make nextflow` | Execute the DAG. Set `RUN_ID` and `OG_SPEC`. Set `MODE` for the run and `run.supersplit` in [`pipeline/pipeline.yaml`](pipeline/pipeline.yaml). Use `NFFLAGS=-resume` to resume. |
 | `make nextflow-acquire` | Once-per-species-set reference/structure bootstrap (`acquire.nf`). Set `SAMPLESHEET`. |
 | `make figures` | Re-execute the summary-figures notebook (style + per-OG cap from `analysis.presentation` in `pipeline.yaml`). |
 | `make triage` | Rank outliers, flag cross-modality candidates, annotate with UniProt names. Thresholds from `analysis.thresholds` in `pipeline.yaml`; `TRIAGE_FLAGS` for operational toggles (`--skip-uniprot`, `--skip-gene-lookup`). |
