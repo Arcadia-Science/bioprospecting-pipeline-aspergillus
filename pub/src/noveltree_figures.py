@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .noveltree import depths_from_root
 from .plot_export import HEIGHTS, save
-from .style import BACKGROUND, BASE_DPI, COLORS, arcadia_style
+from .style import BASE_DPI, COLORS, arcadia_style
 
 FIGURE = "noveltree-species-sampling"
 
@@ -170,9 +170,8 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
             [x_b[node] for node in weak],
             [y_b[node] for node in weak],
             s=25,
-            facecolors=BACKGROUND,
-            edgecolors=COLORS["Dragon"],
-            linewidths=1.4,
+            color=COLORS["Dragon"],
+            linewidths=0,
             zorder=3,
             label=f"Quartet support < {threshold:g}",
         )
@@ -202,13 +201,14 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
     positions = [y_b[t] for t in tips]
     assigned = [rows[t.name]["assigned_protein_ids"] for t in tips]
     unassigned = [rows[t.name]["unassigned_protein_ids"] for t in tips]
-    ax_prot.barh(positions, assigned, color=COLORS["Lapis"], height=0.72, label="In a family")
+    bar_height = 0.58
+    ax_prot.barh(positions, assigned, color=COLORS["Vital"], height=bar_height, label="In a family")
     ax_prot.barh(
         positions,
         unassigned,
         left=assigned,
-        color=COLORS["Vital"],
-        height=0.72,
+        color=COLORS["Lapis"],
+        height=bar_height,
         label="Unassigned",
     )
     ax_prot.set_ylim(limits)
@@ -232,9 +232,9 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
         FIGURE,
         description=(
             "A shows the original dated NovelTree species tree. B shows the same tree re-rooted "
-            "and relabelled, with red open circles marking low quartet support. C shows protein "
-            "counts by proteome, with dark blue for proteins assigned to a family and light blue "
-            "for unassigned proteins."
+            "and relabelled, with solid red dots marking low quartet support. The aligned bars "
+            "in B show protein counts by proteome, with light blue for proteins assigned to a "
+            "family and dark blue for unassigned proteins."
         ),
     )
     plt.close(fig)

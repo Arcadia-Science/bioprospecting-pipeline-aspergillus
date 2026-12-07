@@ -44,8 +44,7 @@ LETTER_INSET = (10, 8)
 PANEL_BACKGROUNDS = {
     "noveltree-species-sampling": (
         ("A", 0, 0, 308, HEIGHTS["noveltree-species-sampling"]),
-        ("B", 308 + GUTTER, 0, 861, HEIGHTS["noveltree-species-sampling"]),
-        ("C", 861 + GUTTER, 0, 1000, HEIGHTS["noveltree-species-sampling"]),
+        ("B", 308 + GUTTER, 0, 1000, HEIGHTS["noveltree-species-sampling"]),
     ),
     "dataset-overview": (
         ("A", 0, 0, 490, 339),
