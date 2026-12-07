@@ -71,14 +71,10 @@ dependencies:
   #     pip install -e asp-core/
   #     pip install -e 'pipeline/[dev]'
   - pip:
-      # cryptography is a transitive dep of moto[server]. moto pins it only as
-      # `>=35.0.0` (unbounded), so pip's resolver reaches for the latest — 49.0.0,
-      # which ships NO x86_64 macOS wheel and falls back to a maturin/Rust source
-      # build that fails under osx-64/Rosetta (missing x86_64-apple-darwin target).
-      # Pin to 44.0.1, the last line that has a universal2 (x86_64-compatible)
-      # wheel, so pip installs a binary and never compiles. Must be a pip pin (not
-      # conda) because pip re-resolves moto's deps and would override a conda copy.
-      - cryptography==44.0.1
+      # Match pipeline/pyproject.toml's dev extra. The universal2 wheel serves
+      # Intel macOS and Rosetta. Other platforms use the patched release.
+      - "cryptography==44.0.1; sys_platform == 'darwin' and platform_machine == 'x86_64'"
+      - "cryptography==50.0.0; sys_platform != 'darwin' or platform_machine != 'x86_64'"
       - requests==2.34.2       # UniProt REST lookups (triage); declared pipeline runtime dep
       - httpx[http2]==0.28.1   # async AlphaFold structure downloads (steps/acquire); http2 extra pulls h2
       - tmtools==0.3.0         # Python wrapper for TM-align (domain_splitting fold-redundancy + tm_scores)

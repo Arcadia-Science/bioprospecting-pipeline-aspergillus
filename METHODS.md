@@ -65,10 +65,10 @@ For each orthogroup we:
    (H) and `struct_subtype` codes are retained as provenance columns in the manifest, with
    `source = foldseek_cath`.
 
-**`--supersplit` (ON by default).** CATH's homologous superfamily is *fold-level*, and the structural
+**`run.supersplit` (enabled by default).** CATH's homologous superfamily is *fold-level*, and the structural
 subtyping can chain two genuinely-distinct-but-homologous domains into one `struct_subtype`
 (e.g. a DEAD-box helicase's two RecA-like lobes). The tell is a subtype whose segments **recur
-within a single protein**. With `--supersplit`, such a subtype is split into `k` (= max
+within a single protein**. With supersplit enabled, such a subtype is split into `k` (= max
 segments per protein) positional/structural **slots**, each becoming its own `domainN` (so the
 two lobes become `domain1`/`domain2`, not `domainN_copyK` pooled as one). Slots are seeded from
 the proteins that carry all `k` segments (ordered N→C), and **every** segment — including
@@ -308,7 +308,7 @@ The pipeline was implemented as a **Nextflow** DAG with one process per step and
 | Low-confidence protein flag | mean pLDDT **< 60** (`min_plddt`) | per-protein flag |
 | `alntmscore` clamp | **`[0, 1]`** | subtyping distance |
 | Structural-subtype cut | **TM ≥ 0.5**, average-linkage (`tm_threshold`) | subtyping within a CATH-H |
-| Supersplit ambiguity margin | best − 2nd slot TM **< 0.10** (`ambig_margin`) → `ambiguous`, excluded | `--supersplit` |
+| Supersplit ambiguity margin | best − 2nd slot TM **< 0.10** (`ambig_margin`) → `ambiguous`, excluded | `run.supersplit` |
 | Length-window inclusion | `mean ± (2·SD + 5 aa)` (N ≥ 10) or `median ± (2·MAD·1.4826 + 5 aa)` (N < 10) | physchem / structural |
 | **Per-OG structural alignment** (`og_structural_alignment`) | | |
 | Whole-protein reference | OG medoid (max mean TM from `tm_scores`; else median-length member) | superposition frame |

@@ -1,4 +1,4 @@
-"""Figures CLI — a flag-driven front-end to the figures notebook.
+"""Run the figures notebook with the presentation settings in pipeline.yaml.
 
 The figures step renders the aggregate + per-OG plots and writes the browsable
 gallery (`data/figures/index.html`). It also re-emits `data/figures/outlier_summary.csv`
@@ -11,16 +11,16 @@ every domain. The re-emit here (identical, idempotent) just keeps a standalone
 
 Why this wraps the notebook rather than re-implementing it: the plotting logic
 lives *in the notebook cells* (cells 19-35 are thousands of lines of inline
-matplotlib), not in `lib/figures.py`. Re-implementing it would risk silently
+matplotlib). Re-implementing it would risk silently
 changing every figure. Instead this CLI translates its flags into the override
 env vars the notebook already reads and executes the notebook via nbconvert —
 the same mechanism `make figures` and `scripts/build_figures_for_run.py` use —
 so figure output is identical and the notebook stays usable interactively.
 
-For Nextflow this is the single FIGURES (reduce) process command::
+To run the standalone figures notebook::
 
     python -m aspergillus_bioutility.steps.make_figures \\
-        --run-id 2026_07_abc1234 --style default
+        --run-id 2026_07_abc1234
 
 The notebook always loads the repo's default `pipeline.yaml`; only `run_id` (and
 optionally the local results dir) is overridden, via the env vars the notebook

@@ -32,7 +32,7 @@ pipeline/
 │   │   ├── tm_scores.py            # per-OG, in DAG (full mode only)
 │   │   ├── patristic_distances.py  # per-OG, in DAG (full mode only)
 │   │   ├── properties_outliers.py  # per-OG, in DAG (full mode only)
-│   │   ├── figures.py              # post-pipeline: PNG → S3 + HTML gallery
+│   │   ├── figures/                # post-pipeline: PNG → S3 + HTML gallery
 │   │   └── triage.py               # post-pipeline: outlier ranking + UniProt lookup
 │   └── steps/                      # CLI entry points (per-OG steps, triage, Nextflow drivers)
 │       ├── domain_splitting.py … properties_outliers.py   # one joblib CLI per per-OG step
@@ -46,6 +46,6 @@ pipeline/
 └── tests/                          # ~280 offline unit tests + 2 integration tests
 ```
 
-The split between `lib/` and `steps/` is deliberate: `lib/*.py` is pure-Python and importable from notebooks, scripts, or tests; `steps/*.py` is the thin argparse driver that Nextflow (or a human) invokes. The two post-pipeline modules (`lib/figures.py`, `lib/triage.py`) follow the same pattern — the notebook / `triage_outliers` CLI is the thin caller; the heavy lifting lives in `lib/`.
+The processing code in `lib/` is importable from notebooks, scripts, and tests. The drivers in `steps/` parse arguments and pass the inputs to that code. The figures package (`lib/figures/`) and triage module (`lib/triage.py`) likewise handle the work called by the figures notebook and `triage_outliers` CLI.
 
 **Nextflow** (`nextflow/`) drives the `lib/*.process_orthogroup` layer locally via `-profile local`. The per-OG task is `steps/run_step.py` (a single-OG dispatcher); `lib/aggregate.py` handles fragment concat. See `nextflow/README.md`.

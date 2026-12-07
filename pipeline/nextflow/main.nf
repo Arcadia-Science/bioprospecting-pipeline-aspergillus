@@ -69,7 +69,7 @@ workflow {
 
     // ---- early-stop gate ----
     // domain_splitting reports `gate_open` in its fragment: true iff some base
-    // domain is shared by >= MIN_GATE_DOMAIN_MEMBERS members. OGs that fail the
+    // domain has at least run.gating.min_domain_members unambiguous carriers. OGs that fail the
     // gate are dropped from EVERY downstream per-OG step here at the DAG level —
     // no downstream task is launched for them (a true early stop). They still
     // appear in domain_index.csv (gate_open=false) and carry a durable

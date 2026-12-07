@@ -186,8 +186,8 @@ structural subtyping), with shared helpers in `lib/domain_common.py`. It covers 
 members only** and requires the CATH50 DB + domain list under `data/reference/` (config `cath.*`;
 see `data/reference/README.md`) and `foldseek` on PATH.
 
-Its **`supersplit`** option is **ON by default** (`SUPERSPLIT=false` / `--supersplit false` for
-the Nextflow/run_step CLIs to disable): when a `struct_subtype` recurs within one protein, it is
+The `run.supersplit` setting in `pipeline.yaml` is enabled by default.
+With it enabled, when a `struct_subtype` recurs within one protein, it is
 split into separate positional/structural slots (each its own `domainN`, no `_copy` pooling) with
 segments assigned by TM to slot references; a segment spanning >1 slot is flagged `ambiguous` —
 recorded in the manifest but excluded from every scored artifact (so it never enters an outlier
@@ -327,7 +327,13 @@ All three share `_color_for_labels` / `_draw_protein_row` / the outlier-suffix l
 
 This split keeps the heavy artifacts on S3 (so the local repo doesn't carry ~200 MB of PNGs per run) while still giving the researcher a single local URL to browse everything.
 
-**Figure / report styling (`STYLE` / `--style`).** Colours and fonts route through a single flag, now defaulting to `arcadia` for figures (`STYLE=default` reverts to the byte-for-byte legacy look). `make figures` (or `build_figures_for_run.py`) sets `FIGURE_STYLE=arcadia` by default, which (a) the notebook's style cell reads to build a semantic `STY` palette from `arcadia_pycolor` + `apc.mpl.setup()` fonts, and (b) `lib/figures.py` reads to rebrand the gallery chrome. Both fall back to legacy with a warning if `arcadia_pycolor` / the Atkinson fonts are absent, so figure generation never breaks. The HTML candidate brief has a **parallel, independent** system — `scripts/brief_style.py` (a shared default/arcadia CSS-token palette + embedded Atkinson `@font-face` for a self-contained report) threaded through the `render_*` scripts via `--style`. Two systems because one is matplotlib rcParams and the other is HTML/CSS; the MCP is in neither path (it emits data, not figures/HTML).
+Set `analysis.presentation.figure_style` in `pipeline.yaml` for Nextflow and
+`make figures`. It defaults to `arcadia`. The figures notebook and gallery code
+in `lib/figures/` fall back to the default style when the Arcadia styling
+package or fonts are unavailable. The standalone `build_figures_for_run.py`
+script accepts `--style`. The HTML candidate brief uses a separate CSS palette
+and embedded fonts in `scripts/brief_style.py`, selected with `--style` in the
+brief rendering scripts.
 
 ### `make triage` — outlier ranking + cross-modality shortlist
 
@@ -397,6 +403,7 @@ Log of design decisions and when they were made, so future contributors don't ha
 | 2026-09-23 | **Triage ordering is a presentation setting.** `analysis.presentation.triage_sort_by` defaults to `z` and is read by the shared local/Batch triage entry point. `--sort-by` provides a one-invocation override without changing scores or thresholds. Family statistics are computed before copy collapse; raw/effect follow the original-z winner and the scale diagnostic follows the independent rescaled-z winner, falling back to the original winner when older inputs lack rescaled scores. |
 | 2026-09-24 | **One config and current-run drivers.** All Nextflow analysis stages use `params.config`; the retired split-config override is rejected. Reductions read the run-scoped S3 summaries after aggregate uploads finish, avoiding asynchronous local publication. Copy provenance follows original/rescaled score winners into presentation; unknown or differing copies have no shared span. Normal-tail/BH flags remain heuristic, with no calibrated FDR guarantee. Sole complete supersplit seeds retain positional slots but are unscored without independent references; execution failures and limited acquisition runs cannot establish completion. |
 | 2026-12-06 | **Explicit orthogroup selection for Make runs.** `make nextflow` takes an `OG_SPEC` for each run. The [full-cohort selection commands](docs/aws-cohorts.md) record all families within the member limit and the families above it. The publication replays its pinned submission list from the archived run. |
+| 2026-12-06 | **One threshold for the domain gate.** Fresh splits and results reconstructed from saved manifests both use `run.gating.min_domain_members`. The saved gate records the same threshold that determines whether an orthogroup proceeds. |
 
 ## Consumer integration sequence
 

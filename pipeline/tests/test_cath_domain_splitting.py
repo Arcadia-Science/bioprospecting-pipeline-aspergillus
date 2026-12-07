@@ -8,7 +8,7 @@ from __future__ import annotations
 import shutil
 import tempfile
 import types
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import numpy as np
@@ -431,7 +431,8 @@ def test_ensure_cath_reference_raises_when_missing(tmp_path):
     assert "acquire_cath" in msg  # points at the provisioner
 
 
-def test_summary_from_manifest_rebuilds_full_schema(monkeypatch):
+@pytest.mark.parametrize(("min_members", "gate_open"), [(2, True), (3, False)])
+def test_summary_from_manifest_rebuilds_full_schema(monkeypatch, min_members, gate_open):
     """The skip-if-exists path must rebuild n_clusters etc. from the manifest so the
     aggregated domain_index.csv keeps its schema (regression: bare skip dict broke figures)."""
     import io as _io
@@ -455,7 +456,11 @@ def test_summary_from_manifest_rebuilds_full_schema(monkeypatch):
         lambda og, **kw: gate_calls.update(kw) or "gate://x",
     )
     monkeypatch.setattr(cath.bio_io, "open_for_read", fake_open)
-    s = cath._summary_from_manifest("OG", "uri", cfg=None)
+    cfg = load_config()
+    cfg = replace(
+        cfg, run=replace(cfg.run, gating=replace(cfg.run.gating, min_domain_members=min_members))
+    )
+    s = cath._summary_from_manifest("OG", "uri", cfg=cfg)
     assert s["n_clusters"] == 2
     assert s["n_with_structure"] == 2
     assert s["n_domain_rows"] == 3
@@ -464,7 +469,9 @@ def test_summary_from_manifest_rebuilds_full_schema(monkeypatch):
     assert s["annotation_source"] == cath.SOURCE
     # gate recomputed from the manifest: domain1 has 2 members, domain2 has 1 -> max 2.
     assert s["max_domain_members"] == 2
-    assert s["gate_open"] is False
+    assert s["gate_open"] is gate_open
+    assert gate_calls["gate_open"] is gate_open
+    assert gate_calls["min_members"] == min_members
     assert gate_calls["max_domain_members"] == 2
     assert gate_calls["per_domain_members"] == {"domain1": 2, "domain2": 1}
 
@@ -648,6 +655,7 @@ def _wire_process_orthogroup(monkeypatch, hits_tsv: str) -> dict:
             "gate_open": gate_open,
             "max_domain_members": max_domain_members,
             "per_domain_members": per_domain_members,
+            "min_members": min_members,
         }
         return "gate://x"
 
@@ -658,11 +666,15 @@ def _wire_process_orthogroup(monkeypatch, hits_tsv: str) -> dict:
     return captured
 
 
-def test_process_orthogroup_cath_end_to_end(monkeypatch):
+@pytest.mark.parametrize(("min_members", "gate_open"), [(3, True), (10, False)])
+def test_process_orthogroup_cath_end_to_end(monkeypatch, min_members, gate_open):
     """Happy path: 3 structured members, one CATH-H → one domain. Exercises the
     orchestration glue plus fixes #1 (FASTA sourced from PDB chain) and #2
     (query-name normalization in assign_domains)."""
     cfg = load_config()  # real nested run/analysis config (ensure_cath is monkeypatched)
+    cfg = replace(
+        cfg, run=replace(cfg.run, gating=replace(cfg.run.gating, min_domain_members=min_members))
+    )
     captured = _wire_process_orthogroup(monkeypatch, _HITS_TSV)
 
     result = cath.process_orthogroup_cath("OG_TEST", cfg=cfg, force=True, threads=1)
@@ -677,9 +689,10 @@ def test_process_orthogroup_cath_end_to_end(monkeypatch):
     assert result["annotation_source"] == cath.SOURCE
 
     # early-stop gate: one domain shared by all 3 members -> max_domain_members=3.
-    # Below the floor of 10, so the gate closes (this small fixture would be dropped).
     assert result["max_domain_members"] == 3
-    assert result["gate_open"] is False
+    assert result["gate_open"] is gate_open
+    assert captured["gate"]["gate_open"] is gate_open
+    assert captured["gate"]["min_members"] == min_members
     assert captured["gate"]["max_domain_members"] == 3
     assert captured["gate"]["per_domain_members"] == {"domain1": 3}
 
