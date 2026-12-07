@@ -514,7 +514,7 @@ def contribution_violins(fig, slot, records, marked, features, style, attributio
     units = {feature["key"]: feature["unit"] for feature in features}
     counts = {len(shown[key][1]) for key in selected_keys}
     peer_color = style["neutral_mid"]
-    fills = (style["focal"], "none")
+    fills = (peer_color, "none")
     positions = (0, 1.22)
     for j, key in enumerate(selected_keys):
         ax = fig.add_subplot(grid[0, j])

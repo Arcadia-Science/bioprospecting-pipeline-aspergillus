@@ -845,20 +845,20 @@
       "files": {
         "CANDIDATE.pdf": {
           "bytes": 202871,
-          "sha256": "74e1f936a64dcfecacef07a8f2e9e2ddc789963bc08ee892a6a25b68381aca39"
+          "sha256": "732be2eeabe5491023808e9cff6af645db684679949d5dce51317a48a12a18f0"
         },
         "CANDIDATE.png": {
-          "bytes": 127622,
-          "sha256": "3693d1d726a71d275413eb4ae91c1293c2be2713dffa0ae62d012620ff846b8c"
+          "bytes": 125671,
+          "sha256": "1f474b374f1086aeb70b71d27348651302373c278c4ff8c17fb0fa6971eeb488"
         },
         "CANDIDATE.svg": {
           "bytes": 214601,
-          "sha256": "a894f237ad38d4137e0450e903c7373c85bfe2fb998d03e9c5a134d5e68fecff"
+          "sha256": "22ee493902f1351b68271e3039f30e9a2be9c0811c6b5d67b5ed11644153530a"
         }
       },
       "label": "Figure 5",
       "main": true,
-      "manifest_sha256": "8fb25f636ca244cfae027c98daaea6821627641725e1a48af5e07e197a0d4df9",
+      "manifest_sha256": "5129cff6b6ef14c3b67db91bcb0e79c4e6be54c663831c739c3788acb4523e51",
       "stage": "case"
     },
     {
