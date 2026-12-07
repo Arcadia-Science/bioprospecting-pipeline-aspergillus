@@ -18,8 +18,8 @@ Submit all four ZIP files with this README and `SHA256SUMS`. The ZIPs total
 
 ## Rebuild the publication analysis offline
 
-Use the [reproduction code at commit `a4c3f78`](https://github.com/Arcadia-Science/2026-aspergillus-bioutility/tree/a4c3f78645804f0400352cc4ee6a2805fa7f20fb)
-and its [project environment instructions](https://github.com/Arcadia-Science/2026-aspergillus-bioutility/blob/a4c3f78645804f0400352cc4ee6a2805fa7f20fb/README.md#installation).
+Use the [reproduction code at commit `28855a7`](https://github.com/Arcadia-Science/2026-aspergillus-bioutility/tree/28855a769b7f8922771164c516585d8f44186282)
+and its [project environment instructions](https://github.com/Arcadia-Science/2026-aspergillus-bioutility/blob/28855a769b7f8922771164c516585d8f44186282/README.md#installation).
 With that checkout and environment ready, run the following from the repository
 root. Set `deposit_dir` to the folder containing the downloaded files.
 
@@ -41,7 +41,7 @@ as it uses them. With the archives extracted, it runs without S3 credentials.
 
 The build writes the detailed data exports to `pub/exports/`, all eight
 figures to `pub/figures/`, and the generic report to `pub/private/index.html`.
-The [figure and table map](https://github.com/Arcadia-Science/2026-aspergillus-bioutility/blob/a4c3f78645804f0400352cc4ee6a2805fa7f20fb/pub/README.md#find-the-results)
+The [figure and table map](https://github.com/Arcadia-Science/2026-aspergillus-bioutility/blob/28855a769b7f8922771164c516585d8f44186282/pub/README.md#find-the-results)
 points to the outputs for each result. Run `python -m pub.src export-figures`
 for the figure-only archive.
 
