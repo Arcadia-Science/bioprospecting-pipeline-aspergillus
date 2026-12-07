@@ -494,7 +494,7 @@ z
      </g>
     </g>
     <g id="publication-body-28">
-     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle" x="781.716418" y="259.395063" transform="rotate(-0 781.716418 259.395063)">Group median domain coverage</text>
+     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle" x="781.716418" y="253.395063" transform="rotate(-0 781.716418 253.395063)">Group median domain coverage</text>
     </g>
    </g>
    <g id="matplotlib.axis_4">
@@ -539,7 +539,7 @@ z
      </g>
     </g>
     <g id="publication-body-40">
-     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle" x="534.344555" y="130.212766" transform="rotate(-90 534.344555 130.212766)">Domain vs full rank correlation</text>
+     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle" x="534.344555" y="130.212766" transform="rotate(-90 534.344555 130.212766)">Spearman rank correlation</text>
     </g>
    </g>
    <g id="line2d_18">
@@ -830,7 +830,7 @@ z
      </g>
     </g>
     <g id="publication-body-60">
-     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle" x="535" y="606.219797" transform="rotate(-0 535 606.219797)">Member domain coverage</text>
+     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle" x="535" y="600.219797" transform="rotate(-0 535 600.219797)">Member domain coverage</text>
     </g>
    </g>
    <g id="matplotlib.axis_6">
@@ -895,8 +895,8 @@ z
      </g>
     </g>
     <g id="publication-body-74">
-     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'" transform="translate(34.542266 549.970312) rotate(-90)">Domain extremes still extreme</text>
-     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'" transform="translate(50.076172 518.225391) rotate(-90)">in the full protein (%)</text>
+     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'" transform="translate(34.542266 556.787334) rotate(-90)">Domain extremes still extreme</text>
+     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'" transform="translate(50.076172 525.042412) rotate(-90)">in the full protein (%)</text>
     </g>
    </g>
    <g id="line2d_65">
@@ -1257,19 +1257,19 @@ L 606.432836 701.079937
    </g>
   </g>
   <g id="publication-panel-149">
-   <text style="font-size: 38px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #b9afa7" x="60" y="32.902812" transform="rotate(-0 60 32.902812)">A</text>
+   <text style="font-size: 38px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #b9afa7" x="10" y="34.902812" transform="rotate(-0 10 34.902812)">A</text>
   </g>
   <g id="publication-panel-150">
-   <text style="font-size: 38px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #b9afa7" x="553.432836" y="32.902812" transform="rotate(-0 553.432836 32.902812)">B</text>
+   <text style="font-size: 38px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #b9afa7" x="522" y="34.902812" transform="rotate(-0 522 34.902812)">B</text>
   </g>
   <g id="publication-panel-151">
-   <text style="font-size: 38px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #b9afa7" x="60" y="348.190047" transform="rotate(-0 60 348.190047)">C</text>
+   <text style="font-size: 38px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #b9afa7" x="10" y="338.902812" transform="rotate(-0 10 338.902812)">C</text>
   </g>
   <g id="publication-panel-152">
-   <text style="font-size: 38px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #b9afa7" x="60" y="663.477281" transform="rotate(-0 60 663.477281)">D</text>
+   <text style="font-size: 38px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #b9afa7" x="10" y="670.902812" transform="rotate(-0 10 670.902812)">D</text>
   </g>
   <g id="publication-panel-153">
-   <text style="font-size: 38px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #b9afa7" x="553.432836" y="663.477281" transform="rotate(-0 553.432836 663.477281)">E</text>
+   <text style="font-size: 38px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #b9afa7" x="522" y="670.902812" transform="rotate(-0 522 670.902812)">E</text>
   </g>
  </g>
  <defs>

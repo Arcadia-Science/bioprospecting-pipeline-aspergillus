@@ -71,7 +71,6 @@ def make_figure(root, stats, members):
     fig = plt.figure(figsize=(14, 12.5))
     grid = fig.add_gridspec(3, 4, height_ratios=[1, 1, 1], hspace=0.85, wspace=0.9)
     ax = fig.add_subplot(grid[0, :2])
-    ax._publication_panel_letter = "A"
     ax.hist(members.coverage, bins=np.linspace(0, 1, 21), color=style["nonoutlier"])
     median = float(np.median(members.coverage))
     ax.axvline(median, color=style["axis_zero"], ls="--", lw=1)
@@ -83,7 +82,8 @@ def make_figure(root, stats, members):
     ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:,.0f}"))
     labels = bin_labels(stats)
     ax = fig.add_subplot(grid[0, 2:])
-    ax._publication_panel_letter = "B"
+    left, bottom, width, height = ax.get_position().bounds
+    ax.set_position([left + 0.006, bottom, width - 0.006, height])
     for i, key in enumerate(PROPERTIES):
         bins = stats["properties"][key]["spearman_by_coverage"]
         for j, b in enumerate(bins):
@@ -110,12 +110,11 @@ def make_figure(root, stats, members):
         xticklabels=labels,
         xlim=(-0.6, len(labels) - 0.4),
         ylim=(-0.5, 1.02),
-        xlabel="Group median domain coverage",
-        ylabel="Domain vs full rank correlation",
+        ylabel="Spearman rank correlation",
     )
+    ax.set_xlabel("Group median domain coverage", labelpad=4)
     ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(0, -0.28), ncol=2)
     ax = fig.add_subplot(grid[1, :])
-    ax._publication_panel_letter = "C"
     for i, key in enumerate(PROPERTIES):
         tail = stats["properties"][key]["tail"]
         values = [
@@ -155,20 +154,19 @@ def make_figure(root, stats, members):
         ],
         xlim=(-0.6, len(labels) + 1),
         ylim=(0, 100),
-        xlabel="Member domain coverage",
-        ylabel="Domain extremes still extreme\nin the full protein (%)",
     )
+    ax.set_xlabel("Member domain coverage", labelpad=4)
+    ax.set_ylabel("Domain extremes still extreme\nin the full protein (%)", y=0.46)
     pairs = json.loads((root / "stats/pairs.json").read_text())
     pi_pair = next(e for e in pairs["examples"] if e["role"] == "pi_contrast")
     context = json.loads((root / "stats/context.json").read_text())["example"]
-    for col, (example, key, letter, unit) in enumerate(
+    for col, (example, key, unit) in enumerate(
         [
-            (pi_pair, "isoelectric_point", "D", "Predicted pI"),
-            (context, "gravy_kyte_doolittle", "E", "GRAVY"),
+            (pi_pair, "isoelectric_point", "Predicted pI"),
+            (context, "gravy_kyte_doolittle", "GRAVY"),
         ]
     ):
         ax = fig.add_subplot(grid[2, 2 * col : 2 * col + 2])
-        ax._publication_panel_letter = letter
         # Each panel shows one property, so both proteins take that property's colour;
         # line style (solid / dashed) identifies the protein.
         for record, linestyle in zip(example["records"], ("-", "--"), strict=True):

@@ -12,7 +12,14 @@ from PIL import Image, ImageChops, ImageDraw
 
 from pub.src import style
 from pub.src.pair_sources import selection_manifest
-from pub.src.plot_export import HEIGHTS, PANEL_BACKGROUNDS, WIDTHS, figure_filename, save
+from pub.src.plot_export import (
+    HEIGHTS,
+    LETTER_INSET,
+    PANEL_BACKGROUNDS,
+    WIDTHS,
+    figure_filename,
+    save,
+)
 
 
 def test_bundled_assets_match_recorded_sources():
@@ -129,12 +136,21 @@ def test_registered_exports_have_native_editable_canvases():
         if panels := PANEL_BACKGROUNDS.get(record["asset"]):
             gutters = Image.new("L", png.size, 255)
             draw = ImageDraw.Draw(gutters)
-            for left, top, right, bottom in panels:
+            for _, left, top, right, bottom in panels:
                 draw.rectangle((left, top, right - 1, bottom - 1), fill=0)
             assert ImageChops.multiply(alpha, gutters).getbbox() is None, record["asset"]
             assert ImageChops.lighter(alpha, gutters).getextrema() == (255, 255), record["asset"]
         else:
             assert alpha.getextrema() == (255, 255), record["asset"]
+        letters = {
+            node.text: float(node.attrib["x"])
+            for group in svg.findall(".//s:g", ns)
+            if group.get("id", "").startswith("publication-panel-")
+            for node in group.findall("s:text", ns)
+        }
+        assert letters == {
+            letter: left + LETTER_INSET[0] for letter, left, *_ in panels or () if letter
+        }, record["asset"]
         assert png.getpixel((0, 0)) == (254, 247, 241, 255), record["asset"]
         pdf = paths["pdf"].read_bytes()
         box = re.search(rb"/MediaBox\s*\[([^]]+)\]", pdf)

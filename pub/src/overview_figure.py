@@ -92,6 +92,8 @@ def make_overview(root, coverage):
         ]
     ):
         ax = fig.add_subplot(grid[0, col])
+        left, bottom, width, height = ax.get_position().bounds
+        ax.set_position([left + 0.012, bottom + 0.010, width - 0.024, height - 0.010])
         x, y = sizes.species[mask], sizes.proteins[mask]
         dots = ax.hexbin(
             x,
@@ -119,7 +121,7 @@ def make_overview(root, coverage):
             ylim=(1.5, ymax),
             xlabel="Input proteomes in family",
             ylabel="Proteins in family",
-            title=f"{'AB'[col]}  {title} (n = {len(x):,})",
+            title=f"{title} (n = {len(x):,})",
         )
         ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
         hexes.append((ax, dots))
@@ -127,6 +129,8 @@ def make_overview(root, coverage):
         dots.set_norm(norm)
         fig.colorbar(dots, ax=ax, shrink=0.8, pad=0.025, label="Families per hexagon")
     ax = fig.add_subplot(grid[1, :])
+    left, bottom, width, height = ax.get_position().bounds
+    ax.set_position([left, bottom + 0.008, width, height - 0.008])
     # Side-by-side bars per category; each cohort's four bars sum to 100%.
     categories = [
         ("single_copy_all_species", f"Single copy,\nall {n_species} proteomes"),
@@ -157,7 +161,6 @@ def make_overview(root, coverage):
         yticks=[0, 20, 40, 60],
         ylabel="Families (%)",
     )
-    ax._publication_panel_letter = "C"
     ax.legend(frameon=False, loc="upper left", fontsize=13)
     hist = coverage["histograms"]
     gate = coverage["gate_minimum_members"]
@@ -207,7 +210,6 @@ def make_overview(root, coverage):
         xlabel="Proteins in the family carrying the domain",
         ylabel="Domains, counted per family",
     )
-    ax._publication_panel_letter = "D"
     ax.xaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
     ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
     ax.legend(
@@ -241,7 +243,6 @@ def make_overview(root, coverage):
         xlabel="Repeated CATH label (% of proteins)",
         ylabel="Assigned domains per protein",
     )
-    ax._publication_panel_letter = "E"
     ax.spines["bottom"].set_bounds(0, 100)
     ax.text(
         0,

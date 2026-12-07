@@ -215,13 +215,13 @@ def worked_example(
         3,
         height_ratios=[0.45, 1.6],
         top=0.97,
-        bottom=0.36,
+        bottom=0.369,
         left=0.06,
         right=0.97,
         hspace=0.42,
         wspace=0.35,
     )
-    low = fig.add_gridspec(1, 1, top=0.273, bottom=0.076, left=0.085, right=0.97)
+    low = fig.add_gridspec(1, 1, top=0.270, bottom=0.076, left=0.085, right=0.97)
     offsets = {r["accession"]: (k % 7 - 3) * 0.065 for k, r in enumerate(records)}
     for j, (m, label, heading) in enumerate(
         [
@@ -231,7 +231,8 @@ def worked_example(
         ]
     ):
         ax = fig.add_subplot(top[0, j])
-        ax._publication_panel_letter = "ABC"[j]
+        left, bottom, width, height = ax.get_position().bounds
+        ax.set_position([left, bottom + 0.006, width - (0.012 if j < 2 else 0), height - 0.006])
         flagged = [r for r in records if r["accession"] != focal and r["screen_flags"][m]]
         panel_offsets = dict(offsets)
         if len(flagged) > 1:
@@ -279,7 +280,6 @@ def worked_example(
         label_colors=lambda name: style["hist_kept"],
         show_confidence=False,
     )
-    ax._publication_panel_letter = "D"
     ax.set(
         xlabel="Branch length (substitutions/site)",
         ylabel="",
@@ -467,7 +467,6 @@ def contribution_violins(fig, slot, records, marked, features, style, attributio
     )[:WORKED_PROFILE_LIMIT]
     if not selected_keys:
         ax = fig.add_subplot(slot)
-        ax._publication_panel_letter = "E"
         ax.set_axis_off()
         ax.text(0.5, 0.5, "No positive SHAP shares available", ha="center", va="center")
         return
@@ -480,8 +479,6 @@ def contribution_violins(fig, slot, records, marked, features, style, attributio
     positions = (0, 1)
     for j, key in enumerate(selected_keys):
         ax = fig.add_subplot(grid[0, j])
-        if j == 0:
-            ax._publication_panel_letter = "E"
         values, both = shown[key]
         unit = units[key]
         if unit == "fraction":

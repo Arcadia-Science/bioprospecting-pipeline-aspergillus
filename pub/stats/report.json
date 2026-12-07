@@ -781,126 +781,126 @@
       "asset": "noveltree-species-sampling",
       "files": {
         "PHYLOGENY.pdf": {
-          "bytes": 203484,
-          "sha256": "5950ae26da4fa50eadba51c74873087f0c22fad1ef19a1ef7ad228c2b336f166"
+          "bytes": 202842,
+          "sha256": "ad184d43b22faf911b60a3a923bd2c4a387c2fc0d17a17be2519e53e6b880b97"
         },
         "PHYLOGENY.png": {
-          "bytes": 371980,
-          "sha256": "16a399b5f656906fd435290f9cb6e1bbd3a25b51cc82f81b0ea861cbe9f721f5"
+          "bytes": 371745,
+          "sha256": "0d4f838b243bc216d103c4df44c5dad9a3965c16c26be0e87167093e450f43bf"
         },
         "PHYLOGENY.svg": {
-          "bytes": 286759,
-          "sha256": "313f5dccb86ddd4e1c0209837eef2802d022cf232686763c6af36c6d172f9004"
+          "bytes": 286773,
+          "sha256": "e87245a57c3bf924a986907dfde8f8f59920bff04fae8f775fc2ec9f4045e084"
         }
       },
       "label": "Figure 2",
       "main": true,
-      "manifest_sha256": "ef3bbcc942baf7f6985524956efea39d6a27a3eff058a7303d3f7aaa98f9f55b",
+      "manifest_sha256": "1182fb70e68730e43434e7e2b2eaea949cb4b6a42cbc6fc2f099e8b05002931d",
       "stage": "noveltree"
     },
     {
       "asset": "dataset-overview",
       "files": {
         "COVERAGE.pdf": {
-          "bytes": 144863,
-          "sha256": "fa4858982bbf7e75749456f4549dd3542925f94248351c9473d1b61c09673f0c"
+          "bytes": 144830,
+          "sha256": "ae747526389df9d4654f048d2fda4ebe42c974d3b55a54b03bce8a37f2e7ed63"
         },
         "COVERAGE.png": {
-          "bytes": 143426,
-          "sha256": "00660a0ec3feaaf5356a1f6746290f1ec3c6a5e0f9d55e2630f0ac613d673dbc"
+          "bytes": 143405,
+          "sha256": "030f91630f7336187efa8db736176e08f02ac07e6bc57c9483abab984064226f"
         },
         "COVERAGE.svg": {
-          "bytes": 208076,
-          "sha256": "deba4645938a89e60fa3e38da4b0bcf163eb8452ea78ce360490e7d39128c264"
+          "bytes": 208049,
+          "sha256": "5a459f09812ce6e1a30db3304712028c67bcaa0e17d6911e0807d10edaddaf1b"
         }
       },
       "label": "Figure 3",
       "main": true,
-      "manifest_sha256": "46d89fff4366697149bce6a6430d1ee716bd68f79dc152f2f8af29025bd0bb63",
+      "manifest_sha256": "95b4751ad69e4c442edca59570bf51d5382c51fdc1f9aa709277035dca0e21ac",
       "stage": "coverage"
     },
     {
       "asset": "screens-overview",
       "files": {
         "SCREENS.pdf": {
-          "bytes": 70261,
-          "sha256": "87a72c32ea6f3b91f4a82eda8883e098235a989ed0511428e7ad870604308206"
+          "bytes": 69624,
+          "sha256": "d1fd9250560c024014ff73d2b78deeb8e0686dd5cfda900006cdcca9b43b6238"
         },
         "SCREENS.png": {
-          "bytes": 110063,
-          "sha256": "71d0f2c491c33d04e1c2c3b2bc7c76064dd96ce5090b678a85a880888a2a68d9"
+          "bytes": 107819,
+          "sha256": "13426055ca2010d0ff6ce5fbed40aa8ed5a89f57b10ab241f7ec0a1e135e1196"
         },
         "SCREENS.svg": {
-          "bytes": 101531,
-          "sha256": "103c16b01e4e971a9bd8a5f63b674982f4110e0d1d0ae90b9159b8b492f1dc77"
+          "bytes": 101515,
+          "sha256": "f4608bd98d19cdac59260ef1f7a4188212c72bf7254a2564c15f578846ce934f"
         }
       },
       "label": "Figure 4",
       "main": true,
-      "manifest_sha256": "530d0e845c9914edf0fc38c286835c39007034b8cfebcbebb203749190bd4576",
+      "manifest_sha256": "74a621b8108be5d73bcd5d11b6d5d66ae8ac0bc6322d080087c25a97340112e5",
       "stage": "outlier"
     },
     {
       "asset": "case-worked-example",
       "files": {
         "CANDIDATE.pdf": {
-          "bytes": 202036,
-          "sha256": "8c51c0fb020afa5c1b1396252d0841f50df1227ac7e3e6943271d62e5f7e3391"
+          "bytes": 202143,
+          "sha256": "bb8722884760c97dabd68636e4ae67b0dd7602925f6c9287f288630a76bab53e"
         },
         "CANDIDATE.png": {
-          "bytes": 113414,
-          "sha256": "22705187f631e566f3b010b9ea981e5dc11d515056d0794bfce09c7d41d5f5b3"
+          "bytes": 112948,
+          "sha256": "baafddea68cbfd1e85e231a9b364caeb004e624a8ea1c3d93fdc17378be0dd65"
         },
         "CANDIDATE.svg": {
-          "bytes": 204509,
-          "sha256": "b2307716d3e206a43b981d8d4bda963c375ed21bfe4bf5916c44d49d75aae5a2"
+          "bytes": 204472,
+          "sha256": "7f28b9544631167c9c40ed638d730f1d8e9b01b6457c8ce99d6f1e95fd2be7e5"
         }
       },
       "label": "Figure 5",
       "main": true,
-      "manifest_sha256": "d33b91b245e40ef062aabadfb2291e757aea0808338646a9fb677c475a9f1237",
+      "manifest_sha256": "96290743d68696255a8c0695360e7bbd709ce3b19dc6b5e08b840d1a5322218b",
       "stage": "case"
     },
     {
       "asset": "domain-full-overview",
       "files": {
         "CONTEXT.pdf": {
-          "bytes": 99094,
-          "sha256": "5851e31a1f99838c3487d436e216f163fae17cdafae6aeb1897d17ff86914635"
+          "bytes": 99343,
+          "sha256": "7545895a3f785ade4e7fe0ae7da55879b45d9e0275c0e0e1403fb9df093ccb68"
         },
         "CONTEXT.png": {
-          "bytes": 104405,
-          "sha256": "a598123e0a93cbd84b505c26770b91653cc75956316993c5491b58a77fe4d1f4"
+          "bytes": 104187,
+          "sha256": "f3c6c3ef5ccabaca9bb7e252530f3bd3fa254c8e426abbb3ccc331d2f2c472a6"
         },
         "CONTEXT.svg": {
-          "bytes": 121114,
-          "sha256": "9df9ec0bd02d3a01c50e473f4ed7f3b1e60d96f0a56e9cb364ad710758cf5181"
+          "bytes": 121080,
+          "sha256": "882dac026a30618bc3a7f3946c1658221d40e96e0be4cd5388804f628b7483ae"
         }
       },
       "label": "Figure 6",
       "main": true,
-      "manifest_sha256": "d6178e6799afb8fa306dd69b041815cdcf61dbeaef2cacf5f47b1c56d9201865",
+      "manifest_sha256": "0151b27b6ee815da6c3a9cd245da44d00c0e07edbb7b90862c06920387885c6b",
       "stage": "fullcontext"
     },
     {
       "asset": "pair-decoupling",
       "files": {
         "SIMILARITY.pdf": {
-          "bytes": 134133,
-          "sha256": "126a9caa2081cfbff27f2b8f594286ffc47161f2de64b0aadba126c6ff56a22d"
+          "bytes": 134233,
+          "sha256": "c9882c3d4d8d646768f991e91b94813f1053dcf4866603cfcffd603579e1ff6f"
         },
         "SIMILARITY.png": {
-          "bytes": 93437,
-          "sha256": "a765395b782fb1e3ae109f9476e03b184e02f38d728980bb295da74bb71b59e2"
+          "bytes": 93467,
+          "sha256": "c37b3b165ac0401cf129a5de666bf26a5103b6062f726223aa7c35b065c8f23f"
         },
         "SIMILARITY.svg": {
-          "bytes": 158857,
-          "sha256": "452cd53eb2212ee419e0afb337202cb50180ae3f2099a2a5981440831252a6f9"
+          "bytes": 158757,
+          "sha256": "b0d0c15c59f5e1e1d515bdcaf31f6013c591ceb9ff623855046e920207bca1ab"
         }
       },
       "label": "Figure 7",
       "main": true,
-      "manifest_sha256": "bfb5ec98ec615c2e337d866b31e921d910263c33ced4d1a4769a3bbbdb67cb06",
+      "manifest_sha256": "739b24deac04c20270b7e2e82b2e713eba9839806697b56ae9812468d7cd049d",
       "stage": "cohort"
     },
     {
@@ -921,7 +921,7 @@
       },
       "label": "Figure 8",
       "main": true,
-      "manifest_sha256": "ddfaab81ea019c2f6b8b5f4c0c6bbb3f16b7f87afc5889b86a427753ba4f8589",
+      "manifest_sha256": "e2abadd8b51633c61b4bbf4bf0d5943bb648f3dca34787671fb3684e834fae55",
       "stage": "repeatedtaxa"
     }
   ],

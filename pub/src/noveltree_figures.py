@@ -109,8 +109,14 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
         bottom=0.8 / height,
     )
     ax_a, ax_b, ax_sec, ax_prot = (fig.add_subplot(grid[0, i]) for i in range(4))
-    left, bottom, width, height = ax_prot.get_position().bounds
-    ax_prot.set_position([left + 0.009, bottom, width - 0.009, height])
+    for ax, left_pad, right_pad in (
+        (ax_a, 0.008, 0.010),
+        (ax_b, 0.010, 0.007),
+        (ax_sec, -0.006, 0.010),
+        (ax_prot, 0.016, 0.007),
+    ):
+        left, bottom, width, height = ax.get_position().bounds
+        ax.set_position([left + left_pad, bottom, width - left_pad - right_pad, height])
     limits = (n - 0.5, -0.5)
     dark = style["neutral_dark"]
 
@@ -214,31 +220,21 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
     ax_prot.tick_params(axis="x", labelsize=10)
     ax_prot.set_xticks([0, 5000, 10000, 15000])
     ax_prot.set_xticklabels(["0", "5k", "10k", "15k"])
-    for ax, letter, title in (
-        (ax_a, "A", "Raw Noveltree tree"),
-        (ax_b, "B", "Re-rooted, updated labels"),
-        (ax_prot, "C", "Proteins"),
+    for ax, title in (
+        (ax_a, "Raw Noveltree tree"),
+        (ax_b, "Re-rooted, updated labels"),
+        (ax_prot, "Proteins"),
     ):
         # Place the letter beside the heading within the current header space.
         heading_offset = 36 / (1000 * ax.get_position().width)
-        ax.set_title(title, fontsize=13, loc="left", x=heading_offset)
-        ax.annotate(
-            letter,
-            xy=(0, 1),
-            xycoords="axes fraction",
-            xytext=(0, 6),
-            textcoords="offset points",
-            fontsize=38,
-            va="baseline",
-            annotation_clip=False,
-        )
+        ax.set_title(title, fontsize=13, loc="left", x=heading_offset, pad=10)
     handles, labels = ax_prot.get_legend_handles_labels()
     tree_handles, tree_labels = ax_b.get_legend_handles_labels()
     fig.legend(
         tree_handles + handles,
         tree_labels + labels,
         loc="lower right",
-        bbox_to_anchor=(0.988, 0.0),
+        bbox_to_anchor=(0.976, 0.006),
         ncol=3,
         frameon=False,
         fontsize=10.5,

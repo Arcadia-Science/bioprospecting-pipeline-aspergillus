@@ -46,8 +46,10 @@ def make_figures(root):
     width, height = WIDTHS[FIGURE], HEIGHTS[FIGURE]
     fig = plt.figure(figsize=(width / BASE_DPI, height / BASE_DPI))
     axes = []
-    for letter, (left, top, plot_width, plot_height) in zip(
-        "ABC", ((180, 31, 240, 240), (92, 425, 307, 221), (92, 766, 307, 229)), strict=True
+    for left, top, plot_width, plot_height in (
+        (180, 24, 240, 240),
+        (92, 425, 307, 221),
+        (92, 766, 307, 229),
     ):
         ax = fig.add_axes(
             [
@@ -57,7 +59,6 @@ def make_figures(root):
                 plot_height / height,
             ],
         )
-        fig.text(18 / width, 1 - (top - 24) / height, letter, fontsize=38, va="top")
         ax.set(xlim=(0, 1), xticks=ticks, xlabel="Sequence identity (%)")
         ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0, symbol=""))
         axes.append(ax)

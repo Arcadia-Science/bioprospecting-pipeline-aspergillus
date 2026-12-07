@@ -60,13 +60,13 @@ def plot_property_deviations(ax, label_ax, data, style):
                 position += 1
         last = position - 1
         label_ax.plot(
-            [0.345, 0.325, 0.325, 0.345],
+            [0.355, 0.335, 0.335, 0.355],
             [first - 0.35, first - 0.35, last + 0.35, last + 0.35],
             color=style["neutral_mid"],
             linewidth=1.1,
         )
         label_ax.text(
-            0.315,
+            0.327,
             (first + last) / 2,
             heading,
             ha="right",
@@ -128,15 +128,13 @@ def make_outlier_figure(directory: Path, stats: dict) -> list[Path]:
         hspace=0.52,
     )
     rates = fig.add_subplot(grid[0, 0])
-    rates._publication_panel_letter = "A"
     combos = fig.add_subplot(grid[1, 0])
-    combos._publication_panel_letter = "B"
     for ax in (rates, combos):
         left, bottom, width, height = ax.get_position().bounds
-        ax.set_position([left, bottom, width - 0.014, height])
+        inset = 0.011 if ax is rates else 0
+        ax.set_position([left + 0.010, bottom + inset, width - 0.030, height - inset])
     deviations = fig.add_subplot(grid[:, 2])
     deviation_labels = fig.add_subplot(grid[:, 1], sharey=deviations)
-    fig.text(0.453, 0.976, "C", fontsize=38, va="top")
     for i, m in enumerate(MODALITIES):
         s = modalities[m]
         n, d = s["flagged"]["memberships"], s["scored"]["memberships"]
@@ -176,7 +174,7 @@ def make_outlier_figure(directory: Path, stats: dict) -> list[Path]:
         ha="right",
         rotation_mode="anchor",
     )
-    combos.set(ylabel="Flagged member-domains", xlabel="Screens flagging the member-domain")
+    combos.set(ylabel="Flagged member-domains", xlabel="Flagging screens")
     combos.yaxis.set_major_formatter(comma)
     combos.tick_params(axis="x", labelsize=13)
     combos.margins(y=0.15)
