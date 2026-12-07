@@ -1,6 +1,16 @@
 """Render the pipeline workflow schematic as a standalone 72 DPI PNG."""
 
-from .style import BACKGROUND, BASE_DPI, BODY_FONT, BODY_SIZE, COLORS, INK, arcadia_style
+from .style import (
+    BACKGROUND,
+    BASE_DPI,
+    BODY_FONT,
+    BODY_SIZE,
+    COLORS,
+    INK,
+    SCREEN_PILL_WIDTH,
+    arcadia_style,
+    screen_pill,
+)
 
 WIDTH, HEIGHT = 1000, 860
 ANALYSIS_ROW_SPACING = 52
@@ -111,40 +121,25 @@ def stage_label(ax, top, bottom, title):
     )
 
 
-def screen_pills(ax, x, y, width, style):
-    from matplotlib.patches import FancyBboxPatch
-
-    for index, (label, tool, role) in enumerate(
+def screen_pills(ax, x, y, style):
+    for index, (role, tool) in enumerate(
         (
-            ("Evolutionary distance", "MAFFT and IQ-TREE", "screen_patristic"),
-            ("Physicochemical properties", "Isolation Forest", "screen_physchem"),
-            ("Structural similarity", "TM-align", "screen_structural"),
+            ("screen_patristic", "MAFFT and IQ-TREE"),
+            ("screen_physchem", "Isolation Forest"),
+            ("screen_structural", "TM-align"),
         )
     ):
         top = y + ANALYSIS_ROW_SPACING * index
-        ax.add_patch(
-            FancyBboxPatch(
-                (x, top),
-                width,
-                27,
-                boxstyle="round,pad=0,rounding_size=13.5",
-                facecolor=style[role],
-                alpha=0.65,
-                edgecolor="none",
-                zorder=3,
-            )
-        )
+        screen_pill(ax, x, top, role, style[role], ax.transData)
         ax.text(
-            x + width / 2,
-            top + 13.5,
-            label,
+            x + SCREEN_PILL_WIDTH / 2,
+            top + 40,
+            tool,
             ha="center",
             va="center",
-            weight="medium",
-            color=COLORS["Black"],
+            color=INK,
             zorder=4,
         )
-        ax.text(x + width / 2, top + 40, tool, ha="center", va="center", color=INK, zorder=4)
 
 
 def connector(ax, *points, arrow=True):
@@ -229,7 +224,7 @@ def draw_workflow(path):
     for x in (311.5, 580.5, 852):
         connector(ax, (x, 351), (x, branch_top))
     card(ax, 185, branch_top, 253, branch_height, "Compare protein domains", title_at_top=True)
-    screen_pills(ax, 202.5, first_row, 218, style)
+    screen_pills(ax, 202.5, first_row, style)
     for left, width, title, analyses in (
         (
             453,

@@ -8,9 +8,9 @@
     "outlier_report.py": "be79d3a56f12e722f5f67a97ee12b46b278b79c4fea6612a818d16fb0ba144dd",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "60174fe4c11f7af10cb0cba657cb8bc5b03f4da0dc15c1a5d1421f6f74d6291b",
+    "plot_export.py": "c7a9970fa9a88043cad37a0968f022feba0395b587125ec8e43c602277ea006d",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "4f964511eb5c93c3d6df787b9571608f41894cf859996eddb0a6ed058533ad9f"
+    "style.py": "e9f620ac0c8c637d796700132091919085d0f9680d768bf2947616a98d61d7d3"
   },
   "coverage_source_lock_sha256": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
   "environment": {
@@ -55,7 +55,7 @@
     "aspergillus_bioutility.lib.structural_peripherality": "05844ce0914845cbea7d8a83d2b1b768203ebaa0658b049e56c9bebcf9948a15",
     "aspergillus_bioutility.lib.triage": "f04bb2534129e034fd6a0e515d2cf5931c2ca7ce87327bcc38e1d044d225c13b"
   },
-  "shared_style_sha256": "4f964511eb5c93c3d6df787b9571608f41894cf859996eddb0a6ed058533ad9f",
+  "shared_style_sha256": "e9f620ac0c8c637d796700132091919085d0f9680d768bf2947616a98d61d7d3",
   "source_lock_sha256": "da0356534cc33b80962a26831438819c64a4ceb004e24480fbd2a974ac05fe49",
   "stats_sha256": "d94371fe3449b96e16a506813ae1a1821d1e6e381a102ed7ec0b3ac85f83c3f1",
   "style_assets": {

@@ -5,9 +5,9 @@
     "coverage_report.py": "cea6fcd2a579202b7071e0ef8e60199e3fb40eb896e497ed0bdaadb8d4500c7d",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "overview_figure.py": "6401e50edf6b29d143053a1bf8dda1f5146ee599440ed4bd757ed28a5b5cb701",
-    "plot_export.py": "60174fe4c11f7af10cb0cba657cb8bc5b03f4da0dc15c1a5d1421f6f74d6291b",
+    "plot_export.py": "c7a9970fa9a88043cad37a0968f022feba0395b587125ec8e43c602277ea006d",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "4f964511eb5c93c3d6df787b9571608f41894cf859996eddb0a6ed058533ad9f"
+    "style.py": "e9f620ac0c8c637d796700132091919085d0f9680d768bf2947616a98d61d7d3"
   },
   "environment": {
     "arcadia-pycolor": "0.8.0",
@@ -53,7 +53,7 @@
     "asp_core.artifacts": "16c4767639e2408d223c195ebcfebae40244273f7ac2e9d275e6a9522336b0b9",
     "asp_core.context": "bc5ddef83867ef437b33502c225644093a1e72d977ad56cca4932d57abc58c0f"
   },
-  "shared_style_sha256": "4f964511eb5c93c3d6df787b9571608f41894cf859996eddb0a6ed058533ad9f",
+  "shared_style_sha256": "e9f620ac0c8c637d796700132091919085d0f9680d768bf2947616a98d61d7d3",
   "source_lock_sha256": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
   "stats_sha256": "ab6b15e1a09981e50f8226c7a8b95c44937696ab9d526947c619a60ca6b965b6",
   "style_assets": {

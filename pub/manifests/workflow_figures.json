@@ -1,6 +1,6 @@
 {
   "code": {
-    "workflow_figure.py": "04bc49eca6f04f8948ad03a8e1b6de5899da92d8492765d96e9893490595b7d2"
+    "workflow_figure.py": "904174c311bc76236e799547b4660088663184b88ee44d33c9bb7396f5630883"
   },
   "environment": {
     "arcadia-pycolor": "0.8.0",
@@ -26,7 +26,7 @@
     "AtkinsonHyperlegibleNext-SemiBoldItalic.ttf": "0e2a7f3ae495977508d8a8c89faddfd820476eb4e30cd9190e765fb866907f51"
   },
   "schema_version": 1,
-  "shared_style_sha256": "4f964511eb5c93c3d6df787b9571608f41894cf859996eddb0a6ed058533ad9f",
+  "shared_style_sha256": "e9f620ac0c8c637d796700132091919085d0f9680d768bf2947616a98d61d7d3",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
     "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",

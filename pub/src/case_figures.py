@@ -7,8 +7,15 @@ import numpy as np
 from asp_core.features import PHYS_FEATURE_KEYS, PHYS_FEATURE_LABELS
 from asp_core.thresholds import DRIVER_ATTR_SHARE_THRESHOLD
 
-from .plot_export import save
-from .style import COLORS, arcadia_style
+from .plot_export import (
+    CANDIDATE_LEGEND_HEIGHT,
+    CANDIDATE_PROPERTY_TOP,
+    CANDIDATE_SCREEN_TOP,
+    CANDIDATE_TREE_TOP,
+    HEIGHTS,
+    save,
+)
+from .style import COLORS, SCREEN_PILL_HEIGHT, SCREEN_PILL_WIDTH, arcadia_style, screen_pill
 
 FIGURE = "case-worked-example"
 MARKERS = {"focal": "s", "central": "^", "background": "o"}
@@ -20,6 +27,7 @@ MARKER_AREA = {"s": 1.0, "^": 0.5, "o": np.pi / 4}
 MARKER_EDGE_WIDTH = 0.8
 FLAG_RING_SIZE = 100
 FLAG_RING_WIDTH = 1.1
+SCREEN_MARKER_SCALE = 1.4
 WORKED_LENGTH_COLOR = COLORS["Redwood"]
 
 
@@ -28,11 +36,11 @@ def marker_size(role, *, warning=False):
     return area / MARKER_AREA[MARKERS[role]]
 
 
-def screen_flag_rings(ax, records, x, y):
+def screen_flag_rings(ax, records, x, y, *, scale=1):
     ax.scatter(
         [x(r) for r in records],
         [y(r) for r in records],
-        s=FLAG_RING_SIZE,
+        s=scale * FLAG_RING_SIZE,
         marker="o",
         facecolors="none",
         edgecolors=COLORS["Lapis"],
@@ -82,7 +90,7 @@ def make_case_figures(directory, stats, datasets, evidence, *, attribution):
                 [],
                 marker=MARKERS[k],
                 linestyle="",
-                markersize=np.sqrt(marker_size(k)),
+                markersize=np.sqrt(SCREEN_MARKER_SCALE * marker_size(k)),
                 markerfacecolor=colors[k],
                 markeredgecolor=style["neutral_dark"] if k == "focal" else COLORS["White"],
                 markeredgewidth=MARKER_EDGE_WIDTH,
@@ -96,7 +104,7 @@ def make_case_figures(directory, stats, datasets, evidence, *, attribution):
                 [],
                 marker="o",
                 linestyle="",
-                markersize=np.sqrt(marker_size("background", warning=True)),
+                markersize=np.sqrt(SCREEN_MARKER_SCALE * marker_size("background", warning=True)),
                 markerfacecolor=WORKED_LENGTH_COLOR,
                 markeredgecolor=WORKED_LENGTH_COLOR,
                 markeredgewidth=MARKER_EDGE_WIDTH,
@@ -109,7 +117,7 @@ def make_case_figures(directory, stats, datasets, evidence, *, attribution):
                 [],
                 marker="o",
                 linestyle="",
-                markersize=np.sqrt(FLAG_RING_SIZE),
+                markersize=np.sqrt(SCREEN_MARKER_SCALE * FLAG_RING_SIZE),
                 markerfacecolor="none",
                 markeredgecolor=COLORS["Lapis"],
                 markeredgewidth=FLAG_RING_WIDTH,
@@ -118,13 +126,13 @@ def make_case_figures(directory, stats, datasets, evidence, *, attribution):
         )
         fig.legend(
             handles=handles,
-            loc="upper center",
-            bbox_to_anchor=(0.5, 0.824),
-            ncol=5,
+            loc="center",
+            bbox_to_anchor=(0.5, 1 - CANDIDATE_LEGEND_HEIGHT / (2 * HEIGHTS[FIGURE])),
+            ncol=3,
             frameon=False,
-            borderaxespad=0.5,
-            columnspacing=0.9,
+            columnspacing=2,
             handletextpad=0.4,
+            labelspacing=0.8,
         )
 
     def points(ax, records, x, y, *, scale=1):
@@ -195,6 +203,7 @@ def worked_example(
     import matplotlib.pyplot as plt
     from Bio import Phylo
     from matplotlib.patches import ConnectionPatch, Patch
+    from matplotlib.transforms import Affine2D
 
     index = next(i for i, c in enumerate(stats["cases"]) if c["role"] == "agreement")
     case, data = stats["cases"][index], datasets[index]
@@ -210,29 +219,46 @@ def worked_example(
     member = next(m for m in case["members"] if m["accession"] == focal)
     focal_record = next(r for r in records if r["accession"] == focal)
     fig = plt.figure(figsize=(14, 16.5))
-    top = fig.add_gridspec(
-        2,
+    height = HEIGHTS[FIGURE]
+    screens = fig.add_gridspec(
+        1,
         3,
-        height_ratios=[0.45, 1.6],
-        top=0.97,
-        bottom=0.369,
+        top=1 - (CANDIDATE_SCREEN_TOP + 42) / height,
+        bottom=1 - (CANDIDATE_SCREEN_TOP + 163) / height,
         left=0.06,
         right=0.97,
-        hspace=0.42,
         wspace=0.35,
     )
-    low = fig.add_gridspec(1, 1, top=0.270, bottom=0.076, left=0.085, right=0.97)
+    low = fig.add_gridspec(
+        1,
+        1,
+        top=1 - (CANDIDATE_PROPERTY_TOP + 46) / height,
+        bottom=93 / height,
+        left=0.085,
+        right=0.97,
+    )
+    pill_transform = Affine2D().scale(1 / 1000, 1 / height) + fig.transFigure
     offsets = {r["accession"]: (k % 7 - 3) * 0.065 for k, r in enumerate(records)}
-    for j, (m, label, heading) in enumerate(
+    for j, (m, label) in enumerate(
         [
-            ("physchem", "Isolation Forest anomaly score", "Physicochemical"),
-            ("patristic", "Mean patristic distance", "Gene tree distance"),
-            ("structural", "Mean TM-score", "Structure"),
+            ("physchem", "Isolation Forest anomaly score"),
+            ("patristic", "Mean patristic distance"),
+            ("structural", "Mean TM-score"),
         ]
     ):
-        ax = fig.add_subplot(top[0, j])
-        left, bottom, width, height = ax.get_position().bounds
-        ax.set_position([left, bottom + 0.006, width - (0.012 if j < 2 else 0), height - 0.006])
+        ax = fig.add_subplot(screens[0, j])
+        left, bottom, width, axis_height = ax.get_position().bounds
+        width -= 0.012 if j < 2 else 0
+        ax.set_position([left, bottom, width, axis_height])
+        role = f"screen_{m}"
+        screen_pill(
+            fig,
+            1000 * (left + width / 2) - SCREEN_PILL_WIDTH / 2,
+            height - CANDIDATE_SCREEN_TOP - 8 - SCREEN_PILL_HEIGHT,
+            role,
+            style[role],
+            pill_transform,
+        )
         flagged = [r for r in records if r["accession"] != focal and r["screen_flags"][m]]
         panel_offsets = dict(offsets)
         if len(flagged) > 1:
@@ -245,23 +271,24 @@ def worked_example(
             records,
             lambda r, m=m: r["raw"][m],
             lambda r, positions=panel_offsets: positions[r["accession"]],
+            scale=SCREEN_MARKER_SCALE,
         )
         screen_flag_rings(
             ax,
             flagged,
             lambda r, m=m: r["raw"][m],
             lambda r, positions=panel_offsets: positions[r["accession"]],
+            scale=SCREEN_MARKER_SCALE,
         )
         ax.set(
             yticks=[],
             ylim=(-0.4, 0.4),
             xlabel=label,
-            title=heading,
         )
         ax.annotate(
             f"z = {member['screen_z'][m]:.1f}",
             xy=(focal_record["raw"][m], offsets[focal]),
-            xytext=(0, 8),
+            xytext=(0, 10),
             textcoords="offset points",
             ha="center",
             va="bottom",
@@ -270,7 +297,16 @@ def worked_example(
     legend(fig)
     tree = midpoint_display_tree(evidence[case["og"]]["tree"])
     # The tree and each tip's full-protein architecture share rows.
-    tree_grid = top[1, :].subgridspec(1, 2, width_ratios=[1.15, 1], wspace=0.04)
+    tree_grid = fig.add_gridspec(
+        1,
+        2,
+        top=1 - (CANDIDATE_TREE_TOP + 29) / height,
+        bottom=1 - (CANDIDATE_PROPERTY_TOP - 74) / height,
+        left=0.06,
+        right=0.97,
+        width_ratios=[1.15, 1],
+        wspace=0.04,
+    )
     ax = fig.add_subplot(tree_grid[0])
     Phylo.draw(
         tree,
@@ -418,7 +454,16 @@ def worked_example(
     contribution_violins(
         fig, low[0, 0], records, marked, data["features"], style, attribution, points
     )
-    files = save(fig, directory, FIGURE)
+    files = save(
+        fig,
+        directory,
+        FIGURE,
+        description=(
+            "Physicochemical properties, evolutionary distance and structural similarity for "
+            "one focal domain and its peers. Below are the domain tree, protein architectures "
+            "and domain versus full-protein property distributions."
+        ),
+    )
     plt.close(fig)
     return files
 

@@ -21,6 +21,13 @@ BODY_FONT = style_defaults.DEFAULT_FONT
 NUMBER_FONT = style_defaults.MONOSPACE_FONT
 BODY_SIZE = style_defaults.BASE_FONT_SIZE
 NUMBER_SIZE = style_defaults.MONOSPACE_FONT_SIZE
+SCREEN_PILL_WIDTH = 218
+SCREEN_PILL_HEIGHT = 27
+SCREEN_PILL_LABELS = {
+    "screen_patristic": "Evolutionary distance",
+    "screen_physchem": "Physicochemical properties",
+    "screen_structural": "Structural similarity",
+}
 FONT_SPECS = [
     ("AtkinsonHyperlegibleNext-Regular.ttf", BODY_FONT, 400, "normal"),
     ("AtkinsonHyperlegibleNext-Medium.ttf", BODY_FONT, 500, "normal"),
@@ -135,6 +142,37 @@ def positive_count_colormap(high: HexCode = arcadia_colors.forest):
     gradient = Gradient("count", [arcadia_colors.parchment, high])
     [low] = gradient.map_values([0.24], min_value=0, max_value=1)
     return Gradient("positive-count", [low, high]).to_mpl_cmap()
+
+
+def screen_pill(canvas, x, y, role, color, transform):
+    """Draw a matching screen label in a workflow or a plot header."""
+    from matplotlib.patches import FancyBboxPatch
+
+    radius = SCREEN_PILL_HEIGHT / 2
+    canvas.add_artist(
+        FancyBboxPatch(
+            (x, y),
+            SCREEN_PILL_WIDTH,
+            SCREEN_PILL_HEIGHT,
+            boxstyle=f"round,pad=0,rounding_size={radius}",
+            transform=transform,
+            facecolor=color,
+            alpha=0.65,
+            edgecolor="none",
+            zorder=3,
+        )
+    )
+    canvas.text(
+        x + SCREEN_PILL_WIDTH / 2,
+        y + radius,
+        SCREEN_PILL_LABELS[role],
+        transform=transform,
+        ha="center",
+        va="center",
+        weight="medium",
+        color=COLORS["Black"],
+        zorder=4,
+    )
 
 
 def arcadia_style():

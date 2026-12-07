@@ -25,18 +25,24 @@ FIGURE_STEMS = {
     "repeated-taxa-agreement": "AGREEMENT",
 }
 
+CANDIDATE_LEGEND_HEIGHT = 96
+GUTTER = 20
+CANDIDATE_SCREEN_TOP = CANDIDATE_LEGEND_HEIGHT + GUTTER
+CANDIDATE_SCREEN_BOTTOM = CANDIDATE_SCREEN_TOP + 216
+CANDIDATE_TREE_TOP = CANDIDATE_SCREEN_BOTTOM + GUTTER
+CANDIDATE_PROPERTY_TOP = CANDIDATE_TREE_TOP + 558 + GUTTER
+
 # Native point dimensions. Dense plots gain space rather than smaller labels.
 HEIGHTS = {
     "dataset-overview": 952,
     "noveltree-species-sampling": 1250,
-    "case-worked-example": 1220,
+    "case-worked-example": CANDIDATE_PROPERTY_TOP + 375,
     "screens-overview": 720,
     "domain-full-overview": 900,
     "pair-decoupling": 1060,
     "repeated-taxa-agreement": 550,
 }
 WIDTHS = {"pair-decoupling": 600}
-GUTTER = 20
 LETTER_INSET = (10, 8)
 
 # Parchment panels on the native canvas, measured from its top-left corner.
@@ -59,12 +65,12 @@ PANEL_BACKGROUNDS = {
         ("C", 426 + GUTTER, 0, 1000, 720),
     ),
     "case-worked-example": (
-        ("A", 0, 0, 322, 216),
-        ("B", 322 + GUTTER, 0, 657, 216),
-        ("C", 657 + GUTTER, 0, 1000, 216),
-        (None, 0, 216, 1000, 247),
-        ("D", 0, 247 + GUTTER, 1000, 825),
-        ("E", 0, 825 + GUTTER, 1000, 1220),
+        (None, 0, 0, 1000, CANDIDATE_LEGEND_HEIGHT),
+        ("A", 0, CANDIDATE_SCREEN_TOP, 322, CANDIDATE_SCREEN_BOTTOM),
+        ("B", 322 + GUTTER, CANDIDATE_SCREEN_TOP, 657, CANDIDATE_SCREEN_BOTTOM),
+        ("C", 657 + GUTTER, CANDIDATE_SCREEN_TOP, 1000, CANDIDATE_SCREEN_BOTTOM),
+        ("D", 0, CANDIDATE_TREE_TOP, 1000, CANDIDATE_PROPERTY_TOP - GUTTER),
+        ("E", 0, CANDIDATE_PROPERTY_TOP, 1000, HEIGHTS["case-worked-example"]),
     ),
     "domain-full-overview": (
         ("A", 0, 0, 492, 284),
