@@ -30,16 +30,16 @@ def _get_cfg(cfg: Config | None) -> Config:
     return load_config()
 
 
-def _root(cfg: Config) -> str:
+def run_root(cfg: Config) -> str:
     """This run's S3 root. Config-driven (so a run can be pointed elsewhere);
     `asp_core.layout.run_root`'s defaults must agree with `pipeline.yaml` —
     asserted by `test_paths.py::test_layout_defaults_match_pipeline_yaml`."""
-    return f"s3://{cfg.s3_bucket}/{cfg.s3_prefix}"
+    return f"s3://{cfg.s3_bucket}/{cfg.s3_prefix}".rstrip("/")
 
 
 def _uri(cfg: Config, key: str) -> str:
     """Resolve one `asp_core.layout` key against this run's root."""
-    return layout.join(_root(cfg), key)
+    return layout.join(run_root(cfg), key)
 
 
 def _local(cfg: Config, *parts: str) -> Path:

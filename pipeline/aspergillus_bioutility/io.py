@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import IO
 
 import fsspec
+from asp_core.artifacts import sha256
 
 from aspergillus_bioutility.paths import is_s3
 
@@ -47,17 +48,21 @@ def atomic_write_text(path: Path, content: str, *, encoding: str = "utf-8") -> N
         raise
 
 
-def atomic_write_dataframe(df, path: Path, **to_csv_kwargs) -> None:
-    """`df.to_csv(path, **kwargs)` made atomic via tmp + os.replace."""
+def atomic_write_dataframe(
+    df, path: Path, *, checksum: bool = False, **to_csv_kwargs
+) -> str | None:
+    """Write a CSV atomically and optionally return the checksum of the published bytes."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = _atomic_partial(path)
     try:
         df.to_csv(tmp, **to_csv_kwargs)
+        digest = sha256(tmp) if checksum else None
         os.replace(tmp, path)
     except Exception:
         tmp.unlink(missing_ok=True)
         raise
+    return digest
 
 
 def mirror_file(local_path: Path, uri: str) -> None:

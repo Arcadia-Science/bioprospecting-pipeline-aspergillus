@@ -130,11 +130,9 @@ triage-clean:
 # it for any brief shared on the web. Omit for the legacy `default` look. e.g.
 #   make brief OG=… DOMAIN=… ACC=… BRIEF=briefs/content.json BRIEF_FLAGS="--style arcadia_accessible"
 #
-# RUN_ID resolution: RUN_ID=… wins, else the OUTLIER_RUN_ID env var (the same one that
-# points the MCP server at a run, so scoping and reporting can't disagree), else the
-# run recorded in data/figures/outlier_summary.meta.json, else data/summaries/pipeline.lock.
-# The candidate's stats/spans come from THAT run's outlier_summary (fetched from S3 when
-# the local copy belongs to a different run) — never mixed across runs.
+# RUN_ID can be a conventional run ID or a full s3://bucket/prefix/run URI.
+# If omitted, the builder uses OUTLIER_RUN_ID, a saved brief/cohort context,
+# or discovery in the default bucket. Summary lookups use the resolved URI.
 OG ?=
 DOMAIN ?=
 ACC ?=
@@ -146,11 +144,11 @@ BRIEF_FLAGS ?=
 brief-init:
 	conda run -n $(CONDA_ENV) python scripts/build_candidate_brief.py \
 		--og $(OG) --domain $(DOMAIN) --accession $(ACC) \
-		$(if $(RUN_ID),--run-id $(RUN_ID),) --init-brief $(BRIEF)
+		$(if $(RUN_ID),--run-id "$(RUN_ID)",) --init-brief $(BRIEF)
 
 .PHONY: brief
 brief:
 	conda run -n $(CONDA_ENV) python scripts/build_candidate_brief.py \
 		--og $(OG) --domain $(DOMAIN) --accession $(ACC) \
-		$(if $(RUN_ID),--run-id $(RUN_ID),) \
+		$(if $(RUN_ID),--run-id "$(RUN_ID)",) \
 		--brief $(BRIEF) --out $(OUT) $(BRIEF_FLAGS)

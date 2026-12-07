@@ -11,6 +11,7 @@ picks it up; the module is imported by path like the other script consumers.
 """
 
 from __future__ import annotations
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -26,6 +27,9 @@ CSV = (
     "OG0001778,domain2,ACC1,120,200\n"
 )
 OTHER_RUN_CSV = "og,domain,accession,domain_start,domain_end\nOG0001778,domain1,ACC1,999,1099\n"
+RUN_ROOT = bcb.layout.run_root("2026_08_trial40")
+CUSTOM_ROOT = "s3://external-results/research/2026_08_trial40"
+OTHER_ROOT = bcb.layout.run_root("2026_07_cleanroom")
 
 
 @pytest.fixture(autouse=True)
@@ -39,66 +43,91 @@ def _clear_cache():
 def local_summary(tmp_path, monkeypatch):
     """Point the module's local-summary constants at a tmp copy."""
 
-    def _write(run_id: str | None, csv_text: str = CSV):
+    def _write(run_root: str | None, csv_text: str = CSV, *, legacy_meta=False):
         csv = tmp_path / "outlier_summary.csv"
         csv.write_text(csv_text)
         monkeypatch.setattr(bcb, "_LOCAL_SUMMARY_CSV", str(csv))
         meta = tmp_path / "outlier_summary.meta.json"
-        if run_id is not None:
-            meta.write_text(json.dumps({"run_id": run_id}))
+        meta.unlink(missing_ok=True)
+        if run_root is not None:
+            record = {"run_id": bcb.RunContext.from_value(run_root).run_id}
+            if not legacy_meta:
+                record["run_root"] = run_root
+                record["csv_sha256"] = hashlib.sha256(csv.read_bytes()).hexdigest()
+            meta.write_text(json.dumps(record))
         monkeypatch.setattr(bcb, "_LOCAL_SUMMARY_META", str(meta))
         return csv
 
     return _write
 
 
-def test_local_table_used_when_its_run_id_matches(local_summary, monkeypatch):
-    local_summary("2026_08_trial40")
+@pytest.mark.parametrize("run_root", [RUN_ROOT, CUSTOM_ROOT])
+def test_local_table_used_when_its_run_root_and_checksum_match(
+    local_summary, monkeypatch, run_root
+):
+    local_summary(run_root)
     monkeypatch.setattr(
         bcb, "_s3_text", lambda uri: pytest.fail(f"must not read S3, asked for {uri}")
     )
-    rows = bcb._summary_rows("2026_08_trial40")
+    rows = bcb._summary_rows(run_root)
     assert [r["domain"] for r in rows] == ["domain1", "domain2"]
 
 
-def test_table_for_a_different_run_is_read_from_s3(local_summary, monkeypatch):
-    """The mixing regression: July's table on disk, August's run requested. The
-    spans must come from the requested run, not the local one."""
-    local_summary("2026_07_cleanroom", OTHER_RUN_CSV)
-    monkeypatch.setattr(bcb, "_s3_text", lambda uri: CSV)
-    spans = bcb._spans_by_domain("OG0001778", "2026_08_trial40")
-    assert spans["domain1"]["ACC1"] == (10, 90)  # requested run, NOT the local (999, 1099)
+def test_summary_cache_and_local_copy_distinguish_same_run_id_in_two_buckets(
+    local_summary, monkeypatch
+):
+    local_summary(RUN_ROOT, OTHER_RUN_CSV)
+    requested = []
+
+    def fetch(uri):
+        requested.append(uri)
+        assert uri == bcb.layout.join(CUSTOM_ROOT, bcb.layout.outlier_summary_key())
+        return CSV
+
+    monkeypatch.setattr(bcb, "_s3_text", fetch)
+    local = bcb._spans_by_domain("OG0001778", RUN_ROOT)
+    custom = bcb._spans_by_domain("OG0001778", CUSTOM_ROOT)
+    assert local["domain1"]["ACC1"] == (999, 1099)
+    assert custom["domain1"]["ACC1"] == (10, 90)
+    assert bcb._spans_by_domain("OG0001778", CUSTOM_ROOT) == custom
+    assert len(requested) == 1
 
 
 def test_summary_row_selects_from_the_requested_run(local_summary, monkeypatch):
-    local_summary("2026_07_cleanroom", OTHER_RUN_CSV)
+    local_summary(OTHER_ROOT, OTHER_RUN_CSV)
     monkeypatch.setattr(bcb, "_s3_text", lambda uri: CSV)
-    row = bcb._summary_row("OG0001778", "domain2", "ACC1", "2026_08_trial40")
+    row = bcb._summary_row("OG0001778", "domain2", "ACC1", RUN_ROOT)
     assert (row["domain_start"], row["domain_end"]) == ("120", "200")
 
 
-def test_unreadable_run_table_fails_loudly_naming_both_sides(local_summary, monkeypatch):
-    local_summary("2026_07_cleanroom", OTHER_RUN_CSV)
+def test_unreadable_run_table_names_requested_uri(local_summary, monkeypatch):
+    csv = local_summary(OTHER_ROOT, OTHER_RUN_CSV)
     monkeypatch.setattr(bcb, "_s3_text", lambda uri: None)
     with pytest.raises(SystemExit) as exc:
-        bcb._summary_rows("2026_08_trial40")
-    msg = str(exc.value)
-    assert "2026_08_trial40" in msg and "2026_07_cleanroom" in msg
+        bcb._summary_rows(CUSTOM_ROOT)
+    message = str(exc.value)
+    assert bcb.layout.join(CUSTOM_ROOT, bcb.layout.outlier_summary_key()) in message
+    assert str(csv) in message
 
 
-def test_missing_candidate_names_the_run(local_summary, monkeypatch):
-    local_summary("2026_08_trial40")
+def test_missing_candidate_names_the_run(local_summary):
+    local_summary(RUN_ROOT)
     with pytest.raises(SystemExit, match="2026_08_trial40"):
-        bcb._summary_row("OG0001778", "domain9", "ACC1", "2026_08_trial40")
+        bcb._summary_row("OG0001778", "domain9", "ACC1", RUN_ROOT)
 
 
-def test_no_local_meta_falls_through_to_s3(local_summary, monkeypatch):
-    """A CSV with no sidecar has an unknown run_id, so it cannot be trusted to be
-    the requested run — fetch instead of guessing."""
-    local_summary(None, OTHER_RUN_CSV)
+@pytest.mark.parametrize("local_run", [None, CUSTOM_ROOT])
+def test_legacy_or_missing_metadata_reads_from_s3(local_summary, monkeypatch, local_run):
+    local_summary(local_run, OTHER_RUN_CSV, legacy_meta=True)
     monkeypatch.setattr(bcb, "_s3_text", lambda uri: CSV)
-    rows = bcb._summary_rows("2026_08_trial40")
-    assert rows[0]["domain_start"] == "10"
+    assert bcb._summary_rows(CUSTOM_ROOT)[0]["domain_start"] == "10"
+
+
+def test_metadata_for_previous_csv_cannot_authorize_new_bytes(local_summary, monkeypatch):
+    csv = local_summary(CUSTOM_ROOT)
+    csv.write_text(OTHER_RUN_CSV)
+    monkeypatch.setattr(bcb, "_s3_text", lambda uri: CSV)
+    assert bcb._summary_rows(CUSTOM_ROOT)[0]["domain_start"] == "10"
 
 
 # --------------------------------------------------------------------------- #
@@ -123,7 +152,7 @@ def test_outlier_run_id_env_is_used_when_no_flag(monkeypatch):
 
 def test_blank_env_is_ignored(monkeypatch, local_summary):
     monkeypatch.setenv("OUTLIER_RUN_ID", "   ")
-    local_summary("2026_07_cleanroom")
+    local_summary(OTHER_ROOT)
     monkeypatch.setattr(bcb, "_discover_run", lambda: "newest_published")
     assert bcb._resolve_run_id(_Args()) == "newest_published"
 
@@ -201,11 +230,77 @@ def test_alignment_cache_separates_runs_and_exact_copies(tmp_path, monkeypatch):
 
 
 def test_spans_keep_copy_identity(local_summary):
-    local_summary("runA", CSV + "OG0001778,domain1_copy2,ACC1,300,390\n")
-    spans = bcb._spans_by_domain("OG0001778", "runA")
+    local_summary(CUSTOM_ROOT, CSV + "OG0001778,domain1_copy2,ACC1,300,390\n")
+    spans = bcb._spans_by_domain("OG0001778", CUSTOM_ROOT)
     assert spans["domain1"]["ACC1"] == (10, 90)
     assert spans["domain1_copy2"]["ACC1"] == (300, 390)
     assert "domain12" not in spans
+
+
+def test_custom_s3_run_can_scaffold_and_render_a_brief(tmp_path, monkeypatch, local_summary):
+    local_summary(RUN_ROOT, OTHER_RUN_CSV)
+    monkeypatch.delenv("OUTLIER_RUN_ID", raising=False)
+    monkeypatch.setattr(bcb, "_discover_run", lambda: pytest.fail("run is already pinned"))
+    monkeypatch.setattr(bcb, "_uniprot_go", lambda accession: [])
+
+    og, domain, accession = "OG0001778", "domain1", "ACC1"
+    div_key = bcb.layout.domain_divergent_positions_key(og, domain)
+    artifacts = {
+        bcb.layout.outlier_summary_key(): CSV,
+        bcb.layout.domain_alignment_key(og, domain): ">ACC1\nAC\n>ACC2\nDC\n",
+        div_key: "accession,alignment_col,conservation,kind,consensus_aa,target_aa\n",
+        div_key + ".meta.csv": "conservation_min\n0.7\n",
+    }
+    requested = []
+
+    def fetch(uri):
+        requested.append(uri)
+        assert uri.startswith(CUSTOM_ROOT + "/"), uri
+        return artifacts.get(uri.removeprefix(CUSTOM_ROOT + "/"))
+
+    monkeypatch.setattr(bcb, "_s3_text", fetch)
+    config = tmp_path / "pipeline.yaml"
+    config.write_text("noveltree:\n  og_fasta_prefixes: []\n")
+
+    class Store:
+        def get(self, uri):
+            assert uri == CUSTOM_ROOT + "/provenance/pipeline.yaml"
+            return config, {}
+
+    monkeypatch.setattr(bcb, "_artifact_store", lambda: Store())
+    args = [
+        "build_candidate_brief.py",
+        "--og",
+        og,
+        "--domain",
+        domain,
+        "--accession",
+        accession,
+        "--no-structure",
+        "--func-ref",
+        "none",
+        "--style",
+        "default",
+        "--cache-dir",
+        str(tmp_path / "cache"),
+    ]
+    brief = tmp_path / "brief.json"
+    monkeypatch.setattr(sys, "argv", [*args, "--run-id", CUSTOM_ROOT, "--init-brief", str(brief)])
+    assert bcb.main() == 0
+    saved = json.loads(brief.read_text())
+    assert saved["run_context"]["run_root"] == CUSTOM_ROOT
+    assert saved["candidate"] == {"og": og, "domain": domain, "accession": accession}
+    saved["title"] = "Candidate from a custom bucket"
+    saved["literature"] = []
+    brief.write_text(json.dumps(saved))
+
+    # A later invocation must render using the saved full URI without a CLI override.
+    bcb._summary_rows.cache_clear()
+    rendered = tmp_path / "brief.html"
+    monkeypatch.setattr(sys, "argv", [*args, "--brief", str(brief), "--out", str(rendered)])
+    assert bcb.main() == 0
+    assert "Candidate from a custom bucket" in rendered.read_text()
+    assert requested.count(CUSTOM_ROOT + "/" + bcb.layout.outlier_summary_key()) == 2
 
 
 def test_scaffold_pins_run_and_candidate(tmp_path, monkeypatch):

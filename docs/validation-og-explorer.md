@@ -289,9 +289,28 @@ source hashes when the cohort records their remote URIs (including background
 score/property inputs). Older/local-only cohorts may lack those source records;
 the identity and original-score checks still apply. A copied domain absent from the triage summary is not
 replaced by the base-domain row: use the offline evidence document, which
-supports every saved copy. The brief command currently supports conventional
-pipeline run roots; offline evidence and MCP cohort tools support arbitrary
-saved S3 run roots. Keep the original JSON for complete source-artifact metadata.
+supports every saved copy. Keep the original JSON for complete source-artifact metadata.
+
+### Build a candidate brief from your own bucket
+
+Pass the full S3 run prefix with `--run-id`, or as `RUN_ID` with Make.
+A bare run ID uses the default pipeline bucket. A saved brief or cohort can
+carry the full URI into later commands.
+
+```bash
+make brief-init RUN_ID=s3://my-bucket/project/my-run \
+  OG=OG0001458 DOMAIN=domain1 ACC=ACCESSION BRIEF=briefs/content.json
+
+# Fill in the scaffold. Rendering uses its saved run URI.
+make brief OG=OG0001458 DOMAIN=domain1 ACC=ACCESSION \
+  BRIEF=briefs/content.json OUT=briefs/brief.html
+```
+
+Use AWS credentials that can read the run prefix and the input objects referenced
+by its saved `provenance/pipeline.yaml`. The run needs the triage summary and the
+domain alignment and scoping outputs. The brief reuses a local summary when
+its sidecar records the same run URI and the checksum matches. For older local
+summaries with ID-only metadata, it reads the summary from the requested S3 run.
 
 ## Implementation and checks
 

@@ -51,7 +51,6 @@ from asp_core.artifacts import ArtifactStore, default_cache
 from asp_core.context import (
     DomainId,
     RunContext,
-    explicit_run_id,
     latest_published_run,
     resolve_run,
 )
@@ -214,7 +213,6 @@ def _resolve_context(args) -> RunContext:
             recorded=recorded,
             discover=_discover_run,
         )
-        explicit_run_id(context.run_root)  # brief inputs currently use the default root
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
     candidate = saved.get("candidate")
@@ -236,45 +234,41 @@ _LOCAL_SUMMARY_META = "data/figures/outlier_summary.meta.json"
 
 
 @_ft.cache
-def _summary_rows(run_id: str) -> tuple[dict, ...]:
-    """Every `outlier_summary.csv` row FOR THIS RUN (z-scores, drivers, spans).
-
-    Uses the local `data/figures/` copy only when its `.meta.json` records the
-    same run_id; otherwise reads the run's own copy from S3. This used to read the
-    local CSV unconditionally while every other input followed `--run-id`, so
-    naming a run whose table wasn't the one on disk silently produced a brief that
-    MIXED runs — stats and domain spans from the local run, sequences/structures
-    from the requested one. Spans in particular are recomputed per run, so the
-    figure could plot one run's coordinates against another's sequence."""
+def _summary_rows(run_root: str) -> tuple[dict, ...]:
+    """Read the summary for this S3 run root, with a verified local fast path."""
     local_csv, local_meta = Path(_LOCAL_SUMMARY_CSV), Path(_LOCAL_SUMMARY_META)
-    local_run = None
-    if local_meta.exists():
-        try:
-            local_run = json.loads(local_meta.read_text()).get("run_id")
-        except Exception:  # noqa: BLE001
-            local_run = None
-    if local_csv.exists() and local_run == run_id:
-        return tuple(_csv.DictReader(local_csv.open()))
+    try:
+        meta = json.loads(local_meta.read_text())
+        if meta["run_root"] == run_root:
+            data = local_csv.read_bytes()
+            if hashlib.sha256(data).hexdigest() == meta["csv_sha256"]:
+                return tuple(_csv_rows(data.decode("utf-8")))
+    except (OSError, KeyError, TypeError, ValueError):
+        # Old or incomplete mirrors cannot establish the source of the bytes.
+        pass
 
-    uri = layout.uri(run_id, layout.outlier_summary_key())
+    uri = layout.join(run_root, layout.outlier_summary_key())
     text = _s3_text(uri)
     if text is None:
         raise SystemExit(
-            f"No outlier_summary.csv for run_id={run_id!r}.\n"
-            f"  local {_LOCAL_SUMMARY_CSV} records run_id={local_run!r}\n"
-            f"  and {uri} was not readable.\n"
-            "  Has the run's triage/figures stage finished? Check the run_id and AWS access."
+            f"No outlier_summary.csv at {uri}.\n"
+            f"  No verified local copy for this run at {local_csv}.\n"
+            "  Has the run's triage stage finished? Check the run URI and AWS access."
         )
-    print(f"  (outlier_summary for {run_id} read from S3)")
+    print(f"  (outlier_summary read from {uri})")
     return tuple(_csv_rows(text))
 
 
-def _summary_row(og, domain, accession, run_id: str):
-    """The `outlier_summary` row for this domain, from THIS run's table."""
-    for r in _summary_rows(run_id):
-        if r.get("og") == og and r.get("domain") == domain and r.get("accession") == accession:
-            return r
-    raise SystemExit(f"{accession} / {og} / {domain} not in outlier_summary.csv for {run_id}.")
+def _summary_row(og, domain, accession, run_root: str):
+    """Find a candidate in the summary from the selected run root."""
+    for row in _summary_rows(run_root):
+        if (
+            row.get("og") == og
+            and row.get("domain") == domain
+            and row.get("accession") == accession
+        ):
+            return row
+    raise SystemExit(f"{accession} / {og} / {domain} not in outlier_summary.csv for {run_root}.")
 
 
 def _plddt_over_span(pdb_text: str, s0: int | None, s1: int | None) -> dict | None:
@@ -404,10 +398,10 @@ def _aln_rows(pipe: str, og: str, n: int | str, cache) -> dict:
     return {a: "".join(v) for a, v in rows.items()}
 
 
-def _spans_by_domain(og: str, run_id: str) -> dict:
+def _spans_by_domain(og: str, run_root: str) -> dict:
     """{exact_domain_label: {accession: (start, end)}} from THIS run's outlier_summary."""
     out: dict = {}
-    for r in _summary_rows(run_id):
+    for r in _summary_rows(run_root):
         if r.get("og") != og:
             continue
         nd = DomainId.parse(r["domain"]).label
@@ -430,7 +424,7 @@ def _pick_func_ref(og: str, brief_n: int | str, pipe: str, cache) -> str | None:
     return None
 
 
-def resolve_functional_sites(og, acc, brief_n, brief_span, pipe, cache, func_ref, run_id):
+def resolve_functional_sites(og, acc, brief_n, brief_span, pipe, cache, func_ref):
     """Functional sites for THIS outlier, preferring its OWN UniProt annotations.
 
     Order:
@@ -483,7 +477,7 @@ def resolve_functional_sites(og, acc, brief_n, brief_span, pipe, cache, func_ref
     feats, _ = _uniprot_func_features(ref)
     if not feats:
         return [], [], ref
-    spans = _spans_by_domain(og, run_id)
+    spans = _spans_by_domain(og, pipe)
     aln_cache: dict = {}
 
     def rows_for(n):
@@ -908,7 +902,9 @@ def main() -> int:
     ap.add_argument("--domain", required=True, help="e.g. domain1")
     ap.add_argument("--accession", required=True)
     ap.add_argument(
-        "--run-id", help="default: OUTLIER_RUN_ID, saved brief context, or latest published S3 run"
+        "--run-id",
+        help="Run ID in the default bucket or full S3 run URI. "
+        "Otherwise use OUTLIER_RUN_ID, saved context, or the latest published default run.",
     )
     ap.add_argument(
         "--cohort", help="Saved validation cohort JSON; adds exact saved property evidence"
@@ -958,7 +954,7 @@ def main() -> int:
     validation = None
     if args.cohort:
         validation = handoff.candidate(handoff.load(args.cohort), pipe, og, dom, acc)
-    row = _summary_row(og, dom, acc, run_id)
+    row = _summary_row(og, dom, acc, pipe)
     span = [_fint(row.get("domain_start")), _fint(row.get("domain_end"))]
 
     brief = json.loads(Path(args.brief).read_text()) if args.brief else {}
@@ -1176,7 +1172,7 @@ def main() -> int:
     fsites_track, fsites_viewer, fref = [], [], None
     if (args.func_ref or "").lower() != "none":
         fsites_track, fsites_viewer, fref = resolve_functional_sites(
-            og, acc, n, span, pipe, Path(args.cache_dir), args.func_ref, run_id
+            og, acc, n, span, pipe, Path(args.cache_dir), args.func_ref
         )
         if fref:
             print(
