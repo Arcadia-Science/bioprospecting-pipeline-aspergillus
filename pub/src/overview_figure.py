@@ -162,7 +162,13 @@ def make_overview(root, coverage):
         yticks=[0, 20, 40, 60],
         ylabel="Families (%)",
     )
-    ax.legend(frameon=False, loc="upper right", fontsize=13)
+    legend_inset = 15
+    ax.legend(
+        loc="upper left",
+        bbox_to_anchor=(legend_inset / (1000 * ax.get_position().width), 1),
+        borderaxespad=0,
+        frameon=False,
+    )
     hist = coverage["histograms"]
     gate = coverage["gate_minimum_members"]
     totals = coverage["family_domains"]
@@ -198,8 +204,11 @@ def make_overview(root, coverage):
             linewidth=0.6,
             label=label,
         )
+    peak = int(counts.max())
+    legend_headroom = 1.5
     ax.axvline(
         gate,
+        ymax=1 / legend_headroom,
         color=style["neutral_dark"],
         linestyle="--",
         linewidth=1.2,
@@ -208,6 +217,7 @@ def make_overview(root, coverage):
     ax.set(
         xscale="log",
         xlim=(0.9, edges[-1]),
+        ylim=(0, peak * legend_headroom),
         xlabel="Proteins in the family carrying the domain",
         ylabel="Domains, counted per family",
     )
@@ -215,7 +225,7 @@ def make_overview(root, coverage):
     ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
     ax.legend(
         loc="upper left",
-        bbox_to_anchor=(0, -0.255),
+        bbox_to_anchor=(legend_inset / (1000 * ax.get_position().width), 1),
         borderaxespad=0,
         frameon=False,
     )
