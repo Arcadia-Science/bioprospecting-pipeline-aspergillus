@@ -160,7 +160,7 @@ def plot_properties(ax, bins, midpoints, minimum, panel_height, style):
             for i, row in enumerate(bins)
         ]
         ax.plot(midpoints, values, color=color, lw=1.6, zorder=2)
-        endpoints.append((values[last], key, color))
+        endpoints.append((values[last], key))
     composite = [1 - row["mean_distance"] if i in usable else np.nan for i, row in enumerate(bins)]
     ax.plot(midpoints, composite, color=COLORS["Black"], marker="o", ms=4.5, lw=2.2, zorder=5)
     low = min(0.5, min(np.nanmin(line.get_ydata()) for line in ax.lines))
@@ -188,15 +188,22 @@ def plot_properties(ax, bins, midpoints, minimum, panel_height, style):
 
     endpoints.sort()
     spacing = 19 / panel_height * (1 - lower)
-    levels = np.array([y for y, *_ in endpoints])
+    levels = np.array([y for y, _ in endpoints])
     for i in range(1, len(levels)):
         levels[i] = max(levels[i], levels[i - 1] + spacing)
     levels[-1] = min(levels[-1], 1 - spacing / 2)
     for i in range(len(levels) - 2, -1, -1):
         levels[i] = min(levels[i], levels[i + 1] - spacing)
-    for (y, key, color), level in zip(endpoints, levels, strict=True):
-        ax.plot([midpoints[last], 1, 1.065], [y, y, level], color=color, lw=1.1, clip_on=False)
-        ax.text(1.1, level, str(numbers[key]), ha="center", va="center", clip_on=False, color=INK)
+    for (y, key), level in zip(endpoints, levels, strict=True):
+        ax.plot(
+            [midpoints[last], 1, 1.025],
+            [y, y, level],
+            color=COLORS["Marine"],
+            linestyle=":",
+            lw=1.1,
+            clip_on=False,
+        )
+        ax.text(1.055, level, str(numbers[key]), ha="center", va="center", clip_on=False, color=INK)
 
 
 def build_cohort(root):

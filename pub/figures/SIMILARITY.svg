@@ -3396,38 +3396,38 @@ L 953.25 168.02402
    <g id="line2d_65">
     <path d="M 953.25 172.252124 
 L 960 172.252124 
-L 977.55 172.252124 
-" style="fill: none; stroke: #8f8885; stroke-width: 1.1; stroke-linecap: round"/>
+L 966.75 172.252124 
+" style="fill: none; stroke-dasharray: 1.1,1.815; stroke-dashoffset: 0; stroke: #8a99ad; stroke-width: 1.1"/>
    </g>
    <g id="line2d_66">
     <path d="M 953.25 168.02402 
 L 960 168.02402 
-L 977.55 153.252124 
-" style="fill: none; stroke: #8f8885; stroke-width: 1.1; stroke-linecap: round"/>
+L 966.75 153.252124 
+" style="fill: none; stroke-dasharray: 1.1,1.815; stroke-dashoffset: 0; stroke: #8a99ad; stroke-width: 1.1"/>
    </g>
    <g id="line2d_67">
     <path d="M 953.25 154.424275 
 L 960 154.424275 
-L 977.55 134.252124 
-" style="fill: none; stroke: #f7b846; stroke-width: 1.1; stroke-linecap: round"/>
+L 966.75 134.252124 
+" style="fill: none; stroke-dasharray: 1.1,1.815; stroke-dashoffset: 0; stroke: #8a99ad; stroke-width: 1.1"/>
    </g>
    <g id="line2d_68">
     <path d="M 953.25 143.051538 
 L 960 143.051538 
-L 977.55 115.252124 
-" style="fill: none; stroke: #f898ae; stroke-width: 1.1; stroke-linecap: round"/>
+L 966.75 115.252124 
+" style="fill: none; stroke-dasharray: 1.1,1.815; stroke-dashoffset: 0; stroke: #8a99ad; stroke-width: 1.1"/>
    </g>
    <g id="line2d_69">
     <path d="M 953.25 101.562404 
 L 960 101.562404 
-L 977.55 96.252124 
-" style="fill: none; stroke: #8f8885; stroke-width: 1.1; stroke-linecap: round"/>
+L 966.75 96.252124 
+" style="fill: none; stroke-dasharray: 1.1,1.815; stroke-dashoffset: 0; stroke: #8a99ad; stroke-width: 1.1"/>
    </g>
    <g id="line2d_70">
     <path d="M 953.25 90.728201 
 L 960 90.728201 
-L 977.55 77.252124 
-" style="fill: none; stroke: #8f8885; stroke-width: 1.1; stroke-linecap: round"/>
+L 966.75 77.252124 
+" style="fill: none; stroke-dasharray: 1.1,1.815; stroke-dashoffset: 0; stroke: #8a99ad; stroke-width: 1.1"/>
    </g>
    <g id="patch_11">
     <path d="M 690 273 
@@ -3482,22 +3482,22 @@ L 960 273
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="712.14" y="183.669531" transform="rotate(-0 712.14 183.669531)">Surface hydropathy</text>
    </g>
    <g id="publication-number-107">
-    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: middle; fill: #43413f" x="987" y="176.21017" transform="rotate(-0 987 176.21017)">6</text>
+    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: middle; fill: #43413f" x="974.85" y="176.21017" transform="rotate(-0 974.85 176.21017)">6</text>
    </g>
    <g id="publication-number-108">
-    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: middle; fill: #43413f" x="987" y="157.21017" transform="rotate(-0 987 157.21017)">5</text>
+    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: middle; fill: #43413f" x="974.85" y="157.21017" transform="rotate(-0 974.85 157.21017)">5</text>
    </g>
    <g id="publication-number-109">
-    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: middle; fill: #43413f" x="987" y="138.21017" transform="rotate(-0 987 138.21017)">4</text>
+    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: middle; fill: #43413f" x="974.85" y="138.21017" transform="rotate(-0 974.85 138.21017)">4</text>
    </g>
    <g id="publication-number-110">
-    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: middle; fill: #43413f" x="987" y="119.21017" transform="rotate(-0 987 119.21017)">3</text>
+    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: middle; fill: #43413f" x="974.85" y="119.21017" transform="rotate(-0 974.85 119.21017)">3</text>
    </g>
    <g id="publication-number-111">
-    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: middle; fill: #43413f" x="987" y="100.21017" transform="rotate(-0 987 100.21017)">2</text>
+    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: middle; fill: #43413f" x="974.85" y="100.21017" transform="rotate(-0 974.85 100.21017)">2</text>
    </g>
    <g id="publication-number-112">
-    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: middle; fill: #43413f" x="987" y="81.21017" transform="rotate(-0 987 81.21017)">1</text>
+    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: middle; fill: #43413f" x="974.85" y="81.21017" transform="rotate(-0 974.85 81.21017)">1</text>
    </g>
    <g id="publication-body-152">
     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="690" y="43" transform="rotate(-0 690 43)">TM-score ≥0.8</text>
