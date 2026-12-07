@@ -5,11 +5,12 @@
     "coverage_report.py": "cea6fcd2a579202b7071e0ef8e60199e3fb40eb896e497ed0bdaadb8d4500c7d",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "overview_figure.py": "9674c3feb8eebfdbd6c9131ecc6b248124c5669eaf5d243fcb24c27dc601605c",
-    "plot_export.py": "fb3c63269fe4d0f9191da729934c140307a72d50411fe681b1e1fb16b242cf49",
+    "plot_export.py": "8938d4d118d0d9eef5d65e67363adf077a1bf3fd806066a92359264c5eb07251",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2"
+    "style.py": "99f95b8d46ed6dfa701547996ed61d5c246cb8b02250cc272d5f80ba1a0bbbe6"
   },
   "environment": {
+    "arcadia-pycolor": "0.8.0",
     "biopython": "1.86",
     "fonttools": "4.63.0",
     "matplotlib": "3.10.8",
@@ -50,7 +51,7 @@
     "asp_core.artifacts": "16c4767639e2408d223c195ebcfebae40244273f7ac2e9d275e6a9522336b0b9",
     "asp_core.context": "bc5ddef83867ef437b33502c225644093a1e72d977ad56cca4932d57abc58c0f"
   },
-  "shared_style_sha256": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2",
+  "shared_style_sha256": "99f95b8d46ed6dfa701547996ed61d5c246cb8b02250cc272d5f80ba1a0bbbe6",
   "source_lock_sha256": "52c12a48be8192812da1675b8400aa0ff920c288a540d5b929ca17531c1b0602",
   "stats_sha256": "ab6b15e1a09981e50f8226c7a8b95c44937696ab9d526947c619a60ca6b965b6",
   "style_assets": {

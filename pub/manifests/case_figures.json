@@ -11,12 +11,13 @@
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "outlier_sources.py": "2b978c2985982bc19676f962e9110f7684c2f2c8c58a3ec71af985d41c1664ab",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "fb3c63269fe4d0f9191da729934c140307a72d50411fe681b1e1fb16b242cf49",
+    "plot_export.py": "8938d4d118d0d9eef5d65e67363adf077a1bf3fd806066a92359264c5eb07251",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2"
+    "style.py": "99f95b8d46ed6dfa701547996ed61d5c246cb8b02250cc272d5f80ba1a0bbbe6"
   },
   "config_sha256": "34312c8e30073bedee7d17f60d31887d0c4cfa19f64dd5398978b0ef93a82f29",
   "environment": {
+    "arcadia-pycolor": "0.8.0",
     "biopython": "1.86",
     "fonttools": "4.63.0",
     "matplotlib": "3.10.8",
@@ -92,7 +93,7 @@
     "aspergillus_bioutility.lib.structure_properties": "50b0484cbcf7b17f45962c1be176afadea2670fe1a5b4fd2d41f67105745bd0b",
     "validation_og_explorer.data": "01195e430d3249ace2c374f20678700e4a946cd6839c34fc9b29cd5e5b07ef5a"
   },
-  "shared_style_sha256": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2",
+  "shared_style_sha256": "99f95b8d46ed6dfa701547996ed61d5c246cb8b02250cc272d5f80ba1a0bbbe6",
   "source_lock_sha256": "81efc08da0523a7ba669da80d1d0a77a5bf7b3bdff202d42877e7617a34c7146",
   "stats_sha256": "4d4c2bb1e34b7ed55ea13c0044ea36364dd1ced981b2f9a677b21d38ec116fa5",
   "style_assets": {

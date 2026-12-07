@@ -24,6 +24,7 @@ def test_bundled_assets_match_recorded_sources():
         hashlib.sha256(palette).hexdigest()
         == provenance["files"]["reports/assets/style-guide-reference.json"]
     )
+    assert style.COLORS == json.loads(palette)["core_colours"]
 
 
 def test_export_contract(tmp_path):

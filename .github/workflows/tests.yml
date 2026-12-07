@@ -34,7 +34,7 @@ jobs:
                       boto3 s3fs fsspec pyyaml joblib \
                       pytest "moto[server]" tmtools shap "plotly==6.9.0"
           pip install -e asp-core/
-          pip install -e pipeline/
+          pip install -e 'pipeline/[figures]'
 
       - name: Pytest (offline subset)
         run: |

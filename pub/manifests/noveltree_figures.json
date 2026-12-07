@@ -10,12 +10,13 @@
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
     "noveltree_figures.py": "09766df47792cf16fb9b68442a47959d551685badb32e4785d4bb2182180347f",
     "noveltree_report.py": "6759cd455bfed10d5f24711b5d8c23b1b501c3f3924d8fec18ddbb7271bdafc5",
-    "plot_export.py": "fb3c63269fe4d0f9191da729934c140307a72d50411fe681b1e1fb16b242cf49",
+    "plot_export.py": "8938d4d118d0d9eef5d65e67363adf077a1bf3fd806066a92359264c5eb07251",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2"
+    "style.py": "99f95b8d46ed6dfa701547996ed61d5c246cb8b02250cc272d5f80ba1a0bbbe6"
   },
   "environment": {
+    "arcadia-pycolor": "0.8.0",
     "biopython": "1.86",
     "fonttools": "4.63.0",
     "matplotlib": "3.10.8",
@@ -49,7 +50,7 @@
   },
   "noveltree_source_lock_sha256": "9a6581af9f350f4bbe7ed8b587030c25458c68881bcc50cb9a5e6b75d68d731d",
   "schema_version": 1,
-  "shared_style_sha256": "a0fb3785637b9b804a5c3bcb826419a2ea1c8a3ad93c72cbdd2ae161eb476af2",
+  "shared_style_sha256": "99f95b8d46ed6dfa701547996ed61d5c246cb8b02250cc272d5f80ba1a0bbbe6",
   "source_ids": {
     "base": [
       "families",

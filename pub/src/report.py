@@ -421,7 +421,7 @@ def assemble(root, config, lock, stats, data, stages, css):
     from . import style
 
     versions = {"python": platform.python_version()}
-    for package in ("fonttools", "matplotlib", "PyYAML"):
+    for package in ("arcadia-pycolor", "fonttools", "matplotlib", "PyYAML"):
         try:
             versions[package] = importlib.metadata.version(package)
         except importlib.metadata.PackageNotFoundError:

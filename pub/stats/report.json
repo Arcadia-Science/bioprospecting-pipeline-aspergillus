@@ -795,7 +795,7 @@
       },
       "label": "Figure 2",
       "main": true,
-      "manifest_sha256": "602147e3a54d7ba742c965efca7974db92da86caf80d811d02ccc61b399a5a76",
+      "manifest_sha256": "c49a28b33f70ed8d55b3256496ca0499422ee3b28d926388a7b29d4afe404150",
       "stage": "noveltree"
     },
     {
@@ -816,7 +816,7 @@
       },
       "label": "Figure 3",
       "main": true,
-      "manifest_sha256": "5eee4973598263ee26b88308730f0179e3da5be3d09300eb816ef63d16c4bbcf",
+      "manifest_sha256": "b9c42efa884d6c3cb28c835516e7f7de6e48c5c744e240f9b2f4e0611bfedfd8",
       "stage": "coverage"
     },
     {
@@ -837,7 +837,7 @@
       },
       "label": "Figure 4",
       "main": true,
-      "manifest_sha256": "c5a4f60010a90f41f9687e504daab5190d901077a2e1a5028fb8917685287dc5",
+      "manifest_sha256": "d6e1605ee547354e236b725e04d28ef299bdf3c627bc7edd548471b8dc2b4422",
       "stage": "outlier"
     },
     {
@@ -858,7 +858,7 @@
       },
       "label": "Figure 5",
       "main": true,
-      "manifest_sha256": "25a45f44d9eae3ceab479479da79bf5b4ec7475bfb20c22dea37a2d00edc35c8",
+      "manifest_sha256": "259850665727b1f9c2fd77735ab837c8236665238954089a95f4c4033c5f97e1",
       "stage": "case"
     },
     {
@@ -879,7 +879,7 @@
       },
       "label": "Figure 6",
       "main": true,
-      "manifest_sha256": "cda58fccb98e60f03cafe41a727dc18db294ed5f730add4877c906f36cc723e8",
+      "manifest_sha256": "4fda1b123eda5ef415fe7ebb9248e385709ee435e7254d681f231948c485cc63",
       "stage": "fullcontext"
     },
     {
@@ -900,7 +900,7 @@
       },
       "label": "Figure 7",
       "main": true,
-      "manifest_sha256": "31a66e406d17ec435651064221d57b4047e24d873fb6873018c79b643777b5e8",
+      "manifest_sha256": "e5cae37a7e9172df4a65e64f075a7f208a6cb83a9a4719b61c1a4df7d1e941c5",
       "stage": "cohort"
     },
     {
@@ -921,7 +921,7 @@
       },
       "label": "Figure 8",
       "main": true,
-      "manifest_sha256": "b781234c8b26313bad153220cc2865f947dc8a5388518efb589580c9dc387910",
+      "manifest_sha256": "6c2bc042f1802f999228323250c32fafbb9dec19002a6a70a5c3c2ab8001a701",
       "stage": "repeatedtaxa"
     }
   ],

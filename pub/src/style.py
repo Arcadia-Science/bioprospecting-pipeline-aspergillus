@@ -1,19 +1,18 @@
-"""Arcadia publication style adapted from 2026-twilight-zone-explorer.
-
-Palette values live in the copied guide reference. HTML-only builds use the
-standard library; Matplotlib is imported only when building scientific figures.
-The palette and its source checksum are recorded in pub/assets.
-Scientific color roles below belong to the Aspergillus case study.
-"""
+"""Use Arcadia's named colours with the publication's typography and scientific colour roles."""
 
 import base64
 import json
 import re
 from pathlib import Path
 
+from arcadia_pycolor import colors as arcadia_colors
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets"
-COLORS = json.loads((ASSETS / "style-guide-reference.json").read_text())["core_colours"]
+_GUIDE_COLORS = json.loads((ASSETS / "style-guide-reference.json").read_text())["core_colours"]
+COLORS = {name: str(getattr(arcadia_colors, name.lower())) for name in _GUIDE_COLORS}
+# Keep the guide's near-black for the approved figures. Pycolor's Black is #000000.
+COLORS["Black"] = _GUIDE_COLORS["Black"]
 BACKGROUND = COLORS["Parchment"]
 INK = COLORS["Slate"]
 MUTED = COLORS["Charcoal"]

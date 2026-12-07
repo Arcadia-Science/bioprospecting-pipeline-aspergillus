@@ -45,7 +45,7 @@ def figure_provenance():
     """Describe the active renderer and assets when a figure is drawn."""
     environment = {
         name: importlib.metadata.version(name)
-        for name in ("matplotlib", "numpy", "biopython", "fonttools")
+        for name in ("arcadia-pycolor", "matplotlib", "numpy", "biopython", "fonttools")
     }
     environment["python"] = platform.python_version()
     return {
