@@ -13,7 +13,7 @@ from xml.sax.saxutils import escape
 from asp_core.artifacts import sha256
 
 from . import style
-from .style import ASSETS, BACKGROUND, FONT_SPECS, apply_plot_style, style_plot_text
+from .style import ASSETS, BACKGROUND, BASE_DPI, FONT_SPECS, apply_plot_style, style_plot_text
 
 FIGURE_STEMS = {
     "noveltree-species-sampling": "PHYLOGENY",
@@ -88,7 +88,7 @@ def prepare(fig, name):
     from matplotlib.ticker import AutoLocator, MaxNLocator
 
     apply_plot_style()
-    fig.set_size_inches(1000 / 72, HEIGHTS.get(name, 700) / 72, forward=True)
+    fig.set_size_inches(1000 / BASE_DPI, HEIGHTS.get(name, 700) / BASE_DPI, forward=True)
     fig.set_facecolor(BACKGROUND)
     panel_axes = []
     for ax in fig.axes:
@@ -129,13 +129,13 @@ def prepare(fig, name):
     for text in list(fig.texts):
         if getattr(text, "_publication_panel_letter", False):
             text.remove()
-    width, height = fig.get_size_inches() * 72
+    width, height = fig.get_size_inches() * BASE_DPI
     renderer = fig.canvas.get_renderer()
     for ax in panel_axes:
         bounds = ax.get_position()
         spec = ax.get_subplotspec()
         row_top = spec.get_position(fig).y1 if spec is not None else bounds.y1
-        title_top = ax.title.get_window_extent(renderer).y1 * 72 / fig.dpi
+        title_top = ax.title.get_window_extent(renderer).y1 * BASE_DPI / fig.dpi
         top = min(height - 8, max(row_top * height + 34, title_top))
         if name == "domain-full-overview":
             top = min(height - 4, top + 5)
@@ -168,7 +168,7 @@ def save(fig, directory: Path, name: str, *, description: str | None = None) -> 
             metadata = {"Date": None, "Description": description}
         elif suffix == "pdf":
             metadata.update(CreationDate=None, ModDate=None)
-        fig.savefig(path, dpi=72, facecolor=BACKGROUND, transparent=False, metadata=metadata)
+        fig.savefig(path, dpi=BASE_DPI, facecolor=BACKGROUND, transparent=False, metadata=metadata)
         if suffix == "svg":
             svg = path.read_text()
             start = svg.index(">", svg.index("<svg"))

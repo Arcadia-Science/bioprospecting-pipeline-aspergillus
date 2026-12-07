@@ -1,31 +1,26 @@
-"""Use Arcadia's named colours with the publication's typography and scientific colour roles."""
+"""Apply pycolor styles and the publication's scientific colour roles."""
 
 import base64
 import json
 import re
 from pathlib import Path
 
+from arcadia_pycolor import Gradient, HexCode, style_defaults
 from arcadia_pycolor import colors as arcadia_colors
+from arcadia_pycolor import mpl as pycolor_mpl
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets"
 _GUIDE_COLORS = json.loads((ASSETS / "style-guide-reference.json").read_text())["core_colours"]
 COLORS = {name: str(getattr(arcadia_colors, name.lower())) for name in _GUIDE_COLORS}
-# Keep the guide's near-black for the approved figures. Pycolor's Black is #000000.
-COLORS["Black"] = _GUIDE_COLORS["Black"]
 BACKGROUND = COLORS["Parchment"]
 INK = COLORS["Slate"]
-MUTED = COLORS["Charcoal"]
-LAPIS = COLORS["Lapis"]
-CINNABAR = COLORS["Cinnabar"]
-TERRACOTTA = COLORS["Terracotta"]
-LILAC = COLORS["Lilac"]
 CHATEAU = COLORS["Chateau"]
-WHITE = COLORS["White"]
-BODY_FONT = "Atkinson Hyperlegible Next"
-NUMBER_FONT = "Atkinson Hyperlegible Mono"
-BODY_SIZE = 15
-NUMBER_SIZE = 14.5
+BASE_DPI = style_defaults.BASE_DPI
+BODY_FONT = style_defaults.DEFAULT_FONT
+NUMBER_FONT = style_defaults.MONOSPACE_FONT
+BODY_SIZE = style_defaults.BASE_FONT_SIZE
+NUMBER_SIZE = style_defaults.MONOSPACE_FONT_SIZE
 FONT_SPECS = [
     ("AtkinsonHyperlegibleNext-Regular.ttf", BODY_FONT, 400, "normal"),
     ("AtkinsonHyperlegibleNext-Medium.ttf", BODY_FONT, 500, "normal"),
@@ -62,7 +57,6 @@ def numeric_label(value):
 
 def apply_plot_style():
     import matplotlib as mpl
-    from cycler import cycler
     from matplotlib import font_manager
 
     # Matplotlib otherwise picks the first equally matching font, which can be
@@ -73,32 +67,12 @@ def apply_plot_style():
         for entry in font_manager.fontManager.ttflist
         if entry.name not in {BODY_FONT, NUMBER_FONT}
     ]
-    for filename, *_ in FONT_SPECS:
-        font_manager.fontManager.addfont(str(ASSETS / "fonts" / filename))
+    pycolor_mpl.setup(font_dirpath=str(ASSETS / "fonts"))
     mpl.rcParams.update(
         {
-            "font.family": BODY_FONT,
-            "font.size": BODY_SIZE,
-            "axes.labelsize": BODY_SIZE,
-            "axes.titlesize": BODY_SIZE,
-            "axes.titleweight": "medium",
             "text.color": INK,
-            "axes.labelcolor": INK,
-            "axes.edgecolor": INK,
-            "xtick.color": INK,
-            "ytick.color": INK,
-            "axes.linewidth": 0.75,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-            "xtick.major.size": 3.6,
-            "ytick.major.size": 3.6,
-            "xtick.major.width": 0.75,
-            "ytick.major.width": 0.75,
-            "axes.unicode_minus": True,
-            "axes.prop_cycle": cycler(color=[LAPIS, LILAC, TERRACOTTA]),
-            "legend.frameon": False,
-            "legend.fontsize": BODY_SIZE,
             "figure.facecolor": BACKGROUND,
+            "figure.frameon": True,
             "axes.facecolor": BACKGROUND,
             "savefig.facecolor": BACKGROUND,
             "savefig.transparent": False,
@@ -109,10 +83,6 @@ def apply_plot_style():
             "mathtext.it": BODY_FONT + ":italic",
             "mathtext.bf": BODY_FONT + ":bold",
             "mathtext.fallback": None,
-            "figure.dpi": 72,
-            "savefig.dpi": 72,
-            "svg.fonttype": "none",
-            "pdf.fonttype": 42,
             "grid.color": CHATEAU,
             "grid.linewidth": 0.6,
             "figure.constrained_layout.w_pad": 0.25,
@@ -145,45 +115,24 @@ def style_plot_text(fig):
             # Original Arcadia 2026 style guide, page 5: regular, Chateau.
             text.set_color(COLORS["Chateau"])
             text.set_fontweight("normal")
-        if text.get_color() in ("black", "k", "#000000"):
-            text.set_color(INK)
         text.set_fontsize(
-            {"number": NUMBER_SIZE, "body": BODY_SIZE, "legendtitle": 17, "panel": 38}[role]
+            {
+                "number": NUMBER_SIZE,
+                "body": BODY_SIZE,
+                "legendtitle": style_defaults.TITLE_FONT_SIZE,
+                "panel": 38,
+            }[role]
         )
         text.set_fontweight("normal" if role == "number" else text.get_fontweight())
         text.set_gid(f"publication-{role}-{i}")
     fig.canvas.draw()
 
 
-def colormaps():
-    from matplotlib.colors import LinearSegmentedColormap
-
-    return (
-        LinearSegmentedColormap.from_list("arcadia_recovery", [BACKGROUND, LAPIS]),
-        LinearSegmentedColormap.from_list("arcadia_gain", [CINNABAR, BACKGROUND, LAPIS]),
-    )
-
-
-def positive_count_colormap(high=COLORS["Forest"]):
+def positive_count_colormap(high: HexCode = arcadia_colors.forest):
     """Keep the smallest populated bins visible on the figure background."""
-    from matplotlib.colors import LinearSegmentedColormap, to_rgb
-
-    low = tuple(
-        0.76 * bg + 0.24 * fg for bg, fg in zip(to_rgb(BACKGROUND), to_rgb(high), strict=True)
-    )
-    return LinearSegmentedColormap.from_list("positive-count", [low, high])
-
-
-def contrast_text(rgba):
-    """Pick dark or white cell labels using relative luminance."""
-
-    def luminance(rgb):
-        channels = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb[:3]]
-        return sum(v * w for v, w in zip(channels, (0.2126, 0.7152, 0.0722), strict=False))
-
-    bg = luminance(rgba)
-    dark = luminance([int(COLORS["Black"][i : i + 2], 16) / 255 for i in (1, 3, 5)])
-    return COLORS["Black"] if (bg + 0.05) / (dark + 0.05) >= 1.05 / (bg + 0.05) else WHITE
+    gradient = Gradient("count", [arcadia_colors.parchment, high])
+    [low] = gradient.map_values([0.24], min_value=0, max_value=1)
+    return Gradient("positive-count", [low, high]).to_mpl_cmap()
 
 
 def arcadia_style():
@@ -192,7 +141,6 @@ def arcadia_style():
 
     matplotlib.use("Agg")
     apply_plot_style()
-    from matplotlib.colors import LinearSegmentedColormap
 
     roles = {
         "nonoutlier": "Chateau",
@@ -243,13 +191,6 @@ def arcadia_style():
     return {
         **{k: COLORS[v] for k, v in roles.items()},
         **{k: COLORS[v] for k, v in semantic.items()},
-        "perip_cmap": LinearSegmentedColormap.from_list(
-            "publication-count", [BACKGROUND, COLORS["Lapis"]]
-        ),
-        # Counts, densities and distances carry no direction, so they use a neutral ramp.
-        "count_cmap": LinearSegmentedColormap.from_list(
-            "publication-neutral-count", [BACKGROUND, COLORS["Forest"]]
-        ),
     }
 
 

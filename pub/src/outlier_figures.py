@@ -107,21 +107,7 @@ def make_outlier_figure(directory: Path, stats: dict) -> list[Path]:
     import matplotlib.pyplot as plt
     from matplotlib.ticker import FuncFormatter
 
-    plt.rcParams.update(
-        {
-            "svg.hashsalt": "aspergillus-outlier-v1",
-            "svg.fonttype": "none",
-            "pdf.fonttype": 42,
-            "font.size": 15,
-            "axes.labelsize": 15,
-            "axes.titlesize": 15,
-            "xtick.labelsize": 14.5,
-            "ytick.labelsize": 14.5,
-            "legend.fontsize": 15,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-        }
-    )
+    plt.rcParams["svg.hashsalt"] = "aspergillus-outlier-v1"
     colors = [style[k] for k in ("screen_physchem", "screen_patristic", "screen_structural")]
     modalities = stats["modalities"]
     comma = FuncFormatter(lambda v, _: f"{v:,.0f}")

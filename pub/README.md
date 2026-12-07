@@ -82,9 +82,10 @@ All eight figures are in `figures/` under their report names and are included
 in the figure archive.
 All have 72 DPI PNGs, and Figures 2–8 also have SVG and PDF versions. The
 matching `*_figures.json` records in `manifests/` give the figure checksums
-and rendering provenance. Figures use named colours from `arcadia-pycolor` and
-retain the near-black from the style guide reference in `assets/`. The same
-directory contains the fonts and their licenses.
+and rendering provenance. Figures use `arcadia-pycolor` for named colours,
+Matplotlib defaults, font loading and count gradients. The publication style
+sets the parchment canvas and panel layout for the standalone exports.
+`assets/fonts/` contains the bundled Atkinson fonts and their licenses.
 
 Read the audit tables and download the analysis ledgers in
 [`private/index.html`](private/index.html) after a build. A fresh checkout

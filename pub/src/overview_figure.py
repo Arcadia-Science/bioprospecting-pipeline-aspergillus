@@ -6,9 +6,10 @@ import math
 
 import numpy as np
 import pandas as pd
+from arcadia_pycolor import colors as arcadia_colors
 
 from .plot_export import save
-from .style import COLORS, arcadia_style, positive_count_colormap
+from .style import arcadia_style, positive_count_colormap
 
 FIGURE = "dataset-overview"
 CAPTION = (
@@ -54,21 +55,7 @@ def make_overview(root, coverage):
     import matplotlib.pyplot as plt
     from matplotlib import colors, ticker
 
-    plt.rcParams.update(
-        {
-            "svg.hashsalt": "aspergillus-overview-v1",
-            "svg.fonttype": "none",
-            "pdf.fonttype": 42,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-            "font.size": 15,
-            "axes.labelsize": 15,
-            "axes.titlesize": 15,
-            "xtick.labelsize": 14,
-            "ytick.labelsize": 14,
-            "legend.fontsize": 14,
-        }
-    )
+    plt.rcParams["svg.hashsalt"] = "aspergillus-overview-v1"
     config = json.loads((root / "config/noveltree.json").read_text())
     novel = json.loads((root / "stats/noveltree.json").read_text())
     sizes = pd.read_csv(root / "exports/noveltree-family-sizes.csv.gz")
@@ -99,7 +86,7 @@ def make_overview(root, coverage):
             (
                 np.ones(len(sizes), dtype=bool),
                 "All inferred families",
-                positive_count_colormap(COLORS["Crow"]),
+                positive_count_colormap(arcadia_colors.crow),
             ),
             (sizes.submitted.to_numpy(bool), "Bioprospecting subset", positive_count_colormap()),
         ]

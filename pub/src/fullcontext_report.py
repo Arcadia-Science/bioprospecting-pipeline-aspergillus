@@ -102,7 +102,7 @@ def make_figure(root, stats, members):
             )
             ax.plot([x, x], [q["0.05"], q["0.25"]], color=colors[key], lw=1)
             ax.plot([x, x], [q["0.75"], q["0.95"]], color=colors[key], lw=1)
-            ax.plot([x - 0.12, x + 0.12], [q["0.5"]] * 2, color="black", lw=1.2)
+            ax.plot([x - 0.12, x + 0.12], [q["0.5"]] * 2, color=COLORS["Black"], lw=1.2)
         ax.plot([], [], color=colors[key], lw=8, label=LABELS[key])
     ax.axhline(0, color=style["axis_zero"], lw=0.8)
     ax.set(

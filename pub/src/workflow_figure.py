@@ -1,6 +1,6 @@
 """Render the pipeline workflow schematic as a standalone 72 DPI PNG."""
 
-from .style import BACKGROUND, BODY_SIZE, COLORS, INK, arcadia_style
+from .style import BACKGROUND, BASE_DPI, BODY_SIZE, COLORS, INK, arcadia_style
 
 WIDTH, HEIGHT = 1058, 790
 EXPORT_WIDTH = 1000
@@ -123,7 +123,9 @@ def draw_workflow(path):
     import matplotlib.pyplot as plt
 
     export_height = round(HEIGHT * EXPORT_WIDTH / WIDTH)
-    fig, ax = plt.subplots(figsize=(EXPORT_WIDTH / 72, export_height / 72), dpi=72)
+    fig, ax = plt.subplots(
+        figsize=(EXPORT_WIDTH / BASE_DPI, export_height / BASE_DPI), dpi=BASE_DPI
+    )
     fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
     ax.set(xlim=(0, WIDTH), ylim=(HEIGHT, 0))
     ax.set_axis_off()
@@ -281,5 +283,5 @@ def draw_workflow(path):
     for x in (274, 784):
         connector(ax, (x, fork), (x, follow_up_top))
 
-    fig.savefig(path, dpi=72, facecolor=BACKGROUND, transparent=False)
+    fig.savefig(path, dpi=BASE_DPI, facecolor=BACKGROUND, transparent=False)
     plt.close(fig)

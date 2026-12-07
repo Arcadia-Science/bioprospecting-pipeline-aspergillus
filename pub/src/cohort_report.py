@@ -84,12 +84,12 @@ def make_figures(root):
     heatmap.set(ylim=(0, 1), yticks=[0, *cutoffs, 1], ylabel="Structural similarity (TM-score)")
     heatmap.yaxis.set_major_formatter("{x:g}")
     heatmap.set_aspect("equal")
-    fig.colorbar(
+    count_bar = fig.colorbar(
         image,
         cax=heatmap.inset_axes([0, -0.29, 1, 0.055]),
         orientation="horizontal",
-        label="Pairs per cell",
     )
+    count_bar.set_label("Pairs per cell", labelpad=3)
     band_styles = ((style["hist_kept"], "o"), (style["neutral_mid"], "s"), (style["neutral"], "^"))
     for (band, lo, hi, label), (color, marker) in zip(TM_BANDS, band_styles, strict=True):
         heatmap.plot(

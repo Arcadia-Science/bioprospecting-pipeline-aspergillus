@@ -1,6 +1,6 @@
 {
   "code": {
-    "workflow_figure.py": "c8d1ae945403add160e35e18d09f5cdd9f075dd70251aabf9e2adba14935c78b"
+    "workflow_figure.py": "737177123df29755f84fc38d3fe10901e49b0dbee8b4fe6c07b29a2e4725ff9c"
   },
   "environment": {
     "arcadia-pycolor": "0.8.0",
@@ -12,8 +12,8 @@
   },
   "figure_files": {
     "WORKFLOW.png": {
-      "bytes": 125756,
-      "sha256": "c8232e539a22213cb45d89166580a7996e53148489842cd629d6d1c7f1694710"
+      "bytes": 125764,
+      "sha256": "8f72fb16d19d76108aa9e51eeb084fc5f6d6864728c050da6f770c6fcaca4ce0"
     }
   },
   "font_sha256": {
@@ -24,7 +24,7 @@
     "AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6"
   },
   "schema_version": 1,
-  "shared_style_sha256": "99f95b8d46ed6dfa701547996ed61d5c246cb8b02250cc272d5f80ba1a0bbbe6",
+  "shared_style_sha256": "e9c398d65baabbdbe4fd4658540b4aefc43141bf2ef76f910303ecd94ae8af28",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
     "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
