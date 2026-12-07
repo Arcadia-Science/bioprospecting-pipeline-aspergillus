@@ -7,9 +7,9 @@ import json
 from asp_core.artifacts import sha256
 
 from .cohort import analyze
-from .plot_export import HEIGHTS, figure_provenance, save
+from .plot_export import HEIGHTS, WIDTHS, figure_provenance, save
 from .sources import write_json
-from .style import COLORS, INK, arcadia_style, positive_count_colormap
+from .style import BASE_DPI, COLORS, INK, arcadia_style, positive_count_colormap
 
 FIGURE = "pair-decoupling"
 # Ordered from highest to lowest similarity to match the plot legends.
@@ -18,24 +18,14 @@ TM_BANDS = (
     ("0.5_to_0.8", 0.5, 0.8, "0.5 ≤ TM-score <0.8"),
     ("below_0.5", 0, 0.5, "TM-score <0.5"),
 )
-PROPERTY_LABELS = (
-    (
-        "Sequence",
-        (
-            ("gravy_kyte_doolittle", "GRAVY"),
-            ("isoelectric_point", "pI"),
-            ("cys_fraction", "Cysteine fraction"),
-            ("glyc_sequon_density", "Glycosylation motifs"),
-        ),
-    ),
-    (
-        "Structure",
-        (
-            ("surface_gravy", "Surface hydropathy"),
-            ("frac_charged_surface", "Charged surface"),
-        ),
-    ),
-)
+PROPERTY_LABELS = {
+    "gravy_kyte_doolittle": "Hydropathy (GRAVY)",
+    "isoelectric_point": "Isoelectric point (pI)",
+    "cys_fraction": "Cysteine fraction",
+    "glyc_sequon_density": "N-glycosylation motifs",
+    "surface_gravy": "Surface hydropathy",
+    "frac_charged_surface": "Charged surface fraction",
+}
 
 
 def make_figures(root):
@@ -53,19 +43,26 @@ def make_figures(root):
     edges = np.asarray(grid["edges"])
     midpoints = (edges[:-1] + edges[1:]) / 2
     ticks = np.linspace(0, 1, 6)
-    height = HEIGHTS[FIGURE]
-    panel_height, panel_bottom = 220, 112
-    fig = plt.figure(figsize=(1000 / 72, height / 72))
+    width, height = WIDTHS[FIGURE], HEIGHTS[FIGURE]
+    fig = plt.figure(figsize=(width / BASE_DPI, height / BASE_DPI))
     axes = []
-    for letter, left, width in zip("ABC", (0.065, 0.382, 0.69), (0.22, 0.27, 0.27), strict=True):
-        ax = fig.add_axes([left, panel_bottom / height, width, panel_height / height])
-        fig.text(left - 0.04, 1 - 8 / height, letter, fontsize=38, va="top")
+    for letter, (left, top, plot_width, plot_height) in zip(
+        "ABC", ((180, 31, 240, 240), (92, 425, 307, 221), (92, 766, 307, 229)), strict=True
+    ):
+        ax = fig.add_axes(
+            [
+                left / width,
+                1 - (top + plot_height) / height,
+                plot_width / width,
+                plot_height / height,
+            ],
+        )
+        fig.text(18 / width, 1 - (top - 24) / height, letter, fontsize=38, va="top")
         ax.set(xlim=(0, 1), xticks=ticks, xlabel="Sequence identity (%)")
         ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0, symbol=""))
         axes.append(ax)
     heatmap, similarity, properties = axes
     properties.sharey(similarity)
-    properties.tick_params(axis="y", labelleft=False)
     for ax in (similarity, properties):
         ax.set_xticks(np.linspace(0, 1, 11), minor=True)
     counts = np.asarray(grid["pairs"], dtype=float)
@@ -86,7 +83,7 @@ def make_figures(root):
     heatmap.set_aspect("equal")
     count_bar = fig.colorbar(
         image,
-        cax=heatmap.inset_axes([0, -0.29, 1, 0.055]),
+        cax=heatmap.inset_axes([0, -0.25, 1, 0.05]),
         orientation="horizontal",
     )
     count_bar.set_label("Pairs per cell", labelpad=3)
@@ -116,11 +113,12 @@ def make_figures(root):
             )
     similarity.set(ylabel="Mean property similarity\n(1 − rank distance)")
     similarity.legend(
-        frameon=False, loc="upper left", bbox_to_anchor=(0, -0.21), borderaxespad=0, fontsize=13
+        frameon=False, loc="center left", bbox_to_anchor=(1.055, 0.55), borderaxespad=0
     )
 
     high_tm = profile["bands"]["at_least_0.8"]
-    plot_properties(properties, high_tm, midpoints, minimum, panel_height, style)
+    properties.set_ylabel("Property similarity\n(1 − rank distance)")
+    plot_properties(properties, high_tm, midpoints, minimum, style)
     files = save(
         fig,
         root / "figures",
@@ -136,7 +134,7 @@ def make_figures(root):
     return files
 
 
-def plot_properties(ax, bins, midpoints, minimum, panel_height, style):
+def plot_properties(ax, bins, midpoints, minimum, style):
     import numpy as np
 
     usable = [i for i, row in enumerate(bins) if row["pairs"] >= minimum]
@@ -144,66 +142,45 @@ def plot_properties(ax, bins, midpoints, minimum, panel_height, style):
     if not usable:
         ax.set_ylim(0.5, 1)
         return
-    labels = {key: label for _, group in PROPERTY_LABELS for key, label in group}
     last = usable[-1]
-    distances = bins[last]["property_distances"]
-    numbers = {key: i for i, key in enumerate(sorted(labels, key=distances.__getitem__), start=1)}
     highlights = {
         "gravy_kyte_doolittle": COLORS["Canary"],
         "isoelectric_point": style["property_alt"],
     }
     endpoints = []
-    for key in labels:
+    for key, label in PROPERTY_LABELS.items():
         color = highlights.get(key, style["neutral_mid"])
         values = [
             1 - row["property_distances"][key] if i in usable else np.nan
             for i, row in enumerate(bins)
         ]
         ax.plot(midpoints, values, color=color, lw=1.6, zorder=2)
-        endpoints.append((values[last], key))
+        endpoints.append((values[last], label))
     composite = [1 - row["mean_distance"] if i in usable else np.nan for i, row in enumerate(bins)]
     ax.plot(midpoints, composite, color=COLORS["Black"], marker="o", ms=4.5, lw=2.2, zorder=5)
     low = min(0.5, min(np.nanmin(line.get_ydata()) for line in ax.lines))
     lower = np.floor(low * 10 + 1e-9) / 10
     ax.set_ylim(lower, 1)
 
-    key_y = 0.98
-    for heading, group in PROPERTY_LABELS:
-        ax.text(
-            0.035, key_y, heading, transform=ax.transAxes, va="top", weight="semibold", color=INK
-        )
-        key_y -= 0.075
-        for key, label in sorted(group, key=lambda item: numbers[item[0]]):
-            ax.text(
-                0.052,
-                key_y - 0.033,
-                str(numbers[key]),
-                transform=ax.transAxes,
-                ha="center",
-                va="center",
-                color=INK,
-            )
-            ax.text(0.082, key_y, label, transform=ax.transAxes, va="top", color=INK)
-            key_y -= 0.075
-
     endpoints.sort()
-    spacing = 19 / panel_height * (1 - lower)
+    panel_height = ax.get_position().height * ax.figure.get_figheight() * BASE_DPI
+    spacing = 21 / panel_height * (1 - lower)
     levels = np.array([y for y, _ in endpoints])
     for i in range(1, len(levels)):
         levels[i] = max(levels[i], levels[i - 1] + spacing)
     levels[-1] = min(levels[-1], 1 - spacing / 2)
     for i in range(len(levels) - 2, -1, -1):
         levels[i] = min(levels[i], levels[i + 1] - spacing)
-    for (y, key), level in zip(endpoints, levels, strict=True):
+    for (y, label), level in zip(endpoints, levels, strict=True):
         ax.plot(
-            [midpoints[last], 1, 1.025],
+            [midpoints[last], 1, 1.055],
             [y, y, level],
             color=COLORS["Marine"],
             linestyle=":",
             lw=1.1,
             clip_on=False,
         )
-        ax.text(1.055, level, str(numbers[key]), ha="center", va="center", clip_on=False, color=INK)
+        ax.text(1.075, level, label, va="center", clip_on=False, color=INK)
 
 
 def build_cohort(root):

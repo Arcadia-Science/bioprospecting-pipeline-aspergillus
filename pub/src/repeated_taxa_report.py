@@ -26,10 +26,11 @@ def agreement_caption(stats):
     return (
         "Rows show the assemblies used out of those sampled, distinct proteins, within-species "
         "pairs and matched domain groups for each species. "
-        f"In A, matched pairs come from taxonomic section <i>{sections}</i>. The plot compares "
-        "the median absolute difference between members of the focal species with the "
+        f"Matched pairs come from taxonomic section <i>{sections}</i>. "
+        "The pairwise columns compare the median absolute difference between members of the focal "
+        "species with the "
         "difference between the focal species and other species in the same exact domain groups. "
-        "In B, the range is the maximum minus minimum property value within each group. "
+        "The range columns show the maximum minus minimum property value within each group. "
         "The reference includes all eligible group members across sections. "
         "Points show medians of the group-level values."
     )
@@ -79,7 +80,6 @@ def draw_agreement(fig, stats, style):
 
     comparisons = (
         (
-            "A",
             0.345,
             "Median pairwise difference",
             "Reference: other species in the same section",
@@ -87,7 +87,6 @@ def draw_agreement(fig, stats, style):
             "anchored_between_medians",
         ),
         (
-            "B",
             0.675,
             "Median property range (max − min)",
             "Reference: all eligible group members",
@@ -96,9 +95,8 @@ def draw_agreement(fig, stats, style):
         ),
     )
     plot_axes = [sample_ax]
-    for letter, left, heading, reference, within_key, reference_key in comparisons:
-        fig.text(left, 0.923, letter, fontsize=38)
-        fig.text(left + 0.038, 0.923, heading, weight="semibold")
+    for left, heading, reference, within_key, reference_key in comparisons:
+        fig.text(left, 0.923, heading, weight="semibold")
         fig.text(left, 0.874, reference)
         for col, (domain_prop, full_prop, label) in enumerate(
             zip(
@@ -156,7 +154,7 @@ def draw_agreement(fig, stats, style):
                 mew=0.75,
                 color=reference_color,
                 linestyle="none",
-                label="Reference (see panel headings)",
+                label="Reference (see column headings)",
             ),
         ],
         loc="lower left",

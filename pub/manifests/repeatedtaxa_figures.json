@@ -5,10 +5,10 @@
     "coverage.py": "ccd6598196bca93389ab9f6e385c69ab6f087d1e94302e8809e8791de41f53f4",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "1f0bbb6b60737af888ee22da81f63a4180c5120d866cedbd1acb8e4dd4848304",
+    "plot_export.py": "238b41ca3d8e9d94bf6b986647de6b977b4f8ec9a4d965f21494cd7f42fd00ef",
     "repeated_taxa.py": "4ddb13e35b3803825f47079fe5f306e985e7e0adc51317c650b877f5dae4f600",
     "repeated_taxa_pilot.py": "ba98129af9c98493ed06d6067ad3ac8289a0c1c49524ffc074e0ed291720dc00",
-    "repeated_taxa_report.py": "9551cce5b01913b994a602b75017abf57fdd7623f0eb15393fed982bc0a72895",
+    "repeated_taxa_report.py": "8116ecb4990663dc43eed7fb3c93f0a41379010a72b063a154fa600b0648fd95",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "e9c398d65baabbdbe4fd4658540b4aefc43141bf2ef76f910303ecd94ae8af28"
   },
@@ -27,16 +27,16 @@
   },
   "figure_files": {
     "AGREEMENT.pdf": {
-      "bytes": 98646,
-      "sha256": "5e7d2462271991fc59825c2d3f78923461cb5be8ee8f7e76aa50ab5e207ef0f6"
+      "bytes": 97805,
+      "sha256": "884dba39c3233f968f22ac1c3fa1b5179bad235a00525a9de6063b4458f53e73"
     },
     "AGREEMENT.png": {
-      "bytes": 80003,
-      "sha256": "795b037b6a153fdd281f38bfdae4ddbcca78928beb89beef37e5d1998b035055"
+      "bytes": 79061,
+      "sha256": "a531ba35d6fc9d890eef6dd449c3ac8baa38d1fd00be2e9333167370c3b9c99e"
     },
     "AGREEMENT.svg": {
-      "bytes": 107781,
-      "sha256": "6619cbcd7bfbc686ca0e72d2e43b46525d55031b1bf01b32b8ce519ecc7f8778"
+      "bytes": 106260,
+      "sha256": "440ea09b10bca5a3bc5862890ec928f48c446cad588fe186bc367500058cb22d"
     }
   },
   "font_sha256": {

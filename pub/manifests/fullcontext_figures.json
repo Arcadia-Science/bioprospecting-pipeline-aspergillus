@@ -7,7 +7,7 @@
     "fullcontext_report.py": "356819d84bbb3d3cf80729ddffacb51e7569e672b7df3cbacf7e2a71058f4cfe",
     "fullcontext_sources.py": "92462a2138cd28d7257034f8ada58616e5538bf012768c949f0cb34cc3ae0088",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "1f0bbb6b60737af888ee22da81f63a4180c5120d866cedbd1acb8e4dd4848304",
+    "plot_export.py": "238b41ca3d8e9d94bf6b986647de6b977b4f8ec9a4d965f21494cd7f42fd00ef",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "e9c398d65baabbdbe4fd4658540b4aefc43141bf2ef76f910303ecd94ae8af28"
   },
@@ -28,16 +28,16 @@
   },
   "figure_files": {
     "CONTEXT.pdf": {
-      "bytes": 97158,
-      "sha256": "11680d14c468210cc7cbc106309cc4730936c2f4de31407bbd218f369516ec32"
+      "bytes": 96599,
+      "sha256": "0042449ca76c0c7bc51ac2e963005689e8f444069c21cc20f1b4ca9a300ac9df"
     },
     "CONTEXT.png": {
-      "bytes": 104494,
-      "sha256": "09b622506afd42e03e917bfb9e1a64dcf63bdceba66a180f2f3ce46f75b6fec5"
+      "bytes": 104787,
+      "sha256": "bc1f42375c8b0d0a8261ad86c045cfe95803f2e75f9211293957fe3a57017b7c"
     },
     "CONTEXT.svg": {
-      "bytes": 119207,
-      "sha256": "03c36e139f24e5960683ad8be2ddfa1e7732e7ccc2177d2a96418ef491643e99"
+      "bytes": 119815,
+      "sha256": "29b23976c09a70bf2cb094e1fd2a3a28c9123a977a39234425fb155003444f8f"
     }
   },
   "font_sha256": {

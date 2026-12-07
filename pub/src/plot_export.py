@@ -32,8 +32,52 @@ HEIGHTS = {
     "case-worked-example": 1190,
     "screens-overview": 720,
     "domain-full-overview": 900,
-    "pair-decoupling": 385,
+    "pair-decoupling": 1060,
     "repeated-taxa-agreement": 550,
+}
+WIDTHS = {"pair-decoupling": 600}
+
+# Parchment panels on the native canvas, measured from its top-left corner.
+# Shared legends stay with the panels they describe.
+PANEL_BACKGROUNDS = {
+    "noveltree-species-sampling": (
+        (0, 0, 314, 1190),
+        (326, 0, 864, 1137),
+        (870, 0, 1000, 1137),
+        (326, 1137, 1000, 1190),
+    ),
+    "dataset-overview": (
+        (0, 0, 496, 344),
+        (503, 0, 1000, 344),
+        (0, 354, 1000, 592),
+        (0, 602, 510, 1000),
+        (520, 602, 1000, 1000),
+    ),
+    "screens-overview": (
+        (0, 0, 436, 270),
+        (0, 276, 436, 720),
+        (446, 0, 1000, 720),
+    ),
+    "case-worked-example": (
+        (0, 0, 322, 210),
+        (338, 0, 659, 210),
+        (671, 0, 1000, 210),
+        (0, 213, 1000, 245),
+        (0, 254, 1000, 805),
+        (0, 813, 1000, 1190),
+    ),
+    "domain-full-overview": (
+        (0, 0, 496, 289),
+        (505, 0, 1000, 289),
+        (0, 301, 1000, 620),
+        (0, 632, 496, 900),
+        (505, 632, 1000, 900),
+    ),
+    "pair-decoupling": (
+        (0, 0, 600, 380),
+        (0, 391, 600, 708),
+        (0, 720, 600, 1060),
+    ),
 }
 
 
@@ -85,11 +129,26 @@ def embedded_svg_fonts(fig):
 
 
 def prepare(fig, name):
+    from matplotlib.patches import Rectangle
     from matplotlib.ticker import AutoLocator, MaxNLocator
 
     apply_plot_style()
-    fig.set_size_inches(1000 / BASE_DPI, HEIGHTS.get(name, 700) / BASE_DPI, forward=True)
-    fig.set_facecolor(BACKGROUND)
+    width, height = WIDTHS.get(name, 1000), HEIGHTS.get(name, 700)
+    fig.set_size_inches(width / BASE_DPI, height / BASE_DPI, forward=True)
+    panels = PANEL_BACKGROUNDS.get(name, ())
+    fig.set_facecolor("none" if panels else BACKGROUND)
+    for left, top, right, bottom in panels:
+        fig.add_artist(
+            Rectangle(
+                (left / width, 1 - bottom / height),
+                (right - left) / width,
+                (bottom - top) / height,
+                transform=fig.transFigure,
+                facecolor=BACKGROUND,
+                edgecolor="none",
+                zorder=-1,
+            )
+        )
     panel_axes = []
     for ax in fig.axes:
         # Keep panel letters separate from descriptive titles so they receive
@@ -100,11 +159,10 @@ def prepare(fig, name):
             ax._publication_panel_letter = match[1]
         if hasattr(ax, "_publication_panel_letter"):
             panel_axes.append(ax)
-        ax.set_facecolor(BACKGROUND)
-        # Preserve the explicit scientific line colors and marker roles.
-        width = ax.get_position().width * 1000
+        ax.set_facecolor("none" if panels else BACKGROUND)
+        axis_width = ax.get_position().width * width
         if ax.get_xscale() == "linear" and isinstance(ax.xaxis.get_major_locator(), AutoLocator):
-            ax.xaxis.set_major_locator(MaxNLocator(nbins=max(3, int(width / 100))))
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=max(3, int(axis_width / 100))))
         if name == "coverage-analysis-availability" and not ax.axison:
             for text in ax.texts:
                 text.set_text(
@@ -118,7 +176,7 @@ def prepare(fig, name):
             if value:
                 text.set_text(
                     "\n".join(
-                        textwrap.fill(line, max(22, int(width / 7.5)), break_long_words=False)
+                        textwrap.fill(line, max(22, int(axis_width / 7.5)), break_long_words=False)
                         for line in value.split("\n")
                     )
                 )
@@ -168,7 +226,7 @@ def save(fig, directory: Path, name: str, *, description: str | None = None) -> 
             metadata = {"Date": None, "Description": description}
         elif suffix == "pdf":
             metadata.update(CreationDate=None, ModDate=None)
-        fig.savefig(path, dpi=BASE_DPI, facecolor=BACKGROUND, transparent=False, metadata=metadata)
+        fig.savefig(path, dpi=BASE_DPI, facecolor=fig.get_facecolor(), metadata=metadata)
         if suffix == "svg":
             svg = path.read_text()
             start = svg.index(">", svg.index("<svg"))

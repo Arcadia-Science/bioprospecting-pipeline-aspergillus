@@ -29,19 +29,45 @@
 L 1000 720 
 L 1000 0 
 L 0 0 
+L 0 720 
+z
+" style="fill: none"/>
+  </g>
+  <g id="patch_2">
+   <path d="M 0 270 
+L 436 270 
+L 436 0 
+L 0 0 
+z
+" style="fill: #fef7f1"/>
+  </g>
+  <g id="patch_3">
+   <path d="M 0 720 
+L 436 720 
+L 436 276 
+L 0 276 
+z
+" style="fill: #fef7f1"/>
+  </g>
+  <g id="patch_4">
+   <path d="M 446 720 
+L 1000 720 
+L 1000 0 
+L 446 0 
 z
 " style="fill: #fef7f1"/>
   </g>
   <g id="axes_1">
-   <g id="patch_2">
+   <g id="patch_5">
     <path d="M 155 220.275 
 L 432.844402 220.275 
 L 432.844402 50.4 
 L 155 50.4 
+L 155 220.275 
 z
-" style="fill: #fef7f1"/>
+" style="fill: none"/>
    </g>
-   <g id="patch_3">
+   <g id="patch_6">
     <path d="M 155 56.691667 
 L 197.232237 56.691667 
 L 197.232237 101.632143 
@@ -49,7 +75,7 @@ L 155 101.632143
 z
 " clip-path="url(#p229f510471)" style="fill: #3b9886"/>
    </g>
-   <g id="patch_4">
+   <g id="patch_7">
     <path d="M 155 112.867262 
 L 249.765642 112.867262 
 L 249.765642 157.807738 
@@ -57,7 +83,7 @@ L 155 157.807738
 z
 " clip-path="url(#p229f510471)" style="fill: #f28360"/>
    </g>
-   <g id="patch_5">
+   <g id="patch_8">
     <path d="M 155 169.042857 
 L 301.233896 169.042857 
 L 301.233896 213.983333 
@@ -142,12 +168,12 @@ L -5 0
      </g>
     </g>
    </g>
-   <g id="patch_6">
+   <g id="patch_9">
     <path d="M 155 220.275 
 L 155 50.4 
 " style="fill: none; stroke: #000000; stroke-width: 0.75; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
-   <g id="patch_7">
+   <g id="patch_10">
     <path d="M 155 220.275 
 L 432.844402 220.275 
 " style="fill: none; stroke: #000000; stroke-width: 0.75; stroke-linejoin: miter; stroke-linecap: square"/>
@@ -163,15 +189,16 @@ L 432.844402 220.275
    </g>
   </g>
   <g id="axes_2">
-   <g id="patch_8">
+   <g id="patch_11">
     <path d="M 155 594 
 L 432.844402 594 
 L 432.844402 310.875 
 L 155 310.875 
+L 155 594 
 z
-" style="fill: #fef7f1"/>
+" style="fill: none"/>
    </g>
-   <g id="patch_9">
+   <g id="patch_12">
     <path d="M 165.290533 594 
 L 188.678109 594 
 L 188.678109 347.804348 
@@ -179,7 +206,7 @@ L 165.290533 347.804348
 z
 " clip-path="url(#pfaa869e00d)" style="fill: #7a77ab"/>
    </g>
-   <g id="patch_10">
+   <g id="patch_13">
     <path d="M 204.269827 594 
 L 227.657402 594 
 L 227.657402 467.634598 
@@ -187,7 +214,7 @@ L 204.269827 467.634598
 z
 " clip-path="url(#pfaa869e00d)" style="fill: #f28360"/>
    </g>
-   <g id="patch_11">
+   <g id="patch_14">
     <path d="M 243.24912 594 
 L 266.636696 594 
 L 266.636696 537.632528 
@@ -195,7 +222,7 @@ L 243.24912 537.632528
 z
 " clip-path="url(#pfaa869e00d)" style="fill: #b9afa7"/>
    </g>
-   <g id="patch_12">
+   <g id="patch_15">
     <path d="M 282.228413 594 
 L 305.615989 594 
 L 305.615989 553.194805 
@@ -203,7 +230,7 @@ L 282.228413 553.194805
 z
 " clip-path="url(#pfaa869e00d)" style="fill: #3b9886"/>
    </g>
-   <g id="patch_13">
+   <g id="patch_16">
     <path d="M 321.207706 594 
 L 344.595282 594 
 L 344.595282 565.55414 
@@ -211,7 +238,7 @@ L 321.207706 565.55414
 z
 " clip-path="url(#pfaa869e00d)" style="fill: #b9afa7"/>
    </g>
-   <g id="patch_14">
+   <g id="patch_17">
     <path d="M 360.186999 594 
 L 383.574575 594 
 L 383.574575 582.868699 
@@ -219,7 +246,7 @@ L 360.186999 582.868699
 z
 " clip-path="url(#pfaa869e00d)" style="fill: #b9afa7"/>
    </g>
-   <g id="patch_15">
+   <g id="patch_18">
     <path d="M 399.166292 594 
 L 422.553868 594 
 L 422.553868 572.448365 
@@ -387,12 +414,12 @@ z
      <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle" x="77.074219" y="452.4375" transform="rotate(-90 77.074219 452.4375)">Flagged member-domains</text>
     </g>
    </g>
-   <g id="patch_16">
+   <g id="patch_19">
     <path d="M 155 594 
 L 155 310.875 
 " style="fill: none; stroke: #000000; stroke-width: 0.75; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
-   <g id="patch_17">
+   <g id="patch_20">
     <path d="M 155 594 
 L 432.844402 594 
 " style="fill: none; stroke: #000000; stroke-width: 0.75; stroke-linejoin: miter; stroke-linecap: square"/>
@@ -420,15 +447,16 @@ L 432.844402 594
    </g>
   </g>
   <g id="axes_3">
-   <g id="patch_18">
+   <g id="patch_21">
     <path d="M 776.369506 594 
 L 985 594 
 L 985 50.4 
 L 776.369506 50.4 
+L 776.369506 594 
 z
-" style="fill: #fef7f1"/>
+" style="fill: none"/>
    </g>
-   <g id="patch_19">
+   <g id="patch_22">
     <path d="M 880.684753 60.071411 
 L 813.435816 60.071411 
 L 813.435816 84.08319 
@@ -436,7 +464,7 @@ L 880.684753 84.08319
 z
 " clip-path="url(#p417e26a409)" style="fill: #5088c5"/>
    </g>
-   <g id="patch_20">
+   <g id="patch_23">
     <path d="M 880.684753 93.421104 
 L 829.34624 93.421104 
 L 829.34624 117.432883 
@@ -444,7 +472,7 @@ L 880.684753 117.432883
 z
 " clip-path="url(#p417e26a409)" style="fill: #5088c5"/>
    </g>
-   <g id="patch_21">
+   <g id="patch_24">
     <path d="M 880.684753 126.770798 
 L 783.845335 126.770798 
 L 783.845335 150.782577 
@@ -452,7 +480,7 @@ L 880.684753 150.782577
 z
 " clip-path="url(#p417e26a409)" style="fill: #5088c5"/>
    </g>
-   <g id="patch_22">
+   <g id="patch_25">
     <path d="M 880.684753 160.120491 
 L 828.276136 160.120491 
 L 828.276136 184.13227 
@@ -460,7 +488,7 @@ L 880.684753 184.13227
 z
 " clip-path="url(#p417e26a409)" style="fill: #5088c5"/>
    </g>
-   <g id="patch_23">
+   <g id="patch_26">
     <path d="M 880.684753 193.470184 
 L 804.751544 193.470184 
 L 804.751544 217.481963 
@@ -468,7 +496,7 @@ L 880.684753 217.481963
 z
 " clip-path="url(#p417e26a409)" style="fill: #5088c5"/>
    </g>
-   <g id="patch_24">
+   <g id="patch_27">
     <path d="M 880.684753 226.819877 
 L 829.084349 226.819877 
 L 829.084349 250.831656 
@@ -476,7 +504,7 @@ L 880.684753 250.831656
 z
 " clip-path="url(#p417e26a409)" style="fill: #5088c5"/>
    </g>
-   <g id="patch_25">
+   <g id="patch_28">
     <path d="M 880.684753 276.844417 
 L 831.738425 276.844417 
 L 831.738425 300.856196 
@@ -484,7 +512,7 @@ L 880.684753 300.856196
 z
 " clip-path="url(#p417e26a409)" style="fill: #5088c5"/>
    </g>
-   <g id="patch_26">
+   <g id="patch_29">
     <path d="M 880.684753 310.19411 
 L 851.350156 310.19411 
 L 851.350156 334.20589 
@@ -492,7 +520,7 @@ L 880.684753 334.20589
 z
 " clip-path="url(#p417e26a409)" style="fill: #5088c5"/>
    </g>
-   <g id="patch_27">
+   <g id="patch_30">
     <path d="M 880.684753 360.21865 
 L 824.333453 360.21865 
 L 824.333453 384.230429 
@@ -500,7 +528,7 @@ L 880.684753 384.230429
 z
 " clip-path="url(#p417e26a409)" style="fill: #5088c5"/>
    </g>
-   <g id="patch_28">
+   <g id="patch_31">
     <path d="M 880.684753 393.568344 
 L 818.47605 393.568344 
 L 818.47605 417.580123 
@@ -508,7 +536,7 @@ L 880.684753 417.580123
 z
 " clip-path="url(#p417e26a409)" style="fill: #5088c5"/>
    </g>
-   <g id="patch_29">
+   <g id="patch_32">
     <path d="M 880.684753 443.592883 
 L 807.099261 443.592883 
 L 807.099261 467.604663 
@@ -516,7 +544,7 @@ L 880.684753 467.604663
 z
 " clip-path="url(#p417e26a409)" style="fill: #5088c5"/>
    </g>
-   <g id="patch_30">
+   <g id="patch_33">
     <path d="M 880.684753 476.942577 
 L 854.267016 476.942577 
 L 854.267016 500.954356 
@@ -524,7 +552,7 @@ L 880.684753 500.954356
 z
 " clip-path="url(#p417e26a409)" style="fill: #5088c5"/>
    </g>
-   <g id="patch_31">
+   <g id="patch_34">
     <path d="M 880.684753 526.967117 
 L 845.980061 526.967117 
 L 845.980061 550.978896 
@@ -532,7 +560,7 @@ L 880.684753 550.978896
 z
 " clip-path="url(#p417e26a409)" style="fill: #5088c5"/>
    </g>
-   <g id="patch_32">
+   <g id="patch_35">
     <path d="M 880.684753 560.31681 
 L 860.317523 560.31681 
 L 860.317523 584.328589 
@@ -540,7 +568,7 @@ L 880.684753 584.328589
 z
 " clip-path="url(#p417e26a409)" style="fill: #5088c5"/>
    </g>
-   <g id="patch_33">
+   <g id="patch_36">
     <path d="M 880.684753 60.071411 
 L 968.554482 60.071411 
 L 968.554482 84.08319 
@@ -548,7 +576,7 @@ L 880.684753 84.08319
 z
 " clip-path="url(#p417e26a409)" style="fill: #c85152"/>
    </g>
-   <g id="patch_34">
+   <g id="patch_37">
     <path d="M 880.684753 93.421104 
 L 970.741061 93.421104 
 L 970.741061 117.432883 
@@ -556,7 +584,7 @@ L 880.684753 117.432883
 z
 " clip-path="url(#p417e26a409)" style="fill: #c85152"/>
    </g>
-   <g id="patch_35">
+   <g id="patch_38">
     <path d="M 880.684753 126.770798 
 L 930.018041 126.770798 
 L 930.018041 150.782577 
@@ -564,7 +592,7 @@ L 880.684753 150.782577
 z
 " clip-path="url(#p417e26a409)" style="fill: #c85152"/>
    </g>
-   <g id="patch_36">
+   <g id="patch_39">
     <path d="M 880.684753 160.120491 
 L 949.219098 160.120491 
 L 949.219098 184.13227 
@@ -572,7 +600,7 @@ L 880.684753 184.13227
 z
 " clip-path="url(#p417e26a409)" style="fill: #c85152"/>
    </g>
-   <g id="patch_37">
+   <g id="patch_40">
     <path d="M 880.684753 193.470184 
 L 911.987637 193.470184 
 L 911.987637 217.481963 
@@ -580,7 +608,7 @@ L 880.684753 217.481963
 z
 " clip-path="url(#p417e26a409)" style="fill: #c85152"/>
    </g>
-   <g id="patch_38">
+   <g id="patch_41">
     <path d="M 880.684753 226.819877 
 L 906.995028 226.819877 
 L 906.995028 250.831656 
@@ -588,7 +616,7 @@ L 880.684753 250.831656
 z
 " clip-path="url(#p417e26a409)" style="fill: #c85152"/>
    </g>
-   <g id="patch_39">
+   <g id="patch_42">
     <path d="M 880.684753 276.844417 
 L 951.7091 276.844417 
 L 951.7091 300.856196 
@@ -596,7 +624,7 @@ L 880.684753 300.856196
 z
 " clip-path="url(#p417e26a409)" style="fill: #c85152"/>
    </g>
-   <g id="patch_40">
+   <g id="patch_43">
     <path d="M 880.684753 310.19411 
 L 964.799398 310.19411 
 L 964.799398 334.20589 
@@ -604,7 +632,7 @@ L 880.684753 334.20589
 z
 " clip-path="url(#p417e26a409)" style="fill: #c85152"/>
    </g>
-   <g id="patch_41">
+   <g id="patch_44">
     <path d="M 880.684753 360.21865 
 L 936.964084 360.21865 
 L 936.964084 384.230429 
@@ -612,7 +640,7 @@ L 880.684753 384.230429
 z
 " clip-path="url(#p417e26a409)" style="fill: #c85152"/>
    </g>
-   <g id="patch_42">
+   <g id="patch_45">
     <path d="M 880.684753 393.568344 
 L 931.124242 393.568344 
 L 931.124242 417.580123 
@@ -620,7 +648,7 @@ L 880.684753 417.580123
 z
 " clip-path="url(#p417e26a409)" style="fill: #c85152"/>
    </g>
-   <g id="patch_43">
+   <g id="patch_46">
     <path d="M 880.684753 443.592883 
 L 922.730218 443.592883 
 L 922.730218 467.604663 
@@ -628,7 +656,7 @@ L 880.684753 467.604663
 z
 " clip-path="url(#p417e26a409)" style="fill: #c85152"/>
    </g>
-   <g id="patch_44">
+   <g id="patch_47">
     <path d="M 880.684753 476.942577 
 L 926.09765 476.942577 
 L 926.09765 500.954356 
@@ -636,7 +664,7 @@ L 880.684753 500.954356
 z
 " clip-path="url(#p417e26a409)" style="fill: #c85152"/>
    </g>
-   <g id="patch_45">
+   <g id="patch_48">
     <path d="M 880.684753 526.967117 
 L 954.221453 526.967117 
 L 954.221453 550.978896 
@@ -644,7 +672,7 @@ L 880.684753 550.978896
 z
 " clip-path="url(#p417e26a409)" style="fill: #c85152"/>
    </g>
-   <g id="patch_46">
+   <g id="patch_49">
     <path d="M 880.684753 560.31681 
 L 931.497571 560.31681 
 L 931.497571 584.328589 
@@ -693,18 +721,18 @@ z
 L 880.684753 50.4 
 " clip-path="url(#p417e26a409)" style="fill: none; stroke: #b9afa7; stroke-width: 0.8; stroke-linecap: round"/>
    </g>
-   <g id="patch_47">
+   <g id="patch_50">
     <path d="M 776.369506 594 
 L 776.369506 50.4 
 " style="fill: none; stroke: #000000; stroke-width: 0.75; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
-   <g id="patch_48">
+   <g id="patch_51">
     <path d="M 776.369506 594 
 L 985 594 
 " style="fill: none; stroke: #000000; stroke-width: 0.75; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="legend_1">
-    <g id="patch_49">
+    <g id="patch_52">
      <path d="M 755.750781 663.735 
 L 770.750781 663.735 
 L 770.750781 648.36 
@@ -715,7 +743,7 @@ z
     <g id="publication-body-88">
      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="776.750781" y="661.11" transform="rotate(-0 776.750781 661.11)">Low (z ≤ −2)</text>
     </g>
-    <g id="patch_50">
+    <g id="patch_53">
      <path d="M 887.811719 663.735 
 L 902.811719 663.735 
 L 902.811719 648.36 
@@ -783,8 +811,8 @@ L 557.09655 583.995092
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="754.801134" y="242.741001" transform="rotate(-0 754.801134 242.741001)">Salt bridges / 100 residues</text>
    </g>
    <g id="publication-body-96">
-    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(461.246613 151.689581)">Charge and</text>
-    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(446.441145 167.402549)">electrostatics</text>
+    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(468.909582 151.689581)">Charge and</text>
+    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(454.104113 167.402549)">electrostatics</text>
    </g>
    <g id="publication-body-97">
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="754.801134" y="292.953041" transform="rotate(-0 754.801134 292.953041)">Mean hydropathy (GRAVY)</text>
@@ -793,7 +821,7 @@ L 557.09655 583.995092
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="754.801134" y="326.369531" transform="rotate(-0 754.801134 326.369531)">Surface hydropathy</text>
    </g>
    <g id="publication-body-99">
-    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="540.23802" y="309.619685" transform="rotate(-0 540.23802 309.619685)">Hydropathy</text>
+    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="547.900988" y="309.619685" transform="rotate(-0 547.900988 309.619685)">Hydropathy</text>
    </g>
    <g id="publication-body-100">
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="754.801134" y="376.364774" transform="rotate(-0 754.801134 376.364774)">Aromaticity</text>
@@ -803,9 +831,9 @@ L 557.09655 583.995092
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(692.157384 417.265561)">(reduced)</text>
    </g>
    <g id="publication-body-102">
-    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(477.866145 377.820012)">Aromatic</text>
-    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(458.157551 392.993918)">content and</text>
-    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(460.49427 408.167824)">absorbance</text>
+    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(485.529113 377.820012)">Aromatic</text>
+    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(465.820519 392.993918)">content and</text>
+    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(468.157238 408.167824)">absorbance</text>
    </g>
    <g id="publication-body-103">
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="754.801134" y="459.768304" transform="rotate(-0 754.801134 459.768304)">Mean flexibility</text>
@@ -814,9 +842,9 @@ L 557.09655 583.995092
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="754.801134" y="493.088701" transform="rotate(-0 754.801134 493.088701)">Instability index</text>
    </g>
    <g id="publication-body-105">
-    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(442.13802 460.86776)">Flexibility and</text>
-    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(474.479426 476.601354)">predicted</text>
-    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(484.466145 492.334948)">stability</text>
+    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(449.800988 460.86776)">Flexibility and</text>
+    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(482.142394 476.601354)">predicted</text>
+    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(492.129113 492.334948)">stability</text>
    </g>
    <g id="publication-body-106">
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="754.801134" y="543.142537" transform="rotate(-0 754.801134 543.142537)">Cysteine fraction</text>
@@ -825,19 +853,19 @@ L 557.09655 583.995092
     <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: end; fill: #43413f" x="754.801134" y="576.267231" transform="rotate(-0 754.801134 576.267231)">N-glycosylation motif density</text>
    </g>
    <g id="publication-body-108">
-    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(448.768488 543.739259)">Disulfide and</text>
-    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(449.199738 559.472853)">glycosylation</text>
-    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(489.521613 575.745509)">proxies</text>
+    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(456.431457 543.739259)">Disulfide and</text>
+    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(456.862707 559.472853)">glycosylation</text>
+    <text style="font-weight: 600; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; fill: #43413f" transform="translate(497.184582 575.745509)">proxies</text>
    </g>
   </g>
   <g id="publication-panel-124">
-   <text style="font-size: 38px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #b9afa7" x="115" y="43.302812" transform="rotate(-0 115 43.302812)">A</text>
+   <text style="font-size: 38px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #b9afa7" x="453" y="44.182812" transform="rotate(-0 453 44.182812)">C</text>
   </g>
   <g id="publication-panel-125">
-   <text style="font-size: 38px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #b9afa7" x="115" y="303.777813" transform="rotate(-0 115 303.777813)">B</text>
+   <text style="font-size: 38px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #b9afa7" x="115" y="43.302812" transform="rotate(-0 115 43.302812)">A</text>
   </g>
   <g id="publication-panel-126">
-   <text style="font-size: 38px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #b9afa7" x="411.347586" y="43.302812" transform="rotate(-0 411.347586 43.302812)">C</text>
+   <text style="font-size: 38px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #b9afa7" x="115" y="303.777813" transform="rotate(-0 115 303.777813)">B</text>
   </g>
  </g>
  <defs>

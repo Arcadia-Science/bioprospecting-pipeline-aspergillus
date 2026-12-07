@@ -10,7 +10,7 @@
     "noveltree.py": "3ec039206d80efbb7fff131b08920b5d0c72b72b0836a27d0fd089974581ff04",
     "noveltree_figures.py": "30e988388be20def551ee0ecc8efa8a355782c2a7dc592ee1a0f489fbe68a8b3",
     "noveltree_report.py": "6759cd455bfed10d5f24711b5d8c23b1b501c3f3924d8fec18ddbb7271bdafc5",
-    "plot_export.py": "1f0bbb6b60737af888ee22da81f63a4180c5120d866cedbd1acb8e4dd4848304",
+    "plot_export.py": "238b41ca3d8e9d94bf6b986647de6b977b4f8ec9a4d965f21494cd7f42fd00ef",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "e9c398d65baabbdbe4fd4658540b4aefc43141bf2ef76f910303ecd94ae8af28"
@@ -25,16 +25,16 @@
   },
   "figure_files": {
     "PHYLOGENY.pdf": {
-      "bytes": 203320,
-      "sha256": "300d4beffe2c7f945e3204ad4efc03dc4f0bcc6187019b6ac687ebe57626b288"
+      "bytes": 203487,
+      "sha256": "2b47d477890243c5b10fa285802bd4426e6f59760de745e29cb5e6f73526191d"
     },
     "PHYLOGENY.png": {
-      "bytes": 370308,
-      "sha256": "c8938a4b7e34f64a4cde345be4e055896ad37d2996c90bb00fa6178c52b41451"
+      "bytes": 372053,
+      "sha256": "d4b3f5c1bb27886cdc0caaadb8a7731579fa9b13e3ac3835908e84a14d661326"
     },
     "PHYLOGENY.svg": {
-      "bytes": 286323,
-      "sha256": "b347a2327559dcb23bc0b0677a503b67d7c8e3fa6d57cbb3decc98d9b85eb1d0"
+      "bytes": 286804,
+      "sha256": "4d27369c59ae45d0ad57b568366a7e04ad436832c5152522df8498195d36d4a3"
     }
   },
   "font_sha256": {

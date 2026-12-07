@@ -42,7 +42,6 @@ def plot_property_deviations(ax, label_ax, data, style):
     from matplotlib.ticker import FuncFormatter
 
     label_ax.set_xlim(0, 1)
-    label_ax._publication_panel_letter = "C"
     label_ax.set_axis_off()
     rows = []
     position = 0.0
@@ -67,7 +66,7 @@ def plot_property_deviations(ax, label_ax, data, style):
             linewidth=1.1,
         )
         label_ax.text(
-            0.29,
+            0.315,
             (first + last) / 2,
             heading,
             ha="right",
@@ -134,6 +133,7 @@ def make_outlier_figure(directory: Path, stats: dict) -> list[Path]:
     combos._publication_panel_letter = "B"
     deviations = fig.add_subplot(grid[:, 2])
     deviation_labels = fig.add_subplot(grid[:, 1], sharey=deviations)
+    fig.text(0.453, 0.976, "C", fontsize=38, va="top")
     for i, m in enumerate(MODALITIES):
         s = modalities[m]
         n, d = s["flagged"]["memberships"], s["scored"]["memberships"]
