@@ -66,7 +66,7 @@ local:
 run:
   supersplit: true          # give within-protein-recurrent subtypes their own domainN slot
   gating:
-    min_domain_members: 10  # drop an OG entirely if no base domain is shared by >= this many members
+    min_domain_members: 10  # minimum distinct unambiguous carriers of one base domain
     max_og_members: 700     # hard pre-flight: abort the run if any OG exceeds this (O(N^2) all-vs-all TM)
 
 # ---------------------------------------------------------------------------

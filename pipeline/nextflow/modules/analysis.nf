@@ -1,7 +1,7 @@
 // Analysis processes for the Aspergillus bioutility Nextflow pipeline.
 //
 // Design (see pipeline/nextflow/README.md):
-//   * Per-OG steps run in isolated work dirs but chdir to repo_root (--project-root)
+//   * Per-OG steps run in isolated work dirs but resolve references via --base-dir
 //     so the config's repo-relative reference data (CATH50 DB)
 //     resolves. Heavy artifacts stream to S3 via paths.py; the only tracked local
 //     output is the per-OG fragment CSV (the sentinel).

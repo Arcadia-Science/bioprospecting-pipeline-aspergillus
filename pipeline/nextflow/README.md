@@ -43,13 +43,14 @@ Every stage uses the same `--config` YAML. The AWS profile defaults to the baked
 `/opt/asp/pipeline/pipeline.yaml`; a custom path must be accessible inside each
 worker. The old `--run_step_config` override is rejected: use `--config` instead.
 
-### The `--project-root` / chdir model (why it's local-first)
+### Reference-data paths in task work directories
 
 The science code reads repo-relative reference data (the CATH50 foldseek DB under
 `data/reference/`) resolved against CWD, run from the repo
 root. Because Nextflow isolates each task's CWD, the
-per-OG (and reduce) processes `chdir` to `--project-root` (the repo) so those paths
-resolve identically — while the tracked fragment is written to the task's work dir.
+per-OG and reduce tasks pass `run_step_base_dir` to their Python commands as
+`--base-dir`. This lets them resolve repository-relative reference paths while
+writing the tracked fragment in the task's work directory.
 
 This is why the **`local` profile** runs on a shared filesystem where the repo (and
 its reference data) is directly reachable from every task.
@@ -71,36 +72,35 @@ nextflow run pipeline/nextflow/main.nf -profile local \
 
 ### Example: supersplit + Arcadia figures
 
-Run the 11-OG functional-test set in `domain_only` mode with `--supersplit` (split
-within-protein-recurrent subtypes into separate domains), and render the figures in the Arcadia
-style:
+The [shipped YAML](../pipeline.yaml) sets `run.supersplit: true` and
+`analysis.presentation.figure_style: arcadia`. To change either setting or
+`analysis.presentation.max_per_og`, copy the YAML, edit the relevant keys, and
+pass that file with `--config`.
 
 ```bash
+cp pipeline/pipeline.yaml pipeline/pipeline.example.yaml
 nextflow run pipeline/nextflow/main.nf -profile local \
   --run_id 2026_07_functest11_cath_ss \
   --orthogroups ogs_functionaltest.txt \
   --mode domain_only \
-  --supersplit true \
-  --figure_style arcadia
+  --config "$PWD/pipeline/pipeline.example.yaml"
 ```
 
-Or via `make` (forwards the same flags; `NFFLAGS` passes anything extra through):
+To pass the same configuration through Make:
 
 ```bash
 make nextflow \
   RUN_ID=2026_07_functest11_cath_ss OG_SPEC=ogs_functionaltest.txt \
-  MODE=domain_only SUPERSPLIT=true \
-  NFFLAGS="--figure_style arcadia"
+  MODE=domain_only NFFLAGS="--config $PWD/pipeline/pipeline.example.yaml"
 ```
 
-`--supersplit true` is the **default** (shown explicitly above for clarity — you can omit it).
-Domain splitting needs the CATH50 foldseek DB under `data/reference/` (built from source — see
-`data/reference/README.md`); `--figure_style arcadia` needs `arcadia-pycolor` (in `envs/dev.yml`)
-and falls back to the default style if absent.
+Domain splitting needs the [CATH50 Foldseek database](../../data/reference/README.md).
+The Arcadia style uses `arcadia-pycolor` from `envs/dev.yml` and falls back to
+the default style if that package is unavailable.
 
-Key params (see `nextflow.config` for all): `--run_id` (**required**), `--orthogroups`
-(`all` or a file), `--mode`, `--supersplit`, `--figures_dest`, `--figure_style`, `--max_per_og`,
-`--skip_triage`, `--skip_figures`.
+Key Nextflow parameters include `--run_id` (required), `--orthogroups`
+(`all` or a file), `--mode`, `--config`, `--skip_triage`, and `--skip_figures`.
+See [`nextflow.config`](nextflow.config) for the complete list.
 
 ## Acquisition bootstrap (run once per NovelTree species set)
 

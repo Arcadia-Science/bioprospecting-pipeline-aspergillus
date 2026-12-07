@@ -5,6 +5,11 @@ A high-throughput pipeline for finding proteins with putative **bio-utility** ac
 Scientific methods and tool/version provenance live in `METHODS.md`; design rationale, storage strategy, and the decisions log in `ARCHITECTURE.md`; delivery history in `CHANGELOG.md`.
 
 Publication analysis code and audited statistics live in [`pub/`](pub/README.md).
+The forthcoming *Aspergillus* case study has DOI [10.57844/arcadia-t13e-evyk](https://doi.org/10.57844/arcadia-t13e-evyk).
+The publication statistics use bioprospecting run `2026_11_all16530_main_b311b1d`,
+which submitted 16,530 orthogroups. See the [archived run configuration](pub/config/run.json)
+and the [instructions to reproduce the publication from the Zenodo snapshot](pub/README.md#restore-the-zenodo-inputs-and-build-offline).
+
 The HTML report and manuscript drafts are local-only, ignored by Git, and are
 not published. Only explicitly selected figure files may be published.
 
@@ -40,6 +45,11 @@ An optional MCP server (`mcp/`) exposes the triage data to Claude Code for outli
 ## Installation
 
 The pipeline expects a conda environment named `aspergillus-bioutility-env`. The shipped `envs/dev.yml` is self-contained: the full scientific stack, every external binary the steps shell out to (MAFFT, IQ-TREE, foldseek; plus HMMER, retained for future use), and pinned pip deps including `tmtools` and `shap`.
+
+The local pins were verified on Apple Silicon running Intel macOS packages
+(`osx-64`) under Rosetta 2. AWS Batch runs the worker image built for
+`linux/amd64` using the worker subset of the same pins. See
+[`envs/dev.yml`](envs/dev.yml) and [`Dockerfile.aws`](Dockerfile.aws).
 
 Two local packages install editable and separately from the env (conda runs its in-YAML pip step from a temp dir, so a relative `-e ./asp-core` fails there). Install from the repo root, `asp-core` first because the pipeline imports it.
 
@@ -151,7 +161,7 @@ Every scientific and per-run execution knob lives in `pipeline/pipeline.yaml` un
 | Block | Controls |
 |---|---|
 | `run.supersplit` | Give a within-protein-recurrent subtype its own `domainN` slot instead of pooling copies. |
-| `run.gating.{min_domain_members, max_og_members}` | Drop an OG whose largest domain has fewer than `min_domain_members` members; hard-stop the whole run if any OG exceeds `max_og_members` (the O(N²) all-vs-all TM ceiling). |
+| `run.gating.{min_domain_members, max_og_members}` | Advance an OG if a base domain has at least `min_domain_members` distinct, unambiguously assigned proteins. Abort the run if any OG exceeds `max_og_members` (the O(N²) all-vs-all TM ceiling). |
 | `analysis.domain_splitting.{..., foldseek}` | fold-CATH tiling and subtyping: overlap/coverage/pLDDT gates, the TM merge cut, and the foldseek e-value/sensitivity flags. |
 | `analysis.thresholds.{...}` | Outlier and triage cutoffs: `peripherality_z` (shared by physchem/patristic/structural), `rf`, `top_n`, `min_shared_leaves`, `iforest_mad_k`, `maha_alpha`, the surface/salt-bridge distances, and the `msa_complexity` / `domain_scoping` sub-blocks. |
 | `analysis.models.{...}` | MAFFT args, IQ-TREE model + flags, PCA variance target, IsolationForest tree count. |

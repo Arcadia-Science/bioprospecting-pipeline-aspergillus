@@ -37,13 +37,12 @@ dependencies = [
 dev = [
     "pytest==9.1.1",
     "moto[server]==5.2.2",
-    # moto pins cryptography only as `>=35.0.0`, so pip resolves to the latest
-    # (49.0.0), which has no x86_64 macOS wheel and triggers a Rust source build
-    # that fails under osx-64/Rosetta. 44.0.1 is the last version with a
-    # universal2 wheel — pin it so pip installs a binary instead of compiling.
-    "cryptography==50.0.0",
+    # Match envs/dev.yml. Intel macOS needs the universal2 wheel, including
+    # under Rosetta. Use the release fixing CVE-2026-69247 elsewhere.
+    "cryptography==44.0.1; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "cryptography==50.0.0; sys_platform != 'darwin' or platform_machine != 'x86_64'",
 ]
-# Optional Arcadia figure styling (`make figures STYLE=arcadia`, the default).
+# Optional Arcadia figure styling (analysis.presentation.figure_style in pipeline.yaml).
 # The figures notebook falls back to the default style if it's absent, so this
 # is not required for the pipeline itself.
 figures = [

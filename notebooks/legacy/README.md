@@ -10,7 +10,7 @@ outputs stripped. Do not add pipeline logic here — change the corresponding `l
 
 | Notebook | Production home |
 |---|---|
-| `domain_splitting.ipynb` | `lib/domain_splitting.py` (+ `lib/cath_domain_splitting.py`) |
+| `domain_splitting.ipynb` | [`lib/cath_domain_splitting.py`](../../pipeline/aspergillus_bioutility/lib/cath_domain_splitting.py) and [`lib/domain_common.py`](../../pipeline/aspergillus_bioutility/lib/domain_common.py) |
 | `domain_properties.ipynb` | `lib/domain_properties.py` (+ `lib/domain_scoping.py`) |
 | `domain_tree_rf_discordance.ipynb` | `lib/domain_rf.py` (+ `lib/patristic_peripherality.py`) |
 | `patristic_distances.ipynb` | `lib/patristic_distances.py` |

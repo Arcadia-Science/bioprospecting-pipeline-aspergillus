@@ -67,6 +67,16 @@ def test_invalid_mode_raises(tmp_path):
         load_config(p)
 
 
+@pytest.mark.parametrize("value", [0, -1, 10.9, True])
+def test_invalid_domain_gate_minimum_raises(tmp_path, value):
+    base = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
+    base["run"]["gating"]["min_domain_members"] = value
+    p = tmp_path / "pipeline.yaml"
+    p.write_text(yaml.safe_dump(base))
+    with pytest.raises(ValueError, match=r"run\.gating\.min_domain_members"):
+        load_config(p)
+
+
 @pytest.mark.parametrize("value", [None, "z", "z_rescaled", "effect", "invalid"])
 def test_triage_sort_config_defaults_and_validation(tmp_path, value):
     base = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())

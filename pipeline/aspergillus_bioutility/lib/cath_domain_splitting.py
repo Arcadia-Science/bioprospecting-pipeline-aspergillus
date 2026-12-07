@@ -794,12 +794,6 @@ def assign_subtypes(
 #: manifest `source` value marking rows produced by this method.
 SOURCE = "foldseek_cath"
 
-#: Early-stop threshold. An OG is worth analysing only if at least one base
-#: domain is shared by this many members; otherwise domain_splitting closes the
-#: gate and the orchestrator drops the OG from every downstream per-OG step.
-#: Hardcoded for now — surfaced as config later with the rest of the tunables.
-MIN_GATE_DOMAIN_MEMBERS = 10
-
 
 @dataclass
 class DomainSplitSummary:
@@ -894,13 +888,14 @@ def _gate_from_domains(frame: pd.DataFrame) -> tuple[int, dict[str, int]]:
 
 def _finalize_gate(og: str, max_members: int, per_domain: dict[str, int], cfg: Config) -> bool:
     """Persist the durable per-OG gate JSON on S3 and return `gate_open`."""
-    gate_open = max_members >= MIN_GATE_DOMAIN_MEMBERS
+    min_members = cfg.run.gating.min_domain_members
+    gate_open = max_members >= min_members
     ds.write_domain_gate(
         og,
         gate_open=gate_open,
         max_domain_members=max_members,
         per_domain_members=per_domain,
-        min_members=MIN_GATE_DOMAIN_MEMBERS,
+        min_members=min_members,
         cfg=cfg,
     )
     return gate_open
