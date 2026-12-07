@@ -264,7 +264,7 @@ def draw_workflow(path):
             )
 
     database(ax, 185, 610, 158, "UniProt\nannotations")
-    card(ax, 357, 610, 293, 46, "Join domain flags (modified z ≥ 3.5)")
+    card(ax, 357, 610, 293, 46, r"Join domain flags (modified $\mathit{z}$ ≥ 3.5)")
     card(ax, 670, 610, 310, 46, "Save analyses and coverage")
     connector(ax, (311.5, 570), (311.5, 590), (503.5, 590), (503.5, 610))
     connector(ax, (343, 633), (357, 633))
