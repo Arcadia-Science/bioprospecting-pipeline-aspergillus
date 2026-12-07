@@ -4,8 +4,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from .noveltree import depths_from_root
-from .plot_export import save
-from .style import BACKGROUND, arcadia_style
+from .plot_export import HEIGHTS, save
+from .style import BACKGROUND, BASE_DPI, COLORS, arcadia_style
 
 FIGURE = "noveltree-species-sampling"
 
@@ -96,8 +96,8 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
     tips, x_b, y_b = _layout(tree, ages=False)
     n = len(tips)
     all_tips = frozenset(t.name for t in tips)
-    height = 1190 / 72  # matches the native export height in plot_export
-    fig = plt.figure(figsize=(1000 / 72, height))
+    canvas_height = HEIGHTS[FIGURE]
+    fig = plt.figure(figsize=(1000 / BASE_DPI, canvas_height / BASE_DPI))
     grid = fig.add_gridspec(
         1,
         4,
@@ -105,8 +105,8 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
         wspace=0.085,
         left=0.012,
         right=0.988,
-        top=1 - 0.55 / height,
-        bottom=0.8 / height,
+        top=1 - 40 / canvas_height,
+        bottom=100 / canvas_height,
     )
     ax_a, ax_b, ax_sec, ax_prot = (fig.add_subplot(grid[0, i]) for i in range(4))
     for ax, left_pad, right_pad in (
@@ -117,7 +117,8 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
     ):
         left, bottom, width, height = ax.get_position().bounds
         ax.set_position([left + left_pad, bottom, width - left_pad - right_pad, height])
-    limits = (n - 0.5, -0.5)
+    # Leave space below the last tip or bar while keeping all four axes aligned.
+    limits = (n + 1, -0.5)
     dark = style["neutral_dark"]
 
     def reidentified(name):
@@ -168,10 +169,10 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
         ax_b.scatter(
             [x_b[node] for node in weak],
             [y_b[node] for node in weak],
-            s=22,
+            s=25,
             facecolors=BACKGROUND,
-            edgecolors=dark,
-            linewidths=1.0,
+            edgecolors=COLORS["Dragon"],
+            linewidths=1.4,
             zorder=3,
             label=f"Quartet support < {threshold:g}",
         )
@@ -198,19 +199,15 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
         ax_sec.text(0.12, (first + last) / 2, name, va="center", fontsize=10)
     ax_sec.set(xlim=(0, 1), ylim=limits)
     ax_sec.axis("off")
-    ax_sec.set_title("Section", fontsize=13, loc="left")
     positions = [y_b[t] for t in tips]
     assigned = [rows[t.name]["assigned_protein_ids"] for t in tips]
     unassigned = [rows[t.name]["unassigned_protein_ids"] for t in tips]
-    ax_prot.barh(positions, assigned, color=style["neutral_mid"], height=0.72, label="In a family")
+    ax_prot.barh(positions, assigned, color=COLORS["Lapis"], height=0.72, label="In a family")
     ax_prot.barh(
         positions,
         unassigned,
         left=assigned,
-        color=style["neutral_alt"],
-        hatch="////",
-        edgecolor=style["neutral_mid"],
-        linewidth=0,
+        color=COLORS["Vital"],
         height=0.72,
         label="Unassigned",
     )
@@ -220,25 +217,25 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
     ax_prot.tick_params(axis="x", labelsize=10)
     ax_prot.set_xticks([0, 5000, 10000, 15000])
     ax_prot.set_xticklabels(["0", "5k", "10k", "15k"])
-    for ax, title in (
-        (ax_a, "Raw Noveltree tree"),
-        (ax_b, "Re-rooted, updated labels"),
-        (ax_prot, "Proteins"),
-    ):
-        # Place the letter beside the heading within the current header space.
-        heading_offset = 36 / (1000 * ax.get_position().width)
-        ax.set_title(title, fontsize=13, loc="left", x=heading_offset, pad=10)
-    handles, labels = ax_prot.get_legend_handles_labels()
-    tree_handles, tree_labels = ax_b.get_legend_handles_labels()
-    fig.legend(
-        tree_handles + handles,
-        tree_labels + labels,
-        loc="lower right",
-        bbox_to_anchor=(0.976, 0.006),
-        ncol=3,
-        frameon=False,
-        fontsize=10.5,
+    ax_prot.set_xlabel("Protein count", labelpad=6)
+    legend_top = 50 / canvas_height
+    if weak:
+        ax_b.legend(
+            loc="upper left", bbox_to_anchor=(0.340, legend_top), bbox_transform=fig.transFigure
+        )
+    ax_prot.legend(
+        loc="upper left", bbox_to_anchor=(0.891, legend_top), bbox_transform=fig.transFigure
     )
-    files = save(fig, directory, FIGURE)
+    files = save(
+        fig,
+        directory,
+        FIGURE,
+        description=(
+            "A shows the original dated NovelTree species tree. B shows the same tree re-rooted "
+            "and relabelled, with red open circles marking low quartet support. C shows protein "
+            "counts by proteome, with dark blue for proteins assigned to a family and light blue "
+            "for unassigned proteins."
+        ),
+    )
     plt.close(fig)
     return files

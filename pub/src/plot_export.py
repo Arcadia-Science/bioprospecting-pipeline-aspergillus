@@ -28,7 +28,7 @@ FIGURE_STEMS = {
 # Native point dimensions. Dense plots gain space rather than smaller labels.
 HEIGHTS = {
     "dataset-overview": 1000,
-    "noveltree-species-sampling": 1190,
+    "noveltree-species-sampling": 1250,
     "case-worked-example": 1220,
     "screens-overview": 720,
     "domain-full-overview": 900,
@@ -43,10 +43,9 @@ LETTER_INSET = (10, 8)
 # Shared legends stay with the panels they describe.
 PANEL_BACKGROUNDS = {
     "noveltree-species-sampling": (
-        ("A", 0, 0, 308, 1190),
-        ("B", 308 + GUTTER, 0, 861, 1137),
-        ("C", 861 + GUTTER, 0, 1000, 1137),
-        (None, 308 + GUTTER, 1137, 1000, 1190),
+        ("A", 0, 0, 308, HEIGHTS["noveltree-species-sampling"]),
+        ("B", 308 + GUTTER, 0, 861, HEIGHTS["noveltree-species-sampling"]),
+        ("C", 861 + GUTTER, 0, 1000, HEIGHTS["noveltree-species-sampling"]),
     ),
     "dataset-overview": (
         ("A", 0, 0, 490, 339),
