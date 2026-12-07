@@ -15,29 +15,35 @@ from .plot_export import (
     HEIGHTS,
     save,
 )
-from .style import COLORS, SCREEN_PILL_HEIGHT, SCREEN_PILL_WIDTH, arcadia_style, screen_pill
+from .style import (
+    BASE_DPI,
+    COLORS,
+    SCREEN_PILL_HEIGHT,
+    SCREEN_PILL_WIDTH,
+    arcadia_style,
+    screen_pill,
+)
 
 FIGURE = "case-worked-example"
 MARKERS = {"focal": "s", "central": "^", "background": "o"}
-# Scatter's s is a scale factor, not the visible area: triangles and circles
-# occupy less of their marker box than squares/diamonds. Normalize the shapes
-# to equal filled area, and share the same edge width in plots and keys.
-HIGHLIGHT_AREA = 36
-MARKER_AREA = {"s": 1.0, "^": 0.5, "o": np.pi / 4}
+# The two comparison markers share the same width and height.
+COMPARISON_MARKER_SIZE = 46
+MARKER_SIZES = {"focal": 36, "central": COMPARISON_MARKER_SIZE, "background": 24 / (np.pi / 4)}
 MARKER_EDGE_WIDTH = 0.8
 FLAG_RING_SIZE = 110
 FLAG_RING_WIDTH = 1.6
 FLAG_RING_COLOR = COLORS["Aegean"]
 SCREEN_MARKER_SCALE = 1.4
-WORKED_LENGTH_COLOR = COLORS["Redwood"]
+TREE_MARKER_SCALE = 1.55
+TREE_MARKER_OFFSET = 11
+COMPARISON_MARKER_COLOR = COLORS["Black"]
 
 
 def marker_size(role, *, warning=False):
-    area = HIGHLIGHT_AREA if role != "background" or warning else 24
-    return area / MARKER_AREA[MARKERS[role]]
+    return COMPARISON_MARKER_SIZE if warning else MARKER_SIZES[role]
 
 
-def screen_flag_rings(ax, records, x, y, *, scale=1):
+def screen_flag_rings(ax, records, x, y, *, scale=1, transform=None):
     ax.scatter(
         [x(r) for r in records],
         [y(r) for r in records],
@@ -47,6 +53,7 @@ def screen_flag_rings(ax, records, x, y, *, scale=1):
         edgecolors=FLAG_RING_COLOR,
         linewidths=FLAG_RING_WIDTH,
         zorder=4,
+        transform=ax.transData if transform is None else transform,
     )
 
 
@@ -80,9 +87,10 @@ def make_case_figures(directory, stats, datasets, evidence, *, attribution):
     )
     colors = {
         "focal": style["focal"],
-        "central": style["neutral_mid"],
+        "central": COMPARISON_MARKER_COLOR,
         "background": style["neutral"],
     }
+    edges = {"focal": "none", "central": "none", "background": COLORS["White"]}
 
     def legend(fig):
         handles = [
@@ -93,7 +101,7 @@ def make_case_figures(directory, stats, datasets, evidence, *, attribution):
                 linestyle="",
                 markersize=np.sqrt(SCREEN_MARKER_SCALE * marker_size(k)),
                 markerfacecolor=colors[k],
-                markeredgecolor=style["neutral_dark"] if k == "focal" else COLORS["White"],
+                markeredgecolor=edges[k],
                 markeredgewidth=MARKER_EDGE_WIDTH,
                 label=label,
             )
@@ -106,9 +114,8 @@ def make_case_figures(directory, stats, datasets, evidence, *, attribution):
                 marker="o",
                 linestyle="",
                 markersize=np.sqrt(SCREEN_MARKER_SCALE * marker_size("background", warning=True)),
-                markerfacecolor=WORKED_LENGTH_COLOR,
-                markeredgecolor=WORKED_LENGTH_COLOR,
-                markeredgewidth=MARKER_EDGE_WIDTH,
+                markerfacecolor=COMPARISON_MARKER_COLOR,
+                markeredgecolor="none",
                 label="Unusually long protein",
             )
         )
@@ -136,7 +143,7 @@ def make_case_figures(directory, stats, datasets, evidence, *, attribution):
             labelspacing=0.8,
         )
 
-    def points(ax, records, x, y, *, scale=1):
+    def points(ax, records, x, y, *, scale=1, transform=None):
         for role in ("background", "central", "focal"):
             for r in records:
                 if r["comparison_role"] != role:
@@ -150,13 +157,11 @@ def make_case_figures(directory, stats, datasets, evidence, *, attribution):
                     yy,
                     s=scale * marker_size(role, warning=warning),
                     marker=MARKERS[role],
-                    c=WORKED_LENGTH_COLOR if warning else colors[role],
-                    # Lime needs a dark edge on parchment.
-                    edgecolors=WORKED_LENGTH_COLOR
-                    if warning
-                    else (style["neutral_dark"] if role == "focal" else COLORS["White"]),
+                    c=COMPARISON_MARKER_COLOR if warning else colors[role],
+                    edgecolors="none" if warning else edges[role],
                     linewidths=MARKER_EDGE_WIDTH,
                     zorder=2 if role == "background" else 3,
+                    transform=ax.transData if transform is None else transform,
                 )
 
     return worked_example(
@@ -203,8 +208,8 @@ def worked_example(
     """One candidate traced from all three screens to construct-level properties."""
     import matplotlib.pyplot as plt
     from Bio import Phylo
-    from matplotlib.patches import ConnectionPatch, Patch
-    from matplotlib.transforms import Affine2D
+    from matplotlib.patches import Patch
+    from matplotlib.transforms import Affine2D, ScaledTranslation
 
     index = next(i for i, c in enumerate(stats["cases"]) if c["role"] == "agreement")
     case, data = stats["cases"][index], datasets[index]
@@ -290,7 +295,7 @@ def worked_example(
             xlabel=label,
         )
         ax.annotate(
-            f"z = {member['screen_z'][m]:.1f}",
+            f"$z$ = {member['screen_z'][m]:.1f}",
             xy=(focal_record["raw"][m], offsets[focal]),
             xytext=(0, 10),
             textcoords="offset points",
@@ -320,6 +325,8 @@ def worked_example(
         label_colors=lambda name: style["hist_kept"],
         show_confidence=False,
     )
+    for branches in ax.collections:
+        branches.set_linewidth(0.9)
     ax.set(
         xlabel="Branch length (substitutions/site)",
         ylabel="",
@@ -344,31 +351,25 @@ def worked_example(
         r for r in records if r["accession"] in tips and any(r["screen_flags"].values())
     ]
     tip_symbols = {r["accession"]: r for r in (*marked, *flagged_tips)}
+    marker_transform = ax.transData + ScaledTranslation(
+        TREE_MARKER_OFFSET / BASE_DPI, 0, fig.dpi_scale_trans
+    )
     points(
         ax,
         tip_symbols.values(),
         lambda r: depths[tips[r["accession"]]],
         lambda r: rows[r["accession"]],
+        scale=TREE_MARKER_SCALE,
+        transform=marker_transform,
     )
     screen_flag_rings(
         ax,
         flagged_tips,
         lambda r: depths[tips[r["accession"]]],
         lambda r: rows[r["accession"]],
+        scale=TREE_MARKER_SCALE,
+        transform=marker_transform,
     )
-    for r in marked:
-        acc = r["accession"]
-        # Label leaders keep the accessions clear of the dotted architecture guides.
-        offset = -8 if acc == focal else 8
-        ax.annotate(
-            acc,
-            xy=(depths[tips[acc]], rows[acc]),
-            xytext=(10, offset),
-            textcoords="offset points",
-            va="top" if offset < 0 else "bottom",
-            color=style["hist_kept"],
-            arrowprops={"arrowstyle": "-", "color": style["neutral_mid"], "lw": 0.6},
-        )
     arch = fig.add_subplot(tree_grid[1], sharey=ax)
     by_accession = {r["accession"]: r for r in records}
     # Keep the tree rows aligned and leave gaps for tips outside the scored cohort.
@@ -389,8 +390,7 @@ def worked_example(
                 else style["neutral_mid"]
                 if screened
                 else style["neutral"],
-                edgecolors=style["neutral_dark"] if is_focal else "none",
-                linewidth=0.8,
+                edgecolors="none",
             )
     arch.set(
         xlim=(0, longest * 1.03),
@@ -403,8 +403,7 @@ def worked_example(
         handles=[
             Patch(
                 facecolor=colors["focal"],
-                edgecolor=style["neutral_dark"],
-                linewidth=MARKER_EDGE_WIDTH,
+                edgecolor="none",
                 label=f"Focal domain ({case['domain']})",
             ),
             Patch(facecolor=style["neutral_mid"], label="Same domain in other proteins"),
@@ -418,40 +417,29 @@ def worked_example(
         borderaxespad=0,
         labelspacing=0.2,
     )
-    missing = rows.keys() - by_accession.keys()
-    if missing:
-        lengths = evidence[case["og"]]["domain_lengths"]
-        aligned = np.array(list(lengths.values()), dtype=float)
-        n_sd, pad = case["length_bounds"]["n_sd"], case["length_bounds"]["pad_aa"]
-        short_limit = aligned.mean() - (n_sd * aligned.std(ddof=1) + pad)
-        reason = (
-            "assigned domains below the length cutoff"
-            if all(lengths[name] < short_limit for name in missing)
-            else "proteins outside the physicochemically scored set"
-        )
-        arch.text(
-            0.01,
-            -0.35,
-            f"{len(missing)} blank rows · {reason}",
-            transform=arch.get_yaxis_transform(),
-            va="center",
-        )
+    label_transform = marker_transform + ScaledTranslation(10 / BASE_DPI, 0, fig.dpi_scale_trans)
     for record in marked:
         accession = record["accession"]
         row = rows[accession]
-        ax.add_artist(
-            ConnectionPatch(
-                xyA=(depths[tips[accession]], row),
-                xyB=(1, row),
-                coordsA=ax.transData,
-                coordsB=arch.transData,
-                arrowstyle="-",
-                linestyle=(0, (1, 2.5)),
-                linewidth=0.9,
-                color=style["neutral_mid"],
-                clip_on=False,
-                zorder=1,
-            )
+        ax.annotate(
+            accession,
+            xy=(1, row),
+            xycoords=arch.transData,
+            xytext=(depths[tips[accession]], row),
+            textcoords=label_transform,
+            ha="left",
+            va="center",
+            annotation_clip=False,
+            color=style["hist_kept"],
+            arrowprops={
+                "arrowstyle": "-",
+                "relpos": (1, 0.5),
+                "shrinkA": 4,
+                "shrinkB": 0,
+                "linestyle": (0, (1, 2.5)),
+                "linewidth": 0.9,
+                "color": style["neutral_mid"],
+            },
         )
     contribution_violins(
         fig, low[0, 0], records, marked, data["features"], style, attribution, points
