@@ -6,6 +6,7 @@ from copy import deepcopy
 import numpy as np
 from asp_core.features import PHYS_FEATURE_KEYS, PHYS_FEATURE_LABELS
 from asp_core.thresholds import DRIVER_ATTR_SHARE_THRESHOLD
+from aspergillus_bioutility.lib.structural_peripherality import _length_window
 
 from .plot_export import (
     CANDIDATE_LEGEND_HEIGHT,
@@ -70,6 +71,22 @@ def midpoint_display_tree(saved_tree):
     tree.root_at_midpoint()
     tree.ladderize()
     return tree
+
+
+def blank_architecture_rows(tips, displayed, domain_lengths, length_bounds):
+    """Count missing architecture rows by their aligned domain length."""
+    missing = set(tips).difference(displayed)
+    _, _, lower, upper = _length_window(
+        list(domain_lengths.values()), length_bounds["n_sd"], length_bounds["pad_aa"]
+    )
+    below = sum(domain_lengths[tip] < lower for tip in missing)
+    above = sum(domain_lengths[tip] > upper for tip in missing)
+    return {
+        "blank": len(missing),
+        "below": below,
+        "above": above,
+        "within": len(missing) - below - above,
+    }
 
 
 def make_case_figures(directory, stats, datasets, evidence, *, attribution):
@@ -333,7 +350,7 @@ def worked_example(
     )
     lo, _ = ax.get_xlim()
     depths = tree.depths()
-    # Reserve the last fifth of the tree axes for markers and accessions.
+    # Allow at least a fifth of the axis span for markers and accessions.
     ax.set_xlim(lo, max(1, lo + (max(depths.values()) - lo) / 0.8))
     ax.xaxis.set_major_locator(MaxNLocator(nbins=5))
     ax.xaxis.set_major_formatter(StrMethodFormatter("{x:g}"))
@@ -458,7 +475,9 @@ def worked_example(
         ),
     )
     plt.close(fig)
-    return files
+    return files, blank_architecture_rows(
+        rows, by_accession, evidence[case["og"]]["domain_lengths"], case["length_bounds"]
+    )
 
 
 def paired_property_values(records):

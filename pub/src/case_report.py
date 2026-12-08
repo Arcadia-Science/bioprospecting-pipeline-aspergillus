@@ -12,7 +12,11 @@ from pathlib import Path
 from asp_core import artifacts, cohort, layout, properties, thresholds
 from asp_core.artifacts import sha256
 from asp_core.features import PHYS_FEATURE_KEYS
-from aspergillus_bioutility.lib import domain_properties, structure_properties
+from aspergillus_bioutility.lib import (
+    domain_properties,
+    structural_peripherality,
+    structure_properties,
+)
 
 from .case_figures import (
     FIGURE,
@@ -43,8 +47,7 @@ CAPTION = (
     "domain coordinates: the screened domain in dark grey (lime for the focal protein) and "
     "other assigned domains in light grey. Dotted guides connect the highlighted accessions "
     "to their architecture rows. Architecture is shown for the physicochemical "
-    "cohort. Blank rows correspond to tree tips whose domains fall below the length cutoff "
-    "for physicochemical and structural scoring. "
+    "cohort. {architecture_note} "
     f"E, paired domain and whole-protein values for the {WORKED_PROFILE_LIMIT} properties "
     "with the largest shares of the focal domain’s positive Isolation Forest path-length "
     "attribution. Each property is plotted in its original units, with fractions shown "
@@ -56,6 +59,25 @@ CAPTION = (
     "the ranges and SHAP shares for all model features and the ranges of two extra surface "
     "measures restricted to residues with pLDDT ≥70 in the intact model."
 )
+
+
+def architecture_caption(rows):
+    """Describe blank architecture rows without assuming why scores are absent."""
+    count = rows["blank"]
+    if not count:
+        return "Every tree tip has a protein architecture row."
+    tip = "tip" if count == 1 else "tips"
+    details = [
+        f"{rows[position]:,} {'falls' if rows[position] == 1 else 'fall'} {position}"
+        for position in ("below", "above", "within")
+        if rows[position]
+    ]
+    breakdown = details[0] if len(details) == 1 else f"{', '.join(details[:-1])} and {details[-1]}"
+    return (
+        f"Architecture rows are blank for {count:,} tree {tip} outside the physicochemical cohort. "
+        f"Among these aligned domains, {breakdown} the structural scoring length window. "
+        "These tips have evolutionary-distance scores."
+    )
 
 
 def worked_property_details(root, stats):
@@ -87,7 +109,7 @@ def worked_property_details(root, stats):
     )
 
 
-def panel(root, stats, exports):
+def panel(root, stats, exports, architecture_note):
     from .report import download, figure_panel, html_table
 
     out = '<section id="cases"><h2>Worked example flagged by all three screens</h2>'
@@ -159,7 +181,12 @@ def panel(root, stats, exports):
         out += "<p>Functional identity is not assigned from an outlier designation or CATH label. "
         out += "The exported sequences define proposed constructs; the values are predictions, "
         out += "not measurements of activity, stability, solubility or utility.</p>"
-    out += figure_panel(root, FIGURE, CAPTION + worked_property_details(root, stats))
+    out += figure_panel(
+        root,
+        FIGURE,
+        CAPTION.format(architecture_note=html.escape(architecture_note))
+        + worked_property_details(root, stats),
+    )
     out = out.replace(">P / E / S rescaled z</th>", ">P / E / S rescaled <i>z</i></th>")
     out = out.replace(">Domain z</th>", ">Domain <i>z</i></th>")
     out += "<details><summary>Selection, comparison definitions and denominators</summary>"
@@ -239,7 +266,9 @@ def focal_attribution(root, stats):
 def render_cases(root, stats, exports, *, plot_inputs=None):
     if plot_inputs is not None:
         shares, driver_record = focal_attribution(root, stats)
-        files = make_case_figures(root / "figures", stats, *plot_inputs, attribution=shares)
+        files, architecture_rows = make_case_figures(
+            root / "figures", stats, *plot_inputs, attribution=shares
+        )
         style = figure_provenance()
         manifest = dict(
             schema_version=1,
@@ -247,6 +276,7 @@ def render_cases(root, stats, exports, *, plot_inputs=None):
             config_sha256=sha256(root / "config/cases.json"),
             stats_sha256=sha256(root / "stats/cases.json"),
             inputs={"outlier_sources": sha256(root / "manifests/outlier_sources.json")},
+            architecture_rows=architecture_rows,
             focal_attribution={
                 "source": driver_record["key"],
                 "source_sha256": driver_record["sha256"],
@@ -282,6 +312,7 @@ def render_cases(root, stats, exports, *, plot_inputs=None):
                     properties,
                     thresholds,
                     domain_properties,
+                    structural_peripherality,
                     structure_properties,
                     explorer_module(),
                 )
@@ -297,6 +328,11 @@ def render_cases(root, stats, exports, *, plot_inputs=None):
             font_sha256=style["font_sha256"],
         )
         write_json(root / "manifests/case_figures.json", manifest)
-    return {"figure_manifest_sha256": sha256(root / "manifests/case_figures.json")}, panel(
-        root, stats, exports
+    path = root / "manifests/case_figures.json"
+    if plot_inputs is None:
+        manifest = json.loads(path.read_text())
+    rows = manifest.get("architecture_rows")
+    note = architecture_caption(rows) if rows is not None else ""
+    return {"figure_manifest_sha256": sha256(path), "architecture_caption": note}, panel(
+        root, stats, exports, note
     )

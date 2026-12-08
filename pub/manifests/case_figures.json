@@ -1,9 +1,15 @@
 {
+  "architecture_rows": {
+    "above": 0,
+    "below": 3,
+    "blank": 3,
+    "within": 0
+  },
   "code": {
     "case_comparisons.py": "be3fc900e089c0342e94f7d812cff4fb94c3bff52b65c16b538eb4ba25a2488a",
     "case_evidence.py": "d75cda6745ec37c6ddec216607ef2728553cfff37fb46e895b6177cb6b5ed718",
-    "case_figures.py": "ef65a5587cc5ffd501627122d2a7024244d7338d6e56b8bd35d2e128e67bb448",
-    "case_report.py": "ad8397ef1779a85eaf46c468876741370c644ebf26a4fea31926113a7ce4c08e",
+    "case_figures.py": "45b752bcd4632c69c0f9cb5ab99b1c6b4129e2dbd1976b55cd50b75309e2a5c4",
+    "case_report.py": "7fa9eb5584c8a6d7a4aa46db475e88b6d091c67a9885f97cebf796b5288fbb94",
     "case_selection.py": "7df0ec4330fcedf47884248fd455514e36a0be954820c4ec6088b4b109f00ee8",
     "case_sources.py": "c852fe9cdd6104cd12367ad05b53eef477f3e6549eb9909aedeb4ca2d43ee701",
     "cases.py": "5f977b520f5b193eb60a7cbc7ee8f635fba58e2f87ce196f7ffa57be655cd54b",
@@ -93,6 +99,7 @@
     "asp_core.properties": "c69d4510c6b70fa12757f4223375d51ac24490d2f6b44dd5c80c3a92f4be745a",
     "asp_core.thresholds": "ee9de2f9addecaaa1e41d50b2ecad0288fc560bb78aede87e467942d1afbccd7",
     "aspergillus_bioutility.lib.domain_properties": "6000fb4c7cbb4f0d35233b58bf2ab35020dcd893b7ceac04e3bdd0493d17685b",
+    "aspergillus_bioutility.lib.structural_peripherality": "05844ce0914845cbea7d8a83d2b1b768203ebaa0658b049e56c9bebcf9948a15",
     "aspergillus_bioutility.lib.structure_properties": "50b0484cbcf7b17f45962c1be176afadea2670fe1a5b4fd2d41f67105745bd0b",
     "validation_og_explorer.data": "01195e430d3249ace2c374f20678700e4a946cd6839c34fc9b29cd5e5b07ef5a"
   },

@@ -370,6 +370,11 @@ def assemble(root, config, lock, stats, data, stages, css):
             )
     elif "{{WORKFLOW_PNG}}" in rendered:
         raise ValueError("Run build to generate the workflow figure")
+    if "{{CASE_ARCHITECTURE_CAPTION}}" in rendered:
+        case_record, _ = stages["worked_examples"]
+        rendered = rendered.replace(
+            "{{CASE_ARCHITECTURE_CAPTION}}", html.escape(case_record["architecture_caption"])
+        )
     for key, value in {
         "ARCADIA_CSS": css,
         "AUDIT_PANEL": combined_panel,

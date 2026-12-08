@@ -6,6 +6,21 @@ import pytest
 from pub.src.case_evidence import validate_evidence
 
 
+def test_blank_architecture_rows_include_in_window_exclusions():
+    from pub.src.case_figures import blank_architecture_rows
+    from pub.src.case_report import architecture_caption
+
+    lengths = {"short": 80, "long": 120, "missing": 100, "shown": 100}
+    bounds = {"n_sd": 0.5, "pad_aa": 0}
+    rows = blank_architecture_rows(lengths, {"shown"}, lengths, bounds)
+
+    assert rows == {"blank": 3, "below": 1, "above": 1, "within": 1}
+    assert "3 tree tips outside the physicochemical cohort" in architecture_caption(rows)
+    assert "1 falls below, 1 falls above and 1 falls within" in architecture_caption(rows)
+    complete = blank_architecture_rows(lengths, lengths, lengths, bounds)
+    assert architecture_caption(complete) == "Every tree tip has a protein architecture row."
+
+
 def test_midpoint_display_preserves_saved_tree_and_all_tip_distances():
     from io import StringIO
     from itertools import combinations
