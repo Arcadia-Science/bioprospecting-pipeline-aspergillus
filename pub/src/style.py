@@ -145,7 +145,7 @@ def positive_count_colormap(high: HexCode = arcadia_colors.forest):
     return Gradient("positive-count", [low, high]).to_mpl_cmap()
 
 
-def screen_pill(canvas, x, y, role, color, transform):
+def screen_pill(canvas, x, y, role, color, transform, *, outlined=False):
     """Draw a matching screen label in a workflow or a plot header."""
     from matplotlib.patches import FancyBboxPatch
 
@@ -157,9 +157,10 @@ def screen_pill(canvas, x, y, role, color, transform):
             SCREEN_PILL_HEIGHT,
             boxstyle=f"round,pad=0,rounding_size={radius}",
             transform=transform,
-            facecolor=color,
-            alpha=0.65,
-            edgecolor="none",
+            facecolor="none" if outlined else color,
+            alpha=1 if outlined else 0.65,
+            edgecolor=color if outlined else "none",
+            linewidth=1.5 if outlined else 0,
             zorder=3,
         )
     )

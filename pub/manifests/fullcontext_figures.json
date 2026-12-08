@@ -9,7 +9,7 @@
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
     "plot_export.py": "66a775259982ff316081328a84dd588319344633e5a7e0a3e9012e4d88441a53",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "ab106c1308cc9539ac311b22107b8cd451d7c8ab316832a105f01d429b7ba7ad"
+    "style.py": "c16352ce8dda9cc4742a7eded0e970f1b04a09061f350e6b99f4e2fa23ae4035"
   },
   "config_sha256": "7dfbbd2d767229b85935ece6361374fbd7427efdfc43fda645d48bb530931719",
   "environment": {
@@ -59,7 +59,7 @@
     "pairs_stats": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5"
   },
   "schema_version": 1,
-  "shared_style_sha256": "ab106c1308cc9539ac311b22107b8cd451d7c8ab316832a105f01d429b7ba7ad",
+  "shared_style_sha256": "c16352ce8dda9cc4742a7eded0e970f1b04a09061f350e6b99f4e2fa23ae4035",
   "stats_sha256": "b0c3338d9767fa379f6f761dbc04d98e2110cfa2de06d569af62861cfd4cce4d",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",

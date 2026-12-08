@@ -115,26 +115,21 @@ def database(ax, x, y, width, title):
 
 
 def stage_label(ax, top, bottom, title):
-    ax.plot([164, 164], [top, bottom], color=COLORS["Chateau"], lw=1.3)
+    ax.plot([164, 164], [top, bottom], color=COLORS["Chateau"], lw=2)
     ax.text(
         18, (top + bottom) / 2, title, fontsize=BODY_SIZE, weight="semibold", va="center", color=INK
     )
 
 
-def screen_pills(ax, x, y, style):
-    for index, (role, tool) in enumerate(
-        (
-            ("screen_patristic", "MAFFT and IQ-TREE"),
-            ("screen_physchem", "Isolation Forest"),
-            ("screen_structural", "TM-align"),
-        )
-    ):
+def screen_pills(ax, x, y, style, methods, *, outlined=False):
+    roles = ("screen_patristic", "screen_physchem", "screen_structural")
+    for index, (role, method) in enumerate(zip(roles, methods, strict=True)):
         top = y + ANALYSIS_ROW_SPACING * index
-        screen_pill(ax, x, top, role, style[role], ax.transData)
+        screen_pill(ax, x, top, role, style[role], ax.transData, outlined=outlined)
         ax.text(
             x + SCREEN_PILL_WIDTH / 2,
             top + 40,
-            tool,
+            method,
             ha="center",
             va="center",
             color=INK,
@@ -173,6 +168,7 @@ def draw_workflow(path):
     fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
     ax.set(xlim=(0, WIDTH), ylim=(HEIGHT, 0))
     ax.set_axis_off()
+    ax.axhspan(143, 670, facecolor=COLORS["Taupe"], alpha=0.32, linewidth=0, zorder=0)
 
     stage_label(ax, 18, 126, "Proteome selection\nand NovelTree")
     stage_label(ax, 151, 662, "Bioprospecting\npipeline")
@@ -216,55 +212,61 @@ def draw_workflow(path):
     connector(ax, (335, 279), (374, 279))
 
     branch_top = 370
-    branch_bottom = 570
+    branch_bottom = 580
     branch_height = branch_bottom - branch_top
-    first_row = branch_top + 38
+    first_row = branch_top + 48
     connector(ax, (629, 333), (629, 351), arrow=False)
     connector(ax, (311.5, 351), (852, 351), arrow=False)
     for x in (311.5, 580.5, 852):
         connector(ax, (x, 351), (x, branch_top))
     card(ax, 185, branch_top, 253, branch_height, "Compare protein domains", title_at_top=True)
-    screen_pills(ax, 202.5, first_row, style)
-    for left, width, title, analyses in (
+    screen_pills(ax, 202.5, first_row, style, ("MAFFT and IQ-TREE", "Isolation Forest", "TM-align"))
+    card(
+        ax,
+        453,
+        branch_top,
+        255,
+        branch_height,
+        "Compare whole proteins\n(full mode)",
+        title_at_top=True,
+    )
+    screen_pills(
+        ax,
+        471.5,
+        first_row,
+        style,
         (
-            453,
-            255,
-            "Compare whole proteins\n(full mode)",
-            (
-                "Original and dated\ntree distances",
-                "Physicochemistry\n(Isolation Forest)",
-                "Structural and sequence\nsimilarity",
-            ),
+            "Original and dated tree distances",
+            "Isolation Forest",
+            "TM-align and sequence similarity",
         ),
+        outlined=True,
+    )
+
+    card(ax, 724, branch_top, 256, branch_height, "Additional analyses", title_at_top=True)
+    for index, label in enumerate(
         (
-            724,
-            256,
-            "Additional analyses",
-            (
-                "Compare domain trees with\nfamily trees",
-                "Check alignment complexity",
-                "Find variable residues across\ndomains",
-            ),
-        ),
+            "Compare domain trees with\nfamily trees",
+            "Check alignment complexity",
+            "Find variable residues across\ndomains",
+        )
     ):
-        card(ax, left, branch_top, width, branch_height, title, title_at_top=True)
-        for index, label in enumerate(analyses):
-            ax.text(
-                left + 15,
-                first_row + 24 + ANALYSIS_ROW_SPACING * index,
-                label,
-                va="center",
-                color=INK,
-                zorder=4,
-            )
+        ax.text(
+            739,
+            first_row + 24 + ANALYSIS_ROW_SPACING * index,
+            label,
+            va="center",
+            color=INK,
+            zorder=4,
+        )
 
     database(ax, 185, 610, 158, "UniProt\nannotations")
     card(ax, 357, 610, 293, 46, r"Join domain flags (modified $\mathbfit{z}$ ≥ 3.5)")
     card(ax, 670, 610, 310, 46, "Save analyses and coverage")
-    connector(ax, (311.5, 570), (311.5, 590), (503.5, 590), (503.5, 610))
+    connector(ax, (311.5, branch_bottom), (311.5, 590), (503.5, 590), (503.5, 610))
     connector(ax, (343, 633), (357, 633))
-    connector(ax, (580.5, 570), (580.5, 590), (825, 590), (825, 610))
-    connector(ax, (852, 570), (852, 590), (825, 590), arrow=False)
+    connector(ax, (580.5, branch_bottom), (580.5, 590), (825, 590), (825, 610))
+    connector(ax, (852, branch_bottom), (852, 590), (825, 590), arrow=False)
 
     card(ax, 340, 696, 485, 46, "Review results in figures or through MCP")
     connector(ax, (503.5, 656), (503.5, 676), (582.5, 676), (582.5, 696))

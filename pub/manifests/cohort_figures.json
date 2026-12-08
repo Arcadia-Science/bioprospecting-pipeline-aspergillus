@@ -7,7 +7,7 @@
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
     "plot_export.py": "66a775259982ff316081328a84dd588319344633e5a7e0a3e9012e4d88441a53",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "ab106c1308cc9539ac311b22107b8cd451d7c8ab316832a105f01d429b7ba7ad"
+    "style.py": "c16352ce8dda9cc4742a7eded0e970f1b04a09061f350e6b99f4e2fa23ae4035"
   },
   "config_sha256": "ed994e30260c5befcccf1ebc91540878491efade6fb001de03fec726a3784270",
   "environment": {
@@ -54,7 +54,7 @@
     "og_ledger": "c5abce9b01aebf36b695ba6f846a91f6fe83b36735cc49f192dd107ca279c005"
   },
   "schema_version": 1,
-  "shared_style_sha256": "ab106c1308cc9539ac311b22107b8cd451d7c8ab316832a105f01d429b7ba7ad",
+  "shared_style_sha256": "c16352ce8dda9cc4742a7eded0e970f1b04a09061f350e6b99f4e2fa23ae4035",
   "similarity_stats_sha256": "803261cff25a48268cdad6fc7aa81d17e06e97594d5ffaf7f1325f06e9aa46a3",
   "stats_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
   "style_assets": {
