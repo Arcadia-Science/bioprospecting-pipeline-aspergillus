@@ -25,7 +25,7 @@ process CHECK_RUN_ID {
         """
         python -m aspergillus_bioutility.steps.check_run_id \\
             --config ${params.config} --run-id ${params.run_id} \\
-            --session-id ${workflow.sessionId} ${resume_flag}
+            --session-id ${workflow.sessionId} --mode ${params.mode} ${resume_flag}
         """
     stub:
         """

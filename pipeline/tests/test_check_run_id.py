@@ -31,7 +31,10 @@ def test_fresh_run_reserves_prefix_and_repeated_launch_requires_resume(run_store
     check_run_id(cfg, session_id="first-session", resume=False)
     key = cfg.s3_prefix + "/" + MARKER
     original = s3.get_object(Bucket=cfg.s3_bucket, Key=key)["Body"].read()
-    assert json.loads(original)["session_id"] == "first-session"
+    marker = json.loads(original)
+    assert marker["session_id"] == "first-session"
+    assert marker["config_hash"] == cfg.fingerprint()
+    assert marker["mode"] == cfg.mode
     # Retrying the preflight within the same Nextflow session is safe.
     check_run_id(cfg, session_id="first-session", resume=False)
     with pytest.raises(ValueError, match="-resume first-session") as err:
@@ -40,6 +43,23 @@ def test_fresh_run_reserves_prefix_and_repeated_launch_requires_resume(run_store
     assert "choose a new --run_id" in str(err.value)
     check_run_id(cfg, session_id="first-session", resume=True)
     assert s3.get_object(Bucket=cfg.s3_bucket, Key=key)["Body"].read() == original
+
+
+def test_resume_rejects_changed_config_mode_session_and_destination(run_store):
+    _, cfg = run_store
+    check_run_id(cfg, session_id="old", resume=False, mode="domain_only")
+    check_run_id(cfg, session_id="old", resume=True, mode="domain_only")
+    with pytest.raises(ValueError, match="Configuration or mode changed"):
+        check_run_id(cfg, session_id="old", resume=True, mode="full")
+    changed = replace(cfg, noveltree_msa_prefix="s3://another-source/msa/")
+    with pytest.raises(ValueError, match="Configuration or mode changed"):
+        check_run_id(changed, session_id="old", resume=True, mode="domain_only")
+    with pytest.raises(ValueError, match="another Nextflow session"):
+        check_run_id(cfg, session_id="different", resume=True, mode="domain_only")
+    with pytest.raises(ValueError, match="No existing run to resume"):
+        check_run_id(replace(cfg, s3_prefix="different/run"), session_id="old", resume=True)
+    with pytest.raises(ValueError, match="run ID in the marker"):
+        check_run_id(replace(cfg, run_id="2026_09_wrong"), session_id="old", resume=True)
 
 
 @pytest.mark.parametrize(

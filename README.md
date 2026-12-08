@@ -152,7 +152,7 @@ make nextflow RUN_ID=2026_09_mydataset OG_SPEC=all MODE=full \
   NFFLAGS="--config $PWD/pipeline/pipeline.mydataset.yaml"
 ```
 
-`config.py` fingerprints the input URIs, so reusing an old `run_id` under a new source triggers a config-drift warning instead of silently mixing runs.
+The orthogroup-list cache is scoped to the NovelTree alignment source. Use a fresh run ID when changing inputs.
 
 To query your completed run with MCP, set `OUTLIER_RUN_ID` to its full S3 output prefix.
 [MCP setup for your own bucket](mcp/README.md#use-a-run-in-your-own-s3-bucket)
@@ -180,7 +180,7 @@ make nextflow RUN_ID=2026_09_z3 OG_SPEC=all MODE=full \
   NFFLAGS="--config $PWD/pipeline/pipeline.tuned.yaml"
 ```
 
-A `run:` / `analysis:` change alters the config fingerprint, so reusing a prior `run_id` raises a config-drift warning: pick a fresh `run_id` when you retune. A few values stay out of the config on purpose (fixed RNG seeds, mathematical constants, and the `asp_core` driver/colour contract shared with the MCP server and brief renderer); see the decisions log in `ARCHITECTURE.md`.
+Use a fresh run ID when retuning. Nextflow records the configuration fingerprint and run mode at launch and checks them on resume. Older runs without these records can still resume with a warning. Use their original settings. A few values stay out of the config on purpose, including fixed RNG seeds, mathematical constants, and the `asp_core` driver and colour settings shared with MCP and the brief renderer. See the decisions log in `ARCHITECTURE.md`.
 
 ## Running on AWS Batch
 
@@ -257,5 +257,7 @@ See how we recognize [feedback and contributions to our code](https://github.com
 ## Review fixes for existing runs
 
 Acquisition distinguishes confirmed AlphaFold DB absence from unresolved transfers. Structure download/upload errors and transient sequence-fetch errors stop completion while preserving successful checkpoints. Inspect `<UPID>_download_log.csv` and retry. Older inventories that recorded transfer failures as absence need a forced acquisition rerun (`--acquire_force` in Nextflow).
+
+Acquisition scopes checkpoints and completion records to their storage destinations. Older inventories still work as analysis inputs. A new acquisition can reuse a legacy inventory after verifying its accessions against the configured S3 destination. Unscoped partial checkpoints are rebuilt. Use a separate `afdb.present_genes_dir` when acquiring multiple datasets or destinations concurrently.
 
 For existing results, re-run physicochemical scoring to regenerate flags using the shared zero-MAD fallback and to record unscorable constant-feature families. Re-run structural peripherality with force where copy pair tables may have been overwritten. Re-run domain scoping to create generation-bound `.meta.csv` sidecars required by MCP and briefs; older tables without those sidecars are rejected. Regenerate downstream triage/figures after affected upstream outputs change. These code fixes do not automatically rewrite archived runs.

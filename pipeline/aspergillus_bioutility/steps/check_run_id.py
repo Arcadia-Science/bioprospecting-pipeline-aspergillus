@@ -3,21 +3,21 @@
 from __future__ import annotations
 import argparse
 import json
+import logging
 from datetime import UTC, datetime
 
 import boto3
 from botocore.exceptions import ClientError
 
-from aspergillus_bioutility.config import Config, load_config
+from aspergillus_bioutility.config import VALID_MODES, Config, load_config
 
 MARKER = "_nextflow_run.json"
+logger = logging.getLogger(__name__)
 
 
-def check_run_id(cfg: Config, *, session_id: str, resume: bool) -> None:
-    # Nextflow supplies its actual resume state, not a user-defined --resume param.
-    if resume:
-        return
-
+def check_run_id(cfg: Config, *, session_id: str, resume: bool, mode: str | None = None) -> None:
+    mode = cfg.mode if mode is None else mode
+    fingerprint = cfg.fingerprint()
     s3 = boto3.client("s3")
     prefix = cfg.s3_prefix.rstrip("/") + "/"
     key = prefix + MARKER
@@ -43,11 +43,30 @@ def check_run_id(cfg: Config, *, session_id: str, resume: bool) -> None:
             "For a fresh analysis, choose a new --run_id."
         )
 
+    def validate(marker: dict) -> None:
+        if marker.get("run_id", cfg.run_id) != cfg.run_id:
+            raise ValueError(f"The run ID in the marker at {uri} differs from {cfg.run_id!r}.")
+        if "config_hash" not in marker:
+            logger.warning("Run at %s predates resume validation. Use its original settings.", uri)
+            return
+        if marker["config_hash"] != fingerprint or marker.get("mode") != mode:
+            raise ValueError(
+                f"Configuration or mode changed for the run at {uri}. "
+                "Restore the original configuration and mode to resume, "
+                "or choose a new --run_id."
+            )
+
     marker = read_marker()
     if marker is not None:
-        # A Batch retry of this very preflight is not a new pipeline launch.
         if marker.get("session_id") == session_id:
+            # A Batch retry of this preflight uses the same Nextflow session.
+            validate(marker)
             return
+        if resume:
+            raise ValueError(
+                f"The run at {uri} belongs to another Nextflow session. "
+                f"Resume its original session with -resume {marker.get('session_id')}."
+            )
         refuse(marker)
 
     # Detect older runs without a marker too. An uploaded input/provenance bundle
@@ -59,11 +78,25 @@ def check_run_id(cfg: Config, *, session_id: str, resume: bool) -> None:
         if any(obj["Key"] != prefix for obj in page.get("Contents", [])) or any(
             entry["Prefix"] != prefix + "provenance/" for entry in page.get("CommonPrefixes", [])
         ):
+            if resume:
+                logger.warning(
+                    "Run at %s has legacy outputs without a run marker. Use its original settings.",
+                    uri,
+                )
+                return
             refuse()
+
+    if resume:
+        raise ValueError(
+            f"No existing run to resume at {uri}. Restore the original destination and "
+            "run ID, or start a fresh run without -resume."
+        )
 
     marker = {
         "run_id": cfg.run_id,
         "session_id": session_id,
+        "config_hash": fingerprint,
+        "mode": mode,
         "created_utc": datetime.now(UTC).isoformat(),
     }
     try:
@@ -81,6 +114,7 @@ def check_run_id(cfg: Config, *, session_id: str, resume: bool) -> None:
         prior = read_marker()
         if prior is None or prior.get("session_id") != session_id:
             refuse(prior)
+        validate(prior)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -88,11 +122,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--config", required=True)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--session-id", required=True)
+    parser.add_argument("--mode", choices=sorted(VALID_MODES))
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args(argv)
     cfg = load_config(args.config, run_id_override=args.run_id)
     try:
-        check_run_id(cfg, session_id=args.session_id, resume=args.resume)
+        check_run_id(cfg, session_id=args.session_id, resume=args.resume, mode=args.mode)
     except ValueError as exc:
         parser.exit(1, f"ERROR: {exc}\n")
 

@@ -5,13 +5,12 @@ proteome (UniProt UP ID) in the NovelTree sample sheet, this resolves the
 proteome's accession list from UniProt, downloads each accession's AlphaFold v6
 PDB from the AFDB API, validates it, and uploads it to
 ``s3://<bucket>/<structures_prefix>/<UPID>/<acc>.pdb``. It writes the per-proteome
-``<UPID>_present_genes.txt`` (+ ``_missing_genes.txt`` / ``_completed_accessions.txt``
-checkpoint / ``_download_log.csv``) that ``lib.domain_common.build_accession_to_upid``
-reads.
+``<UPID>_present_genes.txt`` that ``lib.domain_common.build_accession_to_upid``
+reads, plus the missing-accession list and download log.
 
 Idempotent/resumable: an append-only per-proteome checkpoint means a re-run only
-fetches accessions that aren't already uploaded, and a proteome whose
-present/missing lists already exist is skipped entirely (unless ``--force``).
+fetches accessions that aren't already uploaded to the configured destination.
+A completed inventory for that destination is skipped unless ``--force``.
 
 Usage::
 
@@ -29,12 +28,14 @@ import argparse
 import asyncio
 import gzip
 import io
+import json
 import logging
 import math
 import re
 import sys
 import time
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 
 import boto3
@@ -43,6 +44,7 @@ import pandas as pd
 import requests
 
 from aspergillus_bioutility.config import load_config
+from aspergillus_bioutility.io import atomic_write_text
 
 logger = logging.getLogger(__name__)
 
@@ -137,8 +139,13 @@ class AppendOnlyCheckpoint:
 
 
 def _checkpoint_path(cfg: AcquireConfig, up_id: str) -> Path:
-    cfg.present_genes_dir.mkdir(parents=True, exist_ok=True)
-    return cfg.present_genes_dir / f"{up_id}_completed_accessions.txt"
+    destination = f"s3://{cfg.s3_bucket}/{cfg.structures_prefix}"
+    return (
+        cfg.present_genes_dir
+        / ".checkpoints"
+        / sha256(destination.encode()).hexdigest()
+        / f"{up_id}_completed_accessions.txt"
+    )
 
 
 def _load_checkpoint(cfg: AcquireConfig, up_id: str) -> set[str]:
@@ -146,6 +153,73 @@ def _load_checkpoint(cfg: AcquireConfig, up_id: str) -> set[str]:
     if not p.exists():
         return set()
     return {line.strip() for line in p.read_text().splitlines() if line.strip()}
+
+
+def _inventory_paths(cfg: AcquireConfig, up_id: str) -> tuple[Path, Path, Path]:
+    directory = cfg.present_genes_dir
+    return (
+        directory / f"{up_id}_present_genes.txt",
+        directory / f"{up_id}_missing_genes.txt",
+        directory / f"{up_id}_inventory.json",
+    )
+
+
+def _inventory_record(cfg: AcquireConfig, present: str, missing: str) -> dict:
+    return {
+        "bucket": cfg.s3_bucket,
+        "structures_prefix": cfg.structures_prefix,
+        "sequences_prefix": cfg.sequences_prefix,
+        "present_sha256": sha256(present.encode()).hexdigest(),
+        "missing_sha256": sha256(missing.encode()).hexdigest(),
+    }
+
+
+def _completed_inventory(cfg: AcquireConfig, up_id: str) -> tuple[int, int] | None:
+    present_path, missing_path, record_path = _inventory_paths(cfg, up_id)
+    try:
+        record = json.loads(record_path.read_text())
+        present = present_path.read_text()
+        missing = missing_path.read_text()
+    except (FileNotFoundError, json.JSONDecodeError):
+        return None
+    if record != _inventory_record(cfg, present, missing):
+        return None
+    return len(present.split()), len(missing.split())
+
+
+def _write_inventory(
+    cfg: AcquireConfig, up_id: str, present: list[str], missing: list[str]
+) -> None:
+    present_path, missing_path, record_path = _inventory_paths(cfg, up_id)
+    present_text = "".join(f"{acc}\n" for acc in sorted(present))
+    missing_text = "".join(f"{acc}\n" for acc in sorted(missing))
+    # Commit the inventory after both files are in place. Digests detect partial writes.
+    atomic_write_text(present_path, present_text)
+    atomic_write_text(missing_path, missing_text)
+    atomic_write_text(record_path, json.dumps(_inventory_record(cfg, present_text, missing_text)))
+
+
+def _adopt_legacy_inventory(cfg: AcquireConfig, up_id: str) -> tuple[int, int] | None:
+    present_path, missing_path, record_path = _inventory_paths(cfg, up_id)
+    if record_path.exists():
+        return None
+    try:
+        present = present_path.read_text()
+        missing = missing_path.read_text()
+    except FileNotFoundError:
+        return None
+    present_ids, missing_ids = set(present.split()), set(missing.split())
+    if present_ids & missing_ids or not (present_ids or missing_ids):
+        return None
+    if up_id not in cfg.non_uniprot and present_ids | missing_ids != _tsv_accessions(cfg, up_id):
+        return None
+    s3 = boto3.client("s3")
+    pdb_ids, pdb_duplicates = _s3_pdb_accessions(s3, cfg, up_id)
+    fasta_ids, fasta_duplicates = _s3_fasta_accessions(s3, cfg, up_id)
+    if pdb_ids != present_ids or fasta_ids != missing_ids or pdb_duplicates or fasta_duplicates:
+        return None
+    atomic_write_text(record_path, json.dumps(_inventory_record(cfg, present, missing)))
+    return len(present_ids), len(missing_ids)
 
 
 def is_valid_pdb_bytes(data: bytes, min_size: int = PDB_MIN_REASONABLE_SIZE) -> tuple[bool, str]:
@@ -338,7 +412,7 @@ async def download_proteome(
     all_accessions = pd.read_csv(tsv_path, sep="\t", usecols=["Entry"])["Entry"].dropna().tolist()
     if limit is not None:
         all_accessions = all_accessions[:limit]
-    completed = _load_checkpoint(cfg, up_id)
+    completed = _load_checkpoint(cfg, up_id).intersection(all_accessions)
     pending = [a for a in all_accessions if a not in completed]
     logger.info(
         "[%s] %d accessions (%d done, %d pending)",
@@ -415,13 +489,21 @@ async def download_proteome(
     return df
 
 
+def _sequence_checkpoint_path(
+    cfg: AcquireConfig, up_id: str, missing_accessions: list[str]
+) -> Path:
+    identity = [cfg.s3_bucket, cfg.sequences_prefix, sorted(set(missing_accessions))]
+    digest = sha256(json.dumps(identity).encode()).hexdigest()
+    return cfg.tmp_sequences_dir / f"{up_id}_{digest}.fasta"
+
+
 async def fetch_sequences_to_s3(
     cfg: AcquireConfig, up_id: str, missing_accessions: list[str]
 ) -> Path | None:
     """Fetch UniProt FASTAs for the missing list, append to local + S3 with resume."""
     if not missing_accessions:
         return None
-    out_path = cfg.tmp_sequences_dir / f"{up_id}.fasta"
+    out_path = _sequence_checkpoint_path(cfg, up_id, missing_accessions)
     cfg.tmp_sequences_dir.mkdir(parents=True, exist_ok=True)
 
     already_have: set[str] = set()
@@ -491,12 +573,6 @@ async def fetch_sequences_to_s3(
     return out_path
 
 
-def _cleanup_local(cfg: AcquireConfig, up_id: str) -> None:
-    seq_file = cfg.tmp_sequences_dir / f"{up_id}.fasta"
-    if seq_file.exists():
-        seq_file.unlink()
-
-
 async def process_proteome(
     cfg: AcquireConfig,
     up_id: str,
@@ -506,11 +582,11 @@ async def process_proteome(
     cleanup: bool = True,
 ) -> dict:
     """Full per-proteome pipeline. Short-circuits if already complete (unless force)."""
-    pres_path = cfg.present_genes_dir / f"{up_id}_present_genes.txt"
-    miss_path = cfg.present_genes_dir / f"{up_id}_missing_genes.txt"
-    if not force and pres_path.exists() and miss_path.exists():
-        present_count = len(pres_path.read_text().split())
-        missing_count = len(miss_path.read_text().split())
+    completed = None if force else _completed_inventory(cfg, up_id)
+    if completed is None and not force and limit is None:
+        completed = _adopt_legacy_inventory(cfg, up_id)
+    if completed is not None:
+        present_count, missing_count = completed
         logger.info(
             "[%s] already complete (%d present, %d missing) — skipping",
             up_id,
@@ -521,8 +597,8 @@ async def process_proteome(
 
     if force and limit is None:
         # A failed forced refresh must not leave an old completion claim reusable.
-        pres_path.unlink(missing_ok=True)
-        miss_path.unlink(missing_ok=True)
+        for path in reversed(_inventory_paths(cfg, up_id)):
+            path.unlink(missing_ok=True)
     df = await download_proteome(cfg, up_id, limit=limit)
     cfg.present_genes_dir.mkdir(parents=True, exist_ok=True)
     log_path = cfg.present_genes_dir / f"{up_id}_download_log.csv"
@@ -546,12 +622,10 @@ async def process_proteome(
     fasta_path = None
     if limit is None:
         fasta_path = await fetch_sequences_to_s3(cfg, up_id, missing)
-        cfg.present_genes_dir.mkdir(parents=True, exist_ok=True)
-        pres_path.write_text("\n".join(sorted(present)) + ("\n" if present else ""))
-        miss_path.write_text("\n".join(sorted(missing)) + ("\n" if missing else ""))
+        _write_inventory(cfg, up_id, present, missing)
 
-    if cleanup:
-        _cleanup_local(cfg, up_id)
+    if cleanup and fasta_path is not None:
+        fasta_path.unlink(missing_ok=True)
     return {
         "up_id": up_id,
         "present": len(present),
@@ -580,11 +654,15 @@ def process_non_uniprot_proteome(
     cfg: AcquireConfig, up_id: str, fasta_url: str, *, force: bool = False
 ) -> dict:
     """Download a non-UniProt peptide FASTA, parse accessions, push to S3, write gene lists."""
-    pres_path = cfg.present_genes_dir / f"{up_id}_present_genes.txt"
-    miss_path = cfg.present_genes_dir / f"{up_id}_missing_genes.txt"
-    if not force and pres_path.exists() and miss_path.exists():
+    if not force and (
+        _completed_inventory(cfg, up_id) is not None
+        or _adopt_legacy_inventory(cfg, up_id) is not None
+    ):
         logger.info("[%s] already complete — skipping", up_id)
         return {"up_id": up_id, "skipped": True}
+    if force:
+        for path in reversed(_inventory_paths(cfg, up_id)):
+            path.unlink(missing_ok=True)
 
     logger.info("[%s] fetching peptide FASTA from %s", up_id, fasta_url)
     fasta_text = _download_text_or_gzip(fasta_url)
@@ -599,9 +677,7 @@ def process_non_uniprot_proteome(
         Key=f"{cfg.sequences_prefix}{up_id}.fasta",
         Body=fasta_text.encode("utf-8"),
     )
-    cfg.present_genes_dir.mkdir(parents=True, exist_ok=True)
-    pres_path.write_text("")  # no AFDB structures for these proteomes
-    miss_path.write_text("\n".join(sorted(set(accessions))) + "\n")
+    _write_inventory(cfg, up_id, [], list(set(accessions)))
     logger.info("[%s] wrote empty present + %d missing", up_id, len(set(accessions)))
     return {"up_id": up_id, "present": 0, "missing": len(set(accessions)), "skipped": False}
 
@@ -698,7 +774,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Scratch dir for proteome tables / tmp sequences.",
     )
     p.add_argument("--concurrency", type=int, default=DEFAULT_CONCURRENCY)
-    p.add_argument("--force", action="store_true", help="Re-process even if lists exist.")
+    p.add_argument(
+        "--force",
+        action="store_true",
+        help="Rebuild completed inventories, reusing successful uploads to this destination.",
+    )
     p.add_argument(
         "--test",
         action="store_true",
@@ -798,7 +878,7 @@ def _s3_pdb_accessions(s3, cfg: AcquireConfig, up_id: str) -> tuple[set[str], li
     seen: list[str] = []
     for page in paginator.paginate(Bucket=cfg.s3_bucket, Prefix=prefix):
         for obj in page.get("Contents", []) or []:
-            m = _PDB_NAME_RE.match(obj["Key"].rsplit("/", 1)[-1])
+            m = _PDB_NAME_RE.fullmatch(obj["Key"][len(prefix) :])
             if m:
                 seen.append(m.group(1))
     return set(seen), _dups(seen)
@@ -1002,13 +1082,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         n_skip = n_dl = 0
         for up in up_ids:
-            pres = acfg.present_genes_dir / f"{up}_present_genes.txt"
-            miss = acfg.present_genes_dir / f"{up}_missing_genes.txt"
-            if not args.force and pres.exists() and miss.exists():
-                logger.info("[dry-run] %s: present_genes present -> WOULD SKIP (no download)", up)
+            if not args.force and _completed_inventory(acfg, up) is not None:
+                logger.info("[dry-run] %s: destination inventory complete -> WOULD SKIP", up)
                 n_skip += 1
             else:
-                why = "--force set" if args.force else "present_genes missing"
+                why = "--force set" if args.force else "no completed inventory for this destination"
                 logger.info("[dry-run] %s: %s -> WOULD DOWNLOAD", up, why)
                 n_dl += 1
         logger.info(

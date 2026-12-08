@@ -3,6 +3,7 @@ to point at the mock bucket."""
 
 from __future__ import annotations
 import logging
+from dataclasses import replace
 from pathlib import Path
 
 import boto3
@@ -63,6 +64,19 @@ def test_refresh_bypasses_cache(cfg_with_mock_prefix):
     _seed_msas(["OG0000002"])
     refreshed = orthogroups.list_all_orthogroups(cfg_with_mock_prefix, refresh=True)
     assert refreshed == ["OG0000001", "OG0000002"]
+
+
+def test_list_all_cache_is_scoped_to_noveltree_source(tmp_path, monkeypatch):
+    first = replace(load_config(), local_cache_dir=tmp_path, noveltree_msa_prefix="s3://first/msa/")
+    second = replace(first, noveltree_msa_prefix="s3://second/msa/")
+    sources = {
+        first.noveltree_msa_prefix: ["OG0000001"],
+        second.noveltree_msa_prefix: ["OG0000002"],
+    }
+    monkeypatch.setattr(orthogroups, "_list_s3_ogs", sources.pop)
+    assert orthogroups.resolve_orthogroups("all", cfg=first) == ["OG0000001"]
+    assert orthogroups.resolve_orthogroups("all", cfg=second) == ["OG0000002"]
+    assert orthogroups.resolve_orthogroups("all", cfg=first) == ["OG0000001"]
 
 
 def test_resolve_all(cfg_with_mock_prefix):

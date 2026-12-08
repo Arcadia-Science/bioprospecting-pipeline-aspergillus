@@ -8,8 +8,7 @@ notebooks, scripts, and the orchestrator. Two input forms:
   * path to a text file — one OG per line; ``#`` comments and blank lines
     skipped; warned-but-kept if any ID isn't in the canonical listing.
 
-Listing the S3 prefix is cached at ``cfg.local_cache_dir / og_index.json``
-with a 24-hour TTL so we don't repeatedly hammer S3.
+The listing cache is keyed by the NovelTree alignment prefix and has a 24-hour TTL.
 """
 
 from __future__ import annotations
@@ -23,6 +22,7 @@ import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import Path
 
 import fsspec
@@ -39,12 +39,12 @@ OG_RE = re.compile(r"^OG\d{7}$")
 # (e.g. OG0002186_famsa.fa). Capture the OG identifier itself.
 _OG_FILENAME_RE = re.compile(r"^(OG\d{7})(?:_[A-Za-z0-9]+)?\.fa$")
 
-CACHE_FILENAME = "og_index.json"
 DEFAULT_TTL_SECONDS = 24 * 60 * 60  # 24 hours
 
 
 def _cache_path(cfg: Config) -> Path:
-    return cfg.local_cache_dir / CACHE_FILENAME
+    source = cfg.noveltree_msa_prefix.rstrip("/")
+    return cfg.local_cache_dir / "og_indexes" / f"{sha256(source.encode()).hexdigest()}.json"
 
 
 def _load_cached(cfg: Config, *, ttl: int) -> list[str] | None:
