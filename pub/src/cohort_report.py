@@ -28,7 +28,7 @@ TM_BANDS = (
 )
 PROPERTY_LABELS = {
     "gravy_kyte_doolittle": "Hydropathy (GRAVY)",
-    "isoelectric_point": "Isoelectric point (pI)",
+    "isoelectric_point": "pH at zero net charge (pI)",
     "cys_fraction": "Cysteine fraction",
     "glyc_sequon_density": "N-glycosylation motifs",
     "surface_gravy": "Surface hydropathy",
