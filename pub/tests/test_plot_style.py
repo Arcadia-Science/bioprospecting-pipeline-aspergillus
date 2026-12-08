@@ -113,6 +113,19 @@ def test_numeric_roles():
     assert style.numeric_label("1,234")
     assert style.numeric_label("50%")
     assert not style.numeric_label("Domain 1")
+    assert style.numeric_label("<25")
+    assert style.numeric_label("≥90")
+    assert not style.numeric_label("<25 pairs")
+
+
+def test_true_minus():
+    assert style.true_minus("-0.51") == "−0.51"
+    assert style.true_minus("−0.51") == "−0.51"
+    assert style.true_minus("25–50") == "25–50"
+    assert style.true_minus("AF-2") == "AF-2"
+    assert style.true_minus(" -0.5") == " −0.5"
+    assert style.true_minus("<-5") == "<−5"
+    assert not style.numeric_label("A0A319E5B9")
 
 
 def test_registered_exports_have_native_editable_canvases():

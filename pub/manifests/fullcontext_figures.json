@@ -4,12 +4,12 @@
     "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "fullcontext.py": "e0117f29242caf6ad9d2439ab4f8a4e59f4e11697247903717259742ceffc95d",
-    "fullcontext_report.py": "6ec7445e5e966a8a6f29af88ed73e73f9e9cde894d67262a4b09772aad1906fc",
+    "fullcontext_report.py": "a98e408c1cec88a8d8cfff695924861ed03d0377cddf4c33d7fc544256a66025",
     "fullcontext_sources.py": "92462a2138cd28d7257034f8ada58616e5538bf012768c949f0cb34cc3ae0088",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
     "plot_export.py": "75bc75316bed84555ee67627bc671696f2aca91c664a7d84bc0f4c4efcc47904",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "c16352ce8dda9cc4742a7eded0e970f1b04a09061f350e6b99f4e2fa23ae4035"
+    "style.py": "c40099c4e984dc31bd3dd025772b513aef130e458042530ad00a77f14a437b62"
   },
   "config_sha256": "7dfbbd2d767229b85935ece6361374fbd7427efdfc43fda645d48bb530931719",
   "environment": {
@@ -28,16 +28,16 @@
   },
   "figure_files": {
     "CONTEXT.pdf": {
-      "bytes": 92251,
-      "sha256": "5c2d426b5d73332150650c3ebf08cbb0807dc8bbed55950147dd160555b57595"
+      "bytes": 78367,
+      "sha256": "e35e030f3c577f26b49bb866cfbd9e93623ae0a33f31ad8126c0b6e10ec31ee1"
     },
     "CONTEXT.png": {
-      "bytes": 102800,
-      "sha256": "c19df0f293eebea051d1a0ea7edae09d91bfe0f74d301f915e64697b0d0591a1"
+      "bytes": 102595,
+      "sha256": "5f80b754a7c8903870873c320eca06d61d58c7ff17d143c2e345631cbff9e848"
     },
     "CONTEXT.svg": {
-      "bytes": 119531,
-      "sha256": "9664a7ed03bf87bd3f45acde4104e49b46b0bdabbcefd85d77d607fa1972dd6e"
+      "bytes": 121480,
+      "sha256": "bf8fcf37122a63cf7cf877b412dadc54c3b8ffd68d2d1c0e9376354168b0917e"
     }
   },
   "font_sha256": {
@@ -59,7 +59,7 @@
     "pairs_stats": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5"
   },
   "schema_version": 1,
-  "shared_style_sha256": "c16352ce8dda9cc4742a7eded0e970f1b04a09061f350e6b99f4e2fa23ae4035",
+  "shared_style_sha256": "c40099c4e984dc31bd3dd025772b513aef130e458042530ad00a77f14a437b62",
   "stats_sha256": "b0c3338d9767fa379f6f761dbc04d98e2110cfa2de06d569af62861cfd4cce4d",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
