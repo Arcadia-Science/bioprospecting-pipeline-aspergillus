@@ -12,10 +12,9 @@
         "mcp/server.py"
       ],
       "env": {
-        "_comment_source": "Run output is read from S3, never from this machine: the server serves OUTLIER_RUN_ID's run, or the newest run on S3 if that is unset. No local path is configured on purpose \u2014 a local data/ tree holds whatever run last executed here, which is a different OG set (different FDR, different candidates). OUTLIER_CSV_PATH / OUTLIER_JSON_PATH are explicit local overrides if you ever want one; OUTLIER_HTML_PATH remains a last-resort local fallback when set.",
-        "_comment_run_id": "OUTLIER_RUN_ID names the run to serve; unset means 'the newest run on S3'. Deliberately NOT listed here: the server inherits it from the environment Claude Code was launched in, so `export OUTLIER_RUN_ID=2026_08_trial40` points BOTH this server and `make brief` at the same run. Adding the key here would override that inherited value for every collaborator. Set it here only to pin a run project-wide.",
-        "_comment_s3": "Tier-2 S3 fetches (structure confidence, per-domain MSAs, OG chains) resolve from the loaded run_id via asp_core.layout (shared with the pipeline's paths.py); override any layout with the matching OUTLIER_*_URI_TEMPLATE env var. OUTLIER_S3_URI is reserved for future top-level artifacts.",
-        "OUTLIER_S3_URI": ""
+        "_comment_source": "The server reads the selected run from S3. OUTLIER_CSV_PATH, OUTLIER_JSON_PATH and OUTLIER_HTML_PATH can select local exports carrying matching run metadata.",
+        "_comment_run_id": "Set OUTLIER_RUN_ID in the shell before launching Claude Code. Both this server and make brief accept a run name or a full s3://bucket/prefix/run URI. Without a run or local source, MCP discovers the newest published run in the default bucket.",
+        "_comment_s3": "Structure confidence and scoping tables use the loaded run's full S3 prefix. Set OUTLIER_ORTHOGROUPS_URI to the matching NovelTree Orthogroups.txt to enable function lookup for a custom run."
       }
     },
     "pubmed": {

@@ -154,6 +154,9 @@ make nextflow RUN_ID=2026_09_mydataset OG_SPEC=all MODE=full \
 
 `config.py` fingerprints the input URIs, so reusing an old `run_id` under a new source triggers a config-drift warning instead of silently mixing runs.
 
+To query your completed run with MCP, set `OUTLIER_RUN_ID` to its full S3 output prefix.
+[MCP setup for your own bucket](mcp/README.md#use-a-run-in-your-own-s3-bucket)
+
 ## Tuning parameters
 
 Every scientific and per-run execution knob lives in `pipeline/pipeline.yaml` under two blocks, `run:` and `analysis:`. There are no threshold or knob CLI flags: `config.py` loads the blocks into a typed `Config`, and each step reads what it needs (e.g. `cfg.analysis.thresholds.peripherality_z`) at the point of use.
