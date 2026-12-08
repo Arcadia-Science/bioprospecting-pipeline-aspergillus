@@ -7,10 +7,16 @@ import inspect
 from asp_core.artifacts import sha256
 from aspergillus_bioutility.lib import peripherality_common, structural_peripherality
 
-from .plot_export import figure_provenance, save
+from .plot_export import (
+    AGREEMENT_BODY_TOP,
+    AGREEMENT_LEGEND_HEIGHT,
+    HEIGHTS,
+    figure_provenance,
+    save,
+)
 from .repeated_taxa import LENGTH_MEASURES, PROPERTIES, analyze
 from .sources import write_json
-from .style import arcadia_style
+from .style import BASE_DPI, arcadia_style
 
 FIGURE = "repeated-taxa-agreement"
 DISPLAY = {
@@ -58,12 +64,15 @@ def draw_agreement(fig, stats, style):
     marker_size = 8
     separators = range(3, 3 * len(species), 3)
     y_limits = (3 * len(species), 0)
-    top, bottom = 0.875, 0.225
+    height = HEIGHTS[FIGURE]
+    top = 1 - (AGREEMENT_BODY_TOP + 69) / height
+    bottom = 1 - (AGREEMENT_BODY_TOP + 426) / height
+    heading_y = 1 - (AGREEMENT_BODY_TOP + 42) / height
 
     sample_ax = fig.add_axes([0.032, bottom, 0.29, top - bottom])
     sample_ax.set(xlim=(0, 1), ylim=y_limits)
     sample_ax.set_axis_off()
-    fig.text(0.032, 0.923, "Within-species sample", weight="semibold")
+    fig.text(0.032, heading_y, "Within-species sample", weight="semibold")
     for i, (name, row) in enumerate(species):
         y = 3 * i
         sample_ax.text(
@@ -111,7 +120,7 @@ def draw_agreement(fig, stats, style):
     )
     plot_axes = [sample_ax]
     for left, heading, within_key, reference_key, reference_marker, _ in comparisons:
-        fig.text(left, 0.923, heading, weight="semibold")
+        fig.text(left, heading_y, heading, weight="semibold")
         for col, (domain_prop, full_prop, label) in enumerate(
             zip(
                 PROPERTIES[:2],
@@ -184,8 +193,8 @@ def draw_agreement(fig, stats, style):
             )
             for marker, label in (("o", "Within species"), *(row[-2:] for row in comparisons))
         ],
-        loc="lower center",
-        bbox_to_anchor=(0.5, 0.025),
+        loc="center",
+        bbox_to_anchor=(0.5, 1 - AGREEMENT_LEGEND_HEIGHT / (2 * height)),
         ncol=3,
         frameon=False,
     )
@@ -196,7 +205,7 @@ def draw_figures(root, stats):
 
     style = arcadia_style()
     plt.rcParams.update({"svg.hashsalt": "aspergillus-repeated-taxa-v2"})
-    fig = plt.figure(figsize=(1000 / 72, 420 / 72))
+    fig = plt.figure(figsize=(1000 / BASE_DPI, HEIGHTS[FIGURE] / BASE_DPI))
     draw_agreement(fig, stats, style)
     files = save(
         fig,

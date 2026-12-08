@@ -31,6 +31,8 @@ CANDIDATE_SCREEN_TOP = CANDIDATE_LEGEND_HEIGHT + GUTTER
 CANDIDATE_SCREEN_BOTTOM = CANDIDATE_SCREEN_TOP + 216
 CANDIDATE_TREE_TOP = CANDIDATE_SCREEN_BOTTOM + GUTTER
 CANDIDATE_PROPERTY_TOP = CANDIDATE_TREE_TOP + 558 + GUTTER
+AGREEMENT_LEGEND_HEIGHT = 64
+AGREEMENT_BODY_TOP = AGREEMENT_LEGEND_HEIGHT + GUTTER
 CONTEXT_TOP_ROW_EXTRA = 50
 SIMILARITY_A_BOTTOM = 380
 SIMILARITY_B_BOTTOM = 722
@@ -43,7 +45,7 @@ HEIGHTS = {
     "screens-overview": 720,
     "domain-full-overview": 900 + CONTEXT_TOP_ROW_EXTRA,
     "pair-decoupling": 1080,
-    "repeated-taxa-agreement": 550,
+    "repeated-taxa-agreement": AGREEMENT_BODY_TOP + 516,
 }
 WIDTHS = {"pair-decoupling": 600}
 LETTER_INSET = (10, 8)
@@ -92,6 +94,10 @@ PANEL_BACKGROUNDS = {
         ("A", 0, 0, 600, SIMILARITY_A_BOTTOM),
         ("B", 0, SIMILARITY_A_BOTTOM + GUTTER, 600, SIMILARITY_B_BOTTOM),
         ("C", 0, SIMILARITY_B_BOTTOM + GUTTER, 600, HEIGHTS["pair-decoupling"]),
+    ),
+    "repeated-taxa-agreement": (
+        (None, 0, 0, 1000, AGREEMENT_LEGEND_HEIGHT),
+        (None, 0, AGREEMENT_BODY_TOP, 1000, HEIGHTS["repeated-taxa-agreement"]),
     ),
 }
 
