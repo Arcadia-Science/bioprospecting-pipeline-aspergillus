@@ -133,7 +133,7 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
     age_max = max(x_a.values())
     for tip in tips_a:
         ax_a.text(
-            age_max * 1.03,
+            age_max * 1.04,
             y_a[tip],
             _short(tip.name) + ("*" if reidentified(tip.name) else ""),
             va="center",
@@ -201,7 +201,7 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
             identity = "A. parasiticus/sojae" if " or " in identity else _short(identity)
             label = f"{identity} ({label.removeprefix('A. ')})"
         ax_b.text(
-            depth_b * 1.02,
+            depth_b * 1.035,
             y_b[tip],
             label,
             va="center",
@@ -218,7 +218,8 @@ def species_tree_figure(directory, config, stats, data, annotations, style) -> l
     positions = [y_b[t] for t in tips]
     assigned = [rows[t.name]["assigned_protein_ids"] for t in tips]
     unassigned = [rows[t.name]["unassigned_protein_ids"] for t in tips]
-    bar_height = 0.58
+    # Keep the bars slim as the taller canvas opens up the gap between tip rows.
+    bar_height = 0.49
     ax_prot.barh(positions, assigned, color=COLORS["Vital"], height=bar_height, label="In a family")
     ax_prot.barh(
         positions,

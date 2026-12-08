@@ -781,21 +781,21 @@
       "asset": "noveltree-species-sampling",
       "files": {
         "PHYLOGENY.pdf": {
-          "bytes": 189741,
-          "sha256": "31105b0778d4e838168ba23ab5da7eb772712dd22b1cc75cc42d32522f84b443"
+          "bytes": 190103,
+          "sha256": "7a1d6c5ecb6db61f2b7f80e9f1fe85d62f90f1ec893edeafcf93c84c425b5e06"
         },
         "PHYLOGENY.png": {
-          "bytes": 363773,
-          "sha256": "f93aff3a0c0d6ea57975306938676a3a0fcd9793f23f9468b4b69eda7e30b5d8"
+          "bytes": 375688,
+          "sha256": "6e8ce8c7cf1b43d2938a31a4339e72a973da64aae0a7ac2bfb7ca1d6f1bef37b"
         },
         "PHYLOGENY.svg": {
-          "bytes": 276004,
-          "sha256": "726aa54c9d1b07e4b443982bc42878225869cb2825b67534b4847100e8daec27"
+          "bytes": 276433,
+          "sha256": "baacc31164b4e1239b2aa97ec1d9eb3a97516f1e54c8988a09e8fa1c0884d581"
         }
       },
       "label": "Figure 2",
       "main": true,
-      "manifest_sha256": "6a460467995748e93d3088e8bd3c3ff84acd0977f87f9e21abc6cd6a577b8b2c",
+      "manifest_sha256": "c5c7515bb0c5c9c0615f764c59539baf3076dea2e7f1205f82f530af0a0ce7c9",
       "stage": "noveltree"
     },
     {
@@ -816,7 +816,7 @@
       },
       "label": "Figure 3",
       "main": true,
-      "manifest_sha256": "0961e2a62af4e256f44ef2e1e2c4a0c51f329113c92896e1aba67f843d27253c",
+      "manifest_sha256": "a758ee6e40c863805a0c3b8e61bfa1af248f4afa1edd3820515ba5828c199d95",
       "stage": "coverage"
     },
     {
@@ -837,7 +837,7 @@
       },
       "label": "Figure 4",
       "main": true,
-      "manifest_sha256": "5936bed66e958a8de4c31269c573b4587916db056792eba87c10f6f5fbb6d196",
+      "manifest_sha256": "403f4346616b514b1fb2df5b88ffb462ddc9dc75950479429a911cd866d1f832",
       "stage": "outlier"
     },
     {
@@ -858,7 +858,7 @@
       },
       "label": "Figure 5",
       "main": true,
-      "manifest_sha256": "eab41c5645accbee847248adbec6a187911909a6719781b233e42c851f7e969b",
+      "manifest_sha256": "4358a537edd73ffea0bf7206e54f2e4c7c35cc0e614240d4ba16a52ff5e89b08",
       "stage": "case"
     },
     {
@@ -879,7 +879,7 @@
       },
       "label": "Figure 6",
       "main": true,
-      "manifest_sha256": "f9cd14e87353ec4e5298d72e008c9e0f7bb6998094ade74c517bf34b4e75f621",
+      "manifest_sha256": "fa1e13a20827c040b899e5630d34d833259faf78251d153c6e3e21a26099fc2c",
       "stage": "fullcontext"
     },
     {
@@ -900,7 +900,7 @@
       },
       "label": "Figure 7",
       "main": true,
-      "manifest_sha256": "85dd17227689fd278c2d198a8f5e4f1be8337402f2b20699964b7c04d969ceef",
+      "manifest_sha256": "cf31a8f43d3d65653a2ec261b8486f437a4c1649e38920e6ddb4c39db3ef93fa",
       "stage": "cohort"
     },
     {
@@ -921,7 +921,7 @@
       },
       "label": "Figure 8",
       "main": true,
-      "manifest_sha256": "d758d520c75c25ca8c891f309672b409b84481bfb00271ca5a797368012ea783",
+      "manifest_sha256": "13dcd591644289673d754ba4916a5c7b524d721ec2f7eec287ae5d1d6e8f8bc1",
       "stage": "repeatedtaxa"
     }
   ],

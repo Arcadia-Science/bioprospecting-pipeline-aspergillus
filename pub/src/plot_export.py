@@ -40,7 +40,7 @@ SIMILARITY_B_BOTTOM = 722
 # Native point dimensions. Dense plots gain space rather than smaller labels.
 HEIGHTS = {
     "dataset-overview": 952,
-    "noveltree-species-sampling": 1250,
+    "noveltree-species-sampling": 1450,
     "case-worked-example": CANDIDATE_PROPERTY_TOP + 375,
     "screens-overview": 720,
     "domain-full-overview": 900 + CONTEXT_TOP_ROW_EXTRA,
