@@ -5,12 +5,12 @@
     "coverage.py": "ccd6598196bca93389ab9f6e385c69ab6f087d1e94302e8809e8791de41f53f4",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "a525d19f500c4e60c4c238a578c30cde82d08f273c1dc8c3050d2f023f3ec140",
+    "plot_export.py": "5cae20814cdcff53e49b93b2ecdea47376317dc184365080910a40f2121faeb6",
     "repeated_taxa.py": "4ddb13e35b3803825f47079fe5f306e985e7e0adc51317c650b877f5dae4f600",
     "repeated_taxa_pilot.py": "ba98129af9c98493ed06d6067ad3ac8289a0c1c49524ffc074e0ed291720dc00",
-    "repeated_taxa_report.py": "90ef1da5f02ad396536a7857fe8af5d8aa38dcbe7cf2bb6ea4b8ef212502a851",
+    "repeated_taxa_report.py": "c48eccccc70296e2acdb4f05e720d4f1c8410211d63e398bdc08cac4d6a67db3",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "e9f620ac0c8c637d796700132091919085d0f9680d768bf2947616a98d61d7d3"
+    "style.py": "ab106c1308cc9539ac311b22107b8cd451d7c8ab316832a105f01d429b7ba7ad"
   },
   "environment": {
     "arcadia-pycolor": "0.8.0",
@@ -27,20 +27,21 @@
   },
   "figure_files": {
     "AGREEMENT.pdf": {
-      "bytes": 97805,
-      "sha256": "884dba39c3233f968f22ac1c3fa1b5179bad235a00525a9de6063b4458f53e73"
+      "bytes": 99134,
+      "sha256": "3ef60eb7498ac873f3c4a92bccde807af8abd4ada71f630affb6b496fc9522d7"
     },
     "AGREEMENT.png": {
-      "bytes": 79061,
-      "sha256": "a531ba35d6fc9d890eef6dd449c3ac8baa38d1fd00be2e9333167370c3b9c99e"
+      "bytes": 72965,
+      "sha256": "019ab13df708c131ee9621e827db22ee4450435837173f7813e7cad7e16d4790"
     },
     "AGREEMENT.svg": {
-      "bytes": 106188,
-      "sha256": "d566edcd4e420192fd3a3609630f723e152e6724a6e241db0345614d004986b3"
+      "bytes": 121983,
+      "sha256": "5dc685fe75e3e428318a07513ba1ced4e5e6a6440acefc64fcee6ffa1bb61c3b"
     }
   },
   "font_sha256": {
     "AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "AtkinsonHyperlegibleNext-ExtraLight.ttf": "6d04fe8bddde80936f06fefb72502c4742d9ade2572ec51639a163a8262fd27e",
     "AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
     "AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
     "AtkinsonHyperlegibleNext-MediumItalic.ttf": "58026f1fb817f280b39c0c0e6a5e3f36212d7e6cb7eed7c666b96796862eb0da",
@@ -63,10 +64,11 @@
     "aspergillus_bioutility.lib.peripherality_common": "e8fa11a6a300106aed3a848861171c3847c60f51c3161807ddaaac71cf261379",
     "aspergillus_bioutility.lib.structural_peripherality": "05844ce0914845cbea7d8a83d2b1b768203ebaa0658b049e56c9bebcf9948a15"
   },
-  "shared_style_sha256": "e9f620ac0c8c637d796700132091919085d0f9680d768bf2947616a98d61d7d3",
+  "shared_style_sha256": "ab106c1308cc9539ac311b22107b8cd451d7c8ab316832a105f01d429b7ba7ad",
   "stats_sha256": "9882a05cc990572543abcfb0e45a28f775a959e5a69ddf31751d66a222216c6e",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "fonts/AtkinsonHyperlegibleNext-ExtraLight.ttf": "6d04fe8bddde80936f06fefb72502c4742d9ade2572ec51639a163a8262fd27e",
     "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
     "fonts/AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
     "fonts/AtkinsonHyperlegibleNext-MediumItalic.ttf": "58026f1fb817f280b39c0c0e6a5e3f36212d7e6cb7eed7c666b96796862eb0da",
@@ -75,7 +77,7 @@
     "fonts/AtkinsonHyperlegibleNext-SemiBoldItalic.ttf": "0e2a7f3ae495977508d8a8c89faddfd820476eb4e30cd9190e765fb866907f51",
     "fonts/OFL-Mono.txt": "4f2d9c2617f8a01f148001470d0d5ce990a44bf3e5f9538e954e7939ebe3c4d0",
     "fonts/OFL-Next.txt": "b5b7a8bc1e0e92be9b64abd8abd92659488733aa5be8d982bc872c36dac73f08",
-    "fonts/manifest.json": "5c4649b0a27ec9ec69105a29ff10a1d7a236983f3da17b97db16e8c7872ebdad",
+    "fonts/manifest.json": "97e1e2aec877e79c0b211744c05125b84d689b9e316cf516a0f56ba5df1d19cc",
     "provenance.json": "992ebe2424c9b1eff8dff92c5bf68ded8fb87bcc5ea18da78840f2790a154f77",
     "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b"
   }

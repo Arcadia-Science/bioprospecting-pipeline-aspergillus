@@ -10,7 +10,7 @@ from aspergillus_bioutility.lib import peripherality_common, structural_peripher
 from .plot_export import figure_provenance, save
 from .repeated_taxa import LENGTH_MEASURES, PROPERTIES, analyze
 from .sources import write_json
-from .style import COLORS, arcadia_style
+from .style import arcadia_style
 
 FIGURE = "repeated-taxa-agreement"
 DISPLAY = {
@@ -22,10 +22,20 @@ DISPLAY = {
 
 
 def agreement_caption(stats):
-    sections = ", ".join(map(html.escape, stats["agreement"]["strata_by_section"]))
+    agreement = stats["agreement"]
+    sections = ", ".join(map(html.escape, agreement["strata_by_section"]))
+    counts = ", ".join(
+        f"<i>{html.escape(name.replace('Aspergillus ', 'A. ', 1))}</i> "
+        f"({row['within_pairs']:,} within-species pairs in {row['strata']:,} matched groups)"
+        for name, row in sorted(agreement["by_taxon"].items())
+    )
     return (
-        "Rows show the assemblies used out of those sampled, distinct proteins, within-species "
-        "pairs and matched domain groups for each species. "
+        "Rows show the assemblies used out of those sampled and the number of distinct proteins. "
+        "Filled grey markers show domain values and hollow markers show full-protein values. "
+        "Circles denote within-species comparisons, squares denote the same-section "
+        "between-species reference, and triangles denote all eligible group members. "
+        f"The matched comparison includes {counts}. "
+        "Pairs can share proteins, and exact domain groups can contribute to multiple species. "
         f"Matched pairs come from taxonomic section <i>{sections}</i>. "
         "The pairwise columns compare the median absolute difference between members of the focal "
         "species with the "
@@ -43,15 +53,16 @@ def draw_agreement(fig, stats, style):
     agreement = stats["agreement"]
     species = sorted(agreement["by_taxon"].items())
     samples = stats["taxonomy"]["repeated_taxa"]
-    within_color, reference_color = style["neutral_dark"], style["neutral_mid"]
+    marker_color = style["neutral_mid"]
+    marker_size = 8
     separators = range(3, 3 * len(species), 3)
     y_limits = (3 * len(species), 0)
-    top, bottom = 0.79, 0.13
+    top, bottom = 0.875, 0.225
 
     sample_ax = fig.add_axes([0.032, bottom, 0.29, top - bottom])
     sample_ax.set(xlim=(0, 1), ylim=y_limits)
     sample_ax.set_axis_off()
-    sample_ax.set_title("Within-species sample", loc="left", weight="semibold")
+    fig.text(0.032, 0.923, "Within-species sample", weight="semibold")
     for i, (name, row) in enumerate(species):
         y = 3 * i
         sample_ax.text(
@@ -65,14 +76,15 @@ def draw_agreement(fig, stats, style):
         sample_ax.text(
             0,
             y + 1.45,
-            f'{row["within_assemblies"]}/{samples[name]} assemblies · '
-            f'{row["within_proteins"]:,} proteins',
+            f'{row["within_assemblies"]}/{samples[name]} assemblies',
+            weight="light",
             va="center",
         )
         sample_ax.text(
             0,
             y + 2.35,
-            f'{row["within_pairs"]:,} pairs · {row["strata"]:,} groups',
+            f'{row["within_proteins"]:,} proteins',
+            weight="light",
             va="center",
         )
         sample_ax.text(1, y + 0.9, "Domain", ha="right", va="center")
@@ -82,40 +94,44 @@ def draw_agreement(fig, stats, style):
         (
             0.345,
             "Median pairwise difference",
-            "Reference: other species in the same section",
             "within_medians",
             "anchored_between_medians",
+            "s",
+            "Other species in the same section",
         ),
         (
             0.675,
             "Median property range (max − min)",
-            "Reference: all eligible group members",
             "within_ranges",
             "whole_group_ranges",
+            "^",
+            "All eligible group members",
         ),
     )
     plot_axes = [sample_ax]
-    for left, heading, reference, within_key, reference_key in comparisons:
+    for left, heading, within_key, reference_key, reference_marker, _ in comparisons:
         fig.text(left, 0.923, heading, weight="semibold")
-        fig.text(left, 0.874, reference)
         for col, (domain_prop, full_prop, label) in enumerate(
             zip(
                 PROPERTIES[:2],
                 PROPERTIES[2:],
-                ("Hydropathy (GRAVY)", "Isoelectric point (pI)"),
+                ("Hydropathy (GRAVY)\n(unitless)", "pH at zero net charge\n(pI, pH units)"),
                 strict=True,
             )
         ):
             ax = fig.add_axes([left + 0.16 * col, bottom, 0.131, top - bottom])
             plot_axes.append(ax)
             points = [
-                (3 * i + offset, row[within_key][prop], row[reference_key][prop])
+                (3 * i + offset, row[within_key][prop], row[reference_key][prop], fill)
                 for i, (_, row) in enumerate(species)
-                for offset, prop in ((0.9, domain_prop), (2.1, full_prop))
+                for offset, prop, fill in (
+                    (0.9, domain_prop, marker_color),
+                    (2.1, full_prop, "none"),
+                )
             ]
-            x_max = max((max(a, b) for _, a, b in points), default=0)
+            x_max = max((max(a, b) for _, a, b, _ in points), default=0)
             ax.set(
-                title=label,
+                xlabel=label,
                 xlim=(0, 1.16 * x_max if x_max else 1),
                 ylim=y_limits,
                 yticks=[],
@@ -123,19 +139,32 @@ def draw_agreement(fig, stats, style):
             ax.xaxis.set_major_locator(MaxNLocator(nbins=3))
             ax.xaxis.set_major_formatter("{x:g}")
             ax.spines["left"].set_visible(False)
-            for y, within, compare in points:
-                ax.plot([within, compare], [y, y], color=reference_color, ls=":", lw=1.4)
-                ax.plot(
-                    compare,
-                    y,
-                    marker="s",
-                    ms=6,
-                    mfc=COLORS["White"],
-                    mew=0.75,
-                    color=reference_color,
-                    clip_on=False,
+            for y, within, compare, fill in points:
+                ax.annotate(
+                    "",
+                    xy=(compare, y),
+                    xytext=(within, y),
+                    arrowprops={
+                        "arrowstyle": "-",
+                        "shrinkA": marker_size / 2,
+                        "shrinkB": marker_size / 2,
+                        "color": marker_color,
+                        "linestyle": ":",
+                        "linewidth": 1.4,
+                    },
+                    zorder=1,
                 )
-                ax.plot(within, y, marker="o", ms=6, color=within_color, clip_on=False)
+                for value, marker in ((within, "o"), (compare, reference_marker)):
+                    ax.plot(
+                        value,
+                        y,
+                        marker=marker,
+                        ms=marker_size,
+                        mfc=fill,
+                        mew=1.05,
+                        color=marker_color,
+                        clip_on=False,
+                    )
 
     for ax in plot_axes:
         for y in separators:
@@ -144,22 +173,19 @@ def draw_agreement(fig, stats, style):
     fig.legend(
         handles=[
             Line2D(
-                [], [], marker="o", color=within_color, linestyle="none", label="Within species"
-            ),
-            Line2D(
                 [],
                 [],
-                marker="s",
-                mfc=COLORS["White"],
-                mew=0.75,
-                color=reference_color,
+                marker=marker,
+                ms=marker_size,
+                color=marker_color,
                 linestyle="none",
-                label="Reference (see column headings)",
-            ),
+                label=label,
+            )
+            for marker, label in (("o", "Within species"), *(row[-2:] for row in comparisons))
         ],
-        loc="lower left",
-        bbox_to_anchor=(0.027, 0.025),
-        ncol=2,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 0.025),
+        ncol=3,
         frameon=False,
     )
 
@@ -171,7 +197,17 @@ def draw_figures(root, stats):
     plt.rcParams.update({"svg.hashsalt": "aspergillus-repeated-taxa-v2"})
     fig = plt.figure(figsize=(1000 / 72, 420 / 72))
     draw_agreement(fig, stats, style)
-    files = save(fig, root / "figures", FIGURE)
+    files = save(
+        fig,
+        root / "figures",
+        FIGURE,
+        description=(
+            "Median pairwise differences and property ranges for four repeatedly sampled species. "
+            "Filled grey marks show domains and hollow marks show full proteins. Circles show "
+            "within-species values, squares show other species in the same section, and "
+            "triangles show all eligible group members."
+        ),
+    )
     plt.close(fig)
     return files
 

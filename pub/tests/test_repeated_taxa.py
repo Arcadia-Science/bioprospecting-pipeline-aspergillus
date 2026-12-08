@@ -15,7 +15,7 @@ from pub.src.repeated_taxa import (
     retained_coverage,
 )
 from pub.src.repeated_taxa_pilot import compare_scores, structural_scores
-from pub.src.repeated_taxa_report import FIGURE, unmatched_species_note
+from pub.src.repeated_taxa_report import FIGURE, agreement_caption, unmatched_species_note
 
 
 def test_representative_choices_and_controls_keep_equal_section_counts():
@@ -213,12 +213,14 @@ def test_committed_repeated_taxa_snapshot_reconciles():
         == (stats["agreement"]["counts"]["within_only_pairs"])
     )
     svg = (root / "figures" / figure_filename(FIGURE, "svg")).read_text()
+    caption = agreement_caption(stats)
     for name, row in by_taxon.items():
-        assert name.replace("Aspergillus ", "A. ", 1) in svg
+        short_name = name.replace("Aspergillus ", "A. ", 1)
+        assert short_name in svg
         sampled = stats["taxonomy"]["repeated_taxa"][name]
-        assert (
-            f'{row["within_assemblies"]}/{sampled} assemblies · {row["within_proteins"]:,} proteins'
-            in svg
-        )
-        assert f'{row["within_pairs"]:,} pairs · {row["strata"]:,} groups' in svg
+        assert f'{row["within_assemblies"]}/{sampled} assemblies' in svg
+        assert f'{row["within_proteins"]:,} proteins' in svg
+        pair_count = f"{row['within_pairs']:,} within-species pairs"
+        assert pair_count not in svg
+        assert f"<i>{short_name}</i> ({pair_count} in {row['strata']:,} matched groups)" in caption
     assert "Repeated species outside the matched comparison" in unmatched_species_note(stats)

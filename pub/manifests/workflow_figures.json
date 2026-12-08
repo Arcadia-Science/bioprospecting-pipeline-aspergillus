@@ -18,6 +18,7 @@
   },
   "font_sha256": {
     "AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "AtkinsonHyperlegibleNext-ExtraLight.ttf": "6d04fe8bddde80936f06fefb72502c4742d9ade2572ec51639a163a8262fd27e",
     "AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
     "AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
     "AtkinsonHyperlegibleNext-MediumItalic.ttf": "58026f1fb817f280b39c0c0e6a5e3f36212d7e6cb7eed7c666b96796862eb0da",
@@ -26,9 +27,10 @@
     "AtkinsonHyperlegibleNext-SemiBoldItalic.ttf": "0e2a7f3ae495977508d8a8c89faddfd820476eb4e30cd9190e765fb866907f51"
   },
   "schema_version": 1,
-  "shared_style_sha256": "e9f620ac0c8c637d796700132091919085d0f9680d768bf2947616a98d61d7d3",
+  "shared_style_sha256": "ab106c1308cc9539ac311b22107b8cd451d7c8ab316832a105f01d429b7ba7ad",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "fonts/AtkinsonHyperlegibleNext-ExtraLight.ttf": "6d04fe8bddde80936f06fefb72502c4742d9ade2572ec51639a163a8262fd27e",
     "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
     "fonts/AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
     "fonts/AtkinsonHyperlegibleNext-MediumItalic.ttf": "58026f1fb817f280b39c0c0e6a5e3f36212d7e6cb7eed7c666b96796862eb0da",
@@ -37,7 +39,7 @@
     "fonts/AtkinsonHyperlegibleNext-SemiBoldItalic.ttf": "0e2a7f3ae495977508d8a8c89faddfd820476eb4e30cd9190e765fb866907f51",
     "fonts/OFL-Mono.txt": "4f2d9c2617f8a01f148001470d0d5ce990a44bf3e5f9538e954e7939ebe3c4d0",
     "fonts/OFL-Next.txt": "b5b7a8bc1e0e92be9b64abd8abd92659488733aa5be8d982bc872c36dac73f08",
-    "fonts/manifest.json": "5c4649b0a27ec9ec69105a29ff10a1d7a236983f3da17b97db16e8c7872ebdad",
+    "fonts/manifest.json": "97e1e2aec877e79c0b211744c05125b84d689b9e316cf516a0f56ba5df1d19cc",
     "provenance.json": "992ebe2424c9b1eff8dff92c5bf68ded8fb87bcc5ea18da78840f2790a154f77",
     "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b"
   }

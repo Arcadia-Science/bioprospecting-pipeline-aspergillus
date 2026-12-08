@@ -128,13 +128,10 @@ def embedded_svg_fonts(fig, svg):
     styles = re.findall(r'<(?:text|tspan)\b[^>]*style="([^"]+)"', svg)
     rules = []
     for filename, family, weight, slant in FONT_SPECS:
-        if (
-            slant == "italic"
-            and weight > 400
-            and not any(
-                "italic" in declaration and re.search(rf"\b{weight}\b", declaration)
-                for declaration in styles
-            )
+        if ((slant == "italic" and weight > 400) or weight < 400) and not any(
+            ("italic" in declaration) == (slant == "italic")
+            and re.search(rf"\b{weight}\b", declaration)
+            for declaration in styles
         ):
             continue
         options = subset.Options()

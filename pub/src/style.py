@@ -29,6 +29,7 @@ SCREEN_PILL_LABELS = {
     "screen_structural": "Structural similarity",
 }
 FONT_SPECS = [
+    ("AtkinsonHyperlegibleNext-ExtraLight.ttf", BODY_FONT, 200, "normal"),
     ("AtkinsonHyperlegibleNext-Regular.ttf", BODY_FONT, 400, "normal"),
     ("AtkinsonHyperlegibleNext-Medium.ttf", BODY_FONT, 500, "normal"),
     ("AtkinsonHyperlegibleNext-SemiBold.ttf", BODY_FONT, 600, "normal"),
