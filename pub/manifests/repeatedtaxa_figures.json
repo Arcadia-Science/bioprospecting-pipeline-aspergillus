@@ -10,7 +10,7 @@
     "repeated_taxa_pilot.py": "ba98129af9c98493ed06d6067ad3ac8289a0c1c49524ffc074e0ed291720dc00",
     "repeated_taxa_report.py": "634913b2718c5405cae9425c773e87a661c1a542e341abb11a39ba3fb888a0f7",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "c16352ce8dda9cc4742a7eded0e970f1b04a09061f350e6b99f4e2fa23ae4035"
+    "style.py": "c40099c4e984dc31bd3dd025772b513aef130e458042530ad00a77f14a437b62"
   },
   "environment": {
     "arcadia-pycolor": "0.8.0",
@@ -64,7 +64,7 @@
     "aspergillus_bioutility.lib.peripherality_common": "e8fa11a6a300106aed3a848861171c3847c60f51c3161807ddaaac71cf261379",
     "aspergillus_bioutility.lib.structural_peripherality": "05844ce0914845cbea7d8a83d2b1b768203ebaa0658b049e56c9bebcf9948a15"
   },
-  "shared_style_sha256": "c16352ce8dda9cc4742a7eded0e970f1b04a09061f350e6b99f4e2fa23ae4035",
+  "shared_style_sha256": "c40099c4e984dc31bd3dd025772b513aef130e458042530ad00a77f14a437b62",
   "stats_sha256": "9882a05cc990572543abcfb0e45a28f775a959e5a69ddf31751d66a222216c6e",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",

@@ -1,13 +1,13 @@
 {
   "code": {
     "cohort.py": "f2cefc89acf2122857401fa3a00de6b097b0d950b3817d2de31dc6d1ef262180",
-    "cohort_report.py": "074a2400290a61d87c5d8bc9683b8f095414d9f3a3fc6812c146673002db38d0",
+    "cohort_report.py": "888f2fb04c5ddabb4231d396db6a59807b24b90494e73131ddb186cf82bb77ea",
     "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
     "plot_export.py": "75bc75316bed84555ee67627bc671696f2aca91c664a7d84bc0f4c4efcc47904",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "c16352ce8dda9cc4742a7eded0e970f1b04a09061f350e6b99f4e2fa23ae4035"
+    "style.py": "c40099c4e984dc31bd3dd025772b513aef130e458042530ad00a77f14a437b62"
   },
   "config_sha256": "ed994e30260c5befcccf1ebc91540878491efade6fb001de03fec726a3784270",
   "environment": {
@@ -27,15 +27,15 @@
   "figure_files": {
     "SIMILARITY.pdf": {
       "bytes": 146327,
-      "sha256": "874b6459247ac7e027a8f8b551feb339f55a224b155f6f3b435d316114c8cc31"
+      "sha256": "51c87b5128f5ab4e6bbb474980ee3babe40c945b46b20bdc2ccffd1046565e95"
     },
     "SIMILARITY.png": {
-      "bytes": 95048,
-      "sha256": "9a484d3cc25c751816874cca376acbfed2c62c4d3b3ce1b81ae28980df6dd2b7"
+      "bytes": 95133,
+      "sha256": "6292cfeb378f8d95d62f672307495f5841b58015c83316c8613e3cc40b793276"
     },
     "SIMILARITY.svg": {
-      "bytes": 180019,
-      "sha256": "d6c0fff1b518a03b92e2bac255a681e93e85f68e6d7f345b17d9dec70caf1aec"
+      "bytes": 180267,
+      "sha256": "a250dfe0f2c593ec006ee6cf961d51796c70d6ece7a3d31054ba38fa558aa2c1"
     }
   },
   "font_sha256": {
@@ -54,7 +54,7 @@
     "og_ledger": "c5abce9b01aebf36b695ba6f846a91f6fe83b36735cc49f192dd107ca279c005"
   },
   "schema_version": 1,
-  "shared_style_sha256": "c16352ce8dda9cc4742a7eded0e970f1b04a09061f350e6b99f4e2fa23ae4035",
+  "shared_style_sha256": "c40099c4e984dc31bd3dd025772b513aef130e458042530ad00a77f14a437b62",
   "similarity_stats_sha256": "803261cff25a48268cdad6fc7aa81d17e06e97594d5ffaf7f1325f06e9aa46a3",
   "stats_sha256": "5e9a14831db81c30add07461dc0aa029fcb6d85ff788c598c86852d5515f5dc8",
   "style_assets": {

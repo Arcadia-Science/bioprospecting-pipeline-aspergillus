@@ -62,7 +62,13 @@ def numeric_label(value):
     number = r"[−+\-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
     if re.fullmatch(r"\$\\mathdefault\{.*\}\$", value.strip()):
         return True
-    return bool(re.fullmatch(rf"{number}(?:[–—/]{number})?%?", value.strip()))
+    # Open-ended bins such as "<25" and "≥90" are numbers too.
+    return bool(re.fullmatch(rf"[<>≤≥]?{number}(?:[–—/]{number})?%?", value.strip()))
+
+
+def true_minus(value):
+    """Typeset negative numbers with U+2212, matching Matplotlib's tick labels."""
+    return re.sub(r"(?<![\w.])-(?=\d)", "−", value)
 
 
 def apply_plot_style():
@@ -120,6 +126,8 @@ def style_plot_text(fig):
             role = "panel"
         else:
             role = "number" if numeric_label(value) else "body"
+        if role == "number" and not value.startswith("$"):
+            text.set_text(true_minus(text.get_text()))
         text.set_fontfamily(NUMBER_FONT if role == "number" else BODY_FONT)
         if role == "panel":
             # Original Arcadia 2026 style guide, page 5: regular, Chateau.
@@ -227,12 +235,11 @@ def arcadia_style():
         "neutral_alt": "Taupe",
         "focal": "Lime",
         "warning": "Canary",
-        # Second member of a categorical pair (e.g. GRAVY vs pI); unused elsewhere.
-        "property_alt": "Rose",
     }
     return {
         **{k: COLORS[v] for k, v in roles.items()},
         **{k: COLORS[v] for k, v in semantic.items()},
+        "property_alt": str(arcadia_colors.candy),
     }
 
 

@@ -349,7 +349,7 @@ L 476.567164 227.425532
 " style="fill: none; stroke: #000000; stroke-width: 0.75; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="publication-body-0">
-    <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="307.637962" y="74.042553" transform="rotate(-0 307.637962 74.042553)">median 0.54</text>
+    <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="307.637962" y="74.042553" transform="rotate(-0 307.637962 74.042553)">Median 0.54</text>
    </g>
   </g>
   <g id="axes_2">
@@ -449,8 +449,8 @@ z
        <use xlink:href="#m830e1ecacc" x="636.882893" y="227.425532" style="stroke: #000000; stroke-width: 0.75"/>
       </g>
      </g>
-     <g id="publication-body-30">
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle" x="636.882893" y="248.045063" transform="rotate(-0 636.882893 248.045063)">&lt;25</text>
+     <g id="publication-number-30">
+      <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: middle" x="636.882893" y="247.691079" transform="rotate(-0 636.882893 247.691079)">&lt;25</text>
      </g>
     </g>
     <g id="xtick_5">
@@ -489,12 +489,12 @@ z
        <use xlink:href="#m830e1ecacc" x="926.549943" y="227.425532" style="stroke: #000000; stroke-width: 0.75"/>
       </g>
      </g>
-     <g id="publication-body-38">
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle" x="926.549943" y="248.045063" transform="rotate(-0 926.549943 248.045063)">≥90</text>
+     <g id="publication-number-38">
+      <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: middle" x="926.549943" y="247.691079" transform="rotate(-0 926.549943 247.691079)">≥90</text>
      </g>
     </g>
     <g id="publication-body-28">
-     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle" x="781.716418" y="265.395063" transform="rotate(-0 781.716418 265.395063)">Group median domain coverage (%)</text>
+     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle" x="781.716418" y="264.960063" transform="rotate(-0 781.716418 264.960063)">Group median domain coverage (%)</text>
     </g>
    </g>
    <g id="matplotlib.axis_4">
@@ -775,8 +775,8 @@ z
        <use xlink:href="#m830e1ecacc" x="179.090909" y="580.712766" style="stroke: #000000; stroke-width: 0.75"/>
       </g>
      </g>
-     <g id="publication-body-62">
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle" x="179.090909" y="601.332297" transform="rotate(-0 179.090909 601.332297)">&lt;25</text>
+     <g id="publication-number-62">
+      <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: middle" x="179.090909" y="600.978313" transform="rotate(-0 179.090909 600.978313)">&lt;25</text>
      </g>
     </g>
     <g id="xtick_10">
@@ -815,8 +815,8 @@ z
        <use xlink:href="#m830e1ecacc" x="706.363636" y="580.712766" style="stroke: #000000; stroke-width: 0.75"/>
       </g>
      </g>
-     <g id="publication-body-70">
-      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle" x="706.363636" y="601.332297" transform="rotate(-0 706.363636 601.332297)">≥90</text>
+     <g id="publication-number-70">
+      <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: middle" x="706.363636" y="600.978313" transform="rotate(-0 706.363636 600.978313)">≥90</text>
      </g>
     </g>
     <g id="xtick_14">
@@ -1047,9 +1047,34 @@ L 387.380204 859.91891
 " clip-path="url(#p5c32e8ac35)" style="fill: none; stroke: #e2718f; stroke-width: 2; stroke-linecap: round"/>
    </g>
    <g id="line2d_69">
+    <defs>
+     <path id="m269fa8d2b9" d="M 0 3.5 
+C 0.928211 3.5 1.81853 3.131218 2.474874 2.474874 
+C 3.131218 1.81853 3.5 0.928211 3.5 0 
+C 3.5 -0.928211 3.131218 -1.81853 2.474874 -2.474874 
+C 1.81853 -3.131218 0.928211 -3.5 0 -3.5 
+C -0.928211 -3.5 -1.81853 -3.131218 -2.474874 -2.474874 
+C -3.131218 -1.81853 -3.5 -0.928211 -3.5 0 
+C -3.5 0.928211 -3.131218 1.81853 -2.474874 2.474874 
+C -1.81853 3.131218 -0.928211 3.5 0 3.5 
+z
+"/>
+    </defs>
+    <g clip-path="url(#p5c32e8ac35)">
+     <use xlink:href="#m269fa8d2b9" x="189.18696" y="867.595745" style="fill: #e2718f"/>
+     <use xlink:href="#m269fa8d2b9" x="387.380204" y="859.91891" style="fill: #e2718f"/>
+    </g>
+   </g>
+   <g id="line2d_70">
     <path d="M 189.18696 753.978723 
 L 387.380204 823.435744 
 " clip-path="url(#p5c32e8ac35)" style="fill: none; stroke-dasharray: 7.4,3.2; stroke-dashoffset: 0; stroke: #e2718f; stroke-width: 2"/>
+   </g>
+   <g id="line2d_71">
+    <g clip-path="url(#p5c32e8ac35)">
+     <use xlink:href="#m269fa8d2b9" x="189.18696" y="753.978723" style="fill: #e2718f"/>
+     <use xlink:href="#m269fa8d2b9" x="387.380204" y="823.435744" style="fill: #e2718f"/>
+    </g>
    </g>
    <g id="patch_49">
     <path d="M 100 896 
@@ -1074,7 +1099,7 @@ L 476.567164 896
     <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: start; fill: #43413f" x="403.235664" y="827.393791" transform="rotate(-0 403.235664 827.393791)">5.85</text>
    </g>
    <g id="legend_2">
-    <g id="line2d_70">
+    <g id="line2d_72">
      <path d="M 328.246618 734.932979 
 L 344.346618 734.932979 
 L 360.446618 734.932979 
@@ -1083,7 +1108,7 @@ L 360.446618 734.932979
     <g id="publication-body-117">
      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="366.046618" y="740.882979" transform="rotate(-0 366.046618 740.882979)">A0A319E5B9</text>
     </g>
-    <g id="line2d_71">
+    <g id="line2d_73">
      <path d="M 328.246618 752.782979 
 L 344.346618 752.782979 
 L 360.446618 752.782979 
@@ -1106,7 +1131,7 @@ z
    </g>
    <g id="matplotlib.axis_9">
     <g id="xtick_17">
-     <g id="line2d_72">
+     <g id="line2d_74">
       <g>
        <use xlink:href="#m830e1ecacc" x="682.619796" y="896" style="stroke: #000000; stroke-width: 0.75"/>
       </g>
@@ -1116,7 +1141,7 @@ z
      </g>
     </g>
     <g id="xtick_18">
-     <g id="line2d_73">
+     <g id="line2d_75">
       <g>
        <use xlink:href="#m830e1ecacc" x="880.81304" y="896" style="stroke: #000000; stroke-width: 0.75"/>
       </g>
@@ -1128,7 +1153,7 @@ z
    </g>
    <g id="matplotlib.axis_10">
     <g id="ytick_18">
-     <g id="line2d_74">
+     <g id="line2d_76">
       <g>
        <use xlink:href="#m2159be33fc" x="593.432836" y="855.816362" style="stroke: #000000; stroke-width: 0.75"/>
       </g>
@@ -1138,7 +1163,7 @@ z
      </g>
     </g>
     <g id="ytick_19">
-     <g id="line2d_75">
+     <g id="line2d_77">
       <g>
        <use xlink:href="#m2159be33fc" x="593.432836" y="813.838925" style="stroke: #000000; stroke-width: 0.75"/>
       </g>
@@ -1148,7 +1173,7 @@ z
      </g>
     </g>
     <g id="ytick_20">
-     <g id="line2d_76">
+     <g id="line2d_78">
       <g>
        <use xlink:href="#m2159be33fc" x="593.432836" y="771.861488" style="stroke: #000000; stroke-width: 0.75"/>
       </g>
@@ -1158,7 +1183,7 @@ z
      </g>
     </g>
     <g id="ytick_21">
-     <g id="line2d_77">
+     <g id="line2d_79">
       <g>
        <use xlink:href="#m2159be33fc" x="593.432836" y="729.884051" style="stroke: #000000; stroke-width: 0.75"/>
       </g>
@@ -1171,15 +1196,40 @@ z
      <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle" x="534.344555" y="810.787234" transform="rotate(-90 534.344555 810.787234)">GRAVY</text>
     </g>
    </g>
-   <g id="line2d_78">
+   <g id="line2d_80">
     <path d="M 682.619796 860.951899 
 L 880.81304 867.595745 
 " clip-path="url(#peeeb9f5bec)" style="fill: none; stroke: #f7b846; stroke-width: 2; stroke-linecap: round"/>
    </g>
-   <g id="line2d_79">
+   <g id="line2d_81">
+    <defs>
+     <path id="m43105622cb" d="M 0 3.5 
+C 0.928211 3.5 1.81853 3.131218 2.474874 2.474874 
+C 3.131218 1.81853 3.5 0.928211 3.5 0 
+C 3.5 -0.928211 3.131218 -1.81853 2.474874 -2.474874 
+C 1.81853 -3.131218 0.928211 -3.5 0 -3.5 
+C -0.928211 -3.5 -1.81853 -3.131218 -2.474874 -2.474874 
+C -3.131218 -1.81853 -3.5 -0.928211 -3.5 0 
+C -3.5 0.928211 -3.131218 1.81853 -2.474874 2.474874 
+C -1.81853 3.131218 -0.928211 3.5 0 3.5 
+z
+"/>
+    </defs>
+    <g clip-path="url(#peeeb9f5bec)">
+     <use xlink:href="#m43105622cb" x="682.619796" y="860.951899" style="fill: #f7b846"/>
+     <use xlink:href="#m43105622cb" x="880.81304" y="867.595745" style="fill: #f7b846"/>
+    </g>
+   </g>
+   <g id="line2d_82">
     <path d="M 682.619796 858.719057 
 L 880.81304 753.978723 
 " clip-path="url(#peeeb9f5bec)" style="fill: none; stroke-dasharray: 7.4,3.2; stroke-dashoffset: 0; stroke: #f7b846; stroke-width: 2"/>
+   </g>
+   <g id="line2d_83">
+    <g clip-path="url(#peeeb9f5bec)">
+     <use xlink:href="#m43105622cb" x="682.619796" y="858.719057" style="fill: #f7b846"/>
+     <use xlink:href="#m43105622cb" x="880.81304" y="753.978723" style="fill: #f7b846"/>
+    </g>
    </g>
    <g id="patch_52">
     <path d="M 593.432836 896 
@@ -1192,19 +1242,19 @@ L 970 896
 " style="fill: none; stroke: #000000; stroke-width: 0.75; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="publication-number-119">
-    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: end; fill: #43413f" x="666.764336" y="873.305434" transform="rotate(-0 666.764336 873.305434)">-0.51</text>
+    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: end; fill: #43413f" x="666.764336" y="873.305434" transform="rotate(-0 666.764336 873.305434)">−0.51</text>
    </g>
    <g id="publication-number-120">
-    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: start; fill: #43413f" x="896.6685" y="871.553792" transform="rotate(-0 896.6685 871.553792)">-0.53</text>
+    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: start; fill: #43413f" x="896.6685" y="871.553792" transform="rotate(-0 896.6685 871.553792)">−0.53</text>
    </g>
    <g id="publication-number-121">
-    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: end; fill: #43413f" x="666.764336" y="854.281616" transform="rotate(-0 666.764336 854.281616)">-0.51</text>
+    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: end; fill: #43413f" x="666.764336" y="854.281616" transform="rotate(-0 666.764336 854.281616)">−0.51</text>
    </g>
    <g id="publication-number-122">
-    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: start; fill: #43413f" x="896.6685" y="757.93677" transform="rotate(-0 896.6685 757.93677)">-0.26</text>
+    <text style="font-size: 14.5px; font-family: 'Atkinson Hyperlegible Mono'; text-anchor: start; fill: #43413f" x="896.6685" y="757.93677" transform="rotate(-0 896.6685 757.93677)">−0.26</text>
    </g>
    <g id="legend_3">
-    <g id="line2d_80">
+    <g id="line2d_84">
      <path d="M 616.026866 734.932979 
 L 632.126866 734.932979 
 L 648.226866 734.932979 
@@ -1213,7 +1263,7 @@ L 648.226866 734.932979
     <g id="publication-body-147">
      <text style="font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: start; fill: #43413f" x="653.826866" y="740.882979" transform="rotate(-0 653.826866 740.882979)">A0A1L9SY94</text>
     </g>
-    <g id="line2d_81">
+    <g id="line2d_85">
      <path d="M 616.026866 752.782979 
 L 632.126866 752.782979 
 L 648.226866 752.782979 

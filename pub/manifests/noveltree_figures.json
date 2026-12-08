@@ -13,7 +13,7 @@
     "plot_export.py": "75bc75316bed84555ee67627bc671696f2aca91c664a7d84bc0f4c4efcc47904",
     "selection.py": "7ec2b2fdcc31d895dec253446943237b238960730753c942beb8f1861f50e65e",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "c16352ce8dda9cc4742a7eded0e970f1b04a09061f350e6b99f4e2fa23ae4035"
+    "style.py": "c40099c4e984dc31bd3dd025772b513aef130e458042530ad00a77f14a437b62"
   },
   "environment": {
     "arcadia-pycolor": "0.8.0",
@@ -53,7 +53,7 @@
   },
   "noveltree_source_lock_sha256": "9a6581af9f350f4bbe7ed8b587030c25458c68881bcc50cb9a5e6b75d68d731d",
   "schema_version": 1,
-  "shared_style_sha256": "c16352ce8dda9cc4742a7eded0e970f1b04a09061f350e6b99f4e2fa23ae4035",
+  "shared_style_sha256": "c40099c4e984dc31bd3dd025772b513aef130e458042530ad00a77f14a437b62",
   "source_ids": {
     "base": [
       "families",

@@ -8,13 +8,12 @@ import json
 
 import numpy as np
 import pandas as pd
-from arcadia_pycolor import colors as arcadia_colors
 from asp_core.artifacts import sha256
 
 from .fullcontext import PROPERTIES, analyze
 from .plot_export import CONTEXT_TOP_ROW_EXTRA, HEIGHTS, figure_filename, figure_provenance, save
 from .sources import write_json
-from .style import COLORS, arcadia_style
+from .style import BASE_DPI, COLORS, arcadia_style
 
 FIGURE = "domain-full-overview"
 LABELS = {"gravy_kyte_doolittle": "Hydrophobicity (GRAVY)", "isoelectric_point": "pI"}
@@ -29,10 +28,10 @@ CAPTION = (
     "domain tail, pooled over coverage. Gold identifies GRAVY and pink identifies pI in B–E. "
     "D–E, two "
     "quality-checked pairs: a large domain pI contrast that shrinks in the full proteins "
-    "(OG0000419, {pi_identity:.1%} domain sequence identity), and near-identical domain "
+    "({pi_og}, {pi_identity:.1%} domain sequence identity), and near-identical domain "
     "hydrophobicity hiding a full-protein contrast carried by N-terminal sequence outside "
-    "the domain (OG0000419, {gravy_identity:.1%} domain sequence identity); solid and dashed lines "
-    "are the two proteins of each pair. Pair identity is normalized by the shorter domain. "
+    "the domain ({gravy_og}, {gravy_identity:.1%} domain sequence identity). Solid and dashed "
+    "lines identify the proteins in each pair. Pair identity is normalized by the shorter domain. "
     "Full-protein values are recalculated from the original NovelTree sequences. The cohort "
     "excludes domain slices that do not reproduce the saved values."
 )
@@ -69,15 +68,16 @@ def make_figure(root, stats, members, examples):
     )
     colors = {
         "gravy_kyte_doolittle": COLORS["Canary"],
-        "isoelectric_point": str(arcadia_colors.candy),
+        "isoelectric_point": style["property_alt"],
     }
-    fig = plt.figure(figsize=(14, 12.5))
+    canvas_height = HEIGHTS[FIGURE]
+    fig = plt.figure(figsize=(1000 / BASE_DPI, canvas_height / BASE_DPI))
     grid = fig.add_gridspec(3, 4, height_ratios=[1, 1, 1], hspace=0.85, wspace=0.9)
     ax = fig.add_subplot(grid[0, :2])
     ax.hist(members.coverage, bins=np.linspace(0, 1, 21), color=style["nonoutlier"])
     median = float(np.median(members.coverage))
     ax.axvline(median, color=COLORS["Slate"], ls="--", lw=1)
-    ax.text(median + 0.02, ax.get_ylim()[1] * 0.9, f"median {median:.2f}")
+    ax.text(median + 0.02, ax.get_ylim()[1] * 0.9, f"Median {median:.2f}")
     ax.set(
         xlabel="Domain length / full-protein length",
         ylabel="Member-domains",
@@ -190,6 +190,8 @@ def make_figure(root, stats, members, examples):
                 color=colors[key],
                 label=record["accession"],
             )
+            # Mark the measured values; the legend keeps plain line samples.
+            ax.plot([0, 1], values, linestyle="none", marker="o", ms=7, color=colors[key])
             other = next(r for r in example["records"] if r is not record)
             for x, v in zip((0, 1), values, strict=True):
                 partner = other["values"][("domain", "full")[x]][key]
@@ -224,7 +226,6 @@ def make_figure(root, stats, members, examples):
             labelspacing=0.25,
         )
     fig.subplots_adjust(left=0.1, right=0.97, top=0.95, bottom=0.06)
-    canvas_height = HEIGHTS[FIGURE]
     plot_height = canvas_height - CONTEXT_TOP_ROW_EXTRA
     # Inset the plots in the taller top row while preserving their native heights.
     for index, ax in enumerate(fig.axes):
@@ -341,7 +342,9 @@ def render_fullcontext(root, stats, exports, *, members=None):
     encoded = base64.b64encode(svg.read_bytes()).decode()
     caption = CAPTION.format(
         n_members=stats["analyzed"]["members"],
+        pi_og=pi_pair["og"],
         pi_identity=pi_pair["evidence"]["shorter_identity"],
+        gravy_og=context["og"],
         gravy_identity=context["evidence"]["shorter_identity"],
     )
     panel += (

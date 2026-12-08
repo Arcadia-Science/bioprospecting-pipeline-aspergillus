@@ -136,7 +136,10 @@ def make_figures(root):
         FIGURE,
         description=(
             "A shows the density of domain pairs by sequence identity and TM-score. "
-            "B shows mean property similarity by sequence identity in three TM-score bands. "
+            "Circles, squares and triangles mark the TM-score bands at or above 0.8, "
+            "0.5 to below 0.8 and below 0.5. "
+            "B shows mean property similarity by sequence identity in those three bands, "
+            "with the same markers. "
             "C shows each of the six properties and their mean for pairs with TM-score ≥0.8. "
             "Higher positions indicate greater similarity in every panel."
         ),
