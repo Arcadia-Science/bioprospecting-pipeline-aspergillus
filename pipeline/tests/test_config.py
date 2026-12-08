@@ -23,6 +23,11 @@ def test_load_shipped_config_populates_every_field():
     assert isinstance(cfg.local_cache_dir, Path)
     # ~/.cache should be expanded to an absolute path
     assert cfg.local_cache_dir.is_absolute()
+    assert cfg.run.gating.min_domain_members == 10
+    assert cfg.run.gating.max_og_members == 700
+    assert cfg.analysis.filters.length_sd == 2.0
+    assert cfg.analysis.filters.length_pad_aa == 5
+    assert cfg.analysis.thresholds.high_difficulty_z == 1.0
 
 
 def test_explicit_run_id_overrides_auto(tmp_path):
@@ -68,12 +73,13 @@ def test_invalid_mode_raises(tmp_path):
 
 
 @pytest.mark.parametrize("value", [0, -1, 10.9, True])
-def test_invalid_domain_gate_minimum_raises(tmp_path, value):
+@pytest.mark.parametrize("field", ["min_domain_members", "max_og_members"])
+def test_invalid_gating_member_count_raises(tmp_path, field, value):
     base = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
-    base["run"]["gating"]["min_domain_members"] = value
+    base["run"]["gating"][field] = value
     p = tmp_path / "pipeline.yaml"
     p.write_text(yaml.safe_dump(base))
-    with pytest.raises(ValueError, match=r"run\.gating\.min_domain_members"):
+    with pytest.raises(ValueError, match=rf"run\.gating\.{field}"):
         load_config(p)
 
 

@@ -131,17 +131,22 @@ def test_cli_writes_csv(cfg_with_mock_prefix, tmp_path):
 # ---------- size ceiling pre-flight ----------
 
 
-def test_assert_og_sizes_within_limit(monkeypatch):
-    """The pre-flight raises iff some OG exceeds MAX_OG_MEMBERS (700, boundary
-    inclusive). _count_members is mocked (it early-exits at ceiling+1, so the
-    mock caps the same way) — no S3 needed."""
-    sizes = {"OG0000001": 100, "OG0000002": 800, "OG0000003": 700}
-    monkeypatch.setattr(
-        orthogroups,
-        "_count_members",
-        lambda og, cfg, *, ceiling: min(sizes[og], ceiling + 1),
-    )
-    with pytest.raises(ValueError, match="exceed the 700-member ceiling"):
-        orthogroups.assert_og_sizes_within_limit(list(sizes), cfg=None)
-    # 700 is allowed (boundary), 100 too -> no raise.
-    orthogroups.assert_og_sizes_within_limit(["OG0000001", "OG0000003"], cfg=None)
+@pytest.mark.parametrize(("override", "ceiling"), [(None, 700), (3, 3)])
+def test_preflight_uses_configured_og_member_ceiling(tmp_path, override, ceiling):
+    base = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
+    msa_dir = tmp_path / "alignments"
+    msa_dir.mkdir()
+    base["noveltree"]["msa_prefix"] = str(msa_dir)
+    if override is not None:
+        base["run"]["gating"]["max_og_members"] = override
+    config_path = tmp_path / "pipeline.yaml"
+    config_path.write_text(yaml.safe_dump(base))
+    cfg = load_config(config_path)
+    for og, size in (("OG0000001", ceiling), ("OG0000002", ceiling + 1)):
+        (msa_dir / f"{og}_famsa.fa").write_text(
+            "".join(f">protein{index}\nACDE\n" for index in range(size))
+        )
+
+    orthogroups.assert_og_sizes_within_limit(["OG0000001"], cfg)
+    with pytest.raises(ValueError, match=rf"exceed the {ceiling}-member ceiling.*OG0000002"):
+        orthogroups.assert_og_sizes_within_limit(["OG0000001", "OG0000002"], cfg)

@@ -84,10 +84,6 @@ COMPOSITE_WEIGHTS = {
     "one_minus_mean_pid": 1.0,  # lower identity = harder
 }
 
-#: z above which a per-OG composite marks a "high difficulty" alignment (used by
-#: triage as the default cutoff for the `in_high_difficulty_alignment` covariate).
-DEFAULT_HIGH_DIFFICULTY_ZSCORE = 1.0
-
 
 # --------------------------------------------------------------------------- #
 # MSA loading.
@@ -445,7 +441,6 @@ def aggregate_index(
 __all__ = [
     "MODES",
     "COMPOSITE_WEIGHTS",
-    "DEFAULT_HIGH_DIFFICULTY_ZSCORE",
     "load_msa_as_array",
     "column_metrics",
     "longest_run",

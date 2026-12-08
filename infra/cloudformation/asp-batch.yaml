@@ -6,9 +6,8 @@ Description: >-
   validated (single asp-bioutility-queue): Batch bin-packs the 1- and 4-vCPU
   RUN_STEP jobs (see the step_cpus map in nextflow.config) onto shared
   instances, so one compute environment suffices. Config borrows METL's proven
-  spot / x86_64 / price-capacity-optimized settings but is fully asp-specific
-  and reuses the shared ArcadiaEC2Role instance profile + the Batch
-  service-linked role. Author-for-review; deploy with a change set.
+  spot / x86_64 / price-capacity-optimized settings. Uses the supplied EC2
+  instance profile and the Batch service-linked role. Deploy with a change set.
 
 Parameters:
   NamePrefix:
@@ -20,21 +19,15 @@ Parameters:
 
   InstanceProfileArn:
     Type: String
-    Default: arn:aws:iam::943220452459:instance-profile/ArcadiaEC2Role
-    Description: EC2 instance profile the Batch instances assume. ArcadiaEC2Role
-      currently carries AdministratorAccess (see README note) — sufficient for S3,
-      but over-privileged; swap for a scoped profile for least privilege.
+    Description: Full ARN of the EC2 instance profile for the Batch workers.
 
   Subnets:
     Type: List<AWS::EC2::Subnet::Id>
-    Default: subnet-041666ee9e525bfd0,subnet-07b7315a2f8ac11f9
-    Description: Subnets for the compute environment (default VPC public subnets,
-      us-west-1b/1c). Public subnets reach S3/ECR without a NAT gateway.
+    Description: Subnet IDs for the compute environment, with access to S3 and ECR.
 
   SecurityGroupId:
     Type: AWS::EC2::SecurityGroup::Id
-    Default: sg-0f48eac12fafc4f98
-    Description: Security group for the Batch instances (default VPC SG).
+    Description: Security group ID for the Batch workers in the selected VPC.
 
   MaxvCpus:
     Type: Number

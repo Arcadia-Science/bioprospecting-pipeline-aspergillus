@@ -325,18 +325,19 @@ def load_config(
     if not 0 < tiling_min_seed_overlap <= 1:
         raise ValueError("analysis.domain_splitting.tiling_min_seed_overlap must be in (0, 1]")
 
-    try:
-        min_domain_members = int(str(run_raw["gating"]["min_domain_members"]))
-    except ValueError as exc:
-        raise ValueError("run.gating.min_domain_members must be a positive integer") from exc
-    if min_domain_members < 1:
-        raise ValueError("run.gating.min_domain_members must be a positive integer")
+    gating = {}
+    for name in ("min_domain_members", "max_og_members"):
+        error = f"run.gating.{name} must be a positive integer"
+        try:
+            count = int(str(run_raw["gating"][name]))
+        except ValueError as exc:
+            raise ValueError(error) from exc
+        if count < 1:
+            raise ValueError(error)
+        gating[name] = count
     run_cfg = RunConfig(
         supersplit=bool(run_raw["supersplit"]),
-        gating=GatingConfig(
-            min_domain_members=min_domain_members,
-            max_og_members=int(run_raw["gating"]["max_og_members"]),
-        ),
+        gating=GatingConfig(**gating),
     )
     analysis_cfg = AnalysisConfig(
         domain_splitting=DomainSplittingConfig(

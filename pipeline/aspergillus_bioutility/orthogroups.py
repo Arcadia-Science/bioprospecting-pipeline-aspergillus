@@ -35,12 +35,6 @@ logger = logging.getLogger(__name__)
 
 OG_RE = re.compile(r"^OG\d{7}$")
 
-#: Hard per-OG member ceiling. Above this the all-vs-all TM-align (O(N^2)) is
-#: intractable on a single spot task (the largest OG, ~1969 members, is ~16 h
-#: at 4 vCPU and would be spot-reclaimed mid-run). The orchestrator asserts this
-#: BEFORE any per-OG task runs, so an accidental full-corpus / mis-specified list
-#: fails fast instead of after hours. Hardcoded for now — joins the config sweep.
-MAX_OG_MEMBERS = 700
 # NovelTree filenames look like `OG#######.fa` or `OG#######_<tool>.fa`
 # (e.g. OG0002186_famsa.fa). Capture the OG identifier itself.
 _OG_FILENAME_RE = re.compile(r"^(OG\d{7})(?:_[A-Za-z0-9]+)?\.fa$")
@@ -194,15 +188,17 @@ def _count_members(og: str, cfg: Config, *, ceiling: int) -> int:
 
 
 def assert_og_sizes_within_limit(
-    ogs: list[str], cfg: Config, *, max_members: int = MAX_OG_MEMBERS
+    ogs: list[str], cfg: Config, *, max_members: int | None = None
 ) -> None:
-    """Pre-flight guard: raise ``ValueError`` if ANY OG exceeds `max_members`.
+    """Raise if an OG exceeds the configured ceiling or an explicit `max_members`.
 
     Called by the orchestrator's RESOLVE_OGS (the root task) before the per-OG
     DAG, so an oversized OG — whose O(N^2) all-vs-all TM-align is intractable on
     a single spot task — aborts the whole run up front rather than after hours of
     partial work. Member counts are read in parallel with an early exit at the
     ceiling, so the check is cheap even on the full corpus."""
+    if max_members is None:
+        max_members = cfg.run.gating.max_og_members
     over: dict[str, int] = {}
     with ThreadPoolExecutor(max_workers=16) as ex:
         futures = {ex.submit(_count_members, og, cfg, ceiling=max_members): og for og in ogs}
@@ -215,7 +211,7 @@ def assert_og_sizes_within_limit(
             f"{len(over)} orthogroup(s) exceed the {max_members}-member ceiling and "
             f"cannot be run (all-vs-all TM-align is O(N^2) and intractable for them on "
             f"a single task): {listed}. Remove them from the OG list, or raise "
-            f"MAX_OG_MEMBERS deliberately if you have a plan for the O(N^2) cost."
+            "run.gating.max_og_members in pipeline.yaml if the larger cases fit your resources."
         )
 
 
