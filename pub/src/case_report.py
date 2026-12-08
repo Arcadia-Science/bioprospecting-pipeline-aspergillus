@@ -29,8 +29,9 @@ from .sources import cache_path, verify, write_json
 
 CAPTION = (
     "A–C, position of each domain cohort member on the three screens' raw statistics. "
-    "The focal protein’s original modified z-score for physicochemistry and rescaled modified "
-    "z-scores for evolutionary distance and structure appear above the lime squares. "
+    "The focal protein’s original modified <i>z</i>-score for physicochemistry and rescaled "
+    "modified <i>z</i>-scores for evolutionary distance and structure appear above the "
+    "lime squares. "
     "The flag threshold is 3.5. Blue rings mark every member flagged in each screen. "
     "Vertical offsets separate points for readability. The black circle marks the unusually "
     "long protein (A0A5N5WFZ2), which also flags in all three screens. Four more members "
@@ -81,7 +82,7 @@ def worked_property_details(root, stats):
         + html_table(
             ["Property", "Units", "Paired n", "Domain range", "Whole-protein range", "SHAP share"],
             rows,
-        )
+        ).replace(">Paired n</th>", ">Paired <i>n</i></th>")
         + "</details>"
     )
 
@@ -158,7 +159,9 @@ def panel(root, stats, exports):
         out += "<p>Functional identity is not assigned from an outlier designation or CATH label. "
         out += "The exported sequences define proposed constructs; the values are predictions, "
         out += "not measurements of activity, stability, solubility or utility.</p>"
-    out += figure_panel(root, FIGURE, html.escape(CAPTION) + worked_property_details(root, stats))
+    out += figure_panel(root, FIGURE, CAPTION + worked_property_details(root, stats))
+    out = out.replace(">P / E / S rescaled z</th>", ">P / E / S rescaled <i>z</i></th>")
+    out = out.replace(">Domain z</th>", ">Domain <i>z</i></th>")
     out += "<details><summary>Selection, comparison definitions and denominators</summary>"
     out += html_table(["Definition", "Rule"], [[k, v] for k, v in stats["definitions"].items()])
     out += html_table(
@@ -186,7 +189,7 @@ def panel(root, stats, exports):
     out += html_table(
         ["Property", "Units", "Definition"],
         [[f["label"], f["unit"], f["description"]] for f in feature_definitions()],
-    )
+    ).replace("large z-scores", "large <i>z</i>-scores")
     out += "</details><p>Downloads remain local to this HTML. The member ledger records all three "
     out += "screen scores and warnings. Property CSVs preserve missing values and explicitly name "
     out += "the physicochemical-only pipeline flag; cohort JSON retains "

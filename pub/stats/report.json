@@ -837,7 +837,7 @@
       },
       "label": "Figure 4",
       "main": true,
-      "manifest_sha256": "403f4346616b514b1fb2df5b88ffb462ddc9dc75950479429a911cd866d1f832",
+      "manifest_sha256": "f04b81ea4a6893c14502015faf3d7fab501158ccf1ddb8f4795e676221efb2ea",
       "stage": "outlier"
     },
     {
@@ -858,7 +858,7 @@
       },
       "label": "Figure 5",
       "main": true,
-      "manifest_sha256": "4358a537edd73ffea0bf7206e54f2e4c7c35cc0e614240d4ba16a52ff5e89b08",
+      "manifest_sha256": "f883377241b7e38b15d7a8ad9c1a73740ce7006917ff7647246d9ab1b84d015f",
       "stage": "case"
     },
     {
