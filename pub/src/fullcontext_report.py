@@ -174,7 +174,7 @@ def make_figure(root, stats, members, examples):
     pi_pair, context = examples
     for col, (example, key, unit) in enumerate(
         [
-            (pi_pair, "isoelectric_point", "Predicted pI"),
+            (pi_pair, "isoelectric_point", "Predicted pI (pH units)"),
             (context, "gravy_kyte_doolittle", "GRAVY"),
         ]
     ):

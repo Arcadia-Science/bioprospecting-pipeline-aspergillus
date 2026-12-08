@@ -8,7 +8,7 @@
     "plot_export.py": "5cae20814cdcff53e49b93b2ecdea47376317dc184365080910a40f2121faeb6",
     "repeated_taxa.py": "4ddb13e35b3803825f47079fe5f306e985e7e0adc51317c650b877f5dae4f600",
     "repeated_taxa_pilot.py": "ba98129af9c98493ed06d6067ad3ac8289a0c1c49524ffc074e0ed291720dc00",
-    "repeated_taxa_report.py": "c48eccccc70296e2acdb4f05e720d4f1c8410211d63e398bdc08cac4d6a67db3",
+    "repeated_taxa_report.py": "dfdbf210aefd2f3e95577f05b9fea57424631007f2f6becd5b6e628d4b0f22ba",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
     "style.py": "ab106c1308cc9539ac311b22107b8cd451d7c8ab316832a105f01d429b7ba7ad"
   },
@@ -27,16 +27,16 @@
   },
   "figure_files": {
     "AGREEMENT.pdf": {
-      "bytes": 99134,
-      "sha256": "3ef60eb7498ac873f3c4a92bccde807af8abd4ada71f630affb6b496fc9522d7"
+      "bytes": 98761,
+      "sha256": "c89e69999bb82e12d413855d49d8d0f9ab2bec8dc2b485d77518b6e8f3565b02"
     },
     "AGREEMENT.png": {
-      "bytes": 72965,
-      "sha256": "019ab13df708c131ee9621e827db22ee4450435837173f7813e7cad7e16d4790"
+      "bytes": 72176,
+      "sha256": "c1bd671f07983a80aafca39855a4011cb21c87b8661b337072e953d1e70c0772"
     },
     "AGREEMENT.svg": {
-      "bytes": 121983,
-      "sha256": "5dc685fe75e3e428318a07513ba1ced4e5e6a6440acefc64fcee6ffa1bb61c3b"
+      "bytes": 121751,
+      "sha256": "862ce3a4b2555ed9dcad7fa05158f3f5456bc30f9a26dbb59154d6303b0a58ca"
     }
   },
   "font_sha256": {

@@ -32,6 +32,7 @@ def agreement_caption(stats):
     return (
         "Rows show the assemblies used out of those sampled and the number of distinct proteins. "
         "Filled grey markers show domain values and hollow markers show full-protein values. "
+        "GRAVY differences and ranges are unitless. "
         "Circles denote within-species comparisons, squares denote the same-section "
         "between-species reference, and triangles denote all eligible group members. "
         f"The matched comparison includes {counts}. "
@@ -115,7 +116,7 @@ def draw_agreement(fig, stats, style):
             zip(
                 PROPERTIES[:2],
                 PROPERTIES[2:],
-                ("Hydropathy (GRAVY)\n(unitless)", "pH at zero net charge\n(pI, pH units)"),
+                ("Hydropathy (GRAVY)", "pH at zero net charge\n(pI, pH units)"),
                 strict=True,
             )
         ):

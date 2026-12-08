@@ -865,21 +865,21 @@
       "asset": "domain-full-overview",
       "files": {
         "CONTEXT.pdf": {
-          "bytes": 92127,
-          "sha256": "bce0e606035d6e73626ab6ed825b318fa557584990e7f329827ed4aaf599e63a"
+          "bytes": 92251,
+          "sha256": "5c2d426b5d73332150650c3ebf08cbb0807dc8bbed55950147dd160555b57595"
         },
         "CONTEXT.png": {
-          "bytes": 101739,
-          "sha256": "9abdfb6b8896c5d9f2f32326f47b1b660036c959dd7526115a20f3c4bb945505"
+          "bytes": 102800,
+          "sha256": "c19df0f293eebea051d1a0ea7edae09d91bfe0f74d301f915e64697b0d0591a1"
         },
         "CONTEXT.svg": {
-          "bytes": 119520,
-          "sha256": "3d64c7b7e1ca77778dd2c98d957cccf8805ecc05cf6649c7ef862b83c736e67d"
+          "bytes": 119531,
+          "sha256": "9664a7ed03bf87bd3f45acde4104e49b46b0bdabbcefd85d77d607fa1972dd6e"
         }
       },
       "label": "Figure 6",
       "main": true,
-      "manifest_sha256": "041816a35d9a8d75880c2985c7eb50fa3cc2599de7408a0fc0c959f43c42507d",
+      "manifest_sha256": "0e4a05e747a18b47a7ea0e1bda13c8a00b06dbd574b108d714d514e54b1ec27d",
       "stage": "fullcontext"
     },
     {
@@ -907,21 +907,21 @@
       "asset": "repeated-taxa-agreement",
       "files": {
         "AGREEMENT.pdf": {
-          "bytes": 99134,
-          "sha256": "3ef60eb7498ac873f3c4a92bccde807af8abd4ada71f630affb6b496fc9522d7"
+          "bytes": 98761,
+          "sha256": "c89e69999bb82e12d413855d49d8d0f9ab2bec8dc2b485d77518b6e8f3565b02"
         },
         "AGREEMENT.png": {
-          "bytes": 72965,
-          "sha256": "019ab13df708c131ee9621e827db22ee4450435837173f7813e7cad7e16d4790"
+          "bytes": 72176,
+          "sha256": "c1bd671f07983a80aafca39855a4011cb21c87b8661b337072e953d1e70c0772"
         },
         "AGREEMENT.svg": {
-          "bytes": 121983,
-          "sha256": "5dc685fe75e3e428318a07513ba1ced4e5e6a6440acefc64fcee6ffa1bb61c3b"
+          "bytes": 121751,
+          "sha256": "862ce3a4b2555ed9dcad7fa05158f3f5456bc30f9a26dbb59154d6303b0a58ca"
         }
       },
       "label": "Figure 8",
       "main": true,
-      "manifest_sha256": "3077c49b03ed6287f004985c24ba4733d0c26b13e4ac92e405cf81d4b987541d",
+      "manifest_sha256": "9d407a66778e4f1e57cc930b6dc0b31ea1e40bf7fd7be8c983f6b1bf2583f27c",
       "stage": "repeatedtaxa"
     }
   ],

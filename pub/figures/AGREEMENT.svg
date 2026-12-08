@@ -211,8 +211,7 @@ L 0 5
      </g>
     </g>
     <g id="publication-body-57">
-     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'" transform="translate(340.8625 469.500937)">Hydropathy (GRAVY)</text>
-     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'" transform="translate(379.317578 485.034844)">(unitless)</text>
+     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle" x="410.5" y="469.500937" transform="rotate(-0 410.5 469.500937)">Hydropathy (GRAVY)</text>
     </g>
    </g>
    <g id="matplotlib.axis_2"/>
@@ -691,8 +690,7 @@ Q 722.518383 399.4375 763.203779 399.4375
      </g>
     </g>
     <g id="publication-body-103">
-     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'" transform="translate(670.8625 469.500937)">Hydropathy (GRAVY)</text>
-     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'" transform="translate(709.317578 485.034844)">(unitless)</text>
+     <text style="font-weight: 500; font-size: 15px; font-family: 'Atkinson Hyperlegible Next'; text-anchor: middle" x="740.5" y="469.500937" transform="rotate(-0 740.5 469.500937)">Hydropathy (GRAVY)</text>
     </g>
    </g>
    <g id="matplotlib.axis_6"/>
