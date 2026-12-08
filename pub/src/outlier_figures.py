@@ -9,9 +9,10 @@ from asp_core.features import PHYS_DRIVER_FEATURES, PROPERTY_CLASS
 from .coverage import LABELS
 from .outliers import MODALITIES
 from .plot_export import save
-from .style import arcadia_style
+from .style import COLORS, arcadia_style
 
 FIGURE = "screens-overview"
+SCREEN_INITIALS = ("P", "E", "S")
 PROPERTY_GROUPS = (
     ("Charge and\nelectrostatics", ("charge",)),
     ("Hydropathy", ("hydrophobicity",)),
@@ -42,7 +43,6 @@ def plot_property_deviations(ax, label_ax, data, style):
     from matplotlib.ticker import FuncFormatter
 
     label_ax.set_xlim(0, 1)
-    label_ax._publication_panel_letter = "C"
     label_ax.set_axis_off()
     rows = []
     position = 0.0
@@ -61,13 +61,13 @@ def plot_property_deviations(ax, label_ax, data, style):
                 position += 1
         last = position - 1
         label_ax.plot(
-            [0.345, 0.325, 0.325, 0.345],
+            [0.355, 0.335, 0.335, 0.355],
             [first - 0.35, first - 0.35, last + 0.35, last + 0.35],
             color=style["neutral_mid"],
             linewidth=1.1,
         )
         label_ax.text(
-            0.29,
+            0.327,
             (first + last) / 2,
             heading,
             ha="right",
@@ -77,8 +77,8 @@ def plot_property_deviations(ax, label_ax, data, style):
         position += 0.5
 
     for direction, sign, color, label in (
-        ("low", -1, style["low"], "Low (z ≤ −2)"),
-        ("high", 1, style["high"], "High (z ≥ 2)"),
+        ("low", -1, COLORS["Mars"], "Low ($z$ ≤ −2)"),
+        ("high", 1, style["high"], "High ($z$ ≥ 2)"),
     ):
         ax.barh(
             [position for position, _ in rows],
@@ -126,12 +126,14 @@ def make_outlier_figure(directory: Path, stats: dict) -> list[Path]:
         top=0.93,
         bottom=0.175,
         wspace=0.07,
-        hspace=0.4,
+        hspace=0.52,
     )
     rates = fig.add_subplot(grid[0, 0])
-    rates._publication_panel_letter = "A"
     combos = fig.add_subplot(grid[1, 0])
-    combos._publication_panel_letter = "B"
+    left, bottom, width, height = rates.get_position().bounds
+    rates.set_position([left + 0.034, bottom + 0.011, width - 0.054, height - 0.011])
+    left, bottom, width, height = combos.get_position().bounds
+    combos.set_position([left - 0.032, bottom, width + 0.012, height])
     deviations = fig.add_subplot(grid[:, 2])
     deviation_labels = fig.add_subplot(grid[:, 1], sharey=deviations)
     for i, m in enumerate(MODALITIES):
@@ -141,7 +143,9 @@ def make_outlier_figure(directory: Path, stats: dict) -> list[Path]:
         rates.text(percent(n, d) + 0.25, i, f"{n:,} / {d:,}", va="center")
     rates.set(
         yticks=range(3),
-        yticklabels=[LABELS[m] for m in MODALITIES],
+        yticklabels=[
+            f"{LABELS[m]} ({letter})" for m, letter in zip(MODALITIES, SCREEN_INITIALS, strict=True)
+        ],
         xlabel="Flagged member-domains (%)",
         xlim=(
             0,
@@ -151,7 +155,7 @@ def make_outlier_figure(directory: Path, stats: dict) -> list[Path]:
                 )
                 for m in MODALITIES
             )
-            * 1.9,
+            * 2.05,
         ),
     )
     rates.invert_yaxis()
@@ -166,14 +170,14 @@ def make_outlier_figure(directory: Path, stats: dict) -> list[Path]:
     combos.set_xticks(
         range(7),
         labels=[
-            "+".join(k for k, bit in zip(["P", "E", "S"], p, strict=True) if bit == "1")
+            "+".join(k for k, bit in zip(SCREEN_INITIALS, p, strict=True) if bit == "1")
             for p in patterns
         ],
         rotation=45,
         ha="right",
         rotation_mode="anchor",
     )
-    combos.set(ylabel="Flagged member-domains", xlabel="Screens flagging the member-domain")
+    combos.set(ylabel="Flagged member-domains", xlabel="Flagging screens")
     combos.yaxis.set_major_formatter(comma)
     combos.tick_params(axis="x", labelsize=13)
     combos.margins(y=0.15)

@@ -8,11 +8,18 @@ import xml.etree.ElementTree as ET
 import pytest
 from arcadia_pycolor import colors
 from arcadia_pycolor.style_defaults import ARCADIA_MATPLOTLIB_RC_PARAMS
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw
 
 from pub.src import style
 from pub.src.pair_sources import selection_manifest
-from pub.src.plot_export import figure_filename, save
+from pub.src.plot_export import (
+    HEIGHTS,
+    LETTER_INSET,
+    PANEL_BACKGROUNDS,
+    WIDTHS,
+    figure_filename,
+    save,
+)
 
 
 def test_bundled_assets_match_recorded_sources():
@@ -108,7 +115,7 @@ def test_numeric_roles():
     assert not style.numeric_label("Domain 1")
 
 
-def test_registered_exports_have_native_editable_opaque_canvases():
+def test_registered_exports_have_native_editable_canvases():
     root = style.ROOT
     ns = {"s": "http://www.w3.org/2000/svg"}
     for record in json.loads((root / "config/report.json").read_text())["figures"]:
@@ -118,14 +125,32 @@ def test_registered_exports_have_native_editable_opaque_canvases():
         }
         svg = ET.parse(paths["svg"]).getroot()
         width, height = (float(svg.attrib[k].removesuffix("pt")) for k in ("width", "height"))
-        assert width in (490, 1000), record["asset"]
-        assert height < 1200, record["asset"]
+        assert width == WIDTHS.get(record["asset"], 1000), record["asset"]
+        assert height == HEIGHTS[record["asset"]], record["asset"]
         assert svg.findall(".//s:text", ns), record["asset"]
         assert svg.find("s:title", ns) is not None
         assert svg.find("s:desc", ns) is not None
         png = Image.open(paths["png"]).convert("RGBA")
         assert png.size == (width, height), record["asset"]
-        assert png.getchannel("A").getextrema() == (255, 255), record["asset"]
+        alpha = png.getchannel("A")
+        if panels := PANEL_BACKGROUNDS.get(record["asset"]):
+            gutters = Image.new("L", png.size, 255)
+            draw = ImageDraw.Draw(gutters)
+            for _, left, top, right, bottom in panels:
+                draw.rectangle((left, top, right - 1, bottom - 1), fill=0)
+            assert ImageChops.multiply(alpha, gutters).getbbox() is None, record["asset"]
+            assert ImageChops.lighter(alpha, gutters).getextrema() == (255, 255), record["asset"]
+        else:
+            assert alpha.getextrema() == (255, 255), record["asset"]
+        letters = {
+            node.text: float(node.attrib["x"])
+            for group in svg.findall(".//s:g", ns)
+            if group.get("id", "").startswith("publication-panel-")
+            for node in group.findall("s:text", ns)
+        }
+        assert letters == {
+            letter: left + LETTER_INSET[0] for letter, left, *_ in panels or () if letter
+        }, record["asset"]
         assert png.getpixel((0, 0)) == (254, 247, 241, 255), record["asset"]
         pdf = paths["pdf"].read_bytes()
         box = re.search(rb"/MediaBox\s*\[([^]]+)\]", pdf)

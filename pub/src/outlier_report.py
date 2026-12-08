@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 import gzip
-import html
 import importlib.metadata
 import inspect
 import json
@@ -169,7 +168,7 @@ def render_outliers(root, stats, *, redraw=False):
     panel = '<section id="outliers"><h2>Outlier landscape</h2>'
     panel += (
         "<p>These are descriptive screens for unusual domains, not significance tests "
-        "or validated biochemical differences. A flag means a finite modified z ≥3.5. "
+        "or validated biochemical differences. A flag means a finite modified <i>z</i> ≥3.5. "
         "Evolutionary and structural scores use the saved rescaled basis; physicochemical "
         "scores are unchanged by this choice. Each screen has its own eligible population.</p>"
     )
@@ -211,17 +210,17 @@ def render_outliers(root, stats, *, redraw=False):
         'The exclusive overlap plot uses only jointly scored memberships.</p>'
     )
     caption = (
-        "A, flagged / scored member-domains for each screen (modified z ≥3.5; rescaled basis for "
-        "evolutionary and structural scores). B, exclusive flag combinations among the "
+        "A, flagged / scored member-domains for each screen (modified <i>z</i> ≥3.5; rescaled "
+        "basis for evolutionary and structural scores). B, exclusive flag combinations among the "
         "member-domains scored by all three screens; P, physicochemical; E, evolutionary "
         "distance; S, structural. C, among physicochemically flagged domains, the percentage "
-        "with each standardized model-input feature at z ≤ −2 (left) or z ≥ 2 (right) relative "
-        "to the domain group, after median imputation; denominators exclude unavailable or "
-        "constant features. Brackets group related properties. Each bar represents "
+        "with each standardized model-input feature at <i>z</i> ≤ −2 (left) or <i>z</i> ≥ 2 "
+        "(right) relative to the domain group, after median imputation; denominators exclude "
+        "unavailable or constant features. Brackets group related properties. Each bar represents "
         "a single feature. Motif density, cysteine content and the instability index are "
         "computational proxies."
     )
-    panel += figure_panel(root, FIGURE, html.escape(caption))
+    panel += figure_panel(root, FIGURE, caption)
     panel += "<details><summary>Overlap and eligible group-size denominators</summary>"
     panel += html_table(
         ["P/E/S flags", "Jointly scored", "Partially scored (missing ≠ negative)"],

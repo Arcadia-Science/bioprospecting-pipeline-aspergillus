@@ -8,8 +8,8 @@ import numpy as np
 import pandas as pd
 from arcadia_pycolor import colors as arcadia_colors
 
-from .plot_export import save
-from .style import arcadia_style, positive_count_colormap
+from .plot_export import HEIGHTS, save
+from .style import BASE_DPI, BODY_FONT, arcadia_style, positive_count_colormap
 
 FIGURE = "dataset-overview"
 CAPTION = (
@@ -65,17 +65,18 @@ def make_overview(root, coverage):
     ):
         raise ValueError("Family-size export differs from NovelTree statistics")
     n_species = novel["species"]
-    fig = plt.figure(figsize=(14, 14))
+    height = HEIGHTS[FIGURE]
+    fig = plt.figure(figsize=(1000 / BASE_DPI, height / BASE_DPI))
     grid = fig.add_gridspec(
         3,
         2,
         height_ratios=[1.2, 0.73, 1.12],
-        hspace=0.46,
-        wspace=0.28,
+        hspace=0.49,
+        wspace=0.33,
         left=0.1,
         right=0.97,
-        top=0.96,
-        bottom=0.12,
+        top=1 - 40 / height,
+        bottom=1 - 880 / height,
     )
     xmax = n_species + 0.5
     ymax = float(sizes.proteins.max()) * 1.15
@@ -92,6 +93,8 @@ def make_overview(root, coverage):
         ]
     ):
         ax = fig.add_subplot(grid[0, col])
+        left, bottom, width, height = ax.get_position().bounds
+        ax.set_position([left + 0.012, bottom + 0.010, width - 0.024, height - 0.010])
         x, y = sizes.species[mask], sizes.proteins[mask]
         dots = ax.hexbin(
             x,
@@ -119,14 +122,16 @@ def make_overview(root, coverage):
             ylim=(1.5, ymax),
             xlabel="Input proteomes in family",
             ylabel="Proteins in family",
-            title=f"{'AB'[col]}  {title} (n = {len(x):,})",
         )
+        ax.set_title(rf"{title} ($\mathbfit{{n}}$ = {len(x):,})")
         ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
         hexes.append((ax, dots))
     for ax, dots in hexes:
         dots.set_norm(norm)
         fig.colorbar(dots, ax=ax, shrink=0.8, pad=0.025, label="Families per hexagon")
     ax = fig.add_subplot(grid[1, :])
+    left, bottom, width, height = ax.get_position().bounds
+    ax.set_position([left, bottom + 0.008, width, height - 0.008])
     # Side-by-side bars per category; each cohort's four bars sum to 100%.
     categories = [
         ("single_copy_all_species", f"Single copy,\nall {n_species} proteomes"),
@@ -157,8 +162,13 @@ def make_overview(root, coverage):
         yticks=[0, 20, 40, 60],
         ylabel="Families (%)",
     )
-    ax._publication_panel_letter = "C"
-    ax.legend(frameon=False, loc="upper left", fontsize=13)
+    legend_inset = 15
+    ax.legend(
+        loc="upper left",
+        bbox_to_anchor=(legend_inset / (1000 * ax.get_position().width), 1),
+        borderaxespad=0,
+        frameon=False,
+    )
     hist = coverage["histograms"]
     gate = coverage["gate_minimum_members"]
     totals = coverage["family_domains"]
@@ -181,8 +191,12 @@ def make_overview(root, coverage):
     below = edges[:-1] < gate
     not_screened = totals["assigned"] - totals["screenable"]
     for mask, color, label in (
-        (below, style["nonoutlier"], f"Below carrier threshold (n = {not_screened:,})"),
-        (~below, style["neutral_dark"], f"Meets carrier threshold (n = {totals['screenable']:,})"),
+        (below, style["nonoutlier"], f"Below carrier threshold ($n$ = {not_screened:,})"),
+        (
+            ~below,
+            style["neutral_dark"],
+            f"Meets carrier threshold ($n$ = {totals['screenable']:,})",
+        ),
     ):
         ax.bar(
             edges[:-1][mask],
@@ -194,8 +208,11 @@ def make_overview(root, coverage):
             linewidth=0.6,
             label=label,
         )
+    peak = int(counts.max())
+    legend_headroom = 1.5
     ax.axvline(
         gate,
+        ymax=1 / legend_headroom,
         color=style["neutral_dark"],
         linestyle="--",
         linewidth=1.2,
@@ -204,15 +221,15 @@ def make_overview(root, coverage):
     ax.set(
         xscale="log",
         xlim=(0.9, edges[-1]),
+        ylim=(0, peak * legend_headroom),
         xlabel="Proteins in the family carrying the domain",
         ylabel="Domains, counted per family",
     )
-    ax._publication_panel_letter = "D"
     ax.xaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
     ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
     ax.legend(
         loc="upper left",
-        bbox_to_anchor=(0, -0.19),
+        bbox_to_anchor=(legend_inset / (1000 * ax.get_position().width), 1),
         borderaxespad=0,
         frameon=False,
     )
@@ -238,19 +255,11 @@ def make_overview(root, coverage):
         xticks=[0, 25, 50, 75, 100],
         yticks=positions,
         yticklabels=[f"{k}+" if k == cap else f"{k}" for k in keys],
-        xlabel="Proteins with a repeated CATH assignment label (%)",
+        xlabel="Repeated CATH label (% of proteins)",
         ylabel="Assigned domains per protein",
     )
-    ax._publication_panel_letter = "E"
     ax.spines["bottom"].set_bounds(0, 100)
-    ax.text(
-        0,
-        -0.22,
-        "A label repeats when the same CATH label\noccurs on at least two domains of one protein.",
-        transform=ax.transAxes,
-        va="top",
-        fontsize=13,
-    )
-    files = save(fig, root / "figures", FIGURE)
+    with plt.rc_context({"mathtext.bfit": f"{BODY_FONT}:style=italic:weight=medium"}):
+        files = save(fig, root / "figures", FIGURE)
     plt.close(fig)
     return files

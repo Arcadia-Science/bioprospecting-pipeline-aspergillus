@@ -4,12 +4,12 @@
     "cohort_sources.py": "0da5e9177ace531d44c494f286a188c1eff7c48f0b55293bee33d255d93f48c9",
     "coverage_sources.py": "3849c78a96c260b5fd61392e4b8e1ef7f0600dcc44e3c3e5392b7ec153380d03",
     "fullcontext.py": "e0117f29242caf6ad9d2439ab4f8a4e59f4e11697247903717259742ceffc95d",
-    "fullcontext_report.py": "356819d84bbb3d3cf80729ddffacb51e7569e672b7df3cbacf7e2a71058f4cfe",
+    "fullcontext_report.py": "6ec7445e5e966a8a6f29af88ed73e73f9e9cde894d67262a4b09772aad1906fc",
     "fullcontext_sources.py": "92462a2138cd28d7257034f8ada58616e5538bf012768c949f0cb34cc3ae0088",
     "outliers.py": "d57b35d6e12f3322e16473f44e0b5f6b84e7293a494d979091ba037be8441d50",
-    "plot_export.py": "1f0bbb6b60737af888ee22da81f63a4180c5120d866cedbd1acb8e4dd4848304",
+    "plot_export.py": "75bc75316bed84555ee67627bc671696f2aca91c664a7d84bc0f4c4efcc47904",
     "sources.py": "c6e2eaabdb2ed76a0d10a475959d81b0a8f05e74f62d93dd25d96c03e6b4318b",
-    "style.py": "e9c398d65baabbdbe4fd4658540b4aefc43141bf2ef76f910303ecd94ae8af28"
+    "style.py": "c16352ce8dda9cc4742a7eded0e970f1b04a09061f350e6b99f4e2fa23ae4035"
   },
   "config_sha256": "7dfbbd2d767229b85935ece6361374fbd7427efdfc43fda645d48bb530931719",
   "environment": {
@@ -28,24 +28,27 @@
   },
   "figure_files": {
     "CONTEXT.pdf": {
-      "bytes": 97158,
-      "sha256": "11680d14c468210cc7cbc106309cc4730936c2f4de31407bbd218f369516ec32"
+      "bytes": 92251,
+      "sha256": "5c2d426b5d73332150650c3ebf08cbb0807dc8bbed55950147dd160555b57595"
     },
     "CONTEXT.png": {
-      "bytes": 104494,
-      "sha256": "09b622506afd42e03e917bfb9e1a64dcf63bdceba66a180f2f3ce46f75b6fec5"
+      "bytes": 102800,
+      "sha256": "c19df0f293eebea051d1a0ea7edae09d91bfe0f74d301f915e64697b0d0591a1"
     },
     "CONTEXT.svg": {
-      "bytes": 119207,
-      "sha256": "03c36e139f24e5960683ad8be2ddfa1e7732e7ccc2177d2a96418ef491643e99"
+      "bytes": 119531,
+      "sha256": "9664a7ed03bf87bd3f45acde4104e49b46b0bdabbcefd85d77d607fa1972dd6e"
     }
   },
   "font_sha256": {
     "AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "AtkinsonHyperlegibleNext-ExtraLight.ttf": "6d04fe8bddde80936f06fefb72502c4742d9ade2572ec51639a163a8262fd27e",
     "AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
     "AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
+    "AtkinsonHyperlegibleNext-MediumItalic.ttf": "58026f1fb817f280b39c0c0e6a5e3f36212d7e6cb7eed7c666b96796862eb0da",
     "AtkinsonHyperlegibleNext-Regular.ttf": "60f8c1a1b2e7da47ff7af95c3e5b5b1232ca5b3771e93eb587784f08fb1e6650",
-    "AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6"
+    "AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6",
+    "AtkinsonHyperlegibleNext-SemiBoldItalic.ttf": "0e2a7f3ae495977508d8a8c89faddfd820476eb4e30cd9190e765fb866907f51"
   },
   "inputs": {
     "cohort_config": "ed994e30260c5befcccf1ebc91540878491efade6fb001de03fec726a3784270",
@@ -56,17 +59,20 @@
     "pairs_stats": "75f8e1840e538bc1ef23801e4e50f115ee7680ae851d195cda4c4bd2eb7eddd5"
   },
   "schema_version": 1,
-  "shared_style_sha256": "e9c398d65baabbdbe4fd4658540b4aefc43141bf2ef76f910303ecd94ae8af28",
+  "shared_style_sha256": "c16352ce8dda9cc4742a7eded0e970f1b04a09061f350e6b99f4e2fa23ae4035",
   "stats_sha256": "b0c3338d9767fa379f6f761dbc04d98e2110cfa2de06d569af62861cfd4cce4d",
   "style_assets": {
     "fonts/AtkinsonHyperlegibleMono-Regular.ttf": "1fa5ab6722f8659394154fb1e68389a70f6b5468311dbac2450cd254e5ebf9a2",
+    "fonts/AtkinsonHyperlegibleNext-ExtraLight.ttf": "6d04fe8bddde80936f06fefb72502c4742d9ade2572ec51639a163a8262fd27e",
     "fonts/AtkinsonHyperlegibleNext-Italic.ttf": "b3afbc14be6529a2bc8a84981fa70805623cdfe17bcb825bc8282c1b99440360",
     "fonts/AtkinsonHyperlegibleNext-Medium.ttf": "37e5e7fbcb98af0cd70471fa50d87fc1b30971ec090b9e6183caabdbd9fb05c0",
+    "fonts/AtkinsonHyperlegibleNext-MediumItalic.ttf": "58026f1fb817f280b39c0c0e6a5e3f36212d7e6cb7eed7c666b96796862eb0da",
     "fonts/AtkinsonHyperlegibleNext-Regular.ttf": "60f8c1a1b2e7da47ff7af95c3e5b5b1232ca5b3771e93eb587784f08fb1e6650",
     "fonts/AtkinsonHyperlegibleNext-SemiBold.ttf": "896483629d2c885e6786284a65b07e85ef1a56ed56945e34194ccd579d5bdad6",
+    "fonts/AtkinsonHyperlegibleNext-SemiBoldItalic.ttf": "0e2a7f3ae495977508d8a8c89faddfd820476eb4e30cd9190e765fb866907f51",
     "fonts/OFL-Mono.txt": "4f2d9c2617f8a01f148001470d0d5ce990a44bf3e5f9538e954e7939ebe3c4d0",
     "fonts/OFL-Next.txt": "b5b7a8bc1e0e92be9b64abd8abd92659488733aa5be8d982bc872c36dac73f08",
-    "fonts/manifest.json": "2d2b67c6a10d74630dc95e30bcf8c57b3e8be890b62b19ae51f5dceb3aeca254",
+    "fonts/manifest.json": "97e1e2aec877e79c0b211744c05125b84d689b9e316cf516a0f56ba5df1d19cc",
     "provenance.json": "992ebe2424c9b1eff8dff92c5bf68ded8fb87bcc5ea18da78840f2790a154f77",
     "style-guide-reference.json": "be49ecdc8f14c9d6a3ba2803b9d6399b8daca51968ec4f4ee1a13a5344d4a41b"
   }

@@ -29,19 +29,20 @@ from .sources import cache_path, verify, write_json
 
 CAPTION = (
     "A–C, position of each domain cohort member on the three screens' raw statistics. "
-    "The focal protein’s original modified z-score for physicochemistry and rescaled modified "
-    "z-scores for evolutionary distance and structure appear above the lime squares. "
-    "The flag threshold is 3.5. Blue rings mark other members flagged in each screen. "
-    "Vertical offsets separate points for readability. The dark brown circle marks the unusually "
+    "The focal protein’s original modified <i>z</i>-score for physicochemistry and rescaled "
+    "modified <i>z</i>-scores for evolutionary distance and structure appear above the "
+    "lime squares. "
+    "The flag threshold is 3.5. Blue rings mark every member flagged in each screen. "
+    "Vertical offsets separate points for readability. The black circle marks the unusually "
     "long protein (A0A5N5WFZ2), which also flags in all three screens. Four more members "
     "flagged only in the structural screen. "
     "D, midpoint-rooted domain tree with accessions and symbols for the three highlighted "
-    "proteins. Blue rings mark the other members flagged in any of A–C. Rerooting preserves "
+    "proteins. Blue rings mark members flagged in any of A–C. Rerooting preserves "
     "pairwise distances and does not infer "
     "an evolutionary origin. Beside each tip, the full protein (grey line) with its saved "
     "domain coordinates: the screened domain in dark grey (lime for the focal protein) and "
-    "other assigned domains in light grey. Dotted guides connect the highlighted tips to their "
-    "architecture rows. Architecture is shown for the physicochemical "
+    "other assigned domains in light grey. Dotted guides connect the highlighted accessions "
+    "to their architecture rows. Architecture is shown for the physicochemical "
     "cohort. Blank rows correspond to tree tips whose domains fall below the length cutoff "
     "for physicochemical and structural scoring. "
     f"E, paired domain and whole-protein values for the {WORKED_PROFILE_LIMIT} properties "
@@ -50,7 +51,7 @@ CAPTION = (
     "as percentages. The violins show smoothed distributions for the 31 proteins with values "
     "for both the domain and the whole protein, including the three highlighted proteins. "
     "Horizontal lines mark the medians. Cysteine fractions cluster at zero. The three "
-    "highlighted proteins appear to the right of each violin using the same symbols as A–D. "
+    "highlighted proteins appear to the right of each violin using the same symbols as in D. "
     "Close values are separated horizontally for readability. The table gives "
     "the ranges and SHAP shares for all model features and the ranges of two extra surface "
     "measures restricted to residues with pLDDT ≥70 in the intact model."
@@ -81,7 +82,7 @@ def worked_property_details(root, stats):
         + html_table(
             ["Property", "Units", "Paired n", "Domain range", "Whole-protein range", "SHAP share"],
             rows,
-        )
+        ).replace(">Paired n</th>", ">Paired <i>n</i></th>")
         + "</details>"
     )
 
@@ -158,7 +159,9 @@ def panel(root, stats, exports):
         out += "<p>Functional identity is not assigned from an outlier designation or CATH label. "
         out += "The exported sequences define proposed constructs; the values are predictions, "
         out += "not measurements of activity, stability, solubility or utility.</p>"
-    out += figure_panel(root, FIGURE, html.escape(CAPTION) + worked_property_details(root, stats))
+    out += figure_panel(root, FIGURE, CAPTION + worked_property_details(root, stats))
+    out = out.replace(">P / E / S rescaled z</th>", ">P / E / S rescaled <i>z</i></th>")
+    out = out.replace(">Domain z</th>", ">Domain <i>z</i></th>")
     out += "<details><summary>Selection, comparison definitions and denominators</summary>"
     out += html_table(["Definition", "Rule"], [[k, v] for k, v in stats["definitions"].items()])
     out += html_table(
@@ -186,7 +189,7 @@ def panel(root, stats, exports):
     out += html_table(
         ["Property", "Units", "Definition"],
         [[f["label"], f["unit"], f["description"]] for f in feature_definitions()],
-    )
+    ).replace("large z-scores", "large <i>z</i>-scores")
     out += "</details><p>Downloads remain local to this HTML. The member ledger records all three "
     out += "screen scores and warnings. Property CSVs preserve missing values and explicitly name "
     out += "the physicochemical-only pipeline flag; cohort JSON retains "

@@ -50,9 +50,9 @@ def arcadia_css() -> str:
 body { font-size: 18px; }
 figure { overflow-x: auto; }
 figure:focus-visible { outline: 2px solid #2B66A2; }
-figure img { min-width: 1000px; }
+figure img { min-width: 1000px; background: white; }
 #figure-pair-decoupling img {
-  display: block; width: 100%; min-width: 0; max-width: 1000px; height: auto;
+  display: block; width: 100%; min-width: 0; max-width: 600px; height: auto; margin-inline: auto;
 }
 figcaption { font-size: 16px; }
 @media print { figure img { min-width: 0; } }

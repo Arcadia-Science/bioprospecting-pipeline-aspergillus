@@ -25,15 +25,80 @@ FIGURE_STEMS = {
     "repeated-taxa-agreement": "AGREEMENT",
 }
 
+CANDIDATE_LEGEND_HEIGHT = 96
+GUTTER = 20
+CANDIDATE_SCREEN_TOP = CANDIDATE_LEGEND_HEIGHT + GUTTER
+CANDIDATE_SCREEN_BOTTOM = CANDIDATE_SCREEN_TOP + 216
+CANDIDATE_TREE_TOP = CANDIDATE_SCREEN_BOTTOM + GUTTER
+CANDIDATE_PROPERTY_TOP = CANDIDATE_TREE_TOP + 558 + GUTTER
+AGREEMENT_LEGEND_HEIGHT = 64
+AGREEMENT_BODY_TOP = AGREEMENT_LEGEND_HEIGHT + GUTTER
+CONTEXT_TOP_ROW_EXTRA = 50
+SIMILARITY_A_BOTTOM = 380
+SIMILARITY_B_BOTTOM = 722
+
 # Native point dimensions. Dense plots gain space rather than smaller labels.
 HEIGHTS = {
-    "dataset-overview": 1000,
-    "noveltree-species-sampling": 1190,
-    "case-worked-example": 1190,
+    "dataset-overview": 952,
+    "noveltree-species-sampling": 1450,
+    "case-worked-example": CANDIDATE_PROPERTY_TOP + 375,
     "screens-overview": 720,
-    "domain-full-overview": 900,
-    "pair-decoupling": 385,
-    "repeated-taxa-agreement": 550,
+    "domain-full-overview": 900 + CONTEXT_TOP_ROW_EXTRA,
+    "pair-decoupling": 1080,
+    "repeated-taxa-agreement": AGREEMENT_BODY_TOP + 516,
+}
+WIDTHS = {"pair-decoupling": 600}
+LETTER_INSET = (10, 8)
+
+# Parchment panels on the native canvas, measured from its top-left corner.
+# Shared legends stay with the panels they describe.
+PANEL_BACKGROUNDS = {
+    "noveltree-species-sampling": (
+        ("A", 0, 0, 308, HEIGHTS["noveltree-species-sampling"]),
+        ("B", 308 + GUTTER, 0, 1000, HEIGHTS["noveltree-species-sampling"]),
+    ),
+    "dataset-overview": (
+        ("A", 0, 0, 490, 339),
+        ("B", 490 + GUTTER, 0, 1000, 339),
+        ("C", 0, 339 + GUTTER, 1000, 589),
+        ("D", 0, 589 + GUTTER, 505, HEIGHTS["dataset-overview"]),
+        ("E", 505 + GUTTER, 589 + GUTTER, 1000, HEIGHTS["dataset-overview"]),
+    ),
+    "screens-overview": (
+        ("A", 0, 0, 426, 263),
+        ("B", 0, 263 + GUTTER, 426, 720),
+        ("C", 426 + GUTTER, 0, 1000, 720),
+    ),
+    "case-worked-example": (
+        (None, 0, 0, 1000, CANDIDATE_LEGEND_HEIGHT),
+        ("A", 0, CANDIDATE_SCREEN_TOP, 322, CANDIDATE_SCREEN_BOTTOM),
+        ("B", 322 + GUTTER, CANDIDATE_SCREEN_TOP, 657, CANDIDATE_SCREEN_BOTTOM),
+        ("C", 657 + GUTTER, CANDIDATE_SCREEN_TOP, 1000, CANDIDATE_SCREEN_BOTTOM),
+        ("D", 0, CANDIDATE_TREE_TOP, 1000, CANDIDATE_PROPERTY_TOP - GUTTER),
+        ("E", 0, CANDIDATE_PROPERTY_TOP, 1000, HEIGHTS["case-worked-example"]),
+    ),
+    "domain-full-overview": (
+        ("A", 0, 0, 492, 284 + CONTEXT_TOP_ROW_EXTRA),
+        ("B", 492 + GUTTER, 0, 1000, 284 + CONTEXT_TOP_ROW_EXTRA),
+        ("C", 0, 284 + CONTEXT_TOP_ROW_EXTRA + GUTTER, 1000, 616 + CONTEXT_TOP_ROW_EXTRA),
+        ("D", 0, 616 + CONTEXT_TOP_ROW_EXTRA + GUTTER, 492, HEIGHTS["domain-full-overview"]),
+        (
+            "E",
+            492 + GUTTER,
+            616 + CONTEXT_TOP_ROW_EXTRA + GUTTER,
+            1000,
+            HEIGHTS["domain-full-overview"],
+        ),
+    ),
+    "pair-decoupling": (
+        ("A", 0, 0, 600, SIMILARITY_A_BOTTOM),
+        ("B", 0, SIMILARITY_A_BOTTOM + GUTTER, 600, SIMILARITY_B_BOTTOM),
+        ("C", 0, SIMILARITY_B_BOTTOM + GUTTER, 600, HEIGHTS["pair-decoupling"]),
+    ),
+    "repeated-taxa-agreement": (
+        (None, 0, 0, 1000, AGREEMENT_LEGEND_HEIGHT),
+        (None, 0, AGREEMENT_BODY_TOP, 1000, HEIGHTS["repeated-taxa-agreement"]),
+    ),
 }
 
 
@@ -56,7 +121,7 @@ def figure_provenance():
     }
 
 
-def embedded_svg_fonts(fig):
+def embedded_svg_fonts(fig, svg):
     """Subset licensed fonts to this figure's glyphs; preserve editable SVG text.
 
     Fonts inside an HTML page do not propagate into SVG img documents. Embedding
@@ -66,8 +131,15 @@ def embedded_svg_fonts(fig):
     from matplotlib.text import Text
 
     chars = "".join(t.get_text() for t in fig.findobj(Text)) + "0123456789−−.×"
+    styles = re.findall(r'<(?:text|tspan)\b[^>]*style="([^"]+)"', svg)
     rules = []
     for filename, family, weight, slant in FONT_SPECS:
+        if ((slant == "italic" and weight > 400) or weight < 400) and not any(
+            ("italic" in declaration) == (slant == "italic")
+            and re.search(rf"\b{weight}\b", declaration)
+            for declaration in styles
+        ):
+            continue
         options = subset.Options()
         options.recalc_timestamp = False
         font = subset.load_font(str(ASSETS / "fonts" / filename), options)
@@ -85,11 +157,29 @@ def embedded_svg_fonts(fig):
 
 
 def prepare(fig, name):
+    from matplotlib.patches import Rectangle
     from matplotlib.ticker import AutoLocator, MaxNLocator
 
     apply_plot_style()
-    fig.set_size_inches(1000 / BASE_DPI, HEIGHTS.get(name, 700) / BASE_DPI, forward=True)
-    fig.set_facecolor(BACKGROUND)
+    width, height = WIDTHS.get(name, 1000), HEIGHTS.get(name, 700)
+    fig.set_size_inches(width / BASE_DPI, height / BASE_DPI, forward=True)
+    panels = PANEL_BACKGROUNDS.get(name, ())
+    fig.set_facecolor("none" if panels else BACKGROUND)
+    for letter, left, top, right, bottom in panels:
+        fig.add_artist(
+            Rectangle(
+                (left / width, 1 - bottom / height),
+                (right - left) / width,
+                (bottom - top) / height,
+                transform=fig.transFigure,
+                facecolor=BACKGROUND,
+                edgecolor="none",
+                zorder=-1,
+            )
+        )
+        if letter:
+            dx, dy = LETTER_INSET
+            fig.text((left + dx) / width, 1 - (top + dy) / height, letter, fontsize=38, va="top")
     panel_axes = []
     for ax in fig.axes:
         # Keep panel letters separate from descriptive titles so they receive
@@ -97,14 +187,12 @@ def prepare(fig, name):
         match = re.match(r"^([A-Z])\s{2,}(.+)$", ax.get_title(), re.DOTALL)
         if match:
             ax.set_title(match[2])
-            ax._publication_panel_letter = match[1]
-        if hasattr(ax, "_publication_panel_letter"):
-            panel_axes.append(ax)
-        ax.set_facecolor(BACKGROUND)
-        # Preserve the explicit scientific line colors and marker roles.
-        width = ax.get_position().width * 1000
+            if not panels:
+                panel_axes.append((ax, match[1]))
+        ax.set_facecolor("none" if panels else BACKGROUND)
+        axis_width = ax.get_position().width * width
         if ax.get_xscale() == "linear" and isinstance(ax.xaxis.get_major_locator(), AutoLocator):
-            ax.xaxis.set_major_locator(MaxNLocator(nbins=max(3, int(width / 100))))
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=max(3, int(axis_width / 100))))
         if name == "coverage-analysis-availability" and not ax.axison:
             for text in ax.texts:
                 text.set_text(
@@ -115,40 +203,29 @@ def prepare(fig, name):
                 )
         for text in (ax.title, ax.xaxis.label):
             value = text.get_text()
-            if value:
+            if value and "$" not in value:
                 text.set_text(
                     "\n".join(
-                        textwrap.fill(line, max(22, int(width / 7.5)), break_long_words=False)
+                        textwrap.fill(line, max(22, int(axis_width / 7.5)), break_long_words=False)
                         for line in value.split("\n")
                     )
                 )
-    style_plot_text(fig)
-    fig.canvas.draw()
-    # Position after layout: square plots can occupy less than their grid cell,
-    # but letters in the same row should still share the grid's upper edge.
-    for text in list(fig.texts):
-        if getattr(text, "_publication_panel_letter", False):
-            text.remove()
-    width, height = fig.get_size_inches() * BASE_DPI
-    renderer = fig.canvas.get_renderer()
-    for ax in panel_axes:
-        bounds = ax.get_position()
-        spec = ax.get_subplotspec()
-        row_top = spec.get_position(fig).y1 if spec is not None else bounds.y1
-        title_top = ax.title.get_window_extent(renderer).y1 * BASE_DPI / fig.dpi
-        top = min(height - 8, max(row_top * height + 34, title_top))
-        if name == "domain-full-overview":
-            top = min(height - 4, top + 5)
-        letter = fig.text(
-            max(8, bounds.x0 * width - 40) / width,
-            top / height,
-            ax._publication_panel_letter,
-            fontsize=38,
-            fontweight="normal",
-            ha="left",
-            va="top",
-        )
-        letter._publication_panel_letter = True
+    if panel_axes:
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        for ax, letter in panel_axes:
+            bounds = ax.get_position()
+            spec = ax.get_subplotspec()
+            row_top = spec.get_position(fig).y1 if spec is not None else bounds.y1
+            title_top = ax.title.get_window_extent(renderer).y1 * BASE_DPI / fig.dpi
+            top = min(height - 8, max(row_top * height + 34, title_top))
+            fig.text(
+                max(8, bounds.x0 * width - 40) / width,
+                top / height,
+                letter,
+                fontsize=38,
+                va="top",
+            )
     style_plot_text(fig)
 
 
@@ -168,7 +245,7 @@ def save(fig, directory: Path, name: str, *, description: str | None = None) -> 
             metadata = {"Date": None, "Description": description}
         elif suffix == "pdf":
             metadata.update(CreationDate=None, ModDate=None)
-        fig.savefig(path, dpi=BASE_DPI, facecolor=BACKGROUND, transparent=False, metadata=metadata)
+        fig.savefig(path, dpi=BASE_DPI, facecolor=fig.get_facecolor(), metadata=metadata)
         if suffix == "svg":
             svg = path.read_text()
             start = svg.index(">", svg.index("<svg"))
@@ -178,11 +255,11 @@ def save(fig, directory: Path, name: str, *, description: str | None = None) -> 
                 + svg[start:]
             )
             start = svg.index(">", svg.index("<svg")) + 1
+            fonts = escape(embedded_svg_fonts(fig, svg))
             svg = (
                 svg[:start] + f'<title id="figure-title">{escape(title)}</title>'
                 f'<desc id="figure-description">{escape(description)}</desc>'
-                f'<defs><style type="text/css">{escape(embedded_svg_fonts(fig))}</style></defs>'
-                + svg[start:]
+                f'<defs><style type="text/css">{fonts}</style></defs>' + svg[start:]
             )
             path.write_text(svg)
         paths.append(path)
