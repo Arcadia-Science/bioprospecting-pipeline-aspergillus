@@ -49,9 +49,10 @@ in `@sha256:…`. Rebuild when code, dependencies, configuration, or references 
 ## 2. Prepare a run folder — laptop
 
 Choose a **new run ID** and an OG list. Use the
-[cohort-selection commands](docs/aws-cohorts.md) to generate the publication's
-eligible cohort and record families above its 700-member limit. Nextflow checks
-the selected orthogroups against `run.gating.max_og_members` in the run config.
+[cohort-selection commands](docs/aws-cohorts.md) to generate an eligible cohort
+and record families above the configured limit. Nextflow checks the selected
+orthogroups against the same `run.gating.max_og_members` setting. The shipped
+value of 700 matches the publication run.
 Test a new image with a small smoke cohort, then launch the full cohort under a
 different run ID.
 
