@@ -79,8 +79,10 @@ its reference data) is directly reachable from every task.
 
 ## Quick start (`-profile local`)
 
-Requires the `aspergillus-bioutility-env` conda env active (or use `-profile conda`),
-plus Nextflow with JDK 17+.
+Activate the `aspergillus-bioutility-env` Conda environment and confirm
+`nextflow -version` reports `24.10.4`. The environment supplies Java 21. If you
+created it with an earlier version of `envs/dev.yml`, update it before launching.
+The `conda` profile also uses the project environment for task dependencies.
 
 ```bash
 # domain_only, 11-OG functional-test set, pinned run_id

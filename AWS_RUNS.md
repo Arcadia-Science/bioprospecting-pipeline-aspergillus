@@ -22,7 +22,7 @@ keep a type available in the selected subnets with at least 8 vCPUs and
 Set the checkout path and your existing queue name. Use the queue's AWS region:
 
 ```bash
-repo_root="$HOME/Software/arcadia/2026-aspergillus-bioutility"
+repo_root="$HOME/Software/arcadia/bioprospecting-pipeline-aspergillus"
 export AWS_DEFAULT_REGION=us-west-1
 batch_queue=YOUR_BATCH_QUEUE
 cd "$repo_root"

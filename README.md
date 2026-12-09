@@ -1,4 +1,4 @@
-# 2026-aspergillus-bioutility
+# bioprospecting-pipeline-aspergillus
 
 A high-throughput pipeline for finding proteins with putative **bio-utility** across the Aspergillus tree of life. It takes the ~16,500 orthogroups from a NovelTree Aspergillus run and produces, per orthogroup, a set of structural, phylogenetic, and physicochemical outlier scores. A post-pipeline triage step fuses those into a single cross-modality candidate list: proteins flagged by two or more complementary modalities, annotated with UniProt gene names, for *in silico* bioprospecting.
 
@@ -54,8 +54,8 @@ The local pins were verified on Apple Silicon running Intel macOS packages
 Two local packages install editable and separately from the env (conda runs its in-YAML pip step from a temp dir, so a relative `-e ./asp-core` fails there). Install from the repo root, `asp-core` first because the pipeline imports it.
 
 ```bash
-git clone https://github.com/Arcadia-Science/2026-aspergillus-bioutility
-cd 2026-aspergillus-bioutility
+git clone https://github.com/Arcadia-Science/bioprospecting-pipeline-aspergillus
+cd bioprospecting-pipeline-aspergillus
 
 mamba env create -n aspergillus-bioutility-env --file envs/dev.yml
 conda activate aspergillus-bioutility-env
@@ -64,6 +64,7 @@ pip install -e asp-core/
 pip install -e 'pipeline/[dev]'          # add ,figures for Arcadia styling
 
 # Verify
+nextflow -version
 which mafft iqtree hmmscan foldseek
 python -c "import asp_core, aspergillus_bioutility; print(aspergillus_bioutility.__version__)"
 pytest pipeline/tests/ asp-core/tests/ -m "not s3 and not slow and not legacy_data"
@@ -84,7 +85,8 @@ Access uses the ambient AWS credential chain (`~/.aws` / env vars); no credentia
 
 ## Running locally
 
-The pipeline runs under **Nextflow** (needs Nextflow + JDK 17+); each per-OG task calls the step library directly. See `pipeline/nextflow/README.md` for profiles.
+The pipeline uses **Nextflow 24.10.4 and Java 21**. Each per-OG task calls the
+step library directly. See `pipeline/nextflow/README.md` for profiles.
 
 For a complete run, use the [full-cohort selection commands](docs/aws-cohorts.md)
 to generate the OG list within the pipeline's member limit. Then run:
