@@ -8,6 +8,8 @@ on:
     branches:
       - main
       - "rdk/integration-*"
+      - rdk/mcp-custom-s3-runs
+      - "rdk/pipeline-*"
 
 jobs:
   pytest:
@@ -41,6 +43,19 @@ jobs:
           pytest pipeline/tests/ asp-core/tests/ pub/tests/ \
               -m "not slow and not legacy_data and not s3" \
               --tb=short --color=yes
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Test the local workflow with Nextflow 24.10.4
+        run: |
+          set -o pipefail
+          curl -fsSL https://get.nextflow.io | NXF_VER=24.10.4 bash
+          export PATH="$PWD:$PATH"
+          export NXF_VER=24.10.4 NXF_OFFLINE=true
+          pytest pipeline/tests/test_nextflow_workflow.py --tb=short
 
   mcp:
     runs-on: ubuntu-latest

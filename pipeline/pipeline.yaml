@@ -1,7 +1,7 @@
 # Canonical run config. Override per-run via CLI flags or env-specific copies.
 #
-# `mode` is NOT in the S3 prefix — domain-step outputs are shared across modes
-# so a `domain_only` run followed by `full` skips work that's already done.
+# The run marker records the effective mode. Choose a fresh run ID when
+# switching modes.
 
 # `auto` -> ${YYYY_MM}_${git_short_sha} on FIRST invocation, then sticky:
 # subsequent invocations reuse the value recorded in `data/summaries/pipeline.lock`

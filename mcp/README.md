@@ -86,7 +86,9 @@ conda run --no-capture-output -n outlier-scope python mcp/server.py --selftest
 ```
 
 Use the full prefix that contains `figures/`, `domain_splitting/`, and
-`domain_scoping/`. The server uses the normal AWS credential chain. The credentials
+`domain_scoping/`. When the export records its full S3 root, the server takes
+the run ID from that export, even when the prefix ends in a subfolder.
+The server uses the normal AWS credential chain. The credentials
 need read access to the relevant objects. The summary comes from
 `figures/outlier_summary.csv` or the older `figures/index.html`. Domain structures
 and residue evidence are fetched on demand from the same run prefix.

@@ -36,11 +36,16 @@ def _atomic_partial(path: Path) -> Path:
 
 def atomic_write_text(path: Path, content: str, *, encoding: str = "utf-8") -> None:
     """Write `content` to `path` atomically: tmp + os.replace."""
+    atomic_write_bytes(path, content.encode(encoding))
+
+
+def atomic_write_bytes(path: Path, content: bytes) -> None:
+    """Publish complete bytes at a local path."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = _atomic_partial(path)
     try:
-        tmp.write_text(content, encoding=encoding)
+        tmp.write_bytes(content)
         os.replace(tmp, path)
     except Exception:
         # If anything fails, leave nothing behind so the next run can retry cleanly.

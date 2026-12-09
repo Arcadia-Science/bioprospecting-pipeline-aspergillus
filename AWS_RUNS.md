@@ -11,7 +11,11 @@ must support x86-64 images and jobs requesting up to 8 CPUs and 48 GB of memory.
 If you need to provision a queue, the Batch template requires an EC2 instance
 profile ARN, a comma-separated list of subnet IDs, and a security group ID from
 your deployment environment. Supply them as `InstanceProfileArn`, `Subnets`, and
-`SecurityGroupId` when creating the stack. [Batch template](infra/cloudformation/asp-batch.yaml)
+`SecurityGroupId` when creating the stack. The default `InstanceTypes` includes
+64 GiB workers for triage and the figure reductions. If you override it,
+keep a type available in the selected subnets with at least 8 vCPUs and
+48 GB of allocatable memory after system reservations.
+[Batch template](infra/cloudformation/asp-batch.yaml)
 
 ## 1. Prepare inputs and build — laptop
 
@@ -205,6 +209,10 @@ from step 4, adding `-resume SESSION_UUID` before the output redirection. Redire
 to `"$run_dir/resume.log"` and confirm `Cached process` messages appear. Do not
 repeat preparation or upload a new OG list. Re-export the PATH, Nextflow version,
 and run variables when reconnecting; a stopped/restarted instance may have a new IP.
+
+Preflight checks the resolved cohort, worker references and image, and the run
+root recorded for the session. For an older run missing its S3 marker, verify
+the original destination and settings before adding `--allow_legacy_resume true`.
 
 To cancel intentionally, send SIGTERM to the Nextflow PID in
 `"$run_dir/nextflow.pid"` after confirming it is still that process. Wait for

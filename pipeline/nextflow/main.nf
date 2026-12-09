@@ -35,6 +35,24 @@ include {
     FIGURES_AGGREGATE;
 } from './modules/analysis.nf'
 
+def bindRunRoot(binding, runId, root) {
+    def files = java.nio.file.Files
+    def identity = groovy.json.JsonOutput.toJson([run_id: runId, run_root: root])
+    files.createDirectories(binding.parent)
+    def receipt = files.createTempFile(binding.parent, 'pending-', '.txt')
+    try {
+        files.writeString(receipt, identity)
+        try {
+            files.createLink(binding, receipt)
+        } catch (java.nio.file.FileAlreadyExistsException ignored) {
+            if (files.readString(binding) != identity) {
+                error "This Nextflow session is already bound to a different run"
+            }
+        }
+    } finally {
+        files.deleteIfExists(receipt)
+    }
+}
 
 workflow {
     if (params.run_step_config != null) {
@@ -55,15 +73,23 @@ workflow {
     }
 
     // ---- resolve OG list -> channel of OG ids + a file for the aggregates ----
-    CHECK_RUN_ID()
-    // Use the settings' values rather than the uncached preflight's work-file path.
-    execution = CHECK_RUN_ID.out.map { file ->
+    // The launcher can read this session receipt and the work directory outputs.
+    // Only the worker reads the configured YAML, cohort and reference files.
+    binding = workflow.launchDir.resolve(".nextflow/aspergillus-runs/${workflow.sessionId}.json")
+    prior = binding.exists() ? new groovy.json.JsonSlurper().parseText(binding.text) : [:]
+    if (prior && prior.run_id != params.run_id) {
+        error "This Nextflow session belongs to run ID ${prior.run_id}"
+    }
+    CHECK_RUN_ID(prior.run_root ?: '')
+    execution = CHECK_RUN_ID.out.settings.map { file ->
         def settings = new groovy.json.JsonSlurper().parseText(file.text)
+        if (settings.run_root) bindRunRoot(binding, params.run_id, settings.run_root)
         log.info "mode=${settings.mode}  run_id=${params.run_id}  orthogroups=${params.orthogroups}"
         settings
     }
     run_mode = execution.map { it.mode }
-    RESOLVE_OGS(execution.map { true })
+    validated_cohort = CHECK_RUN_ID.out.cohort.combine(execution).map { cohort, settings -> cohort }.first()
+    RESOLVE_OGS(validated_cohort)
     // og_list is a value channel (single file) — reusable across every AGGREGATE
     // emission and the OG fan-out below.
     og_list = RESOLVE_OGS.out.og_list
@@ -87,6 +113,7 @@ workflow {
     // downstream AGGREGATE so gated OGs don't read as missing in `.incomplete`.
     passed_og_list = ds_passed
         .map { og, f -> og }
+        .mix(Channel.of(''))
         .collectFile(name: 'passed_ogs.txt', newLine: true)
         .first()
 
@@ -151,7 +178,7 @@ workflow {
 
     // Collect every summary (for triage/figures ordering).
     // Cross-OG discordance recomputes from S3; gate on the passed patristic fragments.
-    disc = AGGREGATE_DISCORDANCE( pd_.map { o, f -> f }.collect(), full_og_list )
+    disc = AGGREGATE_DISCORDANCE( pd_.map { o, f -> f }.toList(), full_og_list )
     summaries = AGGREGATE.out.mix(disc).collect()
 
     // ---- reduces: triage -> per-OG figure fan-out -> figures aggregate ----
@@ -162,7 +189,7 @@ workflow {
         // if absent).
         fig_gate = summaries
     } else {
-        TRIAGE( summaries )
+        TRIAGE( summaries, run_mode )
         fig_gate = TRIAGE.out.first()
     }
 
@@ -173,7 +200,7 @@ workflow {
             def eligible = file.readLines().collect { it.trim() }.findAll { it }.sort()
             settings.max_per_og == null ? eligible : eligible.take(settings.max_per_og as int)
         }
-        per_og_done = FIGURE_OG( figure_ogs, fig_gate )
-        FIGURES_AGGREGATE( per_og_done.toList(), fig_gate )
+        per_og_done = FIGURE_OG( figure_ogs, fig_gate, run_mode )
+        FIGURES_AGGREGATE( per_og_done.toList(), fig_gate, run_mode )
     }
 }

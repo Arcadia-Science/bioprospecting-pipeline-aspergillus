@@ -193,6 +193,13 @@ def _read_per_og_csv(og: str, tree_set: str, *, cfg: Config) -> pd.DataFrame:
     return pd.read_csv(_stdlib_io.BytesIO(body), compression="gzip")
 
 
+def _write_pair_discordance(pairs: pd.DataFrame, uri: str) -> None:
+    buf = _stdlib_io.BytesIO()
+    pairs.to_csv(buf, index=False, compression="gzip")
+    with bio_io.open_for_write(uri, mode="wb") as fh:
+        fh.write(buf.getvalue())
+
+
 def aggregate_discordance(
     ogs: list[str],
     *,
@@ -203,7 +210,11 @@ def aggregate_discordance(
     forced through the origin (`original = β · time`), write the summary."""
     cfg = cfg if cfg is not None else load_config()
     min_pairs = cfg.analysis.filters.min_pairs_regression
+    pair_uri = paths.pair_discordance(cfg=cfg)
     summary_uri = paths.result_s3("summaries", "og_discordance_summary.csv", cfg=cfg)
+    summary_path = (
+        output_path if output_path is not None else paths.og_discordance_summary_local(cfg=cfg)
+    )
 
     all_rows: list[pd.DataFrame] = []
     for og in ogs:
@@ -222,29 +233,43 @@ def aggregate_discordance(
 
     if not all_rows:
         logger.warning("aggregate_discordance: no overlapping pairs found")
-        if output_path is not None:
-            empty = pd.DataFrame(
+        _write_pair_discordance(
+            pd.DataFrame(
                 columns=[
                     "orthogroup",
-                    "n_pairs",
-                    "sum_t2",
-                    "sum_to",
-                    "sum_o2",
-                    "slope",
-                    "residual_ss",
-                    "residual_sd",
-                    "r_squared",
-                    "cv_residual",
+                    "gene_a",
+                    "gene_b",
+                    "original_dist",
+                    "time_dist",
+                    "predicted",
+                    "residual",
+                    "z_within_og",
+                    "abs_z",
                 ]
-            )
-            bio_io.atomic_write_dataframe(empty, output_path, index=False)
-            bio_io.mirror_file(output_path, summary_uri)
-            return {
-                "n_pairs": 0,
-                "n_ogs_scored": 0,
-                "paths_written": [str(output_path), summary_uri],
-            }
-        return {"n_pairs": 0, "n_ogs_scored": 0, "paths_written": []}
+            ),
+            pair_uri,
+        )
+        empty = pd.DataFrame(
+            columns=[
+                "orthogroup",
+                "n_pairs",
+                "sum_t2",
+                "sum_to",
+                "sum_o2",
+                "slope",
+                "residual_ss",
+                "residual_sd",
+                "r_squared",
+                "cv_residual",
+            ]
+        )
+        bio_io.atomic_write_dataframe(empty, summary_path, index=False)
+        bio_io.mirror_file(summary_path, summary_uri)
+        return {
+            "n_pairs": 0,
+            "n_ogs_scored": 0,
+            "paths_written": [pair_uri, str(summary_path), summary_uri],
+        }
 
     paired = pd.concat(all_rows, ignore_index=True)
     # Vectorised per-OG sufficient statistics for a no-intercept regression.
@@ -306,29 +331,21 @@ def aggregate_discordance(
     # the local summary will not exist and the orchestrator retries the step. The
     # earlier order (local first, S3 second) silently succeeded the step even
     # when the S3 upload failed.
-    pair_uri = paths.pair_discordance(cfg=cfg)
-    buf = _stdlib_io.BytesIO()
-    paired_sorted.to_csv(buf, index=False, compression="gzip")
-    buf.seek(0)
-    with bio_io.open_for_write(pair_uri, mode="wb") as fh:
-        fh.write(buf.read())
+    _write_pair_discordance(paired_sorted, pair_uri)
     paths_written.append(pair_uri)
 
-    og_summary_p = (
-        output_path if output_path is not None else paths.og_discordance_summary_local(cfg=cfg)
-    )
-    bio_io.atomic_write_dataframe(stats_df, og_summary_p, index=False)
-    paths_written.append(str(og_summary_p))
+    bio_io.atomic_write_dataframe(stats_df, summary_path, index=False)
+    paths_written.append(str(summary_path))
     # Durable copy under the run's S3 prefix (the local one lives on the
     # ephemeral head node); the per-pair table above already went to S3.
-    bio_io.mirror_file(og_summary_p, summary_uri)
+    bio_io.mirror_file(summary_path, summary_uri)
     paths_written.append(summary_uri)
 
     logger.info(
         "aggregate_discordance: %d pairs across %d OGs -> %s + %s",
         len(paired_sorted),
         len(stats_df),
-        og_summary_p,
+        summary_path,
         pair_uri,
     )
     return {

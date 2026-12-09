@@ -4,7 +4,8 @@ Description: >-
   RUN_STEP fan-out). Creates an ECR repository plus a single spot compute
   environment and its job queue. Batch schedules 1-, 4-, and 8-vCPU RUN_STEP jobs
   (see step_cpus in nextflow.config) in one compute environment. The 8-vCPU
-  domain-splitting tasks require 8-vCPU or larger instances. Config borrows METL's
+  domain-splitting tasks require 8 vCPUs, and the documented reductions need
+  up to 48 GB of allocatable memory. Config borrows METL's
   spot / x86_64 / price-capacity-optimized settings. Uses the supplied EC2
   instance profile and the Batch service-linked role. Deploy with a change set.
 
@@ -35,9 +36,9 @@ Parameters:
 
   InstanceTypes:
     Type: CommaDelimitedList
-    Default: c5.xlarge,c5a.xlarge,c6i.xlarge,c5.2xlarge,c5a.2xlarge,c6i.2xlarge
-    Description: Instance types for the compute environment. Include an 8-vCPU
-      or larger size for domain-splitting jobs.
+    Default: c5.xlarge,c5a.xlarge,c6i.xlarge,c5.2xlarge,c5a.2xlarge,c6i.2xlarge,r6i.2xlarge,c6i.8xlarge
+    Description: Instance types for the compute environment. Include a type with
+      at least 8 vCPUs and enough allocatable memory for the 48 GB reductions.
 
   UntaggedImageExpiryDays:
     Type: Number

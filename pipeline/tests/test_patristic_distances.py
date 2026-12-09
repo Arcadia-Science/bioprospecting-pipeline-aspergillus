@@ -156,6 +156,8 @@ def test_aggregate_discordance_accepts_nextflow_output_path(cfg_with_mock_trees,
     cfg = cfg_with_mock_trees
     output = tmp_path / "nextflow_task" / "og_discordance_summary.csv"
     summary_uri = paths.result_s3("summaries", output.name, cfg=cfg)
+    with io.open_for_write(paths.pair_discordance(cfg=cfg), mode="wb") as stale:
+        stale.write(b"stale data")
     lib.aggregate_discordance(["OG0999999"], cfg=cfg, output_path=output)
     summary = pd.read_csv(output)
     assert summary.empty
@@ -163,3 +165,6 @@ def test_aggregate_discordance_accepts_nextflow_output_path(cfg_with_mock_trees,
     assert not paths.og_discordance_summary_local(cfg=cfg).exists()
     with io.open_for_read(summary_uri, mode="r") as mirrored:
         assert mirrored.read() == output.read_text()
+    with io.open_for_read(paths.pair_discordance(cfg=cfg), mode="rb") as pairs:
+        frame = pd.read_csv(pairs, compression="gzip")
+    assert frame.empty and "residual" in frame.columns

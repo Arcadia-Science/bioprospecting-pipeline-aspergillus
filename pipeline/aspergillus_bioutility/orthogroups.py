@@ -140,25 +140,24 @@ def resolve_orthogroups(
     if isinstance(spec, str) and spec == "all":
         return list_all_orthogroups(cfg, refresh=refresh)
 
-    path = Path(spec)
-    if not path.exists():
-        raise FileNotFoundError(f"orthogroup list {path!r} not found")
-
     seen: set[str] = set()
     ordered: list[str] = []
-    for raw_line in path.read_text().splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#"):
-            continue
-        if not OG_RE.match(line):
-            raise ValueError(f"{path}: invalid OG identifier {line!r}")
-        if line in seen:
-            continue
-        seen.add(line)
-        ordered.append(line)
+    with bio_io.open_for_read(spec) as stream:
+        for raw_line in stream:
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if not OG_RE.fullmatch(line):
+                raise ValueError(f"{spec}: invalid OG identifier {line!r}")
+            if line not in seen:
+                seen.add(line)
+                ordered.append(line)
 
     if not ordered:
-        raise ValueError(f"{path}: no orthogroups found")
+        raise ValueError(f"{spec}: no orthogroups found")
+
+    if str(spec).startswith("s3://"):
+        return ordered
 
     canonical = set(list_all_orthogroups(cfg, refresh=refresh))
     missing = [og for og in ordered if og not in canonical]
@@ -166,7 +165,7 @@ def resolve_orthogroups(
         logger.warning(
             "%d orthogroup(s) in %s not found in canonical listing: %s",
             len(missing),
-            path,
+            spec,
             ", ".join(missing[:10]) + (" ..." if len(missing) > 10 else ""),
         )
     return ordered

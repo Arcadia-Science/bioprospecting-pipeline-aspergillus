@@ -39,9 +39,17 @@ def _run(tmp_path, *options, env=None):
     )
 
 
-@pytest.mark.parametrize("cli_mode, cap, skip_triage", [(None, 1, True), ("full", 0, False)])
+@pytest.mark.parametrize(
+    "cli_mode, cap, skip_triage, all_gated",
+    [
+        (None, 1, True, False),
+        ("full", 0, False, False),
+        ("full", None, True, True),
+        (None, None, False, False),
+    ],
+)
 def test_custom_config_reaches_every_stage_and_drivers_are_run_scoped(
-    tmp_path, cli_mode, cap, skip_triage
+    tmp_path, cli_mode, cap, skip_triage, all_gated
 ):
     # Run the real DAG; replace biological/network work at the process boundary.
     # Every task records the actual CLI arguments Nextflow rendered for it.
@@ -55,20 +63,21 @@ def test_custom_config_reaches_every_stage_and_drivers_are_run_scoped(
         "pathlib.Path('task-args.json').write_text(json.dumps(args))\n"
         "if args == ['-']:\n"
         "    pathlib.Path('resolver.py').write_text(sys.stdin.read())\n"
-        "    pathlib.Path('ogs.txt').write_text('OG0000002\\nOG0000001\\n')\n"
+        "    pathlib.Path('ogs.txt').write_bytes(pathlib.Path('resolved_ogs.txt').read_bytes())\n"
         "elif '--settings-out' in args:\n"
         "    cfg = yaml.safe_load(pathlib.Path(args[args.index('--config') + 1]).read_text())\n"
         "    mode = args[args.index('--mode') + 1] if '--mode' in args else cfg['mode']\n"
         "    out = pathlib.Path(args[args.index('--settings-out') + 1])\n"
         "    out.write_text(json.dumps({'mode': mode, 'max_per_og': cfg['max_per_og']}))\n"
+        "    pathlib.Path('resolved_ogs.txt').write_text('OG0000002\\nOG0000001\\n')\n"
         "elif '--out' in args:\n"
         "    out = pathlib.Path(args[args.index('--out') + 1])\n"
         "    og = args[args.index('--og') + 1] if '--og' in args else 'OG0000001'\n"
-        "    out.write_text(f'orthogroup,gate_open\\n{og},true\\n')\n"
+        f"    out.write_text(f'orthogroup,gate_open\\n{{og}},{str(not all_gated).lower()}\\n')\n"
     )
     fake_python.chmod(0o755)
     custom = tmp_path / "custom.yaml"
-    custom.write_text(f"mode: domain_only\nmax_per_og: {cap}\n")
+    custom.write_text(json.dumps({"mode": "domain_only", "max_per_og": cap}))
     env = {**os.environ, "PATH": f"{fake_bin}{os.pathsep}{os.environ['PATH']}"}
     override = ["--mode", cli_mode] if cli_mode else []
     if skip_triage:
@@ -85,32 +94,35 @@ def test_custom_config_reaches_every_stage_and_drivers_are_run_scoped(
     }
     if not skip_triage:
         expected.add("aspergillus_bioutility.steps.triage_outliers")
-    if cap:
+    eligible = [] if all_gated else ["OG0000001", "OG0000002"][:cap]
+    if eligible:
         expected.add("aspergillus_bioutility.steps.figure_og")
     assert modules == expected
     steps = [
         args for args in records if args[:2] == ["-m", "aspergillus_bioutility.steps.run_step"]
     ]
     assert {args[args.index("--mode") + 1] for args in steps} == {cli_mode or "domain_only"}
-    assert any("tm_scores" in args for args in steps) == (cli_mode == "full")
+    assert any("tm_scores" in args for args in steps) == (cli_mode == "full" and not all_gated)
     assert any("--discordance" in args for args in records) == (cli_mode == "full")
     split = next(args for args in steps if "domain_splitting" in args)
     assert split[split.index("--threads") + 1] == "4"
     figures = [
         args for args in records if args[:2] == ["-m", "aspergillus_bioutility.steps.figure_og"]
     ]
-    assert [args[args.index("--og") + 1] for args in figures] == (["OG0000001"] if cap else [])
+    assert sorted(args[args.index("--og") + 1] for args in figures) == eligible
     for args in records:
         if args[0] == "-m":
             assert args[args.index("--config") + 1] == str(custom)
         if "--driver-source" in args:
             assert args[args.index("--driver-source") + 1] == "s3"
-    rf_reduce = next(
-        args
-        for args in records
-        if "domain_rf" in args and "aspergillus_bioutility.steps.aggregate_step" in args
-    )
-    assert Path(rf_reduce[rf_reduce.index("--out") + 1]).name == "domain_vs_og_rf.csv"
+            assert args[args.index("--mode") + 1] == (cli_mode or "domain_only")
+    if not all_gated:
+        rf_reduce = next(
+            args
+            for args in records
+            if "domain_rf" in args and "aspergillus_bioutility.steps.aggregate_step" in args
+        )
+        assert Path(rf_reduce[rf_reduce.index("--out") + 1]).name == "domain_vs_og_rf.csv"
     resolver = next((tmp_path / "work").rglob("resolver.py")).read_text()
     assert f'load_config("{custom}"' in resolver
 
@@ -121,10 +133,17 @@ def test_run_id_guard_rejects_fresh_reuse_but_resume_preserves_task_cache(tmp_pa
 
     s3 = boto3.client("s3")
     s3.create_bucket(Bucket="workflow-run-guard")
+    cohort_uri = "s3://workflow-run-guard/inputs/ogs.txt"
+    s3.put_object(Bucket="workflow-run-guard", Key="inputs/ogs.txt", Body=b"OG0000001\n")
     config = yaml.safe_load((WORKFLOW.parent.parent / "pipeline.yaml").read_text())
     config["mode"] = "domain_only"
     config["s3"] = {"bucket": "workflow-run-guard", "prefix": "runs/{run_id}"}
     config["local"]["results_dir"] = str(tmp_path / "data")
+    config["afdb"]["present_genes_dir"] = str(tmp_path / "reference")
+    config["cath"] = {
+        "db_local": str(tmp_path / "cath"),
+        "domain_list_local": str(tmp_path / "doms"),
+    }
     custom = tmp_path / "config.yaml"
     custom.write_text(yaml.safe_dump(config))
     fake_bin = tmp_path / "bin"
@@ -138,25 +157,26 @@ def test_run_id_guard_rejects_fresh_reuse_but_resume_preserves_task_cache(tmp_pa
         "if args[:2] == ['-m', 'aspergillus_bioutility.steps.check_run_id']:\n"
         "    os.execv(sys.executable, [sys.executable, *args])\n"
         "if args == ['-']:\n"
-        "    pathlib.Path('ogs.txt').write_text('OG0000001\\n')\n"
+        "    pathlib.Path('ogs.txt').write_bytes(pathlib.Path('resolved_ogs.txt').read_bytes())\n"
         "elif '--out' in args:\n"
         "    out = pathlib.Path(args[args.index('--out')+1])\n"
         "    out.write_text('orthogroup,gate_open\\nOG0000001,true\\n')\n"
     )
     fake.chmod(0o755)
     env = {**os.environ, "PATH": f"{fake_bin}{os.pathsep}{os.environ['PATH']}"}
-    first = _run(tmp_path, "--config", str(custom), env=env)
+    options = ("--config", str(custom), "--orthogroups", cohort_uri)
+    first = _run(tmp_path, *options, env=env)
     assert first.returncode == 0, first.stdout + first.stderr
     session = re.search(r"Session UUID: ([\w-]+)", (tmp_path / ".nextflow.log").read_text())[1]
 
-    rejected = _run(tmp_path, "--config", str(custom), env=env)
+    rejected = _run(tmp_path, *options, env=env)
     assert rejected.returncode != 0
     output = rejected.stdout + rejected.stderr
     assert "Refusing to reuse results" in output
     assert f"-resume {session}" in output
     assert "process > RESOLVE_OGS" not in output
 
-    resumed = _run(tmp_path, "--config", str(custom), "-resume", session, env=env)
+    resumed = _run(tmp_path, *options, "-resume", session, env=env)
     assert resumed.returncode == 0, resumed.stdout + resumed.stderr
     import csv
 
@@ -169,6 +189,28 @@ def test_run_id_guard_rejects_fresh_reuse_but_resume_preserves_task_cache(tmp_pa
     downstream = [r for r in rows if not r["name"].startswith("CHECK_RUN_ID")]
     assert downstream
     assert all(r["status"] == "CACHED" for r in downstream), downstream
+
+    s3.put_object(Bucket="workflow-run-guard", Key="inputs/ogs.txt", Body=b"OG0000002\n")
+    changed = _run(tmp_path, *options, "-resume", session, env=env)
+    assert changed.returncode != 0
+    assert (
+        "orthogroup list, reference data, or worker image changed"
+        in changed.stdout + changed.stderr
+    )
+
+    # The same session cannot fall back to an unmarked run at another root.
+    config["s3"]["prefix"] = "old/{run_id}"
+    custom.write_text(yaml.safe_dump(config))
+    s3.put_object(
+        Bucket="workflow-run-guard",
+        Key="old/2026_09_workflow_test/summaries/domain_index.csv",
+        Body=b"orthogroup\nOG0000002\n",
+    )
+    redirected = _run(
+        tmp_path, *options, "-resume", session, "--allow_legacy_resume", "true", env=env
+    )
+    assert redirected.returncode != 0
+    assert "belongs to s3://workflow-run-guard/runs/" in redirected.stdout + redirected.stderr
 
 
 @pytest.mark.parametrize(

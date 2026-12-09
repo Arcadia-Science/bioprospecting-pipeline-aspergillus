@@ -119,10 +119,10 @@ class AppendOnlyCheckpoint:
         path.parent.mkdir(parents=True, exist_ok=True)
         self._fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
 
-    def add(self, accession: str) -> None:
+    def add(self, accession: str, etag: str) -> None:
         import os
 
-        os.write(self._fd, f"{accession}\n".encode("ascii"))
+        os.write(self._fd, f"{accession}\t{etag}\n".encode("ascii"))
 
     def close(self) -> None:
         import os
@@ -148,11 +148,14 @@ def _checkpoint_path(cfg: AcquireConfig, up_id: str) -> Path:
     )
 
 
-def _load_checkpoint(cfg: AcquireConfig, up_id: str) -> set[str]:
+def _load_checkpoint(cfg: AcquireConfig, up_id: str) -> dict[str, str]:
     p = _checkpoint_path(cfg, up_id)
     if not p.exists():
-        return set()
-    return {line.strip() for line in p.read_text().splitlines() if line.strip()}
+        return {}
+    # Before ETags were recorded each line contained just the accession.
+    return dict(
+        line.strip().partition("\t")[::2] for line in p.read_text().splitlines() if line.strip()
+    )
 
 
 def _inventory_paths(cfg: AcquireConfig, up_id: str) -> tuple[Path, Path, Path]:
@@ -174,7 +177,7 @@ def _inventory_record(cfg: AcquireConfig, present: str, missing: str) -> dict:
     }
 
 
-def _completed_inventory(cfg: AcquireConfig, up_id: str) -> tuple[int, int] | None:
+def _read_inventory(cfg: AcquireConfig, up_id: str) -> tuple[dict, str, str] | None:
     present_path, missing_path, record_path = _inventory_paths(cfg, up_id)
     try:
         record = json.loads(record_path.read_text())
@@ -182,13 +185,48 @@ def _completed_inventory(cfg: AcquireConfig, up_id: str) -> tuple[int, int] | No
         missing = missing_path.read_text()
     except (FileNotFoundError, json.JSONDecodeError):
         return None
-    if record != _inventory_record(cfg, present, missing):
+    expected = _inventory_record(cfg, present, missing)
+    if not isinstance(record, dict) or any(record.get(k) != v for k, v in expected.items()):
         return None
-    return len(present.split()), len(missing.split())
+    return record, present, missing
+
+
+def _completed_inventory(
+    cfg: AcquireConfig, up_id: str, *, verify_objects: bool = True
+) -> tuple[int, int] | None:
+    inventory = _read_inventory(cfg, up_id)
+    if inventory is None:
+        return None
+    record, present, missing = inventory
+    present_ids, missing_ids = set(present.split()), set(missing.split())
+    if verify_objects:
+        s3 = boto3.client("s3")
+        revisions, duplicates = _s3_pdb_revisions(s3, cfg, up_id)
+        if duplicates or not present_ids.issubset(revisions):
+            return None
+        if "pdb_etags" in record and record["pdb_etags"] != {
+            acc: revisions[acc] for acc in present_ids
+        }:
+            return None
+        fasta = _s3_fasta(s3, cfg, up_id) if missing_ids else None
+        if "fasta_sha256" in record:
+            if record["fasta_sha256"] != (sha256(fasta).hexdigest() if fasta is not None else None):
+                return None
+            if missing_ids and fasta is None:
+                return None
+        elif missing_ids and _fasta_accessions(fasta) != (missing_ids, []):
+            return None
+    return len(present_ids), len(missing_ids)
 
 
 def _write_inventory(
-    cfg: AcquireConfig, up_id: str, present: list[str], missing: list[str]
+    cfg: AcquireConfig,
+    up_id: str,
+    present: list[str],
+    missing: list[str],
+    *,
+    pdb_etags: dict[str, str],
+    fasta_sha256: str | None = None,
 ) -> None:
     present_path, missing_path, record_path = _inventory_paths(cfg, up_id)
     present_text = "".join(f"{acc}\n" for acc in sorted(present))
@@ -196,7 +234,9 @@ def _write_inventory(
     # Commit the inventory after both files are in place. Digests detect partial writes.
     atomic_write_text(present_path, present_text)
     atomic_write_text(missing_path, missing_text)
-    atomic_write_text(record_path, json.dumps(_inventory_record(cfg, present_text, missing_text)))
+    record = _inventory_record(cfg, present_text, missing_text)
+    record.update(pdb_etags=pdb_etags, fasta_sha256=fasta_sha256)
+    atomic_write_text(record_path, json.dumps(record))
 
 
 def _adopt_legacy_inventory(cfg: AcquireConfig, up_id: str) -> tuple[int, int] | None:
@@ -214,11 +254,17 @@ def _adopt_legacy_inventory(cfg: AcquireConfig, up_id: str) -> tuple[int, int] |
     if up_id not in cfg.non_uniprot and present_ids | missing_ids != _tsv_accessions(cfg, up_id):
         return None
     s3 = boto3.client("s3")
-    pdb_ids, pdb_duplicates = _s3_pdb_accessions(s3, cfg, up_id)
-    fasta_ids, fasta_duplicates = _s3_fasta_accessions(s3, cfg, up_id)
-    if pdb_ids != present_ids or fasta_ids != missing_ids or pdb_duplicates or fasta_duplicates:
+    revisions, pdb_duplicates = _s3_pdb_revisions(s3, cfg, up_id)
+    fasta = _s3_fasta(s3, cfg, up_id)
+    if set(revisions) != present_ids or pdb_duplicates:
         return None
-    atomic_write_text(record_path, json.dumps(_inventory_record(cfg, present, missing)))
+    if _fasta_accessions(fasta) != (missing_ids, []):
+        return None
+    record = _inventory_record(cfg, present, missing)
+    record.update(
+        pdb_etags=revisions, fasta_sha256=sha256(fasta).hexdigest() if fasta is not None else None
+    )
+    atomic_write_text(record_path, json.dumps(record))
     return len(present_ids), len(missing_ids)
 
 
@@ -302,6 +348,7 @@ async def fetch_and_upload_one(
     t0 = time.monotonic()
     meta_ms = dl_ms = ul_ms = 0.0
     size_bytes = 0
+    etag = None
     status_code = -1
     found = False
     error = None
@@ -334,6 +381,7 @@ async def fetch_and_upload_one(
                     "found": False,
                     "skipped": False,
                     "error": "not_in_afdb",
+                    "etag": None,
                 }
 
             pdb_url = body[0]["pdbUrl"]
@@ -365,6 +413,7 @@ async def fetch_and_upload_one(
                     "found": False,
                     "skipped": False,
                     "error": f"invalid_pdb: {why}",
+                    "etag": None,
                 }
 
             tu0 = time.monotonic()
@@ -375,10 +424,11 @@ async def fetch_and_upload_one(
                     lambda: s3_client.put_object(Bucket=s3_bucket, Key=s3_key, Body=data),
                 )
 
-            await with_retries(_upload)
+            uploaded = await with_retries(_upload)
+            etag = uploaded["ETag"]
             ul_ms = (time.monotonic() - tu0) * 1000
+            checkpoint.add(accession, etag)
             found = True
-            checkpoint.add(accession)
 
         except httpx.TimeoutException:
             error = "timeout_after_retries"
@@ -398,6 +448,7 @@ async def fetch_and_upload_one(
         "found": found,
         "skipped": False,
         "error": error,
+        "etag": etag,
     }
 
 
@@ -412,7 +463,23 @@ async def download_proteome(
     all_accessions = pd.read_csv(tsv_path, sep="\t", usecols=["Entry"])["Entry"].dropna().tolist()
     if limit is not None:
         all_accessions = all_accessions[:limit]
-    completed = _load_checkpoint(cfg, up_id).intersection(all_accessions)
+    s3 = boto3.client("s3")
+    checkpoint = _load_checkpoint(cfg, up_id)
+    inventory = _read_inventory(cfg, up_id)
+    recorded = inventory[0].get("pdb_etags", {}) if inventory else {}
+    candidates = {
+        acc: checkpoint.get(acc) or recorded.get(acc)
+        for acc in all_accessions
+        if acc in checkpoint or acc in recorded
+    }
+    completed = {}
+    if candidates:
+        current, _ = _s3_pdb_revisions(s3, cfg, up_id)
+        completed = {
+            acc: current[acc]
+            for acc, etag in candidates.items()
+            if acc in current and (not etag or etag == current[acc])
+        }
     pending = [a for a in all_accessions if a not in completed]
     logger.info(
         "[%s] %d accessions (%d done, %d pending)",
@@ -423,7 +490,6 @@ async def download_proteome(
     )
 
     proteome_s3_prefix = f"{cfg.structures_prefix}{up_id}/"
-    s3 = boto3.client("s3")
     sem = asyncio.Semaphore(cfg.concurrency)
     limits = httpx.Limits(
         max_connections=cfg.concurrency + 20, max_keepalive_connections=cfg.concurrency
@@ -467,7 +533,7 @@ async def download_proteome(
                         time.monotonic() - wall_start,
                     )
 
-    for acc in completed:
+    for acc, etag in completed.items():
         all_rows.append(
             {
                 "accession": acc,
@@ -480,6 +546,7 @@ async def download_proteome(
                 "found": True,
                 "skipped": True,
                 "error": None,
+                "etag": etag,
             }
         )
 
@@ -602,7 +669,9 @@ async def process_proteome(
     df = await download_proteome(cfg, up_id, limit=limit)
     cfg.present_genes_dir.mkdir(parents=True, exist_ok=True)
     log_path = cfg.present_genes_dir / f"{up_id}_download_log.csv"
-    df.to_csv(log_path, mode="a", header=not log_path.exists(), index=False)
+    df.drop(columns="etag", errors="ignore").to_csv(
+        log_path, mode="a", header=not log_path.exists(), index=False
+    )
     unresolved = df[
         ~df["found"] & (df.get("error", pd.Series("", index=df.index)) != "not_in_afdb")
     ]
@@ -622,7 +691,14 @@ async def process_proteome(
     fasta_path = None
     if limit is None:
         fasta_path = await fetch_sequences_to_s3(cfg, up_id, missing)
-        _write_inventory(cfg, up_id, present, missing)
+        _write_inventory(
+            cfg,
+            up_id,
+            present,
+            missing,
+            pdb_etags=dict(zip(present, df.loc[df["found"], "etag"], strict=True)),
+            fasta_sha256=sha256(fasta_path.read_bytes()).hexdigest() if fasta_path else None,
+        )
 
     if cleanup and fasta_path is not None:
         fasta_path.unlink(missing_ok=True)
@@ -677,7 +753,14 @@ def process_non_uniprot_proteome(
         Key=f"{cfg.sequences_prefix}{up_id}.fasta",
         Body=fasta_text.encode("utf-8"),
     )
-    _write_inventory(cfg, up_id, [], list(set(accessions)))
+    _write_inventory(
+        cfg,
+        up_id,
+        [],
+        list(set(accessions)),
+        pdb_etags={},
+        fasta_sha256=sha256(fasta_text.encode()).hexdigest(),
+    )
     logger.info("[%s] wrote empty present + %d missing", up_id, len(set(accessions)))
     return {"up_id": up_id, "present": 0, "missing": len(set(accessions)), "skipped": False}
 
@@ -871,32 +954,49 @@ def _dups(seen: list[str]) -> list[str]:
     return sorted(a for a, c in counts.items() if c > 1)
 
 
-def _s3_pdb_accessions(s3, cfg: AcquireConfig, up_id: str) -> tuple[set[str], list[str]]:
-    """Unique accessions (and any duplicates) among `<structures_prefix><up_id>/<acc>.pdb`."""
+def _s3_pdb_revisions(s3, cfg: AcquireConfig, up_id: str) -> tuple[dict[str, str], list[str]]:
+    """ETags for exact PDB keys under the proteome's configured prefix."""
     paginator = s3.get_paginator("list_objects_v2")
     prefix = f"{cfg.structures_prefix}{up_id}/"
-    seen: list[str] = []
+    revisions = {}
+    duplicates = []
     for page in paginator.paginate(Bucket=cfg.s3_bucket, Prefix=prefix):
         for obj in page.get("Contents", []) or []:
             m = _PDB_NAME_RE.fullmatch(obj["Key"][len(prefix) :])
             if m:
-                seen.append(m.group(1))
-    return set(seen), _dups(seen)
+                acc = m.group(1)
+                if acc in revisions:
+                    duplicates.append(acc)
+                revisions[acc] = obj["ETag"]
+    return revisions, sorted(set(duplicates))
 
 
-def _s3_fasta_accessions(s3, cfg: AcquireConfig, up_id: str) -> tuple[set[str], list[str]]:
-    """Accessions parsed from `<sequences_prefix><up_id>.fasta` headers (unified parser)."""
+def _s3_pdb_accessions(s3, cfg: AcquireConfig, up_id: str) -> tuple[set[str], list[str]]:
+    revisions, duplicates = _s3_pdb_revisions(s3, cfg, up_id)
+    return set(revisions), duplicates
+
+
+def _s3_fasta(s3, cfg: AcquireConfig, up_id: str) -> bytes | None:
     from botocore.exceptions import ClientError
 
     key = f"{cfg.sequences_prefix}{up_id}.fasta"
     try:
-        body = s3.get_object(Bucket=cfg.s3_bucket, Key=key)["Body"].read().decode()
+        return s3.get_object(Bucket=cfg.s3_bucket, Key=key)["Body"].read()
     except ClientError as e:
         if e.response.get("Error", {}).get("Code") in ("NoSuchKey", "404", "NoSuchBucket"):
-            return set(), []
+            return None
         raise
-    seen = [a for a in (parse_fasta_accession(ln) for ln in body.splitlines()) if a]
+
+
+def _fasta_accessions(body: bytes | None) -> tuple[set[str], list[str]]:
+    seen = [
+        a for a in (parse_fasta_accession(ln) for ln in (body or b"").decode().splitlines()) if a
+    ]
     return set(seen), _dups(seen)
+
+
+def _s3_fasta_accessions(s3, cfg: AcquireConfig, up_id: str) -> tuple[set[str], list[str]]:
+    return _fasta_accessions(_s3_fasta(s3, cfg, up_id))
 
 
 def _tsv_accessions(cfg: AcquireConfig, up_id: str) -> set[str]:
@@ -1082,15 +1182,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         n_skip = n_dl = 0
         for up in up_ids:
-            if not args.force and _completed_inventory(acfg, up) is not None:
-                logger.info("[dry-run] %s: destination inventory complete -> WOULD SKIP", up)
+            if not args.force and _completed_inventory(acfg, up, verify_objects=False) is not None:
+                logger.info("[dry-run] %s: local inventory recorded; verify destination on run", up)
                 n_skip += 1
             else:
                 why = "--force set" if args.force else "no completed inventory for this destination"
                 logger.info("[dry-run] %s: %s -> WOULD DOWNLOAD", up, why)
                 n_dl += 1
         logger.info(
-            "[dry-run] %d/%d already complete (skip); %d would download. " "No network calls made.",
+            "[dry-run] %d/%d have local inventories to verify; %d need acquisition. "
+            "No network calls made.",
             n_skip,
             len(up_ids),
             n_dl,

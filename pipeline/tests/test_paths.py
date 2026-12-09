@@ -394,8 +394,12 @@ def test_triage_tables_resolve_to_the_runs_s3_prefix(cfg, resolver, name):
 
 
 def test_fetch_triage_table_reuses_the_local_copy_only_when_stamped(cfg, tmp_path, monkeypatch):
+    import json
+    from hashlib import sha256
+
     monkeypatch.setattr(paths, "triage_dir", lambda *, cfg=None: tmp_path)
-    (tmp_path / "cross_modality.csv").write_text("og\nOG1\n")
+    working = tmp_path / "cross_modality.csv"
+    working.write_text("og\nOG1\n")
 
     def _boom(uri):
         raise AssertionError(f"must not touch S3 when stamped for this run: {uri}")
@@ -403,31 +407,53 @@ def test_fetch_triage_table_reuses_the_local_copy_only_when_stamped(cfg, tmp_pat
     # Unstamped -> the local file is NOT trusted (it belongs to some other run).
     from aspergillus_bioutility import io as bio_io
 
-    monkeypatch.setattr(bio_io, "exists", lambda uri: False)
+    def missing(uri, **kwargs):
+        raise FileNotFoundError(uri)
+
+    monkeypatch.setattr(bio_io, "open_for_read", missing)
     assert paths.fetch_triage_table("cross_modality.csv", cfg=cfg) is None
 
     # Stamped with a DIFFERENT run -> still not trusted.
     (tmp_path / ".run_id").write_text("some_other_run")
     assert paths.fetch_triage_table("cross_modality.csv", cfg=cfg) is None
 
-    # Stamped with THIS run -> reused in place, no S3 access at all.
-    (tmp_path / ".run_id").write_text(cfg.run_id)
-    monkeypatch.setattr(bio_io, "exists", _boom)
-    got = paths.fetch_triage_table("cross_modality.csv", cfg=cfg)
-    assert got == tmp_path / "cross_modality.csv"
+    # A run-root manifest authorizes a stable projection of its verified bytes.
+    (tmp_path / ".provenance.json").write_text(
+        json.dumps(
+            {
+                "run_root": paths.run_root(cfg),
+                "sha256": {working.name: sha256(working.read_bytes()).hexdigest()},
+            }
+        )
+    )
+    with monkeypatch.context() as patch:
+        patch.setattr(bio_io, "open_for_read", _boom)
+        got = paths.fetch_triage_table(working.name, cfg=cfg)
+    assert got.read_text() == working.read_text()
+    assert paths.fetch_triage_table(working.name, cfg=cfg, s3_only=True) is None
+    working.write_text("og\nOG2\n")
+    assert paths.fetch_triage_table(working.name, cfg=cfg) is None
+    assert got.read_text() == "og\nOG1\n"
 
 
 def test_fetch_triage_table_caches_per_run_without_touching_flat_files(cfg, tmp_path, monkeypatch):
+    from dataclasses import replace
+    from io import BytesIO
+
     monkeypatch.setattr(paths, "triage_dir", lambda *, cfg=None: tmp_path / "triage")
     from aspergillus_bioutility import io as bio_io
 
-    src = tmp_path / "remote.csv"
-    src.write_text("og\nOG9\n")
-    monkeypatch.setattr(bio_io, "exists", lambda uri: True)
-    monkeypatch.setattr(bio_io, "open_for_read", lambda uri, mode="r": open(src, mode))
+    other = replace(cfg, s3_bucket="different-bucket")
+    objects = {
+        paths.triage_cross_modality(cfg=cfg): b"og\nOG9\n",
+        paths.triage_cross_modality(cfg=other): b"og\nOG8\n",
+    }
+    monkeypatch.setattr(bio_io, "open_for_read", lambda uri, mode="r": BytesIO(objects[uri]))
     got = paths.fetch_triage_table("cross_modality.csv", cfg=cfg)
     assert got is not None and got.read_text() == "og\nOG9\n"
-    # cached under _runs/<run_id>/, NOT written over the flat working copy: a
-    # mixed directory plus one stamp would let a stale run's tables be served.
-    assert got == tmp_path / "triage" / "_runs" / cfg.run_id / "cross_modality.csv"
+    different = paths.fetch_triage_table("cross_modality.csv", cfg=other)
+    assert different != got and different.read_text() == "og\nOG8\n"
+    objects[paths.triage_cross_modality(cfg=cfg)] = b"og\nOG7\n"
+    revised = paths.fetch_triage_table("cross_modality.csv", cfg=cfg, s3_only=True)
+    assert revised != got and revised.read_text() == "og\nOG7\n"
     assert not (tmp_path / "triage" / "cross_modality.csv").exists()

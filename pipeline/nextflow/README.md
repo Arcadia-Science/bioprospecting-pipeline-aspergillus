@@ -43,7 +43,15 @@ Every stage uses the same `--config` YAML. The AWS profile defaults to the baked
 `/opt/asp/pipeline/pipeline.yaml`; a custom path must be accessible inside each
 worker. The old `--run_step_config` override is rejected: use `--config` instead.
 The preflight reads `mode` in the worker. The `--mode` argument, or `MODE` through
-Make, takes precedence when explicitly supplied.
+Make, takes precedence when explicitly supplied. The same effective mode
+controls execution and is recorded in the gallery, even if all OGs are gated.
+
+Resume from the original launch directory with its `.nextflow` cache and the
+same S3 run root, effective mode, cohort, and references. Preflight checks the
+resolved OG list and the worker's reference checksums before any analysis
+tasks run. The Batch worker image is part of this check. If a legacy run has
+outputs and no run marker, verify its original destination and settings, then
+pass `--allow_legacy_resume true` alongside `-resume`.
 
 Domain splitting passes the task's CPU allocation to Foldseek. It defaults to
 four threads locally and eight on Batch. Adjust `params.step_cpus.domain_splitting`
@@ -73,7 +81,7 @@ nextflow run pipeline/nextflow/main.nf -profile local \
 
 # full mode
 nextflow run pipeline/nextflow/main.nf -profile local \
-  --run_id 2026_07_parity01 --orthogroups ogs_functionaltest.txt --mode full
+  --run_id 2026_07_parity02 --orthogroups ogs_functionaltest.txt --mode full
 ```
 
 ### Example: supersplit + Arcadia figures

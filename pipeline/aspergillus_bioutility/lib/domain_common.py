@@ -52,16 +52,12 @@ _BASE_DOMAIN_RE = re.compile(r"^((?:put|fin)?dom(?:ain)?\d+)(?:_copy\d+)?$")
 # Reference-data loaders (cached per-process)
 # ---------------------------------------------------------------------------
 
-# Cache keyed by the present_genes directory. Two configs that point at
-# different upstream catalogs (e.g. tests vs production) must not share the
-# lookup, so we key on the resolved directory rather than seeding a
-# process-global singleton from whichever cfg called first. Same pattern as
-# `domain_rf._ref_lookup_by_prefix`.
-_acc_to_upid_cache_by_dir: dict[str, dict[str, str]] = {}
+# Cache each structure destination and catalog independently.
+_acc_to_upid_cache: dict[tuple[Path, str, str], dict[str, str]] = {}
 
 
 def _clear_caches_for_tests() -> None:
-    _acc_to_upid_cache_by_dir.clear()
+    _acc_to_upid_cache.clear()
 
 
 def build_accession_to_upid(present_dir: Path) -> dict[str, str]:
@@ -86,11 +82,15 @@ def build_accession_to_upid(present_dir: Path) -> dict[str, str]:
 
 
 def get_accession_to_upid(cfg: Config) -> dict[str, str]:
-    key = str(cfg.afdb_present_genes_dir)
-    cached = _acc_to_upid_cache_by_dir.get(key)
+    key = (
+        cfg.afdb_present_genes_dir.resolve(),
+        cfg.afdb_bucket,
+        cfg.afdb_structures_prefix.rstrip("/"),
+    )
+    cached = _acc_to_upid_cache.get(key)
     if cached is None:
         cached = build_accession_to_upid(cfg.afdb_present_genes_dir)
-        _acc_to_upid_cache_by_dir[key] = cached
+        _acc_to_upid_cache[key] = cached
         logger.info(
             "Loaded %d accession→UPID entries from %s",
             len(cached),
