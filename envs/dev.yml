@@ -44,13 +44,10 @@ dependencies:
   # NOTE: v10 defaults --mask-n-repeat ON; v9 does not, a small behavioural delta.
   - foldseek=9.427df8a
 
-  # Nextflow orchestrator (local execution).
-  #   - nextflow: the unpinned bioconda spec can resolve to ancient builds (0.25.x)
-  #     whose launcher only accepts Java 1.7/1.8 and rejects modern JDKs.
-  #   - openjdk: Nextflow's launcher rejects JDK >=24 as unsupported; 23.0.2 is the
-  #     verified-working JDK for this nextflow build.
-  - nextflow=26.04.6  # worker-exclude: orchestrator runs on the head node
-  - openjdk=23.0.2  # worker-exclude: only nextflow's JVM needs it
+  # Match the workflow version used by CI and the AWS run guide. This Bioconda
+  # build's OpenJDK dependency accepts 21.0.0 (the catalog constraint is <=21).
+  - nextflow=24.10.4  # worker-exclude: orchestrator runs on the head node
+  - openjdk=21.0.0  # worker-exclude: only nextflow's JVM needs it
 
   # S3 / config
   - boto3=1.43.46
