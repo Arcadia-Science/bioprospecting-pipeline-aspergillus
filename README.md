@@ -180,7 +180,7 @@ make nextflow RUN_ID=2026_09_z3 OG_SPEC=all MODE=full \
   NFFLAGS="--config $PWD/pipeline/pipeline.tuned.yaml"
 ```
 
-Use a fresh run ID when retuning. Nextflow records the configuration fingerprint and run mode at launch and checks them on resume. Older runs without these records can still resume with a warning. Use their original settings. A few values stay out of the config on purpose, including fixed RNG seeds, mathematical constants, and the `asp_core` driver and colour settings shared with MCP and the brief renderer. See the decisions log in `ARCHITECTURE.md`.
+Use a fresh run ID when retuning. Nextflow checks the destination, configuration, effective mode, resolved cohort, and worker references on resume. See the [Nextflow resume instructions](pipeline/nextflow/README.md#how-the-workflow-is-wired) for older runs. A few values stay out of the config on purpose, including fixed RNG seeds, mathematical constants, and the `asp_core` driver and colour settings shared with MCP and the brief renderer. See the decisions log in `ARCHITECTURE.md`.
 
 ## Running on AWS Batch
 
@@ -258,6 +258,6 @@ See how we recognize [feedback and contributions to our code](https://github.com
 
 Acquisition distinguishes confirmed AlphaFold DB absence from unresolved transfers. Structure download/upload errors and transient sequence-fetch errors stop completion while preserving successful checkpoints. Inspect `<UPID>_download_log.csv` and retry. Older inventories that recorded transfer failures as absence need a forced acquisition rerun (`--acquire_force` in Nextflow).
 
-Acquisition scopes checkpoints and completion records to their storage destinations. Older inventories still work as analysis inputs. A new acquisition can reuse a legacy inventory after verifying its accessions against the configured S3 destination. Unscoped partial checkpoints are rebuilt. Use a separate `afdb.present_genes_dir` when acquiring multiple datasets or destinations concurrently.
+Acquisition verifies checkpointed structures against their exact S3 keys and recorded ETags. It also checks the saved sequence file before treating an inventory as complete. Older inventories still work as analysis inputs. Acquisition can adopt a legacy inventory after verifying its accessions against the configured S3 destination. Use a separate `afdb.present_genes_dir` when acquiring multiple datasets or destinations concurrently.
 
 For existing results, re-run physicochemical scoring to regenerate flags using the shared zero-MAD fallback and to record unscorable constant-feature families. Re-run structural peripherality with force where copy pair tables may have been overwritten. Re-run domain scoping to create generation-bound `.meta.csv` sidecars required by MCP and briefs; older tables without those sidecars are rejected. Regenerate downstream triage/figures after affected upstream outputs change. These code fixes do not automatically rewrite archived runs.

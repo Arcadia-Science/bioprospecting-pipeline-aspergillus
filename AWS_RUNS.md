@@ -210,6 +210,10 @@ to `"$run_dir/resume.log"` and confirm `Cached process` messages appear. Do not
 repeat preparation or upload a new OG list. Re-export the PATH, Nextflow version,
 and run variables when reconnecting; a stopped/restarted instance may have a new IP.
 
+Preflight checks the resolved cohort, worker references and image, and the run
+root recorded for the session. For an older run missing its S3 marker, verify
+the original destination and settings before adding `--allow_legacy_resume true`.
+
 To cancel intentionally, send SIGTERM to the Nextflow PID in
 `"$run_dir/nextflow.pid"` after confirming it is still that process. Wait for
 Nextflow and its Batch jobs to stop before stopping EC2.

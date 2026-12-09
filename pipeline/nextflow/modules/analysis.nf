@@ -13,67 +13,81 @@
 //     from the run's S3 mirror in every profile. Ordered via sentinels; local
 //     publishDir copies are for inspection, not downstream process inputs.
 
+def shellQuote(value) {
+    "'" + value.toString().replace("'", "'\"'\"'") + "'"
+}
+
 // Always check before releasing any analysis task, including cached tasks.
-// Emit a constant value so a resumed preflight does not change downstream hashes.
+// Resolve settings in the worker, where the Batch image's YAML is available.
 process CHECK_RUN_ID {
     tag "check_run_id"
     cache false
+    input:
+        val expected_root
     output:
-        val true, emit: approved
+        path "execution_settings.json", emit: settings
+        path "resolved_ogs.txt", emit: cohort
     script:
         def resume_flag = workflow.resume ? '--resume' : ''
+        def mode_flag = params.mode == null ? '' : "--mode ${params.mode}"
+        def root_flag = expected_root ? "--expected-root ${shellQuote(expected_root)}" : ''
+        def image_flag = params.batch_image ? "--worker-image ${shellQuote(params.batch_image)}" : ''
+        def legacy_flag = params.allow_legacy_resume ? '--allow-legacy-resume' : ''
         """
         python -m aspergillus_bioutility.steps.check_run_id \\
-            --config ${params.config} --run-id ${params.run_id} \\
-            --session-id ${workflow.sessionId} --mode ${params.mode} ${resume_flag}
+            --config ${shellQuote(params.config)} --run-id ${shellQuote(params.run_id)} \\
+            --session-id ${workflow.sessionId} ${mode_flag} ${resume_flag} ${root_flag} ${legacy_flag} ${image_flag} \\
+            --orthogroups ${shellQuote(params.orthogroups)} --base-dir ${shellQuote(params.run_step_base_dir)} \\
+            --repo-root ${shellQuote(params.repo_root)} \\
+            --settings-out execution_settings.json --ogs-out resolved_ogs.txt
         """
     stub:
+        def mode_flag = params.mode == null ? '' : "--mode ${params.mode}"
         """
-        true
+        python -m aspergillus_bioutility.steps.check_run_id \\
+            --config ${shellQuote(params.config)} --run-id ${shellQuote(params.run_id)} \\
+            --session-id ${workflow.sessionId} ${mode_flag} \\
+            --settings-only --settings-out execution_settings.json
+        SPEC=${shellQuote(params.orthogroups)}
+        if [ -f "\$SPEC" ]; then
+            head -n 3 "\$SPEC" > resolved_ogs.txt
+        elif [ -f "${params.repo_root}/\$SPEC" ]; then
+            head -n 3 "${params.repo_root}/\$SPEC" > resolved_ogs.txt
+        else
+            printf 'OG0000001\\nOG0000002\\n' > resolved_ogs.txt
+        fi
         """
 }
 
-// Resolve the OG list once (handles "all" via the S3 listing, or a file path).
+// Validate the exact cohort read by preflight. Deep caching keeps the same
+// result path when a resumed preflight emits identical cohort bytes.
 process RESOLVE_OGS {
     tag "resolve_ogs"
+    cache 'deep'
     input:
-        val approved
+        path resolved_cohort
     output:
         path "ogs.txt", emit: og_list
     script:
         """
         python - <<'PY'
-        import os
+        from pathlib import Path
         from aspergillus_bioutility.config import load_config
         from aspergillus_bioutility import orthogroups
-        from aspergillus_bioutility import io as bio_io
-        spec = "${params.orthogroups}"
-        cfg = load_config("${params.config}", run_id_override="${params.run_id}")
-        if spec.startswith("s3://"):
-            with bio_io.open_for_read(spec) as fh:
-                ogs = [ln.strip() for ln in fh if ln.strip()]
-        else:
-            if spec != "all" and not os.path.isabs(spec):
-                spec = os.path.join("${params.repo_root}", spec)
-            ogs = orthogroups.resolve_orthogroups(spec, cfg=cfg)
+        cfg = load_config("${params.config}", run_id_override="${params.run_id}",
+                          base_dir="${params.run_step_base_dir}")
+        cohort = Path("resolved_ogs.txt").read_text()
+        ogs = cohort.splitlines()
         # Hard pre-flight: abort the whole run BEFORE any per-OG task if any OG
         # exceeds the member ceiling (its O(N^2) all-vs-all TM is intractable).
         orthogroups.assert_og_sizes_within_limit(ogs, cfg)
-        with open("ogs.txt", "w") as fh:
-            fh.write("".join(og + "\\n" for og in ogs))
+        Path("ogs.txt").write_text(cohort)
         print(f"resolved {len(ogs)} orthogroup(s)")
         PY
         """
     stub:
         """
-        # -stub-run: emit a few OG ids (from the list file if present) so the DAG
-        # wiring can be validated without touching S3.
-        SPEC="${params.orthogroups}"
-        if [ "\$SPEC" != "all" ] && [ -f "${params.repo_root}/\$SPEC" ]; then
-            head -n 3 "${params.repo_root}/\$SPEC" > ogs.txt
-        else
-            printf 'OG0000001\\nOG0000002\\n' > ogs.txt
-        fi
+        cp "${resolved_cohort}" ogs.txt
         """
 }
 

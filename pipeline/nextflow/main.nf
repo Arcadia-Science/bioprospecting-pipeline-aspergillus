@@ -36,6 +36,25 @@ include {
 } from './modules/analysis.nf'
 
 
+def bindRunRoot(binding, runId, root) {
+    def files = java.nio.file.Files
+    def identity = groovy.json.JsonOutput.toJson([run_id: runId, run_root: root])
+    files.createDirectories(binding.parent)
+    def receipt = files.createTempFile(binding.parent, 'pending-', '.txt')
+    try {
+        files.writeString(receipt, identity)
+        try {
+            files.createLink(binding, receipt)
+        } catch (java.nio.file.FileAlreadyExistsException ignored) {
+            if (files.readString(binding) != identity) {
+                error "This Nextflow session is already bound to a different run"
+            }
+        }
+    } finally {
+        files.deleteIfExists(receipt)
+    }
+}
+
 workflow {
     if (params.run_step_config != null) {
         error "--run_step_config is retired; use --config for every pipeline stage. " +
@@ -53,11 +72,23 @@ workflow {
     if (!(params.mode in ['full', 'domain_only'])) {
         error "--mode must be 'full' or 'domain_only' (got '${params.mode}')"
     }
-    log.info "mode=${params.mode}  run_id=${params.run_id}  orthogroups=${params.orthogroups}"
-
     // ---- resolve OG list -> channel of OG ids + a file for the aggregates ----
-    CHECK_RUN_ID()
-    RESOLVE_OGS(CHECK_RUN_ID.out.approved)
+    // The launcher can read this session receipt and the work directory outputs.
+    // Only the worker reads the configured YAML, cohort and reference files.
+    binding = workflow.launchDir.resolve(".nextflow/aspergillus-runs/${workflow.sessionId}.json")
+    prior = binding.exists() ? new groovy.json.JsonSlurper().parseText(binding.text) : [:]
+    if (prior && prior.run_id != params.run_id) {
+        error "This Nextflow session belongs to run ID ${prior.run_id}"
+    }
+    CHECK_RUN_ID(prior.run_root ?: '')
+    execution = CHECK_RUN_ID.out.settings.map { file ->
+        def settings = new groovy.json.JsonSlurper().parseText(file.text)
+        if (settings.run_root) bindRunRoot(binding, params.run_id, settings.run_root)
+        log.info "mode=${settings.mode}  run_id=${params.run_id}  orthogroups=${params.orthogroups}"
+        settings
+    }
+    validated_cohort = CHECK_RUN_ID.out.cohort.combine(execution).map { cohort, settings -> cohort }.first()
+    RESOLVE_OGS(validated_cohort)
     // og_list is a value channel (single file) — reusable across every AGGREGATE
     // emission and the OG fan-out below.
     og_list = RESOLVE_OGS.out.og_list

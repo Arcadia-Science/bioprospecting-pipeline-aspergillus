@@ -11,13 +11,16 @@ from botocore.exceptions import ClientError
 
 
 @pytest.fixture
-def run_store(moto_endpoint):
+def run_store(moto_endpoint, tmp_path):
     s3 = boto3.client("s3")
     s3.create_bucket(Bucket="run-guard-test")
     cfg = replace(
         load_config(run_id_override="2026_09_guard"),
         s3_bucket="run-guard-test",
         s3_prefix="runs/2026_09_guard",
+        afdb_present_genes_dir=tmp_path / "present",
+        cath_db_local=tmp_path / "cath",
+        cath_domain_list_local=tmp_path / "doms",
     )
     return s3, cfg
 
@@ -45,7 +48,7 @@ def test_fresh_run_reserves_prefix_and_repeated_launch_requires_resume(run_store
     assert s3.get_object(Bucket=cfg.s3_bucket, Key=key)["Body"].read() == original
 
 
-def test_resume_rejects_changed_config_mode_session_and_destination(run_store):
+def test_resume_rejects_changed_config_mode_session_and_destination(run_store, tmp_path):
     _, cfg = run_store
     check_run_id(cfg, session_id="old", resume=False, mode="domain_only")
     check_run_id(cfg, session_id="old", resume=True, mode="domain_only")
@@ -60,6 +63,26 @@ def test_resume_rejects_changed_config_mode_session_and_destination(run_store):
         check_run_id(replace(cfg, s3_prefix="different/run"), session_id="old", resume=True)
     with pytest.raises(ValueError, match="run ID in the marker"):
         check_run_id(replace(cfg, run_id="2026_09_wrong"), session_id="old", resume=True)
+    with pytest.raises(ValueError, match="reference data"):
+        check_run_id(
+            replace(cfg, cath_db_local=tmp_path / "different-db"),
+            session_id="old",
+            resume=True,
+            mode="domain_only",
+        )
+
+
+def test_resume_rejects_changed_cohort_and_reference_bytes(run_store, tmp_path):
+    _, cfg = run_store
+    reference = tmp_path / "cath.txt"
+    reference.write_text("abc")
+    cfg = replace(cfg, cath_domain_list_local=reference)
+    check_run_id(cfg, session_id="old", resume=False, cohort_hash="a")
+    with pytest.raises(ValueError, match="orthogroup list"):
+        check_run_id(cfg, session_id="old", resume=True, cohort_hash="b")
+    reference.write_text("def")
+    with pytest.raises(ValueError, match="reference data"):
+        check_run_id(cfg, session_id="old", resume=True, cohort_hash="a")
 
 
 @pytest.mark.parametrize(
@@ -71,7 +94,14 @@ def test_legacy_results_require_resume_and_are_not_modified(run_store, artifact)
     s3.put_object(Bucket=cfg.s3_bucket, Key=key, Body=b"original")
     with pytest.raises(ValueError, match="already exists"):
         check_run_id(cfg, session_id="new", resume=False)
-    check_run_id(cfg, session_id="old", resume=True)
+    with pytest.raises(ValueError, match="allow_legacy_resume"):
+        check_run_id(cfg, session_id="old", resume=True)
+    root = f"s3://{cfg.s3_bucket}/{cfg.s3_prefix}"
+    with pytest.raises(ValueError, match="belongs to"):
+        check_run_id(
+            cfg, session_id="old", resume=True, allow_legacy_resume=True, expected_root=root + "x"
+        )
+    check_run_id(cfg, session_id="old", resume=True, allow_legacy_resume=True, expected_root=root)
     assert s3.get_object(Bucket=cfg.s3_bucket, Key=key)["Body"].read() == b"original"
     assert s3.list_objects_v2(Bucket=cfg.s3_bucket)["KeyCount"] == 1
 

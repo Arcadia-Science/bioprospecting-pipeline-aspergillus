@@ -8,6 +8,8 @@
 // AFDB v6 structure fetch -> S3 + per-proteome *_present_genes.txt.
 process ACQUIRE_STRUCTURES {
     tag 'structures'
+    // The Python checkpoint verifies actual S3 keys on every invocation.
+    cache false
     output:
         path 'structures.done'
     script:

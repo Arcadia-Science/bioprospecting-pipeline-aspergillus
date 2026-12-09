@@ -43,6 +43,13 @@ Every stage uses the same `--config` YAML. The AWS profile defaults to the baked
 `/opt/asp/pipeline/pipeline.yaml`; a custom path must be accessible inside each
 worker. The old `--run_step_config` override is rejected: use `--config` instead.
 
+Resume from the original launch directory with its `.nextflow` cache and the
+same S3 run root, effective mode, cohort, and references. Preflight checks the
+resolved OG list and the worker's reference checksums before any analysis
+tasks run. The Batch worker image is part of this check. If a legacy run has
+outputs and no run marker, verify its original destination and settings, then
+pass `--allow_legacy_resume true` alongside `-resume`.
+
 ### Reference-data paths in task work directories
 
 The science code reads repo-relative reference data (the CATH50 foldseek DB under
