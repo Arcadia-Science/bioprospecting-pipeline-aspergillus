@@ -1,9 +1,8 @@
 """Filesystem-agnostic I/O helpers.
 
 Every read/write inside the pipeline goes through one of these so callers
-don't care whether a URI points at S3 or the local filesystem. Atomic-write
-semantics on S3 are provided by writing to `{key}.partial` first and renaming
-into place on successful close.
+don't care whether a URI points at S3 or the local filesystem. S3 writes
+copy a uniquely named staged object into place after a successful close.
 """
 
 from __future__ import annotations
@@ -15,6 +14,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
@@ -23,16 +23,24 @@ from asp_core.artifacts import sha256
 
 from aspergillus_bioutility.paths import is_s3
 
-_s3_outputs: ContextVar[set[str] | None] = ContextVar("_s3_outputs", default=None)
+
+@dataclass
+class _TaskWrites:
+    run_root: str
+    staging_root: str
+    published: set[str]
+
+
+_s3_outputs: ContextVar[_TaskWrites | None] = ContextVar("_s3_outputs", default=None)
 
 
 @contextmanager
-def collect_s3_outputs() -> Iterator[set[str]]:
-    """Collect the S3 objects successfully published by the current task."""
-    outputs: set[str] = set()
-    token = _s3_outputs.set(outputs)
+def collect_s3_outputs(run_root: str, staging_root: str) -> Iterator[set[str]]:
+    """Record each task write in S3 staging before copying it to its canonical key."""
+    task = _TaskWrites(run_root, staging_root, set())
+    token = _s3_outputs.set(task)
     try:
-        yield outputs
+        yield task.published
     finally:
         _s3_outputs.reset(token)
 
@@ -120,41 +128,45 @@ def open_for_read(uri: str | Path, mode: str = "r") -> Iterator[IO]:
 def open_for_write(uri: str | Path, mode: str = "w") -> Iterator[IO]:
     """Open a URI for writing with atomic-rename semantics on S3.
 
-    On S3: writes to ``{key}.{pid}.{uuid}.partial`` and only renames into place
-    on a clean exit, so a downstream reader never sees a half-written object
-    and two concurrent writers never collide on the partial key. On local
-    paths: ensures the parent dir exists, then opens normally.
+    On S3, copy a uniquely named staged object to the canonical key after a
+    clean close. Nextflow retains the staged object until task finalization.
+    For local paths, ensure the parent directory exists and open normally.
     """
     uri = str(uri)
     if is_s3(uri):
         fs = _fs(uri)
-        partial = f"{uri}.{os.getpid()}.{uuid.uuid4().hex[:8]}.partial"
+        task = _s3_outputs.get()
+        if task is not None and not uri.startswith(task.run_root):
+            task = None
+        if task is None:
+            partial = f"{uri}.{os.getpid()}.{uuid.uuid4().hex[:8]}.partial"
+        else:
+            relative = uri.removeprefix(task.run_root)
+            partial = f"{task.staging_root}{uuid.uuid4().hex}/{relative}"
         try:
             with fsspec.open(partial, mode=mode) as f:
                 yield f
         except Exception:
-            # PID/uuid-keyed partials accumulate forever if we leave them, so
-            # best-effort delete on failure rather than the previous
-            # "leave for debugging" behavior.
+            # The copy never began. Discard any staged bytes if possible.
             try:
                 fs.rm(partial)
             except Exception:
                 pass
             raise
-        # On clean exit, promote the partial to the target. If the rename
-        # itself fails (e.g. transient S3 error after a successful body write),
-        # best-effort clean up the orphan partial so it doesn't accumulate
-        # forever across retries.
-        try:
-            fs.mv(partial, uri)
-        except Exception:
+        if task is not None:
+            # Keep the staged write until the task completes. This identifies
+            # every key an interrupted attempt might have copied to S3.
+            fs.copy(partial, uri)
+            task.published.add(uri)
+        else:
             try:
-                fs.rm(partial)
+                fs.mv(partial, uri)
             except Exception:
-                pass
-            raise
-        if (outputs := _s3_outputs.get()) is not None:
-            outputs.add(uri)
+                try:
+                    fs.rm(partial)
+                except Exception:
+                    pass
+                raise
     else:
         local_path = Path(uri)
         local_path.parent.mkdir(parents=True, exist_ok=True)

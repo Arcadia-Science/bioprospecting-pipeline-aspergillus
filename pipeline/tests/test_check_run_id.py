@@ -7,7 +7,7 @@ import boto3
 import pytest
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.steps.check_run_id import MARKER, check_run_id
-from aspergillus_bioutility.steps.task_outputs import _record_outputs
+from aspergillus_bioutility.steps.task_outputs import _finish_outputs
 from botocore.exceptions import ClientError
 
 
@@ -92,11 +92,60 @@ def test_resume_rejects_a_replacement_at_the_same_output_key(run_store):
     key = f"{cfg.s3_prefix}/summaries/domain_index.csv"
     uri = f"s3://{cfg.s3_bucket}/{key}"
     s3.put_object(Bucket=cfg.s3_bucket, Key=key, Body=b"original")
-    _record_outputs(s3, cfg, "old", "aggregate/domain_splitting", {uri})
+    _finish_outputs(s3, cfg, "old", "aggregate/domain_splitting", {uri})
     check_run_id(cfg, session_id="old", resume=True)
     s3.put_object(Bucket=cfg.s3_bucket, Key=key, Body=b"replaced")
     with pytest.raises(ValueError, match=f"Recorded Nextflow output changed: {uri}"):
         check_run_id(cfg, session_id="old", resume=True)
+
+
+@pytest.mark.parametrize("interrupted_at", ["delete", "receipt"])
+def test_resume_recovers_interrupted_output_cleanup(run_store, monkeypatch, interrupted_at):
+    s3, cfg = run_store
+    bucket = cfg.s3_bucket
+    run_prefix = cfg.s3_prefix
+    session, task = "old", "domain_splitting/OG0000001"
+    s3_prefix = f"s3://{bucket}/"
+    retained = f"{run_prefix}/results/a"
+    obsolete = f"{run_prefix}/results/b"
+    receipt = f"{run_prefix}/_nextflow_outputs/{session}/{task}.json"
+    staged = f"{run_prefix}/_nextflow_staging/{session}/{task}/write/results/a"
+    check_run_id(cfg, session_id=session, resume=False)
+    original = s3.put_object(Bucket=bucket, Key=retained, Body=b"retained")["ETag"]
+    s3.put_object(Bucket=bucket, Key=obsolete, Body=b"obsolete")
+    _finish_outputs(s3, cfg, session, task, {s3_prefix + retained, s3_prefix + obsolete})
+    s3.put_object(Bucket=bucket, Key=staged, Body=b"retained")
+
+    put_object = s3.put_object
+
+    def interrupt_final_receipt(**kwargs):
+        if kwargs["Key"] == receipt and "pending_cleanup" not in json.loads(kwargs["Body"]):
+            raise RuntimeError("worker interrupted")
+        return put_object(**kwargs)
+
+    def interrupt_deletion(**kwargs):
+        raise RuntimeError("worker interrupted")
+
+    with monkeypatch.context() as patch:
+        if interrupted_at == "delete":
+            patch.setattr(s3, "delete_objects", interrupt_deletion)
+        else:
+            patch.setattr(s3, "put_object", interrupt_final_receipt)
+        with pytest.raises(RuntimeError, match="worker interrupted"):
+            _finish_outputs(s3, cfg, session, task, {s3_prefix + retained})
+
+    s3.put_object(Bucket=bucket, Key=retained, Body=b"unexpected replacement")
+    with pytest.raises(
+        ValueError, match=f"Recorded Nextflow output changed: {s3_prefix}{retained}"
+    ):
+        check_run_id(cfg, session_id=session, resume=True)
+
+    s3.put_object(Bucket=bucket, Key=retained, Body=b"retained")
+    check_run_id(cfg, session_id=session, resume=True)
+    with s3.get_object(Bucket=bucket, Key=receipt)["Body"] as body:
+        assert json.load(body) == {retained: original}
+    for key in (obsolete, staged):
+        assert s3.list_objects_v2(Bucket=bucket, Prefix=key)["KeyCount"] == 0
 
 
 @pytest.mark.parametrize(
