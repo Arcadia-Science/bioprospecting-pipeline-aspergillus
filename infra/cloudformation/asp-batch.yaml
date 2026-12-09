@@ -36,9 +36,9 @@ Parameters:
 
   InstanceTypes:
     Type: CommaDelimitedList
-    Default: c5.xlarge,c5a.xlarge,c6i.xlarge,c5.2xlarge,c5a.2xlarge,c6i.2xlarge
-    Description: Instance types for the compute environment. The 4–8 vCPU sizes let
-      Batch bin-pack both 1-vCPU and 4-vCPU RUN_STEP jobs onto shared instances.
+    Default: c5.xlarge,c5a.xlarge,c6i.xlarge,c5.2xlarge,c5a.2xlarge,c6i.2xlarge,r6i.2xlarge,c6i.8xlarge
+    Description: Instance types for the compute environment. Include a type with
+      at least 8 vCPUs and enough allocatable memory for the 48 GB reductions.
 
   UntaggedImageExpiryDays:
     Type: Number
