@@ -930,6 +930,20 @@ def test_cli_runs_end_to_end_with_skip_gene_lookup(local_cfg, monkeypatch, moto_
     assert csv_key in keys, f"fixture produced no summary CSV; assertions vacuous. keys={keys}"
     assert csv_key.replace(".csv", ".meta.json") in keys, keys
 
+    import json
+
+    s3 = boto3.client("s3", endpoint_url=moto_endpoint)
+    metadata = json.loads(
+        s3.get_object(Bucket=local_cfg.s3_bucket, Key=csv_key.replace(".csv", ".meta.json"))[
+            "Body"
+        ].read()
+    )
+    assert metadata["run_root"] == lib.paths.run_root(local_cfg)
+    local_copy = lib.paths.triage_cross_modality_local(cfg=local_cfg)
+    assert lib.paths.fetch_triage_table(local_copy.name, cfg=local_cfg).read_bytes() == (
+        local_copy.read_bytes()
+    )
+
 
 # ---------------------------------------------------------------------------
 # MSA-difficulty covariate

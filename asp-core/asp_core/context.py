@@ -39,7 +39,8 @@ class RunContext:
     schema_version: int = 1
 
     @classmethod
-    def from_value(cls, value: str, *, resolved_from="explicit") -> RunContext:
+    def from_value(cls, value: str, *, resolved_from="explicit", run_id=None) -> RunContext:
+        """Resolve a run name or URI. Provenance can supply the ID for a full URI."""
         value = value.strip().rstrip("/")
         if value.startswith("s3://"):
             uri = urlsplit(value)
@@ -51,10 +52,18 @@ class RunContext:
                 or any(p in {"", ".", ".."} for p in parts)
             ):
                 raise ValueError("Specify a complete S3 run prefix")
-            root, run_id = value, parts[-1]
+            if run_id is None:
+                return cls(parts[-1], value, resolved_from)
+            root = value
         else:
+            if run_id is not None and run_id != value:
+                raise ValueError("Run ID and name disagree")
             root, run_id = layout.run_root(value), value
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", run_id) or run_id in {"auto", "latest"}:
+        if (
+            not isinstance(run_id, str)
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", run_id)
+            or run_id in {"auto", "latest"}
+        ):
             raise ValueError("Choose an explicit run ID or S3 run prefix")
         return cls(run_id, root, resolved_from)
 
@@ -87,12 +96,19 @@ def resolve_run(*, explicit=None, environment=None, recorded=None, discover=None
     if recorded:
         if recorded.get("schema_version") != 1:
             raise ValueError("Unsupported run context schema")
-        saved = RunContext.from_value(recorded["run_root"], resolved_from="recorded")
-        if saved.run_id != recorded.get("run_id"):
-            raise ValueError("Recorded run ID and root disagree")
+        if not recorded.get("run_id"):
+            raise ValueError("Saved run context is missing its run ID")
+        saved = RunContext.from_value(
+            recorded["run_root"], resolved_from="recorded", run_id=recorded["run_id"]
+        )
         if context and context.run_root != saved.run_root:
             raise ValueError("Requested run differs from the saved report context")
-        context = context or saved
+        if context and not value.strip().startswith("s3://"):
+            if context.run_id != saved.run_id:
+                raise ValueError("Recorded run ID and requested name disagree")
+        context = (
+            RunContext(saved.run_id, saved.run_root, context.resolved_from) if context else saved
+        )
     if context is None and discover:
         value = discover()
         if value:

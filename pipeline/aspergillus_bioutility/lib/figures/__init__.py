@@ -1644,10 +1644,11 @@ def generate_gallery(
     # Embed data as JSON
     data = {
         "metadata": {
+            **{k: str(v) for k, v in extra_metadata.items()},
             "run_id": cfg.run_id,
+            "run_root": paths.run_root(cfg),
             "mode": effective_mode,
             "config_hash": cfg.fingerprint(),
-            **{k: str(v) for k, v in extra_metadata.items()},
         },
         "aggregate_figures": aggregate_figs,
         "triage": triage_rows,
