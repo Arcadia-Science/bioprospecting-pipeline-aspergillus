@@ -53,6 +53,14 @@ tasks run. The Batch worker image is part of this check. If a legacy run has
 outputs and no run marker, verify its original destination and settings, then
 pass `--allow_legacy_resume true` alongside `-resume`.
 
+Preflight checks the orthogroup size limit before reserving a new run ID. You
+can correct an oversized cohort and launch again with the same unused ID.
+Successful tasks record the revisions of their published S3 outputs under
+`_nextflow_outputs/` in the run root. Keep these records with the run. Resume
+checks those outputs before reusing cached work. If an object is missing or
+changed, restore the original or start a fresh run ID. Older runs have this
+check only for outputs with recorded revisions.
+
 Domain splitting passes the task's CPU allocation to Foldseek. It defaults to
 four threads locally and eight on Batch. Adjust `params.step_cpus.domain_splitting`
 in your Nextflow config to match the executor's capacity.

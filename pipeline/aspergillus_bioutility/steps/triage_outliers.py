@@ -184,6 +184,7 @@ def _run_triage(args: argparse.Namespace, cfg: Config, stage: Path) -> dict[str,
         cfg=work_cfg,
         effective_mode=args.mode or fig.infer_effective_mode(cfg, args.driver_source),
         triage_csv_path=out_paths["cross_modality"],
+        require_triage=True,
     )
     if summary_csv is not None:
         out_paths["outlier_summary"] = summary_csv

@@ -397,17 +397,21 @@ _COPY_SPAN_FIELDS = tuple(
 )
 
 
-def _load_triage_rows(triage_csv_path: Path | None) -> list[dict]:
+def _load_triage_rows(triage_csv_path: Path | None, *, required: bool = False) -> list[dict]:
     """Read `cross_modality.csv` and return a list of JSON-ready dicts.
 
     Returns an empty list if the file is missing — the gallery still renders,
     just without the searchable candidate table.
     """
     if triage_csv_path is None or not triage_csv_path.exists():
+        if required:
+            raise FileNotFoundError(f"Expected completed triage table at {triage_csv_path}")
         return []
     try:
         df = pd.read_csv(triage_csv_path)
     except Exception as exc:  # noqa: BLE001
+        if required:
+            raise
         logger.warning(
             "triage CSV unreadable at %s (%s); table will be empty",
             triage_csv_path,
@@ -1338,8 +1342,8 @@ def write_outlier_summary_csv(
     mode, and config hash.
     """
     feat_keys = [p for p, _, _ in _PHYS_DRIVER_FEATURES]
-    records: list[dict] = []
-    for r in triage_rows:
+
+    def record(r: dict) -> dict:
         og = r.get("og", "")
         drivers = r.get("phys_drivers") or {}
         attrs = r.get("phys_drivers_attr") or {}
@@ -1385,10 +1389,12 @@ def write_outlier_summary_csv(
             a = attrs.get(k)
             rec[f"{k}_attr"] = a
             rec[f"{k}_attr_share"] = round(attr_share[k], 4) if k in attr_share else None
-        records.append(rec)
+        return rec
 
+    records = [record(row) for row in triage_rows]
     csv_path.parent.mkdir(parents=True, exist_ok=True)
-    df = pd.DataFrame.from_records(records)
+    columns = list(records[0] if records else record({}))
+    df = pd.DataFrame.from_records(records, columns=columns)
     csv_sha256 = bio_io.atomic_write_dataframe(df, csv_path, index=False, checksum=True)
 
     meta = {
@@ -1430,6 +1436,7 @@ def _assemble_triage_rows(
     *,
     triage_csv_path: Path | None = None,
     human_orthologs_tsv: Path | None = None,
+    require_triage: bool = False,
 ) -> tuple[list[dict], dict[str, list[dict]]]:
     """Load `cross_modality.csv`, enrich each row with its physchem-driver
     z-vector + parent-protein domain span, and load the {og: human-ortholog
@@ -1441,7 +1448,7 @@ def _assemble_triage_rows(
         # `data/triage/` blind would serve a previous local run's candidates on a
         # Batch run, where triage never touched this machine.
         triage_csv_path = paths.fetch_triage_table("cross_modality.csv", cfg=cfg)
-    rows = _load_triage_rows(triage_csv_path)
+    rows = _load_triage_rows(triage_csv_path, required=require_triage)
     if rows:
         drivers_by_key = _load_phys_drivers(rows, cfg)
         spans_by_key = _load_domain_spans(rows, cfg)
@@ -1463,6 +1470,7 @@ def export_outlier_summary(
     csv_path: Path | None = None,
     triage_csv_path: Path | None = None,
     human_orthologs_tsv: Path | None = None,
+    require_triage: bool = False,
 ) -> Path | None:
     """Assemble the enriched triage rows + human orthologs and write
     `outlier_summary.csv` (+ `.meta.json`) — the structured data handoff the MCP
@@ -1476,12 +1484,15 @@ def export_outlier_summary(
 
     Writes to ``<local_results_dir>/figures/outlier_summary.csv`` by default (the
     sibling of the gallery index the MCP auto-detects). `effective_mode` defaults
-    to the summary-presence inference. Returns the CSV path, or None if there are
-    no triage rows (nothing to export)."""
+    to the summary-presence inference. For a just-completed triage, set
+    `require_triage` to require a readable table and publish even zero rows."""
     rows, human_orthologs = _assemble_triage_rows(
-        cfg, triage_csv_path=triage_csv_path, human_orthologs_tsv=human_orthologs_tsv
+        cfg,
+        triage_csv_path=triage_csv_path,
+        human_orthologs_tsv=human_orthologs_tsv,
+        require_triage=require_triage,
     )
-    if not rows:
+    if not rows and not require_triage:
         logger.warning(
             "export_outlier_summary: no triage rows found — nothing written "
             "(has triage run and written cross_modality.csv?)"

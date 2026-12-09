@@ -854,6 +854,9 @@ def test_cli_runs_end_to_end_with_skip_gene_lookup(local_cfg, monkeypatch, moto_
 
     The triage CLI now mirrors every output to the run's S3 prefix, so the
     bucket must exist (backed by moto, not real AWS)."""
+    from hashlib import sha256
+    from io import BytesIO
+
     import boto3
 
     boto3.client("s3", endpoint_url=moto_endpoint).create_bucket(Bucket=local_cfg.s3_bucket)
@@ -955,6 +958,24 @@ def test_cli_runs_end_to_end_with_skip_gene_lookup(local_cfg, monkeypatch, moto_
     assert lib.paths.fetch_triage_table(local_copy.name, cfg=local_cfg).read_bytes() == (
         local_copy.read_bytes()
     )
+
+    def stored(key):
+        return s3.get_object(Bucket=local_cfg.s3_bucket, Key=key)["Body"].read()
+
+    old = pd.read_csv(BytesIO(stored(csv_key)))
+    assert not old.empty
+    monkeypatch.setattr(
+        lib, "gather", lambda *a, **k: lib.GatheredData(*(pd.DataFrame() for _ in range(4)))
+    )
+    assert step.main(["--config", str(cfg_path), "--skip-gene-lookup", "--mode", "full"]) == 0
+
+    current_bytes = stored(csv_key)
+    current = pd.read_csv(BytesIO(current_bytes))
+    assert current.empty
+    assert current.columns.tolist() == old.columns.tolist()
+    metadata = json.loads(stored(csv_key.replace(".csv", ".meta.json")))
+    assert metadata["n_rows"] == 0
+    assert metadata["csv_sha256"] == sha256(current_bytes).hexdigest()
 
 
 # ---------------------------------------------------------------------------

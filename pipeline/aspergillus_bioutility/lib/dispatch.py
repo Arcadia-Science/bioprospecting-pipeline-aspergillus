@@ -50,6 +50,7 @@ def process_step(
     *,
     cfg: Config,
     threads: int = 1,
+    force: bool = False,
 ) -> dict:
     """Run one per-OG ``step`` for orthogroup ``og``; return its result dict.
 
@@ -58,62 +59,66 @@ def process_step(
     analysis.domain_splitting). Mode gating (rejecting a full-only step in
     ``domain_only``) is the orchestrator's job, not this function's.
     """
+    options = {"cfg": cfg}
+    if force:
+        options["force"] = True
+
     if step == "domain_splitting":
         from aspergillus_bioutility.lib import cath_domain_splitting as cath
 
-        return cath.process_orthogroup_cath(og, cfg=cfg, threads=threads)
+        return cath.process_orthogroup_cath(og, threads=threads, **options)
 
     if step == "domain_properties":
         from aspergillus_bioutility.lib import domain_properties as dp
 
-        return dp.process_orthogroup(og, cfg=cfg)
+        return dp.process_orthogroup(og, **options)
 
     if step == "domain_rf":
         from aspergillus_bioutility.lib import domain_rf as drf
 
-        return drf.process_orthogroup(og, cfg=cfg, threads=threads)
+        return drf.process_orthogroup(og, threads=threads, **options)
 
     if step == "domain_scoping":
         from aspergillus_bioutility.lib import domain_scoping as dsc
 
-        return dsc.process_orthogroup(og, cfg=cfg, threads=threads)
+        return dsc.process_orthogroup(og, threads=threads, **options)
 
     if step == "patristic_peripherality":
         from aspergillus_bioutility.lib import patristic_peripherality as pp
 
-        return pp.process_orthogroup(og, cfg=cfg)
+        return pp.process_orthogroup(og, **options)
 
     if step == "msa_complexity":
         from aspergillus_bioutility.lib import msa_complexity as mc
 
-        return mc.process_orthogroup(og, cfg=cfg)
+        return mc.process_orthogroup(og, **options)
 
     if step == "structural_peripherality":
         from aspergillus_bioutility.lib import structural_peripherality as sp
 
-        return sp.process_orthogroup(og, cfg=cfg, threads=threads)
+        return sp.process_orthogroup(og, threads=threads, **options)
 
     if step == "og_structural_alignment":
         # No threads: the orchestrator does not pass threads (keeps the
         # internal single-threaded default for parity).
         from aspergillus_bioutility.lib import og_structural_alignment as oga
 
-        return oga.process_orthogroup(og, cfg=cfg)
+        return oga.process_orthogroup(og, **options)
 
     if step == "tm_scores":
         from aspergillus_bioutility.lib import tm_scores as tm
 
-        return tm.process_orthogroup(og, cfg=cfg, threads=threads)
+        return tm.process_orthogroup(og, threads=threads, **options)
 
     if step == "patristic_distances":
         from aspergillus_bioutility.lib import patristic_distances as pd_lib
 
-        return pd_lib.process_orthogroup(og, cfg=cfg)
+        return pd_lib.process_orthogroup(og, **options)
 
     if step == "properties_outliers":
         from aspergillus_bioutility.lib import properties_outliers as po
 
-        return po.process_orthogroup(og, cfg=cfg)
+        return po.process_orthogroup(og, **options)
 
     raise ValueError(f"unknown step: {step!r} (expected one of {', '.join(STEP_NAMES)})")
 
