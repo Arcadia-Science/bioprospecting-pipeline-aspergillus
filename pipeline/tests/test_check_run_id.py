@@ -7,7 +7,7 @@ import boto3
 import pytest
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.steps.check_run_id import MARKER, check_run_id
-from aspergillus_bioutility.steps.task_outputs import _record_outputs
+from aspergillus_bioutility.steps.task_outputs import _finish_outputs
 from botocore.exceptions import ClientError
 
 
@@ -92,7 +92,7 @@ def test_resume_rejects_a_replacement_at_the_same_output_key(run_store):
     key = f"{cfg.s3_prefix}/summaries/domain_index.csv"
     uri = f"s3://{cfg.s3_bucket}/{key}"
     s3.put_object(Bucket=cfg.s3_bucket, Key=key, Body=b"original")
-    _record_outputs(s3, cfg, "old", "aggregate/domain_splitting", {uri})
+    _finish_outputs(s3, cfg, "old", "aggregate/domain_splitting", {uri})
     check_run_id(cfg, session_id="old", resume=True)
     s3.put_object(Bucket=cfg.s3_bucket, Key=key, Body=b"replaced")
     with pytest.raises(ValueError, match=f"Recorded Nextflow output changed: {uri}"):
