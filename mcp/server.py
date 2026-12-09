@@ -28,16 +28,17 @@ DATA TIERING (to keep agent context cheap)
 Tier 1 (cheap, local, no creds): the triage table + summary + human-ortholog
         map + per-OG figure references, parsed once from the exported HTML
         index (or a JSON export). All triage/query/summary tools serve from here.
-Tier 2 (heavy, lazy, on-demand): structure files, MSAs, trees, figure PNGs in
-        S3, fetched by reference only when a single candidate is drilled into.
+Tier 2 (heavy, lazy, on-demand): domain structures and precomputed scoping
+        tables in S3, fetched when a tool requests detailed evidence.
 
 All tools return compact, bounded payloads. Nothing dumps the full 2,798-row
 table into the model's context.
 
-Configuration (env vars, highest priority first):
-  OUTLIER_JSON_PATH   path to a JSON export of the gallery-data object
-  OUTLIER_HTML_PATH   path to the exported HTML index (default: ./index.html)
-  OUTLIER_S3_URI      s3://bucket/prefix for Tier-2 artifacts (optional)
+Configuration (env vars):
+  OUTLIER_RUN_ID      run name or full s3://bucket/prefix/run URI
+  OUTLIER_JSON_PATH   optional local gallery-data JSON
+  OUTLIER_CSV_PATH    optional local outlier summary CSV with metadata sidecar
+  OUTLIER_HTML_PATH   optional local gallery HTML
 """
 
 from __future__ import annotations
@@ -49,8 +50,8 @@ import re
 from typing import Any
 
 from asp_core import layout
-from asp_core.artifacts import ArtifactStore, default_cache
-from asp_core.context import DomainId, RunContext, explicit_run_id, latest_published_run
+from asp_core.artifacts import ArtifactStore, default_cache, sha256
+from asp_core.context import DomainId, RunContext, latest_published_run
 from asp_core.features import (
     PHYS_FEATURE_KEYS as _PHYS_FEATURE_KEYS,
 )
@@ -155,6 +156,18 @@ def _copy_source_fields(row: dict) -> dict:
     return sources
 
 
+def _csv_sidecar(csv_path: str) -> str:
+    return re.sub(r"\.csv$", ".meta.json", csv_path)
+
+
+def _read_csv_metadata(csv_path: str) -> dict:
+    try:
+        with open(_csv_sidecar(csv_path), encoding="utf-8") as fh:
+            return json.load(fh)
+    except FileNotFoundError:
+        return {}
+
+
 def _load_from_csv(csv_path: str) -> dict:
     """Build the gallery-data dict from outlier_summary.csv (+ .meta.json).
 
@@ -165,11 +178,9 @@ def _load_from_csv(csv_path: str) -> dict:
     figure-returning fields are empty under this source — fine for scoping."""
     import csv as _csv
 
-    meta_path = re.sub(r"\.csv$", ".meta.json", csv_path)
-    metadata: dict = {}
-    if os.path.exists(meta_path):
-        with open(meta_path, encoding="utf-8") as fh:
-            metadata = json.load(fh)
+    metadata = _read_csv_metadata(csv_path)
+    if metadata.get("csv_sha256") and metadata["csv_sha256"] != sha256(csv_path):
+        raise ValueError(f"Outlier summary checksum differs from its sidecar: {csv_path}")
 
     triage: list[dict] = []
     human_orthologs: dict[str, list[dict]] = {}
@@ -266,9 +277,16 @@ _FILE_CACHE: dict[str, tuple] = {}
 def _load_cached(path: str, loader):
     st = os.stat(path)
     key = (st.st_mtime_ns, st.st_size)
+    if loader is _load_from_csv:
+        try:
+            meta = os.stat(_csv_sidecar(path))
+        except FileNotFoundError:
+            pass
+        else:
+            key += (meta.st_mtime_ns, meta.st_size)
     hit = _FILE_CACHE.get(path)
-    if hit is not None and hit[:2] == key:
-        return hit[2]
+    if hit is not None and hit[0] == key:
+        return hit[1]
     value = loader(path)
     if isinstance(value, dict) and "triage" in value:
         for row in value["triage"]:
@@ -277,7 +295,7 @@ def _load_cached(path: str, loader):
                     del row[key]
             row.update(selection_fields(row))
         value["triage"].sort(key=ranking_key, reverse=True)
-    _FILE_CACHE[path] = (*key, value)
+    _FILE_CACHE[path] = (key, value)
     return value
 
 
@@ -291,23 +309,35 @@ def _read_html(path: str) -> dict:
         return _extract_gallery_json(fh.read())
 
 
-def _requested_run_id() -> str | None:
-    """The run this server was pointed at via OUTLIER_RUN_ID, or None.
-
-    Without it, explicit local sources take precedence, then newest published
-    run discovery. Set it to name the run explicitly; Tier-1 is fetched from
-    that run's S3 prefix if no local source matches. Blank counts as unset."""
-    return explicit_run_id(os.environ.get("OUTLIER_RUN_ID"))
+def _requested_run() -> RunContext | None:
+    value = os.environ.get("OUTLIER_RUN_ID", "").strip()
+    source = "explicit" if value.startswith("s3://") else "named"
+    return RunContext.from_value(value, resolved_from=source) if value else None
 
 
-def _local_run_id(csv_path: str) -> str | None:
-    """run_id recorded in a local CSV's `.meta.json` sidecar, if any."""
-    meta_path = re.sub(r"\.csv$", ".meta.json", csv_path)
-    try:
-        with open(meta_path, encoding="utf-8") as fh:
-            return json.load(fh).get("run_id")
-    except Exception:  # noqa: BLE001
-        return None
+def _metadata_run(metadata: dict) -> RunContext | None:
+    run_id = metadata.get("run_id")
+    root = metadata.get("run_root")
+    if root:
+        if not isinstance(root, str) or not root.startswith("s3://"):
+            raise ValueError("Outlier summary run_root must be a full S3 run URI")
+        if not run_id:
+            raise ValueError("Outlier summary with run_root must record a run ID")
+        return RunContext.from_value(root, resolved_from="loaded", run_id=run_id)
+    return RunContext.from_value(run_id, resolved_from="loaded") if run_id else None
+
+
+def _matches_run(metadata: dict, run: RunContext, *, fetched=False) -> bool:
+    loaded = _metadata_run(metadata)
+    if loaded is None:
+        return False
+    if metadata.get("run_root"):
+        return loaded.run_root == run.run_root and (
+            run.resolved_from not in {"named", "discovered"} or loaded.run_id == run.run_id
+        )
+    # A legacy export lacks the full root. Only a fetch from this root can
+    # establish which bucket supplied it when the root is custom.
+    return loaded.run_id == run.run_id and (fetched or loaded.run_root == run.run_root)
 
 
 _LATEST_RUN: list = []  # process-lifetime memo for _discover_latest_run_id
@@ -343,11 +373,11 @@ def _discover_latest_run_id() -> str | None:
 _TIER1: dict[str, str] = {}
 
 
-def _fetch_tier1_for_run(run_id: str) -> str | None:
+def _fetch_tier1_for_run(run: RunContext) -> str | None:
     """Resolve verified Tier-1 bytes once per session, with no stale disk fallback."""
-    if run_id in _TIER1:
-        return _TIER1[run_id]
-    root = layout.run_root(run_id)
+    root = run.run_root
+    if root in _TIER1:
+        return _TIER1[root]
     for key in (layout.outlier_summary_key(), layout.figure_gallery_key()):
         path = _artifact_path(layout.join(root, key))
         if path is None:
@@ -357,16 +387,17 @@ def _fetch_tier1_for_run(run_id: str) -> str | None:
             meta = (
                 json.loads(sidecar.read_text())
                 if sidecar
-                else {"run_id": run_id, "source": "s3-fetch"}
+                else {"run_id": run.run_id, "source": "s3-fetch"}
             )
-            if meta.get("run_id") != run_id:
+            if not _matches_run(meta, run, fetched=True):
                 raise ValueError("Tier-1 sidecar run differs from the requested run")
+            meta["run_root"] = root
             # Immutable CSV revisions may share bytes across runs; keep the run
             # metadata in a separate run-scoped projection, never in the object cache.
             import shutil
             import uuid
 
-            folder = RunContext.from_value(run_id).cache_directory(_cache_dir())
+            folder = run.cache_directory(_cache_dir())
             folder.mkdir(parents=True, exist_ok=True)
             metadata_hash = hashlib.sha256(json.dumps(meta, sort_keys=True).encode()).hexdigest()
             dest = folder / (path.stem + "-" + metadata_hash + ".csv")
@@ -383,78 +414,64 @@ def _fetch_tier1_for_run(run_id: str) -> str | None:
             finally:
                 temp.unlink(missing_ok=True)
             path = dest
-        _TIER1[run_id] = str(path)
         return str(path)
     return None
 
 
+def _load_local_summary(path: str | None, loader, run: RunContext | None) -> dict | None:
+    if not path or not os.path.exists(path):
+        return None
+    if run and loader is _load_from_csv:
+        try:
+            metadata = _read_csv_metadata(path)
+        except (OSError, ValueError):
+            return None
+        if not _matches_run(metadata, run):
+            return None
+    data = _load_cached(path, loader)
+    return data if run is None or _matches_run(data.get("metadata", {}), run) else None
+
+
 def _load_data() -> dict:
-    """Load the gallery-data object for the run being served.
-
-    **Run output is read from S3, never from this machine by default.** The
-    pipeline's triage/figures reduces run on Batch, so a local `data/` tree holds
-    whatever run last executed here — a different OG set, hence different effect percentiles and
-    different candidates. Serving that silently is the failure this order prevents.
-
-    Resolution order:
-      1. `OUTLIER_JSON_PATH` / `OUTLIER_CSV_PATH` — explicit human overrides. Only
-         these can point at a local file, and only because someone said so.
-      2. The run: `OUTLIER_RUN_ID`, else the newest run on S3
-         (:func:`_discover_latest_run_id`). Tier-1 comes from that run's own S3
-         prefix, cached under `OUTLIER_CACHE_DIR`. A local file is reused only when
-         its `.meta.json` proves it IS that run.
-      3. `OUTLIER_HTML_PATH`, if explicitly set — a legacy local escape hatch, last.
-    """
-    requested = _requested_run_id()
-    json_path = os.environ.get("OUTLIER_JSON_PATH")
-    if json_path and os.path.exists(json_path):
-        data = _load_cached(json_path, _read_json)
-        if requested is None or data.get("metadata", {}).get("run_id") == requested:
+    """Load explicit local data or a verified summary from the selected S3 run."""
+    requested = _requested_run()
+    for variable, loader in (
+        ("OUTLIER_JSON_PATH", _read_json),
+        ("OUTLIER_CSV_PATH", _load_from_csv),
+    ):
+        data = _load_local_summary(os.environ.get(variable), loader, requested)
+        if data is not None:
             return data
 
-    # An explicit CSV override loses to an explicitly named run when the two
-    # disagree: naming a run is the more specific instruction, and serving the
-    # override anyway would answer every question from the wrong run's table.
-    csv_path = os.environ.get("OUTLIER_CSV_PATH")
-    if csv_path and os.path.exists(csv_path):
-        if requested is None or _local_run_id(csv_path) == requested:
-            return _load_cached(csv_path, _load_from_csv)
-
-    run_id = requested or _discover_latest_run_id()
-    if run_id:
-        # A local copy counts only if it proves it is this run (sidecar run_id).
-        local = os.path.join(
-            os.path.dirname(os.environ.get("OUTLIER_HTML_PATH", "")), "outlier_summary.csv"
-        )
-        if (
-            os.environ.get("OUTLIER_HTML_PATH")
-            and os.path.exists(local)
-            and _local_run_id(local) == run_id
-        ):
-            return _load_cached(local, _load_from_csv)
-        fetched = _fetch_tier1_for_run(run_id)
+    run = requested
+    if run is None and (run_id := _discover_latest_run_id()):
+        run = RunContext.from_value(run_id, resolved_from="discovered")
+    html_path = os.environ.get("OUTLIER_HTML_PATH")
+    if run:
+        if html_path:
+            local = os.path.join(os.path.dirname(html_path), "outlier_summary.csv")
+            data = _load_local_summary(local, _load_from_csv, run)
+            if data is not None:
+                return data
+        fetched = _fetch_tier1_for_run(run)
         if fetched is not None:
             loader = _load_from_csv if fetched.endswith(".csv") else _read_html
             data = _load_cached(fetched, loader)
-            if data.get("metadata", {}).get("run_id") == run_id:
-                return data
+            metadata = data.get("metadata", {})
+            if not _matches_run(metadata, run, fetched=True):
+                raise ValueError("Tier-1 summary run differs from the requested run")
+            _TIER1[run.run_root] = fetched
+            return {**data, "metadata": {**metadata, "run_root": run.run_root}}
 
-    html_path = os.environ.get("OUTLIER_HTML_PATH")
-    if html_path and os.path.exists(html_path):
-        data = _load_cached(html_path, _read_html)
-        if requested is None or data.get("metadata", {}).get("run_id") == requested:
-            return data
+    data = _load_local_summary(html_path, _read_html, requested)
+    if data is not None:
+        return data
 
+    root = run.run_root if run else layout.run_root("<run_id>")
+    expected = layout.join(root, layout.outlier_summary_key())
     raise FileNotFoundError(
-        "No run data. Expected this run's Tier-1 output on S3"
-        + (
-            f" at {layout.run_root(run_id)}/{layout.outlier_summary_key()}"
-            if run_id
-            else f" under {layout.run_root('<run_id>')}"
-        )
-        + ". Check AWS credentials, that a run has finished its triage/figures stage, and "
-        "set OUTLIER_RUN_ID to name one explicitly (OUTLIER_CSV_PATH / OUTLIER_JSON_PATH "
-        "select local files; these must identify the explicitly requested run)."
+        f"No run data. Expected Tier-1 output at {expected}. Check AWS credentials and "
+        "that the run finished triage. Set OUTLIER_RUN_ID to the run name or full S3 run URI."
     )
 
 
@@ -737,7 +754,7 @@ def _compact(row: dict) -> dict:
 # oracle. The OUTLIER_*_URI_TEMPLATE env vars still win when set, so a copy of
 # the outputs at a non-standard location stays reachable without a code change.
 # ----------------------------------------------------------------------------
-def _domain_pdb_uri(og: str, accession: str, domain: str, run_id: str) -> str:
+def _domain_pdb_uri(og: str, accession: str, domain: str, run: RunContext) -> str:
     """The per-domain sliced PDB written by domain_splitting (one slice per
     OG/member/domain). Its B-factor column carries per-residue pLDDT and the
     slice already spans exactly the domain, so it is the natural source for
@@ -746,8 +763,8 @@ def _domain_pdb_uri(og: str, accession: str, domain: str, run_id: str) -> str:
     {run_id} {og} {accession} {label})."""
     tmpl = os.environ.get("OUTLIER_DOMAIN_PDB_URI_TEMPLATE")
     if tmpl:
-        return tmpl.format(run_id=run_id, og=og, accession=accession, label=domain)
-    return layout.uri(run_id, layout.domain_pdb_key(og, accession, domain))
+        return tmpl.format(run_id=run.run_id, og=og, accession=accession, label=domain)
+    return layout.join(run.run_root, layout.domain_pdb_key(og, accession, domain))
 
 
 def _artifact_path(uri: str):
@@ -774,10 +791,10 @@ def _fetch_structure_confidence(accession: str, og: str, domain: str) -> dict | 
         import boto3  # noqa: F401 — optional dependency check
     except ImportError:
         return None
-    run_id = _load_data().get("metadata", {}).get("run_id")
-    if not run_id:
+    run = _metadata_run(_load_data().get("metadata", {}))
+    if run is None:
         return None
-    uri = _domain_pdb_uri(og, accession, domain, run_id)
+    uri = _domain_pdb_uri(og, accession, domain, run)
     path = _artifact_path(uri)
     if path is None:
         return None
@@ -824,12 +841,11 @@ def get_outlier_summary() -> dict:
         by_sig[sig] = by_sig.get(sig, 0) + 1
         if (selection_fields(r)["n_mod"] or 0) > 0:
             by_og[r["og"]] = by_og.get(r["og"], 0) + 1
-    run_id = data.get("metadata", {}).get("run_id")
+    metadata = data.get("metadata", {})
+    run = _metadata_run(metadata)
     return {
-        "metadata": data.get("metadata", {}),
-        "run_context": (
-            RunContext.from_value(run_id, resolved_from="loaded").to_dict() if run_id else None
-        ),
+        "metadata": metadata,
+        "run_context": run.to_dict() if run else None,
         "property_schema_version": PROPERTY_SCHEMA_VERSION,
         "n_domains": len(triage),
         "n_orthogroups": len({r["og"] for r in triage}),
@@ -1178,15 +1194,18 @@ def list_orthogroup_members(
 # master Orthogroups.txt) to the OG ids the triage tools use, so you can go from
 # "I care about enzyme X" to "here's the OG, and is it in my run".
 # ----------------------------------------------------------------------------
-def _orthogroups_uri() -> str:
+def _orthogroups_uri(run: RunContext | None) -> str | None:
     """S3 URI (or local path) of the OrthoFinder master membership file
     (Orthogroups.txt: one line per OG, `OG#######: <member tokens>`). Override
     with OUTLIER_ORTHOGROUPS_URI."""
-    return os.environ.get(
-        "OUTLIER_ORTHOGROUPS_URI",
+    if uri := os.environ.get("OUTLIER_ORTHOGROUPS_URI", "").strip():
+        return uri
+    if run and run.run_root != layout.run_root(run.run_id):
+        return None
+    return (
         "s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/"
         "orthofinder/mcl/complete_dataset/Results_Inflation_1.5/"
-        "Orthogroups/Orthogroups.txt",
+        "Orthogroups/Orthogroups.txt"
     )
 
 
@@ -1196,9 +1215,11 @@ def _cache_dir() -> str:
     return d
 
 
-def _ensure_orthogroups_local() -> str | None:
+def _ensure_orthogroups_local(run: RunContext | None) -> str | None:
     """Resolve the configured membership source through the shared revision cache."""
-    uri = _orthogroups_uri()
+    uri = _orthogroups_uri(run)
+    if uri is None:
+        return None
     if not uri.startswith("s3://"):
         return uri if os.path.exists(uri) else None
     path = _artifact_path(uri)
@@ -1301,7 +1322,14 @@ def find_orthogroups_by_function(
             "unreachable). Try a different keyword/EC, widen "
             "organism_scope, or check connectivity.",
         }
-    path = _ensure_orthogroups_local()
+    try:
+        data = _load_data()
+    except FileNotFoundError:
+        if _requested_run() is not None:
+            raise
+        data = {}
+    run = _metadata_run(data.get("metadata", {}))
+    path = _ensure_orthogroups_local(run)
     if path is None:
         return {
             "query": query,
@@ -1309,12 +1337,15 @@ def find_orthogroups_by_function(
             "uniprot_query": term,
             "n_seed_accessions": len(seeds),
             "orthogroups": [],
-            "note": "Found seed accessions but the OrthoFinder master "
-            "(Orthogroups.txt) is unavailable (S3/boto3). Point "
-            "OUTLIER_ORTHOGROUPS_URI at a reachable copy.",
+            "note": "Set OUTLIER_ORTHOGROUPS_URI to a readable Orthogroups.txt "
+            "from the NovelTree dataset used for this run.",
         }
 
     seed_set = set(seeds)
+    run_members: dict[str, set[str]] = {}
+    for row in data.get("triage", []):
+        if row.get("accession"):
+            run_members.setdefault(row["og"], set()).add(row["accession"])
     matches: dict[str, dict] = {}
     with open(path, encoding="utf-8") as fh:
         for line in fh:
@@ -1322,37 +1353,37 @@ def find_orthogroups_by_function(
             if not sep or not rest.strip():
                 continue
             tokens = rest.split()
-            hits = [t.split("|")[1] for t in tokens if "|" in t and t.split("|")[1] in seed_set]
+            accessions = [token.split("|")[1] for token in tokens if "|" in token]
+            hits = [accession for accession in accessions if accession in seed_set]
             if not hits:
                 continue
-            matches[head.strip()] = {
-                "og": head.strip(),
+            og = head.strip()
+            if og in run_members and not run_members[og].issubset(accessions):
+                raise ValueError(
+                    f"Orthogroups.txt membership for {og} disagrees with the selected run. "
+                    "Set OUTLIER_ORTHOGROUPS_URI to the matching NovelTree membership file."
+                )
+            matches[og] = {
+                "og": og,
                 "n_seed_matches": len(hits),
                 "n_members": len(tokens),
                 "species": sorted({_species_of(t) for t in tokens}),
                 "_hits": hits,
             }
 
-    try:
-        data = _load_data()
-        run_ogs = {r["og"] for r in data.get("triage", [])}
-        run_id = data.get("metadata", {}).get("run_id")
-    except Exception:
-        run_ogs, run_id = set(), None
-
     ranked = sorted(matches.values(), key=lambda m: (-m["n_seed_matches"], -m["n_members"]))
     page = ranked[:limit]
     for m in page:
         hits = m.pop("_hits")
         m["n_species"] = len(m["species"])
-        m["is_in_run"] = m["og"] in run_ogs
+        m["is_in_run"] = m["og"] in run_members
         m["example_matches"] = [{"accession": a, **seeds.get(a, {})} for a in hits[:3]]
     return {
         "query": query,
         "interpreted_as": interp,
         "uniprot_query": term,
         "n_seed_accessions": len(seeds),
-        "run_id": run_id,
+        "run_id": run.run_id if run else None,
         "total_orthogroups_matched": len(matches),
         "returned": len(page),
         "orthogroups": page,
@@ -1365,7 +1396,7 @@ def find_orthogroups_by_function(
     }
 
 
-def _domain_scoping_uri(kind: str, og: str, domain: str, run_id: str) -> str | None:
+def _domain_scoping_uri(kind: str, og: str, domain: str, run: RunContext) -> str | None:
     """Precomputed per-(OG, domain) scoping table written by lib/domain_scoping.
     `kind` is 'divergent' or 'conservation'. Override with
     OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE supports {run_id} {og} {label} {n} {kind};
@@ -1378,8 +1409,10 @@ def _domain_scoping_uri(kind: str, og: str, domain: str, run_id: str) -> str | N
     if tmpl:
         if identity.copy is not None and "{label}" not in tmpl:
             raise ValueError("Copy-specific scoping templates must use {label}, not domain{n}")
-        return tmpl.format(run_id=run_id, og=og, n=identity.number, label=identity.label, kind=kind)
-    return layout.uri(run_id, layout.domain_scoping_key(og, identity.label, kind))
+        return tmpl.format(
+            run_id=run.run_id, og=og, n=identity.number, label=identity.label, kind=kind
+        )
+    return layout.join(run.run_root, layout.domain_scoping_key(og, identity.label, kind))
 
 
 def _read_csv_rows(uri: str) -> list[dict] | None:
@@ -1421,10 +1454,10 @@ def _fetch_precomputed_divergence(
     the CSV predates the grantham columns, or if the request
     is MORE inclusive than the most inclusive precomputed threshold (the CSV can't
     answer it and there is no recompute)."""
-    run_id = _load_data().get("metadata", {}).get("run_id")
-    if not run_id:
+    run = _metadata_run(_load_data().get("metadata", {}))
+    if run is None:
         return None
-    div_uri = _domain_scoping_uri("divergent", og, domain, run_id)
+    div_uri = _domain_scoping_uri("divergent", og, domain, run)
     rows = _read_csv_rows(div_uri) if div_uri else None
     if rows is None:
         return None
@@ -1481,7 +1514,7 @@ def _fetch_precomputed_divergence(
 
     # n_seqs / n_columns from the conservation table, if present.
     n_seqs = n_cols = None
-    cons_uri = _domain_scoping_uri("conservation", og, domain, run_id)
+    cons_uri = _domain_scoping_uri("conservation", og, domain, run)
     cons_rows = _read_csv_rows(cons_uri) if cons_uri else None
     if cons_rows:
         n_cols = len(cons_rows)
@@ -1576,10 +1609,10 @@ def _fetch_precomputed_struct_divergence(
     """Per-member structural-divergent positions from the precomputed
     domain_scoping/{og}_domain{n}_struct_divergent.csv, or None to signal the
     table (or the accession's rows) is absent."""
-    run_id = _load_data().get("metadata", {}).get("run_id")
-    if not run_id:
+    run = _metadata_run(_load_data().get("metadata", {}))
+    if run is None:
         return None
-    uri = _domain_scoping_uri("struct_divergent", og, domain, run_id)
+    uri = _domain_scoping_uri("struct_divergent", og, domain, run)
     rows = _read_csv_rows(uri) if uri else None
     if rows is None:
         return None
@@ -1819,8 +1852,10 @@ def build_literature_packet(og: str, domain: str, accession: str) -> dict:
 
     n = _domain_number(domain)
     residues: list[dict] = []
-    div_uri = _domain_scoping_uri("divergent", og, domain, _current_run_id() or "")
-    for row in _read_csv_rows(div_uri) or []:
+    run = _metadata_run(data.get("metadata", {}))
+    div_uri = _domain_scoping_uri("divergent", og, domain, run) if run else None
+    div_rows = _read_csv_rows(div_uri) if div_uri else None
+    for row in div_rows or []:
         if row.get("accession") != accession:
             continue
         cons, tgt = row.get("consensus_aa"), row.get("target_aa")
@@ -1855,7 +1890,7 @@ def build_literature_packet(og: str, domain: str, accession: str) -> dict:
 
     packet = {
         "id": f"{og}/{domain}/{accession}",
-        "run_id": _current_run_id(),
+        "run_id": run.run_id if run else None,
         "taxon": {"organism": organism, "genus": genus, "species": species},
         "family": {
             "protein_name": search_name,
@@ -2566,16 +2601,18 @@ def reload(refetch: bool = False) -> dict:
     artifact cache. refetch is retained for compatibility and has the same effect.
     Failed access does not serve a stale snapshot.
     """
-    run_id = _requested_run_id()
+    requested = _requested_run()
     _FILE_CACHE.clear()
     _TIER1.clear()
     _LATEST_RUN.clear()
     data = _load_data()
+    run = _metadata_run(data.get("metadata", {}))
     return {
         "reloaded": True,
-        "refetched": run_id if refetch else None,
-        "requested_run_id": run_id,
+        "refetched": requested.run_id if refetch and requested else None,
+        "requested_run_id": requested.run_id if requested else None,
         "run_id": data.get("metadata", {}).get("run_id"),
+        "run_context": run.to_dict() if run else None,
         "n_domains": len(data.get("triage", [])),
     }
 

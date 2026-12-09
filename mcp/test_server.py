@@ -30,7 +30,8 @@ import server  # noqa: E402  (path-injected: the MCP module under test)
 # --------------------------------------------------------------------------- #
 def test_domain_pdb_uri_matches_pipeline_layout(monkeypatch):
     monkeypatch.delenv("OUTLIER_DOMAIN_PDB_URI_TEMPLATE", raising=False)
-    uri = server._domain_pdb_uri("OG0001778", "A0A1L9RJ34", "domain2", "2026_07_run1")
+    run = server.RunContext.from_value("2026_07_run1")
+    uri = server._domain_pdb_uri("OG0001778", "A0A1L9RJ34", "domain2", run)
     assert uri == (
         "s3://alphafold-v6-aspergillus-structures/"
         "aspergillus_bioutility_pipeline/2026_07_run1/"
@@ -43,7 +44,7 @@ def test_domain_pdb_uri_honours_override(monkeypatch):
         "OUTLIER_DOMAIN_PDB_URI_TEMPLATE", "s3://b/{run_id}/{og}/{accession}/{label}.pdb"
     )
     assert (
-        server._domain_pdb_uri("OG1", "ACC1", "domain3_copy1", "R")
+        server._domain_pdb_uri("OG1", "ACC1", "domain3_copy1", server.RunContext.from_value("R"))
         == "s3://b/R/OG1/ACC1/domain3_copy1.pdb"
     )
 
@@ -213,6 +214,7 @@ _CSV_HEADER = (
     "patristic_outlier,structural_outlier\n"
 )
 _CSV_ROW = "OG0001778,domain1,ACC1,A. niger,---,False,False,False\n"
+_CUSTOM_ROOT = "s3://research-team/project/runs/runA"
 
 
 @pytest.fixture(autouse=True)
@@ -224,6 +226,7 @@ def _isolate_env(monkeypatch, tmp_path):
         "OUTLIER_JSON_PATH",
         "OUTLIER_HTML_PATH",
         "OUTLIER_LITERATURE_PATH",
+        "OUTLIER_ORTHOGROUPS_URI",
     ):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("OUTLIER_CACHE_DIR", str(tmp_path / "cache"))
@@ -252,25 +255,37 @@ def _s3_key_for(run_id: str, key: str) -> str:
     return f"{server.layout.PREFIX_TEMPLATE.format(run_id=run_id)}/{key}"
 
 
-def _fake_downloader(objects: dict[str, bytes]):
+def _fake_downloader(objects, requests=None):
     """Revision-aware S3 stand-in; supports in-place source changes."""
+
+    def body_for(Bucket, Key):  # noqa: N803
+        identity = (Bucket, Key)
+        if requests is not None:
+            requests.append(identity)
+        return objects.get(identity, objects.get(Key))
 
     class _Client:
         def head_object(self, **kwargs):
-            return _fake_boto3_client(objects.get(kwargs["Key"]))("s3").head_object(**kwargs)
+            return _fake_boto3_client(body_for(kwargs["Bucket"], kwargs["Key"]))("s3").head_object(
+                **kwargs
+            )
 
         def get_object(self, **kwargs):
-            return _fake_boto3_client(objects.get(kwargs["Key"]))("s3").get_object(**kwargs)
+            return _fake_boto3_client(body_for(kwargs["Bucket"], kwargs["Key"]))("s3").get_object(
+                **kwargs
+            )
 
     return lambda service: _Client()
 
 
-def test_requested_run_id_treats_blank_as_unset(monkeypatch):
-    assert server._requested_run_id() is None
+def test_requested_run_accepts_full_prefix_and_treats_blank_as_unset(monkeypatch):
+    assert server._requested_run() is None
     monkeypatch.setenv("OUTLIER_RUN_ID", "   ")
-    assert server._requested_run_id() is None
+    assert server._requested_run() is None
     monkeypatch.setenv("OUTLIER_RUN_ID", " 2026_08_trial40 ")
-    assert server._requested_run_id() == "2026_08_trial40"
+    assert server._requested_run().run_root == server.layout.run_root("2026_08_trial40")
+    monkeypatch.setenv("OUTLIER_RUN_ID", f" {_CUSTOM_ROOT}/ ")
+    assert server._requested_run().run_root == _CUSTOM_ROOT
 
 
 def test_reload_revalidates_session_snapshot(monkeypatch):
@@ -288,7 +303,8 @@ def test_reload_revalidates_session_snapshot(monkeypatch):
         server.reload()
 
 
-def test_tier1_access_denied_never_falls_back(monkeypatch):
+@pytest.mark.parametrize("root", ["runA", _CUSTOM_ROOT])
+def test_tier1_access_denied_never_falls_back(monkeypatch, root):
     from botocore.exceptions import ClientError
 
     def denied(uri):
@@ -296,7 +312,7 @@ def test_tier1_access_denied_never_falls_back(monkeypatch):
 
     monkeypatch.setattr(server, "_artifact_path", denied)
     with pytest.raises(ClientError, match="AccessDenied"):
-        server._fetch_tier1_for_run("runA")
+        server._fetch_tier1_for_run(server.RunContext.from_value(root))
 
 
 def test_tier1_rejects_mismatched_remote_sidecar(monkeypatch):
@@ -306,7 +322,161 @@ def test_tier1_rejects_mismatched_remote_sidecar(monkeypatch):
     }
     monkeypatch.setattr(boto3, "client", _fake_downloader(objects))
     with pytest.raises(ValueError, match="sidecar run differs"):
-        server._fetch_tier1_for_run("runA")
+        server._fetch_tier1_for_run(server.RunContext.from_value("runA"))
+
+
+def test_custom_run_summary_and_detail_share_the_full_run_root(monkeypatch):
+    from asp_core.context import resolve_run
+
+    og, domain, accession = "OG0001778", "domain1_copy2", "ACC1"
+    div = f"domain_scoping/{og}_{domain}_divergent.csv"
+    struct = f"domain_scoping/{og}_{domain}_struct_divergent.csv"
+    cons = f"domain_scoping/{og}_{domain}_conservation.csv"
+    details = {
+        "figures/outlier_summary.csv": (_CSV_HEADER + _CSV_ROW.replace("domain1", domain)).encode(),
+        f"domain_splitting/domain_pdbs/{og}_{accession}_{domain}.pdb": _atom(1, 1, 91).encode(),
+        div: b"accession,conservation,alignment_col,grantham\nACC1,0.95,7,21\n",
+        div + ".meta.csv": b"conservation_min\n0.7\n",
+        cons: b"n_seqs\n5\n",
+        struct: b"accession,target_deviation,alignment_col\nACC1,3.4,7\n",
+        struct + ".meta.csv": b"min_deviation\n2.0\n",
+    }
+    other_root = server.layout.run_root("runA")
+    custom_bucket, custom_prefix = _CUSTOM_ROOT.removeprefix("s3://").split("/", 1)
+    objects = {(custom_bucket, f"{custom_prefix}/{key}"): value for key, value in details.items()}
+    objects[(server.layout.DEFAULT_BUCKET, _s3_key_for("runA", "figures/outlier_summary.csv"))] = (
+        _CSV_HEADER.encode()
+    )
+    reads = []
+    monkeypatch.setattr(boto3, "client", _fake_downloader(objects, reads))
+    monkeypatch.setenv("OUTLIER_RUN_ID", "runA")
+    assert server.get_outlier_summary()["n_domains"] == 0
+    reads.clear()
+
+    monkeypatch.setenv("OUTLIER_RUN_ID", _CUSTOM_ROOT)
+    result = server.get_outlier_summary()
+    assert result["n_domains"] == 1
+    assert resolve_run(recorded=result["run_context"]).run_root == _CUSTOM_ROOT
+    assert (
+        server.get_domain_detail(accession, og, domain)["structure_confidence"]["mean_plddt"] == 91
+    )
+    divergence = server.analyze_domain_divergence(accession, og, domain)
+    assert divergence["n_sequences"] == 5
+    assert divergence["positions"][0]["alignment_col"] == 7
+    structural = server.analyze_structural_divergence(accession, og, domain)
+    assert structural["positions"][0]["target_deviation"] == 3.4
+    assert {bucket for bucket, _ in reads} == {custom_bucket}
+    assert set(server._TIER1) == {_CUSTOM_ROOT, other_root}
+
+    objects[(custom_bucket, f"{custom_prefix}/figures/outlier_summary.csv")] = _CSV_HEADER.encode()
+    refreshed = server.reload()
+    assert refreshed["run_context"]["run_root"] == _CUSTOM_ROOT
+    assert refreshed["n_domains"] == 0
+
+
+@pytest.mark.parametrize("fmt", ["csv", "json", "html"])
+@pytest.mark.parametrize("root", [None, server.layout.run_root("runA"), _CUSTOM_ROOT])
+def test_custom_run_only_reuses_matching_local_metadata(monkeypatch, tmp_path, fmt, root):
+    metadata = {"run_id": "runA", **({"run_root": root} if root else {})}
+    path = tmp_path / f"local.{fmt}"
+    if fmt == "csv":
+        path.write_text(_CSV_HEADER + _CSV_ROW)
+        if root != _CUSTOM_ROOT:
+            metadata["csv_sha256"] = "0" * 64
+        path.with_suffix(".meta.json").write_text(json.dumps(metadata))
+    else:
+        row = {"og": "OG0001778", "domain": "domain1", "accession": "ACC1"}
+        json_text = json.dumps({"metadata": metadata, "triage": [row]})
+        body = f'<script id="gallery-data">{json_text}</script>' if fmt == "html" else json_text
+        path.write_text(body)
+    monkeypatch.setenv(f"OUTLIER_{fmt.upper()}_PATH", str(path))
+    monkeypatch.setenv("OUTLIER_RUN_ID", _CUSTOM_ROOT)
+    remote = (
+        {}
+        if root == _CUSTOM_ROOT
+        else {
+            ("research-team", "project/runs/runA/figures/outlier_summary.csv"): _CSV_HEADER.encode()
+        }
+    )
+    monkeypatch.setattr(boto3, "client", _fake_downloader(remote))
+    assert server.get_outlier_summary()["n_domains"] == int(root == _CUSTOM_ROOT)
+
+
+def test_sidecar_update_invalidates_cached_local_summary(monkeypatch, tmp_path):
+    path = tmp_path / "figures" / "outlier_summary.csv"
+    _write_local_run(tmp_path, "runA")
+    sidecar = path.with_suffix(".meta.json")
+    sidecar.write_text(json.dumps({"run_id": "runA", "run_root": _CUSTOM_ROOT}))
+    monkeypatch.setenv("OUTLIER_CSV_PATH", str(path))
+    monkeypatch.setenv("OUTLIER_RUN_ID", _CUSTOM_ROOT)
+    monkeypatch.setattr(boto3, "client", _fake_downloader({}))
+    assert server.get_outlier_summary()["n_domains"] == 1
+    sidecar.write_text(json.dumps({"run_id": "runA", "run_root": server.layout.run_root("runA")}))
+    with pytest.raises(FileNotFoundError, match=_CUSTOM_ROOT):
+        server.get_outlier_summary()
+
+
+@pytest.mark.parametrize("source", ["csv", "html"])
+def test_remote_source_declaring_another_bucket_is_rejected(monkeypatch, source):
+    prefix = "project/runs/runA/figures"
+    metadata = {"run_id": "runA", "run_root": server.layout.run_root("runA")}
+    if source == "csv":
+        objects = {
+            ("research-team", f"{prefix}/outlier_summary.csv"): _CSV_HEADER.encode(),
+            ("research-team", f"{prefix}/outlier_summary.meta.json"): json.dumps(metadata).encode(),
+        }
+    else:
+        json_text = json.dumps({"metadata": metadata, "triage": []})
+        gallery = f'<script id="gallery-data">{json_text}</script>'.encode()
+        objects = {("research-team", f"{prefix}/index.html"): gallery}
+    monkeypatch.setenv("OUTLIER_RUN_ID", _CUSTOM_ROOT)
+    monkeypatch.setattr(boto3, "client", _fake_downloader(objects))
+    with pytest.raises(ValueError, match="differs from the requested run"):
+        server.get_outlier_summary()
+
+
+def test_custom_run_anchors_an_old_remote_gallery_to_its_source(monkeypatch):
+    json_text = json.dumps({"metadata": {"run_id": "runA"}, "triage": []})
+    gallery = f'<script id="gallery-data">{json_text}</script>'.encode()
+    objects = {("research-team", "project/runs/runA/figures/index.html"): gallery}
+    monkeypatch.setenv("OUTLIER_RUN_ID", _CUSTOM_ROOT)
+    monkeypatch.setattr(boto3, "client", _fake_downloader(objects))
+    assert server.get_outlier_summary()["run_context"]["run_root"] == _CUSTOM_ROOT
+
+
+def test_matching_remote_root_with_wrong_summary_checksum_is_rejected(monkeypatch):
+    from hashlib import sha256
+
+    root = ("research-team", "project/runs/runA/figures/")
+    metadata = {"run_id": "runA", "run_root": _CUSTOM_ROOT, "csv_sha256": "0" * 64}
+    objects = {
+        (root[0], root[1] + "outlier_summary.csv"): _CSV_HEADER.encode(),
+        (root[0], root[1] + "outlier_summary.meta.json"): json.dumps(metadata).encode(),
+    }
+    monkeypatch.setenv("OUTLIER_RUN_ID", _CUSTOM_ROOT)
+    monkeypatch.setattr(boto3, "client", _fake_downloader(objects))
+    with pytest.raises(ValueError, match="checksum differs"):
+        server.get_outlier_summary()
+    assert _CUSTOM_ROOT not in server._TIER1
+    metadata["csv_sha256"] = sha256(_CSV_HEADER.encode()).hexdigest()
+    objects[(root[0], root[1] + "outlier_summary.meta.json")] = json.dumps(metadata).encode()
+    assert server.get_outlier_summary()["n_domains"] == 0
+
+
+def test_custom_root_with_trailing_subfolder_uses_metadata_run_id(monkeypatch):
+    root = _CUSTOM_ROOT + "/analysis"
+    metadata = {"run_id": "runA", "run_root": root}
+    prefix = "project/runs/runA/analysis/figures"
+    objects = {
+        ("research-team", f"{prefix}/outlier_summary.csv"): (_CSV_HEADER + _CSV_ROW).encode(),
+        ("research-team", f"{prefix}/outlier_summary.meta.json"): json.dumps(metadata).encode(),
+    }
+    monkeypatch.setenv("OUTLIER_RUN_ID", root)
+    monkeypatch.setattr(boto3, "client", _fake_downloader(objects))
+    summary = server.get_outlier_summary()
+    assert summary["n_domains"] == 1
+    assert summary["run_context"]["run_root"] == root
+    assert summary["run_context"]["run_id"] == "runA"
 
 
 def test_local_source_used_when_its_sidecar_matches_the_request(monkeypatch, tmp_path):
@@ -341,7 +511,7 @@ def test_missing_sidecar_on_s3_is_synthesized_from_the_request(monkeypatch, tmp_
     assert server._load_data()["metadata"]["run_id"] == "2026_08_trial40"
     # ... and that run_id is what Tier-2 URIs are built from
     assert "2026_08_trial40" in server._domain_pdb_uri(
-        "OG1", "ACC1", "domain1", server._current_run_id()
+        "OG1", "ACC1", "domain1", server._requested_run()
     )
 
 
@@ -1120,13 +1290,15 @@ def test_rescaled_query_and_detail_use_selected_scores_and_copy(monkeypatch):
 
 def test_scoping_preserves_copy_and_rejects_ambiguous_custom_template(monkeypatch):
     monkeypatch.delenv("OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE", raising=False)
-    uri = server._domain_scoping_uri("divergent", "OG1", "domain1_copy2", "run1")
+    run = server.RunContext.from_value(_CUSTOM_ROOT)
+    uri = server._domain_scoping_uri("divergent", "OG1", "domain1_copy2", run)
+    assert uri.startswith(_CUSTOM_ROOT + "/")
     assert uri.endswith("domain_scoping/OG1_domain1_copy2_divergent.csv")
     monkeypatch.setenv("OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE", "s3://b/{og}_domain{n}_{kind}.csv")
     with pytest.raises(ValueError, match="must use"):
-        server._domain_scoping_uri("divergent", "OG1", "domain1_copy2", "run1")
+        server._domain_scoping_uri("divergent", "OG1", "domain1_copy2", run)
     monkeypatch.setenv("OUTLIER_DOMAIN_SCOPING_URI_TEMPLATE", "s3://b/{og}_{label}_{kind}.csv")
-    assert server._domain_scoping_uri("divergent", "OG1", "domain1_copy2", "run1") == (
+    assert server._domain_scoping_uri("divergent", "OG1", "domain1_copy2", run) == (
         "s3://b/OG1_domain1_copy2_divergent.csv"
     )
 
@@ -1171,9 +1343,42 @@ def test_orthogroups_cache_follows_source_uri(monkeypatch):
     from pathlib import Path
 
     monkeypatch.setenv("OUTLIER_ORTHOGROUPS_URI", "s3://bucket/a/Orthogroups.txt")
-    assert Path(server._ensure_orthogroups_local()).read_text() == "first"
+    run = server.RunContext.from_value(_CUSTOM_ROOT)
+    assert Path(server._ensure_orthogroups_local(run)).read_text() == "first"
     monkeypatch.setenv("OUTLIER_ORTHOGROUPS_URI", "s3://bucket/b/Orthogroups.txt")
-    assert Path(server._ensure_orthogroups_local()).read_text() == "second"
+    assert Path(server._ensure_orthogroups_local(run)).read_text() == "second"
+
+
+def test_custom_membership_lookup_requires_matching_noveltree_data(monkeypatch, tmp_path):
+    data = {
+        "metadata": {"run_id": "runA", "run_root": _CUSTOM_ROOT},
+        "triage": [{"og": "OG0001778", "accession": "ACC1"}],
+    }
+    monkeypatch.setattr(server, "_load_data", lambda: data)
+    monkeypatch.setattr(
+        server,
+        "_uniprot_search_accessions",
+        lambda *args: ("test", {"SEED": {"accession": "SEED"}}),
+    )
+    monkeypatch.setattr(
+        server, "_artifact_path", lambda uri: pytest.fail(f"unexpected read: {uri}")
+    )
+    missing = server.find_orthogroups_by_function("hydrolase")
+    assert missing["orthogroups"] == []
+    assert "OUTLIER_ORTHOGROUPS_URI" in missing["note"]
+
+    path = tmp_path / "Orthogroups.txt"
+    monkeypatch.setenv("OUTLIER_ORTHOGROUPS_URI", str(path))
+    path.write_text("OG0001778: sp|SEED|one sp|ACC1|two\nOG0001779: sp|SEED|another\n")
+    matched = server.find_orthogroups_by_function("hydrolase")["orthogroups"]
+    assert [(row["og"], row["is_in_run"]) for row in matched] == [
+        ("OG0001778", True),
+        ("OG0001779", False),
+    ]
+
+    path.write_text("OG0001778: sp|SEED|one sp|DIFFERENT|two\n")
+    with pytest.raises(ValueError, match="membership for OG0001778 disagrees"):
+        server.find_orthogroups_by_function("hydrolase")
 
 
 def test_implicit_cwd_summary_does_not_override_remote_run(monkeypatch, tmp_path):

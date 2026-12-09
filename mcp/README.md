@@ -15,10 +15,9 @@ this order prevents:
 
 1. `OUTLIER_JSON_PATH` / `OUTLIER_CSV_PATH` — explicit human overrides, the only way to point
    at a local file. An explicit CSV loses to an explicitly named run when the two disagree.
-2. The run: `OUTLIER_RUN_ID`, else **the newest run on S3** (one delimited listing + a HEAD
-   per run against its Tier-1 object). Its `figures/outlier_summary.csv` is fetched and cached
-   under `OUTLIER_CACHE_DIR`; a local copy is reused only when its `.meta.json` proves it is
-   that run.
+2. The run: `OUTLIER_RUN_ID`, or **the newest run in the default S3 bucket** (one delimited
+   listing and a HEAD per run against its Tier-1 object). The server reads the run's
+   `figures/outlier_summary.csv` and caches it by full S3 run prefix.
 3. `OUTLIER_HTML_PATH`, if explicitly set — a legacy local escape hatch, last.
 
 Because the CSV is produced by triage (not the figures renderer), the MCP has every domain's
@@ -51,12 +50,9 @@ conda create -n outlier-scope python=3.12 -y
 conda run -n outlier-scope pip install --only-binary=cryptography -r mcp/requirements.txt
 ```
 
-The `.mcp.json` at the repo root launches the server with
-`conda run --no-capture-output -n outlier-scope python mcp/server.py` and uses
-`data/figures/index.html` as the gallery source, so no further configuration is needed in
-normal use. It resolves the env by name rather than an absolute interpreter path, so the
-file is portable: any collaborator who runs the `conda create` above gets a working server.
-`conda` must be on `PATH` when Claude Code launches the server.
+The `.mcp.json` at the repo root launches `mcp/server.py` in the `outlier-scope`
+environment and inherits the run selection from your shell. `conda` must be on `PATH`
+when Claude Code launches the server.
 
 Sanity check the server against the local gallery without going through Claude Code:
 
@@ -72,35 +68,44 @@ you're working on the pipeline.
 
 ## Pointing the server at a run
 
-The server serves the newest run on S3 unless told otherwise, so in normal use there is
-nothing to configure. Pin a run when you want an older one, or when a newer run has finished
-its reduces but you are still working against the previous one.
-
-With nothing set the server already tracks the newest published run. Set `OUTLIER_RUN_ID` to
-pin an older or specific one. Export it in the shell you launch Claude Code
-from and the server inherits it — the same variable is read by `make brief` /
-`build_candidate_brief.py`, so what you scope and what you report on cannot diverge:
+Set `OUTLIER_RUN_ID` in the shell you launch Claude Code from. The server and the
+brief builder accept either a run name in the default bucket or a full S3 run URI.
+With no explicit run or local source, discovery selects the newest published run in
+the default bucket.
 
 ```bash
 OUTLIER_RUN_ID=2026_08_trial40 \
   conda run --no-capture-output -n outlier-scope python mcp/server.py --selftest
 ```
 
-Tier-1 then resolves in this order: a local `outlier_summary.csv` whose `.meta.json` records
-that run_id; otherwise `figures/outlier_summary.csv` fetched from the run's S3 prefix (falling
-back to `figures/index.html`), cached under `OUTLIER_CACHE_DIR`
-(`~/.cache/aspergillus-bioutility/runs/<run_id>/`). Every Tier-2 fetch then keys off that
-run_id, so structures, MSAs and scoping tables all come from the same run.
+### Use a run in your own S3 bucket
 
-The triage step mirrors the `.meta.json` sidecar alongside the CSV, but runs finished before
-that fix have only the CSV. When the sidecar is absent the server writes one from the run_id you
-asked for — otherwise the fetched table would load with no run_id and every Tier-2 tool would
-hard-stop.
+```bash
+export OUTLIER_RUN_ID=s3://my-bucket/project/my-run
+conda run --no-capture-output -n outlier-scope python mcp/server.py --selftest
+```
+
+Use the full prefix that contains `figures/`, `domain_splitting/`, and
+`domain_scoping/`. When the export records its full S3 root, the server takes
+the run ID from that export, even when the prefix ends in a subfolder.
+The server uses the normal AWS credential chain. The credentials
+need read access to the relevant objects. The summary comes from
+`figures/outlier_summary.csv` or the older `figures/index.html`. Domain structures
+and residue evidence are fetched on demand from the same run prefix.
+
+To use `find_orthogroups_by_function`, also set `OUTLIER_ORTHOGROUPS_URI` to the
+`Orthogroups.txt` from the input NovelTree run. It accepts an S3 URI or local file.
+The server checks that matched groups present in the triage summary contain their
+scored accessions. Other MCP tools can access the run without this file.
+
+If you select a local summary alongside a custom S3 run, its metadata must record
+both the run ID and the matching `run_root`. For an older summary fetched directly
+from S3, its source prefix supplies the run root when the metadata lacks it.
 
 Two things worth knowing:
 
-- The S3 copy is cached per run_id and never expires. If a run's figures/triage stage is
-  re-run and rewrites those objects, call `reload(refetch=True)` to discard and re-download.
+- A session pins the summary by full run URI. If triage rewrites the summary, call
+  `reload()` to check for a new revision and reuse any verified, unchanged bytes.
 - Literature is **no longer run-scoped**: papers do not change when a pipeline re-runs, so
   curated work survives a new `run_id` (the old scoping meant a fresh run opened with an empty
   cache). Staleness is per-finding instead, via each assessment's `packet_hash`. Switching runs
@@ -167,12 +172,9 @@ The server reads the same `gallery-data` schema your HTML embeds, so it scales f
 functional-test subset to the full 90-proteome run with no code change — just point it at the
 larger export. Things to wire when you're ready:
 
-1. **S3 Tier-2: structures.** `_fetch_structure_confidence()` is already implemented (reads the
-   sliced domain PDB, summarizes Cα-B-factor pLDDT + coverage) but is **unverified against a real
-   bucket** — it returns `None` unless `OUTLIER_S3_URI` is set and S3 is reachable. To light up the
-   artifact check (mean pLDDT / coverage next to the TM-score): set `OUTLIER_S3_URI` to your bucket
-   layout, confirm the key template matches, and add a test. High value — the `structural_only`
-   bucket is large and the most artifact-prone.
+1. **S3 Tier-2: structures.** The server reads the sliced domain PDB under the selected run
+   prefix and summarizes Cα pLDDT and coverage. A confirmed missing model yields no structure
+   confidence result. Permission and transport errors surface to the caller.
 2. **S3 Tier-2: precomputed divergence — read-only.** `analyze_domain_divergence` and
    `analyze_structural_divergence` READ the precomputed `domain_scoping/*_divergent.csv` /
    `*_struct_divergent.csv` tables the pipeline writes — there is no on-the-fly recompute
@@ -210,7 +212,7 @@ Regenerate the triage export and figures to refresh saved artifacts.
 
 ### Evidence contracts
 
-- An explicit `OUTLIER_RUN_ID` must match the metadata of CSV, JSON and HTML inputs. Mismatched or unidentified local fallbacks cannot satisfy that request.
+- An explicit `OUTLIER_RUN_ID` must match the run identity of CSV, JSON and HTML inputs. When a CSV sidecar provides `csv_sha256`, the server verifies it before using the table.
 - Functional-novelty candidates require three finite modality scores. Missing comparisons are incomplete evidence; an unflagged comparison does not prove conservation.
 - SHAP values are signed isolation-path-length contributions. Displayed shares represent positive model attribution, not fractions of a biochemical effect or additive anomaly scores.
 - Divergence queries require the table's `.meta.csv` generation bounds, including for empty tables. More inclusive thresholds are rejected. Older tables require a `domain_scoping` rerun; structural results also expose the fixed background RMSF ceiling.
@@ -221,18 +223,18 @@ Regenerate the triage export and figures to refresh saved artifacts.
 `get_outlier_summary` includes the loaded `run_context` and property vocabulary
 version. Existing metadata and scientific score fields are preserved. Without
 an explicit local source or `OUTLIER_RUN_ID`, discovery selects the newest
-published summary by its S3 modification time (run-ID ordering breaks ties).
+published summary in the default bucket by its S3 modification time (run-ID ordering breaks ties).
 Discovery is memoized until `reload()`. A failed access check does not select
 from only the readable subset of runs.
 
 The brief builder now uses `--run-id`, then `OUTLIER_RUN_ID`, then a saved brief's
 context, then the same published-run discovery. It no longer silently selects
 the local gallery's sidecar or pipeline lock. An explicit run that conflicts
-with a saved context is rejected. Use the MCP summary's run ID when starting a
-brief to keep both tools on the same run:
+with a saved context is rejected. Use the MCP summary's `run_context.run_root`
+when starting a brief to keep both tools on the same S3 run:
 
 ```bash
-python scripts/build_candidate_brief.py --run-id RUN_ID \
+python scripts/build_candidate_brief.py --run-id s3://my-bucket/project/my-run \
   --og OG0001458 --domain domain1 --accession ACCESSION \
   --init-brief briefs/content.json
 ```
