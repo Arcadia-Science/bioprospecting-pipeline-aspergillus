@@ -34,7 +34,7 @@ import pandas as pd
 
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
-from aspergillus_bioutility.config import Config
+from aspergillus_bioutility.config import VALID_MODES, Config
 from aspergillus_bioutility.lib import figures as fig_lib
 from aspergillus_bioutility.lib.figures import plots
 from aspergillus_bioutility.lib.figures import style as fig_style
@@ -140,6 +140,7 @@ def render_og_figures(
     *,
     style: str = "default",
     driver_source: str = "local",
+    mode: str | None = None,
 ) -> list[str]:
     """Render all per-OG figures for one orthogroup; return the local PNG paths
     written. Styling matches the notebook (dpi=110 + build_style) for pixel
@@ -153,7 +154,7 @@ def render_og_figures(
         raise FileNotFoundError(f"domain_index.csv not found via driver_source={driver_source!r}")
     selection = _load_selection(cfg, driver_source)
     saver, written = _make_saver(cfg)
-    mode = _effective_mode(cfg, driver_source)
+    mode = mode or _effective_mode(cfg, driver_source)
     plots.render_og(og, cfg, sty, ogs_df, _read_csv_uri, saver, selection, mode)
     logger.info("figure_og %s: wrote %d PNG(s)", og, len(written))
     return written
@@ -166,6 +167,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--og", required=True, help="Orthogroup id, e.g. OG0001237.")
     p.add_argument("--run-id", default=None, help="Explicit run_id (REQUIRED on Batch).")
+    p.add_argument("--mode", choices=sorted(VALID_MODES), help="Effective mode from Nextflow.")
     p.add_argument("--config", type=Path, default=None, help="Path to pipeline.yaml.")
     p.add_argument(
         "--base-dir",
@@ -205,7 +207,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.local_dir is not None:
         cfg = replace(cfg, local_results_dir=args.local_dir)
     style = args.style if args.style is not None else cfg.analysis.presentation.figure_style
-    render_og_figures(cfg, args.og, style=style, driver_source=args.driver_source)
+    render_og_figures(cfg, args.og, style=style, driver_source=args.driver_source, mode=args.mode)
     return 0
 
 

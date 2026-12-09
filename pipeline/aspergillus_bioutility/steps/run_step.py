@@ -90,7 +90,7 @@ def _build_parser() -> argparse.ArgumentParser:
         type=int,
         default=1,
         help="Threads for the steps whose orchestrator passes threads (per step_cpus) "
-        "(domain_rf, domain_scoping, tm_scores, structural_peripherality).",
+        "(domain_splitting, domain_rf, domain_scoping, tm_scores, structural_peripherality).",
     )
     p.add_argument(
         "--mode",

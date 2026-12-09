@@ -52,7 +52,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--out",
         type=Path,
         default=None,
-        help="Canonical summary CSV to write (fragment-concat mode).",
+        help="Summary CSV to write. With --discordance, defaults to the configured results dir.",
     )
     p.add_argument(
         "--og-list",
@@ -101,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
         from aspergillus_bioutility.lib import patristic_distances as pd_lib
 
         logger.info("aggregate: discordance over %d OG(s)", len(ogs))
-        pd_lib.aggregate_discordance(ogs, cfg=cfg)
+        pd_lib.aggregate_discordance(ogs, cfg=cfg, output_path=args.out)
         return 0
 
     if not args.step or args.out is None:

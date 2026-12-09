@@ -42,6 +42,9 @@ nextflow/
 Every stage uses the same `--config` YAML. The AWS profile defaults to the baked
 `/opt/asp/pipeline/pipeline.yaml`; a custom path must be accessible inside each
 worker. The old `--run_step_config` override is rejected: use `--config` instead.
+The preflight reads `mode` in the worker. The `--mode` argument, or `MODE` through
+Make, takes precedence when explicitly supplied. The same effective mode
+controls execution and is recorded in the gallery, even if all OGs are gated.
 
 Resume from the original launch directory with its `.nextflow` cache and the
 same S3 run root, effective mode, cohort, and references. Preflight checks the
@@ -49,6 +52,10 @@ resolved OG list and the worker's reference checksums before any analysis
 tasks run. The Batch worker image is part of this check. If a legacy run has
 outputs and no run marker, verify its original destination and settings, then
 pass `--allow_legacy_resume true` alongside `-resume`.
+
+Domain splitting passes the task's CPU allocation to Foldseek. It defaults to
+four threads locally and eight on Batch. Adjust `params.step_cpus.domain_splitting`
+in your Nextflow config to match the executor's capacity.
 
 ### Reference-data paths in task work directories
 
@@ -74,7 +81,7 @@ nextflow run pipeline/nextflow/main.nf -profile local \
 
 # full mode
 nextflow run pipeline/nextflow/main.nf -profile local \
-  --run_id 2026_07_parity01 --orthogroups ogs_functionaltest.txt --mode full
+  --run_id 2026_07_parity02 --orthogroups ogs_functionaltest.txt --mode full
 ```
 
 ### Example: supersplit + Arcadia figures
@@ -83,6 +90,10 @@ The [shipped YAML](../pipeline.yaml) sets `run.supersplit: true` and
 `analysis.presentation.figure_style: arcadia`. To change either setting or
 `analysis.presentation.max_per_og`, copy the YAML, edit the relevant keys, and
 pass that file with `--config`.
+
+Nextflow applies `max_per_og` to gate-passing orthogroups in ID order. Use
+`null` for all eligible orthogroups or `0` to skip rendering new per-orthogroup
+figures. The gallery can still include previously saved figures.
 
 ```bash
 cp pipeline/pipeline.yaml pipeline/pipeline.example.yaml

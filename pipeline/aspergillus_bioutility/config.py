@@ -315,6 +315,9 @@ def load_config(
     triage_sort_by = pr.get("triage_sort_by", "z_rescaled")
     if triage_sort_by not in ("z", "z_rescaled", "effect"):
         raise ValueError("analysis.presentation.triage_sort_by must be z, z_rescaled, or effect")
+    max_per_og = None if pr["max_per_og"] is None else int(pr["max_per_og"])
+    if max_per_og is not None and max_per_og < 0:
+        raise ValueError("analysis.presentation.max_per_og must be nonnegative or null")
     min_reciprocal_overlap = float(dsr.get("min_reciprocal_overlap", 0.80))
     if not 0 < min_reciprocal_overlap <= 1:
         raise ValueError("analysis.domain_splitting.min_reciprocal_overlap must be in (0, 1]")
@@ -401,7 +404,7 @@ def load_config(
         ),
         presentation=PresentationConfig(
             figure_style=str(pr["figure_style"]),
-            max_per_og=None if pr["max_per_og"] is None else int(pr["max_per_og"]),
+            max_per_og=max_per_og,
             triage_sort_by=triage_sort_by,
         ),
     )

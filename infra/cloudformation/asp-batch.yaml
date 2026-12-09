@@ -2,10 +2,10 @@ AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   AWS Batch infrastructure for the Aspergillus bioutility pipeline (per-OG
   RUN_STEP fan-out). Creates an ECR repository plus a single spot compute
-  environment and its job queue. Mirrors the infra actually deployed and
-  validated (single asp-bioutility-queue): Batch bin-packs the 1- and 4-vCPU
-  RUN_STEP jobs (see the step_cpus map in nextflow.config) onto shared
-  instances, so one compute environment suffices. Config borrows METL's proven
+  environment and its job queue. Batch schedules 1-, 4-, and 8-vCPU RUN_STEP jobs
+  (see step_cpus in nextflow.config) in one compute environment. The 8-vCPU
+  domain-splitting tasks require 8 vCPUs, and the documented reductions need
+  up to 48 GB of allocatable memory. Config borrows METL's
   spot / x86_64 / price-capacity-optimized settings. Uses the supplied EC2
   instance profile and the Batch service-linked role. Deploy with a change set.
 

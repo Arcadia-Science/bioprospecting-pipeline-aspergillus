@@ -98,6 +98,7 @@ process RUN_STEP {
     cpus   { params.step_cpus[step] ?: 1 }
     input:
         tuple val(step), val(og), path(deps, stageAs: 'upstream_*')
+        val run_mode
     output:
         tuple val(og), path("${og}.csv")
     script:
@@ -105,7 +106,7 @@ process RUN_STEP {
         python -m aspergillus_bioutility.steps.run_step \\
             --step ${step} --og ${og} \\
             --config ${params.config} --run-id ${params.run_id} \\
-            --mode ${params.mode} --threads ${task.cpus} \\
+            --mode ${run_mode} --threads ${task.cpus} \\
             --base-dir ${params.run_step_base_dir} \\
             --out \$PWD/${og}.csv
         """
@@ -156,14 +157,8 @@ process AGGREGATE_DISCORDANCE {
     script:
         """
         python -m aspergillus_bioutility.steps.aggregate_step \\
-            --discordance --og-list ${og_list} \\
+            --discordance --og-list ${og_list} --out og_discordance_summary.csv \\
             --config ${params.config} --run-id ${params.run_id}
-        # aggregate_discordance writes to the config's local_results_dir, which
-        # resolves against ASP_BASE_DIR (\${ASP_BASE_DIR}/data/summaries in the
-        # Batch container; ./data/summaries on the head node where it's unset).
-        # Copy from THAT base into the work dir as the tracked output — a bare
-        # `cp data/summaries/...` assumed CWD==base, which is false on Batch.
-        cp "\${ASP_BASE_DIR:-.}/data/summaries/og_discordance_summary.csv" og_discordance_summary.csv
         """
     stub:
         """
@@ -180,6 +175,7 @@ process TRIAGE {
     tag "triage"
     input:
         path summaries
+        val run_mode
     output:
         path "triage.done"
     script:
@@ -189,7 +185,7 @@ process TRIAGE {
         python -m aspergillus_bioutility.steps.triage_outliers \\
             --config ${params.config} --run-id ${params.run_id} \\
             --base-dir ${params.run_step_base_dir} \\
-            --driver-source ${params.driver_source} ${local_dir} ${skip_uniprot}
+            --driver-source ${params.driver_source} --mode ${run_mode} ${local_dir} ${skip_uniprot}
         touch triage.done
         """
     stub:
@@ -206,7 +202,9 @@ process TRIAGE {
 process FIGURE_OG {
     tag "figure_og:${og}"
     input:
-        tuple val(og), path(gate)
+        val og
+        path gate
+        val run_mode
     output:
         path "figure_og_${og}.done"
     script:
@@ -215,7 +213,7 @@ process FIGURE_OG {
         python -m aspergillus_bioutility.steps.figure_og \\
             --og ${og} --run-id ${params.run_id} \\
             --config ${params.config} --base-dir ${params.run_step_base_dir} \\
-            --driver-source ${params.driver_source} ${local_dir}
+            --driver-source ${params.driver_source} --mode ${run_mode} ${local_dir}
         touch figure_og_${og}.done
         """
     stub:
@@ -231,6 +229,7 @@ process FIGURES_AGGREGATE {
     input:
         path per_og_done
         path gate
+        val run_mode
     output:
         path "figures_aggregate.done"
     script:
@@ -239,7 +238,7 @@ process FIGURES_AGGREGATE {
         python -m aspergillus_bioutility.steps.figures_aggregate \\
             --run-id ${params.run_id} \\
             --config ${params.config} --base-dir ${params.run_step_base_dir} \\
-            --driver-source ${params.driver_source} ${local_dir}
+            --driver-source ${params.driver_source} --mode ${run_mode} ${local_dir}
         touch figures_aggregate.done
         """
     stub:

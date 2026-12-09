@@ -111,7 +111,7 @@ If a run stops partway through, repeat the command with `NFFLAGS=-resume` to res
 
 | Target | What |
 |---|---|
-| `make nextflow` | Execute the DAG. Set `RUN_ID` and `OG_SPEC`. Set `MODE` for the run and `run.supersplit` in [`pipeline/pipeline.yaml`](pipeline/pipeline.yaml). Use `NFFLAGS=-resume` to resume. |
+| `make nextflow` | Execute the DAG. Set `RUN_ID` and `OG_SPEC`. The YAML controls `mode` and `run.supersplit`. Use `MODE` to override the mode and `NFFLAGS=-resume` to resume. |
 | `make nextflow-acquire` | Once-per-species-set reference/structure bootstrap (`acquire.nf`). Set `SAMPLESHEET`. |
 | `make figures` | Re-execute the summary-figures notebook (style + per-OG cap from `analysis.presentation` in `pipeline.yaml`). |
 | `make triage` | Rank outliers, flag cross-modality candidates, annotate with UniProt names. Thresholds from `analysis.thresholds` in `pipeline.yaml`; `TRIAGE_FLAGS` for operational toggles (`--skip-uniprot`, `--skip-gene-lookup`). |
@@ -169,7 +169,7 @@ Every scientific and per-run execution knob lives in `pipeline/pipeline.yaml` un
 | `analysis.thresholds.{...}` | Outlier and triage cutoffs: `peripherality_z` (shared by physchem/patristic/structural), `rf`, `top_n`, `min_shared_leaves`, `iforest_mad_k`, `maha_alpha`, `high_difficulty_z` (triage flag and summary), the surface/salt-bridge distances, and the `msa_complexity` / `domain_scoping` sub-blocks. |
 | `analysis.models.{...}` | MAFFT args, IQ-TREE model + flags, PCA variance target, IsolationForest tree count. |
 | `analysis.filters.{...}` | Length-outlier windows (`length_sd`, `length_pad_aa`), including the filter for complete domain members, and the per-modality `min_members` floors. |
-| `analysis.presentation.{...}` | Figure style, the per-OG plot cap, and `triage_sort_by` (`z`, `z_rescaled`, or `effect`). |
+| `analysis.presentation.{...}` | Figure style, `max_per_og` to cap the number of orthogroups rendered, and `triage_sort_by` (`z`, `z_rescaled`, or `effect`). |
 
 To retune a run, edit `pipeline.yaml` in place (permanent) or copy it and pass the copy with `--config`, the same mechanism as the dataset recipe above:
 

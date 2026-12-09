@@ -35,8 +35,6 @@ def _run(tmp_path, *options, env=None):
             str(tmp_path / "published"),
             "--run_id",
             "2026_09_workflow_test",
-            "--mode",
-            "domain_only",
             *options,
         ],
         cwd=tmp_path,
@@ -47,7 +45,18 @@ def _run(tmp_path, *options, env=None):
     )
 
 
-def test_custom_config_reaches_every_stage_and_drivers_are_run_scoped(tmp_path):
+@pytest.mark.parametrize(
+    "cli_mode, cap, skip_triage, all_gated",
+    [
+        (None, 1, True, False),
+        ("full", 0, False, False),
+        ("full", None, True, True),
+        (None, None, False, False),
+    ],
+)
+def test_custom_config_reaches_every_stage_and_drivers_are_run_scoped(
+    tmp_path, cli_mode, cap, skip_triage, all_gated
+):
     # Run the real DAG; replace biological/network work at the process boundary.
     # Every task records the actual CLI arguments Nextflow rendered for it.
     fake_bin = tmp_path / "bin"
@@ -55,46 +64,71 @@ def test_custom_config_reaches_every_stage_and_drivers_are_run_scoped(tmp_path):
     fake_python = fake_bin / "python"
     fake_python.write_text(
         f"#!{sys.executable}\n"
-        "import json, pathlib, sys\n"
+        "import json, pathlib, sys, yaml\n"
         "args = sys.argv[1:]\n"
         "pathlib.Path('task-args.json').write_text(json.dumps(args))\n"
         "if args == ['-']:\n"
         "    pathlib.Path('resolver.py').write_text(sys.stdin.read())\n"
         "    pathlib.Path('ogs.txt').write_bytes(pathlib.Path('resolved_ogs.txt').read_bytes())\n"
         "elif '--settings-out' in args:\n"
-        "    pathlib.Path('execution_settings.json').write_text('{}')\n"
-        "    pathlib.Path('resolved_ogs.txt').write_text('OG0000001\\n')\n"
+        "    cfg = yaml.safe_load(pathlib.Path(args[args.index('--config') + 1]).read_text())\n"
+        "    mode = args[args.index('--mode') + 1] if '--mode' in args else cfg['mode']\n"
+        "    out = pathlib.Path(args[args.index('--settings-out') + 1])\n"
+        "    out.write_text(json.dumps({'mode': mode, 'max_per_og': cfg['max_per_og']}))\n"
+        "    pathlib.Path('resolved_ogs.txt').write_text('OG0000002\\nOG0000001\\n')\n"
         "elif '--out' in args:\n"
         "    out = pathlib.Path(args[args.index('--out') + 1])\n"
-        "    out.write_text('orthogroup,gate_open\\nOG0000001,true\\n')\n"
+        "    og = args[args.index('--og') + 1] if '--og' in args else 'OG0000001'\n"
+        f"    out.write_text(f'orthogroup,gate_open\\n{{og}},{str(not all_gated).lower()}\\n')\n"
     )
     fake_python.chmod(0o755)
     custom = tmp_path / "custom.yaml"
-    custom.write_text("run_id: 2026_09_workflow_test\n")
+    custom.write_text(json.dumps({"mode": "domain_only", "max_per_og": cap}))
     env = {**os.environ, "PATH": f"{fake_bin}{os.pathsep}{os.environ['PATH']}"}
-    result = _run(tmp_path, "--config", str(custom), env=env)
+    override = ["--mode", cli_mode] if cli_mode else []
+    if skip_triage:
+        override += ["--skip_triage", "true"]
+    result = _run(tmp_path, "--config", str(custom), *override, env=env)
     assert result.returncode == 0, result.stdout + result.stderr
     records = [json.loads(p.read_text()) for p in (tmp_path / "work").rglob("task-args.json")]
     modules = {args[1] for args in records if args[0] == "-m"}
-    assert modules == {
+    expected = {
         "aspergillus_bioutility.steps.check_run_id",
         "aspergillus_bioutility.steps.run_step",
         "aspergillus_bioutility.steps.aggregate_step",
-        "aspergillus_bioutility.steps.triage_outliers",
-        "aspergillus_bioutility.steps.figure_og",
         "aspergillus_bioutility.steps.figures_aggregate",
     }
+    if not skip_triage:
+        expected.add("aspergillus_bioutility.steps.triage_outliers")
+    eligible = [] if all_gated else ["OG0000001", "OG0000002"][:cap]
+    if eligible:
+        expected.add("aspergillus_bioutility.steps.figure_og")
+    assert modules == expected
+    steps = [
+        args for args in records if args[:2] == ["-m", "aspergillus_bioutility.steps.run_step"]
+    ]
+    assert {args[args.index("--mode") + 1] for args in steps} == {cli_mode or "domain_only"}
+    assert any("tm_scores" in args for args in steps) == (cli_mode == "full" and not all_gated)
+    assert any("--discordance" in args for args in records) == (cli_mode == "full")
+    split = next(args for args in steps if "domain_splitting" in args)
+    assert split[split.index("--threads") + 1] == "4"
+    figures = [
+        args for args in records if args[:2] == ["-m", "aspergillus_bioutility.steps.figure_og"]
+    ]
+    assert sorted(args[args.index("--og") + 1] for args in figures) == eligible
     for args in records:
         if args[0] == "-m":
             assert args[args.index("--config") + 1] == str(custom)
         if "--driver-source" in args:
             assert args[args.index("--driver-source") + 1] == "s3"
-    rf_reduce = next(
-        args
-        for args in records
-        if "domain_rf" in args and "aspergillus_bioutility.steps.aggregate_step" in args
-    )
-    assert Path(rf_reduce[rf_reduce.index("--out") + 1]).name == "domain_vs_og_rf.csv"
+            assert args[args.index("--mode") + 1] == (cli_mode or "domain_only")
+    if not all_gated:
+        rf_reduce = next(
+            args
+            for args in records
+            if "domain_rf" in args and "aspergillus_bioutility.steps.aggregate_step" in args
+        )
+        assert Path(rf_reduce[rf_reduce.index("--out") + 1]).name == "domain_vs_og_rf.csv"
     resolver = next((tmp_path / "work").rglob("resolver.py")).read_text()
     assert f'load_config("{custom}"' in resolver
 

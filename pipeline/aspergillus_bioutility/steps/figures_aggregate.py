@@ -29,7 +29,7 @@ import pandas as pd
 
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
-from aspergillus_bioutility.config import Config
+from aspergillus_bioutility.config import VALID_MODES, Config
 from aspergillus_bioutility.lib import figures as fig_lib
 from aspergillus_bioutility.lib.figures import aggregate as agg
 from aspergillus_bioutility.lib.figures import style as fig_style
@@ -136,12 +136,12 @@ def _triage_csv_local(cfg: Config, driver_source: str) -> Path | None:
 
 
 def render_aggregate_and_gallery(
-    cfg: Config, *, style: str = "default", driver_source: str = "local"
+    cfg: Config, *, style: str = "default", driver_source: str = "local", mode: str | None = None
 ) -> Path:
     """Render the 6 aggregate figures and the gallery; return the local gallery
     path. Aggregate PNGs + index.html are mirrored to S3."""
     if driver_source == "local":
-        return _render(cfg, style=style, driver_source=driver_source)
+        return _render(cfg, style=style, driver_source=driver_source, mode=mode)
     # S3 runs build and publish from their own files before replacing the
     # flat working copies, which may be shared with another run.
     cfg.local_results_dir.mkdir(parents=True, exist_ok=True)
@@ -151,6 +151,7 @@ def render_aggregate_and_gallery(
             replace(cfg, local_results_dir=stage),
             style=style,
             driver_source=driver_source,
+            mode=mode,
         )
         for path in (stage / "figures").rglob("*"):
             if path.is_file() and path != gallery:
@@ -163,10 +164,10 @@ def render_aggregate_and_gallery(
     return paths.figure_gallery_local(cfg=cfg)
 
 
-def _render(cfg: Config, *, style: str, driver_source: str) -> Path:
+def _render(cfg: Config, *, style: str, driver_source: str, mode: str | None) -> Path:
     plt.rcParams.update({"figure.dpi": 110, "savefig.bbox": "tight"})
     sty, _ = fig_style.build_style(style)
-    mode = _effective_mode(cfg, driver_source)
+    mode = mode or _effective_mode(cfg, driver_source)
     load = _make_loader(cfg, driver_source)
     save, agg_uris = _make_saver(cfg)
 
@@ -205,6 +206,7 @@ def _build_parser() -> argparse.ArgumentParser:
         description="Render the corpus aggregate figures + the browsable gallery.",
     )
     p.add_argument("--run-id", default=None, help="Explicit run_id (REQUIRED on Batch).")
+    p.add_argument("--mode", choices=sorted(VALID_MODES), help="Effective mode from Nextflow.")
     p.add_argument("--config", type=Path, default=None, help="Path to pipeline.yaml.")
     p.add_argument("--base-dir", type=Path, default=None, help="Reference-path anchor (/opt/asp).")
     p.add_argument("--local-dir", type=Path, default=None, help="Override local_results_dir.")
@@ -227,7 +229,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.local_dir is not None:
         cfg = replace(cfg, local_results_dir=args.local_dir)
     style = args.style if args.style is not None else cfg.analysis.presentation.figure_style
-    render_aggregate_and_gallery(cfg, style=style, driver_source=args.driver_source)
+    render_aggregate_and_gallery(cfg, style=style, driver_source=args.driver_source, mode=args.mode)
     return 0
 
 

@@ -15,6 +15,7 @@ from aspergillus_bioutility.lib import dispatch
 
 # step -> (lib module basename, function name, is_threaded)
 _MAP = {
+    "domain_splitting": ("cath_domain_splitting", "process_orthogroup_cath", True),
     "domain_properties": ("domain_properties", "process_orthogroup", False),
     "domain_rf": ("domain_rf", "process_orthogroup", True),
     "domain_scoping": ("domain_scoping", "process_orthogroup", True),
@@ -34,8 +35,8 @@ def test_threaded_set_matches_map():
 
 
 def test_every_step_name_is_covered():
-    """Every STEP_NAMES entry is exercised (domain_splitting has its own tests)."""
-    assert set(dispatch.STEP_NAMES) == set(_MAP) | {"domain_splitting"}
+    """Every STEP_NAMES entry is exercised."""
+    assert set(dispatch.STEP_NAMES) == set(_MAP)
 
 
 @pytest.mark.parametrize(
@@ -62,18 +63,6 @@ def test_dispatch_routes_step(step, modname, fname, threaded, monkeypatch):
         assert seen["kw"]["threads"] == 7, f"{step} should receive threads"
     else:
         assert "threads" not in seen["kw"], f"{step} must NOT receive threads"
-
-
-def test_domain_splitting_routes_to_cath(monkeypatch):
-    from aspergillus_bioutility.lib import cath_domain_splitting as cath
-
-    seen: dict = {}
-    monkeypatch.setattr(
-        cath, "process_orthogroup_cath", lambda og, **kw: (seen.update(kw), {"orthogroup": og})[1]
-    )
-    dispatch.process_step("domain_splitting", "OG1", cfg=object())
-    assert "supersplit" not in seen  # supersplit now comes from cfg.run, not dispatch
-    assert "threads" not in seen  # cath call is not thread-parameterised in dispatch
 
 
 def test_unknown_step_raises():

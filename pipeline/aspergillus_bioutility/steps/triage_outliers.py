@@ -45,7 +45,7 @@ from asp_core.artifacts import sha256
 
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
-from aspergillus_bioutility.config import Config, load_config
+from aspergillus_bioutility.config import VALID_MODES, Config, load_config
 from aspergillus_bioutility.lib import triage as lib
 
 logger = logging.getLogger(__name__)
@@ -101,6 +101,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "domain_consensus_outliers, msa_complexity_index): 's3' on Batch (no "
         "local data/ tree), 'local' on the head node.",
     )
+    p.add_argument("--mode", choices=sorted(VALID_MODES), help="Effective mode from Nextflow.")
     p.add_argument(
         "--sort-by",
         choices=tuple(lib.SORT_KEYS),
@@ -181,7 +182,7 @@ def _run_triage(args: argparse.Namespace, cfg: Config, stage: Path) -> dict[str,
 
     summary_csv = fig.export_outlier_summary(
         cfg=work_cfg,
-        effective_mode=fig.infer_effective_mode(cfg, args.driver_source),
+        effective_mode=args.mode or fig.infer_effective_mode(cfg, args.driver_source),
         triage_csv_path=out_paths["cross_modality"],
     )
     if summary_csv is not None:
