@@ -69,7 +69,7 @@ def resolve_orthogroups(spec: str | Path) -> list[str]:
     """
 ```
 
-Canonical OG existence is defined by the presence of an MSA at `s3://arcadia-noveltree/rishi/aspergillus/output_2026_04_20/alignments/original/<OG>.fa`. The listing is cached locally at `~/.cache/aspergillus-bioutility/og_index.json` with a 24-hour TTL; writes are atomic (PID + uuid tmp suffix + `os.replace`) so concurrent workers don't corrupt the file.
+Canonical OG existence is defined by the presence of an MSA under the configured `noveltree.msa_prefix`. The listing is cached under `local.cache_dir/og_indexes/` by alignment source for 24 hours. Atomic writes protect the cache from partial writes.
 
 ### 2. Path abstraction — `aspergillus_bioutility/paths.py`
 
@@ -404,6 +404,7 @@ Log of design decisions and when they were made, so future contributors don't ha
 | 2026-09-24 | **One config and current-run drivers.** All Nextflow analysis stages use `params.config`; the retired split-config override is rejected. Reductions read the run-scoped S3 summaries after aggregate uploads finish, avoiding asynchronous local publication. Copy provenance follows original/rescaled score winners into presentation; unknown or differing copies have no shared span. Normal-tail/BH flags remain heuristic, with no calibrated FDR guarantee. Sole complete supersplit seeds retain positional slots but are unscored without independent references; execution failures and limited acquisition runs cannot establish completion. |
 | 2026-12-06 | **Explicit orthogroup selection for Make runs.** `make nextflow` takes an `OG_SPEC` for each run. The [full-cohort selection commands](docs/aws-cohorts.md) record all families within the member limit and the families above it. The publication replays its pinned submission list from the archived run. |
 | 2026-12-06 | **One threshold for the domain gate.** Fresh splits and results reconstructed from saved manifests both use `run.gating.min_domain_members`. The saved gate records the same threshold that determines whether an orthogroup proceeds. |
+| 2026-12-08 | **Scope cached work to its inputs and destination.** Orthogroup listings are keyed by the alignment prefix. Acquisition checkpoints are keyed by the structure destination, and inventory completion records verify the structure and sequence destinations and both local lists. Nextflow records a config fingerprint and effective mode in the S3 run marker and checks them on resume. Legacy runs resume with a warning. |
 
 ## Consumer integration sequence
 

@@ -8,8 +8,7 @@ notebooks, scripts, and the orchestrator. Two input forms:
   * path to a text file — one OG per line; ``#`` comments and blank lines
     skipped; warned-but-kept if any ID isn't in the canonical listing.
 
-Listing the S3 prefix is cached at ``cfg.local_cache_dir / og_index.json``
-with a 24-hour TTL so we don't repeatedly hammer S3.
+The listing cache is keyed by the NovelTree alignment prefix and has a 24-hour TTL.
 """
 
 from __future__ import annotations
@@ -23,6 +22,7 @@ import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import Path
 
 import fsspec
@@ -39,12 +39,12 @@ OG_RE = re.compile(r"^OG\d{7}$")
 # (e.g. OG0002186_famsa.fa). Capture the OG identifier itself.
 _OG_FILENAME_RE = re.compile(r"^(OG\d{7})(?:_[A-Za-z0-9]+)?\.fa$")
 
-CACHE_FILENAME = "og_index.json"
 DEFAULT_TTL_SECONDS = 24 * 60 * 60  # 24 hours
 
 
 def _cache_path(cfg: Config) -> Path:
-    return cfg.local_cache_dir / CACHE_FILENAME
+    source = cfg.noveltree_msa_prefix.rstrip("/")
+    return cfg.local_cache_dir / "og_indexes" / f"{sha256(source.encode()).hexdigest()}.json"
 
 
 def _load_cached(cfg: Config, *, ttl: int) -> list[str] | None:
@@ -140,25 +140,24 @@ def resolve_orthogroups(
     if isinstance(spec, str) and spec == "all":
         return list_all_orthogroups(cfg, refresh=refresh)
 
-    path = Path(spec)
-    if not path.exists():
-        raise FileNotFoundError(f"orthogroup list {path!r} not found")
-
     seen: set[str] = set()
     ordered: list[str] = []
-    for raw_line in path.read_text().splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#"):
-            continue
-        if not OG_RE.match(line):
-            raise ValueError(f"{path}: invalid OG identifier {line!r}")
-        if line in seen:
-            continue
-        seen.add(line)
-        ordered.append(line)
+    with bio_io.open_for_read(spec) as stream:
+        for raw_line in stream:
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if not OG_RE.fullmatch(line):
+                raise ValueError(f"{spec}: invalid OG identifier {line!r}")
+            if line not in seen:
+                seen.add(line)
+                ordered.append(line)
 
     if not ordered:
-        raise ValueError(f"{path}: no orthogroups found")
+        raise ValueError(f"{spec}: no orthogroups found")
+
+    if str(spec).startswith("s3://"):
+        return ordered
 
     canonical = set(list_all_orthogroups(cfg, refresh=refresh))
     missing = [og for og in ordered if og not in canonical]
@@ -166,7 +165,7 @@ def resolve_orthogroups(
         logger.warning(
             "%d orthogroup(s) in %s not found in canonical listing: %s",
             len(missing),
-            path,
+            spec,
             ", ".join(missing[:10]) + (" ..." if len(missing) > 10 else ""),
         )
     return ordered
