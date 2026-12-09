@@ -99,9 +99,6 @@ logger = logging.getLogger(__name__)
 #: Under Gaussian-ish data at N≈30 leaves, z=3.5 corresponds to ~the top 0.05%.
 # Late imports (placed by the z-threshold constants they define, to avoid drift).
 from aspergillus_bioutility.lib.domain_common import base_domain, pdb_s3_key  # noqa: E402
-from aspergillus_bioutility.lib.msa_complexity import (  # noqa: E402
-    DEFAULT_HIGH_DIFFICULTY_ZSCORE,
-)
 from aspergillus_bioutility.lib.patristic_peripherality import (  # noqa: E402
     DEFAULT_PATRISTIC_Z_THRESHOLD,
 )
@@ -1542,7 +1539,10 @@ def reduce(
 
     # MSA-difficulty covariate (per-OG): contextualises calls that sit in
     # hypervariable/gappy alignments. NOT a modality — see _annotate_msa_difficulty.
-    cross = _annotate_msa_difficulty(cross, cfg=cfg, driver_source=driver_source)
+    high_difficulty_z = cfg.analysis.thresholds.high_difficulty_z
+    cross = _annotate_msa_difficulty(
+        cross, cfg=cfg, z_threshold=high_difficulty_z, driver_source=driver_source
+    )
 
     # Cross-domain context (per-protein): does this domain sit in a protein whose
     # OTHER domains are also flagged, and for the same or different modalities?
@@ -1645,7 +1645,7 @@ def reduce(
         "",
         "MSA-difficulty covariate (contextual, NOT counted as a modality):",
         f"  cross-modality rows in high-difficulty alignments (composite z >= "
-        f"{DEFAULT_HIGH_DIFFICULTY_ZSCORE:g}): {n_high_diff}",
+        f"{high_difficulty_z}): {n_high_diff}",
         "",
         f"  per-modality top-N kept:                            {n_top}",
         "",

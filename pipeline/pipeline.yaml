@@ -97,7 +97,7 @@ analysis:
     maha_alpha: 0.01             # physchem Mahalanobis chi-square quantile
     surface_rel_sasa: 0.25       # relative-SASA cutoff defining a surface residue
     salt_bridge_cutoff: 4.0      # salt-bridge distance cutoff (angstrom)
-    high_difficulty_z: 1.0       # msa_complexity composite z at/above which an OG is "high difficulty"
+    high_difficulty_z: 1.0       # composite z cutoff for the triage difficulty flag and summary
     msa_complexity:
       conserved_entropy: 0.2     # column entropy below this = conserved
       hypervariable_entropy: 0.8 # column entropy above this = hypervariable
@@ -113,7 +113,7 @@ analysis:
     pca_variance: 0.90           # cumulative-variance target for physchem PCA
     iforest_trees: 200           # IsolationForest n_estimators
   filters:
-    length_sd: 2.0               # length-outlier window half-width (SD)
+    length_sd: 2.0               # length-window scale multiplier (SD, or scaled MAD for small complete-member groups)
     length_pad_aa: 5             # length-outlier window padding (aa)
     max_pairs_identity: 200      # msa_complexity sampled pairwise-identity cap
     min_pairs_regression: 5      # min gene pairs for the patristic-distance regression

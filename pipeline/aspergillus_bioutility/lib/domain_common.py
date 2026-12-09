@@ -334,30 +334,29 @@ def _upload_local(local: Path, uri: str) -> None:
             shutil.copyfileobj(src, dst)
 
 
-_OUTLIER_SIGMA = 2.0
-_OUTLIER_PADDING_RESIDUES = 5
 _MIN_N_FOR_SD = 10  # below this, use median + MAD instead of mean + SD
 _MAD_SCALE = 1.4826  # makes MAD comparable to SD under normality
 
 
-def _length_window(lengths: list[int]) -> tuple[float, float, float, float]:
+def _length_window(
+    lengths: list[int], *, length_sd: float, length_pad_aa: int
+) -> tuple[float, float, float, float]:
     """Robust inclusion window. Returns (center, scale, low, high).
 
-    n >= MIN_N_FOR_SD: mean ± sigma*SD ± padding.
-    n  < MIN_N_FOR_SD: median ± sigma*(MAD*1.4826) ± padding (steadier on tiny
-    domain groups where one outlier inflates SD by 3x).
-    n == 0 or identical values: scale=0, window collapses to ±padding.
+    For at least ten lengths, use mean ± (length_sd * SD + length_pad_aa).
+    For smaller groups, use the median and the scaled median absolute deviation.
+    At zero scale the window collapses to the center ± length_pad_aa.
     """
     arr = np.asarray(list(lengths), dtype=float)
     if arr.size == 0:
-        return (0.0, 0.0, -_OUTLIER_PADDING_RESIDUES, _OUTLIER_PADDING_RESIDUES)
+        return (0.0, 0.0, -length_pad_aa, length_pad_aa)
     if arr.size < _MIN_N_FOR_SD:
         center = float(np.median(arr))
         scale = float(np.median(np.abs(arr - center)) * _MAD_SCALE)
     else:
         center = float(arr.mean())
         scale = float(arr.std(ddof=0))
-    half = _OUTLIER_SIGMA * scale + _OUTLIER_PADDING_RESIDUES
+    half = length_sd * scale + length_pad_aa
     return (center, scale, center - half, center + half)
 
 
@@ -373,7 +372,8 @@ def write_complete_members(
     A "complete member" is a PDB-having accession that has at least one
     hit *within the length window* for every canonical domain in the OG.
     Length windows are computed per-base from the pooled per-base length
-    distribution (see `_length_window` — uses MAD when n < 10).
+    distribution with `analysis.filters.length_sd` and `length_pad_aa`.
+    The small-group window uses MAD. At zero scale all rows pass the length check.
 
     Each row carries per-canonical-domain `n_copies / copy_labels / sources /
     coords / lengths` columns — the same schema the legacy notebook produces.
@@ -410,6 +410,7 @@ def write_complete_members(
     canonical = sorted(df["_base"].unique(), key=lambda b: int(b.removeprefix("domain")))
 
     # Per-base length window + per-base pass-set
+    filters = cfg.analysis.filters
     members_per_base: list[set[str]] = []
     for base in canonical:
         dom_rows = df[df["_base"] == base]
@@ -417,7 +418,9 @@ def write_complete_members(
             members_per_base.append(set())
             continue
         lengths = dom_rows["domain_length"].to_numpy()
-        _center, scale, low, high = _length_window(list(lengths))
+        _center, scale, low, high = _length_window(
+            list(lengths), length_sd=filters.length_sd, length_pad_aa=filters.length_pad_aa
+        )
         if scale == 0:
             in_window = dom_rows
         else:

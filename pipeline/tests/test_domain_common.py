@@ -6,10 +6,14 @@ accession→UPID loader, PDB slicing / chain reading, and the coverage audit.
 """
 
 from __future__ import annotations
+from pathlib import Path
 
 import pandas as pd
 import pytest
+import yaml
+from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import domain_common as lib
+from aspergillus_bioutility.lib.properties_outliers import load_complete_members
 
 # ---------------------------------------------------------------------------
 # Small pure helpers
@@ -256,3 +260,34 @@ def test_coverage_sanity_check_silent_on_clean_data(caplog):
     with caplog.at_level("WARNING"):
         lib._coverage_sanity_check("OG_test", df, full_seqs)
     assert not any("coverage" in r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.parametrize(
+    "lengths", [[97, 99, 100, 101, 104, 110], [95, 96, 97, 98, 99, 100, 101, 102, 103, 115]]
+)
+@pytest.mark.parametrize("overrides", [{}, {"length_sd": 1.0}, {"length_pad_aa": 1}])
+def test_complete_member_output_uses_configured_length_window(
+    tmp_path, monkeypatch, lengths, overrides
+):
+    config = yaml.safe_load((Path(__file__).parent.parent / "pipeline.yaml").read_text())
+    config["analysis"]["filters"].update(overrides)
+    config_path = tmp_path / "pipeline.yaml"
+    config_path.write_text(yaml.safe_dump(config))
+    cfg = load_config(config_path)
+    complete_path = tmp_path / "complete_members.tsv"
+    monkeypatch.setattr(lib.paths, "complete_members", lambda og, *, cfg: str(complete_path))
+    accessions = [f"ACC{i}" for i in range(len(lengths))]
+    labelled = pd.DataFrame(
+        {
+            "query_name": accessions,
+            "domain_label": "domain1",
+            "env_from": 1,
+            "env_to": lengths,
+            "target_name": "reference",
+        }
+    )
+
+    lib.write_complete_members("OG0000001", labelled, cfg=cfg, with_pdb=set(accessions))
+
+    expected = accessions[:-1] if overrides else accessions
+    assert load_complete_members("OG0000001", cfg=cfg) == set(expected)

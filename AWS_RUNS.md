@@ -8,6 +8,15 @@ and AWS credentials configured. You also need **access to an existing AWS Batch
 queue**, AWS CLI v2, and Docker with buildx running locally. The queue's workers
 must support x86-64 images and jobs requesting up to 8 CPUs and 48 GB of memory.
 
+If you need to provision a queue, the Batch template requires an EC2 instance
+profile ARN, a comma-separated list of subnet IDs, and a security group ID from
+your deployment environment. Supply them as `InstanceProfileArn`, `Subnets`, and
+`SecurityGroupId` when creating the stack. The default `InstanceTypes` includes
+64 GiB workers for triage and the figure reductions. If you override it,
+keep a type available in the selected subnets with at least 8 vCPUs and
+48 GB of allocatable memory after system reservations.
+[Batch template](infra/cloudformation/asp-batch.yaml)
+
 ## 1. Prepare inputs and build — laptop
 
 Set the checkout path and your existing queue name. Use the queue's AWS region:
@@ -44,10 +53,12 @@ in `@sha256:…`. Rebuild when code, dependencies, configuration, or references 
 ## 2. Prepare a run folder — laptop
 
 Choose a **new run ID** and an OG list. Use the
-[cohort-selection commands](docs/aws-cohorts.md) to generate the full eligible
-cohort and record families above the 700-member limit. For a new image, first
-use a small smoke cohort and wait for it to finish before launching the full
-cohort under a different run ID.
+[cohort-selection commands](docs/aws-cohorts.md) to generate an eligible cohort
+and record families above the configured limit. Nextflow checks the selected
+orthogroups against the same `run.gating.max_og_members` setting. The shipped
+value of 700 matches the publication run.
+Test a new image with a small smoke cohort, then launch the full cohort under a
+different run ID.
 
 ```bash
 run_id=2026_12_all_example

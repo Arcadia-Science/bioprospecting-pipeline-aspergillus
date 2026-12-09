@@ -166,9 +166,9 @@ Every scientific and per-run execution knob lives in `pipeline/pipeline.yaml` un
 | `run.supersplit` | Give a within-protein-recurrent subtype its own `domainN` slot instead of pooling copies. |
 | `run.gating.{min_domain_members, max_og_members}` | Advance an OG if a base domain has at least `min_domain_members` distinct, unambiguously assigned proteins. Abort the run if any OG exceeds `max_og_members` (the O(N²) all-vs-all TM ceiling). |
 | `analysis.domain_splitting.{..., foldseek}` | fold-CATH tiling and subtyping: overlap/coverage/pLDDT gates, the TM merge cut, and the foldseek e-value/sensitivity flags. |
-| `analysis.thresholds.{...}` | Outlier and triage cutoffs: `peripherality_z` (shared by physchem/patristic/structural), `rf`, `top_n`, `min_shared_leaves`, `iforest_mad_k`, `maha_alpha`, the surface/salt-bridge distances, and the `msa_complexity` / `domain_scoping` sub-blocks. |
+| `analysis.thresholds.{...}` | Outlier and triage cutoffs: `peripherality_z` (shared by physchem/patristic/structural), `rf`, `top_n`, `min_shared_leaves`, `iforest_mad_k`, `maha_alpha`, `high_difficulty_z` (triage flag and summary), the surface/salt-bridge distances, and the `msa_complexity` / `domain_scoping` sub-blocks. |
 | `analysis.models.{...}` | MAFFT args, IQ-TREE model + flags, PCA variance target, IsolationForest tree count. |
-| `analysis.filters.{...}` | Length-outlier window (`length_sd`, `length_pad_aa`) and the per-modality `min_members` floors. |
+| `analysis.filters.{...}` | Length-outlier windows (`length_sd`, `length_pad_aa`), including the filter for complete domain members, and the per-modality `min_members` floors. |
 | `analysis.presentation.{...}` | Figure style, the per-OG plot cap, and `triage_sort_by` (`z`, `z_rescaled`, or `effect`). |
 
 To retune a run, edit `pipeline.yaml` in place (permanent) or copy it and pass the copy with `--config`, the same mechanism as the dataset recipe above:

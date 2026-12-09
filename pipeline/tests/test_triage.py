@@ -697,8 +697,17 @@ def test_cross_modality_all_empty_returns_empty():
 # ---------------------------------------------------------------------------
 
 
-def test_triage_writes_all_outputs(local_cfg, monkeypatch):
+@pytest.mark.parametrize(("cutoff", "expected_high"), [(1.0, 2), (1.75, 0)])
+def test_triage_writes_all_outputs(local_cfg, monkeypatch, tmp_path, cutoff, expected_high):
     """Full 3-modality triage writes 5 output CSVs + summary.txt."""
+    config_path = tmp_path / "pipeline.yaml"
+    config = yaml.safe_load(config_path.read_text())
+    config["analysis"]["thresholds"]["high_difficulty_z"] = cutoff
+    config_path.write_text(yaml.safe_dump(config))
+    local_cfg = load_config(config_path)
+    pd.DataFrame(
+        [{"orthogroup": "OG0000001", "composite_difficulty": 0.9, "composite_zscore": 1.5}]
+    ).to_csv(lib.paths.msa_complexity_index_local(cfg=local_cfg), index=False)
     _write_consensus(
         local_cfg,
         [{"orthogroup": "OG0000001", "n_parent_proteins_flagged": 2}],
@@ -788,12 +797,14 @@ def test_triage_writes_all_outputs(local_cfg, monkeypatch):
     assert "All three modalities flagged" in summary
     assert "patristic" in summary
     assert "structural" in summary
+    assert f"(composite z >= {cutoff}): {expected_high}" in summary
 
     # Content checks — the engineered fixtures above flag A1 across all three
     # modalities (physchem z=3.2 ≥ threshold, patristic z=3.0, structural z=2.5
     # → only physchem+patristic clear z=3.5; rebind below to confirm the count
     # logic, not just the file presence).
     cross_df = pd.read_csv(out_paths["cross_modality"])
+    assert cross_df["in_high_difficulty_alignment"].sum() == expected_high
     a1_rows = cross_df[
         (cross_df["orthogroup"] == "OG0000001")
         & (cross_df["domain"] == "domain1")

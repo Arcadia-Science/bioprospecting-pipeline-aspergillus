@@ -10,23 +10,28 @@ printf '%s\n' OG0001458 OG0003475 OG0007189 > "$cohort"
 ```
 
 To run all OGs within the pipeline's member limit, generate a list from the
-upstream NovelTree alignments configured in the checkout. Activate the pipeline
-environment first. This reads source alignments from S3 and can take several
-minutes.
+upstream NovelTree alignments. Set `config_file` to the same YAML used for the
+run and activate the pipeline environment. The command reads source alignments
+from S3 and can take several minutes.
 
 ```bash
-python - <<'PY'
+config_file=pipeline/pipeline.yaml
+python - "$config_file" <<'PY'
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from aspergillus_bioutility.config import load_config
-from aspergillus_bioutility.orthogroups import (
-    MAX_OG_MEMBERS, _count_members, resolve_orthogroups,
-)
 
-cfg = load_config()
-ogs = resolve_orthogroups('all', cfg=cfg, refresh=True)
+from aspergillus_bioutility.config import load_config
+from aspergillus_bioutility.orthogroups import _count_members, resolve_orthogroups
+
+cfg = load_config(sys.argv[1])
+ceiling = cfg.run.gating.max_og_members
+ogs = resolve_orthogroups("all", cfg=cfg, refresh=True)
+
+
 def within_limit(og):
-    return _count_members(og, cfg, ceiling=MAX_OG_MEMBERS) <= MAX_OG_MEMBERS
+    return _count_members(og, cfg, ceiling=ceiling) <= ceiling
+
 
 with ThreadPoolExecutor(max_workers=8) as pool:
     keep = list(pool.map(within_limit, ogs))
@@ -42,6 +47,7 @@ cohort="$HOME/bioutility-all-ogs.txt"
 ```
 
 Review the counts and excluded list, then use `"$cohort"` in the preparation
-command in the [AWS run guide](../AWS_RUNS.md). The current limit is 700 MSA
-members per OG. The analysis will separately exclude OGs that do not pass its
-domain eligibility gate; do not remove those in this cohort-generation step.
+command in the [AWS run guide](../AWS_RUNS.md). `run.gating.max_og_members`
+sets the maximum MSA members per OG. The shipped value of 700 matches the
+publication run. The analysis applies the domain eligibility gate after you
+submit this cohort.
