@@ -33,15 +33,19 @@ in automatically (pass `--skip-gene-lookup` to disable).
 
 from __future__ import annotations
 import argparse
+import json
 import logging
 import os
 import sys
 from dataclasses import replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from asp_core.artifacts import sha256
 
 from aspergillus_bioutility import io as bio_io
 from aspergillus_bioutility import paths
-from aspergillus_bioutility.config import load_config
+from aspergillus_bioutility.config import Config, load_config
 from aspergillus_bioutility.lib import triage as lib
 
 logger = logging.getLogger(__name__)
@@ -139,16 +143,12 @@ def _seed_uniprot_cache_from_s3(cfg) -> None:
     logger.info("triage: seeded UniProt cache from %s", uri)
 
 
-def main(argv: list[str] | None = None) -> int:
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    args = _build_parser().parse_args(argv)
-    if args.project_root is not None:
-        os.chdir(args.project_root)
-        logger.info("triage: chdir -> %s", args.project_root)
-    cfg = load_config(args.config, run_id_override=args.run_id, base_dir=args.base_dir)
-    if args.local_dir is not None:
-        cfg = replace(cfg, local_results_dir=args.local_dir)
-
+def _run_triage(args: argparse.Namespace, cfg: Config, stage: Path) -> dict[str, Path]:
+    work_cfg = replace(cfg, local_results_dir=stage)
+    if args.driver_source == "local":
+        (stage / "summaries").symlink_to(
+            (cfg.local_results_dir / "summaries").resolve(), target_is_directory=True
+        )
     # UniProt cache is shared via S3 (the local cache lives outside the results
     # tree, so Batch starts cold). Seed before the run; mirror back after — only
     # when a lookup will actually touch it.
@@ -157,7 +157,7 @@ def main(argv: list[str] | None = None) -> int:
         _seed_uniprot_cache_from_s3(cfg)
 
     out_paths = lib.triage(
-        cfg,
+        work_cfg,
         skip_gene_lookup=args.skip_gene_lookup,
         skip_uniprot=args.skip_uniprot,
         refresh_genes=args.refresh_genes,
@@ -180,7 +180,9 @@ def main(argv: list[str] | None = None) -> int:
     from aspergillus_bioutility.lib import figures as fig
 
     summary_csv = fig.export_outlier_summary(
-        cfg=cfg, effective_mode=fig.infer_effective_mode(cfg, args.driver_source)
+        cfg=work_cfg,
+        effective_mode=fig.infer_effective_mode(cfg, args.driver_source),
+        triage_csv_path=out_paths["cross_modality"],
     )
     if summary_csv is not None:
         out_paths["outlier_summary"] = summary_csv
@@ -193,12 +195,46 @@ def main(argv: list[str] | None = None) -> int:
         if meta_sidecar.exists():
             out_paths["outlier_summary_meta"] = meta_sidecar
 
-    # Publish a durable copy of every triage output under the run's S3 prefix.
-    # Triage runs on the head node (skipped on the AWS Batch path), so its local
-    # `data/triage/*` — the ranked candidate shortlist — is otherwise the only
-    # copy. Each file mirrors to `<run_prefix>/<its data/ subdir>/<name>`.
+    # Mirror staged bytes before replacing the flat inspection copies. Concurrent
+    # launches with different run roots can share a local results directory.
+    summary = out_paths["summary"]
+    summary.write_text(
+        summary.read_text().replace(
+            f"Outputs at {paths.triage_dir(cfg=work_cfg)}:",
+            f"Outputs at {paths.triage_dir(cfg=cfg)}:",
+        )
+    )
     for path in out_paths.values():
         bio_io.mirror_file(path, paths.result_s3(path.parent.name, path.name, cfg=cfg))
+    published = {}
+    for name, path in out_paths.items():
+        destination = cfg.local_results_dir / path.relative_to(stage)
+        bio_io.atomic_write_bytes(destination, path.read_bytes())
+        published[name] = destination
+    triage_dir = paths.triage_dir(cfg=cfg)
+    bio_io.atomic_write_text(triage_dir / ".run_id", cfg.run_id)
+    manifest = {
+        "run_root": paths.run_root(cfg),
+        "sha256": {
+            path.name: sha256(path) for path in out_paths.values() if path.parent.name == "triage"
+        },
+    }
+    bio_io.atomic_write_text(triage_dir / ".provenance.json", json.dumps(manifest))
+    return published
+
+
+def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    args = _build_parser().parse_args(argv)
+    if args.project_root is not None:
+        os.chdir(args.project_root)
+        logger.info("triage: chdir -> %s", args.project_root)
+    cfg = load_config(args.config, run_id_override=args.run_id, base_dir=args.base_dir)
+    if args.local_dir is not None:
+        cfg = replace(cfg, local_results_dir=args.local_dir)
+    cfg.local_results_dir.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".triage-", dir=cfg.local_results_dir) as temp:
+        out_paths = _run_triage(args, cfg, Path(temp))
 
     print("\nTriage outputs:")
     for name, path in out_paths.items():

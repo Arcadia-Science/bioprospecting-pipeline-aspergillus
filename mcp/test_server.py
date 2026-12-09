@@ -445,6 +445,8 @@ def test_custom_run_anchors_an_old_remote_gallery_to_its_source(monkeypatch):
 
 
 def test_matching_remote_root_with_wrong_summary_checksum_is_rejected(monkeypatch):
+    from hashlib import sha256
+
     root = ("research-team", "project/runs/runA/figures/")
     metadata = {"run_id": "runA", "run_root": _CUSTOM_ROOT, "csv_sha256": "0" * 64}
     objects = {
@@ -455,6 +457,26 @@ def test_matching_remote_root_with_wrong_summary_checksum_is_rejected(monkeypatc
     monkeypatch.setattr(boto3, "client", _fake_downloader(objects))
     with pytest.raises(ValueError, match="checksum differs"):
         server.get_outlier_summary()
+    assert _CUSTOM_ROOT not in server._TIER1
+    metadata["csv_sha256"] = sha256(_CSV_HEADER.encode()).hexdigest()
+    objects[(root[0], root[1] + "outlier_summary.meta.json")] = json.dumps(metadata).encode()
+    assert server.get_outlier_summary()["n_domains"] == 0
+
+
+def test_custom_root_with_trailing_subfolder_uses_metadata_run_id(monkeypatch):
+    root = _CUSTOM_ROOT + "/analysis"
+    metadata = {"run_id": "runA", "run_root": root}
+    prefix = "project/runs/runA/analysis/figures"
+    objects = {
+        ("research-team", f"{prefix}/outlier_summary.csv"): (_CSV_HEADER + _CSV_ROW).encode(),
+        ("research-team", f"{prefix}/outlier_summary.meta.json"): json.dumps(metadata).encode(),
+    }
+    monkeypatch.setenv("OUTLIER_RUN_ID", root)
+    monkeypatch.setattr(boto3, "client", _fake_downloader(objects))
+    summary = server.get_outlier_summary()
+    assert summary["n_domains"] == 1
+    assert summary["run_context"]["run_root"] == root
+    assert summary["run_context"]["run_id"] == "runA"
 
 
 def test_local_source_used_when_its_sidecar_matches_the_request(monkeypatch, tmp_path):

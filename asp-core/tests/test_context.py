@@ -58,10 +58,16 @@ def test_run_precedence_and_saved_context_conflict():
     with pytest.raises(ValueError, match="schema"):
         resolve_run(recorded={**saved, "schema_version": 999})
     with pytest.raises(ValueError, match="disagree"):
-        resolve_run(recorded={**saved, "run_id": "b"})
+        resolve_run(explicit="a", recorded={**saved, "run_id": "b"})
     assert resolve_run(environment="  ", discover=lambda: "new").run_id == "new"
     with pytest.raises(ValueError, match="Could not resolve"):
         resolve_run(discover=lambda: None)
+
+
+def test_recorded_run_id_survives_an_explicit_s3_root_with_a_suffix():
+    root = "s3://bucket/a/run1/analysis"
+    saved = RunContext.from_value(root, run_id="run1").to_dict()
+    assert resolve_run(explicit=root, recorded=saved).run_id == "run1"
 
 
 class _Missing(Exception):

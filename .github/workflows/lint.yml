@@ -8,6 +8,8 @@ on:
     branches:
       - main
       - "rdk/integration-*"
+      - rdk/mcp-custom-s3-runs
+      - "rdk/pipeline-*"
 
 jobs:
   lint:
