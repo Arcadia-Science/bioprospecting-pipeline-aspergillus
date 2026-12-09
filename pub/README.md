@@ -75,7 +75,7 @@ the saved alignments, trees, structures and scores.
 | 6. Domain and full-protein agreement | `figures/CONTEXT.*`, `stats/fullcontext.json`, `stats/pairs.json` and `stats/context.json` |
 | 7. Pairwise property similarity | `figures/SIMILARITY.*`, `stats/similarity.json` and `stats/cohort.json` |
 | 8. Repeated assemblies | `figures/AGREEMENT.*`, `stats/repeatedtaxa.json` |
-| Table S1. Proteome identities | `config/species_annotations.json`, with a CSV download under Table S1 in the report |
+| Table S1. Proteome identities | [Table S1 CSV](supplementary-files/TableS1-species-identities.csv). Source annotations are in `config/species_annotations.json`. |
 | Table S2. Sensitivity to score scaling and cutoff | `stats/outliers.json`, under each modality's `scale_comparison` and `sensitivity` |
 
 All eight figures are in `figures/` under their report names and are included
