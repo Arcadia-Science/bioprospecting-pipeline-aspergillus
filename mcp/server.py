@@ -311,7 +311,8 @@ def _read_html(path: str) -> dict:
 
 def _requested_run() -> RunContext | None:
     value = os.environ.get("OUTLIER_RUN_ID", "").strip()
-    return RunContext.from_value(value) if value else None
+    source = "explicit" if value.startswith("s3://") else "named"
+    return RunContext.from_value(value, resolved_from=source) if value else None
 
 
 def _metadata_run(metadata: dict) -> RunContext | None:
@@ -320,22 +321,23 @@ def _metadata_run(metadata: dict) -> RunContext | None:
     if root:
         if not isinstance(root, str) or not root.startswith("s3://"):
             raise ValueError("Outlier summary run_root must be a full S3 run URI")
-        run = RunContext.from_value(root, resolved_from="loaded")
-        if run.run_id != run_id:
-            raise ValueError("Outlier summary run ID does not match its run root")
-        return run
+        if not run_id:
+            raise ValueError("Outlier summary with run_root must record a run ID")
+        return RunContext.from_value(root, resolved_from="loaded", run_id=run_id)
     return RunContext.from_value(run_id, resolved_from="loaded") if run_id else None
 
 
 def _matches_run(metadata: dict, run: RunContext, *, fetched=False) -> bool:
-    if metadata.get("run_id") != run.run_id:
-        return False
-    if fetched and not metadata.get("run_root"):
-        # The actual S3 path identifies a fetched legacy summary. A local file
-        # with the same basename cannot establish which bucket it came from.
-        return True
     loaded = _metadata_run(metadata)
-    return loaded is not None and loaded.run_root == run.run_root
+    if loaded is None:
+        return False
+    if metadata.get("run_root"):
+        return loaded.run_root == run.run_root and (
+            run.resolved_from not in {"named", "discovered"} or loaded.run_id == run.run_id
+        )
+    # A legacy export lacks the full root. Only a fetch from this root can
+    # establish which bucket supplied it when the root is custom.
+    return loaded.run_id == run.run_id and (fetched or loaded.run_root == run.run_root)
 
 
 _LATEST_RUN: list = []  # process-lifetime memo for _discover_latest_run_id
@@ -412,7 +414,6 @@ def _fetch_tier1_for_run(run: RunContext) -> str | None:
             finally:
                 temp.unlink(missing_ok=True)
             path = dest
-        _TIER1[root] = str(path)
         return str(path)
     return None
 
@@ -444,7 +445,7 @@ def _load_data() -> dict:
 
     run = requested
     if run is None and (run_id := _discover_latest_run_id()):
-        run = RunContext.from_value(run_id)
+        run = RunContext.from_value(run_id, resolved_from="discovered")
     html_path = os.environ.get("OUTLIER_HTML_PATH")
     if run:
         if html_path:
@@ -459,6 +460,7 @@ def _load_data() -> dict:
             metadata = data.get("metadata", {})
             if not _matches_run(metadata, run, fetched=True):
                 raise ValueError("Tier-1 summary run differs from the requested run")
+            _TIER1[run.run_root] = fetched
             return {**data, "metadata": {**metadata, "run_root": run.run_root}}
 
     data = _load_local_summary(html_path, _read_html, requested)

@@ -18,6 +18,7 @@ import logging
 import sys
 from dataclasses import replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import matplotlib
 
@@ -131,7 +132,7 @@ def _triage_csv_local(cfg: Config, driver_source: str) -> Path | None:
     if driver_source == "local":
         local = paths.triage_cross_modality_local(cfg=cfg)
         return local if local.exists() else None
-    return paths.fetch_triage_table("cross_modality.csv", cfg=cfg)
+    return paths.fetch_triage_table("cross_modality.csv", cfg=cfg, s3_only=True)
 
 
 def render_aggregate_and_gallery(
@@ -139,6 +140,30 @@ def render_aggregate_and_gallery(
 ) -> Path:
     """Render the 6 aggregate figures and the gallery; return the local gallery
     path. Aggregate PNGs + index.html are mirrored to S3."""
+    if driver_source == "local":
+        return _render(cfg, style=style, driver_source=driver_source)
+    # S3 runs build and publish from their own files before replacing the
+    # flat working copies, which may be shared with another run.
+    cfg.local_results_dir.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".figures-", dir=cfg.local_results_dir) as temp:
+        stage = Path(temp)
+        gallery = _render(
+            replace(cfg, local_results_dir=stage),
+            style=style,
+            driver_source=driver_source,
+        )
+        for path in (stage / "figures").rglob("*"):
+            if path.is_file() and path != gallery:
+                destination = cfg.local_results_dir / path.relative_to(stage)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                path.replace(destination)
+        destination = paths.figure_gallery_local(cfg=cfg)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        gallery.replace(destination)
+    return paths.figure_gallery_local(cfg=cfg)
+
+
+def _render(cfg: Config, *, style: str, driver_source: str) -> Path:
     plt.rcParams.update({"figure.dpi": 110, "savefig.bbox": "tight"})
     sty, _ = fig_style.build_style(style)
     mode = _effective_mode(cfg, driver_source)
@@ -154,13 +179,15 @@ def render_aggregate_and_gallery(
 
     per_og_uris = _gather_per_og_uris(cfg, driver_source)
     gallery = paths.figure_gallery_local(cfg=cfg)
+    triage_csv = _triage_csv_local(cfg, driver_source)
     fig_lib.generate_gallery(
         cfg=cfg,
         aggregate_uris=agg_uris,
         per_og_uris=per_og_uris,
         output_path=gallery,
         effective_mode=mode,
-        triage_csv_path=_triage_csv_local(cfg, driver_source),
+        triage_csv_path=triage_csv,
+        disable_triage_table=driver_source == "s3" and triage_csv is None,
     )
     fig_lib.mirror_figure_to_s3(gallery, paths.result_s3("figures", "index.html", cfg=cfg))
     logger.info(

@@ -22,6 +22,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import matplotlib
 from asp_core.selection import score_suffix, selected_flag, selected_score
@@ -68,9 +69,12 @@ def _make_saver(cfg: Config) -> tuple[Callable[[str, str], None], list[str]]:
         d = per_og_dir / og
         d.mkdir(parents=True, exist_ok=True)
         out = d / fname
-        plt.savefig(out, bbox_inches="tight")
+        with TemporaryDirectory(prefix=".figure-", dir=d) as temp:
+            staged = Path(temp) / fname
+            plt.savefig(staged, bbox_inches="tight")
+            fig_lib.mirror_figure_to_s3(staged, paths.figure_per_og(og, fname, cfg=cfg))
+            staged.replace(out)
         written.append(str(out))
-        fig_lib.mirror_figure_to_s3(out, paths.figure_per_og(og, fname, cfg=cfg))
 
     return _save, written
 
@@ -131,7 +135,11 @@ def _load_selection(cfg: Config, driver_source: str) -> dict:
 
 
 def render_og_figures(
-    cfg: Config, og: str, *, style: str = "default", driver_source: str = "local"
+    cfg: Config,
+    og: str,
+    *,
+    style: str = "default",
+    driver_source: str = "local",
 ) -> list[str]:
     """Render all per-OG figures for one orthogroup; return the local PNG paths
     written. Styling matches the notebook (dpi=110 + build_style) for pixel

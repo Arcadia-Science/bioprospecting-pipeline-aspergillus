@@ -9,6 +9,8 @@ Local resolvers return a `pathlib.Path` (under `cfg.local_results_dir`).
 """
 
 from __future__ import annotations
+import json
+from hashlib import sha256
 from pathlib import Path
 from typing import Literal
 
@@ -492,41 +494,40 @@ def triage_summary_local(*, cfg: Config | None = None) -> Path:
     return triage_dir(cfg=cfg) / "summary.txt"
 
 
-def fetch_triage_table(name: str, *, cfg: Config | None = None) -> Path | None:
-    """Local path to one of this run's triage outputs, downloading it from S3 if
-    needed. None when the run has no such object (triage skipped / not finished).
+def fetch_triage_table(
+    name: str, *, cfg: Config | None = None, s3_only: bool = False
+) -> Path | None:
+    """Return a stable copy of the current run's triage table, if it exists.
 
-    S3 is authoritative. The flat `data/triage/*` files are reused only when the
-    triage step wrote them for THIS run, which it records in a `.run_id` stamp;
-    otherwise they belong to whichever run last ran here and would silently
-    supply a different OG set's shortlist (different effect percentiles, different candidates).
-
-    A fetched copy is cached under `data/triage/_runs/<run_id>/`, never on top of
-    the flat files. Writing into them would leave the directory holding a mix of
-    runs while the single stamp claimed one of them — and the stamp would then
-    authorise serving the *other* run's tables.
-
-    Imports `io` lazily: `io` imports `paths`, so a module-level import would be
-    circular.
+    Local working copies need matching run provenance and a checksum. S3-only
+    consumers always read the run's current S3 object.
     """
     from aspergillus_bioutility import io as bio_io
 
     cfg = _get_cfg(cfg)
     out_dir = triage_dir(cfg=cfg)
-    local = out_dir / name
-    stamp = out_dir / ".run_id"
-    if local.exists() and stamp.exists() and stamp.read_text().strip() == cfg.run_id:
-        return local
-
-    cached = out_dir / "_runs" / cfg.run_id / name
-    if cached.exists() and cached.stat().st_size > 0:
-        return cached
-    uri = triage_table(name, cfg=cfg)
-    if not bio_io.exists(uri):
-        return None
-    cached.parent.mkdir(parents=True, exist_ok=True)
-    with bio_io.open_for_read(uri, mode="rb") as fh:
-        cached.write_bytes(fh.read())
+    root = run_root(cfg)
+    data = None
+    if not s3_only:
+        try:
+            manifest = json.loads((out_dir / ".provenance.json").read_text())
+            if manifest["run_root"] == root:
+                local = (out_dir / name).read_bytes()
+                if sha256(local).hexdigest() == manifest["sha256"].get(name):
+                    data = local
+        except (FileNotFoundError, ValueError, KeyError, TypeError, AttributeError):
+            pass
+    if data is None:
+        try:
+            with bio_io.open_for_read(triage_table(name, cfg=cfg), mode="rb") as fh:
+                data = fh.read()
+        except FileNotFoundError:
+            return None
+    root_key = sha256(root.encode()).hexdigest()
+    revision = sha256(data).hexdigest()
+    cached = out_dir / "_runs" / root_key / revision / name
+    if not cached.exists():
+        bio_io.atomic_write_bytes(cached, data)
     return cached
 
 
