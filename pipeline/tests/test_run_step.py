@@ -113,20 +113,20 @@ def test_threads_not_forwarded_to_domain_properties(monkeypatch, tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_domain_splitting_dispatches_with_cfg_only(monkeypatch, tmp_path):
-    """--supersplit is gone; run_step dispatches domain_splitting by calling
-    process_orthogroup_cath with just og + cfg (the knob lives in cfg.run)."""
+def test_domain_splitting_dispatches_with_cfg_and_threads(monkeypatch, tmp_path):
+    """Forward the scientific configuration and allocated CPUs to the CATH splitter."""
     captured = {}
     from aspergillus_bioutility.lib import cath_domain_splitting as cath
 
-    def fake(og, *, cfg):
+    def fake(og, *, cfg, threads):
         captured["og"] = og
         captured["has_cfg"] = cfg is not None
+        captured["threads"] = threads
         return {"orthogroup": og}
 
     monkeypatch.setattr(cath, "process_orthogroup_cath", fake)
-    _run(["--step", "domain_splitting", "--og", "OG6"], tmp_path / "OG6.csv")
-    assert captured["og"] == "OG6" and captured["has_cfg"]
+    _run(["--step", "domain_splitting", "--og", "OG6", "--threads", "4"], tmp_path / "OG6.csv")
+    assert captured == {"og": "OG6", "has_cfg": True, "threads": 4}
 
 
 # ---------------------------------------------------------------------------
