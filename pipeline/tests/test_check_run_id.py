@@ -99,6 +99,55 @@ def test_resume_rejects_a_replacement_at_the_same_output_key(run_store):
         check_run_id(cfg, session_id="old", resume=True)
 
 
+@pytest.mark.parametrize("interrupted_at", ["delete", "receipt"])
+def test_resume_recovers_interrupted_output_cleanup(run_store, monkeypatch, interrupted_at):
+    s3, cfg = run_store
+    bucket = cfg.s3_bucket
+    run_prefix = cfg.s3_prefix
+    session, task = "old", "domain_splitting/OG0000001"
+    s3_prefix = f"s3://{bucket}/"
+    retained = f"{run_prefix}/results/a"
+    obsolete = f"{run_prefix}/results/b"
+    receipt = f"{run_prefix}/_nextflow_outputs/{session}/{task}.json"
+    staged = f"{run_prefix}/_nextflow_staging/{session}/{task}/write/results/a"
+    check_run_id(cfg, session_id=session, resume=False)
+    original = s3.put_object(Bucket=bucket, Key=retained, Body=b"retained")["ETag"]
+    s3.put_object(Bucket=bucket, Key=obsolete, Body=b"obsolete")
+    _finish_outputs(s3, cfg, session, task, {s3_prefix + retained, s3_prefix + obsolete})
+    s3.put_object(Bucket=bucket, Key=staged, Body=b"retained")
+
+    put_object = s3.put_object
+
+    def interrupt_final_receipt(**kwargs):
+        if kwargs["Key"] == receipt and "pending_cleanup" not in json.loads(kwargs["Body"]):
+            raise RuntimeError("worker interrupted")
+        return put_object(**kwargs)
+
+    def interrupt_deletion(**kwargs):
+        raise RuntimeError("worker interrupted")
+
+    with monkeypatch.context() as patch:
+        if interrupted_at == "delete":
+            patch.setattr(s3, "delete_objects", interrupt_deletion)
+        else:
+            patch.setattr(s3, "put_object", interrupt_final_receipt)
+        with pytest.raises(RuntimeError, match="worker interrupted"):
+            _finish_outputs(s3, cfg, session, task, {s3_prefix + retained})
+
+    s3.put_object(Bucket=bucket, Key=retained, Body=b"unexpected replacement")
+    with pytest.raises(
+        ValueError, match=f"Recorded Nextflow output changed: {s3_prefix}{retained}"
+    ):
+        check_run_id(cfg, session_id=session, resume=True)
+
+    s3.put_object(Bucket=bucket, Key=retained, Body=b"retained")
+    check_run_id(cfg, session_id=session, resume=True)
+    with s3.get_object(Bucket=bucket, Key=receipt)["Body"] as body:
+        assert json.load(body) == {retained: original}
+    for key in (obsolete, staged):
+        assert s3.list_objects_v2(Bucket=bucket, Prefix=key)["KeyCount"] == 0
+
+
 @pytest.mark.parametrize(
     "artifact", ["summaries/domain_index.csv", "domain_splitting/a.json", "result.csv"]
 )

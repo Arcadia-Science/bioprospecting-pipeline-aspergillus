@@ -62,10 +62,10 @@ changed, restore the original or start a fresh run ID. Older runs have this
 check only for outputs with recorded revisions.
 
 During a task, `_nextflow_staging/` records every object the task may have
-copied to its canonical S3 key. A successful retry removes files recorded for
-that task that it did not produce again, writes the new receipt, and clears the
-task's staging files before downstream tasks start. Preserve staging files for
-interrupted tasks that you plan to retry.
+copied to its canonical S3 key. A successful retry records its retained outputs
+and planned removals before deleting old files. Resume validates the retained
+outputs and completes any interrupted cleanup before allowing downstream tasks
+to start. Preserve staging files for interrupted tasks that you plan to retry.
 
 Domain splitting passes the task's CPU allocation to Foldseek. It defaults to
 four threads locally and eight on Batch. Adjust `params.step_cpus.domain_splitting`
