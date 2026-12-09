@@ -16,9 +16,15 @@ pytestmark = [pytest.mark.slow, pytest.mark.skipif(not NEXTFLOW, reason="nextflo
 
 
 def _run(tmp_path, *options, env=None):
+    # Python task doubles do not need four CPUs. Give the test executor enough
+    # slots to exercise the configured allocations on small CI runners.
+    executor_config = tmp_path / "executor.config"
+    executor_config.write_text("executor.cpus = 4\n")
     return subprocess.run(
         [
             NEXTFLOW,
+            "-c",
+            str(executor_config),
             "run",
             str(WORKFLOW),
             "-profile",
