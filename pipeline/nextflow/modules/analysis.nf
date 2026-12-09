@@ -14,22 +14,28 @@
 //     publishDir copies are for inspection, not downstream process inputs.
 
 // Always check before releasing any analysis task, including cached tasks.
-// Emit a constant value so a resumed preflight does not change downstream hashes.
+// Resolve settings in the worker, where the Batch image's YAML is available.
 process CHECK_RUN_ID {
     tag "check_run_id"
     cache false
     output:
-        val true, emit: approved
+        path "execution_settings.json"
     script:
         def resume_flag = workflow.resume ? '--resume' : ''
+        def mode_flag = params.mode == null ? '' : "--mode ${params.mode}"
         """
         python -m aspergillus_bioutility.steps.check_run_id \\
             --config ${params.config} --run-id ${params.run_id} \\
-            --session-id ${workflow.sessionId} --mode ${params.mode} ${resume_flag}
+            --session-id ${workflow.sessionId} ${mode_flag} ${resume_flag} \\
+            --settings-out execution_settings.json
         """
     stub:
+        def mode_flag = params.mode == null ? '' : "--mode ${params.mode}"
         """
-        true
+        python -m aspergillus_bioutility.steps.check_run_id \\
+            --config ${params.config} --run-id ${params.run_id} \\
+            --session-id ${workflow.sessionId} ${mode_flag} \\
+            --settings-only --settings-out execution_settings.json
         """
 }
 
@@ -84,6 +90,7 @@ process RUN_STEP {
     cpus   { params.step_cpus[step] ?: 1 }
     input:
         tuple val(step), val(og), path(deps, stageAs: 'upstream_*')
+        val run_mode
     output:
         tuple val(og), path("${og}.csv")
     script:
@@ -91,7 +98,7 @@ process RUN_STEP {
         python -m aspergillus_bioutility.steps.run_step \\
             --step ${step} --og ${og} \\
             --config ${params.config} --run-id ${params.run_id} \\
-            --mode ${params.mode} --threads ${task.cpus} \\
+            --mode ${run_mode} --threads ${task.cpus} \\
             --base-dir ${params.run_step_base_dir} \\
             --out \$PWD/${og}.csv
         """
@@ -142,14 +149,8 @@ process AGGREGATE_DISCORDANCE {
     script:
         """
         python -m aspergillus_bioutility.steps.aggregate_step \\
-            --discordance --og-list ${og_list} \\
+            --discordance --og-list ${og_list} --out og_discordance_summary.csv \\
             --config ${params.config} --run-id ${params.run_id}
-        # aggregate_discordance writes to the config's local_results_dir, which
-        # resolves against ASP_BASE_DIR (\${ASP_BASE_DIR}/data/summaries in the
-        # Batch container; ./data/summaries on the head node where it's unset).
-        # Copy from THAT base into the work dir as the tracked output — a bare
-        # `cp data/summaries/...` assumed CWD==base, which is false on Batch.
-        cp "\${ASP_BASE_DIR:-.}/data/summaries/og_discordance_summary.csv" og_discordance_summary.csv
         """
     stub:
         """
@@ -192,7 +193,8 @@ process TRIAGE {
 process FIGURE_OG {
     tag "figure_og:${og}"
     input:
-        tuple val(og), path(gate)
+        val og
+        path gate
     output:
         path "figure_og_${og}.done"
     script:

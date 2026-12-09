@@ -148,3 +148,18 @@ def test_aggregate_discordance_handles_no_overlap(cfg_with_mock_trees):
     result = lib.aggregate_discordance(["OG0999999"], cfg=cfg_with_mock_trees)
     assert result["n_pairs"] == 0
     assert result["n_ogs_scored"] == 0
+
+
+def test_aggregate_discordance_accepts_nextflow_output_path(cfg_with_mock_trees, tmp_path):
+    from aspergillus_bioutility import io, paths
+
+    cfg = cfg_with_mock_trees
+    output = tmp_path / "nextflow_task" / "og_discordance_summary.csv"
+    summary_uri = paths.result_s3("summaries", output.name, cfg=cfg)
+    lib.aggregate_discordance(["OG0999999"], cfg=cfg, output_path=output)
+    summary = pd.read_csv(output)
+    assert summary.empty
+    assert "r_squared" in summary
+    assert not paths.og_discordance_summary_local(cfg=cfg).exists()
+    with io.open_for_read(summary_uri, mode="r") as mirrored:
+        assert mirrored.read() == output.read_text()

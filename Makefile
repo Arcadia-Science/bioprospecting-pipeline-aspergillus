@@ -23,7 +23,7 @@ pre-commit:
 #   make nextflow-acquire SAMPLESHEET=data/noveltree_inputs/<sheet>.csv ACQUIRE_TEST=--acquire_test
 # -----------------------------------------------------------------------------
 OG_SPEC ?=
-MODE ?= full
+MODE ?=
 RUN_ID ?=
 # supersplit (and all domain-splitting knobs) now live in pipeline.yaml
 # (run.supersplit / analysis.domain_splitting) — edit there, no Make/CLI flag.
@@ -39,7 +39,7 @@ nextflow:
 	@test -n "$(RUN_ID)" || (echo "ERROR: set RUN_ID"; exit 1)
 	@test -n "$(OG_SPEC)" || (echo "ERROR: set OG_SPEC to the orthogroup list for this run"; exit 1)
 	nextflow run $(NF_MAIN) -profile $(NF_PROFILE) \
-		--run_id $(RUN_ID) --orthogroups "$(OG_SPEC)" --mode $(MODE) \
+		--run_id $(RUN_ID) --orthogroups "$(OG_SPEC)" $(if $(MODE),--mode $(MODE),) \
 		$(NFFLAGS)
 
 nextflow-acquire:

@@ -405,6 +405,7 @@ Log of design decisions and when they were made, so future contributors don't ha
 | 2026-12-06 | **Explicit orthogroup selection for Make runs.** `make nextflow` takes an `OG_SPEC` for each run. The [full-cohort selection commands](docs/aws-cohorts.md) record all families within the member limit and the families above it. The publication replays its pinned submission list from the archived run. |
 | 2026-12-06 | **One threshold for the domain gate.** Fresh splits and results reconstructed from saved manifests both use `run.gating.min_domain_members`. The saved gate records the same threshold that determines whether an orthogroup proceeds. |
 | 2026-12-08 | **Scope cached work to its inputs and destination.** Orthogroup listings are keyed by the alignment prefix. Acquisition checkpoints are keyed by the structure destination, and inventory completion records verify the structure and sequence destinations and both local lists. Nextflow records a config fingerprint and effective mode in the S3 run marker and checks them on resume. Legacy runs resume with a warning. |
+| 2026-12-08 | **Use the worker configuration for run mode and figure dispatch.** Nextflow resolves the YAML mode and orthogroup figure cap during run preflight. An explicit CLI mode takes precedence. Domain splitting forwards the allocated CPU count to Foldseek, with four threads locally and eight on Batch. Whole-protein superposition reserves one CPU. The discordance reducer writes its tracked Nextflow output directly to the task directory. |
 
 ## Consumer integration sequence
 

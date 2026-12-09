@@ -50,14 +50,20 @@ workflow {
         error "--run_id is REQUIRED (no sticky pipeline.lock on ephemeral tasks). " +
               "e.g. --run_id 2026_07_abc1234"
     }
-    if (!(params.mode in ['full', 'domain_only'])) {
+    if (params.mode != null && !(params.mode in ['full', 'domain_only'])) {
         error "--mode must be 'full' or 'domain_only' (got '${params.mode}')"
     }
-    log.info "mode=${params.mode}  run_id=${params.run_id}  orthogroups=${params.orthogroups}"
 
     // ---- resolve OG list -> channel of OG ids + a file for the aggregates ----
     CHECK_RUN_ID()
-    RESOLVE_OGS(CHECK_RUN_ID.out.approved)
+    // Use the settings' values rather than the uncached preflight's work-file path.
+    execution = CHECK_RUN_ID.out.map { file ->
+        def settings = new groovy.json.JsonSlurper().parseText(file.text)
+        log.info "mode=${settings.mode}  run_id=${params.run_id}  orthogroups=${params.orthogroups}"
+        settings
+    }
+    run_mode = execution.map { it.mode }
+    RESOLVE_OGS(execution.map { true })
     // og_list is a value channel (single file) — reusable across every AGGREGATE
     // emission and the OG fan-out below.
     og_list = RESOLVE_OGS.out.og_list
@@ -65,7 +71,7 @@ workflow {
 
     // ---- per-OG DAG ----
     // domain_splitting is the root gate (no deps).
-    ds = DOMAIN_SPLITTING( ogs.map { og -> tuple('domain_splitting', og, []) } )
+    ds = DOMAIN_SPLITTING( ogs.map { og -> tuple('domain_splitting', og, []) }, run_mode )
 
     // ---- early-stop gate ----
     // domain_splitting reports `gate_open` in its fragment: true iff some base
@@ -85,40 +91,40 @@ workflow {
         .first()
 
     // domain_properties, domain_rf depend on domain_splitting (gate-passed only).
-    dp = DOMAIN_PROPERTIES( ds_passed.map { og, f -> tuple('domain_properties', og, [f]) } )
-    rf = DOMAIN_RF( ds_passed.map { og, f -> tuple('domain_rf', og, [f]) } )
+    dp = DOMAIN_PROPERTIES( ds_passed.map { og, f -> tuple('domain_properties', og, [f]) }, run_mode )
+    rf = DOMAIN_RF( ds_passed.map { og, f -> tuple('domain_rf', og, [f]) }, run_mode )
 
     // msa_complexity reads only the NovelTree MSA, but a gated OG is dropped
     // entirely, so it too runs only for gate-passed OGs (now via ds_passed).
-    mc = MSA_COMPLEXITY( ds_passed.map { og, f -> tuple('msa_complexity', og, []) } )
+    mc = MSA_COMPLEXITY( ds_passed.map { og, f -> tuple('msa_complexity', og, []) }, run_mode )
 
     // Dual deps (domain_splitting + domain_rf) — the "OG0000220 incident" anti-race.
     ds_rf = ds_passed.join(rf)  // tuple(og, ds_frag, rf_frag)
     scoping = DOMAIN_SCOPING(
-        ds_rf.map { og, d, r -> tuple('domain_scoping', og, [d, r]) } )
+        ds_rf.map { og, d, r -> tuple('domain_scoping', og, [d, r]) }, run_mode )
     pperi = PATRISTIC_PERIPHERALITY(
-        ds_rf.map { og, d, r -> tuple('patristic_peripherality', og, [d, r]) } )
+        ds_rf.map { og, d, r -> tuple('patristic_peripherality', og, [d, r]) }, run_mode )
     speri = STRUCTURAL_PERIPHERALITY(
-        ds_rf.map { og, d, r -> tuple('structural_peripherality', og, [d, r]) } )
+        ds_rf.map { og, d, r -> tuple('structural_peripherality', og, [d, r]) }, run_mode )
 
     // ---- full-only whole-protein steps (gate-passed only) ----
-    tm = null
-    pd_ = null
-    po = null
-    if (params.mode == 'full') {
-        tm  = TM_SCORES( ds_passed.map { og, f -> tuple('tm_scores', og, [f]) } )
-        pd_ = PATRISTIC_DISTANCES( ds_passed.map { og, f -> tuple('patristic_distances', og, []) } )
-        po  = PROPERTIES_OUTLIERS( ds_passed.map { og, f -> tuple('properties_outliers', og, [f]) } )
+    by_mode = ds_passed.combine(run_mode).branch { og, fragment, mode ->
+        full: mode == 'full'
+            return tuple(og, fragment)
+        domain_only: mode == 'domain_only'
+            return tuple(og, fragment)
     }
+    tm = TM_SCORES( by_mode.full.map { og, f -> tuple('tm_scores', og, [f]) }, run_mode )
+    pd_ = PATRISTIC_DISTANCES(
+        by_mode.full.map { og, f -> tuple('patristic_distances', og, []) }, run_mode )
+    po = PROPERTIES_OUTLIERS(
+        by_mode.full.map { og, f -> tuple('properties_outliers', og, [f]) }, run_mode )
 
     // og_structural_alignment runs in every mode; full mode adds the tm_scores dep
     // for a deterministic medoid reference.
-    if (params.mode == 'full') {
-        oga_in = ds_passed.join(tm).map { og, d, t -> tuple('og_structural_alignment', og, [d, t]) }
-    } else {
-        oga_in = ds_passed.map { og, d -> tuple('og_structural_alignment', og, [d]) }
-    }
-    oga = OG_STRUCTURAL_ALIGNMENT( oga_in )
+    oga_full = by_mode.full.join(tm).map { og, d, t -> tuple('og_structural_alignment', og, [d, t]) }
+    oga_domain = by_mode.domain_only.map { og, d -> tuple('og_structural_alignment', og, [d]) }
+    oga = OG_STRUCTURAL_ALIGNMENT( oga_full.mix(oga_domain), run_mode )
 
     // ---- aggregates: one AGGREGATE process, one emission per step ----
     // Each emission: [step, outname, collected_frags, og_list]. domain_splitting
@@ -135,21 +141,18 @@ workflow {
         speri.map   { o, f -> f }.collect().map { tuple('structural_peripherality', 'structural_peripherality_index.csv', it) }.combine(passed_og_list),
         oga.map     { o, f -> f }.collect().map { tuple('og_structural_alignment',  'og_structural_alignment_index.csv', it) }.combine(passed_og_list),
     )
-    if (params.mode == 'full') {
-        agg_specs = agg_specs.mix(
-            tm.map { o, f -> f }.collect().map { tuple('tm_scores',           'tm_run_summary.csv', it) }.combine(passed_og_list),
-            po.map { o, f -> f }.collect().map { tuple('properties_outliers', 'properties_outlier_index.csv', it) }.combine(passed_og_list),
-        )
-    }
-    AGGREGATE( agg_specs )
+    full_og_list = passed_og_list.combine(run_mode).filter { file, mode -> mode == 'full' }
+        .map { file, mode -> file }.first()
+    full_specs = Channel.empty().mix(
+        tm.map { o, f -> f }.collect().map { tuple('tm_scores',           'tm_run_summary.csv', it) }.combine(full_og_list),
+        po.map { o, f -> f }.collect().map { tuple('properties_outliers', 'properties_outlier_index.csv', it) }.combine(full_og_list),
+    )
+    AGGREGATE( agg_specs.mix(full_specs) )
 
     // Collect every summary (for triage/figures ordering).
-    summaries = AGGREGATE.out.collect()
-    if (params.mode == 'full') {
-        // Cross-OG discordance recomputes from S3; gate on the passed patristic fragments.
-        disc = AGGREGATE_DISCORDANCE( pd_.map { o, f -> f }.collect(), passed_og_list )
-        summaries = AGGREGATE.out.mix(disc).collect()
-    }
+    // Cross-OG discordance recomputes from S3; gate on the passed patristic fragments.
+    disc = AGGREGATE_DISCORDANCE( pd_.map { o, f -> f }.collect(), full_og_list )
+    summaries = AGGREGATE.out.mix(disc).collect()
 
     // ---- reduces: triage -> per-OG figure fan-out -> figures aggregate ----
     // triage writes cross_modality (the selected-score overlays the per-OG figures need).
@@ -166,8 +169,11 @@ workflow {
     if (!params.skip_figures) {
         // Fan out one FIGURE_OG task per gate-passed OG, each gated on the
         // triage/summaries signal; then the single FIGURES_AGGREGATE barrier.
-        passed_ogs = passed_og_list.splitText().map { it.trim() }.filter { it }
-        per_og_done = FIGURE_OG( passed_ogs.combine(fig_gate) )
-        FIGURES_AGGREGATE( per_og_done.collect(), fig_gate )
+        figure_ogs = passed_og_list.combine(execution).flatMap { file, settings ->
+            def eligible = file.readLines().collect { it.trim() }.findAll { it }.sort()
+            settings.max_per_og == null ? eligible : eligible.take(settings.max_per_og as int)
+        }
+        per_og_done = FIGURE_OG( figure_ogs, fig_gate )
+        FIGURES_AGGREGATE( per_og_done.toList(), fig_gate )
     }
 }

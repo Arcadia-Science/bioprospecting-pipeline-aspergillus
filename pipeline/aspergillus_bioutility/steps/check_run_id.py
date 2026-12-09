@@ -5,6 +5,7 @@ import argparse
 import json
 import logging
 from datetime import UTC, datetime
+from pathlib import Path
 
 import boto3
 from botocore.exceptions import ClientError
@@ -123,13 +124,21 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--session-id", required=True)
     parser.add_argument("--mode", choices=sorted(VALID_MODES))
+    parser.add_argument("--settings-out", type=Path)
+    parser.add_argument("--settings-only", action="store_true", help="Resolve settings without S3.")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args(argv)
     cfg = load_config(args.config, run_id_override=args.run_id)
+    mode = args.mode or cfg.mode
     try:
-        check_run_id(cfg, session_id=args.session_id, resume=args.resume, mode=args.mode)
+        if not args.settings_only:
+            check_run_id(cfg, session_id=args.session_id, resume=args.resume, mode=mode)
     except ValueError as exc:
         parser.exit(1, f"ERROR: {exc}\n")
+    if args.settings_out is not None:
+        args.settings_out.write_text(
+            json.dumps({"mode": mode, "max_per_og": cfg.analysis.presentation.max_per_og})
+        )
 
 
 if __name__ == "__main__":

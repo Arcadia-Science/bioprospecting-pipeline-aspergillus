@@ -40,7 +40,7 @@ STEP_NAMES: tuple[str, ...] = (
 #: ``process_orthogroup`` therefore takes a ``threads=`` kwarg). Every other
 #: step is single-threaded internally and must NOT be handed ``threads``.
 THREADED_STEPS: frozenset[str] = frozenset(
-    {"domain_rf", "domain_scoping", "tm_scores", "structural_peripherality"}
+    {"domain_splitting", "domain_rf", "domain_scoping", "tm_scores", "structural_peripherality"}
 )
 
 
@@ -61,7 +61,7 @@ def process_step(
     if step == "domain_splitting":
         from aspergillus_bioutility.lib import cath_domain_splitting as cath
 
-        return cath.process_orthogroup_cath(og, cfg=cfg)
+        return cath.process_orthogroup_cath(og, cfg=cfg, threads=threads)
 
     if step == "domain_properties":
         from aspergillus_bioutility.lib import domain_properties as dp
