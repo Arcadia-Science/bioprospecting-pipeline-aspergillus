@@ -218,14 +218,7 @@ def _s3_client():
 
 
 def download_pdb(accession: str, dest: Path, *, cfg: Config) -> Path | None:
-    """Download an accession's PDB to `dest`. Returns the path or None on failure.
-
-    Narrow exception handling: boto3's `ClientError` covers IAM denied, key
-    not found, throttling, transient 5xx, etc. — all legitimate "skip this
-    member" outcomes. Anything else (network errors, unexpected boto3 bugs)
-    is re-raised so a bad-credentials run fails loud instead of producing
-    silently-empty domain sets.
-    """
+    """Return None for an unlisted model; fail if a listed model cannot be read."""
     from botocore.exceptions import BotoCoreError, ClientError
 
     key = pdb_s3_key(accession, cfg=cfg)
@@ -234,10 +227,13 @@ def download_pdb(accession: str, dest: Path, *, cfg: Config) -> Path | None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     try:
         _s3_client().download_file(cfg.afdb_bucket, key, str(dest))
-        return dest
     except (ClientError, BotoCoreError) as exc:
-        logger.warning("PDB download failed for %s (%s): %s", accession, key, exc)
-        return None
+        exc.add_note(
+            f"Structure inventory lists {accession} at s3://{cfg.afdb_bucket}/{key}. "
+            "Check access and restore the object or refresh the structure inventory."
+        )
+        raise
+    return dest
 
 
 # ---------------------------------------------------------------------------

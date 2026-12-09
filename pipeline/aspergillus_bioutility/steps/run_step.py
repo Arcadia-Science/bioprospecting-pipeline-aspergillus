@@ -99,6 +99,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Run mode. Defaults to the config's mode; used to reject "
         "full-only steps in domain_only mode.",
     )
+    p.add_argument(
+        "--force",
+        action="store_true",
+        help="Recompute the step even if S3 contains outputs from an earlier attempt.",
+    )
     return p
 
 
@@ -131,6 +136,7 @@ def main(argv: list[str] | None = None) -> int:
         args.og,
         cfg=cfg,
         threads=args.threads,
+        force=args.force,
     )
     agg_lib.write_fragment(out_path, result)
     logger.info("run_step: wrote fragment -> %s", out_path)

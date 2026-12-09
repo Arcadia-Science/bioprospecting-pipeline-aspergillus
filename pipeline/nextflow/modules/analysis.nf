@@ -17,6 +17,12 @@ def shellQuote(value) {
     "'" + value.toString().replace("'", "'\"'\"'") + "'"
 }
 
+def taskCommand(module, taskId, sessionId) {
+    "python -m aspergillus_bioutility.steps.task_outputs " +
+        "--config ${shellQuote(params.config)} --run-id ${shellQuote(params.run_id)} " +
+        "--session-id ${shellQuote(sessionId)} --task ${shellQuote(taskId)} ${module}"
+}
+
 // Always check before releasing any analysis task, including cached tasks.
 // Resolve settings in the worker, where the Batch image's YAML is available.
 process CHECK_RUN_ID {
@@ -59,7 +65,7 @@ process CHECK_RUN_ID {
         """
 }
 
-// Validate the exact cohort read by preflight. Deep caching keeps the same
+// Preflight checks cohort size before claiming the run. Deep caching keeps the same
 // result path when a resumed preflight emits identical cohort bytes.
 process RESOLVE_OGS {
     tag "resolve_ogs"
@@ -70,25 +76,8 @@ process RESOLVE_OGS {
         path "ogs.txt", emit: og_list
     script:
         """
-        python - <<'PY'
-        from pathlib import Path
-        from aspergillus_bioutility.config import load_config
-        from aspergillus_bioutility import orthogroups
-        cfg = load_config("${params.config}", run_id_override="${params.run_id}",
-                          base_dir="${params.run_step_base_dir}")
-        cohort = Path("resolved_ogs.txt").read_text()
-        ogs = cohort.splitlines()
-        # Hard pre-flight: abort the whole run BEFORE any per-OG task if any OG
-        # exceeds the member ceiling (its O(N^2) all-vs-all TM is intractable).
-        orthogroups.assert_og_sizes_within_limit(ogs, cfg)
-        Path("ogs.txt").write_text(cohort)
-        print(f"resolved {len(ogs)} orthogroup(s)")
-        PY
-        """
-    stub:
-        """
-        cp "${resolved_cohort}" ogs.txt
-        """
+    cp "${resolved_cohort}" ogs.txt
+    """
 }
 
 // One per-OG step. Aliased per step in the workflow; `step` is passed as an input
@@ -103,12 +92,11 @@ process RUN_STEP {
         tuple val(og), path("${og}.csv")
     script:
         """
-        python -m aspergillus_bioutility.steps.run_step \\
-            --step ${step} --og ${og} \\
-            --config ${params.config} --run-id ${params.run_id} \\
-            --mode ${run_mode} --threads ${task.cpus} \\
-            --base-dir ${params.run_step_base_dir} \\
-            --out \$PWD/${og}.csv
+    ${taskCommand('run_step', "${step}/${og}", workflow.sessionId)} \\
+        --step ${step} --og ${og} \\
+        --mode ${run_mode} --threads ${task.cpus} \\
+        --base-dir ${shellQuote(params.run_step_base_dir)} \\
+        --force --out "\$PWD/${og}.csv"
         """
     stub:
         // Emit gate_open=true so `-stub-run` passes the early-stop gate and
@@ -132,10 +120,9 @@ process AGGREGATE {
         path(outname)
     script:
         """
-        python -m aspergillus_bioutility.steps.aggregate_step \\
-            --step ${step} --out ${outname} --og-list ${og_list} \\
-            --config ${params.config} --run-id ${params.run_id} \\
-            ${frags}
+    ${taskCommand('aggregate_step', "aggregate/${step}", workflow.sessionId)} \\
+        --step ${step} --out ${outname} --og-list ${og_list} \\
+        ${frags}
         """
     stub:
         """
@@ -156,9 +143,8 @@ process AGGREGATE_DISCORDANCE {
         path("og_discordance_summary.csv")
     script:
         """
-        python -m aspergillus_bioutility.steps.aggregate_step \\
-            --discordance --og-list ${og_list} --out og_discordance_summary.csv \\
-            --config ${params.config} --run-id ${params.run_id}
+    ${taskCommand('aggregate_step', 'aggregate/discordance', workflow.sessionId)} \\
+        --discordance --og-list ${og_list} --out og_discordance_summary.csv
         """
     stub:
         """
@@ -179,12 +165,11 @@ process TRIAGE {
     output:
         path "triage.done"
     script:
-        def local_dir = params.reduce_local_dir ? "--local-dir ${params.reduce_local_dir}" : ""
+    def local_dir = params.reduce_local_dir ? "--local-dir ${shellQuote(params.reduce_local_dir)}" : ""
         def skip_uniprot = params.triage_skip_uniprot ? "--skip-uniprot" : ""
         """
-        python -m aspergillus_bioutility.steps.triage_outliers \\
-            --config ${params.config} --run-id ${params.run_id} \\
-            --base-dir ${params.run_step_base_dir} \\
+    ${taskCommand('triage_outliers', 'triage', workflow.sessionId)} \\
+        --base-dir ${shellQuote(params.run_step_base_dir)} \\
             --driver-source ${params.driver_source} --mode ${run_mode} ${local_dir} ${skip_uniprot}
         touch triage.done
         """
@@ -208,11 +193,10 @@ process FIGURE_OG {
     output:
         path "figure_og_${og}.done"
     script:
-        def local_dir = params.reduce_local_dir ? "--local-dir ${params.reduce_local_dir}" : ""
+    def local_dir = params.reduce_local_dir ? "--local-dir ${shellQuote(params.reduce_local_dir)}" : ""
         """
-        python -m aspergillus_bioutility.steps.figure_og \\
-            --og ${og} --run-id ${params.run_id} \\
-            --config ${params.config} --base-dir ${params.run_step_base_dir} \\
+    ${taskCommand('figure_og', "figure_og/${og}", workflow.sessionId)} \\
+        --og ${og} --base-dir ${shellQuote(params.run_step_base_dir)} \\
             --driver-source ${params.driver_source} --mode ${run_mode} ${local_dir}
         touch figure_og_${og}.done
         """
@@ -233,11 +217,10 @@ process FIGURES_AGGREGATE {
     output:
         path "figures_aggregate.done"
     script:
-        def local_dir = params.reduce_local_dir ? "--local-dir ${params.reduce_local_dir}" : ""
+    def local_dir = params.reduce_local_dir ? "--local-dir ${shellQuote(params.reduce_local_dir)}" : ""
         """
-        python -m aspergillus_bioutility.steps.figures_aggregate \\
-            --run-id ${params.run_id} \\
-            --config ${params.config} --base-dir ${params.run_step_base_dir} \\
+    ${taskCommand('figures_aggregate', 'figures_aggregate', workflow.sessionId)} \\
+        --base-dir ${shellQuote(params.run_step_base_dir)} \\
             --driver-source ${params.driver_source} --mode ${run_mode} ${local_dir}
         touch figures_aggregate.done
         """

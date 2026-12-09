@@ -14,6 +14,7 @@ import tempfile
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import IO
 
@@ -21,6 +22,19 @@ import fsspec
 from asp_core.artifacts import sha256
 
 from aspergillus_bioutility.paths import is_s3
+
+_s3_outputs: ContextVar[set[str] | None] = ContextVar("_s3_outputs", default=None)
+
+
+@contextmanager
+def collect_s3_outputs() -> Iterator[set[str]]:
+    """Collect the S3 objects successfully published by the current task."""
+    outputs: set[str] = set()
+    token = _s3_outputs.set(outputs)
+    try:
+        yield outputs
+    finally:
+        _s3_outputs.reset(token)
 
 
 def _atomic_partial(path: Path) -> Path:
@@ -139,6 +153,8 @@ def open_for_write(uri: str | Path, mode: str = "w") -> Iterator[IO]:
             except Exception:
                 pass
             raise
+        if (outputs := _s3_outputs.get()) is not None:
+            outputs.add(uri)
     else:
         local_path = Path(uri)
         local_path.parent.mkdir(parents=True, exist_ok=True)

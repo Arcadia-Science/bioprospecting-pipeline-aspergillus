@@ -6,14 +6,18 @@ accession→UPID loader, PDB slicing / chain reading, and the coverage audit.
 """
 
 from __future__ import annotations
+from dataclasses import replace
 from pathlib import Path
 
+import boto3
 import pandas as pd
 import pytest
 import yaml
 from aspergillus_bioutility.config import load_config
 from aspergillus_bioutility.lib import domain_common as lib
 from aspergillus_bioutility.lib.properties_outliers import load_complete_members
+from botocore.exceptions import ClientError
+from botocore.stub import Stubber
 
 # ---------------------------------------------------------------------------
 # Small pure helpers
@@ -32,6 +36,45 @@ def test_accession_from_record_no_pipes():
         id = "P12345"
 
     assert lib._accession_from_record(_R()) == "P12345"
+
+
+@pytest.mark.parametrize(("code", "status"), [("AccessDenied", 403), ("404", 404)])
+def test_splitter_fails_when_an_inventoried_model_cannot_be_read(
+    tmp_path, monkeypatch, code, status
+):
+    from aspergillus_bioutility.lib import cath_domain_splitting as splitter
+
+    cfg = replace(
+        load_config(run_id_override="2026_12_test"),
+        afdb_bucket="test-structures",
+        afdb_structures_prefix="models",
+        afdb_present_genes_dir=tmp_path,
+    )
+    (tmp_path / "UP123_present_genes.txt").write_text("P1\nP2\nP3\n")
+    client = boto3.client(
+        "s3",
+        endpoint_url="http://127.0.0.1:1",
+        region_name="us-east-1",
+        aws_access_key_id="test",
+        aws_secret_access_key="test",
+    )
+    monkeypatch.setattr(lib, "_s3_client", lambda: client)
+    monkeypatch.setattr(
+        lib, "load_og_full_sequences", lambda *a, **k: dict.fromkeys(("P1", "P2", "P3"), "ACD")
+    )
+    monkeypatch.setattr(splitter, "ensure_cath_reference", lambda cfg: None)
+    monkeypatch.setattr(splitter.bio_io, "exists", lambda uri: False)
+    with Stubber(client) as stub:
+        stub.add_client_error(
+            "head_object",
+            service_error_code=code,
+            http_status_code=status,
+            expected_params={"Bucket": "test-structures", "Key": "models/UP123/P1.pdb"},
+        )
+        with pytest.raises(ClientError, match=code) as err:
+            splitter.process_orthogroup_cath("OG0000001", cfg=cfg)
+        assert "s3://test-structures/models/UP123/P1.pdb" in err.value.__notes__[0]
+        stub.assert_no_pending_responses()
 
 
 # ---------------------------------------------------------------------------

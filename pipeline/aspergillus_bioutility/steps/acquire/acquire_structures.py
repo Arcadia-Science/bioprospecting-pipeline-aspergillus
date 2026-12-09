@@ -199,6 +199,13 @@ def _completed_inventory(
         return None
     record, present, missing = inventory
     present_ids, missing_ids = set(present.split()), set(missing.split())
+    table = cfg.proteome_tables_dir / f"{up_id}.tsv"
+    if (
+        up_id not in cfg.non_uniprot
+        and table.exists()
+        and present_ids | missing_ids != _tsv_accessions(cfg, up_id)
+    ):
+        return None
     if verify_objects:
         s3 = boto3.client("s3")
         revisions, duplicates = _s3_pdb_revisions(s3, cfg, up_id)

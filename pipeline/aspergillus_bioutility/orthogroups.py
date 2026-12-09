@@ -191,7 +191,7 @@ def assert_og_sizes_within_limit(
 ) -> None:
     """Raise if an OG exceeds the configured ceiling or an explicit `max_members`.
 
-    Called by the orchestrator's RESOLVE_OGS (the root task) before the per-OG
+    Called by the orchestrator's preflight before the per-OG
     DAG, so an oversized OG — whose O(N^2) all-vs-all TM-align is intractable on
     a single spot task — aborts the whole run up front rather than after hours of
     partial work. Member counts are read in parallel with an early exit at the

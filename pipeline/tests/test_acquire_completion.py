@@ -198,6 +198,25 @@ def test_inventory_requires_provenance_and_matching_lists(cfg):
     assert acq._completed_inventory(cfg, "UP1") is None
 
 
+def test_completed_inventory_is_refreshed_when_the_proteome_table_changes(cfg, monkeypatch):
+    cfg.proteome_tables_dir.mkdir(parents=True)
+    table = cfg.proteome_tables_dir / "UP1.tsv"
+    table.write_text("Entry\nP0\n")
+    acq._write_inventory(cfg, "UP1", ["P0"], [], pdb_etags={"P0": "rev0"})
+    monkeypatch.setattr(acq, "_s3_pdb_revisions", lambda *args: ({"P0": "rev0", "P1": "rev1"}, []))
+    assert asyncio.run(acq.process_proteome(cfg, "UP1"))["skipped"]
+
+    table.write_text("Entry\nP0\nP1\n")
+    download = AsyncMock(return_value=_members(2))
+    monkeypatch.setattr(acq, "download_proteome", download)
+    monkeypatch.setattr(acq, "fetch_sequences_to_s3", AsyncMock(return_value=None))
+    result = asyncio.run(acq.process_proteome(cfg, "UP1"))
+    assert not result["skipped"]
+    assert result["present"] == 2
+    download.assert_awaited_once_with(cfg, "UP1", limit=None)
+    assert asyncio.run(acq.process_proteome(cfg, "UP1"))["skipped"]
+
+
 def test_legacy_inventory_adopted_only_after_matching_current_s3_destination(cfg, monkeypatch):
     present, missing, _ = acq._inventory_paths(cfg, "UP1")
     cfg.present_genes_dir.mkdir()

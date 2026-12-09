@@ -14,6 +14,7 @@ from botocore.exceptions import ClientError
 
 from aspergillus_bioutility import orthogroups, paths
 from aspergillus_bioutility.config import VALID_MODES, Config, load_config
+from aspergillus_bioutility.steps.task_outputs import validate_outputs
 
 MARKER = "_nextflow_run.json"
 logger = logging.getLogger(__name__)
@@ -54,6 +55,7 @@ def check_run_id(
     resume: bool,
     mode: str | None = None,
     cohort_hash: str | None = None,
+    cohort: list[str] | None = None,
     expected_root: str | None = None,
     allow_legacy_resume: bool = False,
     worker_image: str | None = None,
@@ -120,6 +122,10 @@ def check_run_id(
         if marker.get("session_id") == session_id:
             # A Batch retry of this preflight uses the same Nextflow session.
             validate(marker)
+            if cohort is not None and not marker.get("cohort_size_validated"):
+                orthogroups.assert_og_sizes_within_limit(cohort, cfg)
+            if resume:
+                validate_outputs(s3, cfg, session_id)
             return
         if resume:
             raise ValueError(
@@ -148,6 +154,9 @@ def check_run_id(
                     "Run at %s has legacy outputs without a run marker. Use its original settings.",
                     uri,
                 )
+                if cohort is not None:
+                    orthogroups.assert_og_sizes_within_limit(cohort, cfg)
+                validate_outputs(s3, cfg, session_id)
                 return
             refuse()
 
@@ -157,12 +166,15 @@ def check_run_id(
             "run ID, or start a fresh run without -resume."
         )
 
+    if cohort is not None:
+        orthogroups.assert_og_sizes_within_limit(cohort, cfg)
     marker = {
         "run_id": cfg.run_id,
         "session_id": session_id,
         "config_hash": fingerprint,
         "mode": mode,
         "inputs": current_inputs(),
+        "cohort_size_validated": cohort is not None,
         "created_utc": datetime.now(UTC).isoformat(),
     }
     try:
@@ -205,6 +217,7 @@ def main(argv: list[str] | None = None) -> None:
     cfg = load_config(args.config, run_id_override=args.run_id, base_dir=args.base_dir)
     mode = args.mode or cfg.mode
     cohort = None
+    ogs = None
     try:
         if not args.settings_only:
             if args.orthogroups is not None:
@@ -219,6 +232,7 @@ def main(argv: list[str] | None = None) -> None:
                 resume=args.resume,
                 mode=mode,
                 cohort_hash=sha256(cohort.encode()).hexdigest() if cohort is not None else None,
+                cohort=ogs,
                 expected_root=args.expected_root,
                 allow_legacy_resume=args.allow_legacy_resume,
                 worker_image=args.worker_image,
