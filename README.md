@@ -6,6 +6,8 @@ Scientific methods and tool/version provenance live in `METHODS.md`; design rati
 
 Publication analysis code and audited statistics live in [`pub/`](pub/README.md).
 The forthcoming *Aspergillus* case study has DOI [10.57844/arcadia-t13e-evyk](https://doi.org/10.57844/arcadia-t13e-evyk).
+When the data deposit is published, download the reproduction inputs from
+[Zenodo (DOI 10.5281/zenodo.24986248)](https://doi.org/10.5281/zenodo.24986248).
 The publication statistics use bioprospecting run `2026_11_all16530_main_b311b1d`,
 which submitted 16,530 orthogroups. See the [archived run configuration](pub/config/run.json)
 and the [instructions to reproduce the publication from the Zenodo snapshot](pub/README.md#restore-the-zenodo-inputs-and-build-offline).

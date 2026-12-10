@@ -17,9 +17,10 @@ used for each export.
 
 ## Restore the Zenodo inputs and build offline
 
-Use the Git revision listed in the deposit README. Download `SHA256SUMS` and
-all four ZIPs from the case-study data deposit. Set `deposit_dir` to the folder
-containing those files, then run this block from the repository root.
+When the data deposit is published, download its README, `SHA256SUMS`, and all
+four ZIPs from [Zenodo (DOI 10.5281/zenodo.24986248)](https://doi.org/10.5281/zenodo.24986248).
+Use the Git revision listed in the deposit README. Set `deposit_dir` to the
+folder containing the downloaded files, then run this block from the repository root.
 
 ```sh
 (
