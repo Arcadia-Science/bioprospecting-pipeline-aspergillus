@@ -12,9 +12,47 @@ compression. Objects shared by multiple analyses appear once across the set.
 | `03-domain-pair-comparisons.zip` | 25,451 | Exact-domain physicochemical property tables and saved sequence identity and structural similarity for domain pairs |
 | `04-case-evidence-and-full-sequences.zip` | 7,799 | NovelTree full-protein FASTAs and the additional alignments, trees, distance tables, and structure models used to verify the worked example and checked pairs |
 
-Submit all four ZIP files with this README and `SHA256SUMS`. The ZIPs total
-5.28 GB, within Zenodo's standard limit of 100 files and 50 GB.
+Submit all four ZIP files with this README, `DATA_DICTIONARY.md`, and
+`SHA256SUMS`. The ZIPs total 5.28 GB, within Zenodo's standard limit of
+100 files and 50 GB.
 [Zenodo file preparation guidance](https://help.zenodo.org/docs/deposit/manage-files/)
+
+## Navigating the archives
+
+Each member is stored as `pub/cache/inputs/<sha256>`, where `<sha256>` is
+the SHA-256 digest of that file's contents. The [pinned source manifests](https://github.com/Arcadia-Science/bioprospecting-pipeline-aspergillus/tree/89ca756aa52ba2555602ccf05681ff3d34dfd0d8/pub/manifests)
+map orthogroup IDs, domain labels, and original filenames to those digests.
+Search by orthogroup (for example, `OG0000015`) and choose the record for the
+file you want. Its `sha256` gives the ZIP member name and its `uri` ends in
+the original filename, including the format suffix. The URI serves as a
+label for the archived copy. You can read the member without S3 access or a build.
+
+| What to find | Manifest in `pub/manifests/` | ZIP |
+| --- | --- | --- |
+| Run metadata, orthogroup membership and counts, sample sheet, and species-tree evidence | `sources.json`, `noveltree_sources.json`, `species_tree_evidence_sources.json` | `01-run-and-noveltree.zip` |
+| Per-orthogroup domain assignments, eligibility records, and the three screen score tables | `coverage_objects.jsonl.gz` by `og` and `kind` | `02-domain-coverage-and-scores.zip` |
+| Per-domain physicochemical model and driver tables, and `cross_modality.csv` | `outlier_objects.jsonl.gz` by `key` such as `OG0000015_domain1` or `cross` | `02-domain-coverage-and-scores.zip` |
+| Domain properties and pairwise similarities | `cohort_objects.jsonl.gz` by `og`, `domain`, and `kind`. Include `_copyN` in the domain label where present. | `03-domain-pair-comparisons.zip` |
+| Full-protein FASTAs | `fullcontext_objects.jsonl.gz` by `og` | `04-case-evidence-and-full-sequences.zip` |
+| Selected alignments, trees, distance tables, and structural models | `case_sources.json`, `pair_sources.json`, `context_sources.json` by original filename or key | `04-case-evidence-and-full-sequences.zip`. Case evidence that reuses a domain property table is in `03-domain-pair-comparisons.zip`. |
+
+For example, from the pinned checkout, look up the patristic score table
+for `OG0000015` in the compressed inventory. Copy its `sha256` and use
+`unzip -p` to save just that member under its original name. Set `deposit_dir`
+to the directory with the downloaded ZIP.
+
+```sh
+gzip -dc pub/manifests/coverage_objects.jsonl.gz \
+  | grep -F '"og": "OG0000015"' | grep -F '"kind": "patristic"'
+
+deposit_dir=/absolute/path/to/aspergillus-bioutility-zenodo
+digest=17cc21928d024fa028ce131b39f821dae3b8d6da043be11936a9392aea48e2d2
+unzip -p "$deposit_dir/02-domain-coverage-and-scores.zip" \
+  "pub/cache/inputs/$digest" > OG0000015_patristic_peripherality.csv
+```
+
+See the [data dictionary](DATA_DICTIONARY.md) for column definitions, units,
+and missing-value codes in the score, flag, and domain property tables.
 
 ## Rebuild the publication analysis offline
 
@@ -43,13 +81,12 @@ python -m pub.src build
 ```
 
 The archives restore `pub/cache/inputs/` in the layout the builder expects.
-Each filename is the object's SHA-256 digest. The repository's source locks
-and inventories in `pub/manifests/` map the digests to the original S3
-objects and record their sizes and checksums. The builder verifies the files
-as it uses them. With the archives extracted, it runs without S3 credentials.
+The builder verifies the files against the source locks as it uses them.
+With the archives extracted, it runs without S3 credentials.
 
-The build writes the detailed data exports to `pub/exports/`, all eight
-figures to `pub/figures/`, and the generic report to `pub/private/index.html`.
+The build writes the detailed data exports to `pub/exports/`, the analysis
+figures and a generated workflow schematic to `pub/figures/`, and the generic
+report to `pub/private/index.html`.
 The [figure and table map](https://github.com/Arcadia-Science/bioprospecting-pipeline-aspergillus/blob/89ca756aa52ba2555602ccf05681ff3d34dfd0d8/pub/README.md#find-the-results)
 points to the outputs for each result. Run `python -m pub.src export-figures`
 for the figure-only archive.

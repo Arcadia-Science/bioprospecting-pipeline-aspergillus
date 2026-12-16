@@ -41,6 +41,9 @@ The ZIPs restore `pub/cache/inputs/`. The build verifies the restored inputs
 against the source locks in `pub/manifests/` and reproduces the publication
 analysis from the local cache. Allow about 13 GB for the extracted inputs.
 
+To open a table directly from a ZIP, see [Navigating the archives](../aspergillus-bioutility-zenodo/README.md#navigating-the-archives)
+and the [data dictionary](../aspergillus-bioutility-zenodo/DATA_DICTIONARY.md).
+
 ## Fetch the archived inputs from S3
 
 Use this route if you have read access to the original S3 objects listed in
