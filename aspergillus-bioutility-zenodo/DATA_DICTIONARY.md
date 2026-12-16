@@ -30,7 +30,7 @@ An orthogroup with no assignments can have a file containing only the line
 | `length` | Segment length, computed as `end - start + 1` | Residues |
 | `has_structure` | A source AlphaFold model was indexed for the parent protein | Boolean |
 | `source` | Annotation source for the segment | Label |
-| `cath` | Assigned CATH superfamily | ID |
+| `cath` | Assigned CATH superfamily or hyphen-separated IDs for competing superfamilies within the orthogroup | ID |
 | `struct_subtype` | Assigned structural subtype | ID |
 | `ambiguous` | Uncertain structural subtype assignment, retained in the manifest and excluded from scored artifacts | Boolean |
 
@@ -39,6 +39,11 @@ An orthogroup with no assignments can have a file containing only the line
 These three CSVs are in ZIP 02. Higher peripherality z-scores indicate more
 peripheral members within the scored domain family. The archived screen flags
 use an upper-tail cutoff of 3.5 on their corresponding scores.
+
+Median/MAD scores use `0.6745 × (value − median) / MAD`, where MAD is the
+median absolute deviation. If MAD is zero, the pipeline divides
+`value − median` by the population standard deviation. If that is also zero,
+the scores are zero.
 
 ### Patristic peripherality
 
