@@ -1,0 +1,61 @@
+cff-version: 1.2.0
+message: If you use this software, please cite the associated publication.
+title: An evolutionarily guided bioprospecting pipeline and its application to the
+  fungal genus Aspergillus
+doi: 10.57844/arcadia-t13e-evyk
+authors:
+- family-names: Avasthi
+  given-names: Prachee
+  affiliation: Arcadia Science
+  orcid: https://orcid.org/0000-0002-1688-722X
+- family-names: Bell
+  given-names: Audrey
+  affiliation: Arcadia Science
+  orcid: https://orcid.org/0009-0008-2270-1613
+- family-names: De-Kayne
+  given-names: Rishi
+  affiliation: Arcadia Science
+  orcid: https://orcid.org/0000-0001-5569-8061
+- family-names: Golden
+  given-names: James
+  affiliation: Arcadia Science
+  orcid: https://orcid.org/0000-0002-9411-9680
+- family-names: Kiefl
+  given-names: Evan
+  affiliation: Arcadia Science
+  orcid: https://orcid.org/0000-0002-6473-0921
+- family-names: Patton
+  given-names: Austin
+  affiliation: Arcadia Science
+  orcid: https://orcid.org/0000-0003-1286-9005
+- family-names: York
+  given-names: Ryan
+  affiliation: Arcadia Science
+  orcid: https://orcid.org/0000-0002-1073-1494
+preferred-citation:
+  title: An evolutionarily guided bioprospecting pipeline and its application to the
+    fungal genus Aspergillus
+  type: article
+  doi: 10.57844/arcadia-t13e-evyk
+  authors:
+  - family-names: Avasthi
+    given-names: Prachee
+    affiliation: Arcadia Science
+    orcid: https://orcid.org/0000-0002-1688-722X
+  - family-names: De-Kayne
+    given-names: Rishi
+    affiliation: Arcadia Science
+    orcid: https://orcid.org/0000-0001-5569-8061
+  - family-names: Golden
+    given-names: James
+    affiliation: Arcadia Science
+    orcid: https://orcid.org/0000-0002-9411-9680
+  - family-names: Kiefl
+    given-names: Evan
+    affiliation: Arcadia Science
+    orcid: https://orcid.org/0000-0002-6473-0921
+  - family-names: York
+    given-names: Ryan
+    affiliation: Arcadia Science
+    orcid: https://orcid.org/0000-0002-1073-1494
+  year: 2026
